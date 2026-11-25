@@ -342,6 +342,7 @@ export const defaultSettings = {
 	detailOriginalTitleMode: 'off',
 	detailButtonsMaxVisible: 0,
 	personalRatingStyle: 'thumbs',
+	personalRatingIntervals: 11,
 	detailExpandedTabs: true,
 	detailShowFullDate: false,
 	hideDetailsMediaDescription: false,
