@@ -996,6 +996,7 @@ const siloPlaybackResult = async ({
 			SubtitleStreamIndex: subtitleStreamIndex,
 			MaxStreamingBitrate: maxBitrate,
 			MediaSourceId: options.mediaSourceId,
+			PinVersion: options.pinVersion === true,
 			// The original file failed here, or direct play is off for the whole item, and Silo is told so. Only
 			// these count: an audio change isn't a failure, and Silo moves off the file itself when the track
 			// asked for needs it.
