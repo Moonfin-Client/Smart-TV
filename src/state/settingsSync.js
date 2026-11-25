@@ -370,6 +370,11 @@ export const profileToLocal = (serverProfile) => {
       local[localKey] = converted
     }
   }
+  // Legacy single-toggle profiles carry over to the granular Movie and Episode keys until set.
+  if (local.hideDetailsMediaDescription === true) {
+    if (local.hideDetailsMediaDescriptionMovie === undefined) local.hideDetailsMediaDescriptionMovie = true
+    if (local.hideDetailsMediaDescriptionEpisode === undefined) local.hideDetailsMediaDescriptionEpisode = true
+  }
   // Continue Watching syncs on its own server key, while this app keeps it with the other rows.
   const continueWatching = rowImageTypeFromServer(serverProfile.homeImageTypeContinueWatching)
   if (continueWatching) local.homeRowImageTypes = { ...local.homeRowImageTypes, resume: continueWatching }
