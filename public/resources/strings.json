@@ -3319,5 +3319,8 @@
     "Surprise me": "Surprise me",
     "CLOSEST MATCH": "CLOSEST MATCH",
     "PICKED FOR YOU": "PICKED FOR YOU",
-    "ALSO FITS": "ALSO FITS"
+    "ALSO FITS": "ALSO FITS",
+    "Backdrop Duration": "Backdrop Duration",
+    "Display backdrops in server or randomized order": "Display backdrops in server or randomized order",
+    "Shuffle Backdrops": "Shuffle Backdrops"
 }
