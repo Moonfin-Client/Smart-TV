@@ -158,7 +158,7 @@ export default function Spotlight(props) {
     const blur = Number(s.backdropBlurDetail != null ? s.backdropBlurDetail : 20)
     const opacity = Math.min(1, blur / 25)
     const backId = getBackdropId(it)
-    const backdropUrl = it._externalBackdropUrl || (backId ? getImageUrl(server, backId, 'Backdrop', { maxWidth: 1920, quality: 90 }) : null)
+    const backdropUrl = bag.backdropUrl || it._externalBackdropUrl || (backId ? getImageUrl(server, backId, 'Backdrop', { maxWidth: 1920, quality: 90 }) : null)
     const back = s.detailsBackdropEnabled !== false && backdropUrl ? backdropUrl : ''
     const shadeColor = theme().scrimA(opacity * (isPerson ? 0.4 : 0.8))
     const scrimUrl = scrimSrc(SCRIM(theme().pageRgb), 0.3 + 0.7 * opacity)
