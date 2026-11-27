@@ -1309,19 +1309,22 @@ const loadLibraryOrder = async (page, view) => {
   view.account = { server: getServerUrl(), user: getUserId() }
   try {
     let loaded
-    let configurations
+    let hidden
     if (view.unified) {
       const [all, configs] = await Promise.all([connectionPool.getAllLibrariesFromAllServers(), connectionPool.getUserConfigFromAllServers()])
       loaded = all
-      configurations = configs.map((config) => config.configuration)
+      hidden = configs.reduce(
+        (acc, cfg) => acc.concat(((cfg.configuration && cfg.configuration.MyMediaExcludes) || []).map((id) => libraryKey(cfg.serverUrl, id))),
+        [],
+      )
     } else {
       const [views, user] = await Promise.all([api.getAllLibraries(), api.getUserConfiguration()])
       loaded = (views && views.Items) || []
-      configurations = [user && user.Configuration]
+      hidden = (user && user.Configuration && user.Configuration.MyMediaExcludes) || []
     }
     view.libraries = loaded
     view.saved = loaded
-    view.hidden = configurations.reduce((ids, c) => ids.concat((c && c.MyMediaExcludes) || []), [])
+    view.hidden = hidden
   } catch (e) {
     view.loadFailed = true
   }
@@ -1378,7 +1381,8 @@ const saveLibraryOrder = (page, view) => {
   })
 }
 
-const rowIdOf = (library) => 'library-order-' + library.Id
+const orderKeyOf = (library) => (library._serverUrl ? libraryKey(library._serverUrl, library.Id) : library.Id)
+const rowIdOf = (library) => 'library-order-' + orderKeyOf(library)
 
 SCREENS.libraryOrder = {
   clean: true,
@@ -1422,7 +1426,7 @@ SCREENS.libraryOrder = {
         reorderEntry({
           sid: rowIdOf(library),
           title: libraryName(library, view.unified),
-          subtitle: view.hidden.indexOf(library.Id) >= 0 ? $L('Hidden') : '',
+          subtitle: view.hidden.indexOf(orderKeyOf(library)) >= 0 ? $L('Hidden') : '',
           icon: libraryOrderIcon(library),
           plain: true,
           isFirst: isFirstOfServer(libs, index),
