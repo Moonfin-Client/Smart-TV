@@ -252,6 +252,7 @@ export default function Player(props) {
     subDelay: 0,
     listPos: 0,
     fetchToken: 0,
+    cueGen: 0,
     list: [props.id].concat(Array.isArray(props.queue) ? props.queue.filter((q) => q && q !== props.id) : []),
     // Cinema Mode's trailers lead the queue Details hands over.
     prerolls: Number(props.prerolls) || 0,
@@ -1577,8 +1578,10 @@ export default function Player(props) {
   }
   async function loadCues(stream, quiet) {
     const index = stream.index
+    // Cleared drawing (Silo burning the same track in) keeps the index, so a fetch it dropped is told by its gen.
+    const gen = ++my.cueGen
     const data = await trackFetch(playback.fetchSubtitleData(stream))
-    if (my.subIndex !== index) return
+    if (my.subIndex !== index || gen !== my.cueGen) return
     my.cues = data && data.TrackEvents ? data.TrackEvents.slice().sort((a, b) => a.StartPositionTicks - b.StartPositionTicks) : null
     if (!my.cues && !quiet) toast($L('Subtitles could not be loaded'))
   }
@@ -1613,6 +1616,7 @@ export default function Player(props) {
   // Whatever draws the primary track stops: the cues, libass and libpgs, the file reader, and the host's or AVPlay's own.
   function clearSubtitleDrawing() {
     my.cues = null
+    my.cueGen++
     s.cue = ''
     clearSubtitleFetch()
     bitmapSubs.stop()
