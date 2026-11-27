@@ -822,9 +822,10 @@ export const createSiloPlayback = ({call, getBaseUrl, getUserId, getAccessToken,
 		// sets again after a reload. Asking for another one changes the audio.
 		const audioChange = changes(body.AudioStreamIndex, session.playingAudioStreamIndex);
 		const offPlan = changes(body.AudioStreamIndex, session.audioStreamIndex);
-		// The original file failed here, or the TV can't play the plan's own track from it, so Silo tries something
-		// else.
-		const failure = direct && (body.DirectPlayFailed === true || (body.AudioNotNative === true && body.AudioStreamIndex != null && !offPlan));
+		// The stream failed here, whatever its delivery, or the TV can't play the plan's own track from the original
+		// file, so Silo tries something else.
+		const failure = body.PlaybackFailed === true
+			|| (direct && (body.DirectPlayFailed === true || (body.AudioNotNative === true && body.AudioStreamIndex != null && !offPlan)));
 		const trackChange = !failure && (audioChange || changes(body.SubtitleStreamIndex, session.subtitleStreamIndex));
 		const qualityChange = !failure && !trackChange && kbps(body.MaxStreamingBitrate) !== session.bandwidthCapKbps;
 		let operation = 'seek_reanchor';
@@ -847,18 +848,19 @@ export const createSiloPlayback = ({call, getBaseUrl, getUserId, getAccessToken,
 			const audio = session.source && body.AudioStreamIndex != null ? siloTrackForStreamIndex(session.source, body.AudioStreamIndex) : null;
 			if (audio && audio.kind === 'audio') tracks.audio = {id: `file:${fileId}:audio:${audio.ordinal}`, index: audio.ordinal};
 		}
-		if (trackChange) {
+		// A failure keeps the subtitle the viewer has; only a track change can turn it off.
+		if (trackChange || failure) {
 			if (body.SubtitleStreamIndex === -1) {
-				delete tracks.subtitle;
+				if (trackChange) delete tracks.subtitle;
 			} else if (body.SubtitleStreamIndex != null) {
 				const combined = newSubtitle ?? planSubtitle();
 				if (combined != null) tracks.subtitle = {id: `file:${fileId}:subtitle:${combined}`, index: combined};
 			}
 		}
 		const first = session.startBody;
-		// A track the TV refused from the original file keeps Silo off the file for the rest of the session, as it does
-		// for a session started with one.
-		if (body.AudioNotNative === true && body.AudioStreamIndex != null) session.offOriginal = true;
+		// An original file that failed, or a track the TV refused from it, keeps Silo off the file for the rest of the
+		// session, as it does for a session started that way.
+		if ((failure && direct) || (body.AudioNotNative === true && body.AudioStreamIndex != null)) session.offOriginal = true;
 		const deliveries = first.client_playback_context?.deliveries;
 		const context = session.offOriginal && deliveries?.original_http
 			? {...first.client_playback_context, deliveries: {...deliveries, original_http: {...deliveries.original_http, enabled: false}}}
