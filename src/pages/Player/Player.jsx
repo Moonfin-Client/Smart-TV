@@ -2729,9 +2729,10 @@ export default function Player(props) {
       if (my.nativeSub && text !== s.cue) s.cue = text
     }),
     engine.on('subFallback', (stream) => nativeFallback(stream)),
-    // The TV's own track list didn't match, so the server sends a stream with only the picked track in it.
+    // The TV's own track list didn't match, so the server sends a stream with only the picked track in it. Silo is
+    // told the TV couldn't play it from the file, as the audio menu does, or it could send the same file back.
     engine.on('audioMismatch', (index) => {
-      if (index === my.audioIndex) reloadWithAudio(index)
+      if (index === my.audioIndex) reloadWithAudio(index, true)
     }),
     // A stream opened held, for the group or after a paused Silo seek, is up and waiting on its first frame.
     engine.on('held', () => {
