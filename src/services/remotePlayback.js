@@ -1,12 +1,10 @@
-// Answers another client that starts music here: "Play on..." from a phone, or a remote command from
-// the server. remoteControl.js had the command plumbing, but nothing ever registered a player for it
-// to drive and App's playItems was a no-op, so remote playback could not work.
-//
-// Scope: audio only. Video playback is wired by the Player page itself.
+// Starts music another client sends here, a phone's "Play on..." or a command from the server, and
+// lets it drive the music player.
 import { api } from './jellyfinApi.js'
 import { router } from '../app/router.js'
 import * as player from '../state/audioPlayer.js'
 import { setPlayerControls } from './remoteControl.js'
+import { remoteQueue } from './remoteQueue.js'
 
 const TICKS = 10000000
 const itemsOf = (res) => (Array.isArray(res) ? res : (res && res.Items) || [])
@@ -21,25 +19,14 @@ export const playItems = async (itemIds, options = {}) => {
 		.catch(() => null)
 	// The sender may have moved on while the lookup ran.
 	if (options.isCurrent && !options.isCurrent()) return
-	const items = itemsOf(res)
-	if (!items.length) return
-	// getItems does not promise the order asked for, so put the queue back in the sender's order and
-	// keep repeated ids as repeated tracks — each its own entry, so selecting the second copy of a
-	// track lands on the row that was asked for rather than the first match.
-	const byId = new Map(items.map((item) => [String(item.Id), item]))
-	const ordered = ids.map((id) => {
-		const item = byId.get(id)
-		return item ? {...item} : null
-	}).filter(Boolean)
-	if (!ordered.length) return
-	const start = Math.min(Math.max(0, options.startIndex || 0), ordered.length - 1)
-	player.play(ordered, start)
-	if (options.startPositionTicks > 0) player.seek(options.startPositionTicks / TICKS)
+	const queue = remoteQueue(ids, itemsOf(res), options.startIndex)
+	if (!queue) return
+	player.play(queue.tracks, queue.index, (options.startPositionTicks || 0) / TICKS)
 	router.to('/nowplaying')
 }
 
-// The transport commands remoteControl.js forwards. Registered at boot; a video player pushes its own
-// controls on top while it plays and hands back to these when it closes.
+// The transport commands remoteControl.js forwards. A video player pushes its own controls on top
+// while it plays and hands back to these when it closes.
 const controls = {
 	pause: () => {
 		if (active() && player.audio.playing) player.toggle()

@@ -168,7 +168,17 @@ const element = () => {
   return el
 }
 
-const load = async (i, directRefused = false) => {
+// A seek made before the source loads is lost, so a queue that starts part way into its first
+// track seeks once the track's length is known.
+const seekWhenLoaded = (my, seconds) => {
+  const seekOnce = () => {
+    el.removeEventListener('loadedmetadata', seekOnce)
+    if (my === token) el.currentTime = seconds
+  }
+  el.addEventListener('loadedmetadata', seekOnce)
+}
+
+const load = async (i, directRefused = false, startSeconds = 0) => {
   const my = ++token
   const track = queue[i]
   cur = i
@@ -197,6 +207,7 @@ const load = async (i, directRefused = false) => {
     })
     if (my !== token) return
     element().src = info.url
+    if (startSeconds > 0) seekWhenLoaded(my, startSeconds)
     startPlay()
   } catch (e) {
     console.warn('[audio] could not start', track.Id, e)
@@ -244,7 +255,7 @@ const release = () => {
   audio.orderVersion = audio.orderVersion + 1
 }
 
-export const play = (tracks, startIndex = 0) => {
+export const play = (tracks, startIndex = 0, startSeconds = 0) => {
   if (!tracks || !tracks.length) return
   attach()
   if (ours()) pb.reportStop(ticks())
@@ -254,7 +265,7 @@ export const play = (tracks, startIndex = 0) => {
   audio.repeat = 'off'
   cur = Math.max(0, Math.min(startIndex || 0, queue.length - 1))
   buildOrder()
-  load(cur)
+  load(cur, false, startSeconds)
 }
 
 export const toggleShuffle = () => {

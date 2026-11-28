@@ -551,6 +551,7 @@ const Shell = (props) => {
         transportHeld: roomBlocksTransport,
       }),
     )
+    remotePlayback.installRemotePlayback()
     router.to('/')
   })
   onCleanup(() => window.removeEventListener('keydown', onKey, true))

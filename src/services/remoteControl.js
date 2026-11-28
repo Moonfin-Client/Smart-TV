@@ -31,20 +31,18 @@ const VOLUME_STEP = 10;
 
 const REPEAT_MODES = {repeatall: 'all', repeatone: 'one'};
 
-// What the app and the running player hand over, each as a stack: the most recent registration wins
-// (a video player over the music player) and unregistering hands control back to the one below, so
-// the music player is still reachable after a video ends.
-const appRefs = [];
+// What the app hands over, as a ref so a command always reaches its latest version. Players stack:
+// the newest wins (a video over the music player) and unregistering hands back to the one below.
+let appRef = null;
 const playerRefs = [];
 let unbindSocket = null;
 let remoteSearch = null;
 let navigationGeneration = 0;
 
 export const setAppControls = (ref) => {
-	appRefs.push(ref);
+	appRef = ref;
 	return () => {
-		const at = appRefs.lastIndexOf(ref);
-		if (at >= 0) appRefs.splice(at, 1);
+		if (appRef === ref) appRef = null;
 	};
 };
 
@@ -56,7 +54,7 @@ export const setPlayerControls = (ref) => {
 	};
 };
 
-const app = () => appRefs.length ? appRefs[appRefs.length - 1].current : null;
+const app = () => appRef?.current || null;
 const player = () => playerRefs.length ? playerRefs[playerRefs.length - 1].current : null;
 
 // The mini player's buttons drive the running player through the same controls a remote gets.
@@ -65,7 +63,7 @@ export const runPlayerCommand = (name) => player()?.[name]?.();
 // Lets the running player report its stop and let go of the stream before another item takes
 // its place.
 export const releasePlayer = async () => {
-	await player()?.release();
+	await player()?.release?.();
 };
 
 const clampVolume = (value) => Math.min(100, Math.max(0, value));
@@ -245,12 +243,12 @@ const handleGeneralCommand = async (data) => {
 			break;
 		case 'setaudiostreamindex': {
 			const index = toInt(arg('Index'));
-			if (index != null) player()?.setAudioStream(index);
+			if (index != null) player()?.setAudioStream?.(index);
 			break;
 		}
 		case 'setsubtitlestreamindex': {
 			const index = toInt(arg('Index'));
-			if (index != null) player()?.setSubtitleStream(index < 0 ? -1 : index);
+			if (index != null) player()?.setSubtitleStream?.(index < 0 ? -1 : index);
 			break;
 		}
 		case 'setrepeatmode': {
