@@ -448,10 +448,10 @@ export default function Home(props) {
     }
     try {
       const got = await loadRows(startBar)
-      if (got.g !== gen) return
-      startBar(got.featured)
+      // A settings reload that took over the rows still leaves the bar and the skeleton to this load.
+      startBar(got.featured || [cache.memoryCache.featuredItems, cache.memoryCache.featuredConfigKey])
       // The other sections load alongside the bar.
-      if (got.after) got.after()
+      if (got.g === gen && got.after) got.after()
       if (mode() === 'bar') await barRead
     } catch (e) {
       console.warn('[home] load failed', e)
