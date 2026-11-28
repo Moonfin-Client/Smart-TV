@@ -114,6 +114,8 @@ export default function Home(props) {
   let slots = []
   let ctx = null
   let gen = 0
+  // Counts full loads, so a newer load() or leaving Home stops an older one, where a settings reload doesn't.
+  let loads = 0
   let rowsKey
   let barKey
   let paging = {}
@@ -431,6 +433,7 @@ export default function Home(props) {
   // Loading clears once both the bar's titles and the first phase's rows are in, or the first rows
   // when there's no bar. The bar is asked for alongside those rows rather than after.
   const load = async () => {
+    const mine = ++loads
     setLoading(true)
     setMode(barEnabled() ? 'bar' : 'rows')
     // Signing in as someone else throws the rows away. An ordinary load keeps them.
@@ -448,6 +451,7 @@ export default function Home(props) {
     }
     try {
       const got = await loadRows(startBar)
+      if (mine !== loads) return
       // A settings reload that took over the rows still leaves the bar and the skeleton to this load.
       startBar(got.featured || [cache.memoryCache.featuredItems, cache.memoryCache.featuredConfigKey])
       // The other sections load alongside the bar.
@@ -461,6 +465,7 @@ export default function Home(props) {
     // shortcut: this calls requestAnimationFrame from a page. Move it behind src/platform if a
     // target lacks it.
     if (mode() === 'bar') await new Promise((resolve) => requestAnimationFrame(resolve))
+    if (mine !== loads) return
     setLoading(false)
     markHomeReady()
     // An overlay opened while Home loaded (who's watching, an update, a message) keeps focus, and
@@ -694,6 +699,7 @@ export default function Home(props) {
   })
   onCleanup(() => {
     gen++
+    loads++
     clearTimeout(alertTimer)
     clearTimeout(settingsTimer)
     clearTimeout(backTimer)
