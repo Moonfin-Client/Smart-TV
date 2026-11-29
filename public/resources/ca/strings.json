@@ -3495,5 +3495,10 @@
     "Valentine's Rom-Coms": "Comèdies romàntiques de Sant Valentí",
     "Roku OS Version": "Versió del sistema operatiu de Roku",
     "Date Added (Newest First)": "Data d'addició (més recents primer)",
-    "Date Added (Oldest First)": "Data d'addició (més antigues primer)"
+    "Date Added (Oldest First)": "Data d'addició (més antigues primer)",
+    "Order in which selected media bar slides are displayed": "Ordre en què es mostren les diapositives seleccionades de la barra multimèdia",
+    "Release Date (Newest First)": "Data de llançament (més recents primer)",
+    "Release Date (Oldest First)": "Data de llançament (més antigues primer)",
+    "Source Default": "Per defecte de la font",
+    "Hidden libraries stay hidden on this device only, since Plex doesn't keep this setting.": "Les biblioteques amagades només es mantenen amagades en aquest dispositiu, ja que Plex no conserva aquesta configuració."
 }
