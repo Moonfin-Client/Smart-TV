@@ -1,16 +1,16 @@
 import { Show } from 'solid-js'
 import { hex } from '../../color.js'
-import { shadowColor } from '../../theme.js'
+import { shadowColor, theme } from '../../theme.js'
 import { textWidth } from './measure.js'
 import { tx } from '../../fx.js'
+import StillLabels from '../details/StillLabels.jsx'
 
-// One card of a library grid. Grid owns focus and passes `focused`. Only the artwork rings, so a card
-// without art grows but draws no ring. The page lays the cell out once in `opts`: cellW and cellH,
-// padX and padY, the card's width and art height, and the text below it.
+// One card of a library grid. Grid owns focus and passes `focused`. Only the artwork rings, in the
+// focus color, so a card without art grows but draws no ring. The page lays the cell out once in
+// `opts`: cellW and cellH, padX and padY, the card's width and art height, and the text below it.
 const BADGE_SHADOW = { color: shadowColor('#00000099'), x: 0, y: 1, blur: 4, spread: 0 }
 const SERVER_SHADOW = { color: shadowColor('#00000080'), x: 0, y: 1, blur: 3, spread: 0 }
 const WHITE_EDGE = { width: 1, color: hex('#ffffff') }
-const RING = { width: 3, color: hex('#ffffff') }
 const COVER = { resizeMode: { type: 'cover' } }
 const CLEAR = '#00000000'
 
@@ -77,7 +77,7 @@ export default function LibraryTile(props) {
           height={o().posterH}
           borderRadius={8}
           color={CLEAR}
-          border={o().ring || RING}
+          border={{ width: 3, color: hex(theme().focus) }}
           alpha={ring() && c().image ? 1 : 0}
           transition={tx({ alpha: ease() })}
         />
@@ -91,6 +91,7 @@ export default function LibraryTile(props) {
             <Disc x={o().cardW - 36} y={8} fill={o().watchedBg} icon="icons/lib_check.webp" ink={o().onBadge} />
           </Show>
         </view>
+        <StillLabels w={o().cardW} h={o().posterH} item={c().raw} scale={0.85} top={c().fav ? 40 : 8} topRight={c().played ? 40 : 8} />
         <view>
           {/* How many servers hold a merged card's title. */}
           <Show when={c().servers > 1}>
@@ -123,7 +124,7 @@ export default function LibraryTile(props) {
               lineHeight={o().tLh || 22.8}
               maxWidth={o().cardW + 6}
               maxLines={1}
-              color="#ffffff"
+              color={o().titleColor || '#ffffff'}
             >
               {c().title || ''}
             </text>
