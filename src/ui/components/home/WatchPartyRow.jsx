@@ -23,7 +23,6 @@ const GAP = 24
 // The start card's 3px dashed border sits outside its 384 by 216 box.
 const START_W = 390
 const START_H = 222
-const RING = { width: 4, color: 0xffffffff }
 
 const cardLine = (room) => {
   if (room.kind === 'syncplay') return `${room.hostName} · ${room.memberCount}`
@@ -45,21 +44,13 @@ const artOf = (room) => {
 
 // The chips across the top: Watch Party or SyncPlay where both are listed, and PIN, 8px apart,
 // each 14px in from its ends inside a 1px border.
-const chipsOf = (room, labels) => {
+const chipsOf = (room, labels, colors) => {
   const out = []
   let x = 0
   const add = (k, text, party, lock) => {
     const w = 30 + (lock ? 23 : 0) + textWidth(text, 17, 'medium')
-    out.push({
-      k,
-      x,
-      w,
-      text,
-      lock,
-      fill: party ? '#0b3a4cff' : '#2e2e2eff',
-      ink: party ? '#8fdcf7ff' : '#e6e6e6ff',
-      edge: { width: 1, color: party ? 0x1d6f8fff : 0x6a6a6aff },
-    })
+    const c = party ? colors.party : colors.pin
+    out.push({ k, x, w, text, lock, fill: c.fill, ink: c.ink, edge: c.edge })
     x += w + 8
   }
   if (labels) add('kind', room.kind === 'syncplay' ? $L('SyncPlay') : $L('Watch Party'), room.kind !== 'syncplay', false)
@@ -88,7 +79,7 @@ export default function WatchPartyRow(props) {
         k: `${room.kind}-${room.roomId}`,
         x: i * (CARD_W + GAP),
         srcs: artOf(room),
-        chips: chipsOf(room, labels),
+        chips: chipsOf(room, labels, L().party),
         line,
         lineFont: fontFor(line, 'medium'),
         // The line starts right after the dot, with no gap.
@@ -190,7 +181,7 @@ export default function WatchPartyRow(props) {
             <For each={cards()}>
               {(c) => (
                 <view x={c.x} width={CARD_W} height={CARD_H}>
-                  <view width={CARD_W} height={CARD_H} borderRadius={12} color="#222222ff" />
+                  <view width={CARD_W} height={CARD_H} borderRadius={12} color={L().party.card} />
                   <PartyImage srcs={c.srcs} w={CARD_W} h={CARD_H} r={12} />
                   <view x={12} y={170} width={c.pillW} height={34} borderRadius={9} color="#101010d9">
                     <view x={12} y={11.5} width={11} height={11} borderRadius={5.5} color={c.dot} />
@@ -215,8 +206,8 @@ export default function WatchPartyRow(props) {
             </For>
           </view>
           <view x={startX()} width={START_W} height={START_H}>
-            <view width={START_W} height={START_H} src="images/party-start-dash.webp" color="#4a4a4aff" />
-            <view x={173} y={67.5} width={44} height={44} src="party/plus.webp" color="#d6d6d6ff" />
+            <view width={START_W} height={START_H} src="images/party-start-dash.webp" color={L().party.startDash} />
+            <view x={173} y={67.5} width={44} height={44} src="party/plus.webp" color={L().party.startInk} />
             <text
               x={0}
               y={121.5 + cssShift(22)}
@@ -226,12 +217,12 @@ export default function WatchPartyRow(props) {
               maxWidth={START_W}
               contain="width"
               textAlign="center"
-              color="#d6d6d6ff"
+              color={L().party.startInk}
             >
               {$L('Start a watch party')}
             </text>
           </view>
-          <view x={ring().x} y={-4} width={ring().w} height={ring().h} borderRadius={16} color="#00000000" border={RING} alpha={focused() ? 1 : 0} />
+          <view x={ring().x} y={-4} width={ring().w} height={ring().h} borderRadius={16} color="#00000000" border={L().party.ring} alpha={focused() ? 1 : 0} />
         </view>
       </view>
     </view>
