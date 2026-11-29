@@ -416,8 +416,8 @@ const makeVideo = (audioTracks) => {
   await engine.stop()
 }
 {
-  // The playback stats: a stall once the picture moves is a rebuffer, the first load and a seek aren't,
-  // and the device's own player reports no bytes or buffer limit.
+  // The playback stats: a stall once it plays is a rebuffer, but the first load and a seek, up to when it
+  // plays again, aren't. The device's own player reports no bytes or buffer limit.
   const v = makeVideo()
   v.buffered = { length: 1, start: () => 0, end: () => 42 }
   globalThis.__video = v
@@ -425,14 +425,15 @@ const makeVideo = (audioTracks) => {
   await engine.open({ url: 'http://s/v.mp4', playMethod: 'DirectPlay' })
   v.fire('waiting')
   assert.equal(engine.playbackStats().rebuffers, 0)
-  v.currentTime = 10
-  v.fire('timeupdate')
-  v.currentTime = 12
-  v.fire('timeupdate')
+  v.fire('playing')
   v.seeking = true
+  v.currentTime = 12
+  v.fire('seeking')
+  v.fire('waiting')
+  v.seeking = false
   v.fire('waiting')
   assert.equal(engine.playbackStats().rebuffers, 0)
-  v.seeking = false
+  v.fire('playing')
   v.fire('waiting')
   assert.deepEqual(engine.playbackStats(), { bufferAhead: 30, bufferCeiling: null, bytes: null, rebuffers: 1 })
   engine.resetPlaybackStats()

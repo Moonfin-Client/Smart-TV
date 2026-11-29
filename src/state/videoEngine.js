@@ -53,6 +53,7 @@ let hlsStarted = () => true
 // What the playback stats overlay reads: stalls since the title started, and the bytes hls.js has
 // loaded. A fragment's stats.loaded grows as its bytes arrive, so the count moves while it loads.
 let rebuffers = 0
+let playedSinceSeek = false
 let loadedBytes = 0
 let loadingFrags = []
 let tz = null
@@ -290,11 +291,16 @@ const videoEvents = {
     lastTick = t
     emit('time', t + line.offset)
   },
-  playing: () => playing(),
+  playing: () => {
+    playedSinceSeek = true
+    playing()
+  },
   pause: () => paused(),
+  seeking: () => (playedSinceSeek = false),
   waiting: () => {
-    // Seeks and the first load wait too. Only a stall mid-play counts as a rebuffer.
-    if (moved && !video.seeking) rebuffers++
+    // The first load and a seek wait too, and a seek made while paused waits again as it plays, so a
+    // stall only counts once it has played since the open or the last seek.
+    if (playedSinceSeek && !video.seeking) rebuffers++
     emit('buffering', true)
   },
   canplay: () => emit('buffering', false),
@@ -727,6 +733,7 @@ export const open = async (opts) => {
   heldPlay = null
   ended = false
   moved = false
+  playedSinceSeek = false
   lastTick = null
   timedOut = false
   lastError = null
@@ -918,12 +925,7 @@ export const playbackStats = () => {
   let bufferCeiling = null
   if (hls) {
     countLoaded()
-    // hls.js's own limit: maxBufferLength, raised while maxBufferSize holds more at this level's
-    // bitrate, up to maxMaxBufferLength.
-    const config = hls.config
-    const level = hls.levels && hls.levels[Math.max(0, hls.currentLevel)]
-    const bySize = level && level.bitrate ? (config.maxBufferSize * 8) / level.bitrate : 0
-    bufferCeiling = Math.round(Math.min(Math.max(config.maxBufferLength, bySize), config.maxMaxBufferLength))
+    bufferCeiling = Math.round(hls.maxBufferLength)
   }
   return { bufferAhead: bufferedAhead(), bufferCeiling, bytes: hls ? loadedBytes : null, rebuffers }
 }
