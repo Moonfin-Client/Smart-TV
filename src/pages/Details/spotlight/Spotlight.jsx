@@ -12,6 +12,7 @@ import { hex } from '../../../ui/color.js'
 import { shadowColor, sideNavRoom } from '../../../ui/theme.js'
 import { wrapLines } from '../../../ui/components/details/measure.js'
 import { getServerType } from '../../../services/jellyfinApi.js'
+import { formatDetailReleaseDate } from '../../../utils/dateFormat.js'
 import { getBackdropId, getImageUrl } from '../../../utils/helpers.js'
 import { scrimSrc } from '../../../utils/scrimImage.js'
 import { checkSeerr } from '../../../state/seerr.js'
@@ -193,7 +194,7 @@ export default function Spotlight(props) {
     const multipleVersions = bag.supportsSelection && (it.MediaSources || []).length > 1
     const version = multipleVersions && ms && bag.showsSection('versionBadge') ? `[ ${ms.Name || 'Default'} ]` : ''
     const meta = spotlightMetaPieces({
-      item: it, year: it.ProductionYear || '', officialRating: it.OfficialRating || '', seasonCount: it.ChildCount || L.seasons.length || 0,
+      item: it, year: isPerson ? '' : formatDetailReleaseDate(it, { showFullDate: Boolean(s.detailShowFullDate), dateFormat: s.dateFormat }), officialRating: it.OfficialRating || '', seasonCount: it.ChildCount || L.seasons.length || 0,
       episodeCount: L.episodes.length || it.ChildCount || 0, genres: it.Genres || [], upcomingEpisodeText: bag.upcoming,
       hasSeerrPills: Boolean(bag.seerr.statusPills && bag.seerr.statusPills.length), settings: s,
     })
@@ -208,7 +209,7 @@ export default function Spotlight(props) {
       overview: overviewText, overviewExpanded: untrack(overviewExpanded), hasActions: row.buttons.length > 0, incomplete: bag.incomplete, downloadsH: bars.h,
     }, t)
     setHero({ rects: laid.rects, imgs: laid.imgs, texts: laid.texts })
-    setOv(laid.overview ? { show: true, x: laid.overview.x, y: laid.overview.y, text: overviewText, font: fontFor(overviewText), box: laid.overview.box } : NO_OV)
+    setOv(laid.overview ? { show: true, x: laid.overview.x, y: laid.overview.y, text: overviewText, font: fontFor(overviewText), box: laid.overview.box, person: isPerson } : NO_OV)
     setAct({ buttons: row.buttons, x: x0, y: laid.actionsY, w: HERO_W, held: !bag.settled, glass: glassFor(it, server, back, shadeColor, scrimUrl) })
     setDl({ x: x0, y: laid.downloadsY, bars })
 
@@ -441,6 +442,7 @@ export default function Spotlight(props) {
           box={ov().box}
           expanded={overviewExpanded()}
           tokens={tokens()}
+          person={ov().person}
           onOverviewToggle={onOverviewToggle}
         />
         <ActionButtons
