@@ -1,4 +1,5 @@
 import $L from '../../services/i18n.js';
+import {isRoku} from '../../platform.js';
 import {SUBTITLE_FONTS} from '../../services/subtitleFonts';
 
 import {PLAYBACK_TIME_DISPLAYS, PLAYBACK_TIME_SLOTS} from '../../utils/playbackTimeLabels';
@@ -31,10 +32,32 @@ export const getMediaBarSourceOptions = () => [
 	{ value: 'newReleases', label: $L('New Releases') }
 ];
 
+export const getMediaBarSortOrderOptions = () => [
+	{ value: 'default', label: $L('Source Default') },
+	{ value: 'random', label: $L('Random') },
+	{ value: 'dateAddedDesc', label: $L('Date Added (Newest First)') },
+	{ value: 'dateAddedAsc', label: $L('Date Added (Oldest First)') },
+	{ value: 'releaseDateDesc', label: $L('Release Date (Newest First)') },
+	{ value: 'releaseDateAsc', label: $L('Release Date (Oldest First)') }
+];
+
 export const getDateFormatOptions = () => [
 	{ value: 'system', label: $L('Locale Default') },
 	{ value: 'monthDay', label: $L('Month / Day (Nov 10)') },
 	{ value: 'dayMonth', label: $L('Day / Month (10 Nov)') }
+];
+
+export const getDetailOriginalTitleModeOptions = () => [
+	{ value: 'off', label: $L('Off') },
+	{ value: 'replace', label: $L('Show Original Title') },
+	{ value: 'subtitle', label: $L('Show as Sub-Title') },
+	{ value: 'parentheses', label: $L('Show in Parentheses') }
+];
+
+export const getLibraryOriginalTitleModeOptions = () => [
+	{ value: 'off', label: $L('Off') },
+	{ value: 'replace', label: $L('Show Original Title') },
+	{ value: 'parentheses', label: $L('Show in Parentheses') }
 ];
 
 export const getNewReleaseDaysOptions = () => [
@@ -606,10 +629,11 @@ export const getTrickplayModeOptions = () => [
 	{ value: 'full', label: $L('Full Screen') }
 ];
 
+// Roku's player always keeps the picture's shape, so it has no Stretch.
 export const getZoomModeOptions = () => [
 	{ value: 'fit', label: $L('Fit') },
 	{ value: 'autoCrop', label: $L('Zoom to Fill') },
-	{ value: 'stretch', label: $L('Stretch') }
+	...(isRoku() ? [] : [{ value: 'stretch', label: $L('Stretch') }])
 ];
 
 export const getMediaSegmentAutoHideOptions = () => [

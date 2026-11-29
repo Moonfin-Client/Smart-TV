@@ -50,6 +50,12 @@ let mode = null
 let video = null
 let hls = null
 let hlsStarted = () => true
+// What the playback stats overlay reads: stalls since the title started, and the bytes hls.js has
+// loaded. A fragment's stats.loaded grows as its bytes arrive, so the count moves while it loads.
+let rebuffers = 0
+let playedSinceSeek = false
+let loadedBytes = 0
+let loadingFrags = []
 let tz = null
 let tzTracks = null
 let avPaused = false
@@ -285,9 +291,18 @@ const videoEvents = {
     lastTick = t
     emit('time', t + line.offset)
   },
-  playing: () => playing(),
+  playing: () => {
+    playedSinceSeek = true
+    playing()
+  },
   pause: () => paused(),
-  waiting: () => emit('buffering', true),
+  seeking: () => (playedSinceSeek = false),
+  waiting: () => {
+    // The first load and a seek wait too, and a seek made while paused waits again as it plays, so a
+    // stall only counts once it has played since the open or the last seek.
+    if (playedSinceSeek && !video.seeking) rebuffers++
+    emit('buffering', true)
+  },
   canplay: () => emit('buffering', false),
   ended: () => {
     if (landedOnEnd(video.currentTime)) return reopenAtTarget()
@@ -317,6 +332,7 @@ const destroyHls = () => {
     hls.destroy()
     hls = null
   }
+  loadingFrags = []
 }
 
 const openVideo = async (o) => {
@@ -376,6 +392,14 @@ const openVideo = async (o) => {
     )
     hls = made.hls
     hlsStarted = made.started
+    // A retry replaces the fragment's stats, so a failed load is counted before it.
+    hls.on(Hls.Events.ERROR, countLoaded)
+    hls.on(Hls.Events.FRAG_LOADING, (_event, data) => {
+      countLoaded()
+      // A retry loads the same fragment again with fresh stats, so its old entry goes first.
+      loadingFrags = loadingFrags.filter((entry) => entry.frag !== data.frag)
+      loadingFrags.push({ frag: data.frag, counted: 0 })
+    })
   } else {
     // The Xbox console player opens the stream as the src is set, in Dolby Vision or with
     // passthrough when the session calls for it. Every other element ignores this.
@@ -709,6 +733,7 @@ export const open = async (opts) => {
   heldPlay = null
   ended = false
   moved = false
+  playedSinceSeek = false
   lastTick = null
   timedOut = false
   lastError = null
@@ -879,6 +904,31 @@ export const liveRange = () => {
 // The web player's dropped frame count, null where there is none.
 export const droppedFrames = () =>
   mode === 'video' && video && typeof video.getVideoPlaybackQuality === 'function' ? video.getVideoPlaybackQuality().droppedVideoFrames : null
+
+const countLoaded = () => {
+  loadingFrags = loadingFrags.filter((entry) => {
+    const stats = entry.frag.stats || {}
+    const loaded = stats.loaded || 0
+    loadedBytes += Math.max(0, loaded - entry.counted)
+    entry.counted = loaded
+    return !(stats.loading && stats.loading.end > 0) && !stats.aborted
+  })
+}
+export const resetPlaybackStats = () => {
+  rebuffers = 0
+}
+// What the playback stats overlay shows, or null on AVPlay, which reports none of it. The device's
+// own player says what it has buffered but not what it downloads or how far it will buffer, so
+// `bytes` and `bufferCeiling` are null without hls.js.
+export const playbackStats = () => {
+  if (mode !== 'video' || !video) return null
+  let bufferCeiling = null
+  if (hls) {
+    countLoaded()
+    bufferCeiling = Math.round(hls.maxBufferLength)
+  }
+  return { bufferAhead: bufferedAhead(), bufferCeiling, bytes: hls ? loadedBytes : null, rebuffers }
+}
 // The picture's box on the page, which the ASS renderer sizes itself to. Null on Tizen.
 export const subtitleRect = () => (mode === 'video' ? contentRect : null)
 
