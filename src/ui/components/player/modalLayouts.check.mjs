@@ -1,7 +1,10 @@
 // Self-check for modalLayouts.js: node src/ui/components/player/modalLayouts.check.mjs
 // Expected numbers were measured at 1080p for Hunter x Hunter's info, chapters and cast.
 import assert from 'node:assert/strict'
-import { INFO, infoLayout, infoThumb, chapterCards, castCards, rowScroll, rowWidth, CHAPTER, CAST } from './modalLayouts.js'
+import { stubUnloadable } from '../../../../scripts/stubUnloadable.mjs'
+
+stubUnloadable()
+const { INFO, infoLayout, infoThumb, chapterCards, castCards, rowScroll, rowWidth, CHAPTER, CAST } = await import('./modalLayouts.js')
 
 const near = (a, b, msg) => assert.ok(Math.abs(a - b) < 0.1, `${msg}: ${a} vs ${b}`)
 
@@ -24,6 +27,9 @@ assert.equal(info.right[0].x + info.right[0].w, INFO.INNER_W - INFO.PAD_X, 'valu
 assert.equal(info.right[0].bold, true)
 const two = infoLayout([{ id: 's', title: 'S', rows: [{ label: 'L', value: 'a\nb' }] }])
 near(two.h, 58.59 + 10 + 2 * 25.7 + 27, 'a value with a line break takes two lines')
+const name = 'The.Simpsons.S30E02.Heartbreak.Hotel.1080p.DSNP.WEB-DL.DD+5.1.H.264-playWEB.mkv'
+const file = infoLayout([{ id: 'f', title: 'File', rows: [{ label: 'Name', value: name }, { label: 'Container', value: 'MKV' }] }])
+assert.ok(file.right[1].y - file.right[0].y >= 10 + 2 * 25.7 - 0.01, 'a file name with no spaces gets the lines it wraps to')
 
 assert.deepEqual(infoThumb(0, 500, 400), { h: 0, y: 0 }, 'no thumb when it all fits')
 const th = infoThumb(195, 856.4, 1051.4)
