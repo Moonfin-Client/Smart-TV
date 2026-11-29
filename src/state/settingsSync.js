@@ -267,7 +267,7 @@ export const SYNCABLE_KEYS = [
   'mediaBarOverlayColor', 'mediaBarOverlayOpacity',
   'homeRows', 'homeRowsStyle', 'modernCardsOnMyMediaRow', 'detailScreenStyle', 'detailOriginalTitleMode', 'detailExpandedTabs', 'fullScreenRows', 'homeRowsPosterSize', 'useSeriesThumbnails',
   'episodePreviewEnabled', 'mediaPreviewMode', 'previewAudioEnabled', 'previewVolume',
-  'hideDetailsMediaDescription', 'detailUseSeriesThumbnails', 'hideHomeMediaDescription',
+  'hideDetailsMediaDescription', 'detailUseSeriesThumbnails', 'detailShowFullDate', 'hideHomeMediaDescription',
   'hideHomeWatchProgress', 'hideHomeUnwatchedCount',
   'personPageSortOption', 'personPageGroupItems',
   'personalRatingStyle', 'recentlyReleasedSeriesType', 'mergeRecentRowsByType', 'hideWatchedInRecentRows', 'playlistsGroupByType', 'groupItemsIntoCollections',

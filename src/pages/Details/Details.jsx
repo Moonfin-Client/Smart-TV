@@ -7,7 +7,7 @@ import TabCells from '../../ui/components/details/TabCells.jsx'
 import UpNextCard from '../../ui/components/details/UpNextCard.jsx'
 import Overview from '../../ui/components/details/Overview.jsx'
 import FileInfo from '../../ui/components/details/FileInfo.jsx'
-import SeerrTab from '../../ui/components/details/SeerrTab.jsx'
+import SeerrTab, { seerrTabLayout } from '../../ui/components/details/SeerrTab.jsx'
 import SeerrStatusDownloads, { downloadsLayout, pollSeerr, withDownloads } from '../../ui/components/seerr/SeerrStatusDownloads.jsx'
 import { byKey } from '../../ui/components/details/keyed.js'
 import { appHidden } from '../../ui/components/details/env.js'
@@ -20,6 +20,7 @@ import { withoutBlockedItems } from '../../services/parentalControls.js'
 import { startServerShuffle } from '../../services/serverShuffle.js'
 import { buildDisplayRatings, fetchEpisodeRatings, fetchRatings, getContentType, getTmdbId, isMdblistEnabled, isRatingSourceEnabled } from '../../services/mdblistApi.js'
 import { searchesForTrailer } from '../../services/youtubeTrailer.js'
+import { formatDetailReleaseDate } from '../../utils/dateFormat.js'
 import { formatDuration, getBackdropId, getImageUrl, getLogoUrl } from '../../utils/helpers.js'
 import { formatPlaybackEndsAt } from '../../utils/playbackTimeLabels.js'
 import { formatFileSize } from '../../utils/formatFileSize.js'
@@ -558,7 +559,7 @@ export default function Details(props) {
       : metaPieces({
           item: it,
           settings: s,
-          year: it.ProductionYear || '',
+          year: formatDetailReleaseDate(it, { showFullDate: Boolean(s.detailShowFullDate), dateFormat: s.dateFormat }),
           officialRating: it.OfficialRating || '',
           runtime,
           endsAt,
@@ -634,6 +635,7 @@ export default function Details(props) {
         title: isEpisode || !logoLive ? formatInlineTitle((m.bookSeries ? m.bookSeries.Name : it.Name) || '', eligibleOriginalTitle(m.bookSeries || it), s.detailOriginalTitleMode) : '',
         originalSubtitle: detailOriginalTitleSubtitle((m.bookSeries ? m.bookSeries.Name : it.Name) || '', eligibleOriginalTitle(m.bookSeries || it), s.detailOriginalTitleMode, Boolean(logoLive && !isEpisode)),
         born,
+        person: isPerson,
         meta,
         incomplete,
         anime,
@@ -651,7 +653,7 @@ export default function Details(props) {
     )
     setHero({ rects: laid.rects, imgs: laid.imgs.filter((im) => !im.logo || im.w > 0), texts: laid.texts })
     m.hero = laid
-    setOv(laid.overview ? { show: true, x: laid.overview.x, y: laid.overview.y, text: overviewText, font: fontFor(overviewText), box: laid.overview.box } : NO_OV)
+    setOv(laid.overview ? { show: true, x: laid.overview.x, y: laid.overview.y, text: overviewText, font: fontFor(overviewText), box: laid.overview.box, person: isPerson } : NO_OV)
 
     const row = actionRow(actionInput)
     m.behind = row.behind
@@ -687,11 +689,25 @@ export default function Details(props) {
     setTc({ kind: open.kind, cells: open.cells || [], headings: open.headings || [], info: open.info || null, seerr: open.seerr || null, y: contentTop })
     m.contentH = (tabs.length ? contentTop + Math.max(320, open.height) : laid.heroBottom) + PAD_BOTTOM
   }
+  // The file info grows as its track lists open, so the page's height follows it.
+  createEffect(() => {
+    const box = tc()
+    if (box.kind !== 'details' || !refs.fileinfo || !refs.fileinfo.contentHeight) return
+    m.contentH = box.y + Math.max(320, refs.fileinfo.contentHeight()) + PAD_BOTTOM
+    // A track list that closes can leave the page scrolled past its new end.
+    const max = Math.max(0, m.contentH - VIEW_H)
+    if (untrack(scroll) > max) setScroll(max)
+  })
   const tabContent = (id, d) => {
     if (id === 'details') {
+      // 600 until the file info lays itself out, and its effect below takes its height.
       return { kind: 'details', info: { item: m.item, mediaSource: d.mediaSource, audio: m.tracks.audio, subtitle: m.tracks.subtitle, w: d.contentW }, height: 600 }
     }
-    if (id === 'seerr') return { kind: 'seerr', seerr: { seerr: m.seerr, w: d.contentW }, height: 600 }
+    if (id === 'seerr') {
+      const seerr = { seerr: m.seerr, w: d.contentW }
+      seerr.laid = seerrTabLayout(seerr)
+      return { kind: 'seerr', seerr, height: seerr.laid.h }
+    }
     const laid = layoutTab(id, d)
     return { kind: 'cells', cells: laid.cells, headings: laid.headings, height: laid.height }
   }
@@ -759,8 +775,8 @@ export default function Details(props) {
       const c = cell || m.focusedCell
       if (!c) return
       const box = untrack(tc)
-      // A media card takes focus on its artwork, so the labels under it don't count.
-      item = { y: box.y + c.y, h: c.kind === 'card' ? c.cardH : c.h }
+      // A media card scrolls into view with its caption.
+      item = { y: box.y + c.y, h: c.h }
       const group = box.cells.filter((x) => x.idx >= 0 && (x.section == null || x.section === c.section))
       if (group.length) {
         const top = Math.min(...group.map((x) => x.y))
@@ -1161,8 +1177,13 @@ export default function Details(props) {
     const L = m.lists
     const t = it.Type
     if (t === 'Series') {
-      const eps = await m.api.getEpisodes(it.Id).catch(() => null)
-      const target = pickEpisodePlayTarget((eps && eps.Items) || [], L.nextUp[0] || null)
+      // A part-watched show plays its unwatched Next Up, so the whole episode list is only fetched
+      // when that isn't known.
+      const ud = it.UserData || {}
+      const next = L.nextUp[0]
+      const known = !ud.Played && ud.PlayedPercentage > 0 && next && !(next.UserData && next.UserData.Played) ? next : null
+      const eps = known ? null : await m.api.getEpisodes(it.Id).catch(() => null)
+      const target = known || pickEpisodePlayTarget((eps && eps.Items) || [], L.nextUp[0] || null)
       if (target) playItem(target, shouldResumeTarget(target))
       else if (L.seasons.length) open(L.seasons[0])
     } else if (t === 'Season') {
@@ -1482,6 +1503,7 @@ export default function Details(props) {
           box={ov().box}
           expanded={overviewExpanded()}
           tokens={tokens()}
+          person={ov().person}
           onOverviewToggle={onOverviewToggle}
         />
         <ActionButtons

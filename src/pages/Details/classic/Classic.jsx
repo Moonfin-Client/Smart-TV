@@ -9,6 +9,7 @@ import { focusNav } from '../../../app/focus.js'
 import { scrimSrc } from '../../../utils/scrimImage.js'
 import { serverBlurredUrl } from '../../../utils/serverBlur.js'
 import { softBackdrop } from '../../../services/softBackdrop.js'
+import { formatDetailReleaseDate } from '../../../utils/dateFormat.js'
 import { getImageUrl } from '../../../utils/helpers.js'
 import { checkSeerr } from '../../../state/seerr.js'
 import Draw from '../stage/Draw.jsx'
@@ -279,7 +280,7 @@ export default function Classic(props) {
       posterUrl: posterOf(bag),
       name: formatInlineTitle((bag.bookSeriesItem ? bag.bookSeriesItem.Name : it.Name) || '', eligibleOriginalTitle(bag.bookSeriesItem || it), bag.settings.detailOriginalTitleMode),
       originalSubtitle: detailOriginalTitleSubtitle((bag.bookSeriesItem ? bag.bookSeriesItem.Name : it.Name) || '', eligibleOriginalTitle(bag.bookSeriesItem || it), bag.settings.detailOriginalTitleMode, Boolean(logo)),
-      year: it.ProductionYear || '',
+      year: formatDetailReleaseDate(it, { showFullDate: Boolean(bag.settings.detailShowFullDate), dateFormat: bag.settings.dateFormat }),
       officialRating: it.OfficialRating || '',
       seasonCount: it.ChildCount || bag.lists.seasons.length || 0,
       genres: it.Genres || [],
@@ -591,7 +592,7 @@ export default function Classic(props) {
         <Draw list={drawn()} w={1920} h={contentH()} />
 
         <view alpha={personOv().show ? 1 : 0} x={personOv().x} y={personOv().y} width={personOv().w} height={personOv().h}>
-          <view width={personOv().w} height={personOv().h} borderRadius={8} color={personOvFocus() ? '#ffffff14' : '#ffffff00'} />
+          <view width={personOv().w} height={personOv().h} borderRadius={8} color={personOvFocus() ? t().os(0.08) : '#00000000'} />
           <text
             x={12}
             y={10}
@@ -601,7 +602,7 @@ export default function Classic(props) {
             letterSpacing={t().spacing || 0}
             maxWidth={Math.max(1, personOv().w - 24)}
             maxLines={personOv().lines}
-            color="#ffffffcc"
+            color={t().os(0.8)}
           >
             {personOv().text}
           </text>

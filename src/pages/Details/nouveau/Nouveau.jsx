@@ -18,6 +18,7 @@ import { SMOOTH_SCROLL } from '../../../ui/components/details/env.js'
 import { api } from '../../../services/jellyfinApi.js'
 import { all } from '../../../state/settings.js'
 import { checkSeerr } from '../../../state/seerr.js'
+import { formatDetailReleaseDate } from '../../../utils/dateFormat.js'
 import { getBackdropId, getImageUrl } from '../../../utils/helpers.js'
 import { scrimSrc } from '../../../utils/scrimImage.js'
 import { splitFilmography } from '../../../utils/personCredits.js'
@@ -385,7 +386,7 @@ export default function Nouveau(props) {
         seerrPills: d.seerr && d.seerr.statusPills,
         meta: nouveauMetaPieces({
           item: it,
-          year: it.ProductionYear || '',
+          year: isPerson ? '' : formatDetailReleaseDate(it, { showFullDate: Boolean(s.detailShowFullDate), dateFormat: s.dateFormat }),
           officialRating: it.OfficialRating || '',
           runtime: d.runtime,
           seasonCount: it.ChildCount || L.seasons.length || 0,
@@ -415,6 +416,8 @@ export default function Nouveau(props) {
         textW: b.textW,
         text: prose,
         font: fontFor(prose),
+        // A person's biography takes the theme's text colour.
+        ink: isPerson && tok && tok.os ? tok.os(0.87) : '',
         maxlines: b.canToggle && !m.expanded ? 3 : 0,
         more: m.expanded ? $L('Read Less') : $L('Read More'),
         moreY: shownLines * OVERVIEW_LH + 12,
@@ -853,7 +856,7 @@ export default function Nouveau(props) {
                 lineHeight={24.48}
                 maxWidth={ov().textW}
                 maxLines={ov().maxlines}
-                color="#e6e6e6de"
+                color={ov().ink || '#e6e6e6de'}
               >
                 {ov().text}
               </text>

@@ -2345,5 +2345,10 @@
     "Valentine's Favorites": "Sevgililer Günü Favorileri",
     "Valentine's Rom-Coms": "Sevgililer Günü Romantik Komedileri",
     "Date Added (Newest First)": "Ekleme Tarihi (Önce En Yeni)",
-    "Date Added (Oldest First)": "Ekleme Tarihi (Önce En Eski)"
+    "Date Added (Oldest First)": "Ekleme Tarihi (Önce En Eski)",
+    "Remove Request": "İsteği Kaldır",
+    "The failed request for \"{title}\" by {name} will be deleted. They can request it again later.": "{name} tarafından oluşturulan başarısız \"{title}\" isteği silinecek. Kullanıcı isteği daha sonra yeniden oluşturabilir.",
+    "Your failed request for \"{title}\" will be deleted. You can request it again later.": "\"{title}\" için başarısız olan isteğiniz silinecek. İsteği daha sonra yeniden oluşturabilirsiniz.",
+    "Show Full Date": "Tam Tarihi Göster",
+    "Show the full release or air date instead of only the year on details pages": "Ayrıntı sayfalarında yalnızca yıl yerine tam çıkış veya yayın tarihini göster"
 }
