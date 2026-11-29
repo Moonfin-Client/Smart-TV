@@ -11,7 +11,7 @@ Thanks for wanting to help. Moonfin for Smart TVs is one SolidTV codebase that s
 
 ## Setting up
 
-A current Node.js LTS release (20.19 or newer) with npm is the only prerequisite for building. Packaging also needs each platform's own tools: the webOS CLI, the Tizen CLI, the Vega SDK and, for Xbox, the Visual Studio Build Tools on Windows. [Building from Source](https://github.com/Moonfin-Client/Smart-TV/wiki/Building-from-Source) covers the individual bundle builds, the test builds, the dev server and deploying to a TV.
+A current Node.js LTS release (22.15 or newer) with npm is the only prerequisite for building. Packaging also needs each platform's own tools: the webOS CLI, the Tizen CLI, the Vega SDK and, for Xbox, the Visual Studio Build Tools on Windows. [Building from Source](https://github.com/Moonfin-Client/Smart-TV/wiki/Building-from-Source) covers the individual bundle builds, the test builds, the dev server and deploying to a TV.
 
 ```bash
 git clone https://github.com/Moonfin-Client/Smart-TV.git
