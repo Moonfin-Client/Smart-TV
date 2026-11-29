@@ -32,6 +32,7 @@ const player = playerPartyColors(neon)
 assert.equal(player.keyFocus, '#ff2bd6ff')
 assert.equal(player.keyFocusInk, '#1a0033ff')
 assert.equal(player.countRing.color, 0xff2bd6ff)
+assert.equal(player.typeRing.color, 0xff00aaff, 'the Type ring is the Focus Color')
 assert.equal(rowPartyColors(neon).ring.color, 0xff00aaff)
 
 // One object per theme, so a redraw doesn't fire the layer's signal.

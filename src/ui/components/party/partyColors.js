@@ -21,18 +21,19 @@ const perTheme = (build) => {
   }
 }
 
-// The in-player layer: the countdown ring, the chat sender's name, and the chat bar's focused key
-// (a filled key, or the ring round the Type field).
+// The in-player layer: the countdown ring, the chat sender's name, and the chat bar's focused key:
+// an accent fill, as in Core, or the Focus Color ring round the Type field.
 export const playerPartyColors = perTheme((t) => ({
   countRing: { width: 6, color: hex(opaque(t.accent)) },
   name: over('#ffffff', t.accent, 0.38),
   keyFocus: opaque(t.accent),
   keyFocusInk: opaque(t.onAccent),
-  typeRing: { width: 3, color: hex(opaque(t.accent)) },
+  typeRing: { width: 3, color: hex(t.focus) },
 }))
 
 // The Watch Parties row on Home. The party chip is the accent darkened under light ink, as the
-// Moonfin blue chip was; the PIN chip and the card under missing art take the surface variant.
+// Moonfin blue chip was. The chips sit on the art like the dark line pill, so the PIN chip keeps its
+// fixed dark grey; the card under missing art takes the surface variant.
 export const rowPartyColors = perTheme((t) => ({
   card: opaque(t.surfaceVariant),
   party: {
@@ -40,11 +41,7 @@ export const rowPartyColors = perTheme((t) => ({
     ink: over('#ffffff', t.accent, 0.44),
     edge: { width: 1, color: hex(over('#101010', t.accent, 0.55)) },
   },
-  pin: {
-    fill: opaque(t.surfaceVariant),
-    ink: t.os(0.9),
-    edge: { width: 1, color: hex(t.os(0.4)) },
-  },
+  pin: { fill: '#2e2e2eff', ink: '#e6e6e6ff', edge: { width: 1, color: 0x6a6a6aff } },
   startDash: t.os(0.3),
   startInk: t.os(0.84),
   ring: { width: 4, color: hex(t.focus) },
