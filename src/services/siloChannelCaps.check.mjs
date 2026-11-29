@@ -10,7 +10,7 @@ registerHooks({
     return next(spec, ctx)
   },
 })
-const { siloCapabilitiesFromDeviceProfile } = await import('./siloPlayback.js')
+const { siloCapabilitiesFromDeviceProfile, siloTraitsFor } = await import('./siloPlayback.js')
 
 const profile = {
   DirectPlayProfiles: [{ Type: 'Video', Container: 'mkv,mp4', VideoCodec: 'h264,hevc', AudioCodec: 'aac,ac3,eac3' }],
@@ -65,4 +65,9 @@ assert.deepEqual(caps({ ...oldTizen, TranscodingProfiles: [{ ...ts, VideoCodec: 
 // Transcode audio set to AAC takes AAC out of direct play and HLS alike, and HLS doesn't get it back.
 const noAac = { ...profile, DirectPlayProfiles: [{ ...profile.DirectPlayProfiles[0], AudioCodec: 'ac3,eac3' }], TranscodingProfiles: [{ ...ts, AudioCodec: 'eac3,ac3' }] }
 assert.deepEqual(caps(noAac).hls.audio_decode_codecs, ['eac3', 'ac3'])
+// Tizen asks for HLS copies in MPEG-TS when Silo offers it; webOS and a server without the feature don't.
+const hlsFeatures = (platform, features) => siloCapabilitiesFromDeviceProfile(profile, siloTraitsFor(platform), features).deliveries.hls.features
+assert.deepEqual(hlsFeatures('tizen', ['hls_copy_mpegts_v1']), ['hls_copy_mpegts_v1'])
+assert.deepEqual(hlsFeatures('tizen', []), [])
+assert.deepEqual(hlsFeatures('webos', ['hls_copy_mpegts_v1']), ['native_hls_playback_v1'])
 console.log('siloChannelCaps ok')

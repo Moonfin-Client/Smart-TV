@@ -22,15 +22,18 @@ const TRAITS = {
 	rendersEmbeddedSubtitles: false,
 	drawsAssStyling: true,
 	loadsFontAttachments: false,
-	sendsRequestHeaders: false
+	sendsRequestHeaders: false,
+	copiesHlsAsMpegts: false
 };
 
 // webOS's player can't play Silo's progressive remux: a piped fragmented MP4 has no overall duration or index, so the
 // TV takes the first fragment for the whole stream and stalls. HLS carries the duration in its playlist, and the TV's
 // own player plays it, which is what lets Silo keep a copied Dolby Vision track marked as Dolby Vision.
-const PLATFORM_TRAITS = {webos: {playsProgressive: false, playsHlsNatively: true}};
+// Tizen's AVPlay fails on HEVC copied into fMP4 HLS on several firmwares (2018 and 2019 sets above all), and its Jellyfin
+// profile sends H.264 and HEVC as TS for that reason, so Silo's HLS copies are asked for in MPEG-TS there too.
+const PLATFORM_TRAITS = {webos: {playsProgressive: false, playsHlsNatively: true}, tizen: {copiesHlsAsMpegts: true}};
 
-const siloTraitsFor = (platform) => ({...TRAITS, ...PLATFORM_TRAITS[platform]});
+export const siloTraitsFor = (platform) => ({...TRAITS, ...PLATFORM_TRAITS[platform]});
 
 export const siloNewUuid = () => {
 	const bytes = [];
@@ -293,7 +296,10 @@ export const siloCapabilitiesFromDeviceProfile = (deviceProfile = {}, traits = T
 				// stream must be encoded. A server without per-codec caps can't take that cap, and AAC drops out again.
 				audio: hlsAudio.length ? union([hlsAudio, audioCodecs.includes('aac') ? ['aac'] : []]) : ['aac'],
 				subtitles: sidecarSubtitles,
-				features: traits.playsHlsNatively ? ['native_hls_playback_v1'] : [],
+				features: [
+					...(traits.playsHlsNatively ? ['native_hls_playback_v1'] : []),
+					...(traits.copiesHlsAsMpegts && Array.isArray(serverFeatures) && serverFeatures.includes('hls_copy_mpegts_v1') ? ['hls_copy_mpegts_v1'] : [])
+				],
 				channelCaps: hlsChannelCaps
 			})
 		},
