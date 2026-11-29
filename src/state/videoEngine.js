@@ -386,6 +386,8 @@ const openVideo = async (o) => {
     )
     hls = made.hls
     hlsStarted = made.started
+    // A retry replaces the fragment's stats, so a failed load is counted before it.
+    hls.on(Hls.Events.ERROR, countLoaded)
     hls.on(Hls.Events.FRAG_LOADING, (_event, data) => {
       countLoaded()
       // A retry loads the same fragment again with fresh stats, so its old entry goes first.
