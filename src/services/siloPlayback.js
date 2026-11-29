@@ -23,7 +23,7 @@ const TRAITS = {
 	drawsAssStyling: true,
 	loadsFontAttachments: false,
 	sendsRequestHeaders: false,
-	copiesHlsAsMpegts: false
+	wantsMpegtsHlsCopies: false
 };
 
 // webOS's player can't play Silo's progressive remux: a piped fragmented MP4 has no overall duration or index, so the
@@ -31,7 +31,7 @@ const TRAITS = {
 // own player plays it, which is what lets Silo keep a copied Dolby Vision track marked as Dolby Vision.
 // Tizen's AVPlay fails on HEVC copied into fMP4 HLS on several firmwares (2018 and 2019 sets above all), and its Jellyfin
 // profile sends H.264 and HEVC as TS for that reason, so Silo's HLS copies are asked for in MPEG-TS there too.
-const PLATFORM_TRAITS = {webos: {playsProgressive: false, playsHlsNatively: true}, tizen: {copiesHlsAsMpegts: true}};
+const PLATFORM_TRAITS = {webos: {playsProgressive: false, playsHlsNatively: true}, tizen: {wantsMpegtsHlsCopies: true}};
 
 export const siloTraitsFor = (platform) => ({...TRAITS, ...PLATFORM_TRAITS[platform]});
 
@@ -213,7 +213,9 @@ export const siloCapabilitiesFromDeviceProfile = (deviceProfile = {}, traits = T
 	const videoDecode = videoDecodeEntries(codecProfiles, videoCodecs);
 	const anyHdr = hdr.hdr10 || hdr.hlg || hdr.hdr10_plus || hdr.dolby_vision_profiles.length > 0;
 	const resolution = maxResolution(codecProfiles);
-	const byCodecSupported = Array.isArray(serverFeatures) && serverFeatures.includes('codec_channel_ceilings_v1');
+	const serverHas = (feature) => Array.isArray(serverFeatures) && serverFeatures.includes(feature);
+	const byCodecSupported = serverHas('codec_channel_ceilings_v1');
+	const mpegtsCopies = traits.wantsMpegtsHlsCopies && serverHas('hls_copy_mpegts_v1');
 
 	// The HLS transcoding profile's MaxAudioChannels caps what the server may copy or encode into the stream (Tizen 6,
 	// webOS without native HLS 2). Silo reads no max_channels as no cap, so it would copy 7.1 into HLS.
@@ -288,7 +290,8 @@ export const siloCapabilitiesFromDeviceProfile = (deviceProfile = {}, traits = T
 				supported: traits.playsHls && hlsVideo.length > 0,
 				failureReason: 'player_has_no_hls',
 				containers: ['hls'],
-				// Silo packages HLS as fMP4, and an encode to H.264 as TS.
+				// Silo packages HLS copies as fMP4 (as TS when the client asks for MPEG-TS copies), an H.264 encode as TS and
+				// an HEVC encode as fMP4.
 				scope: ['ts', 'mp4'],
 				video: hlsVideo,
 				// Silo converts audio only to AAC. Tizen before 6 leaves AAC out of its TS profile (5.1 AAC in TS crashes it)
@@ -298,7 +301,7 @@ export const siloCapabilitiesFromDeviceProfile = (deviceProfile = {}, traits = T
 				subtitles: sidecarSubtitles,
 				features: [
 					...(traits.playsHlsNatively ? ['native_hls_playback_v1'] : []),
-					...(traits.copiesHlsAsMpegts && Array.isArray(serverFeatures) && serverFeatures.includes('hls_copy_mpegts_v1') ? ['hls_copy_mpegts_v1'] : [])
+					...(mpegtsCopies ? ['hls_copy_mpegts_v1'] : [])
 				],
 				channelCaps: hlsChannelCaps
 			})

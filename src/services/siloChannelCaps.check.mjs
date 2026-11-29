@@ -1,5 +1,5 @@
 // The channel caps that reach Silo: the Max Audio Channels setting as max_channels at every value, on every delivery,
-// and the HLS profile's MaxAudioChannels on the HLS delivery only.
+// and the HLS profile's MaxAudioChannels on the HLS delivery only. Also the HLS delivery's audio list and features.
 //   node --conditions=browser src/services/siloChannelCaps.check.mjs
 import assert from 'node:assert/strict'
 import { registerHooks } from 'node:module'
