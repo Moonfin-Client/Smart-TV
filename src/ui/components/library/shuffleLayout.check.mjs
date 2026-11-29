@@ -1,13 +1,19 @@
 import assert from 'node:assert/strict'
 import { CARD, FOCUS, actionX, cardXs, nearest, panelLayout, pickerLayout, pickerScroll } from './shuffleLayout.js'
 
-// The posters fill the row left by the tallest panel, and five of them with the three 532 wide actions.
-// A focused card, its scaled halo included, stays 12 under the badge and inside the row.
-assert.deepEqual([CARD.w, CARD.h, CARD.gap, CARD.y], [243, 365, 38, 184])
+// A focused card, its scaled halo included, stays 12 under the 49 high badge and inside the row the
+// tallest panel leaves, and a grown neighbor never overlaps it. Posters are 2:3, at most 250 wide, and
+// as tall as the row allows.
 const grow = (FOCUS.scale - 1) / 2
 const halo = FOCUS.halo * FOCUS.scale
+const rowEnd = panelLayout(33, 113).y - 18
+const bottom = (h) => CARD.y - FOCUS.lift + (1 + grow) * h + halo
 assert.ok(CARD.y - FOCUS.lift - grow * CARD.h - halo >= 129 + 12)
-assert.ok(CARD.y - FOCUS.lift + (1 + grow) * CARD.h + halo <= panelLayout(33, 113).y - 18)
+assert.ok(bottom(CARD.h) <= rowEnd)
+assert.ok(bottom(CARD.h + 1) > rowEnd)
+assert.ok(CARD.gap >= 18 + CARD.w * grow)
+assert.ok(CARD.w <= 250 && CARD.w === Math.round((CARD.h * 2) / 3))
+// Five cards and the three 532 wide actions.
 assert.deepEqual(cardXs(5), [277, 558, 839, 1120, 1401])
 assert.deepEqual([0, 1, 2].map(actionX), [150, 694, 1238])
 // Up from each action lands on the first, middle and last card.
