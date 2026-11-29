@@ -1,0 +1,11 @@
+{
+  "version": 2,
+  "dgSpecHash": "gFEq8x9g5a0=",
+  "success": true,
+  "projectFilePath": "C:\\Users\\leona\\Documents\\GitHub\\Smart-TV-Main-Mok-Testing-Playground\\xbox\\ffmpeginteropx\\pack.csproj",
+  "expectedPackageFiles": [
+    "C:\\Users\\leona\\.nuget\\packages\\microsoft.netcore.platforms\\1.1.0\\microsoft.netcore.platforms.1.1.0.nupkg.sha512",
+    "C:\\Users\\leona\\.nuget\\packages\\netstandard.library\\2.0.3\\netstandard.library.2.0.3.nupkg.sha512"
+  ],
+  "logs": []
+}

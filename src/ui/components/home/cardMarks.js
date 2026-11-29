@@ -8,6 +8,7 @@ import { incompleteRecordingFor, onIncompleteRecordings } from '../../../service
 import { coreIconPath } from '../../../utils/coreIconPaths.js'
 import { cssShift, fontFor, textWidth } from '../../text.js'
 import { labelNodes, posterLabelBoxes } from './posterLabels.js'
+import { markerPills } from '../player/animePills.js'
 
 const NONE = []
 const ART_PX = 48
@@ -119,10 +120,22 @@ export const watchMarks = (card, changed) => {
   }
 }
 
+// The anime pill as one of the card's poster labels: its first pill, 
+// solid in its tone, at the top left corner. The card's anime marker is the pill's 
+// `marker` and its audio is the pill's `audio`.
+export const animeLabel = (anime) => {
+  const p = anime ? markerPills(anime.marker, anime.audio, true)[0] : null
+  if (!p) return null
+  return { label: p.label, color: p.color, textColor: '', style: 'solid', opacity: 100, size: 'medium', corner: 'topLeft', shape: 'rounded', icon: '', own: true }
+}
+
 // The label sets a card draws over art `w` by `h`: [{ k, right, nodes }], left corners and right
 // ones apart. `card` carries the corner offsets cards.js worked out (labelsTop, labelsTopRight,
-// labelsBottom). Episode stills pass their own `scale` and `inset`.
-export const labelSets = (badges, card, w, h, incomplete, onArt, { scale = 0.85, inset = 8 } = {}) => {
+// labelsBottom). `anime` is the card's anime marker, drawn as the first top left label. Episode
+// stills pass their own `scale` and `inset`.
+export const labelSets = (badges, card, w, h, incomplete, onArt, { scale = 0.85, inset = 8, anime = null } = {}) => {
+  const own = animeLabel(anime)
+  if (own) badges = [own, ...(badges || NONE)]
   if (!badges || !badges.length) return NONE
   const art = env(onArt)
   const boxes = posterLabelBoxes(

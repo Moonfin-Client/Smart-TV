@@ -1,7 +1,6 @@
 import { For, Show, createEffect, createMemo, createSignal, on, onCleanup, untrack } from 'solid-js'
 import LoopMarquee from './LoopMarquee.jsx'
 import IncompleteBadge from './IncompleteBadge.jsx'
-import AnimeCardPill from './AnimeCardPill.jsx'
 import LabelSet from './LabelSet.jsx'
 import SeerrBanner from './SeerrBanner.jsx'
 import { labelSets, watchMarks } from './cardMarks.js'
@@ -72,7 +71,7 @@ export default function ClassicCard(props) {
   const glows = createMemo(() => L().cardGlow.map(glowShadow))
   const labels = createMemo(() => {
     const s = seen()
-    return labelSets(s.badges, c(), c().w, c().h, s.incomplete, bump)
+    return labelSets(s.badges, c(), c().w, c().h, s.incomplete, bump, { anime: s.anime })
   })
   const countW = () => c().count.length * 12 + 22
   const serverW = () => serverBadgeW(c())
@@ -322,9 +321,6 @@ export default function ClassicCard(props) {
       </view>
       <view>
         <For each={labels()}>{(ls) => <LabelSet w={c().w} h={c().h} nodes={ls.nodes} />}</For>
-      </view>
-      <view>
-        <AnimeCardPill anime={seen().anime} w={c().w} h={c().h} bottom={c().labelsBottom} />
       </view>
     </view>
   )
