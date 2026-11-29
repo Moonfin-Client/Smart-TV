@@ -58,8 +58,11 @@ const oldTizen = {
   CodecProfiles: [{ Type: 'VideoAudio', Container: 'ts,mpegts', Codec: 'aac', Conditions: [{ Condition: 'LessThanEqual', Property: 'AudioChannels', Value: '2', IsRequired: true }] }],
 }
 const old = caps(oldTizen).hls
-assert.deepEqual([old.audio_decode_codecs, old.max_channels_by_codec], [['ac3', 'aac'], { aac: 2 }])
+assert.deepEqual([old.audio_decode_codecs, old.max_channels, old.max_channels_by_codec], [['ac3', 'aac'], 6, { aac: 2 }])
 assert.deepEqual(siloCapabilitiesFromDeviceProfile(oldTizen).deliveries.hls.audio_decode_codecs, ['ac3'])
 // The MP3 fallback for a set without AC3 gets AAC the same way.
 assert.deepEqual(caps({ ...oldTizen, TranscodingProfiles: [{ ...ts, VideoCodec: 'h264', AudioCodec: 'mp3' }] }).hls.audio_decode_codecs, ['mp3', 'aac'])
+// Transcode audio set to AAC takes AAC out of direct play and HLS alike, and HLS doesn't get it back.
+const noAac = { ...profile, DirectPlayProfiles: [{ ...profile.DirectPlayProfiles[0], AudioCodec: 'ac3,eac3' }], TranscodingProfiles: [{ ...ts, AudioCodec: 'eac3,ac3' }] }
+assert.deepEqual(caps(noAac).hls.audio_decode_codecs, ['eac3', 'ac3'])
 console.log('siloChannelCaps ok')
