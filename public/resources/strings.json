@@ -3219,5 +3219,10 @@
     "Network Activity": "Network Activity",
     "Not reported by this device's player": "Not reported by this device's player",
     "Rebuffers": "Rebuffers",
-    "Show Playback Stats": "Show Playback Stats"
+    "Show Playback Stats": "Show Playback Stats",
+    "Show Original Title": "Show Original Title",
+    "Show as Sub-Title": "Show as Sub-Title",
+    "Show in Parentheses": "Show in Parentheses",
+    "Display the original title on detail pages when it differs from the localized title": "Display the original title on detail pages when it differs from the localized title",
+    "Display the original title on library items when it differs from the localized title": "Display the original title on library items when it differs from the localized title"
 }
