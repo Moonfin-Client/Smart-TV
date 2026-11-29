@@ -288,9 +288,10 @@ export const siloCapabilitiesFromDeviceProfile = (deviceProfile = {}, traits = T
 				// Silo packages HLS as fMP4, and an encode to H.264 as TS.
 				scope: ['ts', 'mp4'],
 				video: hlsVideo,
-				// AAC is the one codec Silo converts audio to, so the list always has it. Tizen before 6 lists only AC3 for TS
-				// (5.1 AAC in TS crashes it); its TS cap still sends AAC as stereo, so a stream that must be encoded can play.
-				audio: union([hlsAudio, ['aac']]),
+				// Silo converts audio only to AAC. Tizen before 6 leaves AAC out of its TS profile (5.1 AAC in TS crashes it)
+				// and caps AAC in TS at stereo, so a TV that direct plays AAC lists it here and gets stereo AAC when the
+				// stream must be encoded. A server without per-codec caps can't take that cap, and AAC drops out again.
+				audio: hlsAudio.length ? union([hlsAudio, audioCodecs.includes('aac') ? ['aac'] : []]) : ['aac'],
 				subtitles: sidecarSubtitles,
 				features: traits.playsHlsNatively ? ['native_hls_playback_v1'] : [],
 				channelCaps: hlsChannelCaps
