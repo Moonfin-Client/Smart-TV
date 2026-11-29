@@ -1,8 +1,8 @@
-// A small stand-in for the parts of Jest that node checks ported from the Enact app's suites use: mock
-// functions, expect, fake timers and clock, and describe/test/beforeEach/afterEach with run().
+// A small stand-in for the parts of Jest the Silo playback control checks use: mock functions, expect, fake timers
+// and clock, and describe/test/beforeEach/afterEach with run().
 import assert from 'node:assert/strict'
 
-// Fake timers and clock, as Jest's modern ones.
+// Fake timers and clock, like Jest's modern ones.
 let clock = 1700000000000
 let timers = []
 let timerId = 0
@@ -57,7 +57,6 @@ const fn = (impl = () => undefined) => {
   f.mockResolvedValueOnce = (v) => (once.push(async () => v), f)
   f.mockRejectedValueOnce = (e) => (once.push(async () => { throw e }), f)
   f.mockImplementationOnce = (g) => (once.push(g), f)
-  f.isMock = true
   return f
 }
 export const jest = {
@@ -75,21 +74,13 @@ const matchObject = (actual, want) => {
 export const expect = (actual) => {
   const m = (neg) => {
     const check = (ok, msg) => assert.ok(neg ? !ok : ok, (neg ? 'not ' : '') + msg)
-    const eq = (want) => {
-      try {
-        assert.deepEqual(actual, want)
-        return true
-      } catch {
-        return false
-      }
-    }
     return {
       toBe: (want) => check(Object.is(actual, want), `toBe ${JSON.stringify(want)}, got ${JSON.stringify(actual)}`),
-      toEqual: (want) => (neg ? check(eq(want), 'toEqual') : assert.deepEqual(actual, want)),
+      toEqual: (want) => assert.deepEqual(actual, want),
       toBeNull: () => check(actual === null, `toBeNull, got ${JSON.stringify(actual)}`),
       toBeLessThan: (n) => check(actual < n, `${actual} < ${n}`),
       toHaveLength: (n) => check(actual.length === n, `length ${n}, got ${actual.length}`),
-      toMatchObject: (want) => (neg ? check((() => { try { matchObject(actual, want); return true } catch { return false } })(), 'toMatchObject') : matchObject(actual, want)),
+      toMatchObject: (want) => matchObject(actual, want),
       toHaveBeenCalled: () => check(actual.mock.calls.length > 0, 'called'),
       toHaveBeenCalledTimes: (n) => check(actual.mock.calls.length === n, `called ${n} times, got ${actual.mock.calls.length}`),
       toHaveBeenCalledWith: (...args) => check(actual.mock.calls.some((c) => { try { assert.deepEqual(c, args); return true } catch { return false } }), `called with ${JSON.stringify(args)}`),
@@ -111,7 +102,6 @@ export const describe = (name, body) => {
 export const test = (name, body) => cases.push([prefix + name, body])
 export const beforeEach = (f) => before.push(f)
 export const afterEach = (f) => after.push(f)
-
 
 // Runs the cases in order, each between the beforeEach and afterEach hooks, and exits non-zero on a failure.
 export const run = async (label) => {

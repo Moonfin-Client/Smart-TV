@@ -1,7 +1,6 @@
 // Silo's playback control socket (/api/v2/playback/sessions/{id}/control/ws): the lane an admin's message, pause,
 // resume, stop and terminate, and the server's restart notice, reach one playing session on. Without it, Silo's
 // dashboard says the message can't be delivered, and a pause or stop ends the session once its deadline passes.
-// Ported from Moonfin-Core's SiloPlaybackControlSocket.
 //
 // One lane for the app. It follows the Silo session the player plays, on the server that session plays from (its
 // own ticket, URL and token), which isn't always the signed-in one. Each command is acknowledged, run by the code a
@@ -14,15 +13,14 @@ import {openSiloSocket} from './siloSocket';
 
 const trimSlash = (url) => String(url || '').replace(/\/+$/, '');
 
-export const SILO_PLAYBACK_CONTROL_PROTOCOL = 'silo.playback-control.v2';
+const SILO_PLAYBACK_CONTROL_PROTOCOL = 'silo.playback-control.v2';
 // What the hello says this client runs. Silo sends terminate even when it isn't listed.
-export const SILO_PLAYBACK_CONTROL_COMMANDS = [
+const SILO_PLAYBACK_CONTROL_COMMANDS = [
 	'pause', 'unpause', 'play_pause', 'stop', 'display_message', 'server_restarting', 'server_shutting_down', 'terminate'
 ];
 
 const CAPABILITIES_TTL_MS = 10 * 60 * 1000;
 const CONNECT_TIMEOUT_MS = 15000;
-// Silo closes a connection after max_connection_seconds or when the access token it was opened with expires.
 const RENEW_MARGIN_MS = 60000;
 const RENEW_FLOOR_MS = 5000;
 const DEFAULT_MAX_CONNECTION_MS = 4 * 60 * 60 * 1000;
@@ -42,7 +40,7 @@ export const siloPlaybackControlRenewDelay = (maxConnectionSeconds, accessExpire
 	return Math.max(delay, RENEW_FLOOR_MS);
 };
 
-export const siloPlaybackControlBackoff = (attempt) => Math.min(30000, 1000 * Math.pow(2, Math.min(attempt, 5))) +
+const siloPlaybackControlBackoff = (attempt) => Math.min(30000, 1000 * Math.pow(2, Math.min(attempt, 5))) +
 	Math.floor(Math.random() * 500);
 
 // The Jellyfin-shaped remote message a command runs as, or null for one this client doesn't run.
@@ -70,15 +68,15 @@ export const siloPlaybackControlMessage = (name, payload = {}) => {
 	}
 };
 
-// Only these refusals are final for the session; 401/403 is the token, the rest a server still settling.
+// Only these refusals are final for the session. A 401 or 403 is the token, and the rest a server still settling.
 const sessionGone = (err) => err?.status === 409 || err?.status === 410;
 const tokenRefused = (err) => err?.status === 401 || err?.status === 403;
 
 /**
- * The app's side: `run(message)` is remoteControl.handleMessage; `plays(baseUrl, sessionId)` whether the player still
- * plays that session; `terminate(sessionId, reason, retire)` ends it the way a 410 progress refusal does;
- * `stopped(reason)` shows an admin's reason for a stop once the player has stopped; `transportHeld()` whether a watch
- * party room would take a pause or resume and do nothing with it.
+ * The app's side. `run(message)` is remoteControl.handleMessage, `plays(baseUrl, sessionId)` says whether the player
+ * still plays that session, `terminate(sessionId, reason, retire)` ends it the way a 410 progress refusal does,
+ * `stopped(reason)` shows an admin's reason for a stop once the player has stopped, and `transportHeld()` says whether
+ * a watch party room would take a pause or resume and do nothing with it.
  */
 let handlers = null;
 export const setSiloPlaybackControlHandlers = (next) => {
@@ -89,8 +87,8 @@ export const setSiloPlaybackControlHandlers = (next) => {
 };
 
 const capabilities = new Map();
-// Null when the server has no lane: an older Silo answers 404. Only that and a usable answer are kept: `allowed` is per
-// login, and a server still starting says unavailable for a while, so those are read again next time.
+// An older Silo has no lane and answers 404. Only that and a usable answer are kept. `allowed` is per login, and a
+// server still starting says unavailable for a while, so those are read again next time.
 const laneAvailable = async (lane) => {
 	const key = siloServerKey(lane.baseUrl);
 	const known = capabilities.get(key);
@@ -114,7 +112,7 @@ const send = (socket, frame) => {
 	try {
 		socket?.send(JSON.stringify(frame));
 	} catch {
-		// A connection that went away loses the answer; Silo falls back as it does without a lane.
+		// A connection that went away loses the answer, and Silo falls back as it does without a lane.
 	}
 };
 
@@ -143,8 +141,8 @@ const createLane = (lane) => {
 
 	const sameSession = (frame) => frame && frame.session_id === lane.sessionId;
 
-	// Answers go on the connection holding the lane, which after a renewal is the newest one; Silo drops frames from
-	// a connection it replaced. One that has gone answers on the connection the command came on.
+	// Answers go on the connection holding the lane, which after a renewal is the newest one, since Silo drops frames
+	// from a connection it replaced. One that has gone answers on the connection the command came on.
 	const answer = (from, commandId, type, status, error) => {
 		const target = state.socket && state.socket.readyState === 1 ? state.socket : from;
 		send(target, {type, command_id: commandId, session_id: lane.sessionId, status, ...(error ? {error} : null)});
@@ -447,8 +445,9 @@ const createLane = (lane) => {
 };
 
 /**
- * A Silo session started playing (or was replanned). `lane` is {baseUrl, sessionId, appVersion, live(), capabilities(),
- * ticket(), accessExpiresAt()}, all for the server the session plays on. Lets go of a lane for another session.
+ * A Silo session started playing (or was replanned). `lane` is {baseUrl, sessionId, appVersion, live(), retire(),
+ * capabilities(), ticket(), accessExpiresAt()}, all for the server the session plays on. Lets go of a lane for another
+ * session.
  */
 export const followSiloPlaybackControl = (lane) => {
 	// A session that already stopped, or that the player no longer plays (a slow replan answering late), never takes

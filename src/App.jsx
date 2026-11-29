@@ -236,7 +236,7 @@ const Shell = (props) => {
     // The player closed because an admin ended its Silo session, so the screen it returns to says why.
     // An admin's reason for ending it, when Silo gave one, goes under.
     showEndedOnServer(reason) {
-      setNote('remoteNote', { key: Date.now(), title: $L('Playback was ended on the Silo server.'), ...(reason ? { body: reason } : null) })
+      setNote('remoteNote', { key: Date.now(), title: $L('Playback was ended on the Silo server.'), body: reason })
     },
     // shortcut: there's no Seerr settings stream (state/seerr.js), so nothing calls this. Call it with
     // the stream's seerrNotification events once there is one.
