@@ -22,7 +22,7 @@ import { classicActions } from './actions.js'
 import { PAD_BOTTOM, classicLeft, layoutButtons, layoutHeader, layoutMetadata, list, metadataCells, overviewH } from './layout.js'
 import { layoutSections } from './sections.js'
 import { pageScroll } from './scroll.js'
-import { STYLESHEET_ACCENT, paintAudio, paintPerson, paintPlaylist, paintSeason, personTabs } from './screens.js'
+import { paintAudio, paintPerson, paintPlaylist, paintSeason, personTabs } from './screens.js'
 
 // The Classic details style: one scrolling page with the header, the action tiles, the metadata
 // strip and the sections. Seasons, people, playlists and tracks get their own screens from
@@ -589,7 +589,7 @@ export default function Classic(props) {
         <Draw list={drawn()} w={1920} h={contentH()} />
 
         <view alpha={personOv().show ? 1 : 0} x={personOv().x} y={personOv().y} width={personOv().w} height={personOv().h}>
-          <view width={personOv().w} height={personOv().h} borderRadius={8} color={personOvFocus() ? '#ffffff14' : '#ffffff00'} />
+          <view width={personOv().w} height={personOv().h} borderRadius={8} color={personOvFocus() ? t().os(0.08) : '#00000000'} />
           <text
             x={12}
             y={10}
@@ -599,11 +599,11 @@ export default function Classic(props) {
             letterSpacing={t().spacing || 0}
             maxWidth={Math.max(1, personOv().w - 24)}
             maxLines={personOv().lines}
-            color="#ffffffcc"
+            color={t().os(0.8)}
           >
             {personOv().text}
           </text>
-          <text x={12} y={personOv().hintY + 2.5} fontFamily={hintFont()} fontSize={25.5} lineHeight={33} letterSpacing={t().spacing || 0} color={STYLESHEET_ACCENT}>
+          <text x={12} y={personOv().hintY + 2.5} fontFamily={hintFont()} fontSize={25.5} lineHeight={33} letterSpacing={t().spacing || 0} color={t().accent}>
             {personOv().hint}
           </text>
         </view>
