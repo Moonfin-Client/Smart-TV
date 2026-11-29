@@ -82,7 +82,6 @@ export default function Requests(props) {
   const [thread, setThread] = createSignal(null)
   // The failed Silo request waiting on its Remove confirm.
   const [confirm, setConfirm] = createSignal(null)
-  let dialogRef = null
   const [fontsIn, setFontsIn] = createSignal(0)
   const my = { gen: 0, more: false, loadingMore: false, queues: false, asked: {}, poll: null, checkTimer: null, alive: true, removed: {} }
   let root
@@ -509,7 +508,6 @@ export default function Requests(props) {
         setCur_(Math.min(cur(), Math.max(0, requests().length - 1)))
       } else if (action === 'remove') {
         setConfirm(request)
-        if (dialogRef) dialogRef.setFocus()
         return
       }
     } catch (e) {
@@ -793,10 +791,7 @@ export default function Requests(props) {
         <Show when={confirm()} keyed>
           {(request) => (
             <Dialog
-              ref={(n) => {
-                dialogRef = n
-                if (n) n.setFocus()
-              }}
+              ref={(n) => n.setFocus()}
               title={$L('Remove Request')}
               message={confirmMessage(request)}
               buttons={[{ id: 'cancel', label: $L('Cancel') }, { id: 'remove', label: $L('Remove Request'), destructive: true }]}

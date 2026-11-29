@@ -540,11 +540,7 @@ export const createSiloSeerr = ({call, library = null, baseUrl = '', random = Ma
 	const readRemoveFailed = async () => {
 		if (removeFailed != null) return;
 		// Left unknown on a failed read, so the next list read asks again.
-		try {
-			removeFailed = (await get('/requests/status')).remove_failed_supported === true;
-		} catch {
-			// asked again next time
-		}
+		removeFailed = await get('/requests/status').then((answer) => answer.remove_failed_supported === true, () => null);
 	};
 
 	// The server's rule for removeFailedRequest: failed, and no quality was delivered. It also lets the owner or an admin
@@ -745,8 +741,8 @@ export const createSiloSeerr = ({call, library = null, baseUrl = '', random = Ma
 			if (id == null) return {};
 			// Seerr deletes a request, but Silo cancels it, which keeps its history.
 			if (verb === 'DELETE') return call(`/api/v2/requests/${requestId(id)}/cancel`, {method: 'POST', body: {}});
-			// Silo deletes a failed request that delivered nothing; 409 once it was retried or got a copy. A 404 means
-			// it is already gone, which is what was asked for.
+			// Silo deletes a failed request that delivered nothing, and answers 409 once it was retried or got a copy. A
+			// 404 means it's already gone, which is what was asked for.
 			if (verb === 'POST' && parts[2] === 'remove') {
 				try {
 					return await call(`/api/v2/requests/${requestId(id)}`, {method: 'DELETE'});

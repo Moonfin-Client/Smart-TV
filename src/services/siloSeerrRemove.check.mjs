@@ -39,7 +39,7 @@ await seerr.request('/request/1/remove', { method: 'POST' })
 const last = calls.pop()
 assert.equal(last.path, '/api/v2/requests/1')
 assert.equal(last.method, 'DELETE')
-// Already gone is what was asked for; a request that changed is refused.
+// Already gone is what was asked for, and a request that changed is refused.
 assert.deepEqual(await seerr.request('/request/3/remove', { method: 'POST' }), {})
 await assert.rejects(seerr.request('/request/2/remove', { method: 'POST' }), (e) => e.status === 409)
 
@@ -50,4 +50,17 @@ const old = setup({
   'GET /api/v2/requests/mine': { items },
 })
 assert.equal((await old.seerr.request('/request?filter=all&take=20&skip=0')).results.some((r) => r.canRemove), false)
+
+// A status read that fails leaves Remove off and is asked again on the next list read.
+let reads = 0
+const flaky = setup({
+  'GET /api/v2/requests/status': () => {
+    if (++reads === 1) throw refused(503)
+    return { requests_enabled: true, remove_failed_supported: true }
+  },
+  'GET /api/v2/admin/requests/capabilities': refused(403),
+  'GET /api/v2/requests/mine': { items },
+})
+assert.equal((await flaky.seerr.request('/request?filter=all&take=20&skip=0')).results[0].canRemove, false)
+assert.equal((await flaky.seerr.request('/request?filter=all&take=20&skip=0')).results[0].canRemove, true)
 console.log('siloSeerrRemove ok')
