@@ -1,14 +1,18 @@
 // The shuffle dialog at 1920x1080. Its 1620 by 920 content box sits at 150,80 inside 18px of padding
 // and a 1px border, and its rows stack 18 apart.
 const BOX = { x: 150, y: 80, w: 1620, h: 920 }
-export const CARD = { w: 172, h: 260, gap: 18, top: 147 }
+// The posters fill the row left by the tallest panel (a meta line and two lines of compact ratings), so
+// they hold still from item to item. shuffleLayout.check.mjs keeps a focused one clear of the badge and
+// the panel.
+export const FOCUS = { scale: 1.16, lift: 10, halo: 3 }
+export const CARD = { w: 243, h: 365, gap: 38, y: 184, top: 147 }
 export const ACTION = { y: 939, h: 61, gap: 12, w: (1620 - 2 * 12) / 3 }
 const PICKER = { w: 682, x: 619, titleH: 66, rowH: 56, cancelH: 57, bodyH: 69, listMax: 820 - 2 - 66 - 57 }
 
-// The cards' left edges, with the row centered in the dialog.
+// The cards' left edges, with the row centered in the dialog on whole pixels.
 export const cardXs = (count) => {
   const span = count * CARD.w + Math.max(0, count - 1) * CARD.gap
-  const x0 = BOX.x + (BOX.w - span) / 2
+  const x0 = Math.round(BOX.x + (BOX.w - span) / 2)
   const out = []
   for (let i = 0; i < count; i++) out.push(x0 + i * (CARD.w + CARD.gap))
   return out
