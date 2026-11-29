@@ -50,4 +50,16 @@ assert.equal(wide.original_http.max_channels, 8)
 // A per-codec cap still goes by codec beside the HLS cap.
 const flac = caps({ ...tizen, CodecProfiles: [{ Type: 'VideoAudio', Codec: 'flac', Conditions: [{ Condition: 'LessThanEqual', Property: 'AudioChannels', Value: '8' }] }] })
 assert.deepEqual([flac.hls.max_channels, flac.hls.max_channels_by_codec], [6, { flac: 8 }])
+// Tizen before 6 lists only AC3 for TS and caps AAC in TS at stereo. Silo converts audio only to AAC, so HLS still
+// lists it, capped at stereo; a server without per-codec caps can't take that cap and gets AC3 alone.
+const oldTizen = {
+  ...profile,
+  TranscodingProfiles: [{ ...ts, VideoCodec: 'h264', AudioCodec: 'ac3' }],
+  CodecProfiles: [{ Type: 'VideoAudio', Container: 'ts,mpegts', Codec: 'aac', Conditions: [{ Condition: 'LessThanEqual', Property: 'AudioChannels', Value: '2', IsRequired: true }] }],
+}
+const old = caps(oldTizen).hls
+assert.deepEqual([old.audio_decode_codecs, old.max_channels_by_codec], [['ac3', 'aac'], { aac: 2 }])
+assert.deepEqual(siloCapabilitiesFromDeviceProfile(oldTizen).deliveries.hls.audio_decode_codecs, ['ac3'])
+// The MP3 fallback for a set without AC3 gets AAC the same way.
+assert.deepEqual(caps({ ...oldTizen, TranscodingProfiles: [{ ...ts, VideoCodec: 'h264', AudioCodec: 'mp3' }] }).hls.audio_decode_codecs, ['mp3', 'aac'])
 console.log('siloChannelCaps ok')
