@@ -12,8 +12,8 @@ import { tx } from '../../fx.js'
 // focus, so Up and Down scroll it 200 at a time, OK closes it and Back is the holder's. The holder
 // mounts it, calls open(sections, action), then setSections(sections) once the slower answers come
 // in, and hears closePanel(). `action` labels a button under the list, which Down at the list's end
-// moves onto and OK presses (onAction()). The renderer sets a line of text a little higher than CSS does (the headings
-// excepted), so the text positions carry that back.
+// moves onto and OK presses (onAction()). The renderer sets a line of text a little higher than CSS
+// does (the headings excepted), so the text positions carry that back.
 const LINE = { header: 27 * 1.17, note: 20 * 1.17, label: 25.7 }
 const SHIFT = { header: 0, note: 1.5, label: 1.5 }
 const COLOR = { header: '#ffffffff', note: '#ffffff8a', label: '#ffffff8a' }
@@ -29,7 +29,7 @@ export default function PlaybackInfo(props) {
   const [title, setTitle] = createSignal('')
   const [titleFont, setTitleFont] = createSignal(uiFont('bold'))
   const [action, setAction] = createSignal('')
-  const [onAction, setOnAction] = createSignal(false)
+  const [onButton, setOnButton] = createSignal(false)
 
   // Only the panel fill follows the theme.
   const fill = () => rgba(theme().surface, 0.9)
@@ -57,8 +57,8 @@ export default function PlaybackInfo(props) {
   // Slower tiers jump instead of spending frames redrawing the list.
   const scrollBy = (step) => {
     const max = Math.max(0, placed().h - listH())
-    if ((step < 0 && onAction()) || (step > 0 && action() && scroll() >= max)) {
-      setOnAction(step > 0)
+    if ((step < 0 && onButton()) || (step > 0 && action() && scroll() >= max)) {
+      setOnButton(step > 0)
       return true
     }
     setScrollMs(highMs(120))
@@ -67,7 +67,7 @@ export default function PlaybackInfo(props) {
   }
   const open = (list, label) => {
     setAction(label || '')
-    setOnAction(false)
+    setOnButton(false)
     const heading = $L('Playback Information')
     setTitle(heading)
     setTitleFont(fontFor(heading, 'bold'))
@@ -94,7 +94,7 @@ export default function PlaybackInfo(props) {
       onLeft={() => true}
       onRight={() => true}
       onEnter={() => {
-        if (onAction()) props.onAction()
+        if (onButton()) props.onAction()
         if (props.closePanel) props.closePanel()
         return true
       }}
@@ -155,9 +155,9 @@ export default function PlaybackInfo(props) {
           width={textWidth(action(), 22) + 56}
           height={48}
           borderRadius={24}
-          color={onAction() ? theme().buttonFocused : '#ffffff1a'}
+          color={onButton() ? theme().buttonFocused : '#ffffff1a'}
         >
-          <text fontFamily={fontFor(action())} fontSize={22} lineHeight={25.7} x={28} y={11} color={onAction() ? theme().onButtonFocused : '#ffffffff'}>
+          <text fontFamily={fontFor(action())} fontSize={22} lineHeight={25.7} x={28} y={11} color={onButton() ? theme().onButtonFocused : '#ffffffff'}>
             {action()}
           </text>
         </view>

@@ -326,6 +326,7 @@ const destroyHls = () => {
     hls.destroy()
     hls = null
   }
+  loadingFrags = []
 }
 
 const openVideo = async (o) => {
@@ -385,7 +386,6 @@ const openVideo = async (o) => {
     )
     hls = made.hls
     hlsStarted = made.started
-    loadingFrags = []
     hls.on(Hls.Events.FRAG_LOADING, (_event, data) => {
       countLoaded()
       // A retry loads the same fragment again with fresh stats, so its old entry goes first.

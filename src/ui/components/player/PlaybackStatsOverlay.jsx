@@ -1,5 +1,5 @@
 import $L from '../../../services/i18n.js'
-import { For, createMemo, createSignal, onCleanup } from 'solid-js'
+import { For, Show, createMemo, createSignal, onCleanup } from 'solid-js'
 import { fontFor } from '../../text.js'
 import { theme, rgba } from '../../theme.js'
 import { formatBitrate } from '../../../utils/mediaStreamFacts.js'
@@ -74,11 +74,10 @@ export default function PlaybackStatsOverlay(props) {
   const ROWS = [
     {
       label: $L('Network Activity'),
-      value: () => (rate() == null ? '' : rate() > 0 ? formatBitrate(rate()) : '0 bps'),
       // The device's own player reports what it has buffered, not how fast it downloads.
-      note: () => (rate() == null ? $L("Not reported by this device's player") : ''),
-      graph: () => rate() != null,
-      values: rates,
+      missing: () => rate() == null,
+      value: () => (rate() == null ? $L("Not reported by this device's player") : rate() > 0 ? formatBitrate(rate()) : '0 bps'),
+      values: () => (rate() == null ? null : rates()),
       top: () => Math.max.apply(null, rates().concat(0)),
       color: '#ffb74dff',
     },
@@ -101,34 +100,35 @@ export default function PlaybackStatsOverlay(props) {
   const valueX = PAD + labelW + GAP
   const graphX = valueX + VALUE_W + GAP
   const panelW = graphX + GRAPH_W + PAD
+  const panelH = () => rows().length * ROW_H + PAD
 
   return (
-    <view x={48} y={props.y} width={panelW} height={rows().length * ROW_H + PAD} alpha={stat() ? 1 : 0}>
-      <view width={panelW} height={rows().length * ROW_H + PAD} borderRadius={12} color={rgba(theme().surface, 0.8)} />
-      <view width={panelW} height={rows().length * ROW_H + PAD}>
+    <view x={48} y={props.y} width={panelW} height={panelH()} alpha={stat() ? 1 : 0}>
+      <view width={panelW} height={panelH()} borderRadius={12} color={rgba(theme().surface, 0.8)} />
+      <view width={panelW} height={panelH()}>
         <For each={rows()}>
           {(row, i) => (
             <view y={PAD / 2 + i() * ROW_H} width={panelW} height={ROW_H}>
               <text x={PAD} y={5} fontFamily={fontFor(row.label)} fontSize={20} lineHeight={24} color="#ffffffb3">
                 {row.label}
               </text>
-              <text x={valueX} y={5} fontFamily={fontFor(row.value())} fontSize={20} lineHeight={24} maxWidth={row.note ? VALUE_W : VALUE_W + GAP + GRAPH_W} maxLines={1} color="#ffffffff">
-                {row.value()}
-              </text>
               <text
-                alpha={row.note && row.note() ? 1 : 0}
                 x={valueX}
                 y={5}
-                fontFamily={fontFor(row.note ? row.note() : '')}
+                fontFamily={fontFor(row.value())}
                 fontSize={20}
                 lineHeight={24}
-                maxWidth={VALUE_W + GAP + GRAPH_W}
+                maxWidth={row.values && row.values() ? VALUE_W : VALUE_W + GAP + GRAPH_W}
                 maxLines={1}
-                color="#ffffff8a"
+                color={row.missing && row.missing() ? '#ffffff8a' : '#ffffffff'}
               >
-                {row.note ? row.note() : ''}
+                {row.value()}
               </text>
-              <view alpha={row.graph && !row.graph() ? 0 : 1}>{row.values ? <Graph x={graphX} values={row.values()} top={row.top()} line={row.line} color={row.color} /> : null}</view>
+              <view>
+                <Show when={row.values && row.values()}>
+                  <Graph x={graphX} values={row.values()} top={row.top()} line={row.line} color={row.color} />
+                </Show>
+              </view>
             </view>
           )}
         </For>
