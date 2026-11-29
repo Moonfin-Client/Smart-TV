@@ -56,7 +56,7 @@ import * as settings from '../../state/settings.js'
 import { getStore, toast } from '../../state/store.js'
 import { browseRefresh } from '../../state/browseCache.js'
 import { router } from '../../app/router.js'
-import { getPlatform, isVega } from '../../platform.js'
+import { getPlatform, isRoku, isVega } from '../../platform.js'
 import { applyResumeRewind, skipBackSeconds, skipForwardSeconds, zoomInternalFromSetting, zoomSettingFromInternal } from '../../utils/playbackTuning.js'
 import { chapterStep, chapterMarkerPositions } from '../../utils/chapterMarkers.js'
 import { formatPlaybackDuration, formatPlaybackTimeSlot } from '../../utils/playbackTimeLabels.js'
@@ -108,6 +108,7 @@ import { isPreroll, shouldAutoAdvance } from '../../utils/cinemaMode.js'
 import { isTrickplayOn } from '../../utils/trickplayLayout.js'
 import { createInBandTextSource } from '../../utils/mkvTextSource.js'
 import { shellApp } from '../../state/shell/shellState.js'
+import { wake } from '../../state/shell/idle.js'
 import { setPlayerControls } from '../../services/remoteControl.js'
 import { errorStep } from './playbackFallback.js'
 import { createServerSeek } from './serverSeek.js'
@@ -289,12 +290,13 @@ export default function Player(props) {
   const shownPosition = () => (s.scrubPos >= 0 ? s.scrubPos : s.seekTarget >= 0 ? s.seekTarget : s.position)
   const progress = () => (s.dur > 0 ? Math.max(0, Math.min(1, shownPosition() / s.dur)) : 0)
   // The loader is dimmed while a stream comes up, and plain while it buffers or reconnects, except while a seek
-  // is picked over a trickplay preview and for 3 s after.
+  // is picked over a trickplay preview and for 3 s after. One key for both, so going from loading straight to
+  // buffering keeps the same animation running instead of starting it over.
   const loaders = createMemo(() => {
-    if (s.loading && !s.error) return [{ key: 'load', label: $L('Loading Stream...'), dimmed: true }]
+    if (s.loading && !s.error) return [{ key: 'loader', label: $L('Loading Stream...'), dimmed: true }]
     const behindPreview = !!s.osdTp && isTrickplayOn(settings.all() || {}) && (s.seeking || s.seekGrace)
     if (s.reconnecting || (s.buffering && !behindPreview && !s.error)) {
-      return [{ key: 'buffer', label: s.reconnecting || $L('Loading Stream...'), dimmed: false }]
+      return [{ key: 'loader', label: s.reconnecting || $L('Loading Stream...'), dimmed: false }]
     }
     return []
   })
@@ -793,8 +795,11 @@ export default function Player(props) {
   // Silo replans the session at a title position and the stream opens there. Rejects when it couldn't.
   // A paused stream stays paused in its new place.
   async function reopenSiloAt(sec) {
+    const mine = my.startGen
     const wasPaused = engine.isPaused()
     const info = await playback.reanchorAt(Math.floor(sec * TICKS))
+    // The player moved to another item while Silo answered, and this stream isn't that item's.
+    if (mine !== my.startGen || gone) return
     if (!info || !info.url) throw new Error('Silo gave no stream to reopen')
     my.pos = sec
     await restart(info, sec, wasPaused ? { ...keptTracks(info), hold: true } : undefined)
@@ -2069,9 +2074,9 @@ export default function Player(props) {
       my.recovery.setPaused(false)
     }
   }
-  // Fit, Zoom to Fill and Stretch in turn, kept as the Zoom setting.
+  // Fit, Zoom to Fill and Stretch in turn, kept as the Zoom setting. Roku has no Stretch.
   function toggleZoom() {
-    const next = s.zoomMode === 'fit' ? 'fill' : s.zoomMode === 'fill' ? 'stretch' : 'fit'
+    const next = s.zoomMode === 'fit' ? 'fill' : s.zoomMode === 'fill' && !isRoku() ? 'stretch' : 'fit'
     s.zoomMode = next
     settings.set('playerZoomMode', zoomSettingFromInternal(next))
     engine.setZoom(next, my.aspect)
@@ -2558,6 +2563,8 @@ export default function Player(props) {
       if (d > 0 && isFinite(d)) s.dur = d
     }),
     engine.on('playing', () => {
+      // A start nobody pressed a key for, like a watch party's, takes the screensaver down.
+      wake()
       const wasPaused = s.paused
       s.loading = false
       s.paused = false
