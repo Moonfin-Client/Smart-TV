@@ -264,7 +264,7 @@ export const SYNCABLE_KEYS = [
   'mediaBarOverlayColor', 'mediaBarOverlayOpacity',
   'homeRows', 'homeRowsStyle', 'modernCardsOnMyMediaRow', 'detailScreenStyle', 'detailExpandedTabs', 'fullScreenRows', 'homeRowsPosterSize', 'useSeriesThumbnails',
   'episodePreviewEnabled', 'mediaPreviewMode', 'previewAudioEnabled', 'previewVolume',
-  'hideDetailsMediaDescription', 'detailUseSeriesThumbnails', 'hideHomeMediaDescription',
+  'hideDetailsMediaDescription', 'detailUseSeriesThumbnails', 'detailShowFullDate', 'hideHomeMediaDescription',
   'hideHomeWatchProgress', 'hideHomeUnwatchedCount',
   'personPageSortOption', 'personPageGroupItems',
   'personalRatingStyle', 'recentlyReleasedSeriesType', 'mergeRecentRowsByType', 'hideWatchedInRecentRows', 'playlistsGroupByType', 'groupItemsIntoCollections',
@@ -309,7 +309,7 @@ export const SYNCABLE_KEYS = [
   // Settings this app has no screen for ride along so another client's value survives.
   'showCastButton',
   'classicHomeRowsPadding', 'modernHomeRowsPadding',
-  'detailShowTechnicalDetails', 'detailShowFullDate',
+  'detailShowTechnicalDetails',
   'recommendationSystemSource', 'recommendationsApplyParentalRatingCap',
   'calendarReminders',
   'detailButtonsMaxVisible',
