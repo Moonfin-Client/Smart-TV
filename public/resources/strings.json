@@ -3213,5 +3213,11 @@
     "Your failed request for \"{title}\" will be deleted. You can request it again later.": "Your failed request for \"{title}\" will be deleted. You can request it again later.",
     "Show Full Date": "Show Full Date",
     "Show the full release or air date instead of only the year on details pages": "Show the full release or air date instead of only the year on details pages",
-    "Playback was stopped on the Silo server.": "Playback was stopped on the Silo server."
+    "Playback was stopped on the Silo server.": "Playback was stopped on the Silo server.",
+    "Buffer Health": "Buffer Health",
+    "Hide Playback Stats": "Hide Playback Stats",
+    "Network Activity": "Network Activity",
+    "Not reported by this device's player": "Not reported by this device's player",
+    "Rebuffers": "Rebuffers",
+    "Show Playback Stats": "Show Playback Stats"
 }
