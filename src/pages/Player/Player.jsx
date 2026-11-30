@@ -509,6 +509,14 @@ export default function Player(props) {
       }
       let info = await playback.getPlaybackInfo(itemId, opts)
       if (mine !== my.startGen || gone) return
+      // Silo can start another version than the one asked for (a lower quality picked in the player), whose stream
+      // indexes are its own, so an audio index from the other file gives way to the track Silo planned on this one.
+      if (picks.audioStreamIndex != null && picks.mediaSourceId != null && info.mediaSource && info.mediaSource.SiloDelivery &&
+          String(info.mediaSourceId) !== String(picks.mediaSourceId)) {
+        picks = { ...picks, audioStreamIndex: info.selectedAudioStreamIndex, mediaSourceId: info.mediaSourceId }
+        opts.audioStreamIndex = picks.audioStreamIndex
+        opts.mediaSourceId = info.mediaSourceId
+      }
       // The remembered audio, then the language preferences, then the server's and the file's default.
       const audioStreams = info.audioStreams || []
       const fileDefault = audioStreams.find((a) => a.isDefault)
@@ -780,6 +788,18 @@ export default function Player(props) {
   }
   // Every reload of the same item gets a new PlaySessionId, so a new start report.
   async function restart(info, at, tracks) {
+    // Silo can move to another version of the title, whose stream indexes are its own, so the player takes the
+    // audio the server planned on that file instead of an index from the last one.
+    const was = my.info && my.info.mediaSourceId
+    const audio = info.defaultAudioStreamIndex
+    const silo = !!(info.mediaSource && info.mediaSource.SiloDelivery)
+    if (silo && was && info.mediaSourceId && info.mediaSourceId !== was && audio != null) {
+      my.audioIndex = audio
+      playback.updateCurrentSession({ audioStreamIndex: audio })
+      if (tracks && tracks.audio) tracks = { ...tracks, audio: { ...tracks.audio, streamIndex: audio, audioStreams: info.audioStreams || [] } }
+      if (info.audioStreams) s.audioCount = info.audioStreams.length
+      if (info.subtitleStreams) s.subCount = info.subtitleStreams.length
+    }
     my.info = { ...my.info, ...info }
     my.isHdr = isHdrOutput(info.mediaSource, info.playMethod === playback.PlayMethod.Transcode)
     s.hdr = my.isHdr
@@ -1994,10 +2014,12 @@ export default function Player(props) {
     my.forceHlsJs = false
     my.hlsRetries = 0
     const st = settings.all()
+    let notNative = false
     // Only direct play has every track, since a remux carries the one the server built it around.
     if (my.info && my.info.playMethod === playback.PlayMethod.DirectPlay && !transcodesAudioCodec(st, target && target.codec)) {
       // A track AVPlay can't decode freezes the picture once switched to, so Tizen asks first.
       const playable = !engine.usesAvplay() || (await playback.canPlayAudioStreamNatively(asServerAudioStream(target)))
+      notNative = !playable
       try {
         if (playable && engine.switchAudio(index, streams)) {
           playback.updateCurrentSession({ audioStreamIndex: index })
@@ -2007,13 +2029,13 @@ export default function Player(props) {
         // The server sends it instead.
       }
     }
-    await reloadWithAudio(index)
+    await reloadWithAudio(index, notNative)
   }
-  async function reloadWithAudio(index) {
+  async function reloadWithAudio(index, notNative) {
     const at = my.pos
     s.buffering = true
     try {
-      const info = await playback.changeAudioStream(index, Math.floor(at * TICKS))
+      const info = await playback.changeAudioStream(index, Math.floor(at * TICKS), notNative)
       if (!info || gone) return
       // A direct play url the element already has wouldn't load again.
       const direct = info.playMethod === playback.PlayMethod.DirectPlay
@@ -2453,7 +2475,7 @@ export default function Player(props) {
     const info = await playback.getPlaybackInfo(s.itemId, {
       startPositionTicks: Math.floor(at * TICKS),
       maxBitrate: my.quality || st.maxBitrate || 0,
-      ...(directRefused ? { directRefused: true } : { enableDirectPlay: false, enableDirectStream: false }),
+      ...(directRefused ? { directRefused: true } : { enableDirectPlay: false, enableDirectStream: false, directPlayFailed: true }),
       enableTranscoding: true,
       ...(h264 ? { deviceProfile: await getH264FallbackProfile() } : null),
       mediaSourceId: my.info && my.info.mediaSourceId,
@@ -2639,9 +2661,10 @@ export default function Player(props) {
       if (my.nativeSub && text !== s.cue) s.cue = text
     }),
     engine.on('subFallback', (stream) => nativeFallback(stream)),
-    // The TV's own track list didn't match, so the server sends a stream with only the picked track in it.
+    // The TV's own track list didn't match, so the server sends a stream with only the picked track in it. Silo is
+    // told the TV couldn't play it from the file, as the audio menu does, or it could send the same file back.
     engine.on('audioMismatch', (index) => {
-      if (index === my.audioIndex) reloadWithAudio(index)
+      if (index === my.audioIndex) reloadWithAudio(index, true)
     }),
     // A stream opened held, for the group or after a paused Silo seek, is up and waiting on its first frame.
     engine.on('held', () => {
