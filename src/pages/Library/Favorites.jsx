@@ -426,15 +426,16 @@ export default function Favorites(props) {
     ]
     const bx = []
     if (!st.home) {
+      const t = theme()
       let x = 264
       LETTERS.forEach((l, i) => {
         const w = Math.ceil(textWidth(l, 17, 'bold')) + 22 + 2
         const active = my.letter === l
         controls.push({
           id: 'L-' + l, group: 'toolbar', kind: 'letter', letter: l, x: x + (i ? 2 : 0), y: 88, w, h: 38, r: 6, ms: focusMs(150), zoom: 1.1,
-          base: active ? '#00a4dc' : '', fill: '#ffffff26', ring: true, ringBorder: { w: 1, color: colorNum('#00a4dc') },
+          base: active ? t.accent : '', fill: '#ffffff26', ring: true, ringBorder: { w: 1, color: colorNum(t.focus) },
           label: l, lfont: uiFont('bold'), lsize: 17, lx: 12, ly: 9, lh: 21, lmax: w,
-          labelOff: active ? '#ffffff' : '#ffffff8c', labelOn: '#ffffff', next: down,
+          labelOff: active ? t.onAccent : '#ffffff8c', labelOn: active ? t.onAccent : '#ffffff', next: down,
         })
         x += w + (i ? 2 : 0)
       })

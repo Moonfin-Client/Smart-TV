@@ -230,12 +230,13 @@ export default function GenreBrowse(props) {
       { k: 'sub', text: sub, size: 16, font: uiFont(), color: '#ffffff99', x: 72, y: 152 },
       { k: 'count', text: count, size: 18, font: uiFont(), color: '#ffffff99', x: 1872 - textWidth(count, 18), y: 133.5 },
     ]
+    const t = theme()
     const ms = focusMs(150)
     const button = (id, icon, label, x) => {
       const w = Math.ceil(20 + 6 + textWidth(label, 16) + 2 * 20 + 2)
       return {
         id, group: 'toolbar', kind: 'button', x, y: 206.5, w, h: 46, r: 8, ms,
-        base: '#ffffff1a', fill: '#ffffff33', ring: true, ringBorder: { w: 2, color: colorNum('#00a4dc') },
+        base: '#ffffff1a', fill: '#ffffff33', ring: true, ringBorder: { w: 2, color: colorNum(t.focus) },
         icon, ix: 21, iy: 13, isz: 20, iconOff: '#ffffff', inkOn: '#ffffff', iconAlpha: 1,
         label, lfont: uiFont(), lsize: 16, lx: 47, ly: 13, lh: 20, lmax: w, labelOff: '#ffffff', labelOn: '#ffffff',
         next: { down: 'out' },
@@ -250,9 +251,9 @@ export default function GenreBrowse(props) {
       const active = my.letter === l
       controls.push({
         id: 'L-' + l, group: 'toolbar', kind: 'letter', letter: l, x, y: 206, w: 45, h: 47, r: 6, ms,
-        base: active ? '#00a4dc' : '#ffffff0d', fill: '#ffffff33', ring: true, ringBorder: { w: 2, color: colorNum('#00a4dc') },
+        base: active ? t.accent : '#ffffff0d', fill: '#ffffff33', ring: true, ringBorder: { w: 2, color: colorNum(t.focus) },
         label: l, lfont: uiFont('bold'), lsize: 18, lx: (45 - textWidth(l, 18, 'bold')) / 2, ly: 13, lh: 21, lmax: 45,
-        labelOff: active ? '#ffffff' : '#ffffffb3', labelOn: '#ffffff', next: { down: 'out' },
+        labelOff: active ? t.onAccent : '#ffffffb3', labelOn: active ? t.onAccent : '#ffffff', next: { down: 'out' },
       })
       x += 52.9
     })
