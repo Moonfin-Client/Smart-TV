@@ -23,7 +23,8 @@ const TRAITS = {
 	drawsAssStyling: true,
 	loadsFontAttachments: false,
 	sendsRequestHeaders: false,
-	wantsMpegtsHlsCopies: false
+	wantsMpegtsHlsCopies: false,
+	playsHevcFmp4Hls: true
 };
 
 // webOS's player can't play Silo's progressive remux: a piped fragmented MP4 has no overall duration or index, so the
@@ -33,7 +34,12 @@ const TRAITS = {
 // profile sends H.264 and HEVC as TS for that reason, so Silo's HLS copies are asked for in MPEG-TS there too.
 const PLATFORM_TRAITS = {webos: {playsProgressive: false, playsHlsNatively: true}, tizen: {wantsMpegtsHlsCopies: true}};
 
-export const siloTraitsFor = (platform) => ({...TRAITS, ...PLATFORM_TRAITS[platform]});
+// Tizen before 6 can't play HEVC in fMP4 HLS, which is the only way Silo packages an HEVC encode.
+export const siloTraitsFor = (platform, capabilities = {}) => ({
+	...TRAITS,
+	...PLATFORM_TRAITS[platform],
+	...(platform === 'tizen' && capabilities.tizenVersion < 6 ? {playsHevcFmp4Hls: false} : null)
+});
 
 export const siloNewUuid = () => {
 	const bytes = [];
@@ -85,6 +91,17 @@ const videoDecodeEntries = (codecProfiles, videoCodecs) => {
 		});
 	});
 	return out;
+};
+
+// The highest level a codec's rule lets the TV decode, as a number (H.265 general_level_idc), or 0 when it sets none.
+const maxVideoLevel = (codecProfiles, codec) => {
+	for (const p of codecProfiles) {
+		if (p.Type !== 'Video' || profiles(p.ApplyConditions).length || !csv(p.Codec).includes(codec)) continue;
+		const rule = profiles(p.Conditions).find((c) => c.Condition === 'LessThanEqual' && c.Property === 'VideoLevel');
+		const level = rule ? parseInt(rule.Value, 10) : 0;
+		if (level > 0) return level;
+	}
+	return 0;
 };
 
 const rangeKey = (value) => value.trim().toUpperCase().replace(/_/g, '');
@@ -211,6 +228,14 @@ export const siloCapabilitiesFromDeviceProfile = (deviceProfile = {}, traits = T
 	const hlsAudio = union(hlsProfiles.map((p) => csv(p.AudioCodec)));
 	const hdr = hdrDetails(codecProfiles, videoCodecs);
 	const videoDecode = videoDecodeEntries(codecProfiles, videoCodecs);
+	// Silo keeps a TV whose HEVC decoder lists levels on H.264 encodes, so a TV that can't play Silo's fMP4 HEVC
+	// encodes sends its HEVC level. Silo then also skips HEVC copies above that level or with no level tagged.
+	const hevcLevel = traits.playsHevcFmp4Hls || !videoCodecs.includes('hevc') ? 0 : maxVideoLevel(codecProfiles, 'hevc');
+	if (hevcLevel) {
+		const hevc = videoDecode.find((d) => d.codec === 'hevc');
+		if (hevc) hevc.levels = [hevcLevel];
+		else videoDecode.push({codec: 'hevc', levels: [hevcLevel], hardware: true});
+	}
 	const anyHdr = hdr.hdr10 || hdr.hlg || hdr.hdr10_plus || hdr.dolby_vision_profiles.length > 0;
 	const resolution = maxResolution(codecProfiles);
 	const serverHas = (feature) => Array.isArray(serverFeatures) && serverFeatures.includes(feature);
@@ -571,7 +596,7 @@ const upgradeRequired = () => Object.assign(new Error(SILO_PLAYBACK_UPGRADE_REQU
  * past a tenth of its life before a plan's stream is handed out. `onPlaying(itemId, fileId,
  * runTimeSeconds, source)` hears which file each plan plays, whose markers and tracks the player then uses.
  */
-export const createSiloPlayback = ({call, getBaseUrl, getUserId, getAccessToken, freshenStreamAuth = async () => {}, getDeviceInfo, platform, getItem, getStoredSubtitles = async () => [], onPlaying, onSessionPlaying, onSessionEnded, wait = sleep}) => {
+export const createSiloPlayback = ({call, getBaseUrl, getUserId, getAccessToken, freshenStreamAuth = async () => {}, getDeviceInfo, getCapabilities = async () => ({}), platform, getItem, getStoredSubtitles = async () => [], onPlaying, onSessionPlaying, onSessionEnded, wait = sleep}) => {
 	const sessions = {};
 
 	// What the playback control lane needs of a session: who it is, and whether it still plays.
@@ -674,12 +699,13 @@ export const createSiloPlayback = ({call, getBaseUrl, getUserId, getAccessToken,
 		if (!profileId) throw new Error('Silo playback needs the profile it plays as');
 		const file = await fileOf(itemId, body.MediaSourceId, item);
 		let server = await playable();
+		const capabilities = await Promise.resolve().then(getCapabilities).catch(() => ({})) || {};
 		const audioTrack = file.source && body.AudioStreamIndex != null && body.AudioStreamIndex >= 0
 			? siloTrackForStreamIndex(file.source, body.AudioStreamIndex) : null;
 		const subtitle = siloSubtitleCombinedIndex(file.source, body.SubtitleStreamIndex) ??
 			await storedCombinedIndex(file.source, file.fileId, body.SubtitleStreamIndex);
 		const startBody = ({installationId, features}) => {
-			const caps = siloCapabilitiesFromDeviceProfile(body.DeviceProfile || {}, siloTraitsFor(platform), features, file.source?.Container);
+			const caps = siloCapabilitiesFromDeviceProfile(body.DeviceProfile || {}, siloTraitsFor(platform, capabilities), features, file.source?.Container);
 			// The player's fallback starts a new session with direct play off, after the original file failed to play
 			// here. Without this Silo plans the same original file again.
 			if (body.EnableDirectPlay === false && caps.deliveries?.original_http) {
