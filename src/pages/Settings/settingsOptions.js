@@ -457,6 +457,7 @@ export const getNextUpMaxDaysOptions = () => [
 
 export const getAudioLanguageOptions = () => [
 	{ value: '', label: $L('Auto') },
+	{ value: 'originallanguage', label: $L('Original Language') },
 	{ value: 'eng', label: $L('English') },
 	{ value: 'spa', label: $L('Spanish') },
 	{ value: 'fra', label: $L('French') },
@@ -517,7 +518,7 @@ export const getAudioLanguageOptions = () => [
 
 export const getSubtitleLanguageOptions = () => [
 	{ value: '', label: $L('None') },
-	...getAudioLanguageOptions().slice(1)
+	...getAudioLanguageOptions().filter((o) => o.value && o.value !== 'originallanguage')
 ];
 
 // The stored values are what the player acts on, so Flagged keeps the value 'default'. It asks

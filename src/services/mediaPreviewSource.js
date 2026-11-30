@@ -166,6 +166,7 @@ const toAudioStreams = (mediaSource) => (mediaSource?.MediaStreams || [])
 		title: stream.Title,
 		channels: stream.Channels,
 		isDefault: stream.IsDefault,
+		isOriginal: stream.IsOriginal === true,
 		isForced: stream.IsForced,
 		isAudioDescription: stream.IsAudioDescription
 	}));

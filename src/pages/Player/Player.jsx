@@ -493,7 +493,7 @@ export default function Player(props) {
       const fileDefault = audioStreams.find((a) => a.isDefault)
       let autoAudio =
         (await resolveSeriesAudio(item, audioStreams)) ||
-        selectPreferredAudioStream(audioStreams, st) ||
+        selectPreferredAudioStream(audioStreams, { ...st, originalLanguage: item?.OriginalLanguage }) ||
         audioStreams.find((a) => a.index === info.defaultAudioStreamIndex) ||
         fileDefault
       // AVPlay leaves a track the set can't decode out of its list, so direct play starts on the server's pick instead.
