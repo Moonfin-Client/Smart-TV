@@ -246,6 +246,7 @@ export default function SectionModal(props) {
       }}
       alpha={visible() ? 1 : 0}
       width={1920}
+      pointerModal
       height={1080}
       forwardFocus={() => {
         const c = laid().cells[cur()]
@@ -331,7 +332,16 @@ export default function SectionModal(props) {
       <view x={174} y={82 + head().headerH - 1} width={1574} height={1} color="#ffffff14" />
 
       <view x={198 - FOCUS_ROOM} y={viewTop()} width={1526 + 2 * FOCUS_ROOM} height={viewH()} clipping>
-        <view x={FOCUS_ROOM} transition={SCROLL} y={-scroll()} width={1526} height={Math.max(viewH(), laid().h)}>
+        <view
+          x={FOCUS_ROOM}
+          transition={SCROLL}
+          y={-scroll()}
+          width={1526}
+          height={Math.max(viewH(), laid().h)}
+          // The Magic Remote's cursor focuses the cell under it, and OK then opens it (app/pointer.js).
+          pointerItems={() => laid().cells}
+          onPointerItem={(it, i) => cur() !== i && moveTo(i)}
+        >
           <view>
             <For each={rects.keys()}>
               {(k) => (
