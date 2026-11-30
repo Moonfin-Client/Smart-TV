@@ -3226,5 +3226,6 @@
     "Display the original title on detail pages when it differs from the localized title": "Display the original title on detail pages when it differs from the localized title",
     "Display the original title on library items when it differs from the localized title": "Display the original title on library items when it differs from the localized title",
     "Syncing playback to {groupName}": "Syncing playback to {groupName}",
-    "SyncPlay Group": "SyncPlay Group"
+    "SyncPlay Group": "SyncPlay Group",
+    "Unable to pick this for the Watch Party": "Unable to pick this for the Watch Party"
 }

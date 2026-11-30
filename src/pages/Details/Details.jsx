@@ -880,29 +880,43 @@ export default function Details(props) {
     if (it) open(it)
   }
 
-  // In a SyncPlay group this plays for the group (the player queues it there). Otherwise it picks the title for
-  // the Watch Party room, opening one when there's none; a room plays files, so a series or season stands for the
-  // episode Play would start.
+  // In a SyncPlay group this plays for the group (the player queues it there). Otherwise, and in a Silo or Moonbase
+  // room (which follows as a group too), it picks the title for the room, opening one when there's none; a room plays
+  // files, so a series or season stands for the episode Play would start.
+  let picking = false
   const watchWithGroup = async () => {
     const it = m.item
-    if (party.isInGroup()) {
+    const room = party.watchParty.state().room
+    if (party.isInGroup() && !room) {
       play()
       const g = party.state().group
       toast($L('Syncing playback to {groupName}').replace('{groupName}', (g && g.GroupName) || $L('SyncPlay Group')))
       return
     }
-    const room = party.watchParty.state().room
-    const suggested = !!(room && room.isVoting) && it.Type === 'Movie'
-    const target = it.Type === 'Series' || it.Type === 'Season' ? await episodeTarget() : it
-    if (!target) {
-      toast($L('No episodes found'))
-      return
+    // A second press while the room is still being made would make another.
+    if (picking) return
+    picking = true
+    try {
+      const suggested = !!(room && room.isVoting) && it.Type === 'Movie'
+      const target = it.Type === 'Series' || it.Type === 'Season' ? await episodeTarget() : it
+      if (!target) {
+        toast($L('No episodes found'))
+        return
+      }
+      const picked = await party.watchParty.pick(target)
+      if (!picked) {
+        toast(party.watchParty.state().error || $L('Unable to pick this for the Watch Party'))
+        return
+      }
+      toast(suggested ? $L('Added to the Watch Party vote') : $L('Picked for the Watch Party'))
+      const app = shellApp()
+      if (app && app.openParty) app.openParty()
+    } catch (err) {
+      console.warn('[Details] Watch with group failed', err)
+      toast($L('Unable to pick this for the Watch Party'))
+    } finally {
+      picking = false
     }
-    const picked = await party.watchParty.pick(target)
-    const text = !picked ? party.watchParty.state().error : suggested ? $L('Added to the Watch Party vote') : $L('Picked for the Watch Party')
-    if (text) toast(text)
-    const app = picked && shellApp()
-    if (app && app.openParty) app.openParty()
   }
 
   const runAction = (id) => {
