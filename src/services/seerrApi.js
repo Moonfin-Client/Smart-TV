@@ -623,6 +623,32 @@ export const getMoonfinMediaBar = async (serverUrl, token, profile = 'tv') => {
 	}
 };
 
+// The server's custom themes as raw JSON objects, or null when it couldn't say. Version 2 asks for the
+// stored files, not the version 1 copies 3.1 apps get. The list comes bare or under themes or items.
+export const getMoonfinThemes = async (serverUrl, token) => {
+	const sUrl = serverUrl || jellyfinServerUrl;
+	const sToken = token || jellyfinAccessToken;
+	if (!sUrl || !sToken) return null;
+
+	const result = await moonbaseFetch(sUrl, sToken, '/Moonfin/Themes?schemaVersion=2', {
+		method: 'GET',
+		headers: {
+			'Accept': 'application/json',
+			'Authorization': `MediaBrowser Token="${sToken}"`
+		},
+		timeout: 15000
+	});
+
+	if (!result.success || result.status >= 400) return null;
+	try {
+		const data = JSON.parse(result.body);
+		const list = Array.isArray(data) ? data : Array.isArray(data?.themes) ? data.themes : Array.isArray(data?.items) ? data.items : data && typeof data === 'object' ? Object.values(data) : [];
+		return list.filter((entry) => entry && typeof entry === 'object');
+	} catch {
+		return null;
+	}
+};
+
 const request = async (endpoint, options = {}) => {
 	return moonfinRequest(endpoint, options);
 };

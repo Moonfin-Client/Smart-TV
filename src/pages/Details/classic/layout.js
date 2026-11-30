@@ -9,9 +9,20 @@ import { ratingsRow } from '../modern/hero.js'
 import { SEERR_PILL } from '../modern/meta.js'
 import { drawAnimePills } from '../detailMarks.js'
 import { PILL_H } from '../../../ui/components/player/animePills.js'
+import { scrimFor } from '../../../utils/scrimImage.js'
+import { rgbTriplet } from '../../../ui/themeColor.js'
 
 export const PAD_TOP = 116
 export const PAD_BOTTOM = 58
+
+const SCRIM = scrimFor((rgb) => [{ to: 'bottom', rgb, stops: [[0, 0.3], [0.3, 0.5], [0.6, 0.85], [0.8, 0.95], [1, 1]] }])
+// An edge-glow theme tints the scrim with its own scrim and surface colors.
+const EDGE_SCRIM = scrimFor((key) => {
+  const [rgb, surface] = key.split('|')
+  return [{ to: 'bottom', rgb, stops: [[0, 0.2], [0.4, 0.55, surface], [0.7, 0.85], [1, 0.95]] }]
+})
+// The backdrop scrim's layers, the same array for the same colors, since the baked scrims are cached by it.
+export const classicScrim = (t) => (t.edgeGlow ? EDGE_SCRIM(`${rgbTriplet(t.scrim)}|${rgbTriplet(t.surface)}`) : SCRIM(rgbTriplet(t.scrim)))
 
 // The content's left edge beside the classic sidebar's rail, Reel and Mosaic's control, or nothing.
 export const classicLeft = (room) => (room === 'rail' ? 174 : room === 'control' ? 120 : 70)
@@ -217,8 +228,8 @@ const infoColumn = (out, d, x0, top, w, t) => {
     if (it.ParentIndexNumber !== undefined && it.IndexNumber !== undefined) {
       const label = `S${it.ParentIndexNumber} E${it.IndexNumber}`
       const pw = 24 + textWidth(label, 16, 'bold')
-      // Neon Pulse edges it in pink.
-      rect(out, { k: 'epPill', x, y: at, w: pw, h: 39, r: t.isPixel ? 0 : 17, color: t.os(0.15), ...(t.neon ? { bw: 1, bc: '#ff2e9280' } : null) })
+      // An edge-glow theme edges it in its accent.
+      rect(out, { k: 'epPill', x, y: at, w: pw, h: 39, r: t.isPixel ? 0 : 17, color: t.os(0.15), ...(t.edgeGlow ? { bw: 1, bc: t.accentA(0.5) } : null) })
       text(out, 'epNum', x + 12, at + 3, label, 16, 'bold', t.os(0.9))
     }
   }

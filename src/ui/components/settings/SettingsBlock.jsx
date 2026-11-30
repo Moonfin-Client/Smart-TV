@@ -21,7 +21,7 @@ export default function SettingsBlock(props) {
   const m = () => props.m
   const p = () => props.p
   const kind = () => m().block || ''
-  const px = () => (theme().isPixel ? 0.6 : 1)
+  const px = () => theme().textScale
   const sq = (r) => (theme().isPixel ? 0 : r)
   const inputOn = () => props.focusSid === m().sid
   const buttons = keyed(() => (kind() === 'buttons' ? m().buttons || [] : []), (b) => b.k)

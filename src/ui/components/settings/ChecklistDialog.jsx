@@ -195,11 +195,11 @@ export default function ChecklistDialog(props) {
                       height={30.05}
                       borderRadius={3.34}
                       color="#00000000"
-                      border={{ width: 3.01, color: hex(lit() ? '#000000cc' : p().accent) }}
+                      border={{ width: 3.01, color: hex(lit() ? p().ink + 'cc' : p().accent) }}
                       alpha={on() ? 0 : 1}
                     />
                     <view x={31.73} y={18.37} width={30.05} height={30.05} borderRadius={3.34} color={lit() ? p().strong : p().accent} alpha={on() ? 1 : 0} />
-                    <view x={34.2} y={20.8} width={25} height={25} src="icons/settings/check.webp" alpha={on() ? 1 : 0} color={lit() ? '#ffffff' : p().onAccent} />
+                    <view x={34.2} y={20.8} width={25} height={25} src="icons/settings/check.webp" alpha={on() ? 1 : 0} color={lit() ? (p().ink === '#ffffff' ? '#000000' : '#ffffff') : p().onAccent} />
                     <text
                       fontFamily={rowFont(r.label, 'bold')}
                       fontSize={21.7}

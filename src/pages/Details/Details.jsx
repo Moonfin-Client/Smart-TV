@@ -30,7 +30,7 @@ import { isRatableItemType, normalizeRatingStyle } from '../../utils/personalRat
 import { isKidsMode, kidsModeSettings } from '../../utils/kidsMode.js'
 import { sectionVisibility } from '../../utils/detailSectionLayout.js'
 import { cleanOverview } from '../../utils/overviewText.js'
-import { scrimSrc } from '../../utils/scrimImage.js'
+import { scrimFor, scrimSrc } from '../../utils/scrimImage.js'
 import { pickEpisodePlayTarget, shouldResumeTarget } from '../../utils/episodePlayTarget.js'
 import { collectionPlayTarget, collectionQueue } from '../../utils/collectionPlayback.js'
 import { fetchPrerolls } from '../../utils/cinemaMode.js'
@@ -38,7 +38,8 @@ import { all } from '../../state/settings.js'
 import { getActivePage } from '../../state/pages.js'
 import { getStore, toast } from '../../state/store.js'
 import { browseRefresh } from '../../state/browseCache.js'
-import { sideNavRoom, navOnLeft } from '../../ui/theme.js'
+import { playThemeMusic, releaseThemeMusic } from '../../state/themeMusic.js'
+import { sideNavRoom, navOnLeft, theme } from '../../ui/theme.js'
 import { router } from '../../app/router.js'
 import { focusNav } from '../../app/focus.js'
 import { usePage } from '../../app/PageStack.jsx'
@@ -82,7 +83,6 @@ import { scrollFor } from './modern/scroll.js'
 import { drawsMinimalist } from './minimalist/minimalistRules.js'
 import { drawsStage } from './stage/stageRules.js'
 import { STYLES, MODALS } from './parts.js'
-import { alphaHex } from '../../ui/themeColor.js'
 import { detailOriginalTitleSubtitle, eligibleOriginalTitle, formatInlineTitle } from '../../utils/originalTitle.js'
 
 // Every item type opens here, people, albums and artists included. Modern draws on this page, and
@@ -90,11 +90,12 @@ import { detailOriginalTitleSubtitle, eligibleOriginalTitle, formatInlineTitle }
 // `mediatype` marks a title only Seerr knows, `bookSeries` keys the book series the page carries,
 // `server` holds another server's item, and `quickLook` comes with onQuickLookClose() and
 // onQuickLookFull(pick) when Quick Look's drawer holds the page.
-const SCRIM = [
+// The fades blend the art into the page color, and the vignette is in the theme's scrim color.
+const SCRIM = scrimFor((rgb) => [
   { to: 'right', rgb: '11, 13, 16', stops: [[0, 1], [0.35, 0.9], [0.6, 0.45], [0.85, 0]] },
   { to: 'top', rgb: '11, 13, 16', stops: [[0, 1], [0.42, 0.4], [0.8, 0]] },
-  { at: [0.72, 0.28], rgb: '0, 0, 0', stops: [[0.42, 0], [1, 0.45]] },
-]
+  { at: [0.72, 0.28], rgb, stops: [[0.42, 0], [1, 0.45]] },
+])
 const PERSON_SCRIM = [{ to: 'top', rgb: '11, 13, 16', stops: [[0, 1], [0.5, 0.6], [1, 0.45]] }]
 const VIEW_H = 1080
 // Longest the action row waits for the loads that add its buttons.
@@ -262,6 +263,8 @@ export default function Details(props) {
       return
     }
     const item = rec.item
+    // Quick Look's drawer leaves the song to the full page.
+    if (!props.quickLook && isActive()) playThemeMusic(themeOwner, item, props.server)
     // The backdrop starts loading while the page lays out, so its decode (on the TV's main thread)
     // goes up ahead of the page's smaller pictures rather than behind them.
     if (styleOf(item) === 'v2') {
@@ -449,8 +452,9 @@ export default function Details(props) {
     const backId = getBackdropId(it)
     let back = s.detailsBackdropEnabled !== false && !isPerson && backId ? getImageUrl(m.srv, backId, 'Backdrop', { maxWidth: 1920, quality: 90, tag: backdropTag(it) }) : ''
     if (it._externalBackdropUrl && s.detailsBackdropEnabled !== false) back = it._externalBackdropUrl
-    const shade = `#000000${alphaHex(opacity * (isPerson ? 0.4 : 0.8))}`
-    const scrimUrl = scrimSrc(isPerson ? PERSON_SCRIM : SCRIM, scale)
+    const t = theme()
+    const shade = t.scrimA(opacity * (isPerson ? 0.4 : 0.8))
+    const scrimUrl = scrimSrc(isPerson ? PERSON_SCRIM : SCRIM(t.scrimRgb), scale)
     return { back, shade, scrimUrl }
   }
 
@@ -767,6 +771,7 @@ export default function Details(props) {
   }
 
   const isActive = () => (page ? page.active() : true)
+  const themeOwner = {}
   const cellsRef = () => {
     const kind = untrack(tc).kind
     return kind === 'details' ? 'fileinfo' : kind === 'seerr' ? 'seerrtab' : 'cells'
@@ -1377,13 +1382,15 @@ export default function Details(props) {
   if (page) {
     createEffect(
       on(page.active, (on) => {
-        if (!on) return
+        if (!on) return releaseThemeMusic(themeOwner)
         store.navSection = ''
         showNav()
+        if (m.item && !props.quickLook) playThemeMusic(themeOwner, m.item, props.server)
       }),
     )
   }
   onCleanup(() => {
+    releaseThemeMusic(themeOwner)
     if (m.item && m.item.Type === 'Playlist') store.navVisible = true
     m.gen++
     clearTimeout(settleTimer)

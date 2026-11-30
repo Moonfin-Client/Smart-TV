@@ -15,8 +15,8 @@ import { fitText, fontsReady, textWidth } from '../../ui/components/library/meas
 import { goHome } from '../../ui/components/library/goHome.js'
 import { openNativeInput, usesNativeKeyboard } from '../../ui/components/account/nativeInput.js'
 import { toCard } from '../../ui/models.js'
-import { displayFont, fontFor, uiFont } from '../../ui/text.js'
-import { activeThemeId, shadowColor, theme } from '../../ui/theme.js'
+import { displayFont, displaySpacing, fontFor, hasDisplayFace, uiFont } from '../../ui/text.js'
+import { shadowColor, theme } from '../../ui/theme.js'
 import { reactive } from '../../state/reactive.js'
 import { getStore } from '../../state/store.js'
 import { router } from '../../app/router.js'
@@ -63,11 +63,6 @@ import {
 // route alone. A photo page that holds it passes onViewPhoto, viewing, onLibraryItems and
 // onLibraryPhotoCount, and gets { loadMore, focusItem } through ref.
 const PAGE = 150
-const neonOn = () => activeThemeId(settings.all()) === 'neon_pulse'
-const NEON_TILE = {
-  glow: { color: shadowColor('#ff2e9259'), x: 0, y: 0, blur: 12, spread: 0 },
-  subColor: '#00e5ff',
-}
 const FIELDS = 'SortName,OriginalTitle,ProductionYear,ImageTags,OfficialRating,CommunityRating,CriticRating,RunTimeTicks,ProviderIds,UserData,Genres,Studios'
 const FOLDER_FIELDS = 'PrimaryImageAspectRatio,SortName,OriginalTitle,Path,ChildCount,MediaSourceCount,ProductionYear,ImageTags,OfficialRating,CommunityRating,CriticRating,RunTimeTicks,UserData'
 const FOCUS_SETTLE_MS = 150
@@ -858,8 +853,9 @@ export default function Library(props) {
         showText: f.showText, ms: focusMs(200), slide: slideMs(200), artBg: t.os(0.05), mutedIcon: t.os(0.3),
         favY: 8, boldFont: uiFont('bold'), watchedBg: t.badgeWatched, onBadge: t.onBadge, textShadow: true,
         // The names under the cards, and a card still loading, in the theme's foreground.
-        titleColor: t.onSurface, subColor: t.os(0.6), loadingBg: t.os(0.07),
-        ...(neonOn() ? NEON_TILE : {}),
+        titleColor: t.onSurface, subColor: t.accentTitles ? t.accentSecondary : t.os(0.6), loadingBg: t.os(0.07),
+        // An edge-glow theme glows the focused card in its accent.
+        ...(t.edgeGlow ? { glow: { color: shadowColor(t.accentA(0.35)), x: 0, y: 0, blur: 12, spread: 0 } } : {}),
       }
     })
   }
@@ -878,12 +874,13 @@ export default function Library(props) {
     const lib = f.lib
     const musicTitle = f.music && MUSIC_TITLES[my.musicContent]
     const title = my.genre || my.studio || (musicTitle ? $L(musicTitle) : '') || (lib && lib.Name) || ''
-    const neon = neonOn()
+    const face = hasDisplayFace()
     return libraryChrome({
       style: f.style,
       title,
-      titleFont: neon ? displayFont('bold', title) : fontFor(title, 'regular'),
-      neon,
+      titleFont: face ? displayFont('bold', title) : fontFor(title, 'regular'),
+      titleFace: face ? displayFont('bold') : null,
+      titleSpacing: displaySpacing(),
       count: my.count || 0,
       crumbs: f.isFolderView && my.stack.length ? my.stack.map((s) => ({ name: s.name, font: fontFor(s.name, 'bold') })) : null,
       rootName: (lib && lib.Name) || '',
@@ -1600,7 +1597,7 @@ export default function Library(props) {
               title={st.panelTitle}
               rows={st.panelRows}
               narrow={st.panelNarrow}
-              neon={neonOn()}
+              themed
               onPanelSelect={onPanelSelect}
             />
           </Kept>

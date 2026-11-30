@@ -3,12 +3,10 @@ import { hex } from '../../color.js'
 import { rgba, theme } from '../../theme.js'
 
 // One row of a LibraryPanel dialog, drawn from its laid out model. Optional parts exist only when the
-// row needs them. `neon` draws Neon Pulse: option rows focused and picked in the accent, a picked
-// radio filled with it, and the headings cyan.
+// row needs them. `themed` gives it the theme's looks: edge-glow option rows focused and picked in
+// the accent, and accentSecondary headings under accent titles.
 const CLEAR = '#00000000'
 const OPTION = { check: 1, radio: 1, clear: 1, more: 1 }
-const NEON_EDGE = { width: 1, color: hex('#ff2e92') }
-const NEON_CYAN = '#00e5ff'
 
 export default function PanelRow(props) {
   // The accent marks what's picked, and the search field's ring is the focus color.
@@ -24,6 +22,8 @@ export default function PanelRow(props) {
   const k = () => r().kind
   const on = () => !!props.focused
   const labelX = () => (k() === 'clear' ? 49 : k() === 'more' ? 17 : 55)
+  const edge = () => props.themed && t.edgeGlow
+  const sub = (plain) => (props.themed && t.accentTitles ? t.accentSecondary : plain)
   const labelColor = () => (k() === 'clear' ? t.accent : r().checked || r().selected || on() ? ON : OFF)
   return (
     <view x={25} y={r().y}>
@@ -31,13 +31,13 @@ export default function PanelRow(props) {
         <view width={r().inner} height={1} color={t.os(0.12)} />
       </Show>
       <Show when={OPTION[k()]}>
-        <view width={r().inner} height={54} borderRadius={t.chipRadius} color={props.neon && on() ? '#ff2e9226' : props.neon && (r().checked || r().selected) ? '#ff2e921f' : t.chipBackground} border={props.neon ? undefined : CHIP_EDGE} />
+        <view width={r().inner} height={54} borderRadius={t.chipRadius} color={edge() && on() ? t.accentA(0.15) : edge() && (r().checked || r().selected) ? t.accentA(0.12) : t.chipBackground} border={edge() ? undefined : CHIP_EDGE} />
       </Show>
       <Show when={k() === 'section'}>
         <view width={r().inner} height={48} borderRadius={t.chipRadius} color={t.os(0.1)} alpha={on() ? 1 : 0} />
       </Show>
       <Show when={r().focusable && k() !== 'search'}>
-        <view width={r().inner} height={r().h} borderRadius={t.chipRadius} color={CLEAR} border={props.neon && OPTION[k()] ? NEON_EDGE : ACCENT_EDGE} alpha={on() ? 1 : 0} />
+        <view width={r().inner} height={r().h} borderRadius={t.chipRadius} color={CLEAR} border={ACCENT_EDGE} alpha={on() ? 1 : 0} />
       </Show>
       <Show when={k() === 'check'}>
         <Show
@@ -88,7 +88,7 @@ export default function PanelRow(props) {
           lineHeight={23}
           maxWidth={r().inner - 80}
           maxLines={1}
-          color={r().open || on() ? t.onSurface : props.neon ? NEON_CYAN : t.os(0.72)}
+          color={r().open || on() ? t.onSurface : sub(t.os(0.72))}
         >
           {r().labelText}
         </text>
@@ -116,7 +116,7 @@ export default function PanelRow(props) {
         />
       </Show>
       <Show when={k() === 'heading'}>
-        <text fontFamily={r().labelFont} fontSize={19} x={16} y={20} lineHeight={33} color={props.neon ? NEON_CYAN : t.os(0.72)}>
+        <text fontFamily={r().labelFont} fontSize={19} x={16} y={20} lineHeight={33} color={sub(t.os(0.72))}>
           {r().labelText}
         </text>
       </Show>

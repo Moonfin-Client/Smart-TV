@@ -13,7 +13,7 @@ import { getBlockedRatings, setBlockedRatings } from '../../../services/parental
 import { checkForUpdatesDetailed } from '../../../services/versionChecker.js'
 import { api, getApiKey, getServerType, getServerUrl, getUserId } from '../../../services/jellyfinApi.js'
 import { defaultSettings } from '../../../context/defaultSettings.js'
-import { getAvailableThemes, isBuiltInThemeId, registerStoreTheme, removeStoreTheme } from '../../../theme/themeRegistry.js'
+import { builtInFocusColor, getAvailableThemes, isBuiltInThemeId, isStoreThemeId, registerStoreTheme, removeStoreTheme } from '../../../theme/themeRegistry.js'
 import { parseThemeSpec } from '../../../theme/themeSpec.js'
 import { fetchThemeStoreCatalog, fetchThemeJson } from '../../../services/themeStoreApi.js'
 import { clearAllStorage, getFromStorage, saveToStorage } from '../../../services/storage.js'
@@ -28,7 +28,9 @@ import { KIDS_PIN, clearedLockout, hashPin, isPinShaped, lockoutRemaining, pinMa
 import { PIN_ACCEPTED, dropSignInPin, refreshSignInPin, signInPinChanges, signInPinFor, signInPinMessage, storeSignInPin, verifySignInPin } from '../../../utils/signInPin.js'
 import { buttonsBlock, inputBlock, spinnerBlock, cancelSave } from '../../../ui/components/settings/blocks.js'
 import { BORDER_REST as REST, dp, lineCount, over, textWidth } from '../../../ui/components/settings/look.js'
-import { lc } from '../../../ui/theme.js'
+import { lc, previewTheme } from '../../../ui/theme.js'
+import { applyThemeLayout, hasLayoutSnapshot, layoutSnapshotsLoaded, loadLayoutSnapshots, restoreThemeLayout, themeLayoutChanges } from '../../../state/themeLayout.js'
+import { SETTINGS_SCHEMA, resolve } from '../settingsSchema.js'
 import { cssStops } from '../../../ui/components/account/gradient.js'
 import { COLUMN_W } from '../../../ui/components/settings/layoutRows.js'
 import { navEntry } from '../schemaEntries.js'
@@ -1071,10 +1073,65 @@ SCREENS.diagnostics = {
   },
 }
 
+// A built-in pick writes both fields, so a 3.1 app reading either one draws it, and the theme's named
+// focus color. A custom pick leaves visualTheme as the fallback and sets the focus color to follow
+// the theme.
 const selectThemeById = (id) => {
   if (!getAvailableThemes()[id]) return
-  if (isBuiltInThemeId(id)) settings.update({ visualTheme: id, customThemeId: '' })
-  else settings.update({ visualTheme: settings.get('visualTheme') || 'moonfin', customThemeId: id })
+  if (isBuiltInThemeId(id)) settings.update({ visualTheme: id, customThemeId: id, focusBorderColor: builtInFocusColor(id) })
+  else settings.update({ ...(settings.get('visualTheme') ? null : { visualTheme: 'moonfin' }), customThemeId: id, focusBorderColor: '' })
+}
+
+// The label a setting has on its own settings screen.
+const settingLabel = (key, ctx) => {
+  for (const cat of SETTINGS_SCHEMA) {
+    for (const sub of cat.subcategories) {
+      const row = (sub.rows || []).find((r) => r.key === key)
+      if (row) return resolve(row.label, ctx)
+    }
+  }
+  return key
+}
+
+// A pick on the theme screens. A theme with its own layout then offers it, when that would change
+// something on this TV.
+const pickTheme = (page, id) => {
+  const spec = getAvailableThemes()[id]
+  if (!spec) return
+  selectThemeById(id)
+  const changes = themeLayoutChanges(spec.layout, settings.all())
+  if (!changes || !page.openConfirm) return
+  const after = { ...page.ctx, settings: { ...settings.all(), ...changes } }
+  const list = Object.keys(changes).map((key) => settingLabel(key, after)).join(', ')
+  page.openConfirm({
+    title: $L('{name} has its own layout').replace('{name}', () => spec.displayName),
+    message: $L('Use its layout on this device too? It changes: {list}.').replace('{list}', () => list),
+    confirm: $L('Use its layout'),
+    cancel: $L('Keep mine'),
+    safe: true,
+    onConfirm: () => applyThemeLayout(changes).then(() => page.refresh()),
+  })
+}
+
+// Draws [spec] without saving it until Keep, which goes on as a pick would from its card [sid], or
+// Revert and Back.
+const previewThenAsk = (page, spec, sid, keep) => {
+  if (!page.openConfirm) return
+  previewTheme(spec)
+  page.openConfirm({
+    title: spec.displayName,
+    message: '',
+    confirm: $L('Keep'),
+    cancel: $L('Revert'),
+    safe: true,
+    clear: true,
+    onConfirm: () => {
+      previewTheme(null)
+      page.focusList(sid)
+      keep()
+    },
+    onCancel: () => previewTheme(null),
+  })
 }
 
 // A Theme Store theme is kept as its raw JSON, so it goes through parseThemeSpec again on the next launch.
@@ -1092,84 +1149,147 @@ const deleteStoreTheme = async (id) => {
   const existing = (await getFromStorage('storeThemes')) || {}
   delete existing[id]
   await saveToStorage('storeThemes', existing)
-  if (settings.get('customThemeId') === id) settings.update({ customThemeId: '' })
+  if (settings.get('customThemeId') === id) selectThemeById(isBuiltInThemeId(settings.get('visualTheme')) ? settings.get('visualTheme') : 'moonfin')
 }
 
 // The theme cards, 4px apart: a name with a tick when it's picked or saved, a line under it, then
-// the color stripe for a theme or the action for a Theme Store entry. Every line takes the app's 33px.
+// the color stripe, and under it the action for a Theme Store entry. Every line takes the app's 33px.
+// A card with a preview has a Preview button at the end of its name line, which Right reaches.
 const themeCards = (list) => {
   let y = 0
+  const previewLabel = $L('Preview')
+  const previewW = textWidth(previewLabel, 14, 'bold') + 32
+  const previewX = COLUMN_W - 21 - previewW
+  const stops = []
   const cards = list.map((c) => {
-    const foot = c.action != null ? 33 : 36
+    const stripeH = c.stripe ? 36 : 0
+    const actionH = c.action != null ? 33 : 0
+    const gap = stripeH && actionH ? 8 : 0
+    const foot = stripeH + gap + actionH
     const lines = c.desc ? lineCount(c.desc, 14, 'regular', COLUMN_W - 2 - 40) : 0
     const h = 1 + 16 + 33 + 12 + (lines ? lines * 33 + 12 : 0) + foot + 16 + 1
-    const card = { ...c, k: c.sid, y, h, footY: h - 1 - 16 - foot, stripe: c.stripe || null, stripeLit: c.stripeLit || null }
+    const footY = h - 1 - 16 - foot
+    const previewSid = c.preview ? c.sid + '-preview' : null
+    const card = { ...c, k: c.sid, y, h, footY, actionY: footY + stripeH + gap, stripe: c.stripe || null, stripeLit: c.stripeLit || null, previewSid, previewLabel, previewX, previewW }
+    stops.push({ sid: c.sid, x: 0, y, w: previewSid ? previewX - 8 : COLUMN_W, h, press: c.press })
+    if (previewSid) stops.push({ sid: previewSid, x: previewX, y: y + 17, w: previewW, h: 33, press: c.preview })
     y += h + 4
     return card
   })
-  return {
-    type: 'block',
-    block: 'acct.themes',
-    k: 'themes',
-    h: y,
-    cards,
-    stops: cards.map((c) => ({ sid: c.sid, x: 0, y: c.y, w: COLUMN_W, h: c.h, press: c.press })),
-  }
+  return { type: 'block', block: 'acct.themes', k: 'themes', h: y, cards, stops }
 }
 
-// The stripe's left-to-right gradient of the theme's four colors. The renderer draws see-through
+// The stripe's left-to-right gradient of four '#AARRGGBB' colors. The renderer draws see-through
 // stops solid, so each is laid over the card first.
-const stripeShader = (theme, under) => {
-  const c = theme.colors
+const stripeShader = (four, under) => {
   const solid = (argb) => parseInt(over(lc(argb || '#FF000000'), under).slice(1, 7) + 'ff', 16) >>> 0
-  return { type: 'linearGradient', angle: ((90 + 180) * Math.PI) / 180, ...cssStops([c.background, c.surface, c.accent, c.rangeProgress].map(solid), [0, 1 / 3, 2 / 3, 1]) }
+  return { type: 'linearGradient', angle: ((90 + 180) * Math.PI) / 180, ...cssStops(four.map(solid), [0, 1 / 3, 2 / 3, 1]) }
+}
+const themeStops = (theme) => [theme.colors.background, theme.colors.surface, theme.colors.accent, theme.colors.rangeProgress]
+// A Theme Store entry's swatch from index-v2.json, which a valid color in each slot needs.
+const swatchStops = (swatch) => {
+  const four = swatch ? [swatch.background, swatch.surface, swatch.accent, swatch.focus] : []
+  return four.length && four.every((c) => /^#([0-9a-f]{6}|[0-9a-f]{8})$/i.test(c)) ? four : null
 }
 
 SCREENS.themes = {
   clean: true,
   title: () => $L('Theme'),
   entries: (page) => {
+    if (!layoutSnapshotsLoaded()) loadLayoutSnapshots().then(() => page.refresh())
     // The theme's see-through colors show the card under them, or the focus fill once it has focus.
     const card = over(page.p.tileFill, page.p.view)
     const lit = over(page.p.tileFocusFill, page.p.view)
-    return [
+    const restore = hasLayoutSnapshot()
+      ? [navEntry('theme-layout-restore', $L('Restore my previous layout'), '', 'restore', { trail: 'none', press: (pg) => restoreThemeLayout().then(() => pg.refresh()) })]
+      : []
+    return restore.concat(
       themeCards(
         Object.values(getAvailableThemes()).map((theme) => ({
           sid: 'theme-card-' + theme.id,
           name: theme.displayName,
           desc: theme.description || '',
           selected: theme.id === page.ctx.activeThemeId,
-          stripe: stripeShader(theme, card),
-          stripeLit: stripeShader(theme, lit),
-          press: () => selectThemeById(theme.id),
+          stripe: stripeShader(themeStops(theme), card),
+          stripeLit: stripeShader(themeStops(theme), lit),
+          press: (pg) => pickTheme(pg, theme.id),
+          preview: theme.id === page.ctx.activeThemeId ? null : (pg) => previewThenAsk(pg, theme, 'theme-card-' + theme.id, () => pickTheme(pg, theme.id)),
         }))
-      ),
-    ]
+      )
+    )
   },
 }
 
 // The catalog is read the first time the store opens, since most viewers never look. Store
-// cards act like install and uninstall: saving applies the theme, and a saved one is removed,
-// which still leaves it in the Theme picker until the next launch.
-const themeStore = (page) => page._themeStore || (page._themeStore = { catalog: [], loading: false, error: false, busyId: null })
+// cards act like install and uninstall: saving applies the theme, and a saved one is removed.
+// Saved state goes by the theme file's own id, which `ownIds` maps a catalog entry to once saved.
+const themeStore = (page) => page._themeStore || (page._themeStore = { catalog: [], loading: false, error: false, busyId: null, ownIds: {}, failed: {} })
+const ownId = (st, entry) => st.ownIds[entry.id] || entry.id
 
-const pressStoreTheme = async (page, entry) => {
+const fetchStoreTheme = async (st, entry) => {
+  try {
+    return await fetchThemeJson(entry.file)
+  } catch (e) {
+    st.failed[entry.id] = 'network'
+    throw e
+  }
+}
+
+// [raw] is the theme file when a preview already fetched it.
+const pressStoreTheme = async (page, entry, raw) => {
   const st = themeStore(page)
   if (st.busyId) return
   st.busyId = entry.id
+  st.failed = {}
   page.refresh()
   try {
-    if (getAvailableThemes()[entry.id]) await deleteStoreTheme(entry.id)
+    if (isStoreThemeId(ownId(st, entry))) await deleteStoreTheme(ownId(st, entry))
     else {
-      const spec = await saveStoreTheme(await fetchThemeJson(entry.file))
-      selectThemeById(spec.id)
+      const file = raw || (await fetchStoreTheme(st, entry))
+      let spec
+      try {
+        spec = await saveStoreTheme(file)
+      } catch (e) {
+        st.failed[entry.id] = 'invalid'
+        throw e
+      }
+      st.ownIds[entry.id] = spec.id
+      pickTheme(page, spec.id)
     }
   } catch (e) {
-    // A theme that won't download or parse just stays as it was.
+    console.warn('[themeStore] could not change', entry.id, e && e.message)
   }
   st.busyId = null
   page.refresh()
 }
+
+// A theme not saved yet is fetched and drawn without saving it.
+const previewStoreTheme = async (page, entry) => {
+  const st = themeStore(page)
+  if (st.busyId) return
+  st.busyId = entry.id
+  st.failed = {}
+  page.refresh()
+  let raw
+  let spec
+  try {
+    raw = await fetchStoreTheme(st, entry)
+    try {
+      spec = parseThemeSpec(raw)
+    } catch (e) {
+      st.failed[entry.id] = 'invalid'
+      throw e
+    }
+  } catch (e) {
+    console.warn('[themeStore] could not preview', entry.id, e && e.message)
+  }
+  st.busyId = null
+  page.refresh()
+  if (spec) previewThenAsk(page, spec, 'store-theme-' + entry.id, () => pressStoreTheme(page, entry, raw))
+}
+
+const storeFailure = (kind) =>
+  kind === 'network' ? $L("Couldn't download this theme. Check your connection and try again.") : $L("This theme couldn't be loaded.")
 
 SCREENS.themeStore = {
   clean: true,
@@ -1196,18 +1316,27 @@ SCREENS.themeStore = {
     if (st.loading) return message($L('Loading themes…'))
     if (st.error) return message($L("Couldn't load the Theme Store. Check your connection and try again."))
     if (!st.catalog.length) return message($L('No themes are available right now.'))
-    const saved = getAvailableThemes()
+    const card = over(page.p.tileFill, page.p.view)
+    const lit = over(page.p.tileFocusFill, page.p.view)
     return [
       themeCards(
-        st.catalog.map((entry) => ({
-          sid: 'store-theme-' + entry.id,
-          name: entry.displayName,
-          desc: entry.description || '',
-          selected: false,
-          tick: !!saved[entry.id],
-          action: st.busyId === entry.id ? $L('Working...') : saved[entry.id] ? $L('Remove') : $L('Save & apply'),
-          press: (pg) => pressStoreTheme(pg, entry),
-        }))
+        st.catalog.map((entry) => {
+          const saved = isStoreThemeId(ownId(st, entry))
+          const stops = swatchStops(entry.swatch)
+          const failed = st.failed[entry.id]
+          return {
+            sid: 'store-theme-' + entry.id,
+            name: entry.displayName,
+            desc: failed ? storeFailure(failed) : entry.description || '',
+            selected: false,
+            tick: saved,
+            stripe: stops && stripeShader(stops, card),
+            stripeLit: stops && stripeShader(stops, lit),
+            action: st.busyId === entry.id ? $L('Working...') : saved ? $L('Remove') : $L('Save & apply'),
+            press: (pg) => pressStoreTheme(pg, entry),
+            preview: saved ? null : (pg) => previewStoreTheme(pg, entry),
+          }
+        })
       ),
     ]
   },

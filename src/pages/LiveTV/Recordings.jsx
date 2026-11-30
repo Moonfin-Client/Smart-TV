@@ -4,9 +4,8 @@ import GuidePopup from '../../ui/components/livetv/GuidePopup.jsx'
 import Spinner from '../../ui/components/Spinner.jsx'
 import IncompleteBadge from '../../ui/components/home/IncompleteBadge.jsx'
 import { keyed } from '../../ui/components/library/pageKit.js'
-import { NEON_GLOW } from '../../ui/components/library/libraryChrome.js'
-import { cssShift, displayFont, fontFor, normalShift, textWidth, uiFont } from '../../ui/text.js'
-import { activeThemeId } from '../../ui/theme.js'
+import { cssShift, displayFont, displaySpacing, fontFor, hasDisplayFace, normalShift, textWidth, uiFont } from '../../ui/text.js'
+import { theme } from '../../ui/theme.js'
 import { hex } from '../../ui/color.js'
 import { reactive } from '../../state/reactive.js'
 import { getStore, toast } from '../../state/store.js'
@@ -47,13 +46,22 @@ const RING = { width: 3, color: hex('#ffffff') }
 // and everyone else's thinly outlined so a dark picture still shows on dark artwork.
 const ME_RING = { width: 3, color: hex('#00a4dc') }
 const OWNER_RING = { width: 1.5, color: hex('#ffffff80') }
-// Under Neon Pulse the titles take the display face and glow pink, the subtitles turn cyan and the
-// focus ring is pink.
-const neonOn = () => activeThemeId(settings.all()) === 'neon_pulse'
-const NEON_RING = { width: 3, color: hex('#ff2e92') }
-// The dialog titles get the same look, and their subtitles turn cyan.
-const neonTitle = () =>
-  neonOn() ? { measure: 'neon-display-bold', font: (ln) => displayFont('bold', ln), color: '#ff2e92', spacing: 0.4, shadow: NEON_GLOW } : null
+// The titles take the theme's display face, spacing and text glow, accent titles put them in the
+// accent and the subtitles in accentSecondary, and an edge-glow theme rings focus in the focus color.
+const titleInk = () => (theme().accentTitles ? theme().accent : '#ffffff')
+const subInk = (plain) => (theme().accentTitles ? theme().accentSecondary : plain)
+const ring = () => (theme().edgeGlow ? { width: theme().edgeRingW, color: hex(theme().focus) } : RING)
+// The dialog titles get the same look.
+const themedTitle = () => {
+  const face = hasDisplayFace()
+  return {
+    measure: face ? displayFont('bold') : 'regular',
+    font: (ln) => (face ? displayFont('bold', ln) : fontFor(ln, 'regular')),
+    color: titleInk(),
+    spacing: displaySpacing(),
+    shadow: theme().titleGlow || undefined,
+  }
+}
 
 // A canceled, finished or failed timer, or one whose showing is over, has nothing left to record.
 const HIDDEN_TIMER_STATUSES = ['Cancelled', 'Completed', 'Error']
@@ -320,7 +328,7 @@ export default function Recordings(props) {
     // The card is as tall as its lines: the 168 thumb, 8 and a 33 title line, then 2 and a 33 subtitle line.
     h: it.sub ? 244 : 209,
     image: it.image, series: !!it.series, icon: it.series ? 'icons/smart_record.webp' : 'icons/dvr.webp', iconColor: it.series ? '#ffffff26' : '#ffffff33',
-    title: it.title || '', titleFont: neonOn() ? displayFont('bold', it.title || '') : fontFor(it.title || '', 'medium'), tShift: cssShift(20),
+    title: it.title || '', titleFont: hasDisplayFace() ? displayFont('bold', it.title || '') : fontFor(it.title || '', 'medium'), tShift: cssShift(20),
     sub: it.sub || '', subFont: fontFor(it.sub || ''), sShift: cssShift(16),
     incomplete: it.kind === 'recording' && !!incompleteRecordingFor(it.payload.Id),
   })
@@ -419,10 +427,10 @@ export default function Recordings(props) {
       if (incomplete && canKeepAsComplete()) buttons.push({ id: 'keep', label: $L('Keep as Complete'), ...BTN() })
       buttons.push({ id: 'delete', label: $L('Delete'), ...REC_DANGER() }, { id: 'close', label: $L('Close'), ...BTN() })
       m = popupModel({
-        width: 840, title: item.Name || '', titleStyle: neonTitle(), titleGap: 18, buttons,
+        width: 840, title: item.Name || '', titleStyle: themedTitle(), titleGap: 18, buttons,
         body: (ctx) => {
           let y = 0
-          if (item.EpisodeTitle) y = addText(ctx, 'sub', y, item.EpisodeTitle, { size: 21, color: neonOn() ? '#00e5ff' : '#ffffffb3' })
+          if (item.EpisodeTitle) y = addText(ctx, 'sub', y, item.EpisodeTitle, { size: 21, color: subInk('#ffffffb3') })
           if (item.Overview) y = addText(ctx, 'ov', y + 12, item.Overview, { size: 20, lh: 30, color: '#ffffff99' })
           const meta = joinParts(item.ChannelName, item.RunTimeTicks ? formatDuration(item.RunTimeTicks) : '')
           y = addText(ctx, 'meta', y + 12, meta || ' ', { size: 18, color: '#ffffff80' })
@@ -432,7 +440,7 @@ export default function Recordings(props) {
       m.focus = 'play'
     } else if (kind === 'timer') {
       m = popupModel({
-        width: 700, bg: '#1a1a2e', title: $L('Cancel Recording?'), titleStyle: neonTitle(), titleGap: 18,
+        width: 700, bg: '#1a1a2e', title: $L('Cancel Recording?'), titleStyle: themedTitle(), titleGap: 18,
         buttons: [{ id: 'no', label: $L('No'), ...BTN() }, { id: 'yes', label: $L('Yes, Cancel'), ...REC_DANGER() }],
         body: (ctx) => addText(ctx, 'q', 0, $L('Cancel scheduled recording of "{name}"?').replace('{name}', item.Name || ''), { size: 21, color: '#ffffffcc' }),
       })
@@ -443,7 +451,7 @@ export default function Recordings(props) {
       const offerJoin = !!my.mine && isMine('series', item.Id) === false
       const line = my.mine ? ownerLineText(othersOf('series', item.Id)) : ''
       m = popupModel({
-        width: 700, bg: '#1a1a2e', title: item.Name || '', titleStyle: neonTitle(), titleGap: 18,
+        width: 700, bg: '#1a1a2e', title: item.Name || '', titleStyle: themedTitle(), titleGap: 18,
         buttons: [
           { id: 'close', label: $L('Close'), ...BTN() },
           offerJoin ? { id: 'joinSeries', label: $L('Add Series to My Recordings'), ...BTN() } : { id: 'settings', label: $L('Series Settings'), ...BTN() },
@@ -453,7 +461,7 @@ export default function Recordings(props) {
       })
       m.focus = 'close'
     } else if (kind === 'seriesChoice') {
-      m = seriesPopup(seriesChoiceOf(item), neonTitle())
+      m = seriesPopup(seriesChoiceOf(item), themedTitle())
     }
     st.popup = m
     if (popupRef) popupRef.setFocus()
@@ -617,14 +625,14 @@ export default function Recordings(props) {
       <Spinner x={928} y={508} size={64} alpha={st.loading ? 1 : 0} />
       <view alpha={st.loading ? 0 : 1}>
         <text
-          fontFamily={neonOn() ? displayFont('bold') : uiFont('bold')}
+          fontFamily={hasDisplayFace() ? displayFont('bold') : uiFont('bold')}
           fontSize={39}
           x={36}
-          y={neonOn() ? 35.5 : 37 + 3.5}
+          y={hasDisplayFace() ? 35.5 : 37 + 3.5}
           lineHeight={33}
-          letterSpacing={neonOn() ? 0.4 : 0}
-          color={neonOn() ? '#ff2e92' : '#ffffff'}
-          textShadow={neonOn() ? NEON_GLOW : undefined}
+          letterSpacing={displaySpacing()}
+          color={titleInk()}
+          textShadow={theme().titleGlow || undefined}
         >
           {$L('Recordings')}
         </text>
@@ -709,7 +717,7 @@ export default function Recordings(props) {
                                   color={c().series && on() ? '#ffffff66' : c().iconColor}
                                 />
                                 <view x={3} y={3} width={294} height={162} borderRadius={3} src={c().image} textureOptions={COVER} alpha={c().image ? 1 : 0} />
-                                <view width={300} height={168} borderRadius={6} color="#00000000" border={neonOn() ? NEON_RING : RING} alpha={on() ? 1 : 0} />
+                                <view width={300} height={168} borderRadius={6} color="#00000000" border={ring()} alpha={on() ? 1 : 0} />
                                 <view>
                                   <Show when={c().incomplete}>
                                     <IncompleteBadge x={8} y={8} />
@@ -729,10 +737,10 @@ export default function Recordings(props) {
                                     )}
                                   </For>
                                 </view>
-                                <text fontFamily={c().titleFont} fontSize={20} y={176 + c().tShift} lineHeight={33} maxWidth={300} maxLines={1} letterSpacing={neonOn() ? 0.4 : 0} color={neonOn() ? '#ff2e92' : '#ffffff'} textShadow={neonOn() ? NEON_GLOW : undefined}>
+                                <text fontFamily={c().titleFont} fontSize={20} y={176 + c().tShift} lineHeight={33} maxWidth={300} maxLines={1} letterSpacing={displaySpacing()} color={titleInk()} textShadow={theme().titleGlow || undefined}>
                                   {c().title}
                                 </text>
-                                <text fontFamily={c().subFont} fontSize={16} y={211 + c().sShift} lineHeight={33} maxWidth={300} maxLines={1} color={neonOn() ? '#00e5ff' : '#ffffff80'}>
+                                <text fontFamily={c().subFont} fontSize={16} y={211 + c().sShift} lineHeight={33} maxWidth={300} maxLines={1} color={subInk('#ffffff80')}>
                                   {c().sub}
                                 </text>
                               </view>

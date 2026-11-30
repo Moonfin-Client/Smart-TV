@@ -11,7 +11,7 @@ import Episodes from '../minimalist/Episodes.jsx'
 import SeerrStatusDownloads, { downloadsLayout } from '../../../ui/components/seerr/SeerrStatusDownloads.jsx'
 import { wrapLines } from '../../../ui/components/details/measure.js'
 import { cssShift, fontFor, themeSpacing } from '../../../ui/text.js'
-import { navOnLeft, sideNavRoom } from '../../../ui/theme.js'
+import { navOnLeft, sideNavRoom, theme } from '../../../ui/theme.js'
 import { highMs } from '../../../ui/tier.js'
 import { focusNav } from '../../../app/focus.js'
 import { focusScroll } from '../../../ui/components/nav/focusScroll.js'
@@ -26,7 +26,6 @@ import { stageMetaLine, stagePieces, stageRatings, stageTechLine, txt } from './
 import { collectionStops, rowStops, seerrSeasonsStop } from './stops.js'
 import { seerrBlock } from './seerrBlock.js'
 import { softBackdrop } from '../../../services/softBackdrop.js'
-import { alphaHex } from '../../../ui/themeColor.js'
 import { detailOriginalTitleSubtitle, eligibleOriginalTitle, formatInlineTitle } from '../../../utils/originalTitle.js'
 
 // The Stage details style: the poster stands on the left with Play and the other buttons under it,
@@ -163,7 +162,7 @@ export default function Stage(props) {
         m.soft = ''
         setBackdrop(blurred || (shown ? v.backdropUrl : ''))
       }
-      setScrim(`#000000${alphaHex(stageScrimAlpha(blur))}`)
+      setScrim(theme().scrimA(stageScrimAlpha(blur)))
       setZoom(s.cardFocusZoom !== false)
       const row = actionRow(v.actionInput, { omitTrackButtons: true, buttonCap: STAGE_BUTTON_CAP, overflowAsMenu: true, longLabels: true })
       m.behind = row.behind

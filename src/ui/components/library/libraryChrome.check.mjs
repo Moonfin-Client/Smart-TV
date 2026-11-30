@@ -39,8 +39,19 @@ assert.deepEqual([row.fill, row.inkOn], ['#202020ff', '#f5f5f5ff'])
 const classic = libraryChrome({ ...base, style: 'classic' }, t)
 const home = classic.controls.find((c) => c.id === 'home')
 assert.deepEqual([home.fill, home.inkOn, home.iconOff], ['#202020ff', '#f5f5f5ff', 'os0.5'])
-// On Neon Pulse a focused toolbar button keeps its icon cyan on the pink tint, as the bar's do.
-const neon = libraryChrome({ ...base, style: 'classic', neon: true }, t)
-assert.equal(neon.controls.find((c) => c.id === 'home').inkOn, '#00e5ff')
+// On an edge-glow theme (Neon Pulse) a focused toolbar button keeps its icon in accentSecondary on an
+// accent tint, as the bar's do, and rings in the focus color. Accent titles color the title and count.
+const edge = {
+  ...t, edgeGlow: true, accentTitles: true, accentSecondary: '#00e5ffff', edgeRingW: 3, titleGlow: { color: '#ff2e9259', x: 0, y: 0, blur: 8 },
+  accentA: (a) => '#ff2e92' + Math.round(a * 255).toString(16).padStart(2, '0'),
+}
+const neon = libraryChrome({ ...base, style: 'classic', titleSpacing: 0.4 }, edge)
+const neonHome = neon.controls.find((c) => c.id === 'home')
+assert.deepEqual([neonHome.inkOn, neonHome.iconOff, neonHome.fill], ['#00e5ffff', '#00e5ffff', '#ff2e9226'])
+assert.deepEqual(neonHome.ringBorder, { w: 3, color: colorNum('#05d9e8ff') })
+const neonTitle = neon.texts.find((x) => x.k === 'title')
+assert.deepEqual([neonTitle.color, neonTitle.spacing, neonTitle.shadow], ['#ff2e92ff', 0.4, edge.titleGlow])
+assert.equal(neon.texts.find((x) => x.k === 'count').color, '#00e5ffff')
+assert.equal(neon.controls.find((c) => c.kind === 'letter').ringBorder.color, colorNum('#ff2e92ff'))
 
 console.log('libraryChrome ok')

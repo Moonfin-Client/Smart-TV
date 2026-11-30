@@ -2,7 +2,7 @@ import { createSignal } from 'solid-js'
 import { activeElement } from '@solidtv/solid'
 import ActionButtons from '../../../ui/components/details/ActionButtons.jsx'
 import { cssShift, fontFor, themeSpacing } from '../../../ui/text.js'
-import { navOnLeft, sideNavRoom } from '../../../ui/theme.js'
+import { navOnLeft, sideNavRoom, theme } from '../../../ui/theme.js'
 import { focusNav } from '../../../app/focus.js'
 import { isKidsMode } from '../../../utils/kidsMode.js'
 import { actionRow } from '../modern/actions.js'
@@ -14,7 +14,6 @@ import {
 import { layoutMinimalist, logoBox, minimalistLeft } from './layout.js'
 import Episodes from './Episodes.jsx'
 import SectionModal from '../spotlight/SectionModal.jsx'
-import { alphaHex } from '../../../ui/themeColor.js'
 import { detailOriginalTitleSubtitle, eligibleOriginalTitle, formatInlineTitle } from '../../../utils/originalTitle.js'
 
 // The Minimalist details style: the artwork under a flat wash, and at the foot of the screen the
@@ -77,7 +76,7 @@ export default function Minimalist(props) {
     const left = minimalistLeft(sideNavRoom(s))
 
     setBackdrop(s.detailsBackdropEnabled !== false && v.backdropUrl ? v.backdropUrl : '')
-    setScrim(`#000000${alphaHex(minimalistScrimAlpha(s.backdropBlurDetail))}`)
+    setScrim(theme().scrimA(minimalistScrimAlpha(s.backdropBlurDetail)))
 
     const groups = collectionGroups(it, v.collectionItems || [])
     m.groups = groups

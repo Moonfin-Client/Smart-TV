@@ -10,7 +10,7 @@ import { fontFor, uiFont } from '../../../ui/text.js'
 import { hex } from '../../../ui/color.js'
 import { textWidth } from '../../../ui/components/details/measure.js'
 import { byKey } from '../../../ui/components/details/keyed.js'
-import { navOnLeft, sideNavRoom } from '../../../ui/theme.js'
+import { navOnLeft, sideNavRoom, theme } from '../../../ui/theme.js'
 import { focusNav } from '../../../app/focus.js'
 import { nextStop } from '../../../ui/components/settings/focusStops.js'
 import { focusScroll } from '../../../ui/components/nav/focusScroll.js'
@@ -20,7 +20,7 @@ import { all } from '../../../state/settings.js'
 import { checkSeerr } from '../../../state/seerr.js'
 import { formatDetailReleaseDate } from '../../../utils/dateFormat.js'
 import { getBackdropId, getImageUrl } from '../../../utils/helpers.js'
-import { scrimSrc } from '../../../utils/scrimImage.js'
+import { scrimFor, scrimSrc } from '../../../utils/scrimImage.js'
 import { splitFilmography } from '../../../utils/personCredits.js'
 import { formatPlaybackEndsAt } from '../../../utils/playbackTimeLabels.js'
 import { arrange, seerrOnlyRow, splitSlots, DETAIL_ORDER_KEY, DETAIL_HIDDEN_KEY } from '../../../utils/buttonLayout.js'
@@ -40,7 +40,6 @@ import { HERO_W, layoutHero, overviewBox, skeletonBoxes } from './layout.js'
 import { OVERVIEW_LH, OVERVIEW_W, overviewHeight, pageGeometry, pinFor } from './geometry.js'
 import { layoutSections } from './rails.js'
 import { layoutFooter } from './footer.js'
-import { alphaHex } from '../../../ui/themeColor.js'
 import { detailOriginalTitleSubtitle, eligibleOriginalTitle, formatInlineTitle } from '../../../utils/originalTitle.js'
 
 // The Nouveau details style draws everything on one page over the backdrop: the hero column, a band
@@ -48,10 +47,12 @@ import { detailOriginalTitleSubtitle, eligibleOriginalTitle, formatInlineTitle }
 // each rail owns Left and Right, and the page pins the focused rail's section near the top.
 // Details hands every repaint to paint(bag) and focus to setFocus(), and does what the buttons and
 // cards ask for through `page`.
-const SCRIM = [
+// The vignette and the top shade are in the theme's scrim color, and the fades blend the art into the
+// page color.
+const SCRIM = scrimFor((rgb) => [
   {
     at: [0.65, 0.45],
-    rgb: '0, 0, 0',
+    rgb,
     stops: [
       [0, 0],
       [0.58, 0],
@@ -61,7 +62,7 @@ const SCRIM = [
   },
   {
     to: 'bottom',
-    rgb: '0, 0, 0',
+    rgb,
     stops: [
       [0, 0.28],
       [0.18, 0.08],
@@ -91,7 +92,7 @@ const SCRIM = [
       [0.82, 0],
     ],
   },
-]
+])
 const TICKS_PER_SECOND = 10000000
 const NO_CREDITS = { cast: [], crew: [] }
 const NO_DIMS = { w: 0, h: 0 }
@@ -349,14 +350,16 @@ export default function Nouveau(props) {
     const backdropUrl =
       it._externalBackdropUrl || (backId ? getImageUrl(d.server, backId, 'Backdrop', { maxWidth: 1920, quality: 90 }) : null)
     setBackdrop(s.detailsBackdropEnabled !== false && backdropUrl ? backdropUrl : '')
-    setWash(`#000000${alphaHex(factor * (isPerson ? 0.4 : 0.8))}`)
-    setScrim(scrimSrc(SCRIM, 0.3 + 0.7 * factor))
+    const th = theme()
+    setWash(th.scrimA(factor * (isPerson ? 0.4 : 0.8)))
+    setScrim(scrimSrc(SCRIM(th.scrimRgb), 0.3 + 0.7 * factor))
 
     // A series shows its episodes a season at a time.
     const groups = groupEpisodesBySeason(isSeries ? L.seriesEpisodes : L.episodes)
     const numbers = []
     groups.forEach((_, n) => numbers.push(n))
-    const nextUp = d.nextUp[0]
+    // The Next Up switch is Classic's and Modern's, so this reads the list it leaves alone.
+    const nextUp = (L.nextUp || [])[0]
     const activeSeason = effectiveSeason(numbers, m.picked, nextUp && nextUp.ParentIndexNumber)
     p.pickSeason(activeSeason)
     const seasonTabs = seasonOptions(groups, L.seasons).map((o) => ({ id: o.id, label: o.label }))
@@ -394,6 +397,8 @@ export default function Nouveau(props) {
           episodeCount: L.episodes.length,
           endsAt: isSeason ? seasonEndsAt(L.episodes, s) : '',
           showsBirthplace: d.showsSection('birthplace'),
+          order: s.detailMetadataOrderTv,
+          hidden: s.hiddenDetailMetadataTv,
         }),
         tech: d.techChips.concat(d.techSize ? [d.techSize] : []),
         incomplete: d.incomplete,

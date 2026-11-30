@@ -7,8 +7,7 @@ const TILE_W = 425.5
 const TILE_H = 183
 
 const COVER = { resizeMode: { type: 'cover' } }
-// Neon Pulse adds a pink glow outside its ring.
-const NEON_GLOW = { color: shadowColor('#ff2e9266'), x: 0, y: 0, blur: 14, spread: 0 }
+const NO_GLOW = { color: 0, x: 0, y: 0, blur: 14, spread: 0 }
 const NAME_SHADOW = { color: '#000000ff', x: 0, y: 0, blur: 5 }
 const COUNT_SHADOW = { color: '#000000ff', x: 0, y: 0, blur: 4 }
 
@@ -31,8 +30,9 @@ function Cover(props) {
 }
 
 export default function GameSystemCard(props) {
-  // Neon Pulse rings a focused tile and sets the names in the default blue, not the theme's accent.
-  const neon = () => theme().id === 'neon_pulse'
+  // A focused tile rings in the focus color, and an edge-glow theme adds an accent glow outside it.
+  const edge = () => theme().edgeGlow
+  const glow = () => (edge() ? { color: shadowColor(theme().accentA(0.4)), x: 0, y: 0, blur: 14, spread: 0 } : NO_GLOW)
   const t = () => props.tile
   return (
     <view
@@ -44,8 +44,8 @@ export default function GameSystemCard(props) {
       scale={props.focused ? 1.05 : 1}
       transition={{ scale: { duration: 150, easing: 'ease' } }}
     >
-      <view x={-4} y={-4} width={433.5} height={191} borderRadius={16} color="#00000000" shadow={NEON_GLOW} alpha={props.focused && neon() ? 1 : 0} />
-      <view x={-4} y={-4} width={433.5} height={191} borderRadius={16} color={neon() ? '#00a4dc' : '#ffffff'} alpha={props.focused ? 1 : 0} />
+      <view x={-4} y={-4} width={433.5} height={191} borderRadius={16} color="#00000000" shadow={glow()} alpha={props.focused && edge() ? 1 : 0} />
+      <view x={-4} y={-4} width={433.5} height={191} borderRadius={16} color={theme().focus} alpha={props.focused ? 1 : 0} />
       <view width={TILE_W} height={TILE_H} borderRadius={12} color="#ffffff14" />
       <view x={1} y={1} width={423.5} height={181} borderRadius={11} color={t().bg} />
       <view>
@@ -64,7 +64,7 @@ export default function GameSystemCard(props) {
         maxWidth={249.5}
         maxLines={2}
         textShadow={NAME_SHADOW}
-        color={neon() ? '#00a4dc' : '#ffffff'}
+        color="#ffffff"
       >
         {t().name}
       </text>

@@ -143,7 +143,7 @@ export default function NowPlaying() {
     })
   const seekColors = createMemo(() => {
     const t = theme()
-    return { track: t.rangeTrack, buffered: t.rangeTrack.slice(0, 7) + 'cc', fill: t.rangeProgress, thumb: t.rangeThumb }
+    return { track: t.rangeTrack, buffered: t.seekbarBuffered, fill: t.rangeProgress, thumb: t.rangeThumb }
   })
   const timeY = 908 + 7.4
 

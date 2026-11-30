@@ -164,8 +164,10 @@ export const defaultSettings = {
 	showHomeBackdrop: true,
 	homeBackdropStyle: 'fullScreen',
 	detailsBackdropEnabled: true,
-	backdropBlurHome: 20,
-	backdropBlurDetail: 20,
+	backdropBlurHome: 10,
+	backdropBlurDetail: 10,
+	// Marks the blurs as 0 to 25. Settings saved without it hold 3.1's 0 to 40 (see loadSettings).
+	blurScale: 25,
 	serverLogging: false,
 	diagnosticLoggingEnabled: false,
 	featuredContentType: 'both',
@@ -426,8 +428,9 @@ export const defaultSettings = {
 	showServerMessagesButton: false,
 	showFriendsButton: false,
 	muteChatBannersDuringPlayback: true,
-	// Synced but not shown anywhere in this app, so null keeps the TV from stamping a default
-	// of its own over what another client set.
+	// Synced with no default here, so the TV doesn't stamp one over what another client set. Cast and
+	// the parental rating cap have no screen in this app. Show Technical Details reads null as off and
+	// Recommendation System as Moonfin Recommends.
 	showCastButton: null,
 	detailShowTechnicalDetails: null,
 	recommendationSystemSource: null,

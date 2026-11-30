@@ -11,6 +11,9 @@ import { normalizeSeasonalHiddenHolidays, normalizeSeasonalRowCountry } from '..
 import { sharePending } from '../utils/sharePending.js'
 import { isPlexServer } from '../utils/plexUrls.js'
 import { isValidHexColor } from '../theme/themeSpec.js'
+import { blurFromServer } from '../utils/blurScale.js'
+import { findMissingTheme, hydrateServerThemes, refreshServerThemes } from './serverThemes.js'
+import { watchAppVisible } from './browseCache.js'
 import { LEGACY_MEDIA_BAR_SOURCES, MEDIA_BAR_SORT_ORDERS, MEDIA_BAR_SOURCES, NEW_MOVIE_DAYS, NEW_RELEASE_DAYS } from '../utils/mediaBarNewRelease.js'
 import { DATE_FORMATS } from '../utils/dateFormat.js'
 import { DETAIL_ORIGINAL_TITLE_MODES, LIBRARY_ORIGINAL_TITLE_MODES } from '../utils/originalTitle.js'
@@ -47,7 +50,6 @@ const SERVER_TO_LOCAL = {
   enableMultiServerLibraries: 'unifiedLibraryMode',
   seasonalSurprise: 'seasonalTheme',
   detailsScreenBlur: 'backdropBlurDetail',
-  detailsBackdropBlur: 'backdropBlurDetail',
   browsingBlur: 'backdropBlurHome',
   homeBackdropEnabled: 'showHomeBackdrop',
   use24HourClock: 'clockDisplay',
@@ -81,11 +83,23 @@ const SERVER_TO_LOCAL = {
   subtitlesFont: 'subtitleFont',
   unpauseRewindDuration: 'unpauseRewind',
   confirmExit: 'exitConfirmation',
+}
+const LOCAL_TO_SERVER = Object.fromEntries(Object.entries(SERVER_TO_LOCAL).map(([s, l]) => [l, s]))
+
+// Older names still read on a pull but never pushed. The current name wins when both are there.
+const LEGACY_SERVER_KEYS = {
+  detailsBackdropBlur: 'detailsScreenBlur',
   DetailMetadataOrderTv: 'detailMetadataOrderTv',
   HiddenDetailMetadataTv: 'hiddenDetailMetadataTv',
   HiddenDetailSectionsTv: 'hiddenDetailSectionsTv',
 }
-const LOCAL_TO_SERVER = Object.fromEntries(Object.entries(SERVER_TO_LOCAL).map(([s, l]) => [l, s]))
+
+// This app keeps the built-in themes' snake ids, and visualTheme goes out under Core's camelCase names.
+const VISUAL_THEME_NAMES = { moonfin: 'moonfin', neon_pulse: 'neonPulse', glass: 'glass', '8bit_hero': 'eightbitHero' }
+const visualThemeFromServer = (v) =>
+  Object.keys(VISUAL_THEME_NAMES).find((id) => id === v || VISUAL_THEME_NAMES[id].toLowerCase() === String(v).toLowerCase())
+
+const blurSetting = { toServer: (v) => String(v), fromServer: blurFromServer }
 
 // Synced values are all JSON, so comparing structure is enough. Key order and webOS's _id don't count.
 const sameSyncedValue = (left, right) => {
@@ -219,8 +233,20 @@ const VALUE_CONVERSIONS = {
   mediaBarMdblistRatingSources: surfaceRatingSources,
   homeRowImageTypes: { toServer: homeRowImageTypesToServer, fromServer: homeRowImageTypesFromServer },
   detailScreenStyle: { toServer: (v) => DETAIL_STYLE_NAMES[v], fromServer: detailStyleFromServer },
+  visualTheme: { toServer: (v) => VISUAL_THEME_NAMES[v] || v, fromServer: visualThemeFromServer },
+  backdropBlurDetail: blurSetting,
+  backdropBlurHome: blurSetting,
   detailOriginalTitleMode: oneOf(DETAIL_ORIGINAL_TITLE_MODES),
   libraryOriginalTitleMode: oneOf(LIBRARY_ORIGINAL_TITLE_MODES),
+  navbarPosition: oneOf(['top', 'left']),
+  topNavbarStyle: oneOf(['classic', 'tabline', 'atlas']),
+  sidebarStyle: oneOf(['classic', 'reel', 'mosaic']),
+  featuredBarStyle: oneOf(['moonfin', 'makd', 'bookshelf', 'gallery', 'banner', 'aya', 'off']),
+  homeRowsStyle: { fromServer: (v) => (['v1', 'v2', 'carousel', 'classic', 'modern'].includes(v) ? normalizeHomeRowsStyle(v) : undefined) },
+  calendarStyle: oneOf(['agenda', 'countdown']),
+  homeBackdropStyle: oneOf(['off', 'fullScreen', 'corner', 'top']),
+  detailsBackdropEnabled: oneOf([true, false]),
+  detailExpandedTabs: oneOf([true, false]),
   // homeRows is missing on purpose. The layout is two server fields that move together.
 }
 
@@ -328,8 +354,11 @@ export const SYNCABLE_KEYS = [
 export const profileToLocal = (serverProfile) => {
   if (!serverProfile) return {}
   const local = {}
-  for (const [key, value] of Object.entries(serverProfile)) {
+  for (const [rawKey, value] of Object.entries(serverProfile)) {
     if (value === null || value === undefined) continue
+    const current = LEGACY_SERVER_KEYS[rawKey]
+    if (current && serverProfile[current] != null) continue
+    const key = current || rawKey
     const localKey = SERVER_TO_LOCAL[key] || key
     if (SYNCABLE_KEYS.includes(localKey)) {
       const conv = VALUE_CONVERSIONS[localKey]
@@ -500,7 +529,8 @@ const pullFromServer = async (serverUrl, token) => {
     } catch (e) {
       // the ping is optional
     }
-    const serverData = await getMoonfinSettings(serverUrl, token)
+    // The server's themes land first, so a theme the profile picks is there to draw.
+    const [serverData] = await Promise.all([getMoonfinSettings(serverUrl, token), refreshServerThemes(serverUrl, token)])
     if (!serverData && !adminDefaults) return pluginAnswered ? 'empty' : 'unavailable'
 
     const resolved = resolveFromEnvelope(serverData, adminDefaults, settings.get('syncProfile'))
@@ -526,6 +556,7 @@ const pullFromServer = async (serverUrl, token) => {
     if (detailScreenStyle !== prev.detailScreenStyle) patch.detailScreenStyle = detailScreenStyle
     else delete patch.detailScreenStyle
     if (Object.keys(patch).length) settings.update(patch, { silent: true })
+    findMissingTheme()
     return 'applied'
   } catch (e) {
     console.warn('[settingsSync] pull failed:', e.message)
@@ -572,6 +603,7 @@ export const syncOnLogin = async (serverUrl = getServerUrl(), token = getApiKey(
   running[key] = true
   holdPushesForLoginSync = true
   try {
+    await hydrateServerThemes(serverUrl)
     if (await isServerSyncInitialized(serverUrl)) {
       if (settings.get('useMoonfinPlugin')) await syncFromServer(serverUrl, token)
       return
@@ -612,7 +644,10 @@ export const selectSyncProfile = (profile) => {
 // shortcut: no Reset, which deletes the profile on the server. Add resetProfile if it's wanted.
 export const loadSyncProfile = async () => {
   const c = currentCreds()
-  const resolved = await getMoonfinResolvedProfile(activeSyncProfile(settings.get('syncProfile')), c.serverUrl, c.token)
+  const [resolved] = await Promise.all([
+    getMoonfinResolvedProfile(activeSyncProfile(settings.get('syncProfile')), c.serverUrl, c.token),
+    refreshServerThemes(c.serverUrl, c.token),
+  ])
   if (!resolved) return false
   if (pushTimer) clearTimeout(pushTimer)
   pushTimer = null
@@ -625,6 +660,7 @@ export const loadSyncProfile = async () => {
   })
   if (homeRows !== undefined) local.homeRows = homeRows
   settings.update(local, { silent: true })
+  findMissingTheme()
   applyLogging()
   return true
 }
@@ -649,6 +685,12 @@ const applyLogging = () => {
   serverLogger.setEnabled(settings.get('serverLogging') === true)
   serverLogger.setRecording(settings.get('diagnosticLoggingEnabled') === true)
 }
+
+// Coming back to the front picks up themes added or edited on the server meanwhile.
+watchAppVisible((hidden) => {
+  if (hidden || !creds || !settings.get('useMoonfinPlugin')) return
+  refreshServerThemes(creds.serverUrl, creds.token).then(findMissingTheme)
+})
 
 // Changes made anywhere in the app go out to the profile, values pulled from it don't.
 settings.onChange((keys) => {

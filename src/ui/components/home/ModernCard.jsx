@@ -33,7 +33,7 @@ export default function ModernCard(props) {
   // An animated card holds its wide art to the left edge, so growing uncovers more to the right.
   const wideFit = createMemo(() => (L().openMs ? { resizeMode: { type: 'cover', clipX: 0, clipY: 0.5 } } : COVER))
   const border = () => (L().border.w ? { width: L().border.w, color: hex(L().border.color) } : undefined)
-  const radius = () => L().modernRadius
+  const radius = () => L().modernRadii
 
   // Closing, an animated card keeps its wide art while it slides shut under the poster fading back in.
   let closeTimer = null
@@ -275,7 +275,7 @@ export default function ModernCard(props) {
         </view>
       </Show>
       <Show when={c().banner}>
-        <SeerrBanner w={props.w} h={c().h} card={c()} inset={props.focused ? 4 : L().border.w} radius={L().classicRadius} modern ms={L().openMs} />
+        <SeerrBanner w={props.w} h={c().h} card={c()} inset={props.focused ? L().focusRing : L().border.w} radius={L().classicRadius} modern ms={L().openMs} />
       </Show>
       <view>
         <Show when={seen().incomplete}>
