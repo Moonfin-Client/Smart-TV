@@ -834,7 +834,7 @@ export default function Library(props) {
       st.tileOpts = {
         cellW: m.tileW, cellH: m.tileH, padX: m.padX, padY: m.padY, cardW: m.cardW, cardH: m.cardH, posterH: m.posterH,
         showText: f.showText, ms: focusMs(200), slide: slideMs(200), artBg: t.os(0.05), mutedIcon: t.os(0.3),
-        favY: 8, boldFont: uiFont('bold'), watchedBg: t.badgeWatched, onBadge: t.onBadge, textShadow: true,
+        favY: 8, boldFont: uiFont('bold'), watchedBg: t.badgeWatched, onBadge: t.onBadge,
         // The names under the cards, and a card still loading, in the theme's foreground.
         titleColor: t.onSurface, subColor: t.os(0.6), loadingBg: t.os(0.07),
         ...(neonOn() ? NEON_TILE : {}),
