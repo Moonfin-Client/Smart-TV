@@ -115,6 +115,8 @@ export default function Home(props) {
   let slots = []
   let ctx = null
   let gen = 0
+  // Each load() run; only the latest one ends loading.
+  let loadRun = 0
   let rowsKey
   let barKey
   let paging = {}
@@ -432,6 +434,7 @@ export default function Home(props) {
   // Loading clears once both the bar's titles and the first phase's rows are in, or the first rows
   // when there's no bar. The bar is asked for alongside those rows rather than after.
   const load = async () => {
+    const run = ++loadRun
     setLoading(true)
     setMode(barEnabled() ? 'bar' : 'rows')
     // Signing in as someone else throws the rows away. An ordinary load keeps them.
@@ -462,6 +465,7 @@ export default function Home(props) {
     // shortcut: this calls requestAnimationFrame from a page. Move it behind src/platform if a
     // target lacks it.
     if (mode() === 'bar') await new Promise((resolve) => requestAnimationFrame(resolve))
+    if (run !== loadRun) return
     setLoading(false)
     markHomeReady()
     // An overlay opened while Home loaded (who's watching, an update, a message) keeps focus, and
@@ -479,6 +483,13 @@ export default function Home(props) {
       return
     }
     stale = false
+    // Settings that land while Home still loads (the server's, just after sign-in) start the load
+    // over. Reloading only the rows would leave that load waiting on rows it no longer owns, and the
+    // skeleton up for good.
+    if (loading()) {
+      load()
+      return
+    }
     // A bar switched on comes in above the rows, reached with Up, so focus never moves under the viewer.
     if (barChanged) loadBar()
     if (rowsChanged) loadRows().then((got) => got.after && got.g === gen && got.after())
