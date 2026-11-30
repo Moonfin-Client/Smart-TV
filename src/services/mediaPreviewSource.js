@@ -172,10 +172,10 @@ const toAudioStreams = (mediaSource) => (mediaSource?.MediaStreams || [])
 	}));
 
 // The same track the player would start on, or null when the source has no audio.
-export const pickPreviewAudioIndex = (mediaSource, settings = {}) => {
+export const pickPreviewAudioIndex = (mediaSource, settings = {}, originalLanguage) => {
 	const streams = toAudioStreams(mediaSource);
 	if (streams.length === 0) return null;
-	const picked = selectPreferredAudioStream(streams, settings);
+	const picked = selectPreferredAudioStream(streams, { ...settings, originalLanguage });
 	return picked && typeof picked.index === 'number' ? picked.index : null;
 };
 

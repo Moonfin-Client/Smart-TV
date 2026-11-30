@@ -230,7 +230,7 @@ export const createCardPreview = ({ getSettings, api, platform, onPhase, onActiv
                 playSessionId: entry.playSessionId,
                 itemId: target.Id,
                 mediaSourceId: isStreamlessStaticSource(target, source.Id) ? undefined : source.Id,
-                audioStreamIndex: pickPreviewAudioIndex(source, getSettings() || {}),
+                audioStreamIndex: pickPreviewAudioIndex(source, getSettings() || {}, target.OriginalLanguage),
                 segmentContainer: previewSegmentContainer(platform, caps),
               })
         if (!isActive(id)) return
