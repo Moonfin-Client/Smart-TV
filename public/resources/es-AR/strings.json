@@ -3272,5 +3272,10 @@
     "The failed request for \"{title}\" by {name} will be deleted. They can request it again later.": "Se eliminará la solicitud fallida de \"{title}\" de {name}. Podrán volver a pedirla más tarde.",
     "Your failed request for \"{title}\" will be deleted. You can request it again later.": "Se eliminará tu solicitud fallida de \"{title}\". Podés volver a pedirla más tarde.",
     "Show Full Date": "Mostrar fecha completa",
-    "Show the full release or air date instead of only the year on details pages": "Muestra la fecha completa de estreno o emisión en lugar de solo el año en las páginas de detalles"
+    "Show the full release or air date instead of only the year on details pages": "Muestra la fecha completa de estreno o emisión en lugar de solo el año en las páginas de detalles",
+    "Buffer Health": "Estado del búfer",
+    "Hide Playback Stats": "Ocultar estadísticas de reproducción",
+    "Network Activity": "Actividad de red",
+    "Rebuffers": "Recargas de búfer",
+    "Show Playback Stats": "Mostrar estadísticas de reproducción"
 }
