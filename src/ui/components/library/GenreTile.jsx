@@ -32,7 +32,7 @@ export default function GenreTile(props) {
         height={o().cardH}
         borderRadius={12}
         color="#00000000"
-        border={o().ring || { width: 3, color: hex(theme().focus) }}
+        border={o().ring || { width: theme().focusWidth || 3, color: hex(theme().focus) }}
         alpha={props.focused ? 1 : 0}
         transition={tx({ alpha: { duration: o().ms || 0 } })}
       />
