@@ -872,8 +872,9 @@ export default function Player(props) {
     s.buffering = true
     await openInfo(info, at, tracks || keptTracks(info))
     if (gone) return
-    // The new file's subtitle loads alongside, so the start report doesn't wait for it.
-    if (movedSub != null) selectSubtitle(movedSub, true).catch((e) => console.error('[player] subtitle after version change', e))
+    // The new file's subtitle loads alongside, so the start report doesn't wait for it. A subtitle picked while
+    // the new stream opened wins over the planned one.
+    if (movedSub != null && my.subIndex === movedSub) selectSubtitle(movedSub, true).catch((e) => console.error('[player] subtitle after version change', e))
     reportStartAt(Math.floor(at * TICKS))
   }
   // The subtitle a reopen asks for: a burned-in one, and on Silo also one drawn here, since Silo's stream only
