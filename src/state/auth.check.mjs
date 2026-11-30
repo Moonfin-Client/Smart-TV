@@ -1,8 +1,8 @@
 // Self-check for auth.js's Sign Out with the saved servers in memory and the server APIs stubbed:
 //   node --conditions=browser src/state/auth.check.mjs
 // Signing out of any profile of a Silo account takes the account's other profiles with it and ends
-// the login on Silo once, while other accounts and servers stay saved. Sign Out All Users ends every
-// Silo login.
+// the login on Silo once, while other accounts and servers stay saved. A Jellyfin or Emby user's
+// token is ended on its server. Sign Out All Users ends every login.
 import assert from 'node:assert/strict'
 import { registerHooks } from 'node:module'
 import { fileURLToPath } from 'node:url'
@@ -250,7 +250,7 @@ await test('Removing the signed-in user\'s Silo server pushes settings first, th
 
 await test('Removing the only server while signed in to it signs out', async () => {
   const ids = await seed()
-  await auth.removeSavedServer(ids.jf)
+  await (await auth.removeSavedServer(ids.jf)).loggedOut
   await signInAs(ids.silo, 'kid')
   const { wasActive, loggedOut } = await auth.removeSavedServer(ids.silo)
   await loggedOut
