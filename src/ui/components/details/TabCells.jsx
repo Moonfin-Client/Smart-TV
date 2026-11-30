@@ -213,6 +213,7 @@ export default function TabCells(props) {
                 imageType: 'poster',
                 plain: true,
                 seerrSeason: c().marker || null,
+                scale: c().scale || 1,
               }),
             )
             return (

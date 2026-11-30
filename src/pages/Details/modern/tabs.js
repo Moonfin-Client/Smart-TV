@@ -20,6 +20,7 @@ import { splitAdditionalParts } from '../extraCategories.js'
 import { sortLabel } from '../nouveau/nouveauCollectionSort.js'
 import { collectionPlaylistItems } from '../collectionPlaylist.js'
 import { captionHeight } from './caption.js'
+import { gridColumns } from './grid.js'
 
 // Cards sit 24px apart across a row, as on Home, and rows 30px apart.
 const GRID_GAP_X = 24
@@ -91,12 +92,14 @@ const centeredLines = (str, size, weight, boxW, maxLines, lh) => {
   return lines.map((t, i) => ({ t, x: (boxW - textWidth(t, size, weight)) / 2, y: i * lh, font: fontFor(t, weight) }))
 }
 
-const mediaCells = (items, type, startIdx) => items.map((it, i) => {
+const mediaCells = (items, type, startIdx, scale = 1) => items.map((it, i) => {
   const size = MEDIA[type] || MEDIA.portrait
+  const cardW = Math.round(size.w * scale)
+  const cardH = Math.round(size.h * scale)
   const card = toCard(it, type === 'portrait' ? 'poster' : type, i)
   // A title only Seerr knows of carries its TMDB poster instead of server artwork.
   if (!card.image && it._externalPosterUrl) card.image = it._externalPosterUrl
-  return { k: `c${startIdx + i}-${it.Id || i}`, kind: 'card', idx: startIdx + i, w: size.w, h: size.h + captionHeight(it), cardW: size.w, cardH: size.h, card, item: it }
+  return { k: `c${startIdx + i}-${it.Id || i}`, kind: 'card', idx: startIdx + i, w: cardW, h: cardH + captionHeight(it), cardW, cardH, scale, card, item: it }
 })
 
 const peopleCells = (people) => people.map((p, i) => {
@@ -195,9 +198,10 @@ export const layoutTab = (id, d) => {
   const width = d.contentW
   const out = { cells: [], headings: [], height: 0, kind: 'grid' }
   const grid = (items, type, top = 0, startIdx = 0, rowBase = 0) => {
-    const cells = mediaCells(items, type, startIdx)
-    const size = MEDIA[type] || MEDIA.portrait
-    const bottom = flow(cells, width, size.w, top, (c) => c.h)
+    // The cards shrink a little when that fits one more of them across the row.
+    const { w, scale } = gridColumns(width, (MEDIA[type] || MEDIA.portrait).w, GRID_GAP_X)
+    const cells = mediaCells(items, type, startIdx, scale)
+    const bottom = flow(cells, width, w, top, (c) => c.h)
     cells.forEach((c) => (c.row += rowBase))
     return { cells, bottom }
   }
