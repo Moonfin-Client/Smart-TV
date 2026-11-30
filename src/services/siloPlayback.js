@@ -514,8 +514,7 @@ const siloPlanToMediaSource = ({plan, source, baseUrl, accessToken, requestedSub
 		SupportsDirectPlay: playMethod === 'DirectPlay',
 		SupportsDirectStream: playMethod === 'DirectStream',
 		SupportsTranscoding: playMethod !== 'DirectPlay',
-		// The player asks the plan's address whatever the method.
-		Path: url,
+		// Path stays the file's, for Playback Info; the player plays SiloStreamUrl whatever the method.
 		...(playMethod === 'DirectStream' ? {DirectStreamUrl: url} : null),
 		...(playMethod !== 'DirectPlay' ? {
 			TranscodingUrl: url,
