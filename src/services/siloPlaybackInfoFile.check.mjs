@@ -47,14 +47,14 @@ const fileRows = (mediaSource, playMethod) => {
 
 describe('Playback Info on Silo', () => {
   test('the Name row is the file name and the player keeps the stream address', async () => {
-    for (const [delivery, playMethod] of [['original_http', 'DirectPlay'], ['server_remux_hls', 'Transcode']]) {
+    for (const [delivery, playMethod] of [['original_http', 'DirectPlay'], ['server_remux_hls', 'DirectStream'], ['server_transcode_hls', 'Transcode']]) {
       const { MediaSources: [source] } = await playbackFor(delivery).getPlaybackInfo('movie-1', {})
       expect(source.SiloStreamUrl.includes('/api/v2/stream/0b1c')).toBe(true)
       expect(source.Path).toBe(version.file_path)
       const rows = fileRows(source, playMethod)
       expect(rows.Name).toBe('Movie (2020).mkv')
       expect(rows.Container).toBe('MKV')
-      expect(JSON.stringify(rows).includes('token')).toBe(false)
+      expect(/stream\/|st=|tok/.test(JSON.stringify(rows))).toBe(false)
     }
   })
 
