@@ -42,7 +42,7 @@ export const classicActions = (p, tracks) => {
     { id: 'audio', when: p.hasMultipleAudio, icon: 'audio', label: $L('Audio'), detail: audio ? trackName(audio, tracks.audio) : '' },
     { id: 'subtitles', when: p.supportsMediaSourceSelection, icon: 'subtitle', label: $L('Subtitle'), detail: sub ? trackName(sub, tracks.subtitle) : $L('Off') },
     { id: 'trailer', when: it.LocalTrailerCount > 0 || (it.RemoteTrailers && it.RemoteTrailers.length > 0) || searchesTrailer, icon: 'trailer', label: $L('Trailer') },
-    { id: 'watchWithGroup', when: p.inSyncPlayGroup && !isBook && it.Type !== 'Photo', icon: 'group', label: $L('Watch with group') },
+    { id: 'watchWithGroup', when: p.inSyncPlayGroup && !isBook && t !== 'Photo' && t !== 'Person', icon: 'group', label: $L('Watch with group') },
     { id: 'watched', when: true, icon: 'watched', label: ud.Played ? $L('Watched') : $L('Mark as Watched'), state: ud.Played ? 'watched' : '' },
     { id: 'favorite', when: true, icon: 'favorite', label: ud.IsFavorite ? $L('Favorited') : $L('Favorite'), state: ud.IsFavorite ? 'favorited' : '' },
     { id: 'personalRating', when: p.showsPersonalRating, icon: ratingIcon(p.ratingStyle, ud), label: ratingLabel(p.ratingStyle, ud) },
