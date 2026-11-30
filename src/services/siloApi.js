@@ -12,6 +12,7 @@ import {createSiloEvents, noteSiloPlaybackEnded} from './siloEvents';
 import {findSiloMoonbase} from './siloMoonbase';
 import {createSiloItems} from './siloItems';
 import {createSiloPlayback} from './siloPlayback';
+import {getDeviceCapabilities} from './deviceProfile';
 import {endSiloPlaybackControl, followSiloPlaybackControl, forgetSiloPlaybackControlServer} from './siloPlaybackControl';
 import {createSiloPlayerExtras, siloPlayingFile} from './siloPlayerExtras';
 import {createSiloTrackChoices} from './siloTrackChoices';
@@ -270,6 +271,7 @@ export const createSiloApi = ({getBaseUrl, getToken, getUserId, getDeviceInfo, p
 			if (current && needsStreamRefresh(current.tokens)) await refreshSiloSession(current, getDeviceInfo(), platform).catch(() => false);
 		},
 		getDeviceInfo,
+		getCapabilities: getDeviceCapabilities,
 		platform,
 		getItem: (itemId, fileId) => items.readItem(itemId, fileId),
 		onPlaying: extras.notePlayingFile,
