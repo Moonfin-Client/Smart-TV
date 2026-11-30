@@ -1336,5 +1336,19 @@
     "Corner": "Kampe",
     "Top": "Viršuje",
     "Keep this device in step with the room": "Laikykite šį įrenginį sinchronizuotą su kambariu",
-    "Sync correction": "Sinchronizavimo korekcija"
+    "Sync correction": "Sinchronizavimo korekcija",
+    "No episodes found": "Epizodų nerasta",
+    "New Seasons & Episodes": "Nauji sezonai ir epizodai",
+    "Prompt to Continue Watching after X consecutive episodes.": "Paklausti, ar tęsti žiūrėjimą, po X epizodų iš eilės.",
+    "Flag series with a new season or new episodes that aired recently.": "Pažymėti serialus, kuriems neseniai pasirodė naujas sezonas ar nauji epizodai.",
+    "Recently Released Episodes in {library}": "Neseniai išleisti epizodai bibliotekoje „{library}“",
+    "Same episode (S{season}E{episode})": "Tas pats epizodas (S{season}E{episode})",
+    "Season 0 episodes, like extras and holiday specials": "0 sezono epizodai, pavyzdžiui, papildomi epizodai ir šventiniai specialieji epizodai",
+    "Show the calendar of upcoming episodes and movies in the navigation bar": "Rodyti būsimų epizodų ir filmų kalendorių naršymo juostoje",
+    "Date Episode Added": "Epizodo pridėjimo data",
+    "Favorite Episodes": "Mėgstami epizodai",
+    "Type tells episodes from movies. Status shows what's in your library, coming up or missing.": "Tipas atskiria epizodus nuo filmų. Būsena rodo, kas yra jūsų bibliotekoje, kas netrukus pasirodys, o ko trūksta.",
+    "When the next episode isn't in your library yet, the end of episode card says when it airs": "Kai kito epizodo jūsų bibliotekoje dar nėra, epizodo pabaigos kortelėje nurodoma, kada jis bus rodomas",
+    "Hide episode titles and stills for shows you're behind on": "Slėpti epizodų pavadinimus ir miniatiūras, kuriuos dar nežiūrėjote",
+    "Also list episodes and movies Sonarr and Radarr aren't set to download": "Taip pat rodyti epizodus ir filmus, kurių Sonarr ir Radarr nėra nustatyti atsisiųsti"
 }
