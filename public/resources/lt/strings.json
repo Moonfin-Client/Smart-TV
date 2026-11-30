@@ -1324,5 +1324,17 @@
     "Show each item's title and details below its artwork in library grids.": "Bibliotekų tinkeliuose rodyti kiekvieno elemento pavadinimą ir informaciją po jo paveikslėliu.",
     "The artwork on the Countdown rows": "Paveikslėlis „Atgalinio skaičiavimo“ eilutėse",
     "Tabs open a panel with shortcuts and artwork": "Skirtukai atidaro skydelį su nuorodomis ir paveikslėliais",
-    "A panel of tiles with library artwork": "Skydelis iš plytelių su bibliotekų paveikslėliais"
+    "A panel of tiles with library artwork": "Skydelis iš plytelių su bibliotekų paveikslėliais",
+    "Tomorrow": "Rytoj",
+    "Recently Added {libraryName}": "Neseniai pridėta: {libraryName}",
+    "Uses Sonarr and TMDB to show upcoming release dates": "Naudoja Sonarr ir TMDB būsimoms išleidimo datoms rodyti",
+    "Hide Media Description": "Slėpti medijos aprašą",
+    "Home Screen Backdrop": "Pagrindinio ekrano fonas",
+    "Every showing, including repeats": "Kiekvienas rodymas, įskaitant pakartojimus",
+    "First airings only, no repeats": "Tik pirmieji rodymai, be pakartojimų",
+    "Full Screen": "Visas ekranas",
+    "Corner": "Kampe",
+    "Top": "Viršuje",
+    "Keep this device in step with the room": "Laikykite šį įrenginį sinchronizuotą su kambariu",
+    "Sync correction": "Sinchronizavimo korekcija"
 }
