@@ -53,7 +53,6 @@ export const watchAccess = (userId) => {
   let schedules = []
   let exempt = false
   let blocked = false
-  // Set when the server says it can't answer the access window, so this user's checks stop asking.
   let windowUnsupported = false
   // Checks can overlap, so each is numbered and none replaces the answer of one started after it.
   let started = 0
@@ -64,34 +63,22 @@ export const watchAccess = (userId) => {
     timer = setTimeout(run, ms)
   }
 
-  const apply = (at, refused) => {
-    const allowed = exempt || (refused === null ? isAllowed(schedules, at) : !refused)
+  const apply = (allowed, at, next) => {
     const was = blocked
     blocked = !allowed
     if (!blocked && !was) return
-    shell.nextAccess = blocked ? describeNextAccess(nextAccessStart(schedules, at), at, settings.get('clockDisplay')) : ''
+    shell.nextAccess = blocked ? describeNextAccess(next, at, settings.get('clockDisplay')) : ''
     shell.timesUp = blocked
     if (!blocked) jellyfinApi.clearAccessDenied()
     if (blocked && !was && shellApp()) shellApp().onTimesUp()
   }
 
-  // The plugin's answer alone decides and times the next check.
   const applyWindow = (answer) => {
     const at = now()
-    const was = blocked
-    blocked = !answer.allowed
-    if (blocked || was) {
-      // Named on this device's clock, as the moment it comes on it, to the nearest minute: a
-      // schedule opens on a minute, and a clock a moment behind the server's would otherwise name
-      // the minute before.
-      const next = blocked && answer.untilOpenMs !== null
-        ? new Date(Math.round((at.getTime() + answer.untilOpenMs) / 60000) * 60000)
-        : null
-      shell.nextAccess = describeNextAccess(next, at, settings.get('clockDisplay'))
-      shell.timesUp = blocked
-      if (!blocked) jellyfinApi.clearAccessDenied()
-      if (blocked && !was && shellApp()) shellApp().onTimesUp()
-    }
+    // The opening is named on this device's clock to the nearest minute, since a schedule opens on a
+    // minute and a clock a moment behind the server's would otherwise name the minute before.
+    const opens = answer.untilOpenMs === null ? null : new Date(Math.round((at.getTime() + answer.untilOpenMs) / 60000) * 60000)
+    apply(answer.allowed, at, opens)
     // Allowed with nothing to close is a user with no schedule, or one open all week.
     let wait = !blocked && answer.untilCloseMs === null ? IDLE_WAIT_MS : MAX_WAIT_MS
     const remaining = blocked ? answer.untilOpenMs : answer.untilCloseMs
@@ -140,7 +127,7 @@ export const watchAccess = (userId) => {
     exempt = isExempt
     schedules = fresh
     const at = now()
-    apply(at, refused)
+    apply(exempt || (refused === null ? isAllowed(schedules, at) : !refused), at, nextAccessStart(schedules, at))
     if (exempt) return
     const boundary = nextBoundary(schedules, at)
     let wait = blocked ? BLOCKED_RECHECK_MS : schedules.length > 0 ? MAX_WAIT_MS : IDLE_WAIT_MS
