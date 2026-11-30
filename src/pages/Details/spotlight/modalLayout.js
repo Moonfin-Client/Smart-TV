@@ -122,7 +122,7 @@ export const layoutModal = (card, expanded, ctx) => {
         // A Seerr card has no poster labels, so it carries its title alone.
         const labels = model.subtitle && kind !== 'seerr' ? 90 : 53
         add({
-          kind: 'card', item: it, model, cardType: type === 'poster' ? 'portrait' : type, cardW: size.w, cardH: size.h, w: size.w, h: size.h + labels + (credit ? 6 + 33 : 0), credit,
+          kind: 'card', item: it, model, cardType: type === 'poster' ? 'portrait' : type, cardW: size.w, cardH: size.h, scale, w: size.w, h: size.h + labels + (credit ? 6 + 33 : 0), credit,
           creditY: size.h + labels + 6, seerr: kind === 'seerr', current: section.currentId != null && it.Id === section.currentId,
           member: Boolean(section.collectionMembers), marker: it.Type === 'Season' && section.seasonStatus ? section.seasonStatus.get(it.IndexNumber) : null,
         })

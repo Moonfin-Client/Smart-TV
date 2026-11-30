@@ -21,4 +21,7 @@ assert.equal(perRow(cards('portrait', 'seerr')), 6)
 const stills = cards('landscape')
 assert.equal(perRow(stills), 4)
 assert.deepEqual([stills[0].cardW, stills[0].cardH], [363, 204])
+// Each cell carries its scale, so the card drawn in it (classic 240x360 / 384x216 by default) fills it exactly.
+assert.deepEqual([Math.round(240 * posters[0].scale), Math.round(360 * posters[0].scale)], [234, 351])
+assert.deepEqual([Math.round(384 * stills[0].scale), Math.round(216 * stills[0].scale)], [363, 204])
 console.log('modalLayout ok')
