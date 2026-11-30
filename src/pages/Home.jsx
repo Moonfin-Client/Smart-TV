@@ -247,9 +247,12 @@ export default function Home(props) {
       if (active()) focusZone()
     }
   }
+  // Only the latest draw publishes, so one started under older settings can't land over a newer one.
+  let barDraw = 0
   const fetchFreshFeatured = async (fallback = null) => {
     const key = cache.featuredConfigKey(settings.all())
     const mem = cache.memoryCache
+    const mine = ++barDraw
     // The bar already holds a set for these settings, and a new random draw would only reshuffle it.
     if (mem.featuredItems && mem.featuredItems.length && mem.featuredConfigKey === key) return null
     const publishBar = (items) => {
@@ -263,6 +266,7 @@ export default function Home(props) {
     } catch (e) {
       console.warn('[home] media bar failed', e)
     }
+    if (mine !== barDraw) return null
     if (items.length) {
       publishBar(items)
       return items
@@ -301,7 +305,7 @@ export default function Home(props) {
     const current = cache.memoryCache.featuredItems
     cache.memoryCache.featuredItems = null
     try {
-      if (!(await fetchFreshFeatured(current))) cache.memoryCache.featuredItems = current
+      if (!(await fetchFreshFeatured(current)) && !cache.memoryCache.featuredItems) cache.memoryCache.featuredItems = current
     } finally {
       drawing = false
     }
