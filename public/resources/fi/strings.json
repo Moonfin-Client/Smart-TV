@@ -3512,5 +3512,11 @@
     "Hide Playback Stats": "Piilota toistotilastot",
     "Network Activity": "Verkon toiminta",
     "Rebuffers": "Rebufferit",
-    "Show Playback Stats": "Näytä toistotilastot"
+    "Show Playback Stats": "Näytä toistotilastot",
+    "Not reported by this device's player": "Tämän laitteen soittimessa ei ole ilmoitettu",
+    "Show Original Title": "Näytä alkuperäinen otsikko",
+    "Show as Sub-Title": "Näytä alaotsikkona",
+    "Show in Parentheses": "Näytä suluissa",
+    "Display the original title on detail pages when it differs from the localized title": "Näytä alkuperäinen otsikko yksityiskohtaisilla sivuilla, jos se eroaa lokalisoidusta otsikosta",
+    "Display the original title on library items when it differs from the localized title": "Näytä kirjaston aineistojen alkuperäinen nimi, jos se eroaa lokalisoidusta nimestä"
 }
