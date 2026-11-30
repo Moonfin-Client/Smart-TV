@@ -459,8 +459,8 @@ export default function Favorites(props) {
     }
     batch(() => {
       st.texts = [
-        { k: 'title', text: title, size: 42, font: uiFont('bold'), color: '#ffffff', spacing: -0.5, x: x0, y: 28 },
-        { k: 'count', text: count, size: 18, font: uiFont(), color: '#ffffff80', x: x0 + tw + 16, y: 36 },
+        { k: 'title', text: title, size: 42, font: uiFont('bold'), color: t.onSurface, spacing: -0.5, x: x0, y: 28 },
+        { k: 'count', text: count, size: 18, font: uiFont(), color: t.os(0.5), x: x0 + tw + 16, y: 36 },
       ]
       st.controls = controls
       st.boxes = bx
@@ -650,7 +650,8 @@ export default function Favorites(props) {
         return true
       }}
     >
-      <view width={1920} height={1080} colorTl="#101010" colorTr="#161616" colorBl="#171717" colorBr="#171717" />
+      {/* The page runs from the theme's background at the top left to its surface, as on Library. */}
+      <view width={1920} height={1080} colorTl={theme().background} colorTr={theme().surface} colorBl={theme().surface} colorBr={theme().surface} />
       <view>
         <Show when={st.home}>
           <BackdropLayer url={st.backdrop} blur={backdropBlur()} overlayOpacity={0.85} />
@@ -719,7 +720,7 @@ export default function Favorites(props) {
       </view>
       <view>
         <Show when={st.emptyText}>
-          <text fontFamily={plainFont} fontSize={24} x={960} y={st.gridTop + st.viewH / 2 - 14} mountX={0.5} color="#ffffff80">
+          <text fontFamily={plainFont} fontSize={24} x={960} y={st.gridTop + st.viewH / 2 - 14} mountX={0.5} color={theme().os(0.5)}>
             {st.emptyText}
           </text>
         </Show>
