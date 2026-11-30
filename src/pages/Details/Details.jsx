@@ -37,6 +37,8 @@ import { fetchPrerolls } from '../../utils/cinemaMode.js'
 import { all } from '../../state/settings.js'
 import { getActivePage } from '../../state/pages.js'
 import { getStore, toast } from '../../state/store.js'
+import * as party from '../../state/watchParty.js'
+import { shellApp } from '../../state/shell/shellState.js'
 import { browseRefresh } from '../../state/browseCache.js'
 import { sideNavRoom, navOnLeft } from '../../ui/theme.js'
 import { router } from '../../app/router.js'
@@ -587,7 +589,8 @@ export default function Details(props) {
       hasMultipleAudio: supportsSelection && audioStreams.length > 1,
       supportsMediaSourceSelection: supportsSelection,
       hasTrailer,
-      inSyncPlayGroup: false,
+      // Silo and Moonbase rooms go under the same Watch Parties switch as SyncPlay.
+      inSyncPlayGroup: s.syncplayEnabled !== false && !!store.watchPartyActive,
       showsPersonalRating: isRatableItemType(t) && getServerType() !== 'plex',
       ratingStyle,
       canAddToCollection: COLLECTION_ITEM_TYPES.indexOf(t) >= 0,
@@ -877,10 +880,36 @@ export default function Details(props) {
     if (it) open(it)
   }
 
+  // In a SyncPlay group this plays for the group (the player queues it there). Otherwise it picks the title for
+  // the Watch Party room, opening one when there's none; a room plays files, so a series or season stands for the
+  // episode Play would start.
+  const watchWithGroup = async () => {
+    const it = m.item
+    if (party.isInGroup()) {
+      play()
+      const g = party.state().group
+      toast($L('Syncing playback to {groupName}').replace('{groupName}', (g && g.GroupName) || $L('SyncPlay Group')))
+      return
+    }
+    const room = party.watchParty.state().room
+    const suggested = !!(room && room.isVoting) && it.Type === 'Movie'
+    const target = it.Type === 'Series' || it.Type === 'Season' ? await episodeTarget() : it
+    if (!target) {
+      toast($L('No episodes found'))
+      return
+    }
+    const picked = await party.watchParty.pick(target)
+    const text = !picked ? party.watchParty.state().error : suggested ? $L('Added to the Watch Party vote') : $L('Picked for the Watch Party')
+    if (text) toast(text)
+    const app = picked && shellApp()
+    if (app && app.openParty) app.openParty()
+  }
+
   const runAction = (id) => {
     const it = m.item
     if (!it) return
     if (id === 'resume') playOwn(true)
+    else if (id === 'watchWithGroup') watchWithGroup()
     else if (id === 'play') play()
     else if (id === 'shuffle') shuffle()
     else if (id === 'goToSeries' && it.Type === 'Book') {
@@ -1172,23 +1201,29 @@ export default function Details(props) {
       playItem(it, resume, partIds.length ? { ...picks, queue: [it.Id].concat(partIds) } : picks)
     }
   }
-  const play = async () => {
+  // The episode Play starts for a series or season, or null when there's none.
+  const episodeTarget = async () => {
     const it = m.item
     const L = m.lists
-    const t = it.Type
-    if (t === 'Series') {
+    if (it.Type === 'Series') {
       // A part-watched show plays its unwatched Next Up, so the whole episode list is only fetched
       // when that isn't known.
       const ud = it.UserData || {}
       const next = L.nextUp[0]
       const known = !ud.Played && ud.PlayedPercentage > 0 && next && !(next.UserData && next.UserData.Played) ? next : null
       const eps = known ? null : await m.api.getEpisodes(it.Id).catch(() => null)
-      const target = known || pickEpisodePlayTarget((eps && eps.Items) || [], L.nextUp[0] || null)
+      return known || pickEpisodePlayTarget((eps && eps.Items) || [], L.nextUp[0] || null)
+    }
+    return pickEpisodePlayTarget(L.episodes) || L.episodes[0] || null
+  }
+  const play = async () => {
+    const it = m.item
+    const L = m.lists
+    const t = it.Type
+    if (t === 'Series' || t === 'Season') {
+      const target = await episodeTarget()
       if (target) playItem(target, shouldResumeTarget(target))
-      else if (L.seasons.length) open(L.seasons[0])
-    } else if (t === 'Season') {
-      const target = pickEpisodePlayTarget(L.episodes) || L.episodes[0]
-      if (target) playItem(target, shouldResumeTarget(target))
+      else if (t === 'Series' && L.seasons.length) open(L.seasons[0])
     } else if (t === 'BoxSet') {
       const queue = orderItemsByIds(collectionQueue(L.collectionMembers), m.collection.index || [])
       const target = collectionPlayTarget(queue)
@@ -1306,6 +1341,8 @@ export default function Details(props) {
   // A setting changed here or synced from the server, or a theme's face landed, which measures
   // differently: lay the page out again.
   createEffect(on(() => store.settingsVersion, () => m.item && paint(), { defer: true }))
+  // Joining or leaving a group or a room shows or hides Watch with group.
+  createEffect(on(() => store.watchPartyActive, () => m.item && paintSoon(), { defer: true }))
   // The nav comes back each time this page is on top again, hidden only over a playlist.
   if (page) {
     createEffect(
