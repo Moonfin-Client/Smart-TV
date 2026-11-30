@@ -253,6 +253,29 @@ globalThis.__platform = 'tizen'
   globalThis.__tizenVersion = 8
 }
 
+// Tizen: an embedded subtitle the viewer puts on while the stream waits for its first buffer stays on.
+{
+  const tracks = [
+    { type: 'VIDEO', index: 0 },
+    { type: 'TEXT', index: 1 },
+  ]
+  const av = makeAvplay({ tracks })
+  globalThis.webapis = { avplay: av }
+  const subs = [{ index: 3, isEmbeddedNative: true, isTextBased: true }]
+  const opening = engine.open({
+    url: 'http://s/master.m3u8',
+    playMethod: 'Transcode',
+    mediaSource: { Bitrate: 8000000, MediaStreams: [{ Type: 'Video', Width: 1920, Height: 1080 }] },
+  })
+  await wait(20)
+  assert.equal(engine.selectNativeSubtitle(subs[0], subs), true)
+  av.listener.onbufferingcomplete()
+  await opening
+  assert.deepEqual(av.calls.filter((c) => c[0] === 'silent').at(-1), ['silent', false], 'not silenced after the open')
+  assert.equal(engine.nativeSubtitleOn(), true)
+  await engine.stop()
+}
+
 // Tizen: a stream AVPlay refuses at prepare rejects the open.
 {
   globalThis.webapis = { avplay: makeAvplay({ failPrepare: true }) }

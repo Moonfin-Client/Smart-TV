@@ -754,8 +754,9 @@ export const open = async (opts) => {
     await openAvplay(opts)
     if (mine !== gen) return
     tz.avplaySetPostSeekHook(reassertNativeSubtitle)
-    // Nothing drawn natively, so the firmware mustn't turn the first embedded track on by itself.
-    if (!opts.nativeSub) silenceNativeSubtitles()
+    // Nothing drawn natively, so the firmware mustn't turn the first embedded track on by itself. A track the
+    // viewer put on while the stream opened stays.
+    if (!opts.nativeSub && !nativeSub) silenceNativeSubtitles()
   } else {
     mode = 'video'
     pendingAudio = opts.audio || null
