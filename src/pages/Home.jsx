@@ -482,10 +482,10 @@ export default function Home(props) {
       return
     }
     stale = false
-    // Settings that land while Home still loads (the server's, just after sign-in) start the load
-    // over. Reloading only the rows would leave that load waiting on rows it no longer owns, and the
-    // skeleton up for good.
-    if (loading()) {
+    // Row settings that land while Home still loads (the server's, just after sign-in) start the
+    // load over, bar included. Reloading only the rows would leave that load waiting on rows it no
+    // longer owns, and the skeleton up for good.
+    if (rowsChanged && loading()) {
       load()
       return
     }
