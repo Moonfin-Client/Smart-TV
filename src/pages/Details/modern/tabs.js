@@ -62,8 +62,8 @@ export const tabsFor = (d) => {
 }
 
 // Equal cells wrapped into rows across the content width.
-const flow = (cells, width, cellW, top, heightOf) => {
-  const perRow = Math.max(1, Math.floor((width + GRID_GAP_X) / (cellW + GRID_GAP_X)))
+const flow = (cells, width, cellW, top, heightOf, cols = 0) => {
+  const perRow = cols || Math.max(1, Math.floor((width + GRID_GAP_X) / (cellW + GRID_GAP_X)))
   let y = top
   for (let start = 0, row = 0; start < cells.length; start += perRow, row++) {
     const rowCells = cells.slice(start, start + perRow)
@@ -199,9 +199,9 @@ export const layoutTab = (id, d) => {
   const out = { cells: [], headings: [], height: 0, kind: 'grid' }
   const grid = (items, type, top = 0, startIdx = 0, rowBase = 0) => {
     // The cards shrink a little when that fits one more of them across the row.
-    const { w, scale } = gridColumns(width, (MEDIA[type] || MEDIA.portrait).w, GRID_GAP_X)
+    const { cols, w, scale } = gridColumns(width, (MEDIA[type] || MEDIA.portrait).w, GRID_GAP_X)
     const cells = mediaCells(items, type, startIdx, scale)
-    const bottom = flow(cells, width, w, top, (c) => c.h)
+    const bottom = flow(cells, width, w, top, (c) => c.h, cols)
     cells.forEach((c) => (c.row += rowBase))
     return { cells, bottom }
   }
