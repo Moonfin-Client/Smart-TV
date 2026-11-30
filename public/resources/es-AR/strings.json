@@ -3277,5 +3277,17 @@
     "Hide Playback Stats": "Ocultar estadísticas de reproducción",
     "Network Activity": "Actividad de red",
     "Rebuffers": "Recargas de búfer",
-    "Show Playback Stats": "Mostrar estadísticas de reproducción"
+    "Show Playback Stats": "Mostrar estadísticas de reproducción",
+    "Order in which selected media bar slides are displayed": "Orden en el que se muestran las diapositivas de la barra multimedia seleccionada",
+    "Release Date (Newest First)": "Fecha de estreno (más recientes primero)",
+    "Release Date (Oldest First)": "Fecha de estreno (más antiguas primero)",
+    "Source Default": "Predeterminado de origen",
+    "Hidden libraries stay hidden on this device only, since Plex doesn't keep this setting.": "Las bibliotecas ocultas permanecen ocultas solo en este dispositivo, ya que Plex no guarda este ajuste.",
+    "Playback was stopped on the Silo server.": "Se detuvo la reproducción en el servidor Silo.",
+    "Not reported by this device's player": "No informado por el reproductor de este dispositivo",
+    "Show Original Title": "Mostrar título original",
+    "Show as Sub-Title": "Mostrar como subtítulo",
+    "Show in Parentheses": "Mostrar entre paréntesis",
+    "Display the original title on detail pages when it differs from the localized title": "Muestra el título original en las páginas de detalles cuando difiere del título localizado",
+    "Display the original title on library items when it differs from the localized title": "Muestra el título original en los elementos de la biblioteca cuando difiere del título localizado"
 }
