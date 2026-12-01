@@ -168,6 +168,8 @@ export default function QuickLook(props) {
     const it = v.item
     const s = v.settings
     const t = v.tokens
+    // The theme's onBackground at alpha `a`, as Core's Quick Look writes on its drawer, or white without tokens.
+    const ink = (a, white) => (t && t.ob ? t.ob(a) : white)
     const out = emptyList()
     const w = W
     const partOfShow = it.Type === 'Season' || it.Type === 'Episode'
@@ -178,24 +180,24 @@ export default function QuickLook(props) {
     const origTitle = eligibleOriginalTitle(it)
     const origSub = detailOriginalTitleSubtitle(name, origTitle, s.detailOriginalTitleMode, false)
     const title = wrapLines(formatInlineTitle(name, origTitle, s.detailOriginalTitleMode), 45, 'bold', w).slice(0, 2)
-    title.forEach((ln, i) => out.texts.push({ k: `t${i}`, x: PAD, y: y + i * 51.75 + cssShift(45), text: ln, size: 45, font: fontFor(ln, 'bold'), color: '#ffffffff', lh: 51.75 }))
+    title.forEach((ln, i) => out.texts.push({ k: `t${i}`, x: PAD, y: y + i * 51.75 + cssShift(45), text: ln, size: 45, font: fontFor(ln, 'bold'), color: ink(1, '#ffffffff'), lh: 51.75 }))
     y += title.length * 51.75
     if (origSub) {
       y += 4
-      out.texts.push({ k: 'origTitle', x: PAD, y: y + cssShift(22), text: origSub, size: 22, font: fontFor(origSub, 'medium'), color: '#ffffffb8', lh: 28, maxw: w, maxlines: 1 })
+      out.texts.push({ k: 'origTitle', x: PAD, y: y + cssShift(22), text: origSub, size: 22, font: fontFor(origSub, 'medium'), color: ink(0.72, '#ffffffb8'), lh: 28, maxw: w, maxlines: 1 })
       y += 28
     }
     const subtitle = stageSubtitle(it)
     if (subtitle) {
       y += 6.7
-      out.texts.push({ k: 'sub', x: PAD, y: y + cssShift(26.7), text: subtitle, size: 26.7, font: fontFor(subtitle, 'bold'), color: '#ffffffd9', lh: 33, maxw: w, maxlines: 1 })
+      out.texts.push({ k: 'sub', x: PAD, y: y + cssShift(26.7), text: subtitle, size: 26.7, font: fontFor(subtitle, 'bold'), color: ink(0.85, '#ffffffd9'), lh: 33, maxw: w, maxlines: 1 })
       y += 33
     }
     y += 10
     y += stageMetaLine(out, stagePieces(v), PAD, y, w, t)
     if (v.techChips.length) {
       y += 10
-      y += stageTechLine(out, v.techChips, PAD, y, w)
+      y += stageTechLine(out, v.techChips, PAD, y, w, t)
     }
     if (v.incomplete) {
       y += 8
@@ -226,7 +228,7 @@ export default function QuickLook(props) {
       y += 20
       out.rects.push({ k: 'pt', x: PAD, y: y + 13.15, w: 250, h: 6.7, r: 3.3, color: '#ffffff26' })
       out.rects.push({ k: 'pf', x: PAD, y: y + 13.15, w: (250 * progress.percent) / 100, h: 6.7, r: 3.3, color: untrack(accent) })
-      out.texts.push({ k: 'pl', x: PAD + 250 + 16.7, y: y + cssShift(20), text: progress.label, size: 20, font: fontFor(progress.label, 'regular'), color: '#ffffffbf', lh: 33, maxw: w - 266.7, maxlines: 1 })
+      out.texts.push({ k: 'pl', x: PAD + 250 + 16.7, y: y + cssShift(20), text: progress.label, size: 20, font: fontFor(progress.label, 'regular'), color: ink(0.75, '#ffffffbf'), lh: 33, maxw: w - 266.7, maxlines: 1 })
       y += 33
     }
     const overview = v.hideDescription ? '' : v.overviewText
@@ -238,7 +240,7 @@ export default function QuickLook(props) {
       const clamped = lines.length > 3
       if (clamped) shown[2] = `${shown[2]}…`
       shown.forEach((ln, i) => out.texts.push({
-        k: `o${i}`, x: PAD, y: y + i * 35.1 + cssShift(23.4), text: ln, size: 23.4, font: fontFor(ln, 'regular'), color: '#ffffffd1', lh: 35.1,
+        k: `o${i}`, x: PAD, y: y + i * 35.1 + cssShift(23.4), text: ln, size: 23.4, font: fontFor(ln, 'regular'), color: ink(0.82, '#ffffffd1'), lh: 35.1,
         maxw: clamped && i === 2 ? w : 0, maxlines: 1,
       }))
       y += shown.length * 35.1
@@ -287,10 +289,10 @@ export default function QuickLook(props) {
       const fw = w / facts.length
       facts.forEach((f, i) => {
         const fx = PAD + i * fw
-        out.rects.push({ k: `fb${i}`, x: fx, y, w: 1, h: 71, color: '#ffffff24' })
+        out.rects.push({ k: `fb${i}`, x: fx, y, w: 1, h: 71, color: ink(0.14, '#ffffff24') })
         const label = String(f.label).toUpperCase()
-        out.texts.push({ k: `fl${i}`, x: fx + 1 + 16.7, y: y + cssShift(16.7), text: label, size: 16.7, font: fontFor(label, 'regular'), color: '#ffffff99', lh: 33, ls: 1.67, maxw: fw - 1 - 33.4, maxlines: 1 })
-        out.texts.push({ k: `fv${i}`, x: fx + 1 + 16.7, y: y + 38 + cssShift(21.7), text: String(f.value), size: 21.7, font: fontFor(String(f.value), 'bold'), color: '#ffffffff', lh: 33, maxw: fw - 1 - 33.4, maxlines: 1 })
+        out.texts.push({ k: `fl${i}`, x: fx + 1 + 16.7, y: y + cssShift(16.7), text: label, size: 16.7, font: fontFor(label, 'regular'), color: ink(0.6, '#ffffff99'), lh: 33, ls: 1.67, maxw: fw - 1 - 33.4, maxlines: 1 })
+        out.texts.push({ k: `fv${i}`, x: fx + 1 + 16.7, y: y + 38 + cssShift(21.7), text: String(f.value), size: 21.7, font: fontFor(String(f.value), 'bold'), color: ink(1, '#ffffffff'), lh: 33, maxw: fw - 1 - 33.4, maxlines: 1 })
       })
       y += 71
     }

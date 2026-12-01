@@ -10,6 +10,7 @@ export const detailTokens = () => {
     onAccent: t.onAccent,
     focus: t.focus,
     os: t.os,
+    ob: t.ob,
     onSurface: t.onSurface,
     onBackground: t.onBackground,
     buttonFocused: t.buttonFocused,
@@ -23,6 +24,8 @@ export const detailTokens = () => {
     // The current episode's ring keeps this blue in every theme.
     accentRing: '#00a4dcb3',
     isPixel: t.isPixel,
+    // Neon Pulse titles its films in the accent, as Core does.
+    neon: t.id === 'neon_pulse',
     isGlass: t.isGlass,
   }
 }
