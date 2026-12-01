@@ -1147,9 +1147,15 @@ export default function Details(props) {
     const gen = m.gen
     if (!it || !it.Id || !m.api || props.mediatype) return
     reloadEpisodes(it)
-    const fresh = await m.api.getItem(it.Id).catch(() => null)
-    // synced() lays the new user data over the item and paints it.
-    if (gen === m.gen && fresh && fresh.Id === it.Id) userDataSync.recordFromServer([fresh])
+    // An episode's page lists its season, which autoplay may have moved through.
+    const seasonId = it.Type === 'Episode' && it.SeriesId && m.lists.episodes && m.lists.episodes.length && (it.SeasonId || it.ParentId)
+    const [fresh, eps] = await Promise.all([
+      m.api.getItem(it.Id).catch(() => null),
+      seasonId ? m.api.getEpisodes(it.SeriesId, seasonId).catch(() => null) : null,
+    ])
+    if (gen !== m.gen) return
+    // synced() lays the new user data over the item and its lists and paints them.
+    userDataSync.recordFromServer([...(fresh && fresh.Id === it.Id ? [fresh] : []), ...((eps && eps.Items) || [])])
   }
   const open = (it) => {
     const kind = { Person: 'person', MusicAlbum: 'album', MusicArtist: 'artist' }[it.Type] || 'details'
