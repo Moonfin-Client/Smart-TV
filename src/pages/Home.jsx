@@ -120,8 +120,6 @@ export default function Home(props) {
   let barKey
   // The latest bar draw started, which a load waits on before clearing the skeleton.
   let barPending = null
-  // The set on screen while a redraw runs, the fallback for any draw that overlaps it.
-  let redrawKeep = null
   let paging = {}
   let touched = false
   let stale = false
@@ -253,12 +251,13 @@ export default function Home(props) {
   }
   // Only the latest draw publishes, so one started under older settings can't land over a newer one.
   let barDraw = 0
-  const fetchFreshFeatured = async (fallback = null) => {
+  // `force` draws even when the bar already holds a set for these settings (a redraw).
+  const fetchFreshFeatured = async (fallback = null, force = false) => {
     const key = cache.featuredConfigKey(settings.all())
     const mem = cache.memoryCache
     const mine = ++barDraw
     // The bar already holds a set for these settings, and a new random draw would only reshuffle it.
-    if (mem.featuredItems && mem.featuredItems.length && mem.featuredConfigKey === key) return null
+    if (!force && mem.featuredItems && mem.featuredItems.length && mem.featuredConfigKey === key) return null
     const publishBar = (items) => {
       mem.featuredItems = items
       mem.featuredConfigKey = key
@@ -275,10 +274,9 @@ export default function Home(props) {
       publishBar(items)
       return items
     }
-    const keep = fallback && fallback.length ? fallback : redrawKeep
-    if (keep && keep.length) {
-      publishBar(keep)
-      return keep
+    if (fallback && fallback.length) {
+      publishBar(fallback)
+      return fallback
     }
     showBar([])
     return null
@@ -309,14 +307,12 @@ export default function Home(props) {
   const redrawMediaBar = async () => {
     if (drawing || !barEnabled()) return
     drawing = true
-    const current = cache.memoryCache.featuredItems
-    cache.memoryCache.featuredItems = null
-    redrawKeep = current
+    // The current set stays in the cache meanwhile, so a draw that overlaps this one keeps it too.
+    barPending = fetchFreshFeatured(cache.memoryCache.featuredItems, true)
     try {
-      if (!(await fetchFreshFeatured(current)) && !cache.memoryCache.featuredItems) cache.memoryCache.featuredItems = current
+      await barPending
     } finally {
       drawing = false
-      redrawKeep = null
     }
   }
 
@@ -461,7 +457,7 @@ export default function Home(props) {
       if (started) return
       started = true
       barKey = featuredKey()
-      barPending = barEnabled() ? primeFeatured(featured[0], featured[1]) : (showBar([]), null)
+      barPending = barEnabled() ? primeFeatured(featured[0], featured[1]) : (showBar([]), Promise.resolve())
     }
     try {
       const got = await loadRows(startBar)
@@ -470,7 +466,7 @@ export default function Home(props) {
       // The other sections load alongside the bar.
       if (got.after) got.after()
       // A bar setting changed meanwhile starts a newer draw, and the load waits for that one.
-      for (let read; mode() === 'bar' && read !== barPending; ) {
+      for (let read; run === loadRun && mode() === 'bar' && read !== barPending; ) {
         read = barPending
         await read
       }
