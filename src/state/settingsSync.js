@@ -282,6 +282,7 @@ export const SYNCABLE_KEYS = [
   'videoStartDelay', 'cinemaModeEnabled', 'cinemaModeEpisodesEnabled', 'cinemaModeSkipEnabled',
   'audioLanguage', 'fallbackAudioLanguage', 'preferDefaultAudioTrack', 'preferAudioDescription',
   'subtitleLanguage', 'fallbackSubtitleLanguage', 'preferSdhSubtitles', 'preferTextSubtitles', 'preferExternalSubtitles', 'subtitleMode',
+  'quickSubtitleToggle', 'quickSubtitleToggleToast',
   'subtitleBold', 'subtitleBoldHdr', 'subtitleStrokeWidth', 'subtitleDropShadow', 'subtitleDropShadowIntensity',
   'subtitleDropShadowOffset', 'subtitleDropShadowBlur', 'subtitleFont',
   'assDirectPlay',

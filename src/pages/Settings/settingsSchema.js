@@ -1040,6 +1040,8 @@ export const SETTINGS_SCHEMA = [
 				rows: [
 					{kind: KIND.SECTION, id: 'subtitlesGeneral', label: () => $L('General')},
 					{kind: KIND.OPTION, key: 'subtitleMode', label: () => $L('Subtitle Mode'), options: getSubtitleModeOptions, subtitleOf: subtitleModeHint, fallback: () => $L('Flagged'), icon: 'subtitles'},
+					{kind: KIND.TOGGLE, key: 'quickSubtitleToggle', label: () => $L('Quick Subtitle Toggle'), desc: () => $L('Press Up while controls are hidden or press the Subtitles remote button to toggle subtitles on and off. Use the player controls to pick a track.'), icon: 'closed_caption_outlined', keywords: () => ['quick toggle', 'captions', 'cc', 'dpad']},
+					{kind: KIND.TOGGLE, key: 'quickSubtitleToggleToast', label: () => $L('Subtitle Toggle Notification'), desc: () => $L('Show a brief notification when quick-toggling subtitles.'), icon: 'info_outline', keywords: () => ['toast', 'notification', 'captions', 'cc'], when: (ctx) => ctx.settings.quickSubtitleToggle === true},
 					{
 						kind: KIND.NAV,
 						id: 'subtitleDownloadLanguages',

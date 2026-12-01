@@ -53,6 +53,8 @@ export const defaultSettings = {
 	preferSdhSubtitles: false,
 	preferTextSubtitles: false,
 	preferExternalSubtitles: false,
+	quickSubtitleToggle: false,
+	quickSubtitleToggleToast: true,
 	// The second subtitle track's settings stay on this device. A size of 0 and an empty
 	// color follow the first track.
 	secondarySubtitlesEnabled: false,

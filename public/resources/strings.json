@@ -3224,5 +3224,12 @@
     "Show as Sub-Title": "Show as Sub-Title",
     "Show in Parentheses": "Show in Parentheses",
     "Display the original title on detail pages when it differs from the localized title": "Display the original title on detail pages when it differs from the localized title",
-    "Display the original title on library items when it differs from the localized title": "Display the original title on library items when it differs from the localized title"
+    "Display the original title on library items when it differs from the localized title": "Display the original title on library items when it differs from the localized title",
+    "Quick Subtitle Toggle": "Quick Subtitle Toggle",
+    "Press Up while controls are hidden or press the Subtitles remote button to toggle subtitles on and off. Use the player controls to pick a track.": "Press Up while controls are hidden or press the Subtitles remote button to toggle subtitles on and off. Use the player controls to pick a track.",
+    "Subtitle Toggle Notification": "Subtitle Toggle Notification",
+    "Show a brief notification when quick-toggling subtitles.": "Show a brief notification when quick-toggling subtitles.",
+    "Subtitles: Off": "Subtitles: Off",
+    "Subtitles: {track}": "Subtitles: {track}",
+    "No subtitles available": "No subtitles available"
 }
