@@ -1,6 +1,13 @@
 // The remote's keys by handler name. The focused element, or any element above it, handles a key
 // with on<Name>, like onBack or onPlayPause. Chrome 38 has no KeyboardEvent.key, so every key is
 // listed by its code.
+//
+// The focus manager looks a key up by its name before its code in one table, so a code below 10
+// is also the name of a number key: 8 for Backspace would make the remote's 8 go back. An engine
+// with KeyboardEvent.key names Backspace, which the focus manager already takes as Back, so 8 is
+// only listed for the engines without it, where a number key has no name to mistake.
+const NO_KEY_NAMES = typeof KeyboardEvent !== 'undefined' && !('key' in KeyboardEvent.prototype)
+
 export const KEY_MAP = {
   Left: 37,
   Up: 38,
@@ -8,7 +15,7 @@ export const KEY_MAP = {
   Down: 40,
   Enter: 13,
   // webOS, Tizen, a keyboard's Escape and Backspace.
-  Back: [461, 10009, 27, 8, 'Escape'],
+  Back: [461, 10009, 27, 'Escape', 'Backspace'].concat(NO_KEY_NAMES ? [8] : []),
   // webOS and Tizen first, then the codes the Xbox host and the Vega shell raise for their remotes
   // and the Xbox triggers (utils/keys.js XBOX_KEYS and VEGA_KEYS).
   Play: [415, 250],
