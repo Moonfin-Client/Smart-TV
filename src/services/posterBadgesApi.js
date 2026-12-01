@@ -32,6 +32,8 @@ let timer = null;
 let unavailableAt = 0;
 let version = null;
 let maxPerCorner = 2;
+// The admin's default look for a label, null until a server that sends it has answered.
+let labelLook = null;
 // Bumped by a sign out or server switch, so an answer still on its way is dropped.
 let generation = 0;
 
@@ -104,6 +106,15 @@ const noteAnswer = (body) => {
 		version = body.version;
 	}
 	if (Number.isInteger(body?.maxPerCorner) && body.maxPerCorner > 0) maxPerCorner = body.maxPerCorner;
+	const look = body?.defaults;
+	if (look && typeof look === 'object') {
+		labelLook = {
+			style: typeof look.style === 'string' && look.style ? look.style : 'solid',
+			opacity: Number.isFinite(look.opacity) ? look.opacity : 100,
+			size: typeof look.size === 'string' && look.size ? look.size : 'medium',
+			shape: typeof look.shape === 'string' && look.shape ? look.shape : 'rounded',
+		};
+	}
 	if (body?.enabled === false) {
 		unavailableAt = Date.now();
 		pending.clear();
@@ -195,6 +206,10 @@ export const posterBadgesFor = (itemId) => (itemId && (badges.get(itemId) || sta
 
 export const posterBadgesPerCorner = () => maxPerCorner;
 
+// The admin's default look (style, opacity, size, shape), for labels the app draws itself such
+// as the anime Subbed and Dubbed pill. Null from a server that doesn't send it.
+export const posterLabelLook = () => labelLook;
+
 // Keyed by bare item id, so this has to be emptied whenever the account or the server behind
 // those ids changes.
 export const clearPosterBadges = () => {
@@ -209,5 +224,6 @@ export const clearPosterBadges = () => {
 	unavailableAt = 0;
 	version = null;
 	maxPerCorner = 2;
+	labelLook = null;
 	notify(Array.from(watchers.keys()));
 };
