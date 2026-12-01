@@ -118,6 +118,10 @@ export default function Home(props) {
   let loadRun = 0
   let rowsKey
   let barKey
+  // The latest bar draw started, which a load waits on before clearing the skeleton.
+  let barPending = null
+  // The set on screen while a redraw runs, the fallback for any draw that overlaps it.
+  let redrawKeep = null
   let paging = {}
   let touched = false
   let stale = false
@@ -271,9 +275,10 @@ export default function Home(props) {
       publishBar(items)
       return items
     }
-    if (fallback && fallback.length) {
-      publishBar(fallback)
-      return fallback
+    const keep = fallback && fallback.length ? fallback : redrawKeep
+    if (keep && keep.length) {
+      publishBar(keep)
+      return keep
     }
     showBar([])
     return null
@@ -293,9 +298,11 @@ export default function Home(props) {
     barKey = featuredKey()
     if (!barEnabled()) {
       showBar([])
-      return Promise.resolve()
+      barPending = Promise.resolve()
+    } else {
+      barPending = primeFeatured(cache.memoryCache.featuredItems, cache.memoryCache.featuredConfigKey)
     }
-    return primeFeatured(cache.memoryCache.featuredItems, cache.memoryCache.featuredConfigKey)
+    return barPending
   }
   // A new random set, drawn while the current one stays up and kept if the draw fails.
   let drawing = false
@@ -304,10 +311,12 @@ export default function Home(props) {
     drawing = true
     const current = cache.memoryCache.featuredItems
     cache.memoryCache.featuredItems = null
+    redrawKeep = current
     try {
       if (!(await fetchFreshFeatured(current)) && !cache.memoryCache.featuredItems) cache.memoryCache.featuredItems = current
     } finally {
       drawing = false
+      redrawKeep = null
     }
   }
 
@@ -447,11 +456,12 @@ export default function Home(props) {
       cache.resetEmptySections()
       cache.memoryCache.owner = who
     }
-    let barRead
+    let started = false
     const startBar = (featured) => {
-      if (barRead !== undefined) return
+      if (started) return
+      started = true
       barKey = featuredKey()
-      barRead = barEnabled() ? primeFeatured(featured[0], featured[1]) : (showBar([]), null)
+      barPending = barEnabled() ? primeFeatured(featured[0], featured[1]) : (showBar([]), null)
     }
     try {
       const got = await loadRows(startBar)
@@ -459,7 +469,11 @@ export default function Home(props) {
       startBar(got.featured)
       // The other sections load alongside the bar.
       if (got.after) got.after()
-      if (mode() === 'bar') await barRead
+      // A bar setting changed meanwhile starts a newer draw, and the load waits for that one.
+      for (let read; mode() === 'bar' && read !== barPending; ) {
+        read = barPending
+        await read
+      }
     } catch (e) {
       console.warn('[home] load failed', e)
     }
