@@ -3509,5 +3509,13 @@
     "Playback was stopped on the Silo server.": "S'ha aturat la reproducció al servidor Silo.",
     "Hide Playback Stats": "Amaga les estadístiques de reproducció",
     "Network Activity": "Activitat de xarxa",
-    "Show Playback Stats": "Mostra les estadístiques de reproducció"
+    "Show Playback Stats": "Mostra les estadístiques de reproducció",
+    "Buffer Health": "Estat del búfer",
+    "Not reported by this device's player": "El reproductor d'aquest dispositiu no ho indica",
+    "Rebuffers": "Recàrregues del búfer",
+    "Show Original Title": "Mostra el títol original",
+    "Show as Sub-Title": "Mostra com a subtítol",
+    "Show in Parentheses": "Mostra entre parèntesis",
+    "Display the original title on detail pages when it differs from the localized title": "Mostra el títol original a les pàgines de detalls quan és diferent del títol localitzat",
+    "Display the original title on library items when it differs from the localized title": "Mostra el títol original als elements de la biblioteca quan és diferent del títol localitzat"
 }
