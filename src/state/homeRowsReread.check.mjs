@@ -40,4 +40,16 @@ assert.deepEqual(await readHomeSection({ id: 'resume' }, ctx), [])
 assert.equal(ctx.readFailed, true)
 forgetSharedReads(ctx)
 assert.equal(ctx.readFailed, false)
+// A read forgotten while it was out doesn't mark the read that replaced it as failed.
+let rejectOld
+api.getResumeItems = () => new Promise((_, reject) => (rejectOld = reject))
+const pending = readHomeSection({ id: 'resume' }, ctx)
+// The section asks once the libraries are ready, a turn later.
+await new Promise((resolve) => setTimeout(resolve, 0))
+forgetSharedReads(ctx)
+api.getResumeItems = async () => ({ Items: [], TotalRecordCount: 0 })
+assert.deepEqual(await readHomeSection({ id: 'resume' }, ctx), [])
+rejectOld(new Error('late'))
+await pending
+assert.equal(ctx.readFailed, false)
 console.log('homeRowsReread ok')

@@ -300,13 +300,18 @@ const recentlyPlayed = () =>
     .then(itemsOf)
     .catch(() => [])
 // One read of each serves every section that shows it. A failed read shows as an empty row, and
-// `readFailed` tells a reread that the row didn't really come back empty.
-const failed = (ctx) => () => {
-  ctx.readFailed = true
-  return NONE
+// `readFailed` tells a reread that the row didn't really come back empty. A read forgotten since
+// doesn't speak for the one that replaced it.
+const shared = (ctx, key, read) => {
+  if (ctx[key]) return ctx[key]
+  const p = read().catch(() => {
+    if (ctx[key] === p) ctx.readFailed = true
+    return NONE
+  })
+  return (ctx[key] = p)
 }
-const resume = (ctx) => ctx.resume || (ctx.resume = readResume(ctx)(RESUME_LIMIT).catch(failed(ctx)))
-const nextUp = (ctx) => ctx.nextUp || (ctx.nextUp = readNextUp(ctx)(NEXT_UP_LIMIT).catch(failed(ctx)))
+const resume = (ctx) => shared(ctx, 'resume', () => readResume(ctx)(RESUME_LIMIT))
+const nextUp = (ctx) => shared(ctx, 'nextUp', () => readNextUp(ctx)(NEXT_UP_LIMIT))
 // Drops the shared reads, so the next sections loaded ask the server again (after playback, say).
 export const forgetSharedReads = (ctx) => {
   ctx.resume = null

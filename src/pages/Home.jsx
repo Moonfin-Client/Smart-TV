@@ -65,6 +65,9 @@ const FIRST_PHASE = { resume: true, nextup: true, 'continue-nextup': true, 'libr
 // What refreshVolatileData and refreshRecentRows read again.
 const VOLATILE = { resume: true, nextup: true, 'continue-nextup': true, onnow: true }
 const RECENT = { 'latest-media': true, 'recently-released': true }
+// The rows whose empty reread is taken as empty: their reads say when they failed (homeRows.js
+// readFailed). Any other row keeps its cards when a reread comes back empty.
+const CLEARABLE = { resume: true, nextup: true, 'continue-nextup': true }
 // Rows the load just read aren't read again when Home first shows.
 const LOAD_FRESH_MS = 10000
 // Classic rows hand the focused title to the backdrop once focus stops moving.
@@ -371,11 +374,12 @@ export default function Home(props) {
       recording = false
     }
   }
+  // Only the warm copy follows: the stored one and its age are the server reads' to set.
   const offUserData = userDataSync.subscribe(() => {
     if (recording) return
     if (!slots.filter((slot) => slot.loaded && withUserData(slot)).length) return
     publish()
-    remember()
+    cache.memoryCache.rowData = loadedRows()
   })
   // Every section holds its place from the start with its title over placeholder cards, the ones
   // held back too, except a section known to come back empty, and gives way to the rows it has.
@@ -391,7 +395,6 @@ export default function Home(props) {
       out.push(r)
     }
     slots.forEach((slot) => {
-      if (slot.loaded) withUserData(slot)
       if (slot.loaded) slot.rows.forEach(add)
       else if (!cache.isEmptySection(slot.section.id)) add(slot.placeholder)
     })
@@ -413,8 +416,8 @@ export default function Home(props) {
         return loadHomeSection(slot.section, ctx).then((got) => {
           if (g !== gen) return
           slot.loaded = true
-          heardFromServer(got)
           slot.rows = got.map((r) => ({ ...r, _section: slot.section.id }))
+          withUserData(slot)
           cache.settleSections([slot.section.id], slot.rows)
           publish()
           remember()
@@ -426,6 +429,7 @@ export default function Home(props) {
       slot.started = true
       slot.loaded = true
       slot.rows = (rowData || []).filter((r) => r._section === slot.section.id)
+      withUserData(slot)
     })
     publish()
   }
@@ -586,7 +590,7 @@ export default function Home(props) {
       answers.forEach(({ slot, got }) => {
         // A failed read keeps the rows it has. One that worked and came back empty clears them (the
         // last Continue Watching card finished, say).
-        if (!got || (!got.length && ctx.readFailed)) return
+        if (!got || (!got.length && (ctx.readFailed || !CLEARABLE[slot.section.id]))) return
         heardFromServer(got)
         // A row that reads back as it was keeps its object, so Back from Details doesn't build its
         // cards again (on webOS that held the keys a few hundred ms after every Back).
@@ -621,10 +625,13 @@ export default function Home(props) {
   let afterPlayback = false
   const refreshVolatileData = (force = false) => {
     const played = afterPlayback
-    afterPlayback = false
     if (!played && Date.now() - loadFetchedVolatile < LOAD_FRESH_MS) return
-    if (cache.memoryCache.recentAt && !cache.isCacheValid(cache.memoryCache.recentAt, cache.CACHE_TTL_LIBRARIES)) refreshRecentRows()
-    if (!force && Date.now() - lastVolatile < cache.VOLATILE_REFRESH_COOLDOWN_MS) return
+    // A title just watched leaves recent rows that hide watched ones.
+    const hideWatched = played && ctx && ctx.s && ctx.s.hideWatchedInRecentRows === true
+    if (hideWatched) lastRecent = 0
+    if (hideWatched || (cache.memoryCache.recentAt && !cache.isCacheValid(cache.memoryCache.recentAt, cache.CACHE_TTL_LIBRARIES))) refreshRecentRows()
+    if (!played && !force && Date.now() - lastVolatile < cache.VOLATILE_REFRESH_COOLDOWN_MS) return
+    afterPlayback = false
     lastVolatile = Date.now()
     reloadSections(VOLATILE)
   }
