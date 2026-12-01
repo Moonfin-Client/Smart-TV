@@ -32,15 +32,24 @@ assert.equal(reads, 2)
 answer = { Items: [], TotalRecordCount: 0 }
 forgetSharedReads(ctx)
 assert.deepEqual(await readHomeSection({ id: 'resume' }, ctx), [])
-assert.equal(ctx.readFailed, false)
-// A failed read shows as empty too, and says it failed so Home keeps the row it has.
+// A failed read fails the section, so Home keeps the row it has; the first load shows it as empty.
 answer = new Error('offline')
 forgetSharedReads(ctx)
-assert.deepEqual(await readHomeSection({ id: 'resume' }, ctx), [])
-assert.equal(ctx.readFailed, true)
+assert.equal(await readHomeSection({ id: 'resume' }, ctx), null)
 forgetSharedReads(ctx)
-assert.equal(ctx.readFailed, false)
-// A read forgotten while it was out doesn't mark the read that replaced it as failed.
+assert.deepEqual(await loadHomeSection({ id: 'resume' }, ctx), [])
+// Continue Watching read fine and came back empty while Next Up failed: only the sections built on
+// Next Up fail.
+api.getResumeItems = async () => ({ Items: [], TotalRecordCount: 0 })
+api.getNextUp = async () => {
+  throw new Error('offline')
+}
+forgetSharedReads(ctx)
+assert.deepEqual(await readHomeSection({ id: 'resume' }, ctx), [])
+assert.equal(await readHomeSection({ id: 'nextup' }, ctx), null)
+assert.equal(await readHomeSection({ id: 'continue-nextup' }, ctx), null)
+// A read forgotten while it was out fails only its own section, not the read that replaced it.
+forgetSharedReads(ctx)
 let rejectOld
 api.getResumeItems = () => new Promise((_, reject) => (rejectOld = reject))
 const pending = readHomeSection({ id: 'resume' }, ctx)
@@ -50,6 +59,6 @@ forgetSharedReads(ctx)
 api.getResumeItems = async () => ({ Items: [], TotalRecordCount: 0 })
 assert.deepEqual(await readHomeSection({ id: 'resume' }, ctx), [])
 rejectOld(new Error('late'))
-await pending
-assert.equal(ctx.readFailed, false)
+assert.equal(await pending, null)
+assert.deepEqual(await readHomeSection({ id: 'resume' }, ctx), [])
 console.log('homeRowsReread ok')

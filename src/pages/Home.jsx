@@ -63,8 +63,8 @@ const FIRST_PHASE = { resume: true, nextup: true, 'continue-nextup': true, 'libr
 // What refreshVolatileData and refreshRecentRows read again.
 const VOLATILE = { resume: true, nextup: true, 'continue-nextup': true, onnow: true }
 const RECENT = { 'latest-media': true, 'recently-released': true }
-// The rows whose empty reread is taken as empty: their reads say when they failed (homeRows.js
-// readFailed), and a failed one keeps them whole. Any other row keeps its cards when a reread comes back empty.
+// The rows whose empty reread is taken as empty: a failed read of theirs comes back as a failed
+// section (homeRows.js fromReads), which keeps them whole. Any other row keeps its cards when a reread comes back empty.
 const CLEARABLE = { resume: true, nextup: true, 'continue-nextup': true }
 // Rows the load just read aren't read again when Home first shows.
 const LOAD_FRESH_MS = 10000
@@ -376,6 +376,7 @@ export default function Home(props) {
         slot.started = true
         return loadHomeSection(slot.section, ctx).then((got) => {
           if (g !== gen) return
+          heardFromServer(got)
           slot.loaded = true
           slot.rows = got.map((r) => ({ ...r, _section: slot.section.id }))
           cache.settleSections([slot.section.id], slot.rows)
@@ -536,7 +537,7 @@ export default function Home(props) {
       answers.forEach(({ slot, got }) => {
         // A failed read keeps the rows it has. One that worked and came back empty clears them (the
         // last Continue Watching card finished, say).
-        if (!got || (CLEARABLE[slot.section.id] ? ctx.readFailed : !got.length)) return
+        if (!got || (!CLEARABLE[slot.section.id] && !got.length)) return
         heardFromServer(got)
         // A row that reads back as it was keeps its object, so Back from Details doesn't build its
         // cards again (on webOS that held the keys a few hundred ms after every Back).
