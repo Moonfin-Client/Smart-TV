@@ -1730,7 +1730,7 @@ export default function Player(props) {
     const gen = ++my.cueGen
     const data = await trackFetch(playback.fetchSubtitleData(stream))
     // A burned-in track isn't drawn here as well, even when a stopped ASS load falls back to cues.
-    if (my.subIndex !== index || gen !== my.cueGen || my.burnIn === index) return
+    if (my.subIndex !== index || gen !== my.cueGen || my.burnIn === index) return false
     my.cues = data && data.TrackEvents ? data.TrackEvents.slice().sort((a, b) => a.StartPositionTicks - b.StartPositionTicks) : null
     if (!my.cues) {
       if (!quiet) toast($L('Subtitles could not be loaded'))
@@ -1784,8 +1784,9 @@ export default function Player(props) {
     const mine = my.startGen
     s.buffering = true
     const info = await playback.changeSubtitleStream(index)
-    if (mine !== my.startGen || gone) return
+    if (mine !== my.startGen || gone) return false
     if (info && info.url) await restart(info, at)
+    return mine === my.startGen && !gone
   }
   // A track the viewer picked, or the start's own pick when quiet.
   async function selectSubtitle(index, quiet, fromQuickToggle) {
@@ -1812,8 +1813,7 @@ export default function Player(props) {
       // Leaving a burned-in track needs a stream without it, or it stays in the picture under the new pick.
       if (my.burnIn != null && !(stream && stream.isBurnIn)) {
         my.burnIn = null
-        await reloadWithSubtitle(index)
-        if (my.subIndex !== index) return
+        if (!(await reloadWithSubtitle(index)) || my.subIndex !== index) return false
       }
       if (!stream) return
       if (tizen && stream.isEmbeddedNative && engine.selectNativeSubtitle(stream, streams)) {
@@ -1822,7 +1822,7 @@ export default function Player(props) {
       }
       if (stream.isBurnIn) {
         if (my.burnIn !== index) {
-          await reloadWithSubtitle(index)
+          if (!(await reloadWithSubtitle(index))) return false
           my.burnIn = index
         }
         return
