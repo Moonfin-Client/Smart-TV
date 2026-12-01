@@ -37,6 +37,7 @@ import { cssShift, fontFor, uiFont } from '../../ui/text.js'
 import { api, getServerType, getServerUrl } from '../../services/jellyfinApi.js'
 import { getApiForItem } from '../../services/connectionPool.js'
 import * as playback from '../../services/playback.js'
+import * as serverSocket from '../../services/serverSocket.js'
 import serverLogger from '../../services/serverLogger.js'
 import {
   initVideo,
@@ -2210,10 +2211,15 @@ export default function Player(props) {
   // Asks the server for the channel again on the route the recovery picked, once the stop has freed the tuner.
   async function reResolveLive({ disableDirectPlay, forceTranscode }) {
     const wasDirect = playback.isDirectPlay()
+    const mine = my.startGen
     await engine.stop()
     playback.stopProgressReporting()
     const stopReport = playback.reportStop(Math.floor(my.pos * TICKS)).catch(() => {})
-    if (!wasDirect) await Promise.race([stopReport, new Promise((resolve) => setTimeout(resolve, 3000))])
+    // After a drop, the old stop can close a new stream with the same id. Stopping the old transcode can
+    // take the server over 6 s, so this waits for it, and so does a viewer who leaves meanwhile.
+    if (liveReleased()) await (my.liveStop = stopReport)
+    else if (!wasDirect) await Promise.race([stopReport, new Promise((resolve) => setTimeout(resolve, 3000))])
+    if (gone || my.stopped || mine !== my.startGen) return
     const directAllowed = !my.forceTranscode && !settings.get('preferTranscode')
     const info = await playback.getPlaybackInfo(s.itemId, {
       startPositionTicks: 0,
@@ -2229,8 +2235,14 @@ export default function Player(props) {
     if (!info || !info.url) throw new Error('No playable stream for the channel')
     await restart(info, 0, {})
   }
+  // Jellyfin may have let go of this stream when its socket dropped.
+  const liveReleased = () => !!my.droppedSession && my.droppedSession === my.info.playSessionId
   // The stream the server is already making, opened again with its tuner kept.
   async function reloadLive() {
+    if (liveReleased()) {
+      serverLogger.playback('Live recovery: the socket dropped, so asking for the channel again')
+      return reResolveLive({})
+    }
     await engine.stop()
     await openInfo(my.info, 0, {})
   }
@@ -2252,6 +2264,7 @@ export default function Player(props) {
     } catch (e) {
       // The server may already have ended the session.
     }
+    await my.liveStop
   }
   async function playAdjacent(item, step, finished) {
     if (!item) return
@@ -2553,7 +2566,14 @@ export default function Player(props) {
   const checkSiloToken = () => {
     if (!s.paused && !my.stopped && playback.siloStreamTokenRenewed()) my.serverSeek(posTicks())
   }
+  // A failed reconnect says closed too, so only an open socket closing counts.
+  let socketOpen = serverSocket.isConnected()
   const offs = [
+    serverSocket.onConnectionChange((open) => {
+      const session = playback.getCurrentSession()
+      if (socketOpen && !open && session && session.liveStreamReported) my.droppedSession = session.playSessionId
+      socketOpen = open
+    }),
     engine.on('time', (t) => {
       // AVPlay's time moving is what says the stream plays.
       if (engine.usesAvplay()) {
