@@ -252,16 +252,24 @@ export default function Home(props) {
   }
   // Only the latest draw publishes, so one started under older settings can't land over a newer one.
   let barDraw = 0
-  // `force` draws even when the bar already holds a set for these settings (a redraw).
-  const fetchFreshFeatured = async (fallback = null, force = false) => {
+  // The settings key of the latest draw.
+  let drawKey = null
+  // `force` draws even when the bar already holds a set for these settings (a redraw). The fallback
+  // stays under `fallbackKey`, the settings it was drawn for, so a failed draw is tried again later.
+  const fetchFreshFeatured = async (fallback = null, force = false, fallbackKey = null) => {
     const key = cache.featuredConfigKey(settings.all())
     const mem = cache.memoryCache
-    const mine = ++barDraw
     // The bar already holds a set for these settings, and a new random draw would only reshuffle it.
-    if (!force && mem.featuredItems && mem.featuredItems.length && mem.featuredConfigKey === key) return null
-    const publishBar = (items) => {
+    // A draw still out for other settings is dropped; one for these settings (a redraw) still lands.
+    if (!force && mem.featuredItems && mem.featuredItems.length && mem.featuredConfigKey === key) {
+      if (drawKey !== key) ++barDraw
+      return null
+    }
+    const mine = ++barDraw
+    drawKey = key
+    const publishBar = (items, itemsKey = key) => {
       mem.featuredItems = items
-      mem.featuredConfigKey = key
+      mem.featuredConfigKey = itemsKey
       showBar(items)
     }
     let items = []
@@ -276,7 +284,7 @@ export default function Home(props) {
       return items
     }
     if (fallback && fallback.length) {
-      publishBar(fallback)
+      publishBar(fallback, fallbackKey)
       return fallback
     }
     showBar([])
@@ -288,10 +296,10 @@ export default function Home(props) {
       cache.memoryCache.featuredItems = remembered
       cache.memoryCache.featuredConfigKey = rememberedKey
       showBar(remembered)
-      fetchFreshFeatured(remembered)
+      fetchFreshFeatured(remembered, false, rememberedKey)
       return
     }
-    await fetchFreshFeatured(remembered)
+    await fetchFreshFeatured(remembered, false, rememberedKey)
   }
   const loadBar = () => {
     barKey = featuredKey()
@@ -309,7 +317,7 @@ export default function Home(props) {
     if (drawing || !barEnabled()) return
     drawing = true
     // The current set stays in the cache meanwhile, so a draw that overlaps this one keeps it too.
-    barPending = fetchFreshFeatured(cache.memoryCache.featuredItems, true)
+    barPending = fetchFreshFeatured(cache.memoryCache.featuredItems, true, cache.memoryCache.featuredConfigKey)
     try {
       await barPending
     } finally {
