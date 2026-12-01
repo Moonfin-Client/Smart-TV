@@ -1,0 +1,43 @@
+// Self-check for Home's rows read again: node src/state/homeRowsReread.check.mjs
+import assert from 'node:assert/strict'
+import { stubUnloadable } from '../../scripts/stubUnloadable.mjs'
+
+stubUnloadable()
+const store = {}
+globalThis.localStorage = globalThis.localStorage || { getItem: (k) => store[k] ?? null, setItem: (k, v) => (store[k] = String(v)), removeItem: (k) => delete store[k] }
+globalThis.window = globalThis.window || globalThis
+const { api } = await import('../services/jellyfinApi.js')
+const { forgetSharedReads, loadHomeSection, readHomeSection } = await import('./homeRows.js')
+
+let answer = { Items: [{ Id: 'ep1' }, { Id: 'ep2' }], TotalRecordCount: 2 }
+let reads = 0
+api.getResumeItems = async () => {
+  reads++
+  if (answer instanceof Error) throw answer
+  return answer
+}
+const ctx = { tried: true, hiddenCW: {}, hiddenNU: {}, s: {}, charts: [], libsReady: Promise.resolve() }
+const ids = (rows) => rows.map((r) => r.items.map((it) => it.Id))
+
+assert.deepEqual(ids(await loadHomeSection({ id: 'resume' }, ctx)), [['ep1', 'ep2']])
+// Without forgetting, the sections share the read the load made, so a finished episode stays.
+answer = { Items: [{ Id: 'ep2' }], TotalRecordCount: 1 }
+assert.deepEqual(ids(await readHomeSection({ id: 'resume' }, ctx)), [['ep1', 'ep2']])
+assert.equal(reads, 1)
+// Forgotten, the server is asked again.
+forgetSharedReads(ctx)
+assert.deepEqual(ids(await readHomeSection({ id: 'resume' }, ctx)), [['ep2']])
+assert.equal(reads, 2)
+// The last card finished: the read worked and the row is empty.
+answer = { Items: [], TotalRecordCount: 0 }
+forgetSharedReads(ctx)
+assert.deepEqual(await readHomeSection({ id: 'resume' }, ctx), [])
+assert.equal(ctx.readFailed, false)
+// A failed read shows as empty too, and says it failed so Home keeps the row it has.
+answer = new Error('offline')
+forgetSharedReads(ctx)
+assert.deepEqual(await readHomeSection({ id: 'resume' }, ctx), [])
+assert.equal(ctx.readFailed, true)
+forgetSharedReads(ctx)
+assert.equal(ctx.readFailed, false)
+console.log('homeRowsReread ok')
