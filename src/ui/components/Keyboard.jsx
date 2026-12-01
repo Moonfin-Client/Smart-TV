@@ -21,6 +21,7 @@ import {
 import * as textModel from './account/keyboardTextModel.js'
 import { cellAt, cellsFor, chipCellsFor, chipsFor, colAfter, echoFor, frameFor, hintsFor, popupCellsFor, rowAfter } from './account/keyboardCells.js'
 import { OverNav } from '../layers.jsx'
+import { digitOf } from '../../utils/keys.js'
 
 // With `overlay`, it's the keyboard every text field opens, drawn over the whole screen and the nav
 // in the Keyboard Style setting's look. The holder calls open({value, purpose, password, maxLength,
@@ -629,8 +630,10 @@ function OverlayKeyboard(props) {
         }}
         onKeyPress={(e) => {
           if (!session()) return false
-          // A real keyboard plugged into the TV types straight into the field.
+          // A real keyboard plugged into the TV types straight into the field, and so do the
+          // remote's number keys, which older Tizen engines send without a key name.
           if (e && e.key && e.key.length === 1 && e.key.charCodeAt(0) >= 32) insert(e.key)
+          else if (digitOf(e)) insert(digitOf(e))
           return true
         }}
       >

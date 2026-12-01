@@ -99,6 +99,16 @@ export const pageDirection = (keyCode) => {
 	return 0;
 };
 
+// The digit a number key types, or null. Older Tizen engines leave the key name out of a
+// remote's number keys, so the key code stands in for it, but only then: on a keyboard, Shift+1
+// carries 1's key code and types !.
+export const digitOf = (e) => {
+	if (!e) return null;
+	if (e.key && e.key.length === 1) return e.key >= '0' && e.key <= '9' ? e.key : null;
+	const code = e.keyCode || e.which;
+	return code >= STANDARD_KEYS.NUM_0 && code <= STANDARD_KEYS.NUM_9 ? String.fromCharCode(code) : null;
+};
+
 export const isBackKey = (e) => {
 	const code = e.keyCode || e.which;
 	return code === KEYS.BACK || code === 27 || code === 8;
@@ -171,7 +181,10 @@ const ESSENTIAL_KEY_NAMES = [
 	'MTS',
 	'Guide',
 	'MediaRecord',
-	'ChannelList'
+	'ChannelList',
+	// The number keys type into the keyboard, the PIN pad and the guide's channel number. Until
+	// they're registered the TV keeps them for its own channel changes.
+	'0', '1', '2', '3', '4', '5', '6', '7', '8', '9'
 ];
 
 export const registerKeys = (keyNames = ESSENTIAL_KEY_NAMES) => {
