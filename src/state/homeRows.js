@@ -292,23 +292,25 @@ const readResume = (ctx) => (limit) =>
   api.getResumeItems(limit).then((res) => ({ Items: notHidden(itemsOf(res), ctx.hiddenCW, false), hasMore: moreAfter(res, limit) }))
 const readNextUp = (ctx) => (limit) =>
   api.getNextUp(limit, null, ctx.s.nextUpMaxDays).then((res) => ({ Items: notHidden(itemsOf(res), ctx.hiddenNU, true), hasMore: moreAfter(res, limit) }))
-const NONE = { Items: [], hasMore: false }
+// What a failed shared read gives its sections, which then fail too (`fromReads`).
+const FAILED = { Items: [], hasMore: false, failed: true }
 // The played episodes the merged row borrows series dates from.
 const recentlyPlayed = () =>
   api
     .getItems({ IncludeItemTypes: 'Episode', Filters: 'IsPlayed', Recursive: true, SortBy: 'DatePlayed', SortOrder: 'Descending', Limit: 100, Fields: 'UserData,SeriesId', EnableTotalRecordCount: false })
     .then(itemsOf)
     .catch(() => [])
-// One read of each serves every section that shows it. A failed read shows as an empty row, and
-// `readFailed` tells a reread that the row didn't really come back empty. A read forgotten since
-// doesn't speak for the one that replaced it.
+// One read of each serves every section that shows it. A failed one comes back as FAILED, so the
+// failure stays with that read and reaches only the sections built on it.
 const shared = (ctx, key, read) => {
   if (ctx[key]) return ctx[key]
-  const p = read().catch(() => {
-    if (ctx[key] === p) ctx.readFailed = true
-    return NONE
-  })
-  return (ctx[key] = p)
+  return (ctx[key] = read().catch(() => FAILED))
+}
+// A section fails when any read it is built on failed, so a reread keeps its rows (readHomeSection
+// gives null) instead of taking the row as empty.
+const fromReads = (reads) => {
+  if (reads.some((r) => r.failed)) throw new Error('shared read failed')
+  return reads
 }
 const resume = (ctx) => shared(ctx, 'resume', () => readResume(ctx)(RESUME_LIMIT))
 const nextUp = (ctx) => shared(ctx, 'nextUp', () => readNextUp(ctx)(NEXT_UP_LIMIT))
@@ -316,7 +318,6 @@ const nextUp = (ctx) => shared(ctx, 'nextUp', () => readNextUp(ctx)(NEXT_UP_LIMI
 export const forgetSharedReads = (ctx) => {
   ctx.resume = null
   ctx.nextUp = null
-  ctx.readFailed = false
 }
 const notIn = (items, others) => {
   const ids = {}
@@ -355,7 +356,7 @@ const headOf = async (readHead, limit) => {
 const LOADERS = {
   // Pages go after the cards already drawn: Continue Watching is read to its end first, then Next Up.
   'continue-nextup': async (ctx) => {
-    const [r, n, played] = await Promise.all([resume(ctx), nextUp(ctx), recentlyPlayed()])
+    const [[r, n], played] = await Promise.all([Promise.all([resume(ctx), nextUp(ctx)]).then(fromReads), recentlyPlayed()])
     const part = (got) => ({ n: got.Items.length, more: got.hasMore })
     const parts = { resume: part(r), nextup: part(n) }
     const readHead = async () => {
@@ -375,11 +376,11 @@ const LOADERS = {
     return [{ ...row('continue-nextup', $L('Continue Watching & Next Up'), items, 'landscape'), readHead, hasMore: items.length < ROW_MAX_ITEMS && (r.hasMore || n.hasMore) }]
   },
   resume: async (ctx) => {
-    const r = await resume(ctx)
+    const [r] = fromReads([await resume(ctx)])
     return [pageable(row('resume', $L('Continue Watching'), r.Items, 'landscape'), r, RESUME_LIMIT, readResume(ctx))]
   },
   nextup: async (ctx) => {
-    const [r, n] = await Promise.all([resume(ctx), nextUp(ctx)])
+    const [r, n] = fromReads(await Promise.all([resume(ctx), nextUp(ctx)]))
     const readHead = (limit) => readNextUp(ctx)(limit).then((res) => ({ ...res, Items: notIn(res.Items, r.Items) }))
     return [pageable(row('nextup', $L('Next Up'), notIn(n.Items, r.Items), 'landscape'), n, NEXT_UP_LIMIT, readHead)]
   },
