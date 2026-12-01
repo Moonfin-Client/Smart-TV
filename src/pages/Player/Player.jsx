@@ -1591,9 +1591,9 @@ export default function Player(props) {
     const mine = my.startGen
     s.buffering = true
     const info = await playback.changeSubtitleStream(index)
-    if (mine !== my.startGen || gone) return false
+    if (mine !== my.startGen || gone || my.subIndex !== index) return false
     if (info && info.url) await restart(info, at)
-    return mine === my.startGen && !gone
+    return mine === my.startGen && !gone && my.subIndex === index
   }
   // A track the viewer picked, or the start's own pick when quiet.
   async function selectSubtitle(index, quiet, fromQuickToggle) {
