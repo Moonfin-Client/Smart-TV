@@ -299,8 +299,20 @@ const recentlyPlayed = () =>
     .getItems({ IncludeItemTypes: 'Episode', Filters: 'IsPlayed', Recursive: true, SortBy: 'DatePlayed', SortOrder: 'Descending', Limit: 100, Fields: 'UserData,SeriesId', EnableTotalRecordCount: false })
     .then(itemsOf)
     .catch(() => [])
-const resume = (ctx) => ctx.resume || (ctx.resume = readResume(ctx)(RESUME_LIMIT).catch(() => NONE))
-const nextUp = (ctx) => ctx.nextUp || (ctx.nextUp = readNextUp(ctx)(NEXT_UP_LIMIT).catch(() => NONE))
+// One read of each serves every section that shows it. A failed read shows as an empty row, and
+// `readFailed` tells a reread that the row didn't really come back empty.
+const failed = (ctx) => () => {
+  ctx.readFailed = true
+  return NONE
+}
+const resume = (ctx) => ctx.resume || (ctx.resume = readResume(ctx)(RESUME_LIMIT).catch(failed(ctx)))
+const nextUp = (ctx) => ctx.nextUp || (ctx.nextUp = readNextUp(ctx)(NEXT_UP_LIMIT).catch(failed(ctx)))
+// Drops the shared reads, so the next sections loaded ask the server again (after playback, say).
+export const forgetSharedReads = (ctx) => {
+  ctx.resume = null
+  ctx.nextUp = null
+  ctx.readFailed = false
+}
 const notIn = (items, others) => {
   const ids = {}
   others.forEach((it) => (ids[it.Id] = true))
@@ -824,17 +836,19 @@ export const placeholderRow = (section, ctx) => ({
   isPlaceholder: true,
 })
 
-// One section's rows without the empty ones. A failed section leaves no row.
-export const loadHomeSection = async (section, ctx) => {
+// One section's rows without the empty ones, or null when the read failed.
+export const readHomeSection = async (section, ctx) => {
   try {
     const rows = (await loadSectionRows(section, ctx)).filter((r) => r.items.length)
     if (!ctx.tried && rows.length) noteHomeRows(section.id, rows)
     return rows
   } catch (e) {
     console.warn('[home] row failed', section.id, e)
-    return []
+    return null
   }
 }
+// One section's rows without the empty ones. A failed section leaves no row.
+export const loadHomeSection = async (section, ctx) => (await readHomeSection(section, ctx)) || []
 
 // How long to wait before each new read of the libraries while a server hasn't answered.
 const LIBRARY_RETRY_DELAYS_MS = [3000, 8000, 20000, 45000]

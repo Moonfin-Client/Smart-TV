@@ -19,9 +19,10 @@ import { onScreen } from '../ui/components/home/onScreen.js'
 import { createCardPreview } from '../ui/components/home/cardPreview.js'
 import { setNavFeatured } from '../ui/components/nav/navEntries.js'
 import { uiFont } from '../ui/text.js'
-import { homeRowsKey, isExternalItem, loadHomeSection, pageRow, placeholderRow, planHomeRows, serverLibraries } from '../state/homeRows.js'
+import { forgetSharedReads, homeRowsKey, isExternalItem, loadHomeSection, pageRow, placeholderRow, planHomeRows, readHomeSection, serverLibraries } from '../state/homeRows.js'
 import * as cache from '../state/browseCache.js'
 import * as storage from '../services/storage.js'
+import * as userDataSync from '../services/userDataSync.js'
 import { playRoute, routeForItem, routeForLibrary } from '../state/libraryRoutes.js'
 import { menuOptions } from '../ui/components/modals/menuHold.js'
 import { getStore, toast } from '../state/store.js'
@@ -346,6 +347,36 @@ export default function Home(props) {
     }
   }
 
+  // Lays the watched state and progress heard since the rows were read (the server's UserDataChanged,
+  // a mark watched on another page) over a slot's cards. Says whether any row changed.
+  const withUserData = (slot) => {
+    let moved = false
+    const next = slot.rows.map((r) => {
+      const items = r.items && userDataSync.applyAll(r.items)
+      if (items === r.items) return r
+      moved = true
+      return { ...r, items }
+    })
+    if (moved) slot.rows = next
+    return moved
+  }
+  // What a read brings back is the server's newest, so it replaces what was heard before it. The rows
+  // it came with are about to be published, so Home's own listener stays out of it.
+  let recording = false
+  const heardFromServer = (rows) => {
+    recording = true
+    try {
+      userDataSync.recordFromServer([].concat(...rows.map((r) => r.items || [])))
+    } finally {
+      recording = false
+    }
+  }
+  const offUserData = userDataSync.subscribe(() => {
+    if (recording) return
+    if (!slots.filter((slot) => slot.loaded && withUserData(slot)).length) return
+    publish()
+    remember()
+  })
   // Every section holds its place from the start with its title over placeholder cards, the ones
   // held back too, except a section known to come back empty, and gives way to the rows it has.
   const publish = () => {
@@ -360,6 +391,7 @@ export default function Home(props) {
       out.push(r)
     }
     slots.forEach((slot) => {
+      if (slot.loaded) withUserData(slot)
       if (slot.loaded) slot.rows.forEach(add)
       else if (!cache.isEmptySection(slot.section.id)) add(slot.placeholder)
     })
@@ -381,6 +413,7 @@ export default function Home(props) {
         return loadHomeSection(slot.section, ctx).then((got) => {
           if (g !== gen) return
           slot.loaded = true
+          heardFromServer(got)
           slot.rows = got.map((r) => ({ ...r, _section: slot.section.id }))
           cache.settleSections([slot.section.id], slot.rows)
           publish()
@@ -546,11 +579,15 @@ export default function Home(props) {
     const due = slots.filter((slot) => slot.loaded && pick[slot.section.id])
     if (!due.length) return Promise.resolve(false)
     const g = gen
-    return Promise.all(due.map((slot) => loadHomeSection(slot.section, ctx).then((got) => ({ slot, got })))).then((answers) => {
+    forgetSharedReads(ctx)
+    return Promise.all(due.map((slot) => readHomeSection(slot.section, ctx).then((got) => ({ slot, got })))).then((answers) => {
       if (g !== gen) return false
       let changed = false
       answers.forEach(({ slot, got }) => {
-        if (!got.length && slot.rows.length) return
+        // A failed read keeps the rows it has. One that worked and came back empty clears them (the
+        // last Continue Watching card finished, say).
+        if (!got || (!got.length && ctx.readFailed)) return
+        heardFromServer(got)
         // A row that reads back as it was keeps its object, so Back from Details doesn't build its
         // cards again (on webOS that held the keys a few hundred ms after every Back).
         const next = got.map((r) => {
@@ -580,8 +617,12 @@ export default function Home(props) {
       redrawMediaBar()
     })
   }
+  // Set when the player closes, so the rows read again even right after a load.
+  let afterPlayback = false
   const refreshVolatileData = (force = false) => {
-    if (Date.now() - loadFetchedVolatile < LOAD_FRESH_MS) return
+    const played = afterPlayback
+    afterPlayback = false
+    if (!played && Date.now() - loadFetchedVolatile < LOAD_FRESH_MS) return
     if (cache.memoryCache.recentAt && !cache.isCacheValid(cache.memoryCache.recentAt, cache.CACHE_TTL_LIBRARIES)) refreshRecentRows()
     if (!force && Date.now() - lastVolatile < cache.VOLATILE_REFRESH_COOLDOWN_MS) return
     lastVolatile = Date.now()
@@ -748,6 +789,7 @@ export default function Home(props) {
     syncPreview()
   })
   const offRefresh = cache.onBrowseRefresh((detail) => {
+    if (detail.played) afterPlayback = true
     if (detail.newMediaBar) {
       refreshVolatileData(true)
       redrawMediaBar()
@@ -757,6 +799,7 @@ export default function Home(props) {
     if (detail.libraries) cache.clearBrowseCache().then(load)
   })
   onCleanup(() => {
+    offUserData()
     gen++
     clearTimeout(alertTimer)
     clearTimeout(settingsTimer)
