@@ -1095,6 +1095,8 @@ export const SETTINGS_SCHEMA = [
 					{kind: KIND.OPTION, key: 'subtitleMode', label: () => $L('Subtitle Mode'), options: getSubtitleModeOptions, subtitleOf: subtitleModeHint, fallback: () => $L('Flagged'), icon: 'subtitles'},
 					// Shown whatever the mode, since it matters most with subtitles off.
 					{kind: KIND.TOGGLE, key: 'rewindSubtitles', label: () => $L('Subtitles on Short Rewind'), desc: () => $L('With subtitles off, going back 30 seconds or less shows them until playback catches up.'), icon: 'replay', keywords: () => ['rewind', 'skip back', 'captions', 'dialogue']},
+					{kind: KIND.TOGGLE, key: 'quickSubtitleToggle', label: () => $L('Quick Subtitle Toggle'), desc: () => $L('Press Up while controls are hidden or press the Subtitles remote button to toggle subtitles on and off. Use the player controls to pick a track.'), icon: 'closed_caption_outlined', keywords: () => ['quick toggle', 'captions', 'cc', 'dpad']},
+					{kind: KIND.TOGGLE, key: 'quickSubtitleToggleToast', label: () => $L('Subtitle Toggle Notification'), desc: () => $L('Show a brief notification when quick-toggling subtitles.'), icon: 'info_outline', keywords: () => ['toast', 'notification', 'captions', 'cc'], when: (ctx) => ctx.settings.quickSubtitleToggle === true},
 					{
 						kind: KIND.NAV,
 						id: 'subtitleDownloadLanguages',
