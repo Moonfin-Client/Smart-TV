@@ -1618,8 +1618,8 @@ export default function Player(props) {
     try {
       // Leaving a burned-in track needs a stream without it, or it stays in the picture under the new pick.
       if (my.burnIn != null && !(stream && stream.isBurnIn)) {
-        my.burnIn = null
         if (!(await reloadWithSubtitle(index)) || my.subIndex !== index) return false
+        my.burnIn = null
       }
       if (!stream) return
       if (tizen && stream.isEmbeddedNative && engine.selectNativeSubtitle(stream, streams)) {
