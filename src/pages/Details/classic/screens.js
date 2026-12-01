@@ -162,8 +162,8 @@ const personHead = (comp, d) => {
   const st = comp._person
   const left = d.left
   // The photo: 220 round inside a 3px ring in the focus color, with 6px under it. Neon Pulse rings it in
-  // the accent (as Core does) and trades the shadow for a pink glow.
-  const shadow = t.neon ? { color: '#ff2e9233', x: 0, y: 0, blur: 14, spread: 0 } : { color: '#00000080', x: 0, y: 8, blur: 32, spread: 0 }
+  // the accent (as Core does) and trades the shadow for an accent glow.
+  const shadow = t.neon ? { color: t.accentA(0.2), x: 0, y: 0, blur: 14, spread: 0 } : { color: '#00000080', x: 0, y: 8, blur: 32, spread: 0 }
   rect(out, { k: 'photoShadow', x: left, y: PAD_TOP, w: 226, h: 226, r: 113, color: '#00000001', shadow })
   if (it.ImageTags && it.ImageTags.Primary) img(out, { k: 'photo', x: left + 3, y: PAD_TOP + 3, w: 220, h: 220, r: 110, src: getImageUrl(d.server, it.Id, 'Primary', { maxHeight: 450, quality: 90 }) })
   else {

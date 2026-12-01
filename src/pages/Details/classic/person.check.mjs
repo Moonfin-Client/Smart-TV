@@ -52,12 +52,12 @@ for (const tab of [0, 1, 2, 3, 9]) {
   assert.equal(switched._person.tab, full._person.tab)
 }
 
-// The portrait rings in the focus color, and Neon Pulse rings it in the accent with a pink glow.
+// The portrait rings in the focus color, and Neon Pulse rings it in the accent with an accent glow.
 const ringOf = (p) => p.out.rects.find((r) => r.k === 'photoRing')
 assert.equal(ringOf(paintPerson({ ...comp(0), tokens: { ...tokens, focus: '#ffcd75ff' } }, d)).bc, '#ffcd75ff')
-const neonHead = paintPerson({ ...comp(0), tokens: { ...tokens, neon: true, accent: '#ff2e92ff' } }, d)
+const neonHead = paintPerson({ ...comp(0), tokens: { ...tokens, neon: true, accent: '#ff2e92ff', accentA: () => '#ff2e9233' } }, d)
 assert.equal(ringOf(neonHead).bc, '#ff2e92ff')
-assert.ok(neonHead.out.rects.some((r) => r.shadow && /ff2e92/.test(r.shadow.color)), 'pink glow')
+assert.ok(neonHead.out.rects.some((r) => r.shadow && /ff2e92/.test(r.shadow.color)), 'accent glow')
 // The open tab fills with the focus color. Its label stays white unless white all but vanishes there,
 // as on Glass's white or 8-Bit Hero's gold. A focused tab writes in the text color.
 const NEON = { neon: true, onSurface: '#00e5ffff', os: (a) => '#00e5ff' + Math.round(a * 255).toString(16).padStart(2, '0'), accent: '#ff2e92ff', accentA: () => '#ff2e924d' }
