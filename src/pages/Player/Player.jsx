@@ -1732,7 +1732,10 @@ export default function Player(props) {
     // A burned-in track isn't drawn here as well, even when a stopped ASS load falls back to cues.
     if (my.subIndex !== index || gen !== my.cueGen || my.burnIn === index) return
     my.cues = data && data.TrackEvents ? data.TrackEvents.slice().sort((a, b) => a.StartPositionTicks - b.StartPositionTicks) : null
-    if (!my.cues && !quiet) toast($L('Subtitles could not be loaded'))
+    if (!my.cues) {
+      if (!quiet) toast($L('Subtitles could not be loaded'))
+      return false
+    }
   }
   // An SRT track left inside the file is read out of it near the playhead, and only a track that can't be read
   // that way is asked of the server.
@@ -1778,12 +1781,15 @@ export default function Player(props) {
   // again whenever one is picked or dropped.
   async function reloadWithSubtitle(index) {
     const at = my.pos
+    const mine = my.startGen
     s.buffering = true
     const info = await playback.changeSubtitleStream(index)
-    if (info && info.url && !gone) await restart(info, at)
+    if (mine !== my.startGen || gone) return
+    if (info && info.url) await restart(info, at)
   }
   // A track the viewer picked, or the start's own pick when quiet.
-  async function selectSubtitle(index, quiet) {
+  async function selectSubtitle(index, quiet, fromQuickToggle) {
+    if (!fromQuickToggle) my.quickSubPendingGen = null
     // Picking the second track's file as the primary takes it over.
     if (index >= 0 && index === my.secIndex) selectSecondary(-1)
     const streams = (my.info && my.info.subtitleStreams) || []
@@ -1838,7 +1844,7 @@ export default function Player(props) {
         bitmapSubs.tick(my.pos - my.subDelay)
         // The worker reads the whole track and its fonts, which takes a while on a slow TV.
         trackFetch(bitmapSubs.ready(ASS_FETCH_INDICATOR_LIMIT, () => my.subIndex === index))
-      } else if (my.subIndex === index) await loadCues(stream, quiet)
+      } else if (my.subIndex === index) return loadCues(stream, quiet)
       return
     }
     if (!tizen && stream.inBandText) return startInBandText(stream)
@@ -1858,7 +1864,7 @@ export default function Player(props) {
     try {
       const activeIndex = my.subIndex
       if (activeIndex >= 0) {
-        const ok = await selectSubtitle(-1)
+        const ok = await selectSubtitle(-1, false, true)
         if (ok === false || gone || (my.quickSubGen || 0) !== currentGen || my.subIndex !== -1) return
         my.quickSubIndex = activeIndex
         my.quickSubSourceId = sourceId
@@ -1879,7 +1885,7 @@ export default function Player(props) {
         if (showToast) toast($L('No subtitles available'))
         return
       }
-      const ok = await selectSubtitle(target.index)
+      const ok = await selectSubtitle(target.index, false, true)
       if (ok === false || gone || (my.quickSubGen || 0) !== currentGen || my.subIndex !== target.index) return
       if (showToast) {
         const label = String(target.displayTitle || target.title || target.language || $L('Subtitles')).trim()
@@ -1899,7 +1905,10 @@ export default function Player(props) {
   async function startPgs(stream, quiet) {
     const index = stream.index
     if (await bitmapSubs.startPgs(stream, my.pos - my.subDelay)) bitmapSubs.tick(my.pos - my.subDelay)
-    else if (!quiet && my.subIndex === index) toast($L('Subtitles could not be loaded'))
+    else {
+      if (!quiet && my.subIndex === index) toast($L('Subtitles could not be loaded'))
+      return false
+    }
   }
   // AVPlay never put the embedded track on, so the same track is drawn here instead.
   function nativeFallback(stream) {
