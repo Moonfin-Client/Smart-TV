@@ -68,6 +68,22 @@ const excludedVideoCodecs = (codecProfiles) => {
 	return out;
 };
 
+// The profiles a codec's rule lists as the only ones the TV decodes, as Silo's video_decode entries. Silo reads a
+// declared entry as narrowing the codec claim, so a TV that lists H.264 High but not High 10 isn't sent a 10-bit copy.
+const videoDecodeEntries = (codecProfiles, videoCodecs) => {
+	const out = [];
+	codecProfiles.forEach((p) => {
+		if (p.Type !== 'Video' || profiles(p.ApplyConditions).length) return;
+		const rule = profiles(p.Conditions).find((c) => c.Condition === 'EqualsAny' && c.Property === 'VideoProfile');
+		const names = rule ? String(rule.Value).split('|').map((v) => v.trim()).filter(Boolean) : [];
+		if (!names.length) return;
+		csv(p.Codec).forEach((codec) => {
+			if (videoCodecs.includes(codec) && !out.some((d) => d.codec === codec)) out.push({codec, profiles: names, hardware: true});
+		});
+	});
+	return out;
+};
+
 const rangeKey = (value) => value.trim().toUpperCase().replace(/_/g, '');
 
 // The ranges a codec's profile rules out, and the ones it lists as the only ones it plays (null when it lists none).
@@ -191,6 +207,7 @@ export const siloCapabilitiesFromDeviceProfile = (deviceProfile = {}, traits = T
 	const hlsVideo = hlsProfiles.length ? videoCodecs.filter((c) => HLS_VIDEO_CODECS.includes(c) || hlsTargets.includes(c)) : [];
 	const hlsAudio = union(hlsProfiles.map((p) => csv(p.AudioCodec)));
 	const hdr = hdrDetails(codecProfiles, videoCodecs);
+	const videoDecode = videoDecodeEntries(codecProfiles, videoCodecs);
 	const anyHdr = hdr.hdr10 || hdr.hlg || hdr.hdr10_plus || hdr.dolby_vision_profiles.length > 0;
 	const resolution = maxResolution(codecProfiles);
 	const byCodecSupported = Array.isArray(serverFeatures) && serverFeatures.includes('codec_channel_ceilings_v1');
@@ -236,6 +253,7 @@ export const siloCapabilitiesFromDeviceProfile = (deviceProfile = {}, traits = T
 			audio_evidence: 'declared',
 			codecs_video: videoCodecs,
 			codecs_video_hardware: videoCodecs,
+			...(videoDecode.length ? {video_decode: videoDecode} : null),
 			codecs_audio: audioCodecs,
 			containers,
 			...(resolution ? {max_resolution: resolution} : null),
@@ -540,8 +558,19 @@ const upgradeRequired = () => Object.assign(new Error(SILO_PLAYBACK_UPGRADE_REQU
  * past a tenth of its life before a plan's stream is handed out. `onPlaying(itemId, fileId,
  * runTimeSeconds, source)` hears which file each plan plays, whose markers and tracks the player then uses.
  */
-export const createSiloPlayback = ({call, getBaseUrl, getUserId, getAccessToken, freshenStreamAuth = async () => {}, getDeviceInfo, platform, getItem, onPlaying, wait = sleep}) => {
+export const createSiloPlayback = ({call, getBaseUrl, getUserId, getAccessToken, freshenStreamAuth = async () => {}, getDeviceInfo, platform, getItem, onPlaying, onSessionPlaying, onSessionEnded, wait = sleep}) => {
 	const sessions = {};
+
+	// What the playback control lane needs of a session: who it is, and whether it still plays.
+	const laneOf = (session) => ({
+		sessionId: session.sessionId,
+		installationId: session.installationId,
+		live: () => sessions[session.sessionId] === session && !session.ended && !session.stopping,
+		// An admin's terminate already ended it on Silo, so the player's stop sends nothing more.
+		retire: () => {
+			session.ended = true;
+		}
+	});
 	let capabilities = null;
 
 	const readCapabilities = (refresh = false) => {
@@ -630,6 +659,11 @@ export const createSiloPlayback = ({call, getBaseUrl, getUserId, getAccessToken,
 		const subtitle = siloSubtitleCombinedIndex(file.source, body.SubtitleStreamIndex);
 		const startBody = ({installationId, features}) => {
 			const caps = siloCapabilitiesFromDeviceProfile(body.DeviceProfile || {}, siloTraitsFor(platform), features, file.source?.Container);
+			// The player's fallback starts a new session with direct play off, after the original file failed to play
+			// here. Without this Silo plans the same original file again.
+			if (body.EnableDirectPlay === false && caps.deliveries?.original_http) {
+				caps.deliveries.original_http = {...caps.deliveries.original_http, enabled: false};
+			}
 			const context = siloPlaybackContext({platform, appVersion: getDeviceInfo().appVersion, capabilities: caps});
 			return {
 				protocol_version: 3,
@@ -691,6 +725,11 @@ export const createSiloPlayback = ({call, getBaseUrl, getUserId, getAccessToken,
 			stop(session, 0).catch(() => {}); // eslint-disable-line no-use-before-define
 			return asPlaybackInfo(session, body.SubtitleStreamIndex);
 		}
+		// A session Silo retired for this title is replaced, and the player never stops it under its old id.
+		Object.keys(sessions).filter((id) => id !== sessionId && sessions[id].itemId === itemId && sessions[id].ended).forEach((id) => {
+			delete sessions[id];
+			if (onSessionEnded) onSessionEnded(id);
+		});
 		sessions[sessionId] = session;
 		await freshenStreamAuth();
 		return playingTracks(session, asPlaybackInfo(session, body.SubtitleStreamIndex));
@@ -782,6 +821,8 @@ export const createSiloPlayback = ({call, getBaseUrl, getUserId, getAccessToken,
 		session.source = await sourceOfPlan(next, session.itemId, session.source?.Id, session.source);
 		session.plan = next;
 		session.planAttemptId = siloNewUuid();
+		// A lane given up on gets another try.
+		if (onSessionPlaying) onSessionPlaying(laneOf(session));
 		await freshenStreamAuth();
 		return playingTracks(session, asPlaybackInfo(session, body.SubtitleStreamIndex));
 	};
@@ -831,6 +872,7 @@ export const createSiloPlayback = ({call, getBaseUrl, getUserId, getAccessToken,
 		} finally {
 			session.ended = true;
 			delete sessions[session.sessionId];
+			if (onSessionEnded) onSessionEnded(session.sessionId);
 		}
 	};
 
@@ -844,8 +886,13 @@ export const createSiloPlayback = ({call, getBaseUrl, getUserId, getAccessToken,
 		// What Play would get, for the details screen. Silo only answers inside a session, so it's ended right away.
 		previewPlaybackInfo: (itemId, body = {}, item = null) => start(itemId, body, item, true),
 
-		// Silo opens the session when the start answers, so there's nothing to say at the start.
-		reportPlaybackStart: async () => null,
+		// Silo opens the session when the start answers, so there's nothing to say at the start. Its playback control
+		// lane opens now, after playback started, so nothing waits on it.
+		reportPlaybackStart: async (info) => {
+			const session = sessions[info?.PlaySessionId];
+			if (session && !session.ended && !session.stopping && onSessionPlaying) onSessionPlaying(laneOf(session));
+			return null;
+		},
 
 		// One sample: where the title is (the stream's position plus where it starts), paused or not, numbered. A
 		// sample Silo already has under its number goes once more under the next one. A session Silo ended takes no more.
@@ -881,6 +928,7 @@ export const createSiloPlayback = ({call, getBaseUrl, getUserId, getAccessToken,
 			if (session.stopping) return session.stopping;
 			if (session.ended) {
 				delete sessions[session.sessionId];
+				if (onSessionEnded) onSessionEnded(session.sessionId);
 				return Promise.resolve(null);
 			}
 			session.stopping = stop(session, info.PositionTicks);

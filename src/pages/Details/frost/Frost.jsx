@@ -19,6 +19,7 @@ import { focusNav } from '../../../app/focus.js'
 import { focusScroll } from '../../../ui/components/nav/focusScroll.js'
 import { serverBlurredUrl } from '../../../utils/serverBlur.js'
 import { scrimSrc } from '../../../utils/scrimImage.js'
+import { formatDetailReleaseDate } from '../../../utils/dateFormat.js'
 import { formatDuration } from '../../../utils/helpers.js'
 import { actionRow } from '../modern/actions.js'
 import { groupEpisodesBySeason, seasonLabel } from '../nouveau/nouveauSeasons.js'
@@ -34,6 +35,7 @@ import { softExternal } from '../stage/layout.js'
 import { softBlur, tmdbSoft } from './softArt.js'
 import { tx } from '../../../ui/fx.js'
 import { rgbTriplet } from '../../../ui/themeColor.js'
+import { eligibleOriginalTitle, formatInlineTitle } from '../../../utils/originalTitle.js'
 
 // The Frost details style: the title floats in a glass window over a blurred, dimmed copy of its own
 // art. The buttons sit in a toolbar over the window's foot, with the title's parts in a bar of tabs
@@ -289,7 +291,7 @@ export default function Frost(props) {
     // The heading over every tab but Overview.
     const hd = emptyList()
     if (m.tab !== 'overview') {
-      const caps = String(it.Name || '').toUpperCase()
+      const caps = formatInlineTitle(it.Name || '', eligibleOriginalTitle(it), v.settings && v.settings.detailOriginalTitleMode).toUpperCase()
       hd.texts.push({ k: 'hc', x: 84, y: 48 + cssShift(21), text: caps, size: 21, font: fontFor(caps, 'bold'), color: c.ink(0.62), lh: 27, ls: 0.9 })
       const title = tabLabel(m.tab)
       hd.texts.push({ k: 'ht', x: 84, y: 78 + cssShift(54), text: title, size: 54, font: fontFor(title, 'bold'), color: c.ink(1), lh: 63, ls: -1 })
@@ -542,14 +544,16 @@ export default function Frost(props) {
   // The whole overview under the title and its facts, in a dialog that OK or Back closes.
   const openReadMore = () => {
     const it = v.item
-    const meta = [it.Genres && it.Genres[0], it.ProductionYear, it.RunTimeTicks > 0 ? formatDuration(it.RunTimeTicks) : null].filter(Boolean).join(' · ')
+    const releaseDate = formatDetailReleaseDate(it, { showFullDate: Boolean(v.settings?.detailShowFullDate), dateFormat: v.settings?.dateFormat })
+    const meta = [it.Genres && it.Genres[0], releaseDate || null, it.RunTimeTicks > 0 ? formatDuration(it.RunTimeTicks) : null].filter(Boolean).join(' · ')
     const lines = wrapLines(m.overview, 30, 'regular', 1164)
     const textY = 66 + 63 + (meta ? 9 + 28 : 0) + 33
     const textH = lines.length * 48
     const clipH = Math.min(textH, READ_MORE_MAX - textY - 66)
     const h = textY + clipH + 66
+    const modalTitle = formatInlineTitle(it.Name || '', eligibleOriginalTitle(it), v.settings && v.settings.detailOriginalTitleMode)
     setRm({
-      open: true, title: it.Name || '', titleFont: fontFor(it.Name || '', 'bold'), titleShift: cssShift(54), meta, metaShift: cssShift(24),
+      open: true, title: modalTitle, titleFont: fontFor(modalTitle, 'bold'), titleShift: cssShift(54), meta, metaShift: cssShift(24),
       lines: lines.map((ln, i) => ({ k: `r${i}`, text: ln, font: fontFor(ln, 'regular'), y: i * 48 + cssShift(30) })),
       scroll: 0, textY, textH, clipH, h, y: (1080 - h) / 2,
     })
@@ -880,7 +884,7 @@ export default function Frost(props) {
         >
           <view width={1920} height={1080} color="#00000080" />
           <view x={300} y={rm().y} width={1320} height={rm().h} borderRadius={60} color={ink('readMore', '#242428f7')}>
-            <text x={78} y={66 + rm().titleShift} fontFamily={rm().titleFont} fontSize={54} lineHeight={63} letterSpacing={-1} color={ink('text', '#ffffffff')}>
+            <text x={78} y={66 + rm().titleShift} fontFamily={rm().titleFont} fontSize={54} lineHeight={63} letterSpacing={-1} maxWidth={1164} maxLines={1} color={ink('text', '#ffffffff')}>
               {rm().title}
             </text>
             <text x={78} y={138 + rm().metaShift} fontFamily={semi()} fontSize={24} lineHeight={28} letterSpacing={sp()} color={ink('meta', '#ebebf5a6')}>

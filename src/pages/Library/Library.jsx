@@ -37,6 +37,7 @@ import * as userDataSync from '../../services/userDataSync.js'
 import { getImageUrl, getPrimaryImageId } from '../../utils/helpers.js'
 import { showsVideoBadge, videoBadgeDuration } from '../../utils/videoCardBadge.js'
 import { foldForSearch } from '../../utils/accentFolding.js'
+import { formatInlineTitle } from '../../utils/originalTitle.js'
 import { libraryPosterSize, matchesStartLetter } from '../../utils/gridChrome.js'
 import { NO_FILTERS, buildFilterParams, hasActiveFilters } from '../../utils/libraryFilters.js'
 import { LIBRARY_GROUP_OPTIONS, groupByLabel, groupLibraryItems } from '../../utils/libraryGroupBy.js'
@@ -64,15 +65,14 @@ import {
 const PAGE = 150
 const neonOn = () => activeThemeId(settings.all()) === 'neon_pulse'
 const NEON_TILE = {
-  ring: { width: 3, color: 0xff2e92ff },
   glow: { color: shadowColor('#ff2e9259'), x: 0, y: 0, blur: 12, spread: 0 },
   subColor: '#00e5ff',
 }
-const FIELDS = 'SortName,ProductionYear,ImageTags,OfficialRating,CommunityRating,CriticRating,RunTimeTicks,ProviderIds,UserData,Genres,Studios'
-const FOLDER_FIELDS = 'PrimaryImageAspectRatio,SortName,Path,ChildCount,MediaSourceCount,ProductionYear,ImageTags,OfficialRating,CommunityRating,CriticRating,RunTimeTicks,UserData'
+const FIELDS = 'SortName,OriginalTitle,ProductionYear,ImageTags,OfficialRating,CommunityRating,CriticRating,RunTimeTicks,ProviderIds,UserData,Genres,Studios'
+const FOLDER_FIELDS = 'PrimaryImageAspectRatio,SortName,OriginalTitle,Path,ChildCount,MediaSourceCount,ProductionYear,ImageTags,OfficialRating,CommunityRating,CriticRating,RunTimeTicks,UserData'
 const FOCUS_SETTLE_MS = 150
 // A merged library orders the servers' pages by the dates the sort reads and searches the original titles.
-const MERGED_FIELDS = ',DateCreated,DateLastMediaAdded,PremiereDate,OriginalTitle'
+const MERGED_FIELDS = ',DateCreated,DateLastMediaAdded,PremiereDate'
 // How long the first page of a merged library waits on the signed-in server's titles before showing without them, so
 // a slow read never holds the grid back. The copies still find their cards, only which server's copy leads may differ.
 const PREFERRED_WAIT_MS = 1500
@@ -91,6 +91,7 @@ export default function Library(props) {
     infoY: -1,
     infoW: 1746,
     focusedItem: null,
+    originalTitleMode: 'off',
     gridX: 87,
     viewTop: 316,
     gridW: 1746,
@@ -254,6 +255,7 @@ export default function Library(props) {
       showAlphabet: s.showAlphabeticalFilters === true,
       showLetters: s.showAlphabeticalFilters === true && !groupedActive && alphabetApplies({ sortKey, music, songs }),
       showText: s.libraryCardTitles !== false,
+      originalTitleMode: s.libraryOriginalTitleMode || 'off',
       detailed: s.useDetailedSubHeadings !== false,
       info: s.showMediaDetailsOnLibraryPage !== false,
       imageType: isPlaylist || music ? 'square' : my.imageType,
@@ -681,7 +683,7 @@ export default function Library(props) {
     let list = userDataSync.applyAll(my.items)
     const q = foldForSearch(my.query.trim())
     // A merged card also answers to each copy's title and the original title they share.
-    if (q) list = list.filter((it) => foldForSearch(my.merged ? mergedSearchText(it) : it.SortName || it.Name || '').indexOf(q) >= 0)
+    if (q) list = list.filter((it) => foldForSearch(my.merged ? mergedSearchText(it) : `${it.SortName || it.Name || ''} ${it.OriginalTitle || ''}`).indexOf(q) >= 0)
     if (f.isPlaylist && my.playlistTypes.length < PLAYLIST_CATEGORIES.length) {
       list = list.filter((it) => it.Type !== 'Playlist' || my.playlistTypes.indexOf(playlistCategory(it, my.categories)) >= 0)
     }
@@ -717,7 +719,11 @@ export default function Library(props) {
         const type = f.playlistGrouped ? 'square' : 'poster'
         let y = 40
         st.groupRows = groups.map((g) => {
-          const cards = g.items.map((it, i) => reuse(g.name, it, i, () => toCard(it, type, i)))
+          const cards = g.items.map((it, i) => reuse(g.name, it, i, () => (
+            f.originalTitleMode !== 'off'
+              ? { ...toCard({ ...it, Name: formatInlineTitle(it.Name || '', it.OriginalTitle, f.originalTitleMode) }, type, i), raw: it }
+              : toCard(it, type, i)
+          )))
           const h = Row.heightFor('media', cards, type)
           const row = { key: g.name, title: g.name, type, y, h, items: cards }
           y += h
@@ -762,7 +768,7 @@ export default function Library(props) {
     const cardW = my.metrics.cardW
     // Double spaces in the subtitle fold into one, and both lines cut mid-word.
     const subtitle = f.showText ? fitText((cardSubtitle(it, folder, f.detailed) || '').replace(/\s+/g, ' '), 17, 'regular', cardW) : ''
-    const title = fitText(it.Name || '', 19, 'bold', cardW)
+    const title = fitText(formatInlineTitle(it.Name || '', it.OriginalTitle, f.originalTitleMode), 19, 'bold', cardW)
     const server = it._serverUrl || my.server
     let id = getPrimaryImageId(it)
     let type = 'Primary'
@@ -824,10 +830,13 @@ export default function Library(props) {
       st.infoX = c.infoX
       st.infoY = c.infoY
       st.infoW = gridW
+      st.originalTitleMode = f.originalTitleMode
       st.tileOpts = {
         cellW: m.tileW, cellH: m.tileH, padX: m.padX, padY: m.padY, cardW: m.cardW, cardH: m.cardH, posterH: m.posterH,
-        showText: f.showText, ms: focusMs(200), slide: slideMs(200), artBg: '#ffffff0d', mutedIcon: '#ffffff4d',
+        showText: f.showText, ms: focusMs(200), slide: slideMs(200), artBg: t.os(0.05), mutedIcon: t.os(0.3),
         favY: 8, boldFont: uiFont('bold'), watchedBg: t.badgeWatched, onBadge: t.onBadge, textShadow: true,
+        // The names under the cards, and a card still loading, in the theme's foreground.
+        titleColor: t.onSurface, subColor: t.os(0.6), loadingBg: t.os(0.07),
         ...(neonOn() ? NEON_TILE : {}),
       }
     })
@@ -1445,7 +1454,8 @@ export default function Library(props) {
       onRight={() => true}
       onBack={onBack}
     >
-      <view width={1920} height={1080} colorTl="#101010" colorTr="#161616" colorBl="#171717" colorBr="#171717" />
+      {/* The page runs from the theme's background at the top left to its surface. */}
+      <view width={1920} height={1080} colorTl={theme().background} colorTr={theme().surface} colorBl={theme().surface} colorBr={theme().surface} />
       <view>
         <Show when={backdropLayer()}>
           <BackdropLayer url={st.backdrop} blur={backdropLayer().blur} />
@@ -1484,13 +1494,13 @@ export default function Library(props) {
       </view>
       <view>
         <Show when={st.infoY >= 0}>
-          <FocusedInfo x={st.infoX} y={st.infoY} w={st.infoW} item={st.focusedItem} />
+          <FocusedInfo x={st.infoX} y={st.infoY} w={st.infoW} item={st.focusedItem} originalTitleMode={st.originalTitleMode} />
         </Show>
       </view>
       <view x={st.gridX} y={st.viewTop} width={st.gridW} height={st.viewH} clipping>
         <view>
           <For each={st.skeleton}>
-            {(sk) => <view x={sk.x} y={sk.y} width={sk.w} height={sk.h} borderRadius={10} color="#ffffff24" />}
+            {(sk) => <view x={sk.x} y={sk.y} width={sk.w} height={sk.h} borderRadius={10} color={theme().os(0.14)} />}
           </For>
         </view>
         <view onCaptureEnter={hold.down} onCaptureEnterRelease={hold.up} onMenu={hold.menu}>
@@ -1548,7 +1558,7 @@ export default function Library(props) {
             x={st.gridX + st.gridW / 2}
             y={st.viewTop + st.viewH / 2 - 14}
             mountX={0.5}
-            color="#ffffff80"
+            color={theme().os(0.5)}
           >
             {st.emptyText}
           </text>

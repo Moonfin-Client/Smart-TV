@@ -1,0 +1,124 @@
+name: "Bug: Other"
+description: Crashes, sign-in, games, books, sync and anything that isn't playback, UI or Seerr
+title: "[Bug] "
+labels: ["Bug"]
+body:
+  - type: input
+    id: app_version
+    attributes:
+      label: Moonfin version
+      description: The app version / release tag (e.g., 3.1.1)
+      placeholder: 3.1.1
+    validations:
+      required: true
+
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      options:
+        - Tizen (Samsung)
+        - webOS (LG)
+        - Vega (Fire TV)
+        - Xbox
+    validations:
+      required: true
+
+  - type: input
+    id: platform_version
+    attributes:
+      label: Platform version
+      description: "Tizen example: Tizen 4 / 5.0 / 6.5 / 7.0 \nwebOS example: webOS 4 / 6.x / 23 / 24 \nFire TV example: Vega OS 1.2 / 2.0 \nXbox example: the OS version under Settings > System > Console info"
+      placeholder: e.g. Tizen 6.5, webOS 23 or Vega OS 2.0
+    validations:
+      required: true
+
+  - type: input
+    id: tv_model
+    attributes:
+      label: TV model
+      description: "Samsung example: UN55TU8000 \nLG example: OLED55C1PUA \nFire TV example: Fire TV Stick 4K Select \nXbox example: Xbox One"
+    validations:
+      required: false
+
+  - type: dropdown
+    id: server_type
+    attributes:
+      label: Server
+      description: The media server Moonfin is signed in to
+      options:
+        - Jellyfin
+        - Emby
+        - Plex
+        - Silo
+    validations:
+      required: true
+
+  - type: input
+    id: server_version
+    attributes:
+      label: Server version
+      description: "e.g. 10.10.0 for Jellyfin, 4.8.11.0 for Emby or 1.43.0 for Plex"
+      placeholder: e.g. 10.10.0
+    validations:
+      required: true
+
+  - type: input
+    id: moonbase_version
+    attributes:
+      label: Moonbase version
+      description: "The Moonbase server plugin's version, shown on your server's plugins page. On Plex it's the Moonbase for Plex companion's version. Leave it blank if the server doesn't run Moonbase."
+      placeholder: e.g. 3.1.1.0
+    validations:
+      required: false
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - App crashes or won't start
+        - Installing or updating the app
+        - Sign-in / adding a server
+        - Games / RomM
+        - Books / comics
+        - Watch Party / SyncPlay
+        - Settings sync
+        - Something else
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened
+      description: Describe the problem and what you expected instead. Type out any error message exactly as it appears.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+    validations:
+      required: true
+
+  - type: dropdown
+    id: frequency
+    attributes:
+      label: Frequency
+      options:
+        - Always
+        - Sometimes
+        - Once
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Diagnostic report (optional)
+      description: |
+        A report is usually what gets a bug like this fixed. Turn on Settings > About > About > Diagnostics & Logging > Diagnostic Logging, reproduce the problem without closing the app, then press "Send Report" on the View Logs screen. Where the report ends up depends on your server, and the [Collecting Logs](https://github.com/Moonfin-Client/Smart-TV/wiki/Collecting-Logs) wiki page covers each one. A photo of the View Logs screen works too.
+    validations:
+      required: false

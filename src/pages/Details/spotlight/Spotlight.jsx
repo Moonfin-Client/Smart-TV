@@ -12,6 +12,7 @@ import { hex } from '../../../ui/color.js'
 import { shadowColor, sideNavRoom } from '../../../ui/theme.js'
 import { wrapLines } from '../../../ui/components/details/measure.js'
 import { getServerType } from '../../../services/jellyfinApi.js'
+import { formatDetailReleaseDate } from '../../../utils/dateFormat.js'
 import { getBackdropId, getImageUrl } from '../../../utils/helpers.js'
 import { scrimSrc } from '../../../utils/scrimImage.js'
 import { checkSeerr } from '../../../state/seerr.js'
@@ -26,6 +27,7 @@ import { heroWidth, spotlightCardFor, spotlightCardsFor, spotlightMetaPieces, su
 import { spotlightCardFallbackUrl } from './spotlightImages.js'
 import { loadSeerrPersonCredits, seerrPersonCards } from '../seerrPersonCredits.js'
 import { alphaHex } from '../../../ui/themeColor.js'
+import { detailOriginalTitleSubtitle, eligibleOriginalTitle, formatInlineTitle } from '../../../utils/originalTitle.js'
 
 // The Spotlight style: the backdrop under a baked scrim, the hero column at the top left, and a band
 // of summary cards along the bottom, each opening a panel with the sections it sums up. The page
@@ -193,7 +195,7 @@ export default function Spotlight(props) {
     const multipleVersions = bag.supportsSelection && (it.MediaSources || []).length > 1
     const version = multipleVersions && ms && bag.showsSection('versionBadge') ? `[ ${ms.Name || 'Default'} ]` : ''
     const meta = spotlightMetaPieces({
-      item: it, year: it.ProductionYear || '', officialRating: it.OfficialRating || '', seasonCount: it.ChildCount || L.seasons.length || 0,
+      item: it, year: isPerson ? '' : formatDetailReleaseDate(it, { showFullDate: Boolean(s.detailShowFullDate), dateFormat: s.dateFormat }), officialRating: it.OfficialRating || '', seasonCount: it.ChildCount || L.seasons.length || 0,
       episodeCount: L.episodes.length || it.ChildCount || 0, genres: it.Genres || [], upcomingEpisodeText: bag.upcoming,
       hasSeerrPills: Boolean(bag.seerr.statusPills && bag.seerr.statusPills.length), settings: s,
     })
@@ -202,13 +204,15 @@ export default function Spotlight(props) {
     const bars = downloadsLayout(bag.seerr && bag.seerr.downloads)
     const laid = layoutSpotlightHero({
       x0, y0, W: HERO_W, person: isPerson, avatar: bag.posterUrl, born: bag.born, ringColor: t.focus,
-      title: (bag.bookSeriesItem ? bag.bookSeriesItem.Name : it.Name) || '', tagline: bag.tagline, episode: it.Type === 'Episode', seriesLabel: it.SeriesName || '', logo, version,
+      title: formatInlineTitle((bag.bookSeriesItem ? bag.bookSeriesItem.Name : it.Name) || '', eligibleOriginalTitle(bag.bookSeriesItem || it), s.detailOriginalTitleMode),
+      originalSubtitle: detailOriginalTitleSubtitle((bag.bookSeriesItem ? bag.bookSeriesItem.Name : it.Name) || '', eligibleOriginalTitle(bag.bookSeriesItem || it), s.detailOriginalTitleMode, Boolean(logo && logo.w && it.Type !== 'Episode')),
+      tagline: bag.tagline, episode: it.Type === 'Episode', seriesLabel: it.SeriesName || '', logo, version,
       meta, seerrPills: seerrPillsOf(bag.seerr), techSize: bag.techSize, techChips: bag.techChips, ratings: bag.ratings,
       ratingStyle: { labels: s.showRatingLabels !== false, badges: s.showRatingBadges !== false },
       overview: overviewText, overviewExpanded: untrack(overviewExpanded), hasActions: row.buttons.length > 0, incomplete: bag.incomplete, downloadsH: bars.h,
     }, t)
     setHero({ rects: laid.rects, imgs: laid.imgs, texts: laid.texts })
-    setOv(laid.overview ? { show: true, x: laid.overview.x, y: laid.overview.y, text: overviewText, font: fontFor(overviewText), box: laid.overview.box } : NO_OV)
+    setOv(laid.overview ? { show: true, x: laid.overview.x, y: laid.overview.y, text: overviewText, font: fontFor(overviewText), box: laid.overview.box, person: isPerson } : NO_OV)
     setAct({ buttons: row.buttons, x: x0, y: laid.actionsY, w: HERO_W, held: !bag.settled, glass: glassFor(it, server, back, shadeColor, scrimUrl) })
     setDl({ x: x0, y: laid.downloadsY, bars })
 
@@ -441,6 +445,7 @@ export default function Spotlight(props) {
           box={ov().box}
           expanded={overviewExpanded()}
           tokens={tokens()}
+          person={ov().person}
           onOverviewToggle={onOverviewToggle}
         />
         <ActionButtons
