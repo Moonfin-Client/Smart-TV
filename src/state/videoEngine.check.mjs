@@ -301,15 +301,15 @@ globalThis.__platform = 'tizen'
 
 // Tizen: a picked track AVPlay never lists by its 5 s deadline has the server send it, unless the stream already is
 // the server's answer to that pick.
-for (const afterReload of [false, true]) {
-  const av = makeAvplay({ tracks: [{ type: 'VIDEO', index: 0 }, { type: 'AUDIO', index: 1 }], current: [{ type: 'AUDIO', index: 1 }] })
+for (const [afterReload, tracks] of [[false, [{ type: 'VIDEO', index: 0 }, { type: 'AUDIO', index: 1 }]], [true, [{ type: 'VIDEO', index: 0 }, { type: 'AUDIO', index: 1 }]], [false, []]]) {
+  const av = makeAvplay({ tracks, current: [{ type: 'AUDIO', index: 1 }] })
   globalThis.webapis = { avplay: av }
   events.length = 0
   await engine.open({
     url: 'http://s/v.mkv',
     playMethod: 'DirectPlay',
     mediaSource: { MediaStreams: [{ Type: 'Video', Width: 1920, Height: 1080 }] },
-    audio: { streamIndex: 2, audioStreams: [{ index: 1, codec: 'opus' }, { index: 2, codec: 'opus' }], afterReload },
+    audio: { streamIndex: tracks.length ? 2 : 1, audioStreams: [{ index: 1, codec: 'opus', isDefault: true }, { index: 2, codec: 'opus' }], afterReload },
   })
   await wait(10)
   const realNow = Date.now
@@ -319,7 +319,8 @@ for (const afterReload of [false, true]) {
   } finally {
     Date.now = realNow
   }
-  assert.deepEqual(named('audioMismatch'), afterReload ? [] : [['audioMismatch', 2]])
+  // An empty list (AVPlay's track call failing) with the default picked keeps the default it plays.
+  assert.deepEqual(named('audioMismatch'), afterReload || !tracks.length ? [] : [['audioMismatch', 2]])
   assert.equal(av.calls.some((c) => c[0] === 'select' && c[1] === 'AUDIO'), false)
   await engine.stop()
 }
@@ -446,6 +447,26 @@ const makeVideo = (audioTracks) => {
   v.fire('timeupdate')
   assert.deepEqual(named('audioMismatch'), [])
   assert.equal(v.audioTracks[0].enabled, true)
+  await engine.stop()
+}
+{
+  // A single listed track for the file's default pick is the one playing, whatever the codec check says.
+  const v = makeVideo([{ language: 'eng', enabled: true }])
+  globalThis.__video = v
+  events.length = 0
+  await engine.open({ url: 'http://s/v.mp4', playMethod: 'DirectPlay', audio: { streamIndex: 1, audioStreams: [{ index: 1, language: 'eng', codec: 'aac', isDefault: true }, { index: 2, language: 'eng', codec: 'dts' }] } })
+  v.fire('timeupdate')
+  assert.deepEqual(named('audioMismatch'), [])
+  await engine.stop()
+}
+for (const [pick, mismatch] of [[2, true], [1, false]]) {
+  // An element with no track list (the Fire TV WebView) asks the server for a non-default pick, and keeps the default.
+  const v = makeVideo(undefined)
+  globalThis.__video = v
+  events.length = 0
+  await engine.open({ url: 'http://s/v.mkv', playMethod: 'DirectPlay', audio: { streamIndex: pick, audioStreams: [{ index: 1, codec: 'aac', isDefault: true }, { index: 2, codec: 'aac' }] } })
+  v.fire('timeupdate')
+  assert.deepEqual(named('audioMismatch'), mismatch ? [['audioMismatch', 2]] : [])
   await engine.stop()
 }
 {

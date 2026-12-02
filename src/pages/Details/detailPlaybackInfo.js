@@ -1,4 +1,4 @@
-import {getDeviceProfile} from '../../services/deviceProfile';
+import {getDeviceCapabilities, getDeviceProfile} from '../../services/deviceProfile';
 
 // Some servers list the reasons on the source. Jellyfin leaves them off and only writes them into
 // the url it would transcode from.
@@ -40,6 +40,8 @@ export const fetchDetailPlaybackInfo = async (api, {
 	if (mediaSourceId) body.MediaSourceId = mediaSourceId;
 	if (audioStreamIndex != null) body.AudioStreamIndex = audioStreamIndex;
 	if (subtitleStreamIndex != null) body.SubtitleStreamIndex = subtitleStreamIndex;
+	// As playback says it, so the preview plans what Play will (the Xbox switches tracks only through the console player).
+	if (serverType === 'silo') body.SelectsAnyAudioTrack = (await getDeviceCapabilities().catch(() => null))?.selectsAnyAudioTrack;
 
 	// Only Silo has previewPlaybackInfo, since its getPlaybackInfo opens a playback session.
 	const result = await (api.previewPlaybackInfo || api.getPlaybackInfo)(itemId, body);

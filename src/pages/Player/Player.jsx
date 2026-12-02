@@ -545,6 +545,19 @@ export default function Player(props) {
           if (playback.isEndedOnServer(e)) throw e
         }
       }
+      // A track AVPlay can't decode freezes the picture once put on, so a non-default Silo pick the set can't play itself
+      // is asked of the server as not native, as the audio menu does, rather than put on the original file.
+      if (
+        tizen && !s.isLive && startingAudio && picks.audioStreamIndex != null && !startingAudio.isDefault &&
+        info.playMethod === PM.DirectPlay && info.mediaSource && info.mediaSource.SiloDelivery &&
+        !(await playback.canPlayAudioStreamNatively(asServerAudioStream(startingAudio)))
+      ) {
+        try {
+          info = await playback.getPlaybackInfo(itemId, { ...opts, audioStreamIndex: startingAudio.index, mediaSourceId: opts.mediaSourceId || info.mediaSourceId, audioNotNative: true })
+        } catch (e) {
+          if (playback.isEndedOnServer(e)) throw e
+        }
+      }
       // The subtitle is settled before the url plays, since a burn-in one needs the stream again.
       let choice = await resolveInitialSubtitle(info, item, picks.subtitleStreamIndex, st, startingAudio)
       if (choice && choice.isBurnIn) {
@@ -566,7 +579,8 @@ export default function Player(props) {
       my.startAudio =
         picks.audioStreamIndex != null
           ? picks.audioStreamIndex
-          : !negotiated && autoAudio && (info.playMethod === PM.DirectPlay || autoAudio.index !== (fileDefault && fileDefault.index))
+          : // A negotiated track is in the stream, unless Silo answered with the original file, which has them all.
+            (!negotiated || info.playMethod === PM.DirectPlay) && autoAudio && (info.playMethod === PM.DirectPlay || autoAudio.index !== (fileDefault && fileDefault.index))
             ? autoAudio.index
             : null
       my.subIndex = -1
