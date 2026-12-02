@@ -589,8 +589,9 @@ export default function Details(props) {
       hasMultipleAudio: supportsSelection && audioStreams.length > 1,
       supportsMediaSourceSelection: supportsSelection,
       hasTrailer,
-      // Silo and Moonbase rooms go under the same Watch Parties switch as SyncPlay.
-      inSyncPlayGroup: s.syncplayEnabled !== false && !!store.watchPartyActive,
+      // Silo and Moonbase rooms go under the same Watch Parties switch as SyncPlay. A group or room lives on the
+      // active server, so an item opened from another server isn't offered to it.
+      inSyncPlayGroup: s.syncplayEnabled !== false && !!store.watchPartyActive && server === getServerUrl(),
       showsPersonalRating: isRatableItemType(t) && getServerType() !== 'plex',
       ratingStyle,
       canAddToCollection: COLLECTION_ITEM_TYPES.indexOf(t) >= 0,
