@@ -2897,7 +2897,7 @@ export default function Player(props) {
     playback.releaseEndedOnServer()
     // Home and the rows refresh what was watched, and a viewer in a room or a group goes back to its dialog over
     // the page, where they can rejoin. Another player taking this one's place doesn't.
-    browseRefresh({})
+    browseRefresh({ played: true })
     if (party.inPartyOrGroup()) {
       setTimeout(() => {
         const route = router.currentRoute

@@ -292,15 +292,33 @@ const readResume = (ctx) => (limit) =>
   api.getResumeItems(limit).then((res) => ({ Items: notHidden(itemsOf(res), ctx.hiddenCW, false), hasMore: moreAfter(res, limit) }))
 const readNextUp = (ctx) => (limit) =>
   api.getNextUp(limit, null, ctx.s.nextUpMaxDays).then((res) => ({ Items: notHidden(itemsOf(res), ctx.hiddenNU, true), hasMore: moreAfter(res, limit) }))
-const NONE = { Items: [], hasMore: false }
+// What a failed shared read gives its sections, which then fail too (`fromReads`).
+const FAILED = { Items: [], hasMore: false, failed: true }
 // The played episodes the merged row borrows series dates from.
 const recentlyPlayed = () =>
   api
     .getItems({ IncludeItemTypes: 'Episode', Filters: 'IsPlayed', Recursive: true, SortBy: 'DatePlayed', SortOrder: 'Descending', Limit: 100, Fields: 'UserData,SeriesId' })
     .then(itemsOf)
     .catch(() => [])
-const resume = (ctx) => ctx.resume || (ctx.resume = readResume(ctx)(RESUME_LIMIT).catch(() => NONE))
-const nextUp = (ctx) => ctx.nextUp || (ctx.nextUp = readNextUp(ctx)(NEXT_UP_LIMIT).catch(() => NONE))
+// One read of each serves every section that shows it. A failed one comes back as FAILED, so the
+// failure stays with that read and reaches only the sections built on it.
+const shared = (ctx, key, read) => {
+  if (ctx[key]) return ctx[key]
+  return (ctx[key] = read().catch(() => FAILED))
+}
+// A section fails when any read it is built on failed, so a reread keeps its rows (readHomeSection
+// gives null) instead of taking the row as empty.
+const fromReads = (reads) => {
+  if (reads.some((r) => r.failed)) throw new Error('shared read failed')
+  return reads
+}
+const resume = (ctx) => shared(ctx, 'resume', () => readResume(ctx)(RESUME_LIMIT))
+const nextUp = (ctx) => shared(ctx, 'nextUp', () => readNextUp(ctx)(NEXT_UP_LIMIT))
+// Drops the shared reads, so the next sections loaded ask the server again (after playback, say).
+export const forgetSharedReads = (ctx) => {
+  ctx.resume = null
+  ctx.nextUp = null
+}
 const notIn = (items, others) => {
   const ids = {}
   others.forEach((it) => (ids[it.Id] = true))
@@ -338,7 +356,7 @@ const headOf = async (readHead, limit) => {
 const LOADERS = {
   // Pages go after the cards already drawn: Continue Watching is read to its end first, then Next Up.
   'continue-nextup': async (ctx) => {
-    const [r, n, played] = await Promise.all([resume(ctx), nextUp(ctx), recentlyPlayed()])
+    const [[r, n], played] = await Promise.all([Promise.all([resume(ctx), nextUp(ctx)]).then(fromReads), recentlyPlayed()])
     const part = (got) => ({ n: got.Items.length, more: got.hasMore })
     const parts = { resume: part(r), nextup: part(n) }
     const readHead = async () => {
@@ -358,11 +376,11 @@ const LOADERS = {
     return [{ ...row('continue-nextup', $L('Continue Watching & Next Up'), items, 'landscape'), readHead, hasMore: items.length < ROW_MAX_ITEMS && (r.hasMore || n.hasMore) }]
   },
   resume: async (ctx) => {
-    const r = await resume(ctx)
+    const [r] = fromReads([await resume(ctx)])
     return [pageable(row('resume', $L('Continue Watching'), r.Items, 'landscape'), r, RESUME_LIMIT, readResume(ctx))]
   },
   nextup: async (ctx) => {
-    const [r, n] = await Promise.all([resume(ctx), nextUp(ctx)])
+    const [r, n] = fromReads(await Promise.all([resume(ctx), nextUp(ctx)]))
     const readHead = (limit) => readNextUp(ctx)(limit).then((res) => ({ ...res, Items: notIn(res.Items, r.Items) }))
     return [pageable(row('nextup', $L('Next Up'), notIn(n.Items, r.Items), 'landscape'), n, NEXT_UP_LIMIT, readHead)]
   },
@@ -823,17 +841,19 @@ export const placeholderRow = (section, ctx) => ({
   isPlaceholder: true,
 })
 
-// One section's rows without the empty ones. A failed section leaves no row.
-export const loadHomeSection = async (section, ctx) => {
+// One section's rows without the empty ones, or null when the read failed.
+export const readHomeSection = async (section, ctx) => {
   try {
     const rows = (await loadSectionRows(section, ctx)).filter((r) => r.items.length)
     if (!ctx.tried && rows.length) noteHomeRows(section.id, rows)
     return rows
   } catch (e) {
     console.warn('[home] row failed', section.id, e)
-    return []
+    return null
   }
 }
+// One section's rows without the empty ones. A failed section leaves no row.
+export const loadHomeSection = async (section, ctx) => (await readHomeSection(section, ctx)) || []
 
 // How long to wait before each new read of the libraries while a server hasn't answered.
 const LIBRARY_RETRY_DELAYS_MS = [3000, 8000, 20000, 45000]
