@@ -23,26 +23,33 @@ export const whenSheetLoaded = (url) => {
   image.src = url
 }
 
-// Fire TV's WebView decodes a JPEG past 3 megapixels smaller (a 3000x1344 sheet comes out 2625x1176), and its crops
+// Fire TV's WebView decodes a JPEG past about 3 megapixels smaller (a 3000x1344 sheet comes out 2625x1176), and its crops
 // count in those pixels. So there a sheet is measured before a tile is cut from it. By address, the share of its size
 // each sheet decodes at.
 const scales = {}
 
+const measuring = {}
 const measureSheet = (url, tile) =>
-  Promise.resolve(shellImageSrc(url) || url).then(
+  (measuring[url] ||= Promise.resolve(shellImageSrc(url) || url).then(
     (src) =>
       new Promise((resolve, reject) => {
         const image = new Image()
+        // The renderer reads it with CORS, so the cached copy has to be one it can use.
+        image.crossOrigin = 'anonymous'
         image.onload = () => {
-          scales[url] = image.naturalWidth / tile.sheetWidth
+          const scale = image.naturalWidth / tile.sheetWidth
+          scales[url] = scale > 0 && scale < 1 ? scale : 1
           resolve()
         }
         image.onerror = reject
         image.src = src
       })
-  )
+  ).finally(() => {
+    delete measuring[url]
+  }))
 
-const isMeasured = (url) => !isVega() || scales[url] > 0
+// A Plex frame is a picture of its own, too small to shrink.
+const isMeasured = (url, tile) => !isVega() || scales[url] > 0 || tile.sheetWidth === tile.width
 
 export const tileCrop = (url, tile) => scaleTile(tile, scales[url] || 1)
 
@@ -74,12 +81,12 @@ const remember = (tex) => {
   }
 }
 
-export const isTileLoaded = (url, tile) => isMeasured(url) && tileTexture(url, tile).state === 'loaded'
+export const isTileLoaded = (url, tile) => isMeasured(url, tile) && tileTexture(url, tile).state === 'loaded'
 
 export const whenTileLoaded = (url, tile, done) => {
   const key = tileSrc(url, tile)
   if (waiting[key]) return
-  if (!isMeasured(url)) {
+  if (!isMeasured(url, tile)) {
     waiting[key] = true
     const settle = () => {
       delete waiting[key]
