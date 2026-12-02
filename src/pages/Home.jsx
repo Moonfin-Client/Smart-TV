@@ -118,6 +118,8 @@ export default function Home(props) {
   let loadRun = 0
   let rowsKey
   let barKey
+  // The latest bar draw started, which a load waits on before clearing the skeleton.
+  let barPending = null
   let paging = {}
   let touched = false
   let stale = false
@@ -247,14 +249,26 @@ export default function Home(props) {
       if (active()) focusZone()
     }
   }
-  const fetchFreshFeatured = async (fallback = null) => {
+  // Only the latest draw publishes, so one started under older settings can't land over a newer one.
+  let barDraw = 0
+  // The settings key of the latest draw.
+  let drawKey = null
+  // `force` draws even when the bar already holds a set for these settings (a redraw). The fallback
+  // stays under `fallbackKey`, the settings it was drawn for, so a failed draw is tried again later.
+  const fetchFreshFeatured = async (fallback = null, force = false, fallbackKey = null) => {
     const key = cache.featuredConfigKey(settings.all())
     const mem = cache.memoryCache
     // The bar already holds a set for these settings, and a new random draw would only reshuffle it.
-    if (mem.featuredItems && mem.featuredItems.length && mem.featuredConfigKey === key) return null
-    const publishBar = (items) => {
+    // A draw still out for other settings is dropped; one for these settings (a redraw) still lands.
+    if (!force && mem.featuredItems && mem.featuredItems.length && mem.featuredConfigKey === key) {
+      if (drawKey !== key) ++barDraw
+      return null
+    }
+    const mine = ++barDraw
+    drawKey = key
+    const publishBar = (items, itemsKey = key) => {
       mem.featuredItems = items
-      mem.featuredConfigKey = key
+      mem.featuredConfigKey = itemsKey
       showBar(items)
     }
     let items = []
@@ -263,12 +277,13 @@ export default function Home(props) {
     } catch (e) {
       console.warn('[home] media bar failed', e)
     }
+    if (mine !== barDraw) return null
     if (items.length) {
       publishBar(items)
       return items
     }
     if (fallback && fallback.length) {
-      publishBar(fallback)
+      publishBar(fallback, fallbackKey)
       return fallback
     }
     showBar([])
@@ -280,28 +295,30 @@ export default function Home(props) {
       cache.memoryCache.featuredItems = remembered
       cache.memoryCache.featuredConfigKey = rememberedKey
       showBar(remembered)
-      fetchFreshFeatured(remembered)
+      fetchFreshFeatured(remembered, false, rememberedKey)
       return
     }
-    await fetchFreshFeatured(remembered)
+    await fetchFreshFeatured(remembered, false, rememberedKey)
   }
   const loadBar = () => {
     barKey = featuredKey()
     if (!barEnabled()) {
       showBar([])
-      return Promise.resolve()
+      barPending = Promise.resolve()
+    } else {
+      barPending = primeFeatured(cache.memoryCache.featuredItems, cache.memoryCache.featuredConfigKey)
     }
-    return primeFeatured(cache.memoryCache.featuredItems, cache.memoryCache.featuredConfigKey)
+    return barPending
   }
   // A new random set, drawn while the current one stays up and kept if the draw fails.
   let drawing = false
   const redrawMediaBar = async () => {
     if (drawing || !barEnabled()) return
     drawing = true
-    const current = cache.memoryCache.featuredItems
-    cache.memoryCache.featuredItems = null
+    // The current set stays in the cache meanwhile, so a draw that overlaps this one keeps it too.
+    barPending = fetchFreshFeatured(cache.memoryCache.featuredItems, true, cache.memoryCache.featuredConfigKey)
     try {
-      if (!(await fetchFreshFeatured(current))) cache.memoryCache.featuredItems = current
+      await barPending
     } finally {
       drawing = false
     }
@@ -443,11 +460,12 @@ export default function Home(props) {
       cache.resetEmptySections()
       cache.memoryCache.owner = who
     }
-    let barRead
+    let started = false
     const startBar = (featured) => {
-      if (barRead !== undefined) return
+      if (started) return
+      started = true
       barKey = featuredKey()
-      barRead = barEnabled() ? primeFeatured(featured[0], featured[1]) : (showBar([]), null)
+      barPending = barEnabled() ? primeFeatured(featured[0], featured[1]) : (showBar([]), Promise.resolve())
     }
     try {
       const got = await loadRows(startBar)
@@ -455,7 +473,11 @@ export default function Home(props) {
       startBar(got.featured)
       // The other sections load alongside the bar.
       if (got.after) got.after()
-      if (mode() === 'bar') await barRead
+      // A bar setting changed meanwhile starts a newer draw, and the load waits for that one.
+      for (let read; run === loadRun && mode() === 'bar' && read !== barPending; ) {
+        read = barPending
+        await read
+      }
     } catch (e) {
       console.warn('[home] load failed', e)
     }
