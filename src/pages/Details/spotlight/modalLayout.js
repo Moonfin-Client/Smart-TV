@@ -11,6 +11,7 @@ import { buildMediaFacts } from '../../../utils/seerrMediaFacts.js'
 import { reviewMeta, reviewPreview, reviewInitial } from '../../../utils/tmdbReviews.js'
 import * as seerrApi from '../../../services/seerrApi.js'
 import { castPhotoUrl } from '../detailsMedia.js'
+import { gridColumns } from '../modern/grid.js'
 
 export const BODY_W = 1526
 // Cells sit 24px apart across a line, as on Home, and lines 30px apart.
@@ -109,7 +110,10 @@ export const layoutModal = (card, expanded, ctx) => {
     const add = (c) => sectionCells.push(c)
 
     if (kind === 'media' || kind === 'seerr') {
-      const size = MEDIA[section.aspect] || MEDIA.portrait
+      // The cards shrink a little when that fits one more of them across the line, as on Modern.
+      const base = MEDIA[section.aspect] || MEDIA.portrait
+      const { w: cardW, scale } = gridColumns(BODY_W, base.w, GAP_X)
+      const size = { w: cardW, h: Math.round(base.h * scale) }
       const type = section.aspect === 'landscape' ? 'landscape' : section.aspect === 'square' ? 'square' : 'poster'
       section.items.forEach((it, i) => {
         const model = toCard(it, type, i)
@@ -118,7 +122,7 @@ export const layoutModal = (card, expanded, ctx) => {
         // A Seerr card has no poster labels, so it carries its title alone.
         const labels = model.subtitle && kind !== 'seerr' ? 90 : 53
         add({
-          kind: 'card', item: it, model, cardType: type === 'poster' ? 'portrait' : type, cardW: size.w, cardH: size.h, w: size.w, h: size.h + labels + (credit ? 6 + 33 : 0), credit,
+          kind: 'card', item: it, model, cardType: type === 'poster' ? 'portrait' : type, cardW: size.w, cardH: size.h, scale, w: size.w, h: size.h + labels + (credit ? 6 + 33 : 0), credit,
           creditY: size.h + labels + 6, seerr: kind === 'seerr', current: section.currentId != null && it.Id === section.currentId,
           member: Boolean(section.collectionMembers), marker: it.Type === 'Season' && section.seasonStatus ? section.seasonStatus.get(it.IndexNumber) : null,
         })

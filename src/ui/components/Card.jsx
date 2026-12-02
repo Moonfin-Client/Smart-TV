@@ -29,6 +29,8 @@ export default function Card(props) {
       imageType: 'poster',
       plain: true,
       seerrSeason: props.seerrSeason,
+      // A grid that fits its cards to the line (the Spotlight modal) passes its scale.
+      scale: props.scale || 1,
     })
     return { model, look }
   })
