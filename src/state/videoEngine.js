@@ -247,9 +247,11 @@ const playsNatively = (stream) => {
   return isAudioStreamPlayable({ Codec: stream.codec }, (session && session.capabilities) || {})
 }
 
+// A list of one is still matched: the TV leaves out a track it can't play, and one that lists a single track for a
+// file with two it can play hasn't got the picked one on for certain.
 const enableAudioTrack = (index, streams) => {
   const list = video && video.audioTracks
-  if (!list || list.length < 2) return -1
+  if (!list || list.length < 1) return -1
   const at = matchAudioTrack(list, streams, index, playsNatively)
   if (at >= 0) for (let i = 0; i < list.length; i++) list[i].enabled = i === at
   return at
@@ -272,10 +274,10 @@ const firstTimes = () => {
   const p = pendingAudio
   if (!p) return
   const list = video.audioTracks
-  if (list && list.length > 1) {
+  if (list && list.length > 0) {
     if (enableAudioTrack(p.streamIndex, p.audioStreams) < 0 && !p.afterReload) emit('audioMismatch', p.streamIndex)
     pendingAudio = null
-  } else if (!list || list.length > 0) pendingAudio = null
+  } else if (!list) pendingAudio = null
 }
 
 let startTimer = null
@@ -522,7 +524,7 @@ const applyPendingTracks = () => {
           } catch (e) {
             // nothing more to try
           }
-        }
+        } else if (!p.audioAfterReload) emit('audioMismatch', p.audioIndex)
         p.audioApplied = true
       }
     } catch (e) {
@@ -769,6 +771,7 @@ export const open = async (opts) => {
         ? {
             audioIndex: a ? a.streamIndex : null,
             audioApplied: !a,
+            audioAfterReload: !!(a && a.afterReload),
             audioStreams: (a && a.audioStreams) || [],
             subStream: sub ? sub.stream : null,
             subApplied: !sub,

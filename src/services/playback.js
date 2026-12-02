@@ -998,7 +998,9 @@ const siloPlaybackResult = async ({
 			// these count: an audio change is not a failure, and Silo moves off the file itself when the track
 			// asked for needs it.
 			DirectPlayFailed: !allowDirectPlay || options.directPlayFailed === true,
-			AudioNotNative: options.audioNotNative === true
+			AudioNotNative: options.audioNotNative === true,
+			// Whether the player puts any track of the file on itself, where that depends on more than the platform.
+			SelectsAnyAudioTrack: capabilities?.selectsAnyAudioTrack
 		}, options.item);
 	} catch (err) {
 		heardEndedOnServer(err, generation);
