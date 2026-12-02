@@ -16,6 +16,13 @@ export const registerSiloServer = (serverUrl) => {
 
 export const isSiloServer = (serverUrl) => Boolean(serverUrl) && siloServers.has(trimSlash(serverUrl));
 
+// Whether an address is on one of the Silo servers, which send no CORS headers.
+export const isOnSiloServer = (url) => {
+	if (typeof url !== 'string') return false;
+	for (const server of siloServers) if (url.startsWith(`${server}/`)) return true;
+	return false;
+};
+
 // FNV-1a, twice with different seeds, for a short tag that stays the same for the same picture.
 const hash = (text, seed) => {
 	let h = seed >>> 0;
