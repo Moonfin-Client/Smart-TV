@@ -32,13 +32,21 @@ const TRAITS = {
 // own player plays it, which is what lets Silo keep a copied Dolby Vision track marked as Dolby Vision.
 // Tizen's AVPlay fails on HEVC copied into fMP4 HLS on several firmwares (2018 and 2019 sets above all), and its Jellyfin
 // profile sends H.264 and HEVC as TS for that reason, so Silo's HLS copies are asked for in MPEG-TS there too.
-const PLATFORM_TRAITS = {webos: {playsProgressive: false, playsHlsNatively: true}, tizen: {wantsMpegtsHlsCopies: true}};
+// webOS (the element's audioTracks) and Tizen (AVPlay) put any audio track of the original file on themselves, so a
+// non-default track still direct plays; without the claim Silo remuxes for it, and on webOS an AV1 file that can't go
+// in HLS is then transcoded. The Fire TV WebView has no audioTracks, and the Xbox has them only through the console
+// player, so its capabilities say (SelectsAnyAudioTrack).
+const PLATFORM_TRAITS = {
+	webos: {playsProgressive: false, playsHlsNatively: true, selectsAnyAudioTrack: true},
+	tizen: {wantsMpegtsHlsCopies: true, selectsAnyAudioTrack: true}
+};
 
 // Tizen before 6 can't play HEVC in fMP4 HLS, which is the only way Silo packages an HEVC encode.
-export const siloTraitsFor = (platform, capabilities) => ({
+export const siloTraitsFor = (platform, capabilities, selectsAnyAudioTrack) => ({
 	...TRAITS,
 	...PLATFORM_TRAITS[platform],
-	...(platform === 'tizen' && capabilities?.tizenVersion < 6 ? {playsHevcFmp4Hls: false} : null)
+	...(platform === 'tizen' && capabilities?.tizenVersion < 6 ? {playsHevcFmp4Hls: false} : null),
+	...(typeof selectsAnyAudioTrack === 'boolean' ? {selectsAnyAudioTrack} : null)
 });
 
 // Only Tizen's traits depend on the TV, and Tizen keeps its capabilities after the first read.
@@ -708,7 +716,7 @@ export const createSiloPlayback = ({call, getBaseUrl, getUserId, getAccessToken,
 			? siloTrackForStreamIndex(file.source, body.AudioStreamIndex) : null;
 		const subtitle = siloSubtitleCombinedIndex(file.source, body.SubtitleStreamIndex);
 		const startBody = ({installationId, features}) => {
-			const caps = siloCapabilitiesFromDeviceProfile(body.DeviceProfile || {}, siloTraitsFor(platform, device), features, file.source?.Container, body.DirectPlayFailed !== true);
+			const caps = siloCapabilitiesFromDeviceProfile(body.DeviceProfile || {}, siloTraitsFor(platform, device, body.SelectsAnyAudioTrack), features, file.source?.Container, body.DirectPlayFailed !== true);
 			const context = siloPlaybackContext({platform, appVersion: getDeviceInfo().appVersion, capabilities: caps});
 			return {
 				protocol_version: 3,

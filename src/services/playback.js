@@ -996,7 +996,9 @@ const siloPlaybackResult = async ({
 			// The stream itself failed, whatever its delivery: a remux or transcode that errors is replaced too. A
 			// refusal of the direct routes (Tizen's fallback) follows a playback error as well.
 			PlaybackFailed: options.directPlayFailed === true || options.directRefused === true,
-			AudioNotNative: options.audioNotNative === true
+			AudioNotNative: options.audioNotNative === true,
+			// Whether the player puts any track of the file on itself, where that depends on more than the platform.
+			SelectsAnyAudioTrack: capabilities?.selectsAnyAudioTrack
 		}, options.item);
 	} catch (err) {
 		heardEndedOnServer(err, generation);
