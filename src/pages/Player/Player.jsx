@@ -529,18 +529,22 @@ export default function Player(props) {
           if (playback.isEndedOnServer(e)) throw e
         }
       }
-      // A track AVPlay can't decode freezes the picture once put on, so a non-default Silo pick the set can't play itself
-      // is asked of the server as not native, as the audio menu does, rather than put on the original file.
-      if (
-        tizen && !s.isLive && startingAudio && picks.audioStreamIndex != null && !startingAudio.isDefault &&
-        info.playMethod === PM.DirectPlay && info.mediaSource && info.mediaSource.SiloDelivery &&
-        !(await playback.canPlayAudioStreamNatively(asServerAudioStream(startingAudio)))
-      ) {
+      // Silo's original file has every track, so the player puts on a pick, or a track it negotiated that Silo answered
+      // with the file for.
+      const siloOriginal = (x) => x.playMethod === PM.DirectPlay && !!(x.mediaSource && x.mediaSource.SiloDelivery)
+      const putOn = s.isLive || !siloOriginal(info) ? null : picks.audioStreamIndex != null ? startingAudio : negotiated ? autoAudio : null
+      let keepStartTrack = false
+      // A track AVPlay can't decode freezes the picture once put on, so one the set can't play itself is asked of Silo as
+      // not native, as the audio menu does. Should that fail, the file plays on the track it starts on.
+      if (tizen && putOn && !(await playback.canPlayAudioStreamNatively(asServerAudioStream(putOn)))) {
+        if (mine !== my.startGen || gone) return
         try {
-          info = await playback.getPlaybackInfo(itemId, { ...opts, audioStreamIndex: startingAudio.index, mediaSourceId: opts.mediaSourceId || info.mediaSourceId, audioNotNative: true })
+          info = await playback.getPlaybackInfo(itemId, { ...opts, audioStreamIndex: putOn.index, mediaSourceId: opts.mediaSourceId || info.mediaSourceId, audioNotNative: true })
         } catch (e) {
           if (playback.isEndedOnServer(e)) throw e
+          keepStartTrack = true
         }
+        if (mine !== my.startGen || gone) return
       }
       // The subtitle is settled before the url plays, since a burn-in one needs the stream again.
       let choice = await resolveInitialSubtitle(info, item, picks.subtitleStreamIndex, st, startingAudio)
@@ -560,11 +564,12 @@ export default function Player(props) {
       my.info = info
       my.audioIndex = picks.audioStreamIndex != null ? picks.audioStreamIndex : autoAudio ? autoAudio.index : info.selectedAudioStreamIndex
       // Direct play always sets the picked track, since the TV can start on another one whatever the file flags.
-      my.startAudio =
-        picks.audioStreamIndex != null
+      // A negotiated track is in the stream, unless Silo answered with the original file.
+      my.startAudio = keepStartTrack
+        ? null
+        : picks.audioStreamIndex != null
           ? picks.audioStreamIndex
-          : // A negotiated track is in the stream, unless Silo answered with the original file, which has them all.
-            (!negotiated || info.playMethod === PM.DirectPlay) && autoAudio && (info.playMethod === PM.DirectPlay || autoAudio.index !== (fileDefault && fileDefault.index))
+          : autoAudio && (negotiated ? siloOriginal(info) : info.playMethod === PM.DirectPlay || autoAudio.index !== (fileDefault && fileDefault.index))
             ? autoAudio.index
             : null
       my.subIndex = -1

@@ -41,7 +41,7 @@ export const fetchDetailPlaybackInfo = async (api, {
 	if (audioStreamIndex != null) body.AudioStreamIndex = audioStreamIndex;
 	if (subtitleStreamIndex != null) body.SubtitleStreamIndex = subtitleStreamIndex;
 	// As playback says it, so the preview plans what Play will (the Xbox switches tracks only through the console player).
-	if (serverType === 'silo') body.SelectsAnyAudioTrack = (await getDeviceCapabilities().catch(() => null))?.selectsAnyAudioTrack;
+	if (api.previewPlaybackInfo) body.SelectsAnyAudioTrack = (await getDeviceCapabilities().catch(() => null))?.selectsAnyAudioTrack;
 
 	// Only Silo has previewPlaybackInfo, since its getPlaybackInfo opens a playback session.
 	const result = await (api.previewPlaybackInfo || api.getPlaybackInfo)(itemId, body);
