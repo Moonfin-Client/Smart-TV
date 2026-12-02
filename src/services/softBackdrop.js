@@ -2,6 +2,8 @@
 // that wide, so the picture is drawn at a fifth of the screen's size, box blurred three times over
 // (close to a Gaussian), and handed back as a data URL the page stretches. Art that won't let a
 // canvas read it stays sharp.
+import { shellImageSrc } from '../utils/shellImage.js'
+
 const W = 384
 const H = 216
 const SHRINK = 5
@@ -66,5 +68,8 @@ export const softBackdrop = (url, blur, done) => {
     done(last.src)
   }
   img.onerror = () => done(url)
-  img.src = small
+  // A Silo backdrop on Fire TV comes from the shell, which the canvas can read.
+  const shell = shellImageSrc(small)
+  if (shell) shell.then((src) => (img.src = src), () => done(url))
+  else img.src = small
 }
