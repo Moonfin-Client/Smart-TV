@@ -1454,17 +1454,24 @@ patch(
         const absoluteSrc = convertUrlToAbsolute((updated && updated[src.replace(/^\\.\\//, '')]) || src);`
 )
 // On Fire TV the page sits at file:// and Silo sends no CORS headers, so the shell fetches a Silo picture
-// (src/utils/shellImage.js) and the renderer decodes the data URL it answers.
+// (src/utils/shellImage.js) and the renderer decodes the data URL it answers. fetch() turns the data URL into a
+// blob natively, where the renderer's own dataURIToBlob would decode the base64 in script on the main thread.
 patch(
   core + 'textures/ImageTexture.js',
   '/* moonfin: the shell fetches some images */',
   `    async loadImage(src) {
         const { premultiplyAlpha, sx, sy, sw, sh } = this.props;`,
   `    async loadImage(src) {
+        const { premultiplyAlpha, sx, sy, sw, sh } = this.props;
         /* moonfin: the shell fetches some images */
         const viaShell = typeof window !== 'undefined' && window.__moonfinShellImage && window.__moonfinShellImage(src);
-        if (viaShell) src = await viaShell;
-        const { premultiplyAlpha, sx, sy, sw, sh } = this.props;`
+        if (viaShell) {
+            src = await viaShell;
+            if (this.txManager.hasCreateImageBitmap === true) {
+                const blob = await (await fetch(src)).blob();
+                return this.createImageBitmap(blob, premultiplyAlpha, sx, sy, sw, sh);
+            }
+        }`
 )
 patch(
   core + 'textures/ImageTexture.js',
