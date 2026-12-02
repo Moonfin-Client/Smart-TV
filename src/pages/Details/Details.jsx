@@ -726,7 +726,8 @@ export default function Details(props) {
       seasonMarker: (season) => (s.showSeerrAvailabilityBadges !== false ? (m.seerr.seasonMarkers || NO_SEASONS).get(season.IndexNumber) : null),
       bookSeriesItem: m.bookSeries, books: m.bookSeries ? m.bookSeries.Members : [], animeSeries: anime && anime.series,
     }
-    const tabs = tabsFor(tabData)
+    // Tabs wait for the record, since a card may carry studios, chapters or media sources of its own.
+    const tabs = m.item ? tabsFor(tabData) : []
     const expanded = s.detailExpandedTabs !== false
     const forceFirst = t === 'MusicAlbum' || t === 'Playlist'
     const valid = m.activeTab && tabs.some((x) => x.id === m.activeTab) ? m.activeTab : null
