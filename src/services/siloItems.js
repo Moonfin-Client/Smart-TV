@@ -11,11 +11,18 @@ import {createSiloPager, siloPage, siloPageSignature} from './siloPager';
 
 import {createSiloShuffles} from './siloShuffles';
 import {shuffled as shuffle} from '../utils/shuffled';
+import {isVega} from '../platform';
 import {siloSectionTitle} from '../utils/siloSectionTitle';
 
 const CATALOG = '/api/v2/catalog';
 // Silo sizes artwork when the item is read: lists take medium, detail pages large.
 const SILO_LIST_IMAGE_SIZE = 'medium';
+// Fire TV reads each Silo picture through the shell (utils/shellImage.js), as base64, so list artwork comes at about
+// the size it's drawn: medium is 500 px for a poster and 1920 px for a backdrop. Silo answers the narrowest cached
+// size at least this wide.
+const SILO_LIST_IMAGES = isVega()
+	? {image_size: SILO_LIST_IMAGE_SIZE, poster_width: 300, backdrop_width: 1280}
+	: {image_size: SILO_LIST_IMAGE_SIZE};
 const SILO_DETAIL_IMAGE_SIZE = 'large';
 
 const RANDOM_POOL = 100;
@@ -299,7 +306,7 @@ export const createSiloItems = ({call, images, getConfiguration, mediaSources, g
 	const showsByLastPlayed = async (params, keep, libraryId, descending) => {
 		const [shows, history] = await Promise.all([
 			readAll(params, keep, libraryId),
-			readAll({source: 'history', library_id: libraryId || undefined, image_size: SILO_LIST_IMAGE_SIZE}, () => true, null)
+			readAll({source: 'history', library_id: libraryId || undefined, ...SILO_LIST_IMAGES}, () => true, null)
 		]);
 		const rank = {};
 		history.forEach((item) => {
@@ -354,7 +361,7 @@ export const createSiloItems = ({call, images, getConfiguration, mediaSources, g
 	const getSeasons = async (seriesId) => {
 		const raw = copy(await seasonLists.get(seriesId, async () => itemsOf(await call(
 			`${CATALOG}/series/${encodeURIComponent(seriesId)}/seasons`,
-			{query: {image_size: SILO_LIST_IMAGE_SIZE, include_artwork: true}}
+			{query: {...SILO_LIST_IMAGES, include_artwork: true}}
 		))));
 		const series = seriesRef(seriesId);
 		const seasons = raw.map((season) => map(season, {type: 'season', series})).filter(Boolean);
@@ -372,7 +379,7 @@ export const createSiloItems = ({call, images, getConfiguration, mediaSources, g
 	const seasonEpisodes = async (seasonId, series) => {
 		const raw = copy(await episodeLists.get(seasonId, async () => itemsOf(await call(
 			`${CATALOG}/items/${encodeURIComponent(seasonId)}/episodes`,
-			{query: {image_size: SILO_LIST_IMAGE_SIZE}}
+			{query: SILO_LIST_IMAGES}
 		))));
 		return raw.map((episode) => map(episode, {type: 'episode', series})).filter(Boolean);
 	};
@@ -623,7 +630,7 @@ export const createSiloItems = ({call, images, getConfiguration, mediaSources, g
 			...(siloSortFor(q.SortBy, q.SortOrder) ? {sort: siloSortFor(q.SortBy, q.SortOrder)} : null),
 			...(groups.length ? {groups: JSON.stringify(groups)} : null),
 			...(namePrefix(q.NameStartsWith) ? {name_prefix: namePrefix(q.NameStartsWith)} : null),
-			image_size: SILO_LIST_IMAGE_SIZE
+			...SILO_LIST_IMAGES
 		};
 
 		const excluded = splitList(q.ExcludeItemTypes).map((t) => t.toLowerCase());
@@ -819,7 +826,7 @@ export const createSiloItems = ({call, images, getConfiguration, mediaSources, g
 		const id = encodeURIComponent(section.id);
 		const answer = await call(libraryId
 			? `/api/v2/library/${encodeURIComponent(libraryId)}/sections/${id}/items`
-			: `/api/v2/home/sections/${id}/items`, {query: {image_size: SILO_LIST_IMAGE_SIZE}});
+			: `/api/v2/home/sections/${id}/items`, {query: SILO_LIST_IMAGES});
 		return itemsOf(answer);
 	});
 	// Every card of a section type, once each, or null when the page has no such section.
@@ -942,7 +949,7 @@ export const createSiloItems = ({call, images, getConfiguration, mediaSources, g
 			type: scope,
 			sort: scope === 'series' ? '-latest_episode_added' : '-added_at',
 			...(groups.length ? {groups: JSON.stringify(groups)} : null),
-			image_size: SILO_LIST_IMAGE_SIZE
+			...SILO_LIST_IMAGES
 		}, 0, limit > 0 ? limit : 20, null, id);
 		// Jellyfin's latest route answers a bare list.
 		return result.Items;
@@ -964,7 +971,7 @@ export const createSiloItems = ({call, images, getConfiguration, mediaSources, g
 			type: scope,
 			sort: '-release_date',
 			groups: JSON.stringify(groups),
-			image_size: SILO_LIST_IMAGE_SIZE
+			...SILO_LIST_IMAGES
 		}, 0, limit > 0 ? limit : 20, null, id);
 	};
 
