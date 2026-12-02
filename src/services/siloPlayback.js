@@ -28,9 +28,20 @@ const TRAITS = {
 // webOS's player can't play Silo's progressive remux: a piped fragmented MP4 has no overall duration or index, so the
 // TV takes the first fragment for the whole stream and stalls. HLS carries the duration in its playlist, and the TV's
 // own player plays it, which is what lets Silo keep a copied Dolby Vision track marked as Dolby Vision.
-const PLATFORM_TRAITS = {webos: {playsProgressive: false, playsHlsNatively: true}};
+// webOS (the element's audioTracks) and Tizen (AVPlay) put any audio track of the original file on themselves, so a
+// non-default track still direct plays; without the claim Silo remuxes for it, and on webOS an AV1 file that can't go
+// in HLS is then transcoded. The Fire TV WebView has no audioTracks, and the Xbox has them only through the console
+// player, so its capabilities say (SelectsAnyAudioTrack).
+const PLATFORM_TRAITS = {
+	webos: {playsProgressive: false, playsHlsNatively: true, selectsAnyAudioTrack: true},
+	tizen: {selectsAnyAudioTrack: true}
+};
 
-const siloTraitsFor = (platform) => ({...TRAITS, ...PLATFORM_TRAITS[platform]});
+const siloTraitsFor = (platform, selectsAnyAudioTrack) => ({
+	...TRAITS,
+	...PLATFORM_TRAITS[platform],
+	...(typeof selectsAnyAudioTrack === 'boolean' ? {selectsAnyAudioTrack} : null)
+});
 
 export const siloNewUuid = () => {
 	const bytes = [];
@@ -630,7 +641,7 @@ export const createSiloPlayback = ({call, getBaseUrl, getUserId, getAccessToken,
 			? siloTrackForStreamIndex(file.source, body.AudioStreamIndex) : null;
 		const subtitle = siloSubtitleCombinedIndex(file.source, body.SubtitleStreamIndex);
 		const startBody = ({installationId, features}) => {
-			const caps = siloCapabilitiesFromDeviceProfile(body.DeviceProfile || {}, siloTraitsFor(platform), features, file.source?.Container);
+			const caps = siloCapabilitiesFromDeviceProfile(body.DeviceProfile || {}, siloTraitsFor(platform, body.SelectsAnyAudioTrack), features, file.source?.Container);
 			const context = siloPlaybackContext({platform, appVersion: getDeviceInfo().appVersion, capabilities: caps});
 			return {
 				protocol_version: 3,

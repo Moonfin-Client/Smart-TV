@@ -87,6 +87,8 @@ export const getDeviceCapabilities = async () => {
 		modelName: modelName() || 'Xbox',
 		xboxVersionDisplay: version ? `Xbox OS ${version}` : 'Xbox OS',
 		nativePlayer,
+		// The console player lists the file's audio tracks and switches them; the WebView's own element has none.
+		selectsAnyAudioTrack: nativePlayer,
 
 		// The page is laid out at 1080p whatever the display, so 4K is the host's to report
 		uhd: hevc && protection.uhd === true,

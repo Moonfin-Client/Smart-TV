@@ -22,7 +22,7 @@ const STUBS = {
     export const waitForDecoderRelease = async () => log.push(['decoder'])
     export const resumesAfterFirstFrame = () => !!globalThis.__afterFrame
     export const showHostSubtitle = (video, index) => (log.push(['host', index]), true)
-    export const isAudioStreamPlayable = () => true`,
+    export const isAudioStreamPlayable = (stream) => stream.Codec !== 'truehd'`,
   'services/playback.js': `export const getCurrentSession = () => ({ capabilities: { screenWidth: 3840, screenHeight: 2160 } })`,
   'services/systemVolume.js': `export const getVolumeState = async () => null
     export const setMuted = async () => true`,
@@ -297,6 +297,30 @@ globalThis.__platform = 'tizen'
   await engine.stop()
 }
 
+// Tizen: a picked track AVPlay never lists by its 5 s deadline has the server send it, unless the stream already is
+// the server's answer to that pick.
+for (const afterReload of [false, true]) {
+  const av = makeAvplay({ tracks: [{ type: 'VIDEO', index: 0 }, { type: 'AUDIO', index: 1 }], current: [{ type: 'AUDIO', index: 1 }] })
+  globalThis.webapis = { avplay: av }
+  events.length = 0
+  await engine.open({
+    url: 'http://s/v.mkv',
+    playMethod: 'DirectPlay',
+    mediaSource: { MediaStreams: [{ Type: 'Video', Width: 1920, Height: 1080 }] },
+    audio: { streamIndex: 2, audioStreams: [{ index: 1, codec: 'opus' }, { index: 2, codec: 'opus' }], afterReload },
+  })
+  await wait(10)
+  const realNow = Date.now
+  Date.now = () => realNow() + 6000
+  try {
+    av.listener.onbufferingcomplete()
+  } finally {
+    Date.now = realNow
+  }
+  assert.deepEqual(named('audioMismatch'), afterReload ? [] : [['audioMismatch', 2]])
+  assert.equal(av.calls.some((c) => c[0] === 'select' && c[1] === 'AUDIO'), false)
+  await engine.stop()
+}
 // webOS: the <video> path.
 globalThis.__platform = 'webos'
 const makeVideo = (audioTracks) => {
@@ -399,6 +423,27 @@ const makeVideo = (audioTracks) => {
   await engine.open({ url: 'http://s/v.mkv', playMethod: 'DirectPlay', audio: { streamIndex: 2, audioStreams: [{ index: 1, codec: 'aac' }, { index: 2, codec: 'aac' }] } })
   v.fire('timeupdate')
   assert.deepEqual(named('audioMismatch'), [['audioMismatch', 2]])
+  await engine.stop()
+}
+{
+  // A TV that lists one track for a file with two it can play hasn't got the picked one on, so the server sends it.
+  const v = makeVideo([{ language: 'jpn', enabled: true }])
+  globalThis.__video = v
+  events.length = 0
+  await engine.open({ url: 'http://s/v.mkv', playMethod: 'DirectPlay', audio: { streamIndex: 2, audioStreams: [{ index: 1, language: 'jpn', codec: 'aac' }, { index: 2, language: 'eng', codec: 'aac' }] } })
+  v.fire('timeupdate')
+  assert.deepEqual(named('audioMismatch'), [['audioMismatch', 2]])
+  await engine.stop()
+}
+{
+  // One listed track that is the picked one (the TV left out a track it can't play) is already on.
+  const v = makeVideo([{ language: 'eng', enabled: true }])
+  globalThis.__video = v
+  events.length = 0
+  await engine.open({ url: 'http://s/v.mkv', playMethod: 'DirectPlay', audio: { streamIndex: 2, audioStreams: [{ index: 1, language: 'jpn', codec: 'truehd' }, { index: 2, language: 'eng', codec: 'aac' }] } })
+  v.fire('timeupdate')
+  assert.deepEqual(named('audioMismatch'), [])
+  assert.equal(v.audioTracks[0].enabled, true)
   await engine.stop()
 }
 {
