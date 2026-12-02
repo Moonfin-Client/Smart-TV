@@ -494,7 +494,7 @@ export const getMoonfinThemes = async (serverUrl, token) => {
 	} catch (e) {
 		return null;
 	}
-	// The plugin answers a list. Other Moonbase builds wrap it, as Core reads them.
+	// The plugin answers a list. Some Moonbase builds wrap it in { themes } or { items }, which Core reads too.
 	const list = Array.isArray(body) ? body : Array.isArray(body?.themes) ? body.themes : Array.isArray(body?.items) ? body.items : null;
 	return list ? list.filter((theme) => theme && typeof theme === 'object') : null;
 };

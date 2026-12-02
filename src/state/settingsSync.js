@@ -498,6 +498,9 @@ const pullCustomThemes = async (serverUrl, token) => {
     themes.forEach((raw) => {
       if (typeof raw.id === 'string' && raw.id.trim()) byId[raw.id.trim()] = raw
     })
+    // Reloading re-renders the app, so only when the list changed.
+    const stored = await getFromStorage('customThemes').catch(() => null)
+    if (stored && JSON.stringify(stored) === JSON.stringify(byId)) return
     await saveToStorage('customThemes', byId)
     await loadSavedThemes()
   } catch (e) {
@@ -646,6 +649,8 @@ export const loadSyncProfile = async () => {
   if (homeRows !== undefined) local.homeRows = homeRows
   settings.update(local, { silent: true })
   applyLogging()
+  // The loaded profile may name a custom theme this device hasn't cached yet.
+  pullCustomThemes(c.serverUrl, c.token)
   return true
 }
 

@@ -168,7 +168,8 @@ export const loadSavedThemes = async () => {
   const [store, custom] = await Promise.all([getFromStorage('storeThemes').catch(() => null), getFromStorage('customThemes').catch(() => null)])
   parse(store).forEach((spec) => registerStoreTheme(spec))
   const specs = parse(custom)
-  if (specs.length) replaceCustomThemes(specs)
+  // An empty list from the server clears the custom themes; a failed read leaves them.
+  if (custom && typeof custom === 'object') replaceCustomThemes(specs)
   catalog++
   const st = getStore()
   if (st) st.settingsVersion = st.settingsVersion + 1
