@@ -956,8 +956,8 @@ export default function Login(props) {
     if (!s.server) return
     const always = settings.get('alwaysAuthenticate') === true
     // An account with a token resumes, unless the viewer asked to be challenged every time or
-    // is here to add an account.
-    if (user.hasToken && !always && !isAdding() && s.server.serverId) {
+    // is here to add an account. Select Server (addServer) also lists the saved accounts, which resume.
+    if (user.hasToken && !always && props.mode !== 'addUser' && s.server.serverId) {
       batch(() => {
         s.isConnecting = true
         s.status = $L('Signing in...')
