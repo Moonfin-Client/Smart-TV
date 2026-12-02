@@ -8,6 +8,8 @@ import {isOnSiloServer} from './siloUrls.js';
 // A picture is asked for by its address without the #fragment (trickplay tiles share one sheet). The last few stay
 // kept, so a sheet being scrubbed, or a logo a canvas reads and the renderer then draws, isn't fetched again.
 const KEPT = 4;
+// A proxy's or portal's page isn't a picture. Art sent untyped comes as application/octet-stream and is.
+const isPicture = (body) => body.startsWith('data:') && !body.startsWith('data:text/');
 const waiting = new Map();
 const kept = new Map();
 
@@ -30,7 +32,7 @@ export const shellImageSrc = (url) => {
 		pending = import('@moonfin/platform-vega/bridge')
 			.then(({requestThroughShell}) => requestThroughShell(address, {binary: true}))
 			.then((answer) => {
-				if (answer.status >= 200 && answer.status < 300 && answer.body.startsWith('data:image/')) {
+				if (answer.status >= 200 && answer.status < 300 && isPicture(answer.body)) {
 					keep(address, answer.body);
 					return answer.body;
 				}

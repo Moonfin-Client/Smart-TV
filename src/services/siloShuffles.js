@@ -2,11 +2,9 @@
 // retry-safe, since a repeat starts a second shuffle, but advancing is.
 
 import {parseSiloCollectionId, siloTypeOfId} from './siloMapper';
-import {isVega} from '../platform';
 
 const CAPABILITIES_MS = 10 * 60 * 1000;
-// Fire TV gets its pictures through the shell as data URLs, so it asks for them near the size they're drawn at.
-const LIST_IMAGES = isVega() ? {image_size: 'medium', poster_width: 300, backdrop_width: 1280} : {image_size: 'medium'};
+const IMAGE_SIZE = 'medium';
 
 /** Silo's scope for an item in Jellyfin's shape, or null for one Silo can't shuffle. */
 const siloShuffleScope =(item) => {
@@ -54,13 +52,13 @@ export const createSiloShuffles = ({call, map}) => {
 		startShuffle: async (item) => {
 			const scope = siloShuffleScope(item);
 			if (!scope) throw new Error(`Silo can't shuffle ${item?.Id}`);
-			return shuffleOf(await call('/api/v2/shuffles', {method: 'POST', query: LIST_IMAGES, body: {scope}}));
+			return shuffleOf(await call('/api/v2/shuffles', {method: 'POST', query: {image_size: IMAGE_SIZE}, body: {scope}}));
 		},
 		// Null when the shuffle is gone.
 		advanceShuffle: async (shuffleId, fromItemId) => {
 			try {
 				return shuffleOf(await call(`/api/v2/shuffles/${encodeURIComponent(shuffleId)}/advance`,
-					{method: 'POST', query: LIST_IMAGES, body: {from_content_id: fromItemId}}));
+					{method: 'POST', query: {image_size: IMAGE_SIZE}, body: {from_content_id: fromItemId}}));
 			} catch (err) {
 				if (err?.status === 404) return null;
 				throw err;
