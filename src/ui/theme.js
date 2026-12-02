@@ -150,9 +150,8 @@ export const theme = () => {
   return cached
 }
 
-// Theme Store themes and the server's custom themes, from the last sync this device saw.
-// shortcut: there's no server theme sync, so a custom theme picked on another client
-// shows only once the 'customThemes' cache holds it. Add the fetch with the Moonbase sync.
+// Theme Store themes and the server's custom themes, from the last sync this device saw. The settings
+// sync fills 'customThemes' from the plugin and calls this again (state/settingsSync.js).
 export const loadSavedThemes = async () => {
   const parse = (stored) => {
     const out = []

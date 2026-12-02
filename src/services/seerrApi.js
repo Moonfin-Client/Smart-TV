@@ -473,6 +473,32 @@ export const getMoonfinSettings = async (serverUrl, token) => {
 	}
 };
 
+// The custom themes the admin uploaded to the plugin, each as its raw JSON, or null when the plugin has none to give.
+export const getMoonfinThemes = async (serverUrl, token) => {
+	const sUrl = serverUrl || jellyfinServerUrl;
+	const sToken = token || jellyfinAccessToken;
+	if (!sUrl || !sToken) return null;
+
+	const result = await moonbaseFetch(sUrl, sToken, `/Moonfin/Themes`, {
+		method: 'GET',
+		headers: {
+			'Accept': 'application/json',
+			'Authorization': `MediaBrowser Token="${sToken}"`
+		},
+		timeout: 15000
+	});
+	if (!result.success || result.status >= 400) return null;
+	let body;
+	try {
+		body = JSON.parse(result.body);
+	} catch (e) {
+		return null;
+	}
+	// The plugin answers a list. Other Moonbase builds wrap it, as Core reads them.
+	const list = Array.isArray(body) ? body : Array.isArray(body?.themes) ? body.themes : Array.isArray(body?.items) ? body.items : null;
+	return list ? list.filter((theme) => theme && typeof theme === 'object') : null;
+};
+
 // One flattened profile: the device override merged over global and the
 // admin defaults, which is what Load and Reset apply locally.
 export const getMoonfinResolvedProfile = async (profileName, serverUrl, token) => {
