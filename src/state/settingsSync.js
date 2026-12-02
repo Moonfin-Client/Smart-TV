@@ -1,7 +1,7 @@
 // Moonbase settings sync. Synced keys are pulled from the Moonfin plugin's profile envelope and
 // pushed back to the active profile on every non-silent change (see the onChange at the end).
 import { getFromStorage, saveToStorage } from '../services/storage.js'
-import { getMoonfinResolvedProfile, getMoonfinSettings, saveMoonfinProfile, moonfinPing } from '../services/seerrApi.js'
+import { getMoonfinResolvedProfile, getMoonfinSettings, getMoonfinThemes, saveMoonfinProfile, moonfinPing } from '../services/seerrApi.js'
 import { getServerUrl, getApiKey, getServerType, getAuthHeader } from '../services/jellyfinApi.js'
 import serverLogger from '../services/serverLogger.js'
 import { defaultSettings } from '../context/defaultSettings.js'
@@ -25,6 +25,7 @@ import {
   homeRowsToSections,
 } from '../utils/homeLayout.js'
 import * as settings from './settings.js'
+import { loadSavedThemes } from '../ui/theme.js'
 import { SETUP_QUESTION_KEYS, noteAnsweredSettings } from '../utils/setupWizardGate.js'
 import { POSITION_LAYOUT, SIZE_LAYOUT, SPEED_MULTIPLIER } from '../ui/components/shell/loading/layout.js'
 
@@ -487,6 +488,23 @@ const noteChanged = (keys) => {
   pushTimer = setTimeout(flushProfilePush, PUSH_DEBOUNCE_MS)
 }
 
+// The plugin's custom themes, cached where theme.js reads them. A custom theme the profile names is otherwise unknown on
+// a device that never cached it, and the default theme shows in its place.
+const pullCustomThemes = async (serverUrl, token) => {
+  try {
+    const themes = await getMoonfinThemes(serverUrl, token)
+    if (!themes) return
+    const byId = {}
+    themes.forEach((raw) => {
+      if (typeof raw.id === 'string' && raw.id.trim()) byId[raw.id.trim()] = raw
+    })
+    await saveToStorage('customThemes', byId)
+    await loadSavedThemes()
+  } catch (e) {
+    console.warn('[settingsSync] themes pull failed:', e.message)
+  }
+}
+
 // Reads the plugin's profile and applies what changed. Only reads from the server.
 const pullFromServer = async (serverUrl, token) => {
   try {
@@ -526,6 +544,7 @@ const pullFromServer = async (serverUrl, token) => {
     if (detailScreenStyle !== prev.detailScreenStyle) patch.detailScreenStyle = detailScreenStyle
     else delete patch.detailScreenStyle
     if (Object.keys(patch).length) settings.update(patch, { silent: true })
+    await pullCustomThemes(serverUrl, token)
     return 'applied'
   } catch (e) {
     console.warn('[settingsSync] pull failed:', e.message)
