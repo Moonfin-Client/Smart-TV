@@ -232,11 +232,15 @@ const probeServer = async (baseUrl, state) => {
 	return null;
 };
 
+// On Fire TV the walk shares one slow thread with the UI, and every Plex and Silo probe is a round trip through the
+// shell, so it asks fewer addresses at once there.
+const VEGA_MAX_IN_FLIGHT = 8;
+
 const probeCandidates = async (candidates, state) => {
 	if (candidates.length === 0 || state.canceled) return;
 
 	let next = 0;
-	const workerCount = Math.min(candidates.length, MAX_IN_FLIGHT);
+	const workerCount = Math.min(candidates.length, isVega() ? VEGA_MAX_IN_FLIGHT : MAX_IN_FLIGHT);
 	const workers = [];
 	for (let i = 0; i < workerCount; i++) {
 		workers.push((async () => {
@@ -377,7 +381,11 @@ const buildPrivateSubnetCandidates = ({prefixes, currentHostByPrefix, originSche
 	const names = Object.keys(prefixes);
 	if (names.length === 0) return [];
 
-	const schemes = String(originScheme || '').toLowerCase() === 'https' ? ['https'] : ['http', 'https'];
+	// Fire TV asks only plain http on 8096, Plex's and Silo's ports, which is four addresses a host instead of seven:
+	// https and 8920 take a TLS handshake each and rarely answer on a home network.
+	const vega = isVega();
+	const schemes = vega ? ['http'] : String(originScheme || '').toLowerCase() === 'https' ? ['https'] : ['http', 'https'];
+	const ports = vega ? [COMMON_PORTS[0]] : COMMON_PORTS;
 	const candidates = [];
 	const seen = {};
 
@@ -388,8 +396,8 @@ const buildPrivateSubnetCandidates = ({prefixes, currentHostByPrefix, originSche
 			if (currentHost !== undefined && hostPart === currentHost) continue;
 			const host = prefix + '.' + hostPart;
 			for (let s = 0; s < schemes.length; s++) {
-				for (let p = 0; p < COMMON_PORTS.length; p++) {
-					const normalized = normalizeServerBaseUrl(schemes[s] + '://' + host + ':' + COMMON_PORTS[p]);
+				for (let p = 0; p < ports.length; p++) {
+					const normalized = normalizeServerBaseUrl(schemes[s] + '://' + host + ':' + ports[p]);
 					if (normalized && !seen[normalized]) {
 						seen[normalized] = true;
 						candidates.push(normalized);
