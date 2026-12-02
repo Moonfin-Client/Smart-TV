@@ -544,7 +544,8 @@ const pullFromServer = async (serverUrl, token) => {
     if (detailScreenStyle !== prev.detailScreenStyle) patch.detailScreenStyle = detailScreenStyle
     else delete patch.detailScreenStyle
     if (Object.keys(patch).length) settings.update(patch, { silent: true })
-    await pullCustomThemes(serverUrl, token)
+    // Not waited for: the home screen waits on this pull, and a theme seen before is already cached.
+    pullCustomThemes(serverUrl, token)
     return 'applied'
   } catch (e) {
     console.warn('[settingsSync] pull failed:', e.message)
