@@ -241,24 +241,9 @@ const playsNatively = (stream) => {
   return isAudioStreamPlayable({ Codec: stream.codec }, (session && session.capabilities) || {})
 }
 
-// What the TV starts on by itself: the first track flagged default (files often flag several, or none), else the first.
-const playsByDefault = (index, streams) => {
-  const audio = streams || []
-  const first = audio.find((s) => s.isDefault === true) || audio[0]
-  return !!first && first.index === index
-}
-
-// A list of one is still matched: the TV leaves out a track it can't play, and one that lists a single track for a
-// file with two it can play hasn't got the picked one on for certain. The default it plays, or a file's only track,
-// is that one track as long as the TV can play it, whatever the codec names line up to.
 const enableAudioTrack = (index, streams) => {
   const list = video && video.audioTracks
-  if (!list || list.length < 1) return -1
-  const picked = (streams || []).find((s) => s.index === index)
-  if (list.length === 1 && picked && (streams.length === 1 || (playsByDefault(index, streams) && playsNatively(picked)))) {
-    list[0].enabled = true
-    return 0
-  }
+  if (!list || list.length < 2) return -1
   const at = matchAudioTrack(list, streams, index, playsNatively)
   if (at >= 0) for (let i = 0; i < list.length; i++) list[i].enabled = i === at
   return at
@@ -281,15 +266,17 @@ const firstTimes = () => {
   const p = pendingAudio
   if (!p) return
   const list = video.audioTracks
-  if (list && list.length > 0) {
+  if (list && list.length > 1) {
     if (enableAudioTrack(p.streamIndex, p.audioStreams) < 0 && !p.afterReload) emit('audioMismatch', p.streamIndex)
     pendingAudio = null
-  } else if (!list) {
-    // No track list at all (the Fire TV WebView, the Xbox's own element): a pick other than what the element starts on
-    // is asked of the server. A channel keeps the tuner's stream.
-    if (!p.afterReload && !line.isLive && !playsByDefault(p.streamIndex, p.audioStreams)) emit('audioMismatch', p.streamIndex)
+  } else if (p.mustApply && (!list || list.length === 1)) {
+    // Silo sent the original file for a pick it trusted the player with (mustApply), so a TV that lists no tracks, or
+    // one that isn't the pick, has the server send the track instead of playing the file's default.
+    const at = list ? matchAudioTrack(list, p.audioStreams, p.streamIndex, playsNatively) : -1
+    if (at === 0) list[0].enabled = true
+    else if (!p.afterReload) emit('audioMismatch', p.streamIndex)
     pendingAudio = null
-  }
+  } else if (!list || list.length > 0) pendingAudio = null
 }
 
 let startTimer = null
@@ -509,6 +496,11 @@ const applyPendingTracks = () => {
         const now = (tz.avplayGetCurrentTracks().find((t) => t.type === 'AUDIO') || {}).index
         if (now !== at) tz.avplaySelectTrack('AUDIO', at)
         p.audioApplied = true
+      } else if (expired && p.audioMustApply) {
+        // Silo sent the original file for a pick it trusted the player with, so the server sends the track rather
+        // than AVPlay guessing at its own numbering.
+        emit('audioMismatch', p.audioIndex)
+        p.audioApplied = true
       } else if (expired) {
         // AVPlay's own pick is silence when the set can't decode it, so the stream index is tried,
         // but only when AVPlay listed that index itself.
@@ -518,10 +510,6 @@ const applyPendingTracks = () => {
           } catch (e) {
             // nothing more to try
           }
-        } else if (!p.audioAfterReload && (info || []).some((t) => t.type === 'AUDIO')) {
-          // AVPlay listed its tracks without the pick, so the server sends it; with no list at all (a failed call)
-          // nothing is known, and the track playing stays.
-          emit('audioMismatch', p.audioIndex)
         }
         p.audioApplied = true
       }
@@ -720,7 +708,7 @@ const settle = () => {
 }
 
 // opts: url, mimeType, playMethod, mediaSource, startSeconds, isLive, runTimeSeconds, startDelayMs,
-// forceHlsJs (the H.264 fallback), audio ({ streamIndex, audioStreams, afterReload }: a pick to put
+// forceHlsJs (the H.264 fallback), audio ({ streamIndex, audioStreams, afterReload, mustApply }: a pick to put
 // on in the player), nativeSub ({ stream, streams }: Tizen's embedded track), hold (load and wait on
 // the first frame for play(), with 'held' once it's there).
 export const open = async (opts) => {
@@ -768,7 +756,7 @@ export const open = async (opts) => {
         ? {
             audioIndex: a ? a.streamIndex : null,
             audioApplied: !a,
-            audioAfterReload: !!(a && a.afterReload),
+            audioMustApply: !!(a && a.mustApply && !a.afterReload),
             audioStreams: (a && a.audioStreams) || [],
             subStream: sub ? sub.stream : null,
             subApplied: !sub,

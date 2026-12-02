@@ -473,7 +473,7 @@ export default function Player(props) {
         my.pos = s.position
       }
       const directAllowed = !my.forceTranscode && !st.preferTranscode
-      const opts = {
+      let opts = {
         item,
         startPositionTicks: startTicks,
         maxBitrate: my.quality || st.maxBitrate || 0,
@@ -536,10 +536,14 @@ export default function Player(props) {
       let keepStartTrack = false
       // A track AVPlay can't decode freezes the picture once put on, so one the set can't play itself is asked of Silo as
       // not native, as the audio menu does. Should that fail, the file plays on the track it starts on.
-      if (tizen && putOn && !(await playback.canPlayAudioStreamNatively(asServerAudioStream(putOn)))) {
-        if (mine !== my.startGen || gone) return
+      const undecodable = tizen && putOn && !(await playback.canPlayAudioStreamNatively(asServerAudioStream(putOn)))
+      if (mine !== my.startGen || gone) return
+      if (undecodable) {
+        // Kept in opts, so a later ask in this start (a burn-in subtitle, the prepare fallback) says so too.
+        const notNative = { ...opts, audioStreamIndex: putOn.index, mediaSourceId: opts.mediaSourceId || info.mediaSourceId, audioNotNative: true }
         try {
-          info = await playback.getPlaybackInfo(itemId, { ...opts, audioStreamIndex: putOn.index, mediaSourceId: opts.mediaSourceId || info.mediaSourceId, audioNotNative: true })
+          info = await playback.getPlaybackInfo(itemId, notNative)
+          opts = notNative
         } catch (e) {
           if (playback.isEndedOnServer(e)) throw e
           keepStartTrack = true
@@ -562,7 +566,11 @@ export default function Player(props) {
       }
       if (mine !== my.startGen || gone) return
       my.info = info
-      my.audioIndex = picks.audioStreamIndex != null ? picks.audioStreamIndex : autoAudio ? autoAudio.index : info.selectedAudioStreamIndex
+      // The track the file starts on, which stays when the TV can't decode the one it was asked for and Silo couldn't be asked.
+      const startsOn = fileDefault || audioStreams[0]
+      my.audioIndex = keepStartTrack && startsOn
+        ? startsOn.index
+        : picks.audioStreamIndex != null ? picks.audioStreamIndex : autoAudio ? autoAudio.index : info.selectedAudioStreamIndex
       // Direct play always sets the picked track, since the TV can start on another one whatever the file flags.
       // A negotiated track is in the stream, unless Silo answered with the original file.
       my.startAudio = keepStartTrack
@@ -572,6 +580,9 @@ export default function Player(props) {
           : autoAudio && (negotiated ? siloOriginal(info) : info.playMethod === PM.DirectPlay || autoAudio.index !== (fileDefault && fileDefault.index))
             ? autoAudio.index
             : null
+      // Silo planned the original file for a track other than the one it starts on, trusting the player to put it on,
+      // so a TV that can't has the server send it.
+      my.startMustApply = !s.isLive && my.startAudio != null && siloOriginal(info) && !(startsOn && startsOn.index === my.startAudio)
       my.subIndex = -1
       s.subOn = false
       s.audioCount = audioStreams.length
@@ -670,6 +681,7 @@ export default function Player(props) {
         if (choice && choice.isBurnIn) my.burnIn = choice.index
         my.nativeSub = false
         my.startAudio = null
+        my.startMustApply = false
         my.isHdr = isHdrOutput(info.mediaSource, info.playMethod === PM.Transcode)
         s.hdr = my.isHdr
         await openInfo(info, startTicks / TICKS, {})
@@ -707,7 +719,7 @@ export default function Player(props) {
     const streams = info.subtitleStreams || []
     const sub = my.nativeSub && choice ? streams.find((x) => x.index === choice.index) || choice : null
     return {
-      audio: my.startAudio != null && direct ? { streamIndex: my.startAudio, audioStreams: info.audioStreams || [] } : null,
+      audio: my.startAudio != null && direct ? { streamIndex: my.startAudio, audioStreams: info.audioStreams || [], mustApply: my.startMustApply } : null,
       nativeSub: sub ? { stream: sub, streams } : null,
     }
   }
