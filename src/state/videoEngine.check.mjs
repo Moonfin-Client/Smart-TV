@@ -435,13 +435,34 @@ for (const [tracks, mustApply, afterReload, mismatch] of [
   [undefined, false, false, false],
   [[{ language: 'jpn', enabled: true }], false, false, false],
   [undefined, true, true, false],
+  [[], true, false, true],
 ]) {
   const v = makeVideo(tracks)
   globalThis.__video = v
   events.length = 0
   await engine.open({ url: 'http://s/v.mkv', playMethod: 'DirectPlay', audio: { streamIndex: 2, audioStreams: twoAac, mustApply, afterReload } })
   v.fire('timeupdate')
+  if (tracks && mustApply) {
+    // A listed but short list may still fill, so the server is asked only once it has had its few seconds.
+    assert.deepEqual(named('audioMismatch'), [], JSON.stringify({ tracks, early: true }))
+    const realNow = Date.now
+    Date.now = () => realNow() + 3001
+    try { v.fire('timeupdate') } finally { Date.now = realNow }
+  }
   assert.deepEqual(named('audioMismatch'), mismatch ? [['audioMismatch', 2]] : [], JSON.stringify({ tracks, mustApply, afterReload }))
+  await engine.stop()
+}
+{
+  // A list that fills during the wait is paired as usual, with no server ask.
+  const v = makeVideo([{ language: 'jpn', enabled: true }])
+  globalThis.__video = v
+  events.length = 0
+  await engine.open({ url: 'http://s/v.mkv', playMethod: 'DirectPlay', audio: { streamIndex: 2, audioStreams: twoAac, mustApply: true } })
+  v.fire('timeupdate')
+  v.audioTracks.push({ language: 'eng', enabled: false })
+  v.fire('timeupdate')
+  assert.deepEqual(named('audioMismatch'), [])
+  assert.equal(v.audioTracks[1].enabled, true)
   await engine.stop()
 }
 {

@@ -535,23 +535,29 @@ export default function Player(props) {
       const putOn = s.isLive || !siloOriginal(info) ? null : picks.audioStreamIndex != null ? startingAudio : negotiated ? autoAudio : null
       let keepStartTrack = false
       // A track AVPlay can't decode freezes the picture once put on, so one the set can't play itself is asked of Silo as
-      // not native, as the audio menu does. Should that fail, the file plays on the track it starts on.
+      // not native, as the audio menu does. Should that fail, or Silo still answer with the original file, the file plays
+      // on the track it starts on.
       const undecodable = tizen && putOn && !(await playback.canPlayAudioStreamNatively(asServerAudioStream(putOn)))
       if (mine !== my.startGen || gone) return
       if (undecodable) {
         // Kept in opts, so a later ask in this start (a burn-in subtitle, the prepare fallback) says so too.
         const notNative = { ...opts, audioStreamIndex: putOn.index, mediaSourceId: opts.mediaSourceId || info.mediaSourceId, audioNotNative: true }
         try {
-          info = await playback.getPlaybackInfo(itemId, notNative)
-          opts = notNative
+          const sent = await playback.getPlaybackInfo(itemId, notNative)
+          info = sent
+          // Kept only when Silo moved off the original file, since on it the flag turns a later ask into a recovery.
+          if (siloOriginal(sent)) keepStartTrack = true
+          else opts = notNative
         } catch (e) {
           if (playback.isEndedOnServer(e)) throw e
           keepStartTrack = true
         }
         if (mine !== my.startGen || gone) return
       }
+      // The track the file starts on, which stays when the TV can't decode the one it was asked for and Silo couldn't send it.
+      const startsOn = fileDefault || audioStreams[0]
       // The subtitle is settled before the url plays, since a burn-in one needs the stream again.
-      let choice = await resolveInitialSubtitle(info, item, picks.subtitleStreamIndex, st, startingAudio)
+      let choice = await resolveInitialSubtitle(info, item, picks.subtitleStreamIndex, st, keepStartTrack && startsOn ? startsOn : startingAudio)
       if (choice && choice.isBurnIn) {
         let baked = choice.index === picks.subtitleStreamIndex
         if (!baked) {
@@ -566,8 +572,6 @@ export default function Player(props) {
       }
       if (mine !== my.startGen || gone) return
       my.info = info
-      // The track the file starts on, which stays when the TV can't decode the one it was asked for and Silo couldn't be asked.
-      const startsOn = fileDefault || audioStreams[0]
       my.audioIndex = keepStartTrack && startsOn
         ? startsOn.index
         : picks.audioStreamIndex != null ? picks.audioStreamIndex : autoAudio ? autoAudio.index : info.selectedAudioStreamIndex
@@ -581,8 +585,10 @@ export default function Player(props) {
             ? autoAudio.index
             : null
       // Silo planned the original file for a track other than the one it starts on, trusting the player to put it on,
-      // so a TV that can't has the server send it.
-      my.startMustApply = !s.isLive && my.startAudio != null && siloOriginal(info) && !(startsOn && startsOn.index === my.startAudio)
+      // so a TV that can't has the server send it. A track Silo wasn't asked for (a preference the player chose itself)
+      // couldn't come from the server either, so it keeps the TV's own handling.
+      my.startMustApply = !s.isLive && my.startAudio != null && siloOriginal(info) && my.startAudio === info.selectedAudioStreamIndex &&
+        !(startsOn && startsOn.index === my.startAudio)
       my.subIndex = -1
       s.subOn = false
       s.audioCount = audioStreams.length

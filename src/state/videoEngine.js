@@ -44,6 +44,7 @@ const START_TIMEOUT_MS = 120000
 // as the backstop for a stream whose position sits still.
 const SETTLE_MS = 2000
 const RESUME_CHECK_MS = 5000
+const MUST_APPLY_LIST_MS = 3000
 const AVPLAY_SCREEN = { width: 1920, height: 1080 }
 
 let mode = null
@@ -269,12 +270,17 @@ const firstTimes = () => {
   if (list && list.length > 1) {
     if (enableAudioTrack(p.streamIndex, p.audioStreams) < 0 && !p.afterReload) emit('audioMismatch', p.streamIndex)
     pendingAudio = null
-  } else if (p.mustApply && (!list || list.length === 1)) {
+  } else if (p.mustApply && (!list || list.length <= 1)) {
     // Silo sent the original file for a pick it trusted the player with (mustApply), so a TV that lists no tracks, or
-    // one that isn't the pick, has the server send the track instead of playing the file's default.
-    const at = list ? matchAudioTrack(list, p.audioStreams, p.streamIndex, playsNatively) : -1
+    // one that isn't the pick, has the server send the track instead of playing the file's default. A list can still
+    // fill after playback starts (the Xbox host sends its tracks later), so an empty or unmatched one gets a few seconds.
+    const at = list && list.length === 1 ? matchAudioTrack(list, p.audioStreams, p.streamIndex, playsNatively) : -1
     if (at === 0) list[0].enabled = true
-    else if (!p.afterReload) emit('audioMismatch', p.streamIndex)
+    else if (list) {
+      if (p.listUntil == null) p.listUntil = Date.now() + MUST_APPLY_LIST_MS
+      if (Date.now() < p.listUntil) return
+    }
+    if (at !== 0 && !p.afterReload) emit('audioMismatch', p.streamIndex)
     pendingAudio = null
   } else if (!list || list.length > 0) pendingAudio = null
 }
