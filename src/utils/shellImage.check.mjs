@@ -66,4 +66,8 @@ globalThis.__shellAnswer = () => ({ status: 200, body: 'data:text/html;base64,PG
 await assert.rejects(shellImageSrc('http://silo.lan:8090/img/6'), /Image loading failed/)
 assert.equal(globalThis.__shellCalls.length, 8)
 
+// Untyped art still counts as a picture.
+globalThis.__shellAnswer = () => ({ status: 200, body: 'data:application/octet-stream;base64,AAAA' })
+assert.equal(await shellImageSrc('http://silo.lan:8090/img/7'), 'data:application/octet-stream;base64,AAAA')
+
 console.log('shellImage: ok')
