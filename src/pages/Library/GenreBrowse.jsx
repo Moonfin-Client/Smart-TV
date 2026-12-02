@@ -200,9 +200,9 @@ export default function GenreBrowse(props) {
     batch(() => {
       st.opts = {
         cellW: 211, cellH: 380, padX: 10, padY: 10, cardW: 177, cardH: 276 + 70, posterH: 276, showText: true, ms: focusMs(200),
-        slide: slideMs(200), artBg: '#ffffff0d', mutedIcon: '#ffffff4d', favY: 8, boldFont: uiFont('bold'),
+        slide: slideMs(200), artBg: t.os(0.05), mutedIcon: t.os(0.3), favY: 8, boldFont: uiFont('bold'),
         watchedBg: t.badgeWatched, onBadge: t.onBadge, tSize: 16, tY: 13.9, tLh: 33, sSize: 14, sY: 50.9, sLh: 33,
-        loadingBg: '#ffffff12',
+        loadingBg: t.os(0.07), titleColor: t.onSurface, subColor: t.os(0.6),
       }
       // Cards are made once per title and kept, since a page landing rebuilds the whole list.
       const cache = my.cache
@@ -225,19 +225,20 @@ export default function GenreBrowse(props) {
     let sub = `${sort ? $L(sort.label) : ''} • ${filter ? $L(filter.label) : ''}`
     if (my.letter) sub += ` • ${$L('Starting with "{letter}"').replace('{letter}', my.letter)}`
     const count = `${Math.max(0, (my.total || 0) - (my.blocked || 0))} ${$L('items')}`
+    const t = theme()
     st.texts = [
-      { k: 'title', text: my.genre || '', size: 38, font: fontFor(my.genre || '', 'bold'), color: '#ffffff', x: 72, y: 115 },
-      { k: 'sub', text: sub, size: 16, font: uiFont(), color: '#ffffff99', x: 72, y: 152 },
-      { k: 'count', text: count, size: 18, font: uiFont(), color: '#ffffff99', x: 1872 - textWidth(count, 18), y: 133.5 },
+      { k: 'title', text: my.genre || '', size: 38, font: fontFor(my.genre || '', 'bold'), color: t.onSurface, x: 72, y: 115 },
+      { k: 'sub', text: sub, size: 16, font: uiFont(), color: t.os(0.6), x: 72, y: 152 },
+      { k: 'count', text: count, size: 18, font: uiFont(), color: t.os(0.6), x: 1872 - textWidth(count, 18), y: 133.5 },
     ]
     const ms = focusMs(150)
     const button = (id, icon, label, x) => {
       const w = Math.ceil(20 + 6 + textWidth(label, 16) + 2 * 20 + 2)
       return {
         id, group: 'toolbar', kind: 'button', x, y: 206.5, w, h: 46, r: 8, ms,
-        base: '#ffffff1a', fill: '#ffffff33', ring: true, ringBorder: { w: 2, color: colorNum('#00a4dc') },
-        icon, ix: 21, iy: 13, isz: 20, iconOff: '#ffffff', inkOn: '#ffffff', iconAlpha: 1,
-        label, lfont: uiFont(), lsize: 16, lx: 47, ly: 13, lh: 20, lmax: w, labelOff: '#ffffff', labelOn: '#ffffff',
+        base: t.os(0.1), fill: t.os(0.2), ring: true, ringBorder: { w: 2, color: colorNum(t.focus) },
+        icon, ix: 21, iy: 13, isz: 20, iconOff: t.onSurface, inkOn: t.onSurface, iconAlpha: 1,
+        label, lfont: uiFont(), lsize: 16, lx: 47, ly: 13, lh: 20, lmax: w, labelOff: t.onSurface, labelOn: t.onSurface,
         next: { down: 'out' },
       }
     }
@@ -250,9 +251,9 @@ export default function GenreBrowse(props) {
       const active = my.letter === l
       controls.push({
         id: 'L-' + l, group: 'toolbar', kind: 'letter', letter: l, x, y: 206, w: 45, h: 47, r: 6, ms,
-        base: active ? '#00a4dc' : '#ffffff0d', fill: '#ffffff33', ring: true, ringBorder: { w: 2, color: colorNum('#00a4dc') },
+        base: active ? t.accent : t.os(0.05), fill: t.os(0.2), ring: true, ringBorder: { w: 2, color: colorNum(t.focus) },
         label: l, lfont: uiFont('bold'), lsize: 18, lx: (45 - textWidth(l, 18, 'bold')) / 2, ly: 13, lh: 21, lmax: 45,
-        labelOff: active ? '#ffffff' : '#ffffffb3', labelOn: '#ffffff', next: { down: 'out' },
+        labelOff: active ? t.onAccent : t.os(0.7), labelOn: active ? t.onAccent : t.onSurface, next: { down: 'out' },
       })
       x += 52.9
     })
@@ -357,13 +358,14 @@ export default function GenreBrowse(props) {
         return true
       }}
     >
-      <view width={1920} height={1080} colorTl="#101010" colorTr="#161616" colorBl="#171717" colorBr="#171717" />
+      {/* The page runs from the theme's background at the top left to its surface, as on Library. */}
+      <view width={1920} height={1080} colorTl={theme().background} colorTr={theme().surface} colorBl={theme().surface} colorBr={theme().surface} />
       <view>
         <Show when={st.backdrop} keyed>
           {(url) => (
             <view width={1920} height={1080}>
               <view width={1920} height={1080} src={url} textureOptions={COVER} />
-              <view width={1920} height={1080} colorTop="#101010b3" colorBottom="#101010f2" />
+              <view width={1920} height={1080} colorTop={theme().background.slice(0, 7) + 'b3'} colorBottom={theme().background.slice(0, 7) + 'f2'} />
             </view>
           )}
         </Show>
@@ -408,7 +410,7 @@ export default function GenreBrowse(props) {
       </view>
       <view>
         <Show when={st.emptyText}>
-          <text fontFamily={plainFont} fontSize={24} x={960} y={640} mountX={0.5} color="#ffffff80">
+          <text fontFamily={plainFont} fontSize={24} x={960} y={640} mountX={0.5} color={theme().os(0.5)}>
             {st.emptyText}
           </text>
         </Show>
