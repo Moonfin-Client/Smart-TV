@@ -8,7 +8,7 @@ import { zoomInternalFromSetting } from '../../../utils/playbackTuning.js'
 import { theme, shadowColor } from '../../theme.js'
 import { hex } from '../../color.js'
 import { BAR } from './osdLayout.js'
-import { isTileLoaded, tileSrc, whenSheetLoaded, whenTileLoaded } from './sheetCache.js'
+import { isTileLoaded, tileCrop, tileSrc, whenSheetLoaded, whenTileLoaded } from './sheetCache.js'
 
 // One trickplay thumbnail, a strip of them a scrub step apart, or the thumbnail over the whole picture, the way
 // the trickplay settings say. The holder mounts one with `cover` under its controls (full mode) and one over
@@ -71,7 +71,8 @@ export default function TrickplayPreview(props) {
   const tile = (key, x, y, w, h, hit, active) => {
     const base = { key, x, y, w, h, alpha: hit ? 1 : 0, active }
     if (!hit) return { ...base, src: '', cx: 0, cy: 0, cw: 0, ch: 0 }
-    return { ...base, src: tileSrc(hit.url, hit.tile), cx: hit.tile.x, cy: hit.tile.y, cw: hit.tile.width, ch: hit.tile.height }
+    const crop = tileCrop(hit.url, hit.tile)
+    return { ...base, src: tileSrc(hit.url, hit.tile), cx: crop.x, cy: crop.y, cw: crop.width, ch: crop.height }
   }
   const tiles = createMemo(() => {
     const tp = props.tp
