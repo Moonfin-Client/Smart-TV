@@ -1453,6 +1453,19 @@ patch(
         const updated = typeof window !== 'undefined' && window.__moonfinOta && window.__moonfinOta.files;
         const absoluteSrc = convertUrlToAbsolute((updated && updated[src.replace(/^\\.\\//, '')]) || src);`
 )
+// On Fire TV the page sits at file:// and Silo sends no CORS headers, so the shell fetches a Silo picture
+// (src/utils/shellImage.js) and the renderer decodes the data URL it answers.
+patch(
+  core + 'textures/ImageTexture.js',
+  '/* moonfin: the shell fetches some images */',
+  `    async loadImage(src) {
+        const { premultiplyAlpha, sx, sy, sw, sh } = this.props;`,
+  `    async loadImage(src) {
+        /* moonfin: the shell fetches some images */
+        const viaShell = typeof window !== 'undefined' && window.__moonfinShellImage && window.__moonfinShellImage(src);
+        if (viaShell) src = await viaShell;
+        const { premultiplyAlpha, sx, sy, sw, sh } = this.props;`
+)
 patch(
   core + 'textures/ImageTexture.js',
   '/* moonfin: the img path cuts crops */',

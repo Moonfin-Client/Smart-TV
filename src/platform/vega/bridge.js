@@ -39,8 +39,9 @@ let nextRequestId = 0;
 let hearingAnswers = false;
 
 // The shell makes the request because the WebView hides an answer from the page when the
-// server doesn't allow cross-origin reads. A status of 0 means nothing answered.
-export const requestThroughShell = (url, {method = 'GET', headers = {}, body = null} = {}, timeoutMs = 15000) => new Promise((resolve) => {
+// server doesn't allow cross-origin reads. A status of 0 means nothing answered. With binary set, the body comes back
+// as a data URL.
+export const requestThroughShell = (url, {method = 'GET', headers = {}, body = null, binary = false} = {}, timeoutMs = 15000) => new Promise((resolve) => {
 	if (!hearingAnswers) {
 		hearingAnswers = true;
 		onShellMessage('HTTP_RESPONSE', (answer) => waitingRequests.get(answer.id)?.(answer));
@@ -54,5 +55,5 @@ export const requestThroughShell = (url, {method = 'GET', headers = {}, body = n
 	};
 	timer = setTimeout(() => finish({status: 0, body: ''}), timeoutMs);
 	waitingRequests.set(id, finish);
-	if (!postToShell('HTTP_REQUEST', {id, url, method, headers, body, timeoutMs})) finish({status: 0, body: ''});
+	if (!postToShell('HTTP_REQUEST', {id, url, method, headers, body, timeoutMs, binary})) finish({status: 0, body: ''});
 });
