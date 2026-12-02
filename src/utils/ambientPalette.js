@@ -2,7 +2,7 @@
 // ambient background. Falls back to the accent color when there's no artwork,
 // or when the server doesn't allow the cross origin read the canvas needs.
 
-import {shellImageSrc} from './shellImage';
+import {shellImageSrc} from './shellImage.js';
 
 const SAMPLE_SIZE = 32;
 const MIN_HUE_DISTANCE = 24;

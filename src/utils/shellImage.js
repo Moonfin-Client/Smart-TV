@@ -1,5 +1,5 @@
-import {isVega} from '../platform';
-import {isOnSiloServer} from './siloUrls';
+import {isVega} from '../platform.js';
+import {isOnSiloServer} from './siloUrls.js';
 
 // On Fire TV the page sits at file://, and Silo sends no CORS headers, so the WebView keeps a Silo picture from the
 // renderer and from any canvas that reads it. The shell fetches it instead and answers a data URL.

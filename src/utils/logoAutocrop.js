@@ -2,7 +2,7 @@
 // a shared fixed height box some read much bigger than others. Trimming each logo to its opaque
 // bounds lands them all at a consistent visual size.
 
-import {shellImageSrc} from './shellImage';
+import {shellImageSrc} from './shellImage.js';
 
 const ALPHA_THRESHOLD = 16;
 const CROP_PADDING_RATIO = 0.06;
