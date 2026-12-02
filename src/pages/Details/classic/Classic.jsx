@@ -72,7 +72,6 @@ const classicTokens = () => {
     recordingActive: t.recordingActive,
     badgeUnplayed: t.badgeUnplayed,
     id: t.id,
-    neon: t.id === 'neon_pulse',
     spacing: themeSpacing(),
   }
 }

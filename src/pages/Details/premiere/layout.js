@@ -92,6 +92,8 @@ export const premiereSkeleton = (L, box) => {
 export const layoutHero = (out, v, { L, logo, arrow, bars }) => {
   const it = v.item
   const t = v.tokens
+  // The theme's onBackground at alpha `a`, as Core's Premiere writes its hero, or white without tokens.
+  const ink = (a, white) => (t && t.ob ? t.ob(a) : white)
   const heroW = 1920 - L - HERO_PAD_X
   const cx = L + heroW / 2
   let bottom = VIEW_H - HERO_PAD_BOTTOM
@@ -123,7 +125,7 @@ export const layoutHero = (out, v, { L, logo, arrow, bars }) => {
       h: lines.length * 105,
       draw: (top) =>
         lines.forEach((ln, i) =>
-          out.texts.push({ k: `title${i}`, x: cx - w.width(ln) / 2, y: top + i * 105 + cssShift(100), text: ln, size: 100, font: fontFor(ln, 'bold'), color: '#ffffffff', lh: 105, ls: 6.7, shadow: TITLE_SHADOW }),
+          out.texts.push({ k: `title${i}`, x: cx - w.width(ln) / 2, y: top + i * 105 + cssShift(100), text: ln, size: 100, font: fontFor(ln, 'bold'), color: ink(1, '#ffffffff'), lh: 105, ls: 6.7, shadow: TITLE_SHADOW }),
         ),
     })
   }
@@ -133,7 +135,7 @@ export const layoutHero = (out, v, { L, logo, arrow, bars }) => {
       gap: 10,
       h: 32,
       draw: (top) =>
-        out.texts.push({ k: 'origTitle', x: cx - ow / 2, y: top + cssShift(24), text: origSub, size: 24, font: fontFor(origSub, 'medium'), color: '#ffffffc7', lh: 32, maxw: heroW, maxlines: 1, shadow: TITLE_SHADOW }),
+        out.texts.push({ k: 'origTitle', x: cx - ow / 2, y: top + cssShift(24), text: origSub, size: 24, font: fontFor(origSub, 'medium'), color: ink(0.78, '#ffffffc7'), lh: 32, maxw: heroW, maxlines: 1, shadow: TITLE_SHADOW }),
     })
   }
   const subtitle = stageSubtitle(it)
@@ -145,19 +147,19 @@ export const layoutHero = (out, v, { L, logo, arrow, bars }) => {
       h: lines.length * 48,
       draw: (top) =>
         lines.forEach((ln, i) =>
-          out.texts.push({ k: `sub${i}`, x: cx - w.width(ln) / 2, y: top + i * 48 + cssShift(40), text: ln, size: 40, font: fontFor(ln, 'bold'), color: '#ffffffff', lh: 48, ls: w.ls, shadow: TITLE_SHADOW }),
+          out.texts.push({ k: `sub${i}`, x: cx - w.width(ln) / 2, y: top + i * 48 + cssShift(40), text: ln, size: 40, font: fontFor(ln, 'bold'), color: ink(1, '#ffffffff'), lh: 48, ls: w.ls, shadow: TITLE_SHADOW }),
         ),
     })
   }
   const pieces = stagePieces(v)
   const metaH = stageMetaLine(emptyList(), pieces, 0, 0, heroW, t, { center: true, ls: 0.67 })
-  const techH = v.techChips.length ? 10 + stageTechLine(emptyList(), v.techChips, 0, 0, heroW, { center: true, ls: 0.67 }) : 0
+  const techH = v.techChips.length ? 10 + stageTechLine(emptyList(), v.techChips, 0, 0, heroW, t, { center: true, ls: 0.67 }) : 0
   parts.push({
     gap: 20,
     h: metaH + techH,
     draw: (top) => {
       stageMetaLine(out, pieces, L, top, heroW, t, { center: true, ls: 0.67 })
-      if (techH) stageTechLine(out, v.techChips, L, top + metaH + 10, heroW, { center: true, ls: 0.67 })
+      if (techH) stageTechLine(out, v.techChips, L, top + metaH + 10, heroW, t, { center: true, ls: 0.67 })
     },
   })
   if (v.incomplete) {
@@ -176,7 +178,7 @@ export const layoutHero = (out, v, { L, logo, arrow, bars }) => {
       h: w.lines.length * 40.05,
       draw: (top) =>
         w.lines.forEach((ln, i) =>
-          out.texts.push({ k: `tag${i}`, x: cx - w.width(ln) / 2, y: top + i * 40.05 + cssShift(26.7), text: `[i]${ln.replace(/\[/g, '(')}[/i]`, rich: true, size: 26.7, font: italicFace(ln), color: '#ffffffd1', lh: 40.05, ls: 0.83 }),
+          out.texts.push({ k: `tag${i}`, x: cx - w.width(ln) / 2, y: top + i * 40.05 + cssShift(26.7), text: `[i]${ln.replace(/\[/g, '(')}[/i]`, rich: true, size: 26.7, font: italicFace(ln), color: ink(0.82, '#ffffffd1'), lh: 40.05, ls: 0.83 }),
         ),
     })
   }
@@ -194,7 +196,7 @@ export const layoutHero = (out, v, { L, logo, arrow, bars }) => {
         h: lines.length * 35.1,
         draw: (top) =>
           lines.forEach((ln, i) =>
-            out.texts.push({ k: `ov${i}`, x: cx - w.width(ln) / 2, y: top + i * 35.1 + cssShift(23.4), text: ln, size: 23.4, font: fontFor(ln, 'regular'), color: '#ffffffd1', lh: 35.1, ls: 0.42 }),
+            out.texts.push({ k: `ov${i}`, x: cx - w.width(ln) / 2, y: top + i * 35.1 + cssShift(23.4), text: ln, size: 23.4, font: fontFor(ln, 'regular'), color: ink(0.86, '#ffffffd1'), lh: 35.1, ls: 0.42 }),
           ),
       })
     }
