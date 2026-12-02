@@ -48,11 +48,22 @@ assert.equal(a, b)
 assert.equal(await a, 'data:image/jpeg;base64,AAAA')
 assert.deepEqual(globalThis.__shellCalls, [['http://silo.lan:8090/img/1', { binary: true }]])
 
-// Once settled it asks again next time, and a failed or non-image answer rejects.
-globalThis.__shellAnswer = () => ({ status: 404, body: 'not found' })
-await assert.rejects(shellImageSrc('http://silo.lan:8090/img/1'), /Image loading failed/)
-globalThis.__shellAnswer = () => ({ status: 200, body: '<html>' })
-await assert.rejects(shellImageSrc('http://silo.lan:8090/img/2'), /Image loading failed/)
-assert.equal(globalThis.__shellCalls.length, 3)
+// A kept picture and trickplay tiles of the same sheet don't go back to the shell.
+assert.equal(await shellImageSrc('http://silo.lan:8090/img/1'), 'data:image/jpeg;base64,AAAA')
+assert.equal(await shellImageSrc('http://silo.lan:8090/img/1#320,180'), 'data:image/jpeg;base64,AAAA')
+assert.equal(globalThis.__shellCalls.length, 1)
+
+// Only the last four are kept.
+for (const n of [2, 3, 4, 5]) await shellImageSrc(`http://silo.lan:8090/img/${n}`)
+assert.equal(globalThis.__shellCalls.length, 5)
+await shellImageSrc('http://silo.lan:8090/img/1')
+assert.equal(globalThis.__shellCalls.length, 6)
+
+// A failed answer, or one that isn't a picture (a proxy's HTML page), rejects and isn't kept.
+globalThis.__shellAnswer = () => ({ status: 404, body: '' })
+await assert.rejects(shellImageSrc('http://silo.lan:8090/img/6'), /Image loading failed/)
+globalThis.__shellAnswer = () => ({ status: 200, body: 'data:text/html;base64,PGh0bWw+' })
+await assert.rejects(shellImageSrc('http://silo.lan:8090/img/6'), /Image loading failed/)
+assert.equal(globalThis.__shellCalls.length, 8)
 
 console.log('shellImage: ok')
