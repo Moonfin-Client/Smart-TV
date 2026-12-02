@@ -1,8 +1,9 @@
 shell/**/www
-shell/**/bin
-shell/**/obj
-shell/**/AppPackages
-shell/**/BundleArtifacts
-shell/**/*.csproj.user
-shell/**/Package.Build.appxmanifest
+bin
+obj
+.vs
+*.user
+AppPackages
+BundleArtifacts
+Package.Build.appxmanifest
 .cert

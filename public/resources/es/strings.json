@@ -2363,5 +2363,16 @@
     "Order in which selected media bar slides are displayed": "Orden en que se muestran las diapositivas seleccionadas de la barra multimedia",
     "Picked from your history": "Seleccionado de tu historial",
     "Popular on This Server": "Popular en este Servidor",
-    "Random Picks": "Selecciones Aleatorias"
+    "Random Picks": "Selecciones Aleatorias",
+    "Profiles Like You Enjoyed": "Perfiles como el tuyo disfrutaron",
+    "Recently Added Audiobooks": "Audiolibros añadidos recientemente",
+    "Recently Added Ebooks": "Libros electrónicos añadidos recientemente",
+    "Recently Added in {library}": "Añadido recientemente en {library}",
+    "Recently Added Manga": "Manga recientemente añadido",
+    "Recently Added Movies": "Películas añadidas recientemente",
+    "Recently Added TV": "TV añadidos recientemente",
+    "Recently Released Audiobooks": "Audiolibros publicados recientemente",
+    "Recently Released Ebooks": "Libros electrónicos publicados recientemente",
+    "Recently Released Episodes in {library}": "Episodios publicados recientemente en {library}",
+    "Recently Released in {library}": "Publicado recientemente en {library}"
 }
