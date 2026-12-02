@@ -8,8 +8,9 @@ import {isOnSiloServer} from './siloUrls.js';
 // A picture is asked for by its address without the #fragment (trickplay tiles share one sheet). The last few stay
 // kept, so a sheet being scrubbed, or a logo a canvas reads and the renderer then draws, isn't fetched again.
 const KEPT = 4;
-// A proxy's or portal's page isn't a picture. Art sent untyped comes as application/octet-stream and is.
-const isPicture = (body) => body.startsWith('data:') && !body.startsWith('data:text/');
+// A proxy's or portal's page, or a JSON error, isn't a picture. Art sent untyped comes as application/octet-stream, or
+// binary/octet-stream from S3, and is.
+const isPicture = (body) => /^data:(image\/|(application|binary)\/octet-stream)/i.test(body);
 const waiting = new Map();
 const kept = new Map();
 

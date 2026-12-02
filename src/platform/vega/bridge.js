@@ -53,8 +53,9 @@ export const requestThroughShell = (url, {method = 'GET', headers = {}, body = n
 		waitingRequests.delete(id);
 		resolve(answer);
 	};
-	// The shell gives up at timeoutMs; its answer still needs encoding and sending after that.
-	timer = setTimeout(() => finish({status: 0, body: ''}), timeoutMs + 1000);
+	// The shell gives up at timeoutMs and always answers. This is for an answer that never comes, so it leaves a picture
+	// time to be encoded and sent.
+	timer = setTimeout(() => finish({status: 0, body: ''}), timeoutMs + (binary ? 15000 : 1000));
 	waitingRequests.set(id, finish);
 	if (!postToShell('HTTP_REQUEST', {id, url, method, headers, body, timeoutMs, binary})) finish({status: 0, body: ''});
 });

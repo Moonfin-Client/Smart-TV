@@ -64,7 +64,9 @@ globalThis.__shellAnswer = () => ({ status: 404, body: '' })
 await assert.rejects(shellImageSrc('http://silo.lan:8090/img/6'), /Image loading failed/)
 globalThis.__shellAnswer = () => ({ status: 200, body: 'data:text/html;base64,PGh0bWw+' })
 await assert.rejects(shellImageSrc('http://silo.lan:8090/img/6'), /Image loading failed/)
-assert.equal(globalThis.__shellCalls.length, 8)
+globalThis.__shellAnswer = () => ({ status: 200, body: 'data:application/json;base64,e30=' })
+await assert.rejects(shellImageSrc('http://silo.lan:8090/img/6'), /Image loading failed/)
+assert.equal(globalThis.__shellCalls.length, 9)
 
 // Untyped art still counts as a picture.
 globalThis.__shellAnswer = () => ({ status: 200, body: 'data:application/octet-stream;base64,AAAA' })
