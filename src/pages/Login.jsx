@@ -37,6 +37,7 @@ import {
 import { forgottenPinUsername, noteProvedSignIn } from '../utils/signInPin.js'
 import * as auth from '../state/auth.js'
 import * as settings from '../state/settings.js'
+import { flushSettingsPush } from '../state/settingsSync.js'
 import { getStore } from '../state/store.js'
 import { reactive } from '../state/reactive.js'
 import { enterApp } from '../state/shell/gate.js'
@@ -962,6 +963,8 @@ export default function Login(props) {
         s.isConnecting = true
         s.status = $L('Signing in...')
       })
+      // From Select Server another account is still signed in; push its pending settings first, as the account menu does.
+      await flushSettingsPush()
       const ok = await auth.switchUser(s.server.serverId, user.id)
       batch(() => {
         s.isConnecting = false
