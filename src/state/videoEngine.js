@@ -241,11 +241,19 @@ const playsNatively = (stream) => {
   return isAudioStreamPlayable({ Codec: stream.codec }, (session && session.capabilities) || {})
 }
 
-// A list of one is still matched: the TV leaves out a track it can't play, and one that lists a single track for a
-// file with two it can play hasn't got the picked one on for certain.
+// The file's default track, or its only one, which is what the TV plays when it lists a single track or none.
+const playsByDefault = (index, streams) => {
+  const audio = streams || []
+  const stream = audio.find((s) => s.index === index)
+  return !!stream && (audio.length === 1 || stream.isDefault === true)
+}
+
+// A list of one is still matched for a non-default pick: the TV leaves out a track it can't play, and one that lists
+// a single track for a file with two it can play hasn't got the picked one on for certain.
 const enableAudioTrack = (index, streams) => {
   const list = video && video.audioTracks
   if (!list || list.length < 1) return -1
+  if (list.length === 1 && playsByDefault(index, streams)) return 0
   const at = matchAudioTrack(list, streams, index, playsNatively)
   if (at >= 0) for (let i = 0; i < list.length; i++) list[i].enabled = i === at
   return at
@@ -271,7 +279,11 @@ const firstTimes = () => {
   if (list && list.length > 0) {
     if (enableAudioTrack(p.streamIndex, p.audioStreams) < 0 && !p.afterReload) emit('audioMismatch', p.streamIndex)
     pendingAudio = null
-  } else if (!list) pendingAudio = null
+  } else if (!list) {
+    // No track list at all (the Fire TV WebView, the Xbox's own element): a non-default pick is asked of the server.
+    if (!p.afterReload && !playsByDefault(p.streamIndex, p.audioStreams)) emit('audioMismatch', p.streamIndex)
+    pendingAudio = null
+  }
 }
 
 let startTimer = null
@@ -500,7 +512,7 @@ const applyPendingTracks = () => {
           } catch (e) {
             // nothing more to try
           }
-        } else if (!p.audioAfterReload) emit('audioMismatch', p.audioIndex)
+        } else if (!p.audioAfterReload && !playsByDefault(p.audioIndex, p.audioStreams)) emit('audioMismatch', p.audioIndex)
         p.audioApplied = true
       }
     } catch (e) {
