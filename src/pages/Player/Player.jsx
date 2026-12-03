@@ -2351,7 +2351,7 @@ export default function Player(props) {
     await playAdjacent(my.next, 1, finished)
   }
   // Channel up and down step through chapters and then on to the next or previous item, and
-  // change channels on live TV.
+  // change channels on live TV. An episode skips its chapters and goes straight to the next or previous one.
   function stepChapterOrItem(step) {
     if (s.isLive) return stepChannel(step)
     showOsd()
@@ -2361,7 +2361,8 @@ export default function Player(props) {
     const elapsed = jump ? Date.now() - jump.at : Infinity
     const pos = my.pos * TICKS
     const landed = jump && pos >= jump.ticks - 20000000 && pos <= jump.ticks + elapsed * 10000 + 20000000
-    const ticks = chapterStep(my.chapters, elapsed < 5000 && !landed ? jump.ticks : pos, step)
+    const chapters = my.item && my.item.Type === 'Episode' ? [] : my.chapters
+    const ticks = chapterStep(chapters, elapsed < 5000 && !landed ? jump.ticks : pos, step)
     if (ticks != null) {
       my.jump = { ticks, at: Date.now() }
       dropScrub()
