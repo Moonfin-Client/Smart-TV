@@ -324,6 +324,29 @@ for (const mustApply of [true, false]) {
   assert.deepEqual(av.calls.filter((c) => c[0] === 'select' && c[1] === 'AUDIO'), mustApply ? [] : [['select', 'AUDIO', 3]])
   await engine.stop()
 }
+// Tizen: a selection AVPlay keeps refusing counts as unapplied at the deadline too, so a mustApply pick goes to the server.
+for (const mustApply of [true, false]) {
+  const av = makeAvplay({ tracks: [{ type: 'VIDEO', index: 0 }, { type: 'AUDIO', index: 1 }, { type: 'AUDIO', index: 2 }], current: [{ type: 'AUDIO', index: 1 }] })
+  av.setSelectTrack = () => { throw new Error('PLAYER_ERROR_INVALID_OPERATION') }
+  globalThis.webapis = { avplay: av }
+  events.length = 0
+  await engine.open({
+    url: 'http://s/v.mkv',
+    playMethod: 'DirectPlay',
+    mediaSource: { MediaStreams: [{ Type: 'Video', Width: 1920, Height: 1080 }] },
+    audio: { streamIndex: 2, audioStreams: [{ index: 1, codec: 'opus', isDefault: true }, { index: 2, codec: 'opus' }], mustApply },
+  })
+  await wait(10)
+  const realNow = Date.now
+  Date.now = () => realNow() + 6000
+  try {
+    av.listener.onbufferingcomplete()
+  } finally {
+    Date.now = realNow
+  }
+  assert.deepEqual(named('audioMismatch'), mustApply ? [['audioMismatch', 2]] : [])
+  await engine.stop()
+}
 // webOS: the <video> path.
 globalThis.__platform = 'webos'
 const makeVideo = (audioTracks) => {

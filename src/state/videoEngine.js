@@ -529,8 +529,8 @@ const applyPendingTracks = () => {
       } else if (expired && p.audioMustApply) {
         // Silo sent the original file for a pick it trusted the player with, so the server sends the track rather
         // than AVPlay guessing at its own numbering.
-        emit('audioMismatch', p.audioIndex)
         p.audioApplied = true
+        emit('audioMismatch', p.audioIndex)
       } else if (expired) {
         // AVPlay's own pick is silence when the set can't decode it, so the stream index is tried,
         // but only when AVPlay listed that index itself.
@@ -544,7 +544,10 @@ const applyPendingTracks = () => {
         p.audioApplied = true
       }
     } catch (e) {
-      if (expired) p.audioApplied = true
+      if (expired && !p.audioApplied) {
+        p.audioApplied = true
+        if (p.audioMustApply) emit('audioMismatch', p.audioIndex)
+      }
     }
   }
   if (!p.subApplied && p.subStream) {

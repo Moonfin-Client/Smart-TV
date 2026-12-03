@@ -591,6 +591,8 @@ export default function Player(props) {
       my.audioIndex = keepStartTrack && startsOn
         ? startsOn.index
         : picks.audioStreamIndex != null ? picks.audioStreamIndex : autoAudio ? autoAudio.index : info.selectedAudioStreamIndex
+      // Silo is told the file plays its start track, not the one asked for, so later plans and the stop report name it.
+      if (keepStartTrack && startsOn && siloOriginal(info)) playback.updateCurrentSession({ audioStreamIndex: startsOn.index })
       // Direct play always sets the picked track, since the TV can start on another one whatever the file flags.
       // A negotiated track is in the stream, unless Silo answered with the original file.
       my.startAudio = keepStartTrack
