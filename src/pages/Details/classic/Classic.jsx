@@ -1,4 +1,5 @@
 import { For, batch, createMemo, createSignal, onCleanup, untrack } from 'solid-js'
+import { activeElement } from '@solidtv/solid'
 import Overview from '../../../ui/components/details/Overview.jsx'
 import SeerrStatusDownloads, { downloadsLayout } from '../../../ui/components/seerr/SeerrStatusDownloads.jsx'
 import { byKey } from '../../../ui/components/details/keyed.js'
