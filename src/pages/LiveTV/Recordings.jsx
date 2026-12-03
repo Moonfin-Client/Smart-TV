@@ -32,7 +32,10 @@ import { nextStop } from '../../ui/components/settings/focusStops.js'
 
 const BODY_Y = 95
 const BODY_H = 1080 - BODY_Y
-const RAIL_H = 18 + LH + 12 + 240
+// A focused card scales 1.08 about its middle, so its lane leaves room above and below it.
+const CARD_ROOM = 10
+const LANE_H = 244 + 2 * CARD_ROOM
+const RAIL_H = 18 + LH + 12 + LANE_H
 const CARD_STEP = 318
 const COVER = { resizeMode: { type: 'cover' } }
 const RING = { width: 3, color: hex('#ffffff') }
@@ -104,7 +107,6 @@ export default function Recordings(props) {
     rails: [],
     lanes: [],
     scrollX: null,
-    rs: null,
     sel: null,
   }
   let root
@@ -212,7 +214,6 @@ export default function Recordings(props) {
     my.rails = rails
     const titles = []
     my.scrollX = my.scrollX && my.scrollX.length === rails.length ? my.scrollX : rails.map(() => 0)
-    my.rs = my.rs && my.rs.length === rails.length ? my.rs : rails.map(() => 0)
     const lanes = rails.map((rail, ri) => {
       const top = ri * RAIL_H + 18
       let railTop = top
@@ -220,7 +221,7 @@ export default function Recordings(props) {
         titles.push({ k: `t${ri}`, text: rail.title, font: fontFor(rail.title, 'bold'), y: top + cssShift(27) })
         railTop += LH + 12
       }
-      return { k: `r${ri}`, top: railTop, rs: my.rs[ri], cards: rail.items.map((it, ci) => cardModel(it, ri, ci)) }
+      return { k: `r${ri}`, top: railTop, cards: rail.items.map((it, ci) => cardModel(it, ri, ci)) }
     })
     my.lanes = lanes
     batch(() => {
@@ -248,9 +249,8 @@ export default function Recordings(props) {
       st.pillCur = Math.max(0, Math.min(3, i))
     })
   }
-  // Focus scrolls the card into view by the least it takes, then its row. The 240 tall rail clips a
-  // 244 tall card with a subtitle, so the first such card focused in a rail scrolls the rail up by
-  // the 9 of its top padding, and it stays there.
+  // Focus scrolls the card into view by the least it takes, keeping the row's 90 side margin so a
+  // scaled card's ring stays on screen, then its row.
   const focusCard = (ri, ci) => {
     const lane = my.lanes[ri]
     if (!lane) return
@@ -261,13 +261,11 @@ export default function Recordings(props) {
       st.col = ci
       const left = 90 + ci * CARD_STEP - my.scrollX[ri]
       let sx = my.scrollX[ri]
-      if (left < 0) sx += left
-      else if (left + 300 > 1920) sx += left + 300 - 1920
-      const rs = lane.cards[ci].h > 240 ? 9 : my.rs[ri]
-      if (sx !== my.scrollX[ri] || rs !== my.rs[ri]) {
+      if (left < 90) sx += left - 90
+      else if (left + 300 > 1830) sx += left + 300 - 1830
+      if (sx !== my.scrollX[ri]) {
         my.scrollX[ri] = sx
-        my.rs[ri] = rs
-        const next = { ...lane, rs, cards: lane.cards.map((c) => ({ ...c, x: 90 + c.c * CARD_STEP - sx })) }
+        const next = { ...lane, cards: lane.cards.map((c) => ({ ...c, x: 90 + c.c * CARD_STEP - sx })) }
         my.lanes = my.lanes.map((l, i) => (i === ri ? next : l))
         st.lanes = my.lanes
       }
@@ -286,7 +284,7 @@ export default function Recordings(props) {
     my.lanes.forEach((lane, ri) => {
       lane.cards.forEach((c) => {
         const x = c.x
-        const y = BODY_Y + lane.top + 9 - lane.rs - st.scrollY
+        const y = BODY_Y + lane.top + CARD_ROOM - st.scrollY
         const on = st.zone === 'rails' && st.rail === ri && st.col === c.c
         const grow = on ? 0.04 : 0
         out.push({ sid: c.fk, r: ri, c: c.c, x: x - 300 * grow, y: y - c.h * grow, w: 300 * (1 + 2 * grow), h: c.h * (1 + 2 * grow) })
@@ -426,7 +424,6 @@ export default function Recordings(props) {
     if (p.id !== st.tab) {
       st.tab = p.id
       my.scrollX = null
-      my.rs = null
       st.scrollY = 0
       build()
     }
@@ -531,8 +528,8 @@ export default function Recordings(props) {
                   const lane = lanes.item(lk)
                   const cards = keyed(() => lane().cards, (c) => c.k)
                   return (
-                    <view y={lane().top} width={1920} height={240} clipping>
-                      <view transition={{ y: { duration: 250, easing: 'ease-out' } }} y={9 - lane().rs} width={1920} height={244}>
+                    <view y={lane().top} width={1920} height={LANE_H} clipping>
+                      <view y={CARD_ROOM} width={1920} height={244}>
                         <For each={cards.keys()}>
                           {(k) => {
                             const c = cards.item(k)
