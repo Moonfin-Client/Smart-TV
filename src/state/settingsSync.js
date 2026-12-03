@@ -501,6 +501,8 @@ const pullCustomThemes = async (serverUrl, token) => {
     // Reloading re-renders the app, so only when the list changed.
     const stored = await getFromStorage('customThemes').catch(() => null)
     if (stored && JSON.stringify(stored) === JSON.stringify(byId)) return
+    // The answer of a server left meanwhile isn't kept over the new one's.
+    if (creds && creds.serverUrl !== serverUrl) return
     await saveToStorage('customThemes', byId)
     await loadSavedThemes()
   } catch (e) {
