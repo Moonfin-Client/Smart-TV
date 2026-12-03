@@ -416,6 +416,7 @@ export default function Player(props) {
     // playback.js holds one session, so music playing behind has to report its stop first.
     stopAudio()
     const mine = ++my.startGen
+    my.audioAsk = null
     s.error = ''
     s.buffering = true
     s.loading = true
@@ -2123,6 +2124,7 @@ export default function Player(props) {
     if (my.info && my.info.playMethod === playback.PlayMethod.DirectPlay && !transcodesAudioCodec(st, target && target.codec)) {
       // A track AVPlay can't decode freezes the picture once switched to, so Tizen asks first.
       const playable = !engine.usesAvplay() || (await playback.canPlayAudioStreamNatively(asServerAudioStream(target)))
+      if (index !== my.audioIndex) return
       notNative = !playable
       try {
         // A track Silo is still being asked for moves its plan, so it's told about this one too.
@@ -2137,13 +2139,15 @@ export default function Player(props) {
     await reloadWithAudio(index, notNative)
   }
   async function reloadWithAudio(index, notNative) {
+    const mine = my.startGen
+    const stale = () => gone || mine !== my.startGen || index !== my.audioIndex
     let at = my.pos
-    s.buffering = true
     try {
       // One ask at a time, so the last pick is planned last, and one a newer pick replaced is dropped.
       const ask = Promise.resolve(my.audioAsk).then(() => {
-        if (gone || index !== my.audioIndex) return null
+        if (stale()) return null
         at = my.pos
+        s.buffering = true
         return playback.changeAudioStream(index, Math.floor(at * TICKS), notNative)
       })
       const settled = ask.catch(() => {}).then(() => {
@@ -2151,7 +2155,7 @@ export default function Player(props) {
       })
       my.audioAsk = settled
       const info = await ask
-      if (!info || gone || index !== my.audioIndex) return
+      if (!info || stale()) return
       // A direct play url the element already has wouldn't load again.
       const direct = info.playMethod === playback.PlayMethod.DirectPlay
       const url = direct ? `${info.url}${info.url.indexOf('?') >= 0 ? '&' : '?'}_audioSwitch=${Date.now()}` : info.url
@@ -2162,7 +2166,7 @@ export default function Player(props) {
         audio: direct ? { streamIndex: index, audioStreams: info.audioStreams || (my.info && my.info.audioStreams) || [], afterReload: true } : null,
       })
     } catch (e) {
-      if (!playback.isEndedOnServer(e)) toast($L('Could not switch audio track'))
+      if (!playback.isEndedOnServer(e) && !stale()) toast($L('Could not switch audio track'))
     }
   }
 
