@@ -18,6 +18,7 @@ import { tx } from '../../fx.js'
 // `onArtIn(url)`.
 const EASE = 'cubic-bezier(0.65, 0, 0.35, 1)'
 const COVER = { resizeMode: { type: 'cover' } }
+const CONTAIN = { resizeMode: { type: 'contain' } }
 const countFont = uiFont('bold')
 
 export default function ModernCard(props) {
@@ -73,7 +74,7 @@ export default function ModernCard(props) {
   return (
     <view ref={props.ref} x={props.x || 0} width={props.w} height={c().h} transition={tx(slide())}>
       <view alpha={props.vid ? 0 : 1} transition={tx({ alpha: { duration: L().tier === 'high' ? 300 : 0 } })}>
-        <Show when={!c().rest}>
+        <Show when={!c().rest || c().fit}>
           <view width={props.w} height={c().h} borderRadius={radius()} color={L().placeholder} linearGradient={L().placeholderWash} />
           <Show when={c().placeholder === 'name'}>
             <text
@@ -117,7 +118,7 @@ export default function ModernCard(props) {
             width={c().w}
             height={c().h}
             src={c().rest}
-            textureOptions={COVER}
+            textureOptions={c().fit ? CONTAIN : COVER}
             borderRadius={radius()}
             border={border()}
             alpha={props.open && wideIn() ? 0 : 1}

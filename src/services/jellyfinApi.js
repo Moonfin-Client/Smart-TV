@@ -883,7 +883,7 @@ export const api = {
 		request(`/LiveTv/Programs/${programId}?UserId=${currentUser}`),
 
 	getLiveTvAiringPrograms: (limit) =>
-		request(`/LiveTv/Programs/Recommended?UserId=${currentUser}&IsAiring=true&Limit=${limit}`),
+		request(`/LiveTv/Programs/Recommended?UserId=${currentUser}&IsAiring=true&Limit=${limit}&Fields=PrimaryImageAspectRatio`),
 
 	// The recordings screen asks for one category per call. Without options this is the plain
 	// full listing.
