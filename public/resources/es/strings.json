@@ -2374,5 +2374,17 @@
     "Recently Released Audiobooks": "Audiolibros publicados recientemente",
     "Recently Released Ebooks": "Libros electrónicos publicados recientemente",
     "Recently Released Episodes in {library}": "Episodios publicados recientemente en {library}",
-    "Recently Released in {library}": "Publicado recientemente en {library}"
+    "Recently Released in {library}": "Publicado recientemente en {library}",
+    "Seasonal Picks": "Selecciones de Temporada",
+    "Smart Search": "Búsqueda Inteligente",
+    "Smart Search on {name}": "Búsqueda inteligente en {name}",
+    "Smooth Scrolling": "Desplazamiento Suave",
+    "Sort Audio rows in ascending or descending order.": "Ordenar filas de Audio en orden ascendente o descendente.",
+    "Sort Collections rows in ascending or descending order.": "Ordenar filas de Colecciones en orden ascendente o descendente.",
+    "Sort Favorites rows in ascending or descending order.": "Ordenar filas de Favoritos en orden ascendente o descendente.",
+    "Sort Genres rows in ascending or descending order.": "Ordenar filas de Géneros en orden ascendente o descendente.",
+    "Sort Playlist rows in ascending or descending order.": "Ordenar filas de Listas de Reproducción en orden ascendente o descendente.",
+    "Sorting and content for each row": "Clasificación y contenido de cada fila",
+    "Source Default": "Fuente Por defecto",
+    "Summer Blockbusters": "Éxitos de taquilla del verano"
 }
