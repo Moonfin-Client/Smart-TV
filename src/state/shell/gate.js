@@ -92,7 +92,7 @@ export const afterPin = async (router) => {
   pickingAccount = null
   forgetPrevious()
   if (startAfterPin) {
-    await readUser().catch((e) => console.warn('[gate] the unlocked profile was not read', e))
+    if (!store().user || !store().user.Policy) await readUser().catch((e) => console.warn('[gate] the unlocked profile was not read', e))
     await startAccount().catch((e) => console.warn('[gate] the account did not start', e))
   }
   if (await wizardDue()) router.to('/setup', {}, { inHistory: false })

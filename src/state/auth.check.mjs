@@ -170,6 +170,21 @@ await test('Back from a locked profile returns to the account from before, once'
   assert.equal(await auth.returnToPrevious(), false)
 })
 
+await test('When the account from before no longer signs in, the household being left stays the one in use', async () => {
+  const ids = await seed()
+  await signInAs(ids.jf, 'jf')
+  await signInAs(ids.silo, 'kid')
+  const { api } = await import('../services/jellyfinApi.js')
+  const read = api.getUserConfiguration
+  api.getUserConfiguration = async () => { throw new Error('down') }
+  try {
+    assert.equal(await auth.returnToPrevious(), false)
+  } finally {
+    api.getUserConfiguration = read
+  }
+  assert.equal((await msm.getActiveServer()).userId, 'kid')
+})
+
 await test('Giving up a sign-in on another server puts the api back on the signed-in one', async () => {
   const ids = await seed()
   await signInAs(ids.jf, 'jf')
