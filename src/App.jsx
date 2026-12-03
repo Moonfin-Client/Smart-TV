@@ -389,10 +389,7 @@ const Shell = (props) => {
           fresh = false
           router.clearHistory()
         }
-        // A Silo sign-in with several household profiles asks who's watching once Home is up, which
-        // is after setup and any PIN.
-        if (auth.takeHouseholdPick()) app.openAccount()
-        else app.maybePopup()
+        app.maybePopup()
       }
     },
   })

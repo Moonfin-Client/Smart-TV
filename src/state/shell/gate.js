@@ -76,17 +76,28 @@ const wizardDue = async () => {
   return due()
 }
 
+// A locked Silo profile answers nothing before its PIN, so its session starts after it.
+let startAfterPin = false
+
+const startAccount = async () => {
+  startAfterPin = false
+  await afterSignIn()
+  // The last account's pages go once Home shows for this one.
+  if (shellApp()) shellApp().freshStart()
+}
+
 export const afterPin = async (router) => {
+  if (startAfterPin) await startAccount()
   if (await wizardDue()) router.to('/setup', {}, { inHistory: false })
   else router.to('/home')
 }
 
 export const enterApp = async (router) => {
-  // The PIN check runs alongside the libraries' read.
+  // The PIN check runs alongside the libraries' read, except for a Silo profile with a PIN.
   const pinCheck = checkPin()
-  await afterSignIn()
-  // The last account's pages go once Home shows for this one.
-  if (shellApp()) shellApp().freshStart()
+  const active = await getActiveServer().catch(() => null)
+  startAfterPin = !!active && active.serverType === 'silo' && active.siloHasPin
+  if (!startAfterPin) await startAccount()
   const pin = await pinCheck
   if (pin.gate) router.to('/pin', { error: pin.error || '' }, { inHistory: false })
   else await afterPin(router)
@@ -98,6 +109,15 @@ export const submitPin = async (entered) => {
   const result = await verifySignInPin(before, entered, account())
   if (result.record !== before) savePin(result.record)
   return result.outcome === PIN_ACCEPTED ? null : signInPinMessage(result)
+}
+
+// Back from a Silo profile's PIN returns to the household, as closing Core's PIN dialog does.
+// Answers whether it left.
+export const leavePin = (router) => {
+  if (store().serverType !== 'silo') return false
+  leaveSession()
+  router.to('/login', {}, { inHistory: false })
+  return true
 }
 
 // Right after signing in with the password or Quick Connect the PIN just clears. Otherwise the

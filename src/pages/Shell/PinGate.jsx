@@ -8,7 +8,7 @@ import { OverNav } from '../../ui/layers.jsx'
 import { fontFor, normalLine, normalShift, textReady, uiFont } from '../../ui/text.js'
 import { hex } from '../../ui/color.js'
 import { rgba, shadowColor, theme } from '../../ui/theme.js'
-import { afterPin, forgotPin, submitPin } from '../../state/shell/gate.js'
+import { afterPin, forgotPin, leavePin, submitPin } from '../../state/shell/gate.js'
 import { getStore } from '../../state/store.js'
 import { getApiKey } from '../../services/jellyfinApi.js'
 import { rememberSignInPin, signInPinRemembered } from '../../services/serverPinApi.js'
@@ -222,7 +222,10 @@ export default function PinGate(props) {
         else forgot()
         return true
       }}
-      onBack={() => true}
+      onBack={() => {
+        if (!busy) busy = leavePin(router)
+        return true
+      }}
     >
       <view width={1920} height={1080} color={theme().background} radialGradient={WASH} alpha={moonfin() ? 1 : 0} />
       <view ref={own} width={1} height={1} />
