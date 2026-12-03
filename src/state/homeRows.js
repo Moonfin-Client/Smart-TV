@@ -296,7 +296,7 @@ const NONE = { Items: [], hasMore: false }
 // The played episodes the merged row borrows series dates from.
 const recentlyPlayed = () =>
   api
-    .getItems({ IncludeItemTypes: 'Episode', Filters: 'IsPlayed', Recursive: true, SortBy: 'DatePlayed', SortOrder: 'Descending', Limit: 100, Fields: 'UserData,SeriesId' })
+    .getItems({ IncludeItemTypes: 'Episode', Filters: 'IsPlayed', Recursive: true, SortBy: 'DatePlayed', SortOrder: 'Descending', Limit: 100, Fields: 'UserData,SeriesId', EnableTotalRecordCount: false })
     .then(itemsOf)
     .catch(() => [])
 const resume = (ctx) => ctx.resume || (ctx.resume = readResume(ctx)(RESUME_LIMIT).catch(() => NONE))
