@@ -54,7 +54,7 @@ export const catalogue = (p) => {
     { id: 'audio', icon: 'audio', label: $L('Audio'), when: p.hasMultipleAudio },
     { id: 'subtitles', icon: 'subtitle', label: $L('Subtitle'), when: p.supportsMediaSourceSelection },
     { id: 'trailer', icon: 'trailer', label: $L('Trailer'), when: p.hasTrailer },
-    { id: 'watchWithGroup', icon: 'group', label: $L('Watch with group'), when: p.inSyncPlayGroup && t !== 'Book' && !isPerson },
+    { id: 'watchWithGroup', icon: 'group', label: $L('Watch with group'), when: p.inSyncPlayGroup && t !== 'Book' && t !== 'Photo' && !isPerson },
     { id: 'watched', icon: 'watched', label: ud.Played ? $L('Watched') : $L('Mark as Watched'), active: !!ud.Played, when: !isPerson },
     { id: 'favorite', icon: 'favorite', label: ud.IsFavorite ? $L('Favorited') : $L('Favorite'), active: !!ud.IsFavorite, when: offersFavorite(isPerson, p.serverUrl) },
     { id: 'personDisplay', icon: 'tune', label: $L('Display'), when: isPerson },

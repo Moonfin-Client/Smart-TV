@@ -882,7 +882,7 @@
     "Only a server admin can install it. Send them this link.": "Only a server admin can install it. Send them this link.",
     "Only blocks itself": "Only blocks itself",
     "Only loads subtitles explicitly tagged with the forced metadata flag.": "Only loads subtitles explicitly tagged with the forced metadata flag.",
-    "Only shows while you're in a SyncPlay group": "Only shows while you're in a SyncPlay group",
+    "Shows in a SyncPlay group, or where you can pick for a Watch Party": "Shows in a SyncPlay group, or where you can pick for a Watch Party",
     "Only the host can control playback.": "Only the host can control playback.",
     "Only the host controls playback now": "Only the host controls playback now",
     "Only the sections the current Details screen style can show are listed. Hiding one hides it in every style that has it.": "Only the sections the current Details screen style can show are listed. Hiding one hides it in every style that has it.",
@@ -3263,5 +3263,8 @@
     "Show as Sub-Title": "Show as Sub-Title",
     "Show in Parentheses": "Show in Parentheses",
     "Display the original title on detail pages when it differs from the localized title": "Display the original title on detail pages when it differs from the localized title",
-    "Display the original title on library items when it differs from the localized title": "Display the original title on library items when it differs from the localized title"
+    "Display the original title on library items when it differs from the localized title": "Display the original title on library items when it differs from the localized title",
+    "Syncing playback to {groupName}": "Syncing playback to {groupName}",
+    "SyncPlay Group": "SyncPlay Group",
+    "Unable to pick this for the Watch Party": "Unable to pick this for the Watch Party"
 }
