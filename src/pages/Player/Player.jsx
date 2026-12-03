@@ -1850,7 +1850,6 @@ export default function Player(props) {
     let added = null
     let closed = false
     try {
-      const wasPaused = engine.isPaused()
       const info = await playback.changeSubtitleStream(index, Math.floor(at * TICKS))
       if (mine !== my.startGen || gone) return null
       if (!info || !info.url) throw new Error('Silo gave no stream to reopen')
@@ -1858,7 +1857,7 @@ export default function Player(props) {
       my.burnIn = added && added.isBurnIn ? index : null
       closePanel()
       closed = true
-      await restart(info, at, wasPaused ? { ...keptTracks(info), hold: true } : undefined)
+      await restart(info, at, engine.isPaused() ? { ...keptTracks(info), hold: true } : undefined)
     } catch (e) {
       if (playback.isEndedOnServer(e) || mine !== my.startGen || gone) return null
       // The search shows what this returns, unless it's already closed.
