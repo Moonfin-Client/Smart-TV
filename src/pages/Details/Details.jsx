@@ -190,6 +190,7 @@ export default function Details(props) {
     const alive = () => gen === m.gen
     m.item = null
     m.prerolls = null
+    m.seriesEpisodesRead = false
     // An item from another server is read, drawn and acted on through that server.
     m.api = apiFor(props.server)
     m.srv = (props.server && props.server._serverUrl) || getServerUrl()
@@ -298,6 +299,9 @@ export default function Details(props) {
     }, 0)
 
     const showsSection = sectionVisibility(s.hiddenDetailSectionsTv)
+    // Minimalist, Quick Look and Frost never draw the collections a title belongs to, so the scan
+    // for them is skipped there.
+    ctx.wantsCollections = !props.quickLook && showsSection('collections') && ['v5', 'v9'].indexOf(styleOf(item)) < 0
     const jobs = [
       (isSeerrOnlyItem(item) ? Promise.resolve(ctx.set({ playListsLoaded: true })) : loadLists(item, ctx)).then(() => maybeSettle(ctx)),
       loadSeerrOverlay(item, showsSection)
@@ -858,6 +862,18 @@ export default function Details(props) {
     const pageOf = await readCollectionTitles(titles, m.item.Id, m.item)
     if (pageOf.length) m.ctx.set({ collectionItems: m.lists.collectionItems.concat(pageOf) })
   }
+  // Frost reads a show's whole episode list only once its Episodes tab opens.
+  const loadSeriesEpisodes = async () => {
+    const it = m.item
+    const ctx = m.ctx
+    const seriesId = it && (it.Type === 'Series' ? it.Id : it.Type === 'Episode' ? it.SeriesId : null)
+    if (!seriesId || isSeerrOnlyItem(it) || m.seriesEpisodesRead || m.lists.seriesEpisodes.length) return
+    m.seriesEpisodesRead = true
+    const res = await m.api.getEpisodes(seriesId).catch(() => null)
+    if (!ctx.alive()) return
+    if (res) ctx.set({ seriesEpisodes: withoutBlockedItems(res.Items || [], it.OfficialRating) })
+    else m.seriesEpisodesRead = false
+  }
   const onCellsEdge = (dir) => {
     if (dir === 'up') {
       focusZone('tabs')
@@ -1272,6 +1288,7 @@ export default function Details(props) {
     onCellSelect,
     onCellLong,
     loadMoreTitles,
+    loadSeriesEpisodes,
     open,
     playItem,
     playCard,

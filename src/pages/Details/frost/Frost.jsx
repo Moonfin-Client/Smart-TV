@@ -518,6 +518,7 @@ export default function Frost(props) {
     if (untrack(tab) === name) return
     setTabName(name)
     setCscroll(0)
+    if (name === 'episodes') props.page.loadSeriesEpisodes()
     drawTab()
   }
   const toActions = () => {
