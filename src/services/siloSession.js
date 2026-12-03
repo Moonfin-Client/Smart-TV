@@ -10,6 +10,7 @@ import {getFromStorage, saveToStorage} from './storage';
 import {mediaServerQueue} from '../utils/requestQueue';
 import {classifyError} from '../utils/connectionErrors';
 import {normalizeServerUrl} from '../utils/serverUrl';
+import {registerSiloImage, registerSiloServer} from '../utils/siloUrls';
 
 const STORAGE_KEY = 'siloSessions';
 const DEFAULT_TIMEOUT_MS = 15000;
@@ -108,11 +109,19 @@ const keptProofs = ({proofs, remember}) => Object.keys(proofs || {}).reduce((kep
 	return kept;
 }, {});
 
-const persist = () => saveToStorage(STORAGE_KEY, sessions.map((session) => {
-	const {server, accountId, tokens, aliases, remember} = session;
-	return {server, accountId, tokens, aliases, remember, proofs: keptProofs(session)};
-}))
-	.catch((err) => console.warn('[Silo] Saving the session failed:', err));
+// Each write waits for the one before it, so a slow earlier write can't land after a later one and bring back a
+// session closed in between. The snapshot is taken at the call.
+let writing = Promise.resolve();
+const persist = () => {
+	const snapshot = sessions.map((session) => {
+		const {server, accountId, tokens, aliases, remember} = session;
+		return {server, accountId, tokens, aliases, remember, proofs: keptProofs(session)};
+	});
+	writing = writing
+		.then(() => saveToStorage(STORAGE_KEY, snapshot))
+		.catch((err) => console.warn('[Silo] Saving the session failed:', err));
+	return writing;
+};
 
 export const loadSiloSessions = () => {
 	if (!loaded) {
@@ -278,7 +287,7 @@ const runRefresh = async (session, deviceInfo, platform) => {
 	} catch (err) {
 		if (err.status === 401 && session.identity === identity && session.tokens === current) {
 			closeSiloSession(session);
-			endListeners.forEach((listener) => listener(session));
+			if (session.signingOut !== identity) endListeners.forEach((listener) => listener(session));
 		}
 		return false;
 	}
@@ -351,4 +360,27 @@ export const siloRequest = async (server, path, {
 		const result = await send(url, {method, headers: headersNow(), body, timeoutMs});
 		return raw ? result : result.data;
 	}
+};
+
+// The profile pictures of every saved Silo account. Silo lists only the calling account's profiles, so each account is
+// read with its own login. These reads never refresh: Silo retires a refresh token once used, so a refresh here could
+// race that account's own sign-in and end it. An account whose access token has run out keeps its initials. Answers
+// whether any account's pictures were recorded.
+export const refreshSiloAvatars = async (accounts, {deviceInfo, platform} = {}) => {
+	await loadSiloSessions();
+	const read = {};
+	const reads = (accounts || []).filter((account) => account.serverType === 'silo' && account.siloAccountId).map((account) => {
+		const session = siloSessionOfAccount(account.url, account.siloAccountId);
+		const key = session && `${session.server}|${session.accountId}`;
+		if (!session || read[key] || !session.tokens?.accessToken || session.tokens.expiresAt <= Date.now()) return false;
+		read[key] = true;
+		return siloRequest(account.url, '/api/v2/profiles', {
+			session, profile: false, refresh: false, timeoutMs: 10000, deviceInfo, platform
+		}).then((answer) => {
+			registerSiloServer(account.url);
+			(answer?.items || []).forEach((profile) => registerSiloImage(account.url, String(profile.id), 'Primary', profile.avatar_url));
+			return true;
+		}, () => false);
+	});
+	return (await Promise.all(reads)).some(Boolean);
 };

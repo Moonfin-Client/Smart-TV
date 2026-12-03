@@ -9,9 +9,10 @@ import { roundedZoom } from '../../../ui/components/home/zoomShader.js'
 import SectionModal from './SectionModal.jsx'
 import { cssShift, fontFor } from '../../../ui/text.js'
 import { hex } from '../../../ui/color.js'
-import { shadowColor, sideNavRoom } from '../../../ui/theme.js'
+import { shadowColor, sideNavRoom, theme } from '../../../ui/theme.js'
 import { wrapLines } from '../../../ui/components/details/measure.js'
 import { getServerType } from '../../../services/jellyfinApi.js'
+import { formatDetailReleaseDate } from '../../../utils/dateFormat.js'
 import { getBackdropId, getImageUrl } from '../../../utils/helpers.js'
 import { scrimSrc } from '../../../utils/scrimImage.js'
 import { checkSeerr } from '../../../state/seerr.js'
@@ -25,7 +26,7 @@ import { layoutSpotlightHero, seerrPillsOf } from './hero.js'
 import { heroWidth, spotlightCardFor, spotlightCardsFor, spotlightMetaPieces, summaryCardHeight, summaryCardWidth } from './cards.js'
 import { spotlightCardFallbackUrl } from './spotlightImages.js'
 import { loadSeerrPersonCredits, seerrPersonCards } from '../seerrPersonCredits.js'
-import { alphaHex } from '../../../ui/themeColor.js'
+import { detailOriginalTitleSubtitle, eligibleOriginalTitle, formatInlineTitle } from '../../../utils/originalTitle.js'
 
 // The Spotlight style: the backdrop under a baked scrim, the hero column at the top left, and a band
 // of summary cards along the bottom, each opening a panel with the sections it sums up. The page
@@ -160,7 +161,7 @@ export default function Spotlight(props) {
     const backId = getBackdropId(it)
     const backdropUrl = it._externalBackdropUrl || (backId ? getImageUrl(server, backId, 'Backdrop', { maxWidth: 1920, quality: 90 }) : null)
     const back = s.detailsBackdropEnabled !== false && backdropUrl ? backdropUrl : ''
-    const shadeColor = `#000000${alphaHex(opacity * (isPerson ? 0.4 : 0.8))}`
+    const shadeColor = theme().scrimA(opacity * (isPerson ? 0.4 : 0.8))
     const scrimUrl = scrimSrc(SCRIM, 0.3 + 0.7 * opacity)
     setBackdrop(back)
     setShade(shadeColor)
@@ -193,7 +194,7 @@ export default function Spotlight(props) {
     const multipleVersions = bag.supportsSelection && (it.MediaSources || []).length > 1
     const version = multipleVersions && ms && bag.showsSection('versionBadge') ? `[ ${ms.Name || 'Default'} ]` : ''
     const meta = spotlightMetaPieces({
-      item: it, year: it.ProductionYear || '', officialRating: it.OfficialRating || '', seasonCount: it.ChildCount || L.seasons.length || 0,
+      item: it, year: isPerson ? '' : formatDetailReleaseDate(it, { showFullDate: Boolean(s.detailShowFullDate), dateFormat: s.dateFormat }), officialRating: it.OfficialRating || '', seasonCount: it.ChildCount || L.seasons.length || 0,
       episodeCount: L.episodes.length || it.ChildCount || 0, genres: it.Genres || [], upcomingEpisodeText: bag.upcoming,
       hasSeerrPills: Boolean(bag.seerr.statusPills && bag.seerr.statusPills.length), settings: s,
     })
@@ -202,7 +203,9 @@ export default function Spotlight(props) {
     const bars = downloadsLayout(bag.seerr && bag.seerr.downloads)
     const laid = layoutSpotlightHero({
       x0, y0, W: HERO_W, person: isPerson, avatar: bag.posterUrl, born: bag.born, ringColor: t.focus,
-      title: (bag.bookSeriesItem ? bag.bookSeriesItem.Name : it.Name) || '', tagline: bag.tagline, episode: it.Type === 'Episode', seriesLabel: it.SeriesName || '', logo, version,
+      title: formatInlineTitle((bag.bookSeriesItem ? bag.bookSeriesItem.Name : it.Name) || '', eligibleOriginalTitle(bag.bookSeriesItem || it), s.detailOriginalTitleMode),
+      originalSubtitle: detailOriginalTitleSubtitle((bag.bookSeriesItem ? bag.bookSeriesItem.Name : it.Name) || '', eligibleOriginalTitle(bag.bookSeriesItem || it), s.detailOriginalTitleMode, Boolean(logo && logo.w && it.Type !== 'Episode')),
+      tagline: bag.tagline, episode: it.Type === 'Episode', seriesLabel: it.SeriesName || '', logo, version,
       meta, seerrPills: seerrPillsOf(bag.seerr), techSize: bag.techSize, techChips: bag.techChips, ratings: bag.ratings,
       ratingStyle: { labels: s.showRatingLabels !== false, badges: s.showRatingBadges !== false },
       overview: overviewText, overviewExpanded: untrack(overviewExpanded), hasActions: row.buttons.length > 0, incomplete: bag.incomplete, downloadsH: bars.h,

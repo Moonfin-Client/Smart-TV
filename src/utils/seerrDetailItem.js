@@ -5,6 +5,7 @@
 // shape. Artwork comes as a finished url, since these images live on TMDB.
 
 import seerrApi from '../services/seerrApi';
+import {parentalRating} from './seerrStreaming';
 
 const TICKS_PER_MINUTE = 600000000;
 
@@ -53,7 +54,7 @@ const castOf = (details) => (details.credits?.cast || []).slice(0, 20).map((pers
 	_externalImageUrl: person.profilePath ? seerrApi.getImageUrl(person.profilePath, 'w185') : null
 }));
 
-export const buildSeerrDetailItem = (details, mediaType) => {
+export const buildSeerrDetailItem = (details, mediaType, region = 'US') => {
 	if (!details) return null;
 	const isTv = mediaType === 'tv';
 	const runtime = isTv ? details.episodeRunTime?.[0] : details.runtime;
@@ -65,6 +66,7 @@ export const buildSeerrDetailItem = (details, mediaType) => {
 		Overview: details.overview || '',
 		ProductionYear: yearOf(details),
 		CommunityRating: ratingOf(details),
+		OfficialRating: parentalRating(details, region),
 		RunTimeTicks: runtime > 0 ? runtime * TICKS_PER_MINUTE : null,
 		Genres: (details.genres || []).map((g) => g.name),
 		Taglines: details.tagline ? [details.tagline] : [],

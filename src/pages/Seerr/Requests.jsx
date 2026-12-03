@@ -1,6 +1,7 @@
 import $L from '../../services/i18n.js'
 import { For, Show, batch, createEffect, createMemo, createSignal, on, onCleanup, onMount } from 'solid-js'
 import Spinner from '../../ui/components/Spinner.jsx'
+import Dialog from '../../ui/components/Dialog.jsx'
 import RequestsTile from '../../ui/components/seerr/RequestsTile.jsx'
 import RequestsIssueRow from '../../ui/components/seerr/RequestsIssueRow.jsx'
 import SeerrIssueThread from '../../ui/components/seerr/SeerrIssueThread.jsx'
@@ -24,13 +25,14 @@ import { openSeerrItem } from './seerrModels.js'
 // A Requests tab and an Issues tab, each with its filter chips. Requests is a grid of poster tiles
 // with the status band, the arr's download bar or Not found yet, and round Approve and Decline,
 // Retry or Cancel buttons for whoever may use them. Issues is a list that opens a thread overlay.
-// Every action goes straight through with no confirmation, and Right from a tile walks into its
-// buttons.
+// Every action but Silo's Remove goes straight through with no confirmation, and Right from a tile
+// walks into its buttons.
 const PAGE_SIZE = 20
 const REQUEST_FILTERS = ['all', 'pending', 'approved', 'processing', 'available', 'failed']
 const ISSUE_FILTERS = ['open', 'resolved', 'all']
 const LIST_X = 114
 const POLL_MS = 30000
+const CHECK_GRACE = 300
 const WHITE_EDGE = { width: 1, color: hex('#ffffffff') }
 const RETRY_SHADOW = { color: shadowColor('#0000004d'), x: 0, y: 18, blur: 18, spread: 0 }
 
@@ -64,7 +66,10 @@ export default function Requests(props) {
   const [answers, setAnswers] = createSignal({})
   const [loading, setLoading] = createSignal(true)
   const [error, setError] = createSignal('')
-  const [authed, setAuthed] = createSignal(true)
+  // null until checkSeerr answers, so the configure message doesn't show early. The spinner waits
+  // CHECK_GRACE for that answer, so an unconfigured setup doesn't flash it, and then shows anyway.
+  const [authed, setAuthed] = createSignal(null)
+  const [checkSlow, setCheckSlow] = createSignal(false)
   const [counts, setCounts] = createSignal({ pending: 0, open: 0 })
   const [perms, setPerms] = createSignal(null)
   const [me, setMe] = createSignal(null)
@@ -75,12 +80,15 @@ export default function Requests(props) {
   const [sub, setSub] = createSignal(0)
   const [scroll, setScroll] = createSignal(0)
   const [thread, setThread] = createSignal(null)
+  // The failed Silo request waiting on its Remove confirm.
+  const [confirm, setConfirm] = createSignal(null)
   const [fontsIn, setFontsIn] = createSignal(0)
-  const my = { gen: 0, more: false, loadingMore: false, queues: false, asked: {}, poll: null, alive: true }
+  const my = { gen: 0, more: false, loadingMore: false, queues: false, asked: {}, poll: null, checkTimer: null, alive: true, removed: {} }
   let root
   onCleanup(() => {
     my.alive = false
     my.gen++
+    clearTimeout(my.checkTimer)
     stopPoll()
   })
 
@@ -153,7 +161,8 @@ export default function Requests(props) {
       }
     })
   })
-  const listTop = () => 180 + tabsH() + 91
+  const listTopAt = (tabs) => 180 + tabs + 91
+  const listTop = () => listTopAt(tabsH())
   const listH = () => 1080 - listTop()
   const split = createMemo(() => splitRequester(requests()))
   const viewer = createMemo(() => ({ canManage: seerrApi.canManageRequests(perms()), me: me() }))
@@ -215,12 +224,15 @@ export default function Requests(props) {
   const contentH = () => Math.max(listH(), Math.ceil(items().length / (view() === 'requests' ? GRID.cols : 1)) * stepY() + 24)
   // Where the list's message, spinner or error sits: the middle of what's under the chips.
   const midY = () => listTop() + listH() / 2
+  // The spinner keeps the middle it has before any count badge makes the tabs taller: the counts
+  // land while it spins, and a moving midY made it jump onto a half pixel.
+  const spinMidY = (listTopAt(59) + 1080) / 2
   const message = () => {
-    if (!authed()) return $L('Please configure Seerr in Settings')
+    if (authed() === false) return $L('Please configure Seerr in Settings')
     if (loading() || error() || items().length) return ''
     return view() === 'requests' ? $L('No requests found') : $L('No issues found')
   }
-  const spinning = () => loading() && authed()
+  const spinning = () => loading() && (authed() === true || (authed() === null && checkSlow()))
   const showError = () => !!error() && !loading()
   const retryW = () => {
     void fontsIn()
@@ -252,7 +264,9 @@ export default function Requests(props) {
   const fetchPage = async (v, filter, skip) => {
     const data = v === 'requests' ? await seerrApi.getRequests(filter, PAGE_SIZE, skip) : await seerrApi.getIssues(filter, PAGE_SIZE, skip)
     const raw = (data && data.results) || []
-    return { results: await hydrateRequestMediaItems(raw), raw }
+    // A read that started before a Remove finished can still hold that request.
+    const results = (await hydrateRequestMediaItems(raw)).filter((item) => !(v === 'requests' && my.removed[item.id]))
+    return { results, raw }
   }
 
   // One Moonbase call per title that could be downloading: all of them on a load, only the new ones
@@ -394,7 +408,9 @@ export default function Requests(props) {
   }
 
   const start = async () => {
+    my.checkTimer = setTimeout(() => setCheckSlow(true), CHECK_GRACE)
     const seerr = await checkSeerr(!seerrState().available)
+    clearTimeout(my.checkTimer)
     if (!my.alive) return
     my.queues = !!(seerr.pluginInfo && seerr.pluginInfo.arrQueueAvailable === true)
     if (!seerr.authenticated) {
@@ -405,6 +421,7 @@ export default function Requests(props) {
       })
       return
     }
+    setAuthed(true)
     if (seerr.user && seerr.user.seerrUserId != null) setMe(seerr.user.seerrUserId)
     // The status call claims every permission when it leaves them out, so admin actions gate on
     // the real /auth/me answer.
@@ -498,11 +515,59 @@ export default function Requests(props) {
         await seerrApi.cancelRequest(request.id)
         setRequests(requests().filter((r) => r.id !== request.id))
         setCur_(Math.min(cur(), Math.max(0, requests().length - 1)))
+      } else if (action === 'remove') {
+        setConfirm(request)
+        return
       }
     } catch (e) {
       console.error('[SeerrRequests] Action failed:', action, e && e.message)
     }
     if (my.alive) setSub(0)
+  }
+  // Silo deletes a failed request that delivered nothing. Its tile drops, and focus stays on the
+  // place it held. A 409 means the request changed meanwhile (retried, or a copy arrived), so it's
+  // read again and shows where it stands.
+  const removeRequest = async (request) => {
+    try {
+      await seerrApi.removeFailedRequest(request.id)
+      my.removed[request.id] = true
+      if (!my.alive) return
+      const at = requests().findIndex((r) => r.id === request.id)
+      const left = requests().filter((r) => r.id !== request.id)
+      batch(() => {
+        setRequests(left)
+        if (at >= 0 && at < cur()) setCur_(cur() - 1)
+        else setCur_(Math.min(cur(), Math.max(0, left.length - 1)))
+        setSub(0)
+        if (!left.length) setZone('filters')
+      })
+      // Scrolls to the tile now in its place and reads the next page once the loaded ones run low.
+      reveal()
+    } catch (e) {
+      console.error('[SeerrRequests] Remove failed:', e && e.message)
+      if (!my.alive) return
+      const fresh = await seerrApi.getRequest(request.id).catch(() => null)
+      // The same artwork fill as a page read, so a tile that needed it keeps its poster.
+      const shown = fresh && (await hydrateRequestMediaItems([fresh]).catch(() => [fresh]))[0]
+      if (shown && my.alive) patchRequest(request.id, shown)
+      setSub(0)
+    }
+  }
+  const confirmMessage = (request) => {
+    const media = request.media || {}
+    const title = media.title || media.name || $L('Unknown')
+    const own = me() != null && !!request.requestedBy && request.requestedBy.id === me()
+    return own
+      ? $L('Your failed request for "{title}" will be deleted. You can request it again later.').split('{title}').join(title)
+      : $L('The failed request for "{title}" by {name} will be deleted. They can request it again later.')
+          .split('{title}').join(title)
+          .split('{name}').join((request.requestedBy && request.requestedBy.displayName) || $L('Unknown'))
+  }
+  const onConfirm = (id) => {
+    const request = confirm()
+    setConfirm(null)
+    if (root) root.setFocus()
+    if (id === 'remove' && request) removeRequest(request)
   }
   const onThreadChanged = (updated) => {
     if (updated.deleted) {
@@ -706,8 +771,8 @@ export default function Requests(props) {
 
       <view>
         <Show when={spinning()}>
-          <Spinner x={924} y={midY() - 139} size={72} />
-          <text x={960} y={midY() - 42.5 + shifts.loading} mountX={0.5} fontFamily={loadingFont} fontSize={30} lineHeight={33} color="#e6e6e6ff">
+          <Spinner x={924} y={spinMidY - 139} size={72} />
+          <text x={960} y={spinMidY - 42.5 + shifts.loading} mountX={0.5} fontFamily={loadingFont} fontSize={30} lineHeight={33} color="#e6e6e6ff">
             {loadingLabel}
           </text>
         </Show>
@@ -739,6 +804,19 @@ export default function Requests(props) {
       <view>
         <Show when={thread()} keyed>
           {(th) => <SeerrIssueThread issue={th} canManage={issueViewer().canManageIssues} me={me()} onThreadClose={onThreadClose} onThreadChanged={onThreadChanged} />}
+        </Show>
+      </view>
+      <view>
+        <Show when={confirm()} keyed>
+          {(request) => (
+            <Dialog
+              ref={(n) => n.setFocus()}
+              title={$L('Remove Request')}
+              message={confirmMessage(request)}
+              buttons={[{ id: 'cancel', label: $L('Cancel') }, { id: 'remove', label: $L('Remove Request'), destructive: true }]}
+              onDialog={onConfirm}
+            />
+          )}
         </Show>
       </view>
     </view>

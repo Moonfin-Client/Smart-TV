@@ -1,6 +1,6 @@
 // Every face the app draws in: SDF (MSDF) faces for Latin text and canvas ('web') twins of the same
 // files for anything their atlas lacks (ui/text.js picks). Names are the family names text props
-// use (fontFamily="roboto-medium"). `theme` marks an atlas only that theme uses.
+// use (fontFamily="roboto-medium"). `font` marks an atlas only a theme's font of that name uses.
 import { assetUrl } from '../utils/assetUrl.js'
 export const FONTS = [
   { family: 'roboto', type: 'msdf', file: 'fonts/Roboto-Regular.ttf' },
@@ -9,7 +9,8 @@ export const FONTS = [
   { family: 'roboto-web', type: 'web', file: 'fonts/Roboto-Regular.ttf' },
   { family: 'roboto-medium-web', type: 'web', file: 'fonts/Roboto-Medium.ttf' },
   { family: 'roboto-bold-web', type: 'web', file: 'fonts/Roboto-Bold.ttf' },
-  // The MakD media bar's faces, Archivo Narrow cut from its variable font.
+  // The MakD media bar's faces, Archivo Narrow cut from its variable font. They're the ArchivoNarrow
+  // theme font too, and load at launch since MakD sets text in them under every theme.
   { family: 'archivo-narrow', type: 'msdf', file: 'fonts/ArchivoNarrow-Regular.ttf' },
   { family: 'archivo-narrow-medium', type: 'msdf', file: 'fonts/ArchivoNarrow-Medium.ttf' },
   { family: 'archivo-narrow-semibold', type: 'msdf', file: 'fonts/ArchivoNarrow-SemiBold.ttf' },
@@ -20,13 +21,13 @@ export const FONTS = [
   { family: 'archivo-narrow-semibold-web', type: 'web', file: 'fonts/ArchivoNarrow-SemiBold.ttf' },
   { family: 'archivo-narrow-bold-web', type: 'web', file: 'fonts/ArchivoNarrow-Bold.ttf' },
   { family: 'noto-sans-web', type: 'web', file: 'fonts/NotoSans-Regular.ttf' },
-  // The built-in themes' faces: Neon Pulse's body (Rajdhani) and display (Orbitron), and 8-bit
-  // Hero's Press Start 2P.
-  { family: 'neon-body', type: 'msdf', file: 'fonts/Rajdhani-Regular.ttf', theme: 'neon_pulse' },
-  { family: 'neon-body-bold', type: 'msdf', file: 'fonts/Rajdhani-Bold.ttf', theme: 'neon_pulse' },
-  { family: 'neon-display', type: 'msdf', file: 'fonts/Orbitron-Regular.ttf', theme: 'neon_pulse' },
-  { family: 'neon-display-bold', type: 'msdf', file: 'fonts/Orbitron-Bold.ttf', theme: 'neon_pulse' },
-  { family: 'eightbit', type: 'msdf', file: 'fonts/PressStart2P-Regular.ttf', theme: '8bit_hero' },
+  // The theme fonts by their SCHEMA.md names: NeonPulseBody (Rajdhani), NeonPulseDisplay (Orbitron)
+  // and EightBitHero (Press Start 2P).
+  { family: 'neon-body', type: 'msdf', file: 'fonts/Rajdhani-Regular.ttf', font: 'NeonPulseBody' },
+  { family: 'neon-body-bold', type: 'msdf', file: 'fonts/Rajdhani-Bold.ttf', font: 'NeonPulseBody' },
+  { family: 'neon-display', type: 'msdf', file: 'fonts/Orbitron-Regular.ttf', font: 'NeonPulseDisplay' },
+  { family: 'neon-display-bold', type: 'msdf', file: 'fonts/Orbitron-Bold.ttf', font: 'NeonPulseDisplay' },
+  { family: 'eightbit', type: 'msdf', file: 'fonts/PressStart2P-Regular.ttf', font: 'EightBitHero' },
   // Their canvas twins, for text their atlases can't cover (ui/text.js picks).
   { family: 'neon-body-web', type: 'web', file: 'fonts/Rajdhani-Regular.ttf' },
   { family: 'neon-body-bold-web', type: 'web', file: 'fonts/Rajdhani-Bold.ttf' },
@@ -46,10 +47,10 @@ const forRenderer = (f) =>
   f.type === 'msdf'
     ? { type: 'msdf', fontFamily: f.family, atlasUrl: assetUrl(f.file.replace(/\.ttf$/, '.msdf.webp')), atlasDataUrl: assetUrl(f.file.replace(/\.ttf$/, '.msdf.json')) }
     : { fontFamily: f.family, fontUrl: assetUrl(f.file) }
-const themeAtlas = (f) => f.type === 'msdf' && !!f.theme
+const themeAtlas = (f) => f.type === 'msdf' && !!f.font
 
 // What launch loads. The theme atlases are 10 MB of the 27 MB of textures the atlases take, so each
-// waits until its theme is in use (themeFonts).
+// waits until the active theme sets text in its font (themeFonts).
 export const rendererFonts = (webos) => FONTS.filter((f) => !themeAtlas(f) && (!f.webos || webos)).map(forRenderer)
 
-export const themeFonts = (id) => FONTS.filter((f) => themeAtlas(f) && f.theme === id).map(forRenderer)
+export const themeFonts = (name) => FONTS.filter((f) => themeAtlas(f) && f.font === name).map(forRenderer)

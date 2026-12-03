@@ -461,7 +461,7 @@ export default function HomePreview(props) {
               {initial()}
             </text>
           </view>
-          <view x={topBar().pillX} y={BAND_MID - 17.5} width={topBar().pillW || 1} height={35} borderRadius={17.5} color={t().navbarSurface} clipping>
+          <view x={topBar().pillX} y={BAND_MID - 17.5} width={topBar().pillW || 1} height={35} borderRadius={t().navPill.square ? 0 : 17.5} color={t().navPill.fill} border={borderOf(t().navPill.border)} clipping>
             <view>
               <For each={topBar().buttons}>{(pb) => <view x={pb.x} y={8.5} width={18} height={18} src={pb.icon} color={pb.color} />}</For>
             </view>

@@ -9,9 +9,20 @@ import { ratingsRow } from '../modern/hero.js'
 import { SEERR_PILL } from '../modern/meta.js'
 import { drawAnimePills } from '../detailMarks.js'
 import { PILL_H } from '../../../ui/components/player/animePills.js'
+import { scrimFor } from '../../../utils/scrimImage.js'
+import { rgbTriplet } from '../../../ui/themeColor.js'
 
 export const PAD_TOP = 116
 export const PAD_BOTTOM = 58
+
+const SCRIM = scrimFor((rgb) => [{ to: 'bottom', rgb, stops: [[0, 0.3], [0.3, 0.5], [0.6, 0.85], [0.8, 0.95], [1, 1]] }])
+// An edge-glow theme tints the scrim with its own scrim and surface colors.
+const EDGE_SCRIM = scrimFor((key) => {
+  const [rgb, surface] = key.split('|')
+  return [{ to: 'bottom', rgb, stops: [[0, 0.2], [0.4, 0.55, surface], [0.7, 0.85], [1, 0.95]] }]
+})
+// The backdrop scrim's layers, the same array for the same colors, since the baked scrims are cached by it.
+export const classicScrim = (t) => (t.edgeGlow ? EDGE_SCRIM(`${rgbTriplet(t.scrim)}|${rgbTriplet(t.surface)}`) : SCRIM(rgbTriplet(t.scrim)))
 
 // The content's left edge beside the classic sidebar's rail, Reel and Mosaic's control, or nothing.
 export const classicLeft = (room) => (room === 'rail' ? 174 : room === 'control' ? 120 : 70)
@@ -121,8 +132,10 @@ const placeInfoItems = (items, maxW) => {
       line = []
       x = 0
     }
-    line.push({ ...it, x })
-    x += it.lead + it.w
+    // A wrapped line starts with its piece, not a bullet.
+    const lead = line.length ? it.lead : 0
+    line.push({ ...it, lead, x })
+    x += lead + it.w
   })
   if (line.length) lines.push(line)
   let y = 0
@@ -215,19 +228,23 @@ const infoColumn = (out, d, x0, top, w, t) => {
     if (it.ParentIndexNumber !== undefined && it.IndexNumber !== undefined) {
       const label = `S${it.ParentIndexNumber} E${it.IndexNumber}`
       const pw = 24 + textWidth(label, 16, 'bold')
-      // Neon Pulse edges it in pink.
-      rect(out, { k: 'epPill', x, y: at, w: pw, h: 39, r: t.isPixel ? 0 : 17, color: t.os(0.15), ...(t.neon ? { bw: 1, bc: '#ff2e9280' } : null) })
+      // An edge-glow theme edges it in its accent.
+      rect(out, { k: 'epPill', x, y: at, w: pw, h: 39, r: t.isPixel ? 0 : 17, color: t.os(0.15), ...(t.edgeGlow ? { bw: 1, bc: t.accentA(0.5) } : null) })
       text(out, 'epNum', x + 12, at + 3, label, 16, 'bold', t.os(0.9))
     }
   }
 
   if (d.logo) {
-    const at = place(0, d.logo.h, 17)
+    const at = place(0, d.logo.h, d.originalSubtitle ? 6 : 17)
     img(out, { k: 'logo', x: x0, y: at, w: d.logo.w, h: d.logo.h, src: d.logo.url, fit: 'contain', logo: true })
   } else {
     const lines = wrapLines(d.name, 46, 'bold', w)
-    const at = place(0, lines.length * 57.5, 12)
+    const at = place(0, lines.length * 57.5, d.originalSubtitle ? 6 : 12)
     lines.forEach((ln, i) => text(out, `title${i}`, x0, at + i * 57.5, ln, 46, 'bold', t.onSurface, { lh: 57.5 }))
+  }
+  if (d.originalSubtitle) {
+    const at = place(0, 28, 12)
+    text(out, 'origTitle', x0, at, d.originalSubtitle, 22, 'medium', t.os(0.72), { lh: 28, maxw: w, ellipsis: true })
   }
 
   // The facts and the stream chips beside them, or under them when they don't fit.

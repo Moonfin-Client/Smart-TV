@@ -41,7 +41,9 @@ const answers = {
     ],
   },
 }
+const asked = []
 globalThis.fetch = async (url) => {
+  asked.push(new URL(url).pathname)
   const body = { MediaContainer: answers[new URL(url).pathname] || {} }
   return new Response(JSON.stringify(body), { status: 200 })
 }
@@ -54,19 +56,19 @@ const names = (result) => result.Items.map((view) => view.Name)
 
 const plex = apiFor('user-1')
 assert.deepEqual((await plex.getUserConfiguration()).Configuration, {}, 'nothing kept yet')
-assert.deepEqual(names(await plex.getLibraries()), ['Movies', 'TV Shows', 'Docs', 'Live TV'], "Plex's own order to start")
+assert.deepEqual(names(await plex.getLibraries()), ['Movies', 'TV Shows', 'Docs', 'Playlists', 'Live TV'], "Plex's own order to start")
 
 const config = { MyMediaExcludes: ['section-3'], OrderedViews: ['section-2', 'section-3'] }
 await plex.updateUserConfiguration(config)
 assert.deepEqual(Object.keys(stored), ['plexUserConfiguration_machine-1_user-1'])
 assert.deepEqual((await plex.getUserConfiguration()).Configuration, config)
-assert.deepEqual(names(await plex.getLibraries()), ['TV Shows', 'Movies', 'Live TV'], 'hidden left out, saved order, Live TV last')
+assert.deepEqual(names(await plex.getLibraries()), ['TV Shows', 'Movies', 'Playlists', 'Live TV'], 'hidden left out, saved order, Live TV last')
 assert.deepEqual(names(await plex.getAllLibraries()), ['TV Shows', 'Docs', 'Movies'], 'every library, in the saved order')
 
 // The app opening again reads what was kept.
-assert.deepEqual(names(await apiFor('user-1').getLibraries()), ['TV Shows', 'Movies', 'Live TV'])
+assert.deepEqual(names(await apiFor('user-1').getLibraries()), ['TV Shows', 'Movies', 'Playlists', 'Live TV'])
 // Another user on the same server keeps their own.
-assert.deepEqual(names(await apiFor('user-2').getLibraries()), ['Movies', 'TV Shows', 'Docs', 'Live TV'])
+assert.deepEqual(names(await apiFor('user-2').getLibraries()), ['Movies', 'TV Shows', 'Docs', 'Playlists', 'Live TV'])
 
 // Switching to another account while the first one's read is still pending gives the new account its own.
 let signedIn = 'user-1'
@@ -78,6 +80,15 @@ assert.equal((await firstRead).Id, 'user-1')
 assert.deepEqual((await firstRead).Configuration, config)
 assert.equal((await secondRead).Id, 'user-2')
 assert.deepEqual((await secondRead).Configuration, {}, "the second account doesn't get the first one's settings")
+
+// Playlists are a library of their own, browsed from /playlists, and anything else asked of it comes back empty.
+answers['/playlists'] = { Metadata: [{ ratingKey: '50', type: 'playlist', title: 'Road Trip', playlistType: 'audio' }], totalSize: 1 }
+assert.equal((await plex.getItem('plex-playlists')).CollectionType, 'playlists')
+asked.length = 0
+assert.deepEqual(names(await plex.getItems({ ParentId: 'plex-playlists', IncludeItemTypes: 'Playlist' })), ['Road Trip'])
+assert.deepEqual(names(await plex.getItems({ ParentId: 'plex-playlists' })), ['Road Trip'])
+assert.deepEqual(names(await plex.getItems({ ParentId: 'plex-playlists', IncludeItemTypes: 'Movie' })), [])
+assert.deepEqual(asked, ['/playlists', '/playlists'], 'never reads /library/metadata/plex-playlists')
 
 refuseSaves = true
 await assert.rejects(plex.updateUserConfiguration({ MyMediaExcludes: [] }), 'a refused save is reported, not taken as kept')

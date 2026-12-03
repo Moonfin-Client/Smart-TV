@@ -4,10 +4,12 @@ import {
   DEFAULT_SERIES_CHOICE, SERIES_EPISODE_CHOICES, episodeLine, programEnd, programStart, seriesChoiceFlags, seriesChoiceOf,
 } from '../../utils/liveTvGuide.js'
 import { recordAiring, recordAiringMessage } from '../../utils/recordAiring.js'
+import { canManageLiveTv } from '../../utils/liveTvLibrary.js'
+import { recordProgram, recordSeries } from '../../services/recordingOwners.js'
 
 const MINUTE = 60000
 
-const sameId = (a, b) => a != null && b != null && String(a).replace(/-/g, '') === String(b).replace(/-/g, '')
+export const sameId = (a, b) => a != null && b != null && String(a).replace(/-/g, '') === String(b).replace(/-/g, '')
 
 // The timer recording this showing, a running one ahead of one still waiting. Canceled and finished timers don't count.
 export const timerFor = (program, timers) => {
@@ -72,9 +74,9 @@ export const seriesDialog = (rule) => {
 // api() and program() read the player's live api and the airing program, onChange(state) hears each new answer,
 // toast(message) shows the player's toast and onChanged() hears a recording that changed. sync(controlsVisible)
 // fetches the program again with the timer list as the controls come up and once a minute while they stay up,
-// since the one the controls hold can be a minute old.
+// since the one the controls hold can be a minute old. A user without recording management gets no Record button.
 export const createLiveRecording = ({
-  api, program, onChange, toast, onChanged,
+  api, program, onChange, toast, onChanged, canManage = canManageLiveTv,
   now = () => Date.now(), every = setInterval, stopEvery = clearInterval, after = setTimeout, cancelAfter = clearTimeout,
 }) => {
   let fetched = null
@@ -86,7 +88,7 @@ export const createLiveRecording = ({
   let state = { available: false, mark: null }
 
   const update = () => {
-    state = recordingFor(program(), fetched, now(), !!api())
+    state = recordingFor(program(), fetched, now(), !!api() && canManage())
     // The button goes when the program ends rather than at the next guide check.
     if (ending) cancelAfter(ending)
     ending = state.available ? after(() => sync(visible), programEnd(state.program) - now()) : null
@@ -152,7 +154,7 @@ export const createLiveRecording = ({
         const outcome = await recordAiring({
           program: current,
           start: new Date(programStart(current)),
-          createTimer: () => a.createLiveTvTimer(current.Id),
+          createTimer: () => recordProgram(a, current.Id),
           prompt,
           setLoading,
           stillValid: () => {
@@ -178,7 +180,7 @@ export const createLiveRecording = ({
     recordSeries(key) {
       const a = api()
       const current = state.program
-      return run(() => a.createLiveTvSeriesTimer(current.Id, seriesChoiceFlags(key)), $L('Series set to record'), $L('Unable to create series recording'))
+      return run(() => recordSeries(a, current.Id, seriesChoiceFlags(key)), $L('Series set to record'), $L('Unable to create series recording'))
     },
     cancelSeries() {
       const a = api()

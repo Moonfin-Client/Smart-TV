@@ -510,6 +510,7 @@ export default function Premiere(props) {
           onEpisodeSelect={(e) => page.onCellSelect({ kind: 'episode', item: e })}
           onEpisodeLong={(e) => page.onCellLong({ item: e, kind: 'card' })}
           onEpisodesFocus={() => {}}
+          onSeasonShown={page.pickSeason}
           onEpisodesResize={layout}
         />
         <view x={seerrPos().x} y={seerrPos().y} width={seerrPos().w} height={seerrPos().h} alpha={seerrPos().show ? 1 : 0}>

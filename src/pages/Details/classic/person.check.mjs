@@ -29,7 +29,7 @@ registerHooks({
 })
 const { paintPerson, personTabs } = await import('./screens.js')
 
-const tokens = { neon: false, onSurface: '#ffffffff', os: () => '#ffffffe6', focus: '#00a4dcff', accent: '#00a4dcff', accentA: () => '#00a4dc4d' }
+const tokens = { edgeGlow: false, onSurface: '#ffffffff', os: () => '#ffffffe6', focus: '#00a4dcff', accent: '#00a4dcff', accentA: () => '#00a4dc4d' }
 const film = { movies: [{ Id: 'm1', ImageTags: { Backdrop: 'b' } }, { Id: 'm2' }], series: [{ Id: 's1' }], guestAppearances: [{ Id: 'g1' }], musicVideos: [] }
 const d = {
   item: { Id: 'p', Name: 'A Person With A Long Name', Type: 'Person', Overview: 'Bio text '.repeat(40), PremiereDate: '1970', ImageTags: { Primary: 'x' } },
@@ -52,15 +52,20 @@ for (const tab of [0, 1, 2, 3, 9]) {
   assert.equal(switched._person.tab, full._person.tab)
 }
 
-// The portrait rings in the focus color, and Neon Pulse rings it in pink with a pink glow.
+// The portrait rings in the focus color, and an edge-glow theme rings it in its accent with an accent
+// glow, so Neon Pulse's is pink and a purple copy's is purple.
 const ringOf = (p) => p.out.rects.find((r) => r.k === 'photoRing')
 assert.equal(ringOf(paintPerson({ ...comp(0), tokens: { ...tokens, focus: '#ffcd75ff' } }, d)).bc, '#ffcd75ff')
-const neonHead = paintPerson({ ...comp(0), tokens: { ...tokens, neon: true } }, d)
+const edgeTokens = (rgb) => ({ ...tokens, edgeGlow: true, accent: rgb + 'ff', accentA: (a) => rgb + Math.round(a * 255).toString(16).padStart(2, '0') })
+const neonHead = paintPerson({ ...comp(0), tokens: edgeTokens('#ff2e92') }, d)
 assert.equal(ringOf(neonHead).bc, '#ff2e9273')
 assert.ok(neonHead.out.rects.some((r) => r.shadow && /ff2e92/.test(r.shadow.color)), 'pink glow')
+const purpleHead = paintPerson({ ...comp(0), tokens: edgeTokens('#9b30ff') }, d)
+assert.equal(ringOf(purpleHead).bc, '#9b30ff73')
+assert.ok(purpleHead.out.rects.some((r) => r.shadow && /9b30ff/.test(r.shadow.color)), 'purple glow')
 // The open tab fills with the focus color. Its label stays white unless white all but vanishes there,
 // as on Glass's white or 8-Bit Hero's gold. A focused tab writes in the text color.
-const NEON = { neon: true, onSurface: '#00e5ffff', os: (a) => '#00e5ff' + Math.round(a * 255).toString(16).padStart(2, '0'), accent: '#ff2e92ff', accentA: () => '#ff2e924d' }
+const NEON = { edgeGlow: true, onSurface: '#00e5ffff', os: (a) => '#00e5ff' + Math.round(a * 255).toString(16).padStart(2, '0'), accent: '#ff2e92ff', accentA: () => '#ff2e924d' }
 for (const [focus, ink] of [['#ffffffff', '#000000de'], ['#ffcd75ff', '#000000de'], ['#00a4dcff', '#ffffffff'], ['#ff2e92ff', '#ffffffff'], ['#7b1fa2ff', '#ffffffff']]) {
   const tabs = paintPerson({ ...comp(1), tokens: { ...NEON, focus } }, d).pillsB
   const open = tabs.find((x) => x.idx === 1)

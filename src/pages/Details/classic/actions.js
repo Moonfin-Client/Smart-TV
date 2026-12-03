@@ -57,6 +57,7 @@ export const classicActions = (p, tracks) => {
       { id: 'seerrSwapRelease', when: sr.showsSwapRelease, icon: 'swapRelease', label: $L('Get a different release') },
     ] },
     { id: 'keepAsComplete', when: Boolean(p.canKeepAsComplete), icon: 'keepAsComplete', label: $L('Keep as Complete') },
+    { id: 'addToMyRecordings', when: Boolean(p.canClaimRecording), icon: 'watchlist', label: $L('Add to My Recordings') },
     { id: 'admin', when: p.canIdentify, icon: 'admin', label: $L('Admin Controls') },
   ]
   const s = p.settings

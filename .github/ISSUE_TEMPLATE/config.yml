@@ -3,3 +3,15 @@ contact_links:
   - name: Questions / Discussion
     url: https://github.com/Moonfin-Client/Smart-TV/discussions
     about: Please ask usage questions here instead of opening an issue.
+  - name: Already have a fix?
+    url: https://github.com/Moonfin-Client/Smart-TV/blob/main/CONTRIBUTING.md#before-you-start
+    about: Skip the issue and open a pull request that describes the bug. Big features still want an issue first, so the approach can be agreed on.
+  - name: Phone, tablet, desktop, Android TV, Fire TV (Fire OS), Apple TV or web app
+    url: https://github.com/Moonfin-Client/Moonfin-Core/issues/new/choose
+    about: Those apps live in the Moonfin-Core repo, so report their bugs there.
+  - name: Roku app
+    url: https://github.com/Moonfin-Client/Roku/issues/new/choose
+    about: The Roku app lives in its own repo, so report its bugs there.
+  - name: Moonbase server plugin
+    url: https://github.com/Moonfin-Client/Plugin/issues/new/choose
+    about: Problems with Moonbase itself, like its settings page, ratings, home rows or the Seerr setup on the server.

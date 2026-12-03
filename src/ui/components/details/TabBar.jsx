@@ -6,8 +6,9 @@ import { shadowColor } from '../../theme.js'
 import { pointerFocus } from '../../../app/pointer.js'
 
 // The details tab bar: pills butted together on one translucent track, the open tab filled with
-// the accent, the focused one ringed. A bar wider than the page scrolls inside its outline by the
-// least that shows the whole tab. With Expanded Tabs on, focus opens the tab it lands on.
+// the theme's buttonActive, the focused one ringed. A bar wider than the page scrolls inside its
+// outline by the least that shows the whole tab. With Expanded Tabs on, focus opens the tab it
+// lands on.
 //
 // Props: `tabs` [{id, label}], `active` (the open tab's id), `maxW`, `tokens`, `x`, `y`. Calls
 // onTabFocus(id) on each move, onTabEnter(id) on Enter and onTabsEdge('right') off the last tab.
@@ -117,7 +118,7 @@ export default function TabBar(props) {
             <Index each={pills()}>
               {(p, i) => (
                 <view x={p().x} y={4} width={p().w} height={PILL_H} onPointerOver={() => point(i)}>
-                  <view width={p().w} height={PILL_H} borderRadius={square() ? 0 : 27.5} color={p().on ? t().accent : '#00000000'} />
+                  <view width={p().w} height={PILL_H} borderRadius={square() ? 0 : 27.5} color={p().on ? t().buttonActive || t().accent : '#00000000'} />
                   <text
                     x={25}
                     y={15.7}
@@ -125,7 +126,7 @@ export default function TabBar(props) {
                     fontSize={19}
                     lineHeight={26.6}
                     letterSpacing={themeSpacing()}
-                    color={p().on ? t().onAccent : t().os(0.75)}
+                    color={p().on ? t().onButtonActive || t().onAccent : t().os(0.75)}
                   >
                     {p().label}
                   </text>

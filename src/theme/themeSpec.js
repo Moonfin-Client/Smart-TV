@@ -172,13 +172,37 @@ const parseShadowList = (value, fieldName) => {
 	return value.map((entry, index) => parseShadow(entry, `${fieldName}[${index}]`));
 };
 
-const parseColorGroup = (value, fieldName, defaults) => {
-	const source = value || {};
+const optional = (read, fallback) => {
+	try {
+		return read();
+	} catch (e) {
+		return fallback;
+	}
+};
+
+// A bad entry in an optional group falls back to its default rather than dropping the theme.
+const parseColorGroup = (value, defaults) => {
+	const source = value && typeof value === 'object' ? value : {};
 	const next = {};
 	for (const key of Object.keys(defaults)) {
-		next[key] = normalizeHexColor(source[key] ?? defaults[key], `${fieldName}.${key}`);
+		next[key] = optional(() => normalizeHexColor(source[key] ?? defaults[key], key), defaults[key]);
 	}
 	return next;
+};
+
+const trimmedText = (value) => (typeof value === 'string' && value.trim() ? value.trim() : '');
+
+const NAV_SURFACES = ['solid', 'translucent', 'transparent', 'glass'];
+const FOCUS_EFFECTS = ['ring', 'glow'];
+
+// card.focusScale outside 1.0 to 1.15 is left to the app's default (null).
+const parseCard = (value) => {
+	const card = value && typeof value === 'object' ? value : {};
+	const scale = card.focusScale;
+	return {
+		focusScale: typeof scale === 'number' && scale >= 1 && scale <= 1.15 ? scale : null,
+		focusEffect: FOCUS_EFFECTS.includes(card.focusEffect) ? card.focusEffect : 'ring'
+	};
 };
 
 export const parseThemeSpec = (json) => {
@@ -186,7 +210,7 @@ export const parseThemeSpec = (json) => {
 		throw new Error('Theme spec must be an object.');
 	}
 	const schemaVersion = Number(json.schemaVersion ?? 1);
-	if (!Number.isFinite(schemaVersion) || schemaVersion > 1) {
+	if (schemaVersion !== 1 && schemaVersion !== 2) {
 		throw new Error('Unsupported theme schemaVersion.');
 	}
 	const id = typeof json.id === 'string' ? json.id.trim() : '';
@@ -205,26 +229,39 @@ export const parseThemeSpec = (json) => {
 	for (const key of REQUIRED_COLOR_KEYS) {
 		colors[key] = normalizeHexColor(colorsSource[key], `colors.${key}`);
 	}
-	colors.error = colorsSource.error != null
-		? normalizeHexColor(colorsSource.error, 'colors.error')
-		: null;
+	const optionalColor = (key, fallback) => (colorsSource[key] != null ? optional(() => normalizeHexColor(colorsSource[key], `colors.${key}`), fallback) : fallback);
+	colors.error = optionalColor('error', null);
+	colors.card = optionalColor('card', null);
+	colors.accentSecondary = optionalColor('accentSecondary', colors.accent);
 	const bordersSource = json.borders;
 	if (!bordersSource || typeof bordersSource !== 'object') {
 		throw new Error('Theme borders are required.');
 	}
+	// Flags count only when they're exactly true, so "false" reads as false.
+	const transparentFlag = json.transparentNavbarSurface === true;
+	const navSurface = NAV_SURFACES.includes(json.navSurface) ? json.navSurface : transparentFlag ? 'transparent' : 'solid';
 	return {
 		schemaVersion,
 		id,
 		displayName,
-		description: typeof json.description === 'string' && json.description.trim() ? json.description.trim() : '',
-		fontFamily: typeof json.fontFamily === 'string' && json.fontFamily.trim() ? json.fontFamily.trim() : null,
-		textGlow: parseShadowList(json.textGlow, 'textGlow'),
-		navColorCycle: Array.isArray(json.navColorCycle)
+		description: trimmedText(json.description),
+		author: trimmedText(json.author),
+		fontFamily: trimmedText(json.fontFamily) || null,
+		bodyFontFamily: trimmedText(json.bodyFontFamily) || null,
+		textGlow: optional(() => parseShadowList(json.textGlow, 'textGlow'), []),
+		navColorCycle: optional(() => (Array.isArray(json.navColorCycle)
 			? json.navColorCycle.map((color, index) => normalizeHexColor(color, `navColorCycle[${index}]`))
-			: [],
-		transparentNavbarSurface: !!json.transparentNavbarSurface,
-		isPixel: !!json.isPixel,
-		isGlass: !!json.isGlass,
+			: []), []),
+		// The version 1 copy of a transparent or glass nav sets this flag, so the version 2 file draws the same.
+		transparentNavbarSurface: transparentFlag || navSurface === 'transparent' || navSurface === 'glass',
+		navSurface,
+		isPixel: json.isPixel === true,
+		isGlass: json.isGlass === true,
+		accentTitles: json.accentTitles === true,
+		edgeGlow: json.edgeGlow === true,
+		outlinePanels: json.outlinePanels === true,
+		card: parseCard(json.card),
+		layout: json.layout && typeof json.layout === 'object' && !Array.isArray(json.layout) ? json.layout : null,
 		colors,
 		borders: {
 			cardBorder: parseBorderSide(bordersSource.cardBorder, 'borders.cardBorder'),
@@ -233,17 +270,17 @@ export const parseThemeSpec = (json) => {
 			cardRadius: parseBorderRadius(bordersSource.cardRadius, 'borders.cardRadius'),
 			chipRadius: parseBorderRadius(bordersSource.chipRadius, 'borders.chipRadius'),
 			chipBackground: normalizeHexColor(bordersSource.chipBackground, 'borders.chipBackground'),
-			focusGlow: parseShadowList(bordersSource.focusGlow, 'borders.focusGlow'),
-			navBorder: parseBorderSide(bordersSource.navBorder, 'borders.navBorder', true)
+			focusGlow: optional(() => parseShadowList(bordersSource.focusGlow, 'borders.focusGlow'), []),
+			navBorder: optional(() => parseBorderSide(bordersSource.navBorder, 'borders.navBorder', true), null)
 		},
-		semantic: parseColorGroup(json.semantic, 'semantic', DEFAULT_SEMANTIC),
+		semantic: parseColorGroup(json.semantic, DEFAULT_SEMANTIC),
 		book: {
-			...parseColorGroup(json.book, 'book', DEFAULT_BOOK_COLORS),
-			placeholderPalette: Array.isArray(json.book?.placeholderPalette)
+			...parseColorGroup(json.book, DEFAULT_BOOK_COLORS),
+			placeholderPalette: optional(() => (Array.isArray(json.book?.placeholderPalette)
 				? json.book.placeholderPalette.map((color, index) => normalizeHexColor(color, `book.placeholderPalette[${index}]`))
 				: typeof json.book?.placeholderPalette === 'string'
 					? [normalizeHexColor(json.book.placeholderPalette, 'book.placeholderPalette')]
-					: DEFAULT_BOOK_PLACEHOLDER_PALETTE.slice()
+					: DEFAULT_BOOK_PLACEHOLDER_PALETTE.slice()), DEFAULT_BOOK_PLACEHOLDER_PALETTE.slice())
 		}
 	};
 };

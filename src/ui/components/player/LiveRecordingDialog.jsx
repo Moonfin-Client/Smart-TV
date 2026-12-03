@@ -1,14 +1,16 @@
+import $L from '../../../services/i18n.js'
 import { Show, createEffect, createSignal, on, onCleanup } from 'solid-js'
 import TrackModal from './TrackModal.jsx'
 import GuidePopup from '../livetv/GuidePopup.jsx'
 import Spinner from '../Spinner.jsx'
 import { Kept } from '../library/pageKit.js'
-import { recordPromptPopup } from '../livetv/livetvPopups.js'
+import { recordPromptPopup, sharedPopup } from '../livetv/livetvPopups.js'
 import { textWidth, uiFont } from '../../text.js'
 import { hex } from '../../color.js'
 import * as settings from '../../../state/settings.js'
 import { recordPromptChannel } from '../../../utils/recordAiring.js'
 import { recordDialog, seriesDialog } from '../../../pages/Player/liveRecording.js'
+import { freshOtherOwners, ownersSupported } from '../../../services/recordingOwners.js'
 import { tx } from '../../fx.js'
 
 // What the live player's Record button opens: the airing program's recording, its series rule and
@@ -71,15 +73,37 @@ export default function LiveRecordingDialog(props) {
     }
     if (resolve) resolve(choice)
   }
-  // The Record prompt resolves with the choice, or null on Back. One asked for after the dialog
-  // closed answers as Back straight away.
-  const ask = (promptProps, live) =>
+  // The Record prompt or a shared warning resolves with the choice, or null on Back. One asked for
+  // after the dialog closed answers as Back straight away.
+  const ask = (model, live) =>
     new Promise((resolve) => {
       if (!live()) return resolve(null)
       resolver = resolve
-      setPrompt(recordPromptPopup({ ...promptProps, clockDisplay: settings.get('clockDisplay') }))
+      setPrompt(model)
       root.setFocus()
     })
+  // Other users who own the recording are named before it's canceled or changed, and Keep goes back
+  // to the list. The list comes back before going ahead too, so Series Settings opens with focus.
+  const warnFirst = (kind, id, change, go) => {
+    if (!ownersSupported()) return go()
+    const mine = gen
+    const live = () => mine === gen
+    const answer = (choice) => {
+      if (!live()) return
+      setView('main')
+      root.setFocus()
+      if (choice === 'go') go()
+    }
+    setView('airing')
+    setBusy(true)
+    root.setFocus()
+    freshOtherOwners(kind, id).then((others) => {
+      if (!live()) return
+      setBusy(false)
+      if (!others.length) return answer('go')
+      return ask(sharedPopup(change ? 'change' : 'cancel', others), live).then(answer)
+    })
+  }
   const showSeries = (r) => {
     rule = r
     setView('series')
@@ -92,14 +116,14 @@ export default function LiveRecordingDialog(props) {
       act(() => (r ? rec.updateSeries(r, id) : rec.recordSeries(id)))
     } else if (id === 'close') done()
     else if (id === 'record') {
-      if (s.timer) return act(() => rec.cancel())
+      if (s.timer) return warnFirst('timer', s.timer.Id, false, () => act(() => rec.cancel()))
       const mine = gen
       const live = () => mine === gen
       setView('airing')
       root.setFocus()
       rec
         .record({
-          prompt: (p) => ask(p, live),
+          prompt: (p) => ask(recordPromptPopup({ ...p, clockDisplay: settings.get('clockDisplay') }), live),
           setLoading: (on) => {
             if (live()) setBusy(on)
           },
@@ -107,10 +131,12 @@ export default function LiveRecordingDialog(props) {
         })
         .then(() => live() && done())
     } else if (id === 'settings') {
-      const mine = gen
-      rec.loadSeriesRule().then((r) => mine === gen && (r ? showSeries(r) : done()))
+      warnFirst('series', s.seriesTimerId, true, () => {
+        const mine = gen
+        rec.loadSeriesRule().then((r) => mine === gen && (r ? showSeries(r) : done()))
+      })
     } else if (id === 'series') {
-      if (s.seriesTimerId) act(() => rec.cancelSeries())
+      if (s.seriesTimerId) warnFirst('series', s.seriesTimerId, false, () => act(() => rec.cancelSeries()))
       else showSeries(null)
     }
   }
