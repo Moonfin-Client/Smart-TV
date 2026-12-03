@@ -137,7 +137,8 @@ for (const [what, result] of [
     const done = await auth.finishSignIn(SILO, result, silo)
     assert.equal(globalThis.__store.authenticated, false)
     assert.equal(globalThis.__auth.userId, null)
-    assert.deepEqual(await savedUsers(), result.SiloUsers.map((p) => p.Id).sort())
+    const saved = (await msm.getAllServersArray()).map((e) => [e.userId, e.siloAccountId, e.siloHasPin]).sort()
+    assert.deepEqual(saved, result.SiloUsers.map((p) => [p.Id, 'acct-a', p.SiloHasPin]).sort())
     assert.equal(await msm.getActiveServer(), null)
     assert.equal(await msm.getActiveServerId(), done.pickOnServer)
     assert.equal(await auth.restore(), false, 'a restart signs nobody in either')
@@ -155,7 +156,9 @@ await test('A Silo sign-in with one unlocked profile goes straight in', async ()
 await test('Adding a Silo household leaves the signed-in user active until the pick', async () => {
   const ids = await seed()
   await signInAs(ids.jf, 'jf')
-  await auth.finishSignIn(SILO, household(profile('main'), profile('kid')), silo)
+  const done = await auth.finishSignIn(SILO, household(profile('main'), profile('kid'), profile('new', true)), silo)
+  assert.equal(done.pickOnServer, ids.silo)
+  assert.deepEqual(await savedUsers(), ['jf', 'kid', 'main', 'new', 'other'])
   assert.equal(globalThis.__store.userId, 'jf')
   assert.equal(globalThis.__auth.userId, 'jf')
   assert.equal((await msm.getActiveServer()).userId, 'jf')
@@ -176,9 +179,14 @@ await test('When the account from before no longer signs in, the household being
   await signInAs(ids.silo, 'kid')
   const { api } = await import('../services/jellyfinApi.js')
   const read = api.getUserConfiguration
-  api.getUserConfiguration = async () => { throw new Error('down') }
+  const tried = []
+  api.getUserConfiguration = async () => {
+    tried.push(globalThis.__auth.userId)
+    throw new Error('down')
+  }
   try {
     assert.equal(await auth.returnToPrevious(), false)
+    assert.deepEqual(tried, ['jf'])
   } finally {
     api.getUserConfiguration = read
   }
