@@ -124,6 +124,8 @@ const TICKS = 10000000
 const SLIDESHOW_ERROR_DELAY = 2500
 // A Silo stream moves to a new token while it plays, and is reopened on it.
 const SILO_RENEWAL_CHECK_MS = 15000
+// A paused player closes instead of resuming once it's been in the background this long.
+const PAUSED_BACKGROUND_EXIT_MS = 15000
 // AVPlay logs every read of a live range, which only grows a segment at a time.
 const LIVE_RANGE_READ_MS = 2000
 // Cinema Mode's Skip button stays up for this much of a trailer, so only a longer one gets it.
@@ -2754,6 +2756,7 @@ export default function Player(props) {
     playback.reportBackgroundStop(posTicks())
     my.startReported = false
     my.reReport = true
+    my.hiddenAt = Date.now()
     my.suspended = engine.suspend()
   }
   function tizenForeground() {
@@ -2761,6 +2764,13 @@ export default function Player(props) {
     const sus = my.suspended
     my.suspended = null
     if (!sus || gone || my.stopped) return
+    // A paused player left in the background has already sent its stop, and reporting again later would overwrite
+    // progress made on another device since.
+    if (!sus.wasPlaying && Date.now() - my.hiddenAt > PAUSED_BACKGROUND_EXIT_MS && !party.inPartyOrGroup()) {
+      playback.discardCurrentSession()
+      exit()
+      return
+    }
     const mine = my.startGen
     const reload = () =>
       reloadHere().then((ok) => {
