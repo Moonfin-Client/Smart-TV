@@ -189,6 +189,7 @@ export default function Details(props) {
     const gen = ++m.gen
     const alive = () => gen === m.gen
     m.item = null
+    m.prerolls = null
     // An item from another server is read, drawn and acted on through that server.
     m.api = apiFor(props.server)
     m.srv = (props.server && props.server._serverUrl) || getServerUrl()
@@ -272,6 +273,8 @@ export default function Details(props) {
     m.item = item
     // Whether a recording is someone else's decides Add to My Recordings, which follows a moment later.
     if (!item.IsFolder && ownersCoverServer(m.srv)) lookupOwners({ itemIds: [item.Id] })
+    // The intros are asked for now, so Play finds them waiting. fetchPrerolls skips when Cinema Mode is off.
+    m.prerolls = isSeerrOnlyItem(item) ? null : { id: item.Id, p: fetchPrerolls(m.api, item, all()) }
     showNav()
     m.lists.cast = withServer(props.server, peopleOf(item))
     // The page draws before the tracks it opens on are worked out (that can read the season first),
@@ -1174,9 +1177,13 @@ export default function Details(props) {
   const playOwn = async (resume) => {
     const it = m.item
     const picks = streamPicks()
-    const parts = it.PartCount > 1 ? await m.api.getAdditionalParts(picks.mediaSourceId || it.Id).catch(() => null) : null
+    const early = !resume && m.prerolls && m.prerolls.id === it.Id ? m.prerolls.p : null
+    if (early) m.prerolls = null
+    const [parts, prerolls] = await Promise.all([
+      it.PartCount > 1 ? m.api.getAdditionalParts(picks.mediaSourceId || it.Id).catch(() => null) : null,
+      resume ? [] : (early || fetchPrerolls(m.api, it, all())).catch(() => []),
+    ])
     const partIds = ((parts && parts.Items) || []).map((p) => p.Id)
-    const prerolls = resume ? [] : await fetchPrerolls(m.api, it, all()).catch(() => [])
     if (prerolls.length) {
       playItem(prerolls[0], false, { queue: prerolls.map((p) => p.Id).concat(it.Id, partIds), prerolls: prerolls.length })
     } else {
