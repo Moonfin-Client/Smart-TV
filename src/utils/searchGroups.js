@@ -54,9 +54,10 @@ export const groupSearchResults = (items) => {
 export const searchLibrary = async (api, query, limit, serverType) => {
 	const page = (await api.search(query, limit))?.Items || [];
 	if (serverType !== 'jellyfin' || page.length < limit) return {Items: page};
-	// People and channels come from their own requests.
+	// People and channels come from their own requests. Jellyfin only returns programs when no
+	// types are named, so a programs search on its own always comes back empty.
 	const refills = await Promise.all(getSearchGroups()
-		.filter((g) => g.key !== 'people' && g.key !== 'channels')
+		.filter((g) => g.key !== 'people' && g.key !== 'channels' && g.key !== 'programs')
 		.filter((g) => page.filter((item) => g.types.includes(item.Type)).length < RESULT_CAP)
 		.map((g) => api.search(query, RESULT_CAP, g.types.join(',')).then((r) => r?.Items || [], () => [])));
 	const seen = new Set(page.map((item) => item.Id));

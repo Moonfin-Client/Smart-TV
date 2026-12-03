@@ -63,14 +63,15 @@ const metaRow = (out, pieces, x0, y0, maxW, t) => {
   let line = []
   let x = 0
   items.forEach((it) => {
-    const need = it.lead + it.w
-    if (line.length && x + need > maxW) {
+    if (line.length && x + it.lead + it.w > maxW) {
       lines.push(line)
       line = []
       x = 0
     }
-    line.push({ ...it, x })
-    x += need
+    // A wrapped line starts with its piece, not a dot.
+    const lead = line.length ? it.lead : 0
+    line.push({ ...it, lead, x })
+    x += lead + it.w
   })
   if (line.length) lines.push(line)
   let y = y0
@@ -262,6 +263,11 @@ const titleBlock = (out, d, x0, y0, maxW, t) => {
     const ink = d.person && t ? t.onSurface : '#ffffffff'
     lines.forEach((ln, i) => text(out, `title${i}`, x0, ty + i * 63.44, ln, 52, 'bold', ink, { lh: 63.44 }))
     y = ty + lines.length * 63.44
+  }
+  if (d.originalSubtitle) {
+    const oy = y + 4
+    text(out, 'origTitle', x0, oy, d.originalSubtitle, 22, 'medium', '#ffffffb8', { lh: 28, maxw: maxW, maxlines: 1 })
+    y = oy + 28
   }
   if (d.born) {
     const by = at()

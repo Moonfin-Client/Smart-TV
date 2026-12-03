@@ -284,8 +284,8 @@ export default function Tabline(props) {
       onEnter={enter}
       onBack={back}
     >
-      <view width={1920} height={124} colorTop="#000000bf" colorBottom="#00000059" />
-      <view y={124} width={1920} height={101} colorTop="#00000059" colorBottom="#00000000" />
+      <view width={1920} height={124} colorTop={theme().navPanel('#000000bf')} colorBottom={theme().navPanel('#00000059')} />
+      <view y={124} width={1920} height={101} colorTop={theme().navPanel('#00000059')} colorBottom="#00000000" />
       <view x={96} y={33} width={tabsW()} height={72} clipping>
         <view x={-scroll()} width={tabsEnd()} height={72} transition={{ x: { duration: fx } }}>
           <For each={tabKeys()}>
@@ -327,7 +327,7 @@ export default function Tabline(props) {
       <NavAvatar ref={(n) => (nodes.user = n)} x={1738} y={33} focused={isOn(userIndex())} opacity={userOpacity(tried())} />
       <view>
         <Show when={!props.preview}>
-          <MiniPlayer ref={(m) => (mini = m)} barBottom={105} surface={theme().navFill} ink={theme().onSurface} />
+          <MiniPlayer ref={(m) => (mini = m)} barBottom={105} ink={theme().onSurface} />
         </Show>
       </view>
     </view>

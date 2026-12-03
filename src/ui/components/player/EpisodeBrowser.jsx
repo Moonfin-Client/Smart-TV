@@ -333,7 +333,7 @@ export default function EpisodeBrowser(props) {
           y={34.39}
           maxWidth={1186.8}
           maxLines={1}
-          color={t().textGlow.length ? t().accent : t().onSurface}
+          color={t().accentTitles ? t().accent : t().onSurface}
         >
           {name() || ' '}
         </text>

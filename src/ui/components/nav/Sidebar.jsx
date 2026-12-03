@@ -152,16 +152,16 @@ export default function Sidebar(props) {
 
   const { avatar, name: userName, initial } = navUser(store)
   const clock = navClock(() => vis().showClock)
-  const clockColor = () => (t().id === 'neon_pulse' ? t().onSurface : rgba('#ffffff', 0.5))
-  const neonEdge = createMemo(() =>
-    t().id !== 'neon_pulse' || !open()
+  const clockColor = () => (t().accentTitles ? t().accentSecondary : rgba('#ffffff', 0.5))
+  const edgeGlows = createMemo(() =>
+    !t().edgeGlow || !open()
       ? []
       : [
-          glowShadow({ color: '#ff2e9266', x: 2, y: 0, blur: 12, spread: 0 }, 0),
-          glowShadow({ color: '#00e5ff54', x: 1, y: 0, blur: 10, spread: 0 }, 1),
+          glowShadow({ color: t().accentA(0.4), x: 2, y: 0, blur: 12, spread: 0 }, 0),
+          glowShadow({ color: t().accentSecondaryA(0.33), x: 1, y: 0, blur: 10, spread: 0 }, 1),
         ],
   )
-  const clockGlow = createMemo(() => (t().id === 'neon_pulse' ? textShadowCopies({ blur: 8, color: '#ff2e9259' }) : []))
+  const clockGlow = createMemo(() => (t().titleGlow ? textShadowCopies(t().titleGlow) : []))
   const glowList = createMemo(() => t().focusGlow.map(glowShadow))
   const userFocused = () => open() && cur() === 0
 
@@ -264,10 +264,10 @@ export default function Sidebar(props) {
         transition={{ x: grow, width: grow }}
       />
       <view>
-        <For each={neonEdge()}>{(e) => <view width={280} height={1080} color="#00000000" shadow={e.shadow} />}</For>
+        <For each={edgeGlows()}>{(e) => <view width={280} height={1080} color="#00000000" shadow={e.shadow} />}</For>
       </view>
       <view>
-        <Show when={t().id === 'neon_pulse' && open()}>
+        <Show when={t().edgeGlow && open()}>
           <view x={279} width={1} height={1080} color={t().accent} />
         </Show>
       </view>

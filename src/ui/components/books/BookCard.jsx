@@ -1,6 +1,6 @@
 import { For, Show } from 'solid-js'
 import { hex } from '../../color.js'
-import { glowShadow } from '../../theme.js'
+import { glowShadow, theme } from '../../theme.js'
 
 // Purely visual. Whatever lays the cards out owns focus and passes `focused`.
 const CLEAR = '#00000000'
@@ -22,7 +22,7 @@ export default function BookCard(props) {
       height={c().h + 78}
       pivot={0.5}
       transition={{ scale: { duration: 150, easing: 'ease-out' } }}
-      scale={props.focused && props.zoom !== false ? 1.05 : 1}
+      scale={props.focused && props.zoom !== false ? theme().cardFocusScale || 1.05 : 1}
     >
       <view>
         <Show when={props.focused}>

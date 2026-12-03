@@ -1,20 +1,19 @@
 import { For, createEffect, createMemo, createSignal, on, untrack } from 'solid-js'
 import PanelRow from './PanelRow.jsx'
-import { displayFont, fontFor, uiFont } from '../../text.js'
+import { displayFont, displaySpacing, fontFor, hasDisplayFace, uiFont } from '../../text.js'
 import { hex } from '../../color.js'
 import { textWidth } from './measure.js'
 import { layoutPanel, scrollFor } from './panelLayout.js'
 import { perfTier } from '../../tier.js'
 import { keyed } from './pageKit.js'
-import { NEON_GLOW } from './libraryChrome.js'
 import { rgba, theme } from '../../theme.js'
 
 // The library's centered dialogs (Sort & Filter, Display, Group By): a frosted card that scrolls
 // inside itself once it runs taller than 88 percent of the screen. Up and Down move between the rows
 // that take focus, Enter calls onPanelSelect(row) on the holder, and the page closes it on Back.
 // Its node has current(), currentRect(), select(id), reset() and step(d).
-// `neon` draws Neon Pulse: the title in the display face glowing in the accent, the headings cyan,
-// and the option rows focused and picked in the accent.
+// `themed` gives it the theme's looks: the title in its display face, spacing and text glow, accent
+// titles with accentSecondary headings, and edge-glow option rows focused and picked in the accent.
 // shortcut: the card's backdrop blur isn't drawn, only its 92 percent tint. Add a blurred copy of the
 // screen behind it if the tint alone reads differently on TVs.
 const FOCUSABLE = { check: 1, radio: 1, clear: 1, more: 1, section: 1, search: 1 }
@@ -128,14 +127,14 @@ export default function LibraryPanel(props) {
       <view x={left()} y={top()} width={width()} height={height()} clipping>
         <view y={-scroll()} width={width()} height={laid().height}>
           <text
-            fontFamily={props.neon ? displayFont('bold', props.title || '') : titleFont}
+            fontFamily={props.themed && hasDisplayFace() ? displayFont('bold', props.title || '') : titleFont}
             fontSize={29}
             x={37}
             y={31}
             lineHeight={33}
-            letterSpacing={props.neon ? 0.4 : 0}
-            color={props.neon ? '#ff2e92' : t.onSurface}
-            textShadow={props.neon ? NEON_GLOW : undefined}
+            letterSpacing={props.themed ? displaySpacing() : 0}
+            color={props.themed && t.accentTitles ? t.accent : t.onSurface}
+            textShadow={(props.themed && t.titleGlow) || undefined}
           >
             {props.title || ''}
           </text>
@@ -143,7 +142,7 @@ export default function LibraryPanel(props) {
             <For each={rows.keys()}>
               {(k) => {
                 const row = rows.item(k)
-                return <PanelRow r={row()} neon={props.neon} focused={focused() && row().fi === cur()} />
+                return <PanelRow r={row()} themed={props.themed} focused={focused() && row().fi === cur()} />
               }}
             </For>
           </view>

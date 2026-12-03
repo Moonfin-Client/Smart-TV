@@ -12,6 +12,7 @@ import {createSiloEvents, noteSiloPlaybackEnded} from './siloEvents';
 import {findSiloMoonbase} from './siloMoonbase';
 import {createSiloItems} from './siloItems';
 import {createSiloPlayback} from './siloPlayback';
+import {endSiloPlaybackControl, followSiloPlaybackControl, forgetSiloPlaybackControlServer} from './siloPlaybackControl';
 import {createSiloPlayerExtras, siloPlayingFile} from './siloPlayerExtras';
 import {createSiloTrackChoices} from './siloTrackChoices';
 import {siloItemMediaSources} from './siloMediaSources';
@@ -24,6 +25,8 @@ import {
 } from './siloMapper';
 
 const SYSTEM_INFO_PATH = '/api/v2/system/info';
+// Sign-out doesn't wait longer than this on a Silo server it can't reach.
+const LOGOUT_TIMEOUT_MS = 3000;
 
 // The profile last reported locked to the app, until its PIN is proved again. Shared by every api instance, since the
 // PIN gate proves it through one of its own.
@@ -269,7 +272,22 @@ export const createSiloApi = ({getBaseUrl, getToken, getUserId, getDeviceInfo, p
 		getDeviceInfo,
 		platform,
 		getItem: (itemId, fileId) => items.readItem(itemId, fileId),
-		onPlaying: extras.notePlayingFile
+		onPlaying: extras.notePlayingFile,
+		// The lane is this server's: its tickets, URL and token, whichever server is signed in.
+		onSessionPlaying: ({sessionId, installationId, live, retire}) => followSiloPlaybackControl({
+			baseUrl: base(),
+			sessionId,
+			appVersion: getDeviceInfo().appVersion,
+			live,
+			retire,
+			capabilities: () => call('/api/v2/playback/sessions/control/capabilities'),
+			ticket: () => call(`/api/v2/playback/sessions/${encodeURIComponent(sessionId)}/control/ws-ticket`, {
+				method: 'POST', body: {installation_id: installationId}
+			}),
+			// A token with no lifetime would renew every few seconds, so Silo's four-hour limit is the only one then.
+			accessExpiresAt: () => (session()?.tokens?.lifetimeMs > 0 ? session().tokens.expiresAt : null)
+		}),
+		onSessionEnded: (sessionId) => endSiloPlaybackControl(base(), sessionId)
 	});
 
 	const forgetCatalog = () => {
@@ -408,16 +426,21 @@ export const createSiloApi = ({getBaseUrl, getToken, getUserId, getDeviceInfo, p
 			return openLogin(pair);
 		},
 
-		// Ends the login on Silo too, so its refresh token dies with it. Signed out here whatever Silo answers.
+		// Ends the login on Silo too, so its refresh token dies with it. Signed out here whatever Silo answers. An expired
+		// token is refreshed first, marked as signing out so a refused refresh doesn't send the app to sign-in. A login
+		// opened again while this was out is left alone.
 		logout: async () => {
 			const current = session();
 			if (!current) return;
+			forgetSiloPlaybackControlServer(base());
+			const identity = current.identity;
+			current.signingOut = identity;
 			try {
-				await call('/api/v2/auth/logout', {method: 'POST', profile: false});
+				await call('/api/v2/auth/logout', {method: 'POST', profile: false, timeoutMs: LOGOUT_TIMEOUT_MS});
 			} catch (err) {
 				if (err.status !== 401) console.warn('[Silo] Sign-out failed on the server:', err);
 			} finally {
-				closeSiloSession(current);
+				if (current.identity === identity) closeSiloSession(current);
 			}
 		},
 

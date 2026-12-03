@@ -1,5 +1,5 @@
 import { createRequire } from "node:module"
-import { cpSync, existsSync, realpathSync } from "node:fs"
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs"
 import { readFile } from "node:fs/promises"
 import path from "node:path"
 import type { Plugin } from "esbuild"
@@ -109,6 +109,17 @@ const copyPublicAssets = () => {
     }
 }
 
+// The sideload zip goes in out/ next to the other platforms' packages. Source maps stay out, since only
+// the host debugger and Roku's cloud compiler read them, and the 16 MB map would break the 4 MB cap.
+const { zipSync } = appRequire("fflate")
+const zipPackage = ({ pkgDir }: { pkgDir: string }) => {
+    const files = readdirSync(pkgDir, { recursive: true, encoding: "utf8" }).filter(f => !f.endsWith(".map") && statSync(path.join(pkgDir, f)).isFile())
+    const entries = Object.fromEntries(files.map(f => [f.split(path.sep).join("/"), readFileSync(path.join(pkgDir, f))]))
+    const out = path.resolve(here, "../out")
+    mkdirSync(out, { recursive: true })
+    writeFileSync(path.join(out, `Moonfin_Roku_v${version}.zip`), zipSync(entries, { level: 9 }))
+}
+
 const steps = { preBuild: copyPublicAssets, plugins: [{ plugin: solidtv, position: { before: "solid" as const } }] }
 
 const configuration: RokuConfig = {
@@ -141,7 +152,7 @@ const configuration: RokuConfig = {
             rsg_version: "2.0"
         }
     },
-    pipeline: { build: steps, startDev: steps }
+    pipeline: { build: { ...steps, postBuild: zipPackage }, startDev: steps }
 }
 
 export default configuration

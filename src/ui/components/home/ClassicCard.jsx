@@ -6,13 +6,13 @@ import LabelSet from './LabelSet.jsx'
 import SeerrBanner from './SeerrBanner.jsx'
 import { labelSets, watchMarks } from './cardMarks.js'
 import { cssShift, uiFont } from '../../text.js'
-import { shadowColor } from '../../theme.js'
+import { glowShadow, shadowColor } from '../../theme.js'
 import { hex } from '../../color.js'
 import { tx } from '../../fx.js'
 
 // One card of a Classic row: the row's artwork in its own shape, the title and a detail line under
-// it that scroll while focused when they don't fit, and with Card Focus Zoom a 5 percent grow on
-// focus. The row owns focus. While its preview plays (`vid`) the card drops its zoom and the art
+// it that scroll while focused when they don't fit, and with Card Focus Zoom a grow on focus (look.js
+// focusScale). The row owns focus. While its preview plays (`vid`) the card drops its zoom and the art
 // fades out with its badges, so the video under the canvas shows.
 // Props: `card` (cards.js classicCard), `focused`, `look` (look.js homeLook), `vid`, `x`, `ref`.
 
@@ -68,6 +68,8 @@ export default function ClassicCard(props) {
   const L = () => props.look
   const [seen, bump] = useMarks(c)
   const radius = () => (c().circle ? c().w / 2 : L().classicRadius)
+  const corners = () => (c().circle ? c().w / 2 : L().classicRadii)
+  const glows = createMemo(() => L().cardGlow.map(glowShadow))
   const labels = createMemo(() => {
     const s = seen()
     return labelSets(s.badges, c(), c().w, c().h, s.incomplete, bump)
@@ -94,15 +96,20 @@ export default function ClassicCard(props) {
       height={c().h}
       pivot={0.5}
       zIndex={props.focused ? 10 : 0}
-      scale={props.focused && L().zoom && !props.vid ? 1.05 : 1}
+      scale={props.focused && L().zoom && !props.vid ? L().focusScale : 1}
       transition={{ scale: { duration: 150, easing: 'ease-out' } }}
     >
+      <view>
+        <For each={glows()}>
+          {(g) => <view width={c().w} height={c().h} borderRadius={radius()} color="#00000000" shadow={g.shadow} alpha={props.focused ? 1 : 0} />}
+        </For>
+      </view>
       <view alpha={props.vid ? 0 : 1} transition={tx({ alpha: { duration: L().tier === 'high' ? 300 : 0 } })}>
         <Show
           when={c().image}
           fallback={
             <>
-              <view width={c().w} height={c().h} borderRadius={radius()} color={L().placeholder} linearGradient={L().placeholderWash} />
+              <view width={c().w} height={c().h} borderRadius={corners()} color={L().placeholder} linearGradient={L().placeholderWash} />
               <text
                 x={12}
                 y={c().h / 2}
@@ -127,12 +134,12 @@ export default function ClassicCard(props) {
             height={c().h}
             src={c().image}
             textureOptions={c().contain ? CONTAIN : COVER}
-            borderRadius={radius()}
+            borderRadius={corners()}
             border={L().border.w ? { width: L().border.w, color: hex(L().border.color) } : undefined}
           />
         </Show>
         <Show when={c().genre}>
-          <view width={c().w} height={c().h} borderRadius={radius()} color="#00000073">
+          <view width={c().w} height={c().h} borderRadius={corners()} color="#00000073">
             <text
               x={12}
               y={c().h / 2}
@@ -298,14 +305,14 @@ export default function ClassicCard(props) {
       <view
         width={c().w}
         height={c().h}
-        borderRadius={radius()}
+        borderRadius={corners()}
         color="#00000000"
-        border={{ width: 4, color: hex(L().focus) }}
+        border={{ width: L().focusRing, color: hex(L().focus) }}
         alpha={props.focused ? 1 : 0}
         transition={tx({ alpha: { duration: L().borderMs } })}
       />
       <Show when={c().banner}>
-        <SeerrBanner w={c().w} h={c().h} card={c()} inset={props.focused ? 4 : L().border.w} radius={radius()} ms={0} />
+        <SeerrBanner w={c().w} h={c().h} card={c()} inset={props.focused ? L().focusRing : L().border.w} radius={radius()} ms={0} />
       </Show>
       {/* Marks arrive after the card has drawn, so each keeps its place in a container of its own. */}
       <view>

@@ -3,6 +3,7 @@
 import $L from '../../../services/i18n.js'
 import { fontFor, uiFont } from '../../../ui/text.js'
 import { textWidth, wrapLines } from '../../../ui/components/details/measure.js'
+import { formatDetailReleaseDate } from '../../../utils/dateFormat.js'
 import { formatDuration, getImageUrl } from '../../../utils/helpers.js'
 import { personDateLines } from '../../../utils/personCredits.js'
 import { offersFavorite } from '../personFavorite.js'
@@ -81,7 +82,8 @@ export const paintSeason = (comp, d) => {
     lines.forEach((ln, i) => text(o, `title${i}`, x0, y + i * 55.2, ln, 48, 'bold', t.onSurface, { lh: 55.2 }))
     y += lines.length * 55.2
     const facts = []
-    if (it.ProductionYear) facts.push({ text: String(it.ProductionYear) })
+    const releaseDate = formatDetailReleaseDate(it, { showFullDate: Boolean(d.settings?.detailShowFullDate), dateFormat: d.settings?.dateFormat })
+    if (releaseDate) facts.push({ text: releaseDate })
     if (it.OfficialRating) facts.push({ text: it.OfficialRating, badge: true })
     facts.push({ text: `${episodes.length} ${episodes.length !== 1 ? $L('Episodes') : $L('Episode')}` })
     if (it.Genres && it.Genres.length) facts.push({ text: it.Genres.slice(0, 3).join(' • ') })
@@ -159,16 +161,16 @@ const personHead = (comp, d) => {
   const out = list()
   const st = comp._person
   const left = d.left
-  // The photo: 220 round inside a 3px ring in the focus color, with 6px under it. Neon Pulse rings it in
-  // pink and trades the shadow for a pink glow.
-  const shadow = t.neon ? { color: '#ff2e9233', x: 0, y: 0, blur: 14, spread: 0 } : { color: '#00000080', x: 0, y: 8, blur: 32, spread: 0 }
+  // The photo: 220 round inside a 3px ring in the focus color, with 6px under it. An edge-glow theme
+  // rings it in its accent and trades the shadow for an accent glow.
+  const shadow = t.edgeGlow ? { color: t.accentA(0.2), x: 0, y: 0, blur: 14, spread: 0 } : { color: '#00000080', x: 0, y: 8, blur: 32, spread: 0 }
   rect(out, { k: 'photoShadow', x: left, y: PAD_TOP, w: 226, h: 226, r: 113, color: '#00000001', shadow })
   if (it.ImageTags && it.ImageTags.Primary) img(out, { k: 'photo', x: left + 3, y: PAD_TOP + 3, w: 220, h: 220, r: 110, src: getImageUrl(d.server, it.Id, 'Primary', { maxHeight: 450, quality: 90 }) })
   else {
     rect(out, { k: 'photoPh', x: left + 3, y: PAD_TOP + 3, w: 220, h: 220, r: 110, color: t.os(0.08) })
     img(out, { k: 'photoIcon', x: left + 81, y: PAD_TOP + 81, w: 64, h: 64, src: 'icons/cls_person.webp', color: t.os(0.25) })
   }
-  rect(out, { k: 'photoRing', x: left, y: PAD_TOP, w: 226, h: 226, r: 113, color: '#00000001', bw: 3, bc: t.neon ? '#ff2e9273' : t.focus })
+  rect(out, { k: 'photoRing', x: left, y: PAD_TOP, w: 226, h: 226, r: 113, color: '#00000001', bw: 3, bc: t.edgeGlow ? t.accentA(0.45) : t.focus })
 
   const x0 = left + 220 + 40
   const w = d.contentW - 260

@@ -165,8 +165,8 @@ export default function Reel(props) {
       </view>
       <view width={1920} height={1080} alpha={open() ? 1 : 0}>
         <view width={1920} height={1080} color="#0000004d" />
-        <view width={406} height={1080} colorLeft="#08090bf5" colorRight="#08090be0" />
-        <view x={406} width={374} height={1080} colorLeft="#08090be0" colorRight="#08090b00" />
+        <view width={406} height={1080} colorLeft={theme().navPanel('#08090bf5')} colorRight={theme().navPanel('#08090be0')} />
+        <view x={406} width={374} height={1080} colorLeft={theme().navPanel('#08090be0')} colorRight="#08090b00" />
         <view ref={avatarNode} x={38} y={35} width={65} height={65} borderRadius={32.5} color="#ffffffff" alpha={onAvatar() ? 1 : 0} />
         <view x={42} y={39} width={57} height={57} borderRadius={28.5} color="#2b3440ff">
           <text

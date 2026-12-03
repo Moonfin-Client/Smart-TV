@@ -3,7 +3,7 @@ import { theme, shadowColor } from '../theme.js'
 import { hex } from '../color.js'
 import { perfTier } from '../tier.js'
 import { cssShadow } from './account/gradient.js'
-import { displayFont, fontFor, textReady, themeSpacing, uiFont } from '../text.js'
+import { displayFont, displaySpacing, fontFor, textReady, themeSpacing, uiFont } from '../text.js'
 import { roboto } from './shell/MessageMarkdown.js'
 import { OverNav } from '../layers.jsx'
 import { alertLayout, cardLayout, dp } from './dialogLayout.js'
@@ -74,8 +74,8 @@ export default function Dialog(props) {
           y={L().titleY}
           lineHeight={53.29}
           maxWidth={L().contentW}
-          color={t().textGlow.length ? t().accent : t().onSurface}
-          letterSpacing={t().textGlow.length ? 0.4 : 0}
+          color={t().accentTitles ? t().accent : t().onSurface}
+          letterSpacing={displaySpacing()}
         >
           {props.title || ' '}
         </text>

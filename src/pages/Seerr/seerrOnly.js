@@ -5,6 +5,7 @@
 import * as seerrApi from '../../services/seerrApi.js'
 import { checkSeerr } from '../../state/seerr.js'
 import { buildSeerrDetailItem } from '../../utils/seerrDetailItem.js'
+import { discoverRegion } from '../../utils/seerrStreaming.js'
 import { libraryIdOf } from '../../utils/seerrTarget.js'
 import { loadRecord } from '../Details/load.js'
 
@@ -14,11 +15,16 @@ export const loadSeerrOnlyRecord = async (mediaType, mediaId) => {
   const type = mediaType === 'tv' ? 'tv' : 'movie'
   const seerr = await Promise.resolve(checkSeerr()).catch(() => null)
   if (!seerr || !seerr.available) return { blocked: true }
-  const details = await (type === 'tv' ? seerrApi.getTv(mediaId) : seerrApi.getMovie(mediaId)).catch(() => null)
+  const [details, user, publicSettings] = await Promise.all([
+    (type === 'tv' ? seerrApi.getTv(mediaId) : seerrApi.getMovie(mediaId)).catch(() => null),
+    seerrApi.getUser().catch(() => null),
+    seerrApi.getPublicSettings().catch(() => null),
+  ])
   if (!details) return { blocked: true }
   const owned = libraryIdOf(details.mediaInfo)
   if (owned) return loadRecord(owned, null)
-  return { item: { ...buildSeerrDetailItem(details, type), _seerrMediaId: Number(mediaId), _seerrMediaType: type } }
+  const item = buildSeerrDetailItem(details, type, discoverRegion(user, publicSettings))
+  return { item: { ...item, _seerrMediaId: Number(mediaId), _seerrMediaType: type } }
 }
 
 // The Seerr-only rules over the overlay pages/Details/seerr.js loads: with nothing owned one

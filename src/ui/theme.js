@@ -1,6 +1,6 @@
 // The active theme as renderer colors ('#rrggbbaa'), resolved from visualTheme or customThemeId, the
 // OLED crush, the focus color setting and the navbar color and opacity.
-import { resolveThemeById, isBuiltInThemeId, getAvailableThemes, replaceCustomThemes, registerStoreTheme } from '../theme/themeRegistry.js'
+import { resolveThemeById, isBuiltInThemeId, getAvailableThemes, getPreviewTheme, registerStoreTheme, setPreviewTheme } from '../theme/themeRegistry.js'
 import { parseThemeSpec, isValidHexColor, relativeLuminance, contrastRatio, MIN_BUTTON_CONTRAST } from '../theme/themeSpec.js'
 import { resolveOverlayColor } from '../theme/overlayColors.js'
 import { applyOledMode } from '../utils/oledMode.js'
@@ -8,17 +8,62 @@ import { getFromStorage } from '../services/storage.js'
 import * as settings from '../state/settings.js'
 import { getStore } from '../state/store.js'
 
-import { lc, rgba, shadowColor } from './themeColor.js'
+import { hex2, lc, rgba, rgbTriplet, shadowColor } from './themeColor.js'
 
 export { lc, rgba, shadowColor }
 
 // Ink for text on a fill, black on a bright one and white on a dim one (themeSpec's inkOn).
 const inkOn = (argb, a) => (relativeLuminance(argb) > 0.179 ? rgba('#000000', a) : rgba('#ffffff', a))
 
+// An '#AARRGGBB' color laid over an opaque one, as an opaque '#FFRRGGBB'.
+const over = (fg, bg) => {
+  const a = parseInt(fg.slice(1, 3), 16) / 255
+  const ch = (i) => hex2(parseInt(fg.slice(i, i + 2), 16) * a + parseInt(bg.slice(i, i + 2), 16) * (1 - a))
+  return '#FF' + ch(3) + ch(5) + ch(7)
+}
+
+// The fill the renderer draws for glass, since it can't blur what's behind.
+const GLASS_FILL = rgba('#ffffff', 0.08)
+const alphaOf = (color) => parseInt(color.slice(7, 9) || 'ff', 16)
+
+// A bar's own fill ('#rrggbbaa') for a theme's navSurface, from its solid fill.
+export const navSurfaceFill = (surface, solid) => {
+  if (surface === 'translucent') return solid.slice(0, 7) + hex2(alphaOf(solid) * 0.7)
+  if (surface === 'transparent') return '#00000000'
+  return surface === 'glass' ? GLASS_FILL : solid
+}
+
+// The backing a nav drawer or Tabline draws behind its labels, so they read over the page. Solid and
+// transparent keep it as it is, translucent draws it at 70 percent and glass frosts it.
+export const navSurfacePanel = (surface, color) => {
+  if (surface === 'translucent') return color.slice(0, 7) + hex2(alphaOf(color) * 0.7)
+  if (surface !== 'glass') return color
+  const ch = (i) => hex2(parseInt(color.slice(i, i + 2), 16) * 0.92 + 255 * 0.08)
+  return '#' + ch(1) + ch(3) + ch(5) + color.slice(7, 9)
+}
+
+// The top pill's fill, border ({ w, color } or null) and corners for a theme spec over its solid nav
+// fill. A glass theme or surface frosts the pill instead of tinting it, and since the renderer can't
+// blur what's behind, that's the frosted fill and a hairline. The theme's navBorder wins over the
+// hairline, and a pixel theme squares the pill off.
+export const navPillLook = (spec, solid) => {
+  const glass = spec.isGlass || spec.navSurface === 'glass'
+  const b = spec.borders.navBorder
+  return {
+    fill: glass ? GLASS_FILL : navSurfaceFill(spec.navSurface, solid),
+    border: b ? { w: b.width, color: lc(b.color) } : glass ? { w: 1, color: rgba('#ffffff', 0.12) } : null,
+    square: !!spec.isPixel,
+  }
+}
+
+const corners = (r) => [r.topLeft, r.topRight, r.bottomRight, r.bottomLeft]
+
 const shadows = (list) =>
   (list || []).map((s) => ({ color: lc(s.color), x: s.offsetX || 0, y: s.offsetY || 0, blur: s.blurRadius || 0, spread: s.spreadRadius || 0 }))
 
 export const activeThemeId = (s) => {
+  const preview = getPreviewTheme()
+  if (preview) return preview.id
   const custom = s.customThemeId
   if (custom && getAvailableThemes()[custom]) return custom
   return isBuiltInThemeId(s.visualTheme) ? s.visualTheme : 'moonfin'
@@ -38,17 +83,37 @@ const build = (s) => {
   const inkFor = (fill) => (contrastRatio(fill, c.onSurface) >= MIN_BUTTON_CONTRAST ? lc(c.onSurface) : inkOn(fill, 0.92))
   const overlay = resolveOverlayColor(s.navbarColor)
   const navOpacity = (s.navbarOpacity == null ? 50 : s.navbarOpacity) / 100
-  const focus = isValidHexColor(s.focusBorderColor) ? lc(s.focusBorderColor) : lc(b.focusBorder.color)
+  const navSolid = lc('#FF' + overlay.slice(1), navOpacity)
+  // A previewed theme shows its own focus color, as picking it would: a built-in pick writes its
+  // named color, which is the one its focus border has.
+  const ownFocus = !!getPreviewTheme()
+  const focus = isValidHexColor(s.focusBorderColor) && !ownFocus ? lc(s.focusBorderColor) : lc(b.focusBorder.color)
   const buttonInk =
     contrastRatio(c.buttonFocused, c.onButtonFocused) >= MIN_BUTTON_CONTRAST ? lc(c.onButtonFocused) : inkOn(c.buttonFocused, 0.92)
+  // Label ink on a buttonActive fill laid over the page: onAccent where it reads at 3:1, else black or white.
+  // Built-ins keep onAccent, since Moonfin's white on its cyan is only 2.86:1.
+  const activeFill = over(c.buttonActive, over(c.background, '#FF000000'))
+  const activeReads = isBuiltInThemeId(theme.id) || contrastRatio(over(c.onAccent, activeFill), activeFill) >= MIN_BUTTON_CONTRAST
+  const activeInk = activeReads ? lc(c.onAccent) : inkOn(activeFill, 1)
   const cycle = theme.navColorCycle.map((x) => lc(x))
   return {
     id: theme.id,
     isGlass: theme.isGlass,
     isPixel: theme.isPixel,
     fontFamily: theme.fontFamily,
+    bodyFontFamily: theme.bodyFontFamily,
+    // The pixel face draws at 60 percent wherever a theme sets text in it.
+    textScale: theme.fontFamily === 'EightBitHero' || theme.bodyFontFamily === 'EightBitHero' ? 0.6 : 1,
     transparentNavbarSurface: theme.transparentNavbarSurface,
+    accentTitles: theme.accentTitles,
+    edgeGlow: theme.edgeGlow,
+    navSurface: theme.navSurface,
+    // How much a focused card grows, or null for each card's own growth.
+    cardFocusScale: theme.card.focusScale,
+    cardFocusEffect: theme.card.focusEffect,
     textGlow: shadows(theme.textGlow),
+    // The glow a title in the accent wears when the theme glows its display text.
+    titleGlow: theme.textGlow.length ? { color: lc(c.accent, 0.35), x: 0, y: 0, blur: 8 } : null,
     oled: s.oledMode === 'subtle' || s.oledMode === 'vivid' ? s.oledMode : '',
 
     background: lc(c.background),
@@ -57,13 +122,19 @@ const build = (s) => {
     onSurface: lc(c.onSurface),
     surfaceVariant: lc(c.surfaceVariant),
     scrim: lc(c.scrim),
+    // The scrim's color at a site's own alpha, and as the "r, g, b" a baked scrim layer takes.
+    scrimA: (a) => rgba(lc(c.scrim), a),
+    scrimRgb: rgbTriplet(lc(c.scrim)),
     accent: lc(c.accent),
     accentA: (a) => lc(c.accent, a),
+    accentSecondary: lc(c.accentSecondary),
+    accentSecondaryA: (a) => lc(c.accentSecondary, a),
     onAccent: lc(c.onAccent),
     buttonNormal: lc(c.buttonNormal),
     buttonFocused: lc(c.buttonFocused),
     buttonDisabled: lc(c.buttonDisabled),
     buttonActive: lc(c.buttonActive),
+    onButtonActive: activeInk,
     onButtonNormal: lc(c.onButtonNormal),
     onButtonFocused: buttonInk,
     onButtonDisabled: lc(c.onButtonDisabled),
@@ -82,6 +153,8 @@ const build = (s) => {
     recordingActive: lc(c.recordingActive),
     recordingScheduled: lc(c.recordingScheduled),
     error: lc(c.error || '#FFCF6679'),
+    // A card's own fill, surfaceVariant when the theme doesn't set one.
+    card: lc(c.card || c.surfaceVariant),
     status: {
       available: lc(theme.semantic.statusAvailable),
       requested: lc(theme.semantic.statusRequested),
@@ -91,6 +164,8 @@ const build = (s) => {
       movie: lc(theme.semantic.mediaTypeBadgeMovie),
       show: lc(theme.semantic.mediaTypeBadgeShow),
     },
+    // The book screens' own colors, as the theme's '#AARRGGBB'.
+    book: theme.book,
     statusInk: {
       available: inkFor(theme.semantic.statusAvailable),
       downloading: inkFor(theme.semantic.statusDownloading),
@@ -106,19 +181,33 @@ const build = (s) => {
     // theme's glow, as a list of { color, x, y, blur, spread } (empty for most themes).
     focus,
     focusWidth: b.focusBorder.width,
+    // A focused card's ring, Core's max(3, width) on this canvas. That's 4px for every built-in.
+    focusRing: Math.max(4, Math.round((b.focusBorder.width * 4) / 3)),
+    // The theme's glow around a focused card, for a card.focusEffect of glow.
+    cardGlow: theme.card.focusEffect === 'glow' ? shadows(b.focusGlow) : [],
+    // The focus ring an edge-glow theme draws where others draw a fixed one, in the focus color: twice
+    // the theme's width on this canvas, in whole pixels.
+    edgeRingW: Math.round(b.focusBorder.width * 2),
     focusGlow: shadows(b.focusGlow),
     cardRadius: b.cardRadius.topLeft,
     chipRadius: b.chipRadius.topLeft,
+    // Every card corner, as the renderer's [topLeft, topRight, bottomRight, bottomLeft].
+    cardRadii: corners(b.cardRadius),
     chipBackground: lc(b.chipBackground),
     chipBorder: { w: b.chipBorder.width, color: lc(b.chipBorder.color) },
     cardBorder: { w: b.cardBorder.width, color: lc(b.cardBorder.color) },
     navBorder: b.navBorder ? { w: b.navBorder.width, color: lc(b.navBorder.color) } : null,
 
-    // The nav: its overlay fill (the Navbar Color at the Navbar Opacity, which the sidebar rail
-    // wears on every theme and the top pill clears for a transparent-nav theme), the resting item
-    // color (onSurface at 60 percent, or the theme's per-slot cycle), and the focused fill and ink.
-    navOverlay: lc('#FF' + overlay.slice(1), navOpacity),
-    navFill: theme.transparentNavbarSurface ? '#00000000' : lc('#FF' + overlay.slice(1), navOpacity),
+    // The nav. A bar's fill (the top pill, Atlas and the mini player) follows the theme's navSurface
+    // from the Navbar Color at the Navbar Opacity. The classic sidebar's drawer backs onto that color
+    // and the other drawers onto their own (navPanel). A glass theme or surface frosts the top pill
+    // and the mini player (navPill). Then the resting item color (onSurface at 60 percent, or the
+    // theme's per-slot cycle), and the focused fill and ink.
+    navOverlay: navSurfacePanel(theme.navSurface, navSolid),
+    navFill: navSurfaceFill(theme.navSurface, navSolid),
+    navGlass: theme.isGlass || theme.navSurface === 'glass',
+    navPill: navPillLook(theme, navSolid),
+    navPanel: (color) => navSurfacePanel(theme.navSurface, color),
     navItem: os(0.6),
     navCycle: cycle,
     navSlot: (slot) => (cycle.length ? cycle[(slot - 1) % cycle.length] : os(0.6)),
@@ -150,29 +239,32 @@ export const theme = () => {
   return cached
 }
 
-// Theme Store themes and the server's custom themes, from the last sync this device saw.
-// shortcut: there's no server theme sync, so a custom theme picked on another client
-// shows only once the 'customThemes' cache holds it. Add the fetch with the Moonbase sync.
+// Repaints with the theme list as it is now, after a theme was added, removed or edited under its id.
+export const noteThemesChanged = () => {
+  catalog++
+  const st = getStore()
+  if (st) st.settingsVersion = st.settingsVersion + 1
+}
+
+// Draws [spec]'s looks without saving anything, until it's called with null.
+export const previewTheme = (spec) => {
+  setPreviewTheme(spec)
+  noteThemesChanged()
+}
+
+// The Theme Store themes saved on this TV. The server's themes come with the sign-in (state/serverThemes.js).
 export const loadSavedThemes = async () => {
-  const parse = (stored) => {
-    const out = []
-    if (!stored || typeof stored !== 'object') return out
+  const stored = await getFromStorage('storeThemes').catch(() => null)
+  if (stored && typeof stored === 'object') {
     Object.keys(stored).forEach((k) => {
       try {
-        out.push(parseThemeSpec(stored[k]))
+        registerStoreTheme(parseThemeSpec(stored[k]))
       } catch (e) {
         // A malformed theme is skipped.
       }
     })
-    return out
   }
-  const [store, custom] = await Promise.all([getFromStorage('storeThemes').catch(() => null), getFromStorage('customThemes').catch(() => null)])
-  parse(store).forEach((spec) => registerStoreTheme(spec))
-  const specs = parse(custom)
-  if (specs.length) replaceCustomThemes(specs)
-  catalog++
-  const st = getStore()
-  if (st) st.settingsVersion = st.settingsVersion + 1
+  noteThemesChanged()
 }
 
 // The classic sidebar's rail, collapsed and open.

@@ -59,3 +59,44 @@ jobs:
           console.log(`${files.length} files, ${broken} broken`);
           process.exit(broken ? 1 : 0);
           EOF
+
+      # Strings are filled with replace('{name}', ...) at runtime, so a translated
+      # name like {tidpunkt} shows on screen as typed instead of failing a build.
+      - name: Check placeholder names
+        run: |
+          node - <<'EOF'
+          const fs = require('fs');
+          const path = require('path');
+          const dir = 'public/resources';
+          const names = (s) => {
+            const out = [];
+            s.replace(/\{\s*([A-Za-z_]\w*)\s*\}/g, (m, n) => { if (out.indexOf(n) < 0) out.push(n); return m; });
+            return out;
+          };
+          const braces = (list) => list.map((n) => '{' + n + '}').join(', ');
+
+          let errors = 0;
+          for (const entry of fs.readdirSync(dir, {withFileTypes: true})) {
+            const file = path.join(dir, entry.name, 'strings.json');
+            if (!entry.isDirectory() || !fs.existsSync(file)) continue;
+            const text = fs.readFileSync(file, 'utf8');
+            const lines = text.split('\n');
+            for (const [key, value] of Object.entries(JSON.parse(text))) {
+              if (typeof value !== 'string') continue;
+              const want = names(key);
+              const got = names(value);
+              const unknown = got.filter((n) => want.indexOf(n) < 0);
+              const missing = want.filter((n) => got.indexOf(n) < 0);
+              if (!unknown.length && !missing.length) continue;
+              const line = lines.findIndex((l) => l.indexOf(JSON.stringify(key) + ':') >= 0) + 1 || 1;
+              if (unknown.length) {
+                errors++;
+                console.log(`::error file=${file},line=${line}::"${key}" uses ${braces(unknown)}, which the English string doesn't have, so it shows on screen as typed. Fix the string in Weblate.`);
+              } else {
+                console.log(`::warning file=${file},line=${line}::"${key}" leaves out ${braces(missing)}, so this language shows less than English does.`);
+              }
+            }
+          }
+          console.log(`${errors} strings with unknown placeholder names`);
+          process.exit(errors ? 1 : 0);
+          EOF

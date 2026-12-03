@@ -82,6 +82,28 @@ export const collapseLatestTvItems = (items) => {
 	return collapsed;
 };
 
+const isFoldedSeries = (card) => card && card.Type === 'Series' && card.SeriesId === card.Id;
+
+// A show card folded from an episode or season lost that item's UserData, so its unwatched count
+// is read for all of them in one call. On a failure or after `timeoutMs` the cards stay as they were.
+export const withSeriesUserData = async (cards, getItems, timeoutMs = 6000) => {
+	const ids = Array.isArray(cards) ? cards.filter(isFoldedSeries).map((card) => card.Id) : [];
+	if (!ids.length) return cards;
+	let timer;
+	const found = await Promise.race([
+		getItems({Ids: ids.join(','), Fields: 'UserData', EnableTotalRecordCount: false}),
+		new Promise((resolve) => {
+			timer = setTimeout(resolve, timeoutMs, null);
+		})
+	]).catch(() => null);
+	clearTimeout(timer);
+	const userData = {};
+	((found && found.Items) || []).forEach((item) => {
+		if (item && item.Id && item.UserData) userData[item.Id] = item.UserData;
+	});
+	return cards.map((card) => (isFoldedSeries(card) && userData[card.Id] ? {...card, UserData: userData[card.Id]} : card));
+};
+
 export const normalizeLatestMediaItems = (items, {collectionType, limit = 16, hideWatched = false} = {}) => {
 	if (!Array.isArray(items)) return [];
 	const source = hideWatched ? items.filter((item) => !isWatchedForRecentRow(item)) : items;

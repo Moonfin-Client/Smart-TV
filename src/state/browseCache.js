@@ -34,6 +34,7 @@ export const featuredConfigKey = (s = {}) =>
     s.excludedGenres || [],
     s.mediaBarExternalLists || [],
     isKidsMode(s),
+    s.mediaBarFollowedFirst === true,
   ])
 
 // The recent rows come out per library or merged by type, and Recently Released holds series,

@@ -18,6 +18,7 @@ import { tx } from '../../fx.js'
 // `onArtIn(url)`.
 const EASE = 'cubic-bezier(0.65, 0, 0.35, 1)'
 const COVER = { resizeMode: { type: 'cover' } }
+const CONTAIN = { resizeMode: { type: 'contain' } }
 const countFont = uiFont('bold')
 
 export default function ModernCard(props) {
@@ -32,7 +33,7 @@ export default function ModernCard(props) {
   // An animated card holds its wide art to the left edge, so growing uncovers more to the right.
   const wideFit = createMemo(() => (L().openMs ? { resizeMode: { type: 'cover', clipX: 0, clipY: 0.5 } } : COVER))
   const border = () => (L().border.w ? { width: L().border.w, color: hex(L().border.color) } : undefined)
-  const radius = () => L().modernRadius
+  const radius = () => L().modernRadii
 
   // Closing, an animated card keeps its wide art while it slides shut under the poster fading back in.
   let closeTimer = null
@@ -73,7 +74,7 @@ export default function ModernCard(props) {
   return (
     <view ref={props.ref} x={props.x || 0} width={props.w} height={c().h} transition={tx(slide())}>
       <view alpha={props.vid ? 0 : 1} transition={tx({ alpha: { duration: L().tier === 'high' ? 300 : 0 } })}>
-        <Show when={!c().rest}>
+        <Show when={!c().rest || c().fit}>
           <view width={props.w} height={c().h} borderRadius={radius()} color={L().placeholder} linearGradient={L().placeholderWash} />
           <Show when={c().placeholder === 'name'}>
             <text
@@ -117,7 +118,7 @@ export default function ModernCard(props) {
             width={c().w}
             height={c().h}
             src={c().rest}
-            textureOptions={COVER}
+            textureOptions={c().fit ? CONTAIN : COVER}
             borderRadius={radius()}
             border={border()}
             alpha={props.open && wideIn() ? 0 : 1}
@@ -274,7 +275,7 @@ export default function ModernCard(props) {
         </view>
       </Show>
       <Show when={c().banner}>
-        <SeerrBanner w={props.w} h={c().h} card={c()} inset={props.focused ? 4 : L().border.w} radius={L().classicRadius} modern ms={L().openMs} />
+        <SeerrBanner w={props.w} h={c().h} card={c()} inset={props.focused ? L().focusRing : L().border.w} radius={L().classicRadius} modern ms={L().openMs} />
       </Show>
       <view>
         <Show when={seen().incomplete}>

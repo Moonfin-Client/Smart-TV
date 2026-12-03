@@ -371,7 +371,7 @@ export default function PlayerOsd(props) {
           {slot('above', 2) || ' '}
         </text>
         <view x={24} y={lay().barY} width={1872} height={6} borderRadius={3} color={props.barColors ? props.barColors.track : t().rangeTrack}>
-          <view height={6} borderRadius={3} width={1872 * (props.buffered || 0)} color={t().rangeTrack.slice(0, 7) + 'cc'} />
+          <view height={6} borderRadius={3} width={1872 * (props.buffered || 0)} color={t().seekbarBuffered} />
           <view height={6} borderRadius={3} width={1872 * (props.progress || 0)} color={props.barColors ? props.barColors.fill : t().rangeProgress} />
         </view>
         <view x={thumbX()} y={lay().barY + 3} width={21} height={21} mountX={0.5} mountY={0.5} scale={barFocused() ? 1.3 : 1}>

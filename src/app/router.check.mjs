@@ -37,6 +37,11 @@ assert.equal(router.back(), true)
 assert.equal(entries()[1], firstDetails, 'Back returns to the same entry, so its kept page comes back')
 assert.equal(router.state.path, '/details/1')
 
+await router.to('/player/1')
+await router.to('/details/3', {}, { replace: true })
+assert.deepEqual(entries().map((e) => e.path), ['/home', '/details/1', '/details/3'], 'replace takes the player out of history')
+router.back()
+
 setRouterHooks({ beforeEach: (to) => (to.path === '/player/x' ? '/home' : undefined) })
 await router.to('/player/x')
 assert.equal(router.state.path, '/home', 'beforeEach can redirect')

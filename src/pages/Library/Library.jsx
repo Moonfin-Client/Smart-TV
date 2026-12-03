@@ -15,8 +15,8 @@ import { fitText, fontsReady, textWidth } from '../../ui/components/library/meas
 import { goHome } from '../../ui/components/library/goHome.js'
 import { openNativeInput, usesNativeKeyboard } from '../../ui/components/account/nativeInput.js'
 import { toCard } from '../../ui/models.js'
-import { displayFont, fontFor, uiFont } from '../../ui/text.js'
-import { activeThemeId, shadowColor, theme } from '../../ui/theme.js'
+import { displayFont, displaySpacing, fontFor, hasDisplayFace, uiFont } from '../../ui/text.js'
+import { shadowColor, theme } from '../../ui/theme.js'
 import { reactive } from '../../state/reactive.js'
 import { getStore } from '../../state/store.js'
 import { router } from '../../app/router.js'
@@ -37,6 +37,7 @@ import * as userDataSync from '../../services/userDataSync.js'
 import { getImageUrl, getPrimaryImageId } from '../../utils/helpers.js'
 import { showsVideoBadge, videoBadgeDuration } from '../../utils/videoCardBadge.js'
 import { foldForSearch } from '../../utils/accentFolding.js'
+import { formatInlineTitle } from '../../utils/originalTitle.js'
 import { libraryPosterSize, matchesStartLetter } from '../../utils/gridChrome.js'
 import { NO_FILTERS, buildFilterParams, hasActiveFilters } from '../../utils/libraryFilters.js'
 import { LIBRARY_GROUP_OPTIONS, groupByLabel, groupLibraryItems } from '../../utils/libraryGroupBy.js'
@@ -51,7 +52,7 @@ import { menuHold } from '../../ui/components/modals/menuHold.js'
 import {
   DIRECTORY_TYPES, FACET_PAGE, FILTER_FIELDS, FOLDER_DETAIL_TYPES, IMAGE_TYPE_OPTIONS, MUSIC_CONTENT_TYPES, SERIES_STATUS_BY_KEY,
   cardSubtitle, displayPanelRows, excludeTypesFor, gridMetrics, groupPanelRows, itemTypesFor, playedLabel,
-  sortPanelRows, statusFiltersFor,
+  libraryPaging, sortPanelRows, statusFiltersFor,
 } from './libraryModel.js'
 
 // One library's grid (/library/:id), or one genre or studio across the libraries (/library/all
@@ -62,16 +63,11 @@ import {
 // route alone. A photo page that holds it passes onViewPhoto, viewing, onLibraryItems and
 // onLibraryPhotoCount, and gets { loadMore, focusItem } through ref.
 const PAGE = 150
-const neonOn = () => activeThemeId(settings.all()) === 'neon_pulse'
-const NEON_TILE = {
-  glow: { color: shadowColor('#ff2e9259'), x: 0, y: 0, blur: 12, spread: 0 },
-  subColor: '#00e5ff',
-}
-const FIELDS = 'SortName,ProductionYear,ImageTags,OfficialRating,CommunityRating,CriticRating,RunTimeTicks,ProviderIds,UserData,Genres,Studios'
-const FOLDER_FIELDS = 'PrimaryImageAspectRatio,SortName,Path,ChildCount,MediaSourceCount,ProductionYear,ImageTags,OfficialRating,CommunityRating,CriticRating,RunTimeTicks,UserData'
+const FIELDS = 'SortName,OriginalTitle,ProductionYear,ImageTags,OfficialRating,CommunityRating,CriticRating,RunTimeTicks,ProviderIds,UserData,Genres,Studios'
+const FOLDER_FIELDS = 'PrimaryImageAspectRatio,SortName,OriginalTitle,Path,ChildCount,MediaSourceCount,ProductionYear,ImageTags,OfficialRating,CommunityRating,CriticRating,RunTimeTicks,UserData'
 const FOCUS_SETTLE_MS = 150
 // A merged library orders the servers' pages by the dates the sort reads and searches the original titles.
-const MERGED_FIELDS = ',DateCreated,DateLastMediaAdded,PremiereDate,OriginalTitle'
+const MERGED_FIELDS = ',DateCreated,DateLastMediaAdded,PremiereDate'
 // How long the first page of a merged library waits on the signed-in server's titles before showing without them, so
 // a slow read never holds the grid back. The copies still find their cards, only which server's copy leads may differ.
 const PREFERRED_WAIT_MS = 1500
@@ -90,6 +86,7 @@ export default function Library(props) {
     infoY: -1,
     infoW: 1746,
     focusedItem: null,
+    originalTitleMode: 'off',
     gridX: 87,
     viewTop: 316,
     gridW: 1746,
@@ -253,6 +250,7 @@ export default function Library(props) {
       showAlphabet: s.showAlphabeticalFilters === true,
       showLetters: s.showAlphabeticalFilters === true && !groupedActive && alphabetApplies({ sortKey, music, songs }),
       showText: s.libraryCardTitles !== false,
+      originalTitleMode: s.libraryOriginalTitleMode || 'off',
       detailed: s.useDetailedSubHeadings !== false,
       info: s.showMediaDetailsOnLibraryPage !== false,
       imageType: isPlaylist || music ? 'square' : my.imageType,
@@ -265,6 +263,11 @@ export default function Library(props) {
     const f = derive()
     my.gen++
     my.pending = null
+    // A sort or filter change keeps the last list on screen until the new first page lands, also
+    // through a change made before the last one landed. Playlists read their categories again and
+    // groups refocus by row, so those aren't kept.
+    if (landing !== false || f.isPlaylist || f.groupedActive) my.held = null
+    else if (my.items.length) my.held = my.items
     my.fetched = 0
     my.total = 0
     my.blocked = 0
@@ -286,19 +289,27 @@ export default function Library(props) {
       if (f.groupedActive) loadAll(gen)
     })
   }
-  const loadPage = () => {
+  const loadPage = (walk) => {
     if (my.pending) return my.pending
     if (my.fetched > 0 && my.fetched >= my.total) return Promise.resolve()
     const gen = my.gen
-    my.pending = fetchPage(gen)
+    my.pending = fetchPage(gen, walk)
       .catch((e) => console.error('[library] load failed', e))
       .then(() => {
         if (gen !== my.gen) return
         my.pending = null
+        const held = my.held
+        my.held = null
+        if (held) my.refocus = null
         batch(() => {
           st.loading = false
           redraw()
         })
+        // The new list starts at the top, since the grid stayed up with the old one's place.
+        if (held && grid) {
+          grid.reset()
+          if (isInside(activeElement(), grid)) grid.focusIndex(0)
+        }
         refocus()
       })
     return my.pending
@@ -354,11 +365,11 @@ export default function Library(props) {
   const loadAll = async (gen) => {
     while (gen === my.gen && my.fetched < my.total) {
       const before = my.fetched
-      await loadPage()
+      await loadPage(true)
       if (my.fetched === before) break
     }
   }
-  const fetchPage = async (gen) => {
+  const fetchPage = async (gen, walk) => {
     const f = my.f
     const filters = my.filters
     const status = statusFiltersFor(filters)
@@ -416,6 +427,14 @@ export default function Library(props) {
     // Artists, album artists and genres are lists behind their own endpoints.
     if (content && content.key === 'playlists') delete params.ParentId
     const own = !!content && ['albumArtists', 'artists', 'genres'].indexOf(content.key) >= 0
+    const paging = libraryPaging({
+      serverType: my.serverType, merged: !!my.merged, own, sortKey: f.sortKey, collapsed: params.CollapseBoxSetItems === true,
+      walk: !!walk, fetched: start,
+    })
+    if (paging) {
+      params.Limit = paging.limit
+      if (paging.skipCount) params.EnableTotalRecordCount = false
+    }
     // Everything the viewer rated loads as one page, since the plugin serves ids and scores
     // rather than a sorted stream. With the plugin out of reach the name sort stands in.
     const rated = !own && !my.merged && f.sortKey === 'MyRating' && start === 0 && my.api.getMyUserRatings
@@ -458,7 +477,8 @@ export default function Library(props) {
       page = page.filter((it) => list.indexOf(it.Type) < 0)
     }
     my.fetched += raw.length
-    my.total = (res && res.TotalRecordCount) || 0
+    // Without the count the server gives the page's own length as the total, so the first page's stays.
+    if (!paging || !paging.skipCount) my.total = (res && res.TotalRecordCount) || 0
     take(page)
   }
   // The server libraries a merged library spans. A lookup some server missed is made again on the
@@ -677,10 +697,10 @@ export default function Library(props) {
   // search and the playlist types, then grouped when grouping is on.
   const shown = () => {
     const f = my.f
-    let list = userDataSync.applyAll(my.items)
+    let list = userDataSync.applyAll(my.held && !my.items.length ? my.held : my.items)
     const q = foldForSearch(my.query.trim())
     // A merged card also answers to each copy's title and the original title they share.
-    if (q) list = list.filter((it) => foldForSearch(my.merged ? mergedSearchText(it) : it.SortName || it.Name || '').indexOf(q) >= 0)
+    if (q) list = list.filter((it) => foldForSearch(my.merged ? mergedSearchText(it) : `${it.SortName || it.Name || ''} ${it.OriginalTitle || ''}`).indexOf(q) >= 0)
     if (f.isPlaylist && my.playlistTypes.length < PLAYLIST_CATEGORIES.length) {
       list = list.filter((it) => it.Type !== 'Playlist' || my.playlistTypes.indexOf(playlistCategory(it, my.categories)) >= 0)
     }
@@ -716,7 +736,11 @@ export default function Library(props) {
         const type = f.playlistGrouped ? 'square' : 'poster'
         let y = 40
         st.groupRows = groups.map((g) => {
-          const cards = g.items.map((it, i) => reuse(g.name, it, i, () => toCard(it, type, i)))
+          const cards = g.items.map((it, i) => reuse(g.name, it, i, () => (
+            f.originalTitleMode !== 'off'
+              ? { ...toCard({ ...it, Name: formatInlineTitle(it.Name || '', it.OriginalTitle, f.originalTitleMode) }, type, i), raw: it }
+              : toCard(it, type, i)
+          )))
           const h = Row.heightFor('media', cards, type)
           const row = { key: g.name, title: g.name, type, y, h, items: cards }
           y += h
@@ -761,7 +785,7 @@ export default function Library(props) {
     const cardW = my.metrics.cardW
     // Double spaces in the subtitle fold into one, and both lines cut mid-word.
     const subtitle = f.showText ? fitText((cardSubtitle(it, folder, f.detailed) || '').replace(/\s+/g, ' '), 17, 'regular', cardW) : ''
-    const title = fitText(it.Name || '', 19, 'bold', cardW)
+    const title = fitText(formatInlineTitle(it.Name || '', it.OriginalTitle, f.originalTitleMode), 19, 'bold', cardW)
     const server = it._serverUrl || my.server
     let id = getPrimaryImageId(it)
     let type = 'Primary'
@@ -823,13 +847,15 @@ export default function Library(props) {
       st.infoX = c.infoX
       st.infoY = c.infoY
       st.infoW = gridW
+      st.originalTitleMode = f.originalTitleMode
       st.tileOpts = {
         cellW: m.tileW, cellH: m.tileH, padX: m.padX, padY: m.padY, cardW: m.cardW, cardH: m.cardH, posterH: m.posterH,
         showText: f.showText, ms: focusMs(200), slide: slideMs(200), artBg: t.os(0.05), mutedIcon: t.os(0.3),
         favY: 8, boldFont: uiFont('bold'), watchedBg: t.badgeWatched, onBadge: t.onBadge,
         // The names under the cards, and a card still loading, in the theme's foreground.
-        titleColor: t.onSurface, subColor: t.os(0.6), loadingBg: t.os(0.07),
-        ...(neonOn() ? NEON_TILE : {}),
+        titleColor: t.onSurface, subColor: t.accentTitles ? t.accentSecondary : t.os(0.6), loadingBg: t.os(0.07),
+        // An edge-glow theme glows the focused card in its accent.
+        ...(t.edgeGlow ? { glow: { color: shadowColor(t.accentA(0.35)), x: 0, y: 0, blur: 12, spread: 0 } } : {}),
       }
     })
   }
@@ -848,12 +874,13 @@ export default function Library(props) {
     const lib = f.lib
     const musicTitle = f.music && MUSIC_TITLES[my.musicContent]
     const title = my.genre || my.studio || (musicTitle ? $L(musicTitle) : '') || (lib && lib.Name) || ''
-    const neon = neonOn()
+    const face = hasDisplayFace()
     return libraryChrome({
       style: f.style,
       title,
-      titleFont: neon ? displayFont('bold', title) : fontFor(title, 'regular'),
-      neon,
+      titleFont: face ? displayFont('bold', title) : fontFor(title, 'regular'),
+      titleFace: face ? displayFont('bold') : null,
+      titleSpacing: displaySpacing(),
       count: my.count || 0,
       crumbs: f.isFolderView && my.stack.length ? my.stack.map((s) => ({ name: s.name, font: fontFor(s.name, 'bold') })) : null,
       rootName: (lib && lib.Name) || '',
@@ -1106,7 +1133,7 @@ export default function Library(props) {
     let i = find()
     while (i < 0 && gen === my.gen && my.fetched < my.total) {
       const before = my.fetched
-      await loadPage()
+      await loadPage(true)
       if (my.fetched === before) break
       i = find()
     }
@@ -1486,7 +1513,7 @@ export default function Library(props) {
       </view>
       <view>
         <Show when={st.infoY >= 0}>
-          <FocusedInfo x={st.infoX} y={st.infoY} w={st.infoW} item={st.focusedItem} />
+          <FocusedInfo x={st.infoX} y={st.infoY} w={st.infoW} item={st.focusedItem} originalTitleMode={st.originalTitleMode} />
         </Show>
       </view>
       <view x={st.gridX} y={st.viewTop} width={st.gridW} height={st.viewH} clipping>
@@ -1570,7 +1597,7 @@ export default function Library(props) {
               title={st.panelTitle}
               rows={st.panelRows}
               narrow={st.panelNarrow}
-              neon={neonOn()}
+              themed
               onPanelSelect={onPanelSelect}
             />
           </Kept>
