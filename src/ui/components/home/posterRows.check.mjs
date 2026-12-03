@@ -49,4 +49,13 @@ assert.match(image(episode, { plain: true }), /\/Items\/e1\/Images\/Primary/)
 // A season poster isn't guessed for a wide row.
 assert.equal(episodeArtwork({ ...noSeriesPoster, ImageTags: {}, ParentPrimaryImageItemId: 'season1', ParentPrimaryImageTag: 'st' }, 'http://server', 'thumb', true), null)
 
+// A guide program takes the shape of its picture: the servers call it Program, and a wide picture is drawn whole on a
+// Modern card.
+const program = (ratio) => ({ _serverUrl: 'http://server', Id: 'p1', Type: 'Program', ChannelId: 'c1', Name: 'Show', ImageTags: { Primary: 'p' }, PrimaryImageAspectRatio: ratio })
+const programCard = (ratio, style) => shapeRow({ id: 'onnow', key: 'onnow', type: 'landscape', items: [program(ratio)] }, { style }, { ...classic, homeRowsStyle: style === 'classic' ? 'v1' : 'v2' }).cards[0]
+assert.ok(programCard(1.78, 'classic').w > programCard(1.78, 'classic').h)
+assert.ok(programCard(0.67, 'classic').h > programCard(0.67, 'classic').w)
+assert.equal(programCard(1.78, 'modern').fit, true)
+assert.equal(programCard(0.67, 'modern').fit, false)
+
 console.log('posterRows ok')

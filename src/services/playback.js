@@ -18,6 +18,7 @@ import {parseSubtitleText} from '../utils/subtitleText';
 import {corsFreeFetch} from './secureFetch';
 import {isTizen} from '../platform';
 import {siloEndedOnServer} from './siloPlayback';
+import {growingEmbyRecordingHls} from '../utils/growingRecording';
 
 export const PlayMethod = {
 	DirectPlay: 'DirectPlay',
@@ -342,6 +343,10 @@ const buildPlaybackUrl = (itemId, mediaSource, playSessionId, playMethod, creden
 	const container = (mediaSource.Container || '').toLowerCase();
 	const streamType = isAudio ? 'Audio' : 'Videos';
 	const serverType = options.serverType || credentials?.serverType || jellyfinApi.getServerType();
+
+	if (playMethod !== PlayMethod.Transcode && growingEmbyRecordingHls(options.item, mediaSource, serverType)) {
+		return `${serverUrl}/LiveTv/LiveRecordings/${encodeURIComponent(mediaSource.Id)}/hls/master.m3u8?${jellyfinApi.getTokenParam(serverType)}=${encodeURIComponent(apiKey)}`;
+	}
 
 	// A Plex file plays from its own part address.
 	if (playMethod === PlayMethod.DirectPlay && serverType === 'plex') {
@@ -927,7 +932,7 @@ export const getPlaybackInfo = async (itemId, options = {}) => {
 			mimeType = 'video/mp4';
 		}
 	} else {
-		mimeType = getMimeType(mediaSource.Container);
+		mimeType = url.includes('/LiveRecordings/') ? 'application/x-mpegURL' : getMimeType(mediaSource.Container);
 	}
 
 	// webOS's Starfish player needs a Dolby Vision codec hint in the MIME type to turn on its DV decoder.

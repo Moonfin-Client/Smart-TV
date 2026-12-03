@@ -31,11 +31,7 @@ const FADE = { alpha: { duration: 200 } }
 const GLIDE = { x: { duration: 220, easing: 'cubic-bezier(0.33, 1, 0.68, 1)' } }
 const STILL = {}
 const COVER = { resizeMode: { type: 'cover' } }
-// Neon Pulse's look: a pink glow on titles, cyan copy, pink edges.
-const NEON_TEXT_GLOW = { color: '#ff2e9259', x: 0, y: 0, blur: 8 }
-const NEON_CYAN = '#00e5ffff'
-const NEON_EDGE = hex('#ff2e9273')
-const NEON_GLOW = glowShadow({ color: '#ff2e9233', x: 0, y: 0, blur: 14, spread: 0 }).shadow
+const NO_GLOW = glowShadow({ color: '#00000000', x: 0, y: 0, blur: 14, spread: 0 }).shadow
 const COUNT_SHADOW = glowShadow({ color: '#00000099', x: 0, y: 1.5, blur: 4, spread: 0 }).shadow
 const SEASON_SHADOW = glowShadow({ color: '#00000099', x: 0, y: 8, blur: 24, spread: 0 }).shadow
 const DEFAULT_T = {
@@ -63,10 +59,18 @@ export default function ClassicRow(props) {
   const regular = () => uiFont('regular')
   // Pixel themes square off the episode, chapter, Next Up, season poster and season episode cards.
   const sq = (r) => (t().isPixel ? 0 : r)
-  // Neon Pulse sets body copy 0.6px apart, and its titles and cast names in its display face.
+  // The theme's body spacing on body copy, and its display face, spacing and glow on titles and cast
+  // names. Accent titles put the copy under them in accentSecondary, and an edge-glow theme edges and
+  // glows the cards in its accent.
   const sp = () => t().spacing || 0
-  const neon = () => !!t().neon
-  const titleFace = (f) => (neon() && f.indexOf('-web') < 0 ? displayFont('bold') : f)
+  const titleFace = (f) => (t().displayFace && f.indexOf('-web') < 0 ? displayFont('bold') : f)
+  const titleLs = () => t().titleSpacing || 0
+  const titleGlow = () => t().titleGlow || undefined
+  const sub = (plain) => (t().accentTitles ? t().accentSecondary : plain)
+  const edge = createMemo(() =>
+    t().edgeGlow ? { line: hex(t().accentA(0.45)), glow: glowShadow({ color: t().accentA(0.2), x: 0, y: 0, blur: 14, spread: 0 }).shadow } : { line: 0, glow: NO_GLOW },
+  )
+  const edgeOn = () => !!t().edgeGlow
   const clipH = () => r().h - r().cardsY + (r().clipPad || 0)
   // The lane spans its cards, so the renderer never culls it while it scrolls.
   const laneW = () => {
@@ -160,7 +164,7 @@ export default function ClassicRow(props) {
     const c = () => p.c
     return (
       <view x={c().x} width={145} height={216} pivot={0.5} transition={GROW} scale={p.on ? 1.05 : 1}>
-        <view alpha={neon() ? 1 : 0} x={6} width={133} height={133} borderRadius={66.5} color="#00000000" shadow={NEON_GLOW} />
+        <view alpha={edgeOn() ? 1 : 0} x={6} width={133} height={133} borderRadius={66.5} color="#00000000" shadow={edge().glow} />
         <view x={6} width={133} height={133} borderRadius={66.5} color="#ffffff0d" />
         <text letterSpacing={sp()}
           alpha={c().photo ? 0 : 1}
@@ -177,7 +181,7 @@ export default function ClassicRow(props) {
           {c().initial}
         </text>
         <view alpha={c().photo ? 1 : 0} x={7} y={1} width={131} height={131} borderRadius={65.5} src={c().photo || undefined} textureOptions={COVER} />
-        <view x={6} width={133} height={133} borderRadius={66.5} color="#00000001" border={{ width: 1, color: NEON_EDGE }} alpha={neon() && !p.on ? 1 : 0} />
+        <view x={6} width={133} height={133} borderRadius={66.5} color="#00000001" border={{ width: 1, color: edge().line }} alpha={edgeOn() && !p.on ? 1 : 0} />
         <view x={6} width={133} height={133} borderRadius={66.5} color="#00000001" border={{ width: 1, color: hex(t().focus) }} alpha={p.on ? 1 : 0} />
         <text
           x={c().nameX}
@@ -185,15 +189,15 @@ export default function ClassicRow(props) {
           fontFamily={titleFace(c().nameFont)}
           fontSize={17}
           lineHeight={33}
-          letterSpacing={neon() ? 0.4 : 0}
-          textShadow={neon() ? NEON_TEXT_GLOW : undefined}
+          letterSpacing={titleLs()}
+          textShadow={titleGlow()}
           maxWidth={145}
           maxLines={1}
           color={t().onSurface}
         >
           {c().name}
         </text>
-        <text letterSpacing={sp()} x={c().roleX} y={184.5} fontFamily={c().roleFont} fontSize={16} lineHeight={33} maxWidth={145} maxLines={1} color={neon() ? NEON_CYAN : '#ffffff99'}>
+        <text letterSpacing={sp()} x={c().roleX} y={184.5} fontFamily={c().roleFont} fontSize={16} lineHeight={33} maxWidth={145} maxLines={1} color={sub('#ffffff99')}>
           {c().role}
         </text>
       </view>
@@ -441,7 +445,7 @@ export default function ClassicRow(props) {
     const c = () => p.c
     return (
       <view x={c().x} width={c().w} height={c().h}>
-        <view alpha={neon() ? 1 : 0} width={c().w} height={c().h} borderRadius={sq(12)} color="#00000000" shadow={NEON_GLOW} />
+        <view alpha={edgeOn() ? 1 : 0} width={c().w} height={c().h} borderRadius={sq(12)} color="#00000000" shadow={edge().glow} />
         <view width={c().w} height={c().h} borderRadius={sq(12)} color={t().os(p.on ? 0.08 : 0.04)} />
         <Still c={c()} w={340} h={c().thumbH} r={0} dy={0} />
         <Mark show={c().played} x={305} fill={t().badgeWatched} icon="icons/cls_check.webp" />
@@ -450,11 +454,11 @@ export default function ClassicRow(props) {
         <text x={361} y={2.5} fontFamily={bold()} fontSize={16} lineHeight={33} letterSpacing={0.5} color="#ffffff80">
           {c().num}
         </text>
-        <text letterSpacing={sp()} x={c().runX} y={2.5} fontFamily={regular()} fontSize={16} lineHeight={33} color={neon() ? NEON_CYAN : '#ffffff66'}>
+        <text letterSpacing={sp()} x={c().runX} y={2.5} fontFamily={regular()} fontSize={16} lineHeight={33} color={sub('#ffffff66')}>
           {c().runtime}
         </text>
         <view alpha={c().rating ? 1 : 0} x={c().rateX} y={10} width={14} height={14} src="icons/ratings/tmdb.webp" />
-        <text letterSpacing={sp()} x={c().rateX + 17} y={2.5} fontFamily={regular()} fontSize={14} lineHeight={33} color={neon() ? NEON_CYAN : '#ffffffb3'}>
+        <text letterSpacing={sp()} x={c().rateX + 17} y={2.5} fontFamily={regular()} fontSize={14} lineHeight={33} color={sub('#ffffffb3')}>
           {c().rating}
         </text>
         <text
@@ -463,18 +467,18 @@ export default function ClassicRow(props) {
           fontFamily={titleFace(c().nameFont)}
           fontSize={24}
           lineHeight={33}
-          letterSpacing={neon() ? 0.4 : 0}
-          textShadow={neon() ? NEON_TEXT_GLOW : undefined}
+          letterSpacing={titleLs()}
+          textShadow={titleGlow()}
           maxWidth={c().textW || 1}
           maxLines={1}
           color={t().onSurface}
         >
           {c().name}
         </text>
-        <text letterSpacing={sp()} x={361} y={78} fontFamily={c().overviewFont} fontSize={20} lineHeight={30} maxWidth={c().textW || 1} maxLines={3} color={neon() ? NEON_CYAN : '#ffffff8c'}>
+        <text letterSpacing={sp()} x={361} y={78} fontFamily={c().overviewFont} fontSize={20} lineHeight={30} maxWidth={c().textW || 1} maxLines={3} color={sub('#ffffff8c')}>
           {c().overview}
         </text>
-        <view width={c().w} height={c().h} borderRadius={sq(12)} color="#00000001" border={{ width: 1, color: NEON_EDGE }} alpha={neon() && !p.on ? 1 : 0} />
+        <view width={c().w} height={c().h} borderRadius={sq(12)} color="#00000001" border={{ width: 1, color: edge().line }} alpha={edgeOn() && !p.on ? 1 : 0} />
         <view width={c().w} height={c().h} borderRadius={sq(12)} color="#00000001" border={{ width: 1, color: hex(t().focus) }} alpha={p.on ? 1 : 0} />
       </view>
     )

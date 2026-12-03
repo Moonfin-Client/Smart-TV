@@ -11,6 +11,7 @@ import { nearRowEnd } from '../../../utils/rowPaging.js'
 import * as settings from '../../../state/settings.js'
 import { cssShift, fontFor, uiFont } from '../../text.js'
 import { hex } from '../../color.js'
+import { glowShadow } from '../../theme.js'
 import { menuHold } from '../modals/menuHold.js'
 import { tx } from '../../fx.js'
 import { usePage } from '../../../app/PageStack.jsx'
@@ -121,12 +122,14 @@ export default function MediaRow(props) {
   // A focused banner's zoom reaches past the lead, so the clip opens that far while the row has focus.
   const room = () => {
     const c = card()
-    return classic() && focused() && L().zoom && c ? Math.max(L().lead, Math.ceil(c.w * 0.025)) : L().lead
+    return classic() && focused() && L().zoom && c ? Math.max(L().lead, Math.ceil((c.w * (L().focusScale - 1)) / 2)) : L().lead
   }
   const ringBox = () => {
     const c = card()
     return { x: c ? c.x : 0, w: c ? (focused() && open() ? c.ew : c.w) : 0, h: c ? c.h : 0 }
   }
+  const ringGlows = createMemo(() => L().cardGlow.map(glowShadow))
+  const ringMove = () => (L().openMs ? { x: { duration: L().openMs, easing: OPEN_EASE }, width: { duration: L().openMs, easing: OPEN_EASE } } : undefined)
   // The overview under a grown card reaches to the row's right edge.
   const detailsW = () => {
     const c = card()
@@ -424,16 +427,32 @@ export default function MediaRow(props) {
                 </view>
               </Show>
             </view>
+            <view>
+              <For each={ringGlows()}>
+                {(g) => (
+                  <view
+                    x={ringBox().x}
+                    width={ringBox().w}
+                    height={ringBox().h}
+                    borderRadius={L().modernRadius}
+                    color="#00000000"
+                    shadow={g.shadow}
+                    alpha={focused() && !classic() && !onSeeAll() ? 1 : 0}
+                    transition={tx(ringMove())}
+                  />
+                )}
+              </For>
+            </view>
             <view
               ref={ring}
               x={ringBox().x}
               width={ringBox().w}
               height={ringBox().h}
-              borderRadius={L().modernRadius}
+              borderRadius={L().modernRadii}
               color="#00000000"
-              border={{ width: 4, color: hex(L().focus) }}
+              border={{ width: L().focusRing, color: hex(L().focus) }}
               alpha={focused() && !classic() && !onSeeAll() ? 1 : 0}
-              transition={tx(L().openMs ? { x: { duration: L().openMs, easing: OPEN_EASE }, width: { duration: L().openMs, easing: OPEN_EASE } } : undefined)}
+              transition={tx(ringMove())}
             />
             <Show when={!classic() && !carousel()}>
               <RatingsRow

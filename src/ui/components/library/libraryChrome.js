@@ -94,7 +94,7 @@ const titleBlock = (s, x0, y0, group, ms, stacked) => {
   const out = { controls: [], texts: [], w: 0 }
   const count = s.count > 0 ? $L('{count} items').replace('{count}', s.count) : ''
   if (!s.crumbs || !s.crumbs.length) {
-    const tw = s.neon ? textWidth(s.title, 38, 'neon-display-bold', NEON_TITLE_LS) : textWidth(s.title, 38)
+    const tw = textWidth(s.title, 38, s.titleFace || 'regular', s.titleSpacing || 0)
     out.texts.push({ k: 'title', text: s.title, x: x0, y: y0, size: 38, lh: 33, font: s.titleFont, color: C.text, max: s.titleMax })
     if (count) {
       const cx = stacked ? x0 : x0 + Math.min(tw, s.titleMax) + 17
@@ -141,7 +141,8 @@ const shift = (block, dx) => {
 }
 
 // s: { style, title, titleFont, count, crumbs, rootName, crumbFonts, query, info, letters,
-//      group, shuffle, show, settings, sortLabel, ascending, groupLabel, showLabel, displayLabel, ms, neon }
+//      group, shuffle, show, settings, sortLabel, ascending, groupLabel, showLabel, displayLabel, ms,
+//      titleFace (the face the title measures in, when it isn't the body's), titleSpacing }
 const layout = (s) => {
   const ms = s.ms || 0
   const arrow = s.ascending ? 'lib_arrow_up' : 'lib_arrow_down'
@@ -238,24 +239,25 @@ const layout = (s) => {
   return out
 }
 
-// Neon Pulse puts the title in the display face with the accent's glow and the count and captions in
-// cyan. Focused controls get a pink-tinted fill and edge, and a toolbar button's icon goes dark.
-const NEON_ACCENT = '#ff2e92'
-const NEON_CYAN = '#00e5ff'
-const NEON_FOCUS = '#ff2e9226'
-const NEON_TITLE_LS = 0.4
-export const NEON_GLOW = { color: '#ff2e9259', x: 0, y: 0, blur: 8 }
-const neon = (out) => {
-  out.texts.forEach((t) => {
-    if (t.k === 'title') Object.assign(t, { color: NEON_ACCENT, spacing: NEON_TITLE_LS, shadow: NEON_GLOW })
-    else if (t.k === 'count' || t.k === 'caption') t.color = NEON_CYAN
+// Accent titles put the title in the accent and the count and captions in accentSecondary, and the
+// theme's title spacing and text glow reach the title. An edge-glow theme gives focused controls an
+// accent-tinted fill and a ring in the focus color, with accentSecondary icons and labels.
+const themed = (out, s, t) => {
+  out.texts.forEach((x) => {
+    if (x.k === 'title') {
+      if (t.accentTitles) x.color = t.accent
+      if (s.titleSpacing) x.spacing = s.titleSpacing
+      if (t.titleGlow) x.shadow = t.titleGlow
+    } else if ((x.k === 'count' || x.k === 'caption') && t.accentTitles) x.color = t.accentSecondary
   })
+  if (!t.edgeGlow) return out
+  const ink = t.accentSecondary
   out.controls.forEach((c) => {
     if (c.kind === 'search') return
-    const edge = ringOf(c.kind === 'letter' || c.kind === 'crumb' ? c.ringBorder.w : 3, NEON_ACCENT)
-    Object.assign(c, { fill: NEON_FOCUS, ring: true, ringBorder: edge })
-    if (c.kind === 'button') Object.assign(c, { iconOff: NEON_CYAN, inkOn: NEON_CYAN })
-    if (c.kind === 'pill' || c.kind === 'dockRow') Object.assign(c, { labelOn: NEON_CYAN, inkOn: NEON_CYAN, valueOff: NEON_CYAN })
+    const edge = c.kind === 'letter' || c.kind === 'crumb' ? ringOf(c.ringBorder.w, C.accent) : ringOf(t.edgeRingW, t.focus)
+    Object.assign(c, { fill: t.accentA(0.15), ring: true, ringBorder: edge })
+    if (c.kind === 'button') Object.assign(c, { iconOff: ink, inkOn: ink })
+    if (c.kind === 'pill' || c.kind === 'dockRow') Object.assign(c, { labelOn: ink, inkOn: ink, valueOff: ink })
   })
   return out
 }
@@ -268,5 +270,5 @@ export const libraryChrome = (s, t = theme()) => {
     accent: t.accent, focus: t.focus, text: t.onSurface, os: t.os, ink: t.background,
     field: rgba(t.surface, 0.72), dock: rgba(t.surface, 0.88),
   }
-  return s.neon ? neon(layout(s)) : layout(s)
+  return themed(layout(s), s, t)
 }

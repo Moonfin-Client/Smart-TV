@@ -28,14 +28,16 @@ const flow = (items, maxW, gapX, center) => {
   let line = []
   let x = 0
   items.forEach((it) => {
-    const need = (line.length ? gapX : 0) + it.lead + it.w
-    if (line.length && x + need > maxW) {
+    if (line.length && x + gapX + it.lead + it.w > maxW) {
       lines.push({ items: line, w: x })
       line = []
       x = 0
     }
-    line.push({ ...it, x: x + (line.length ? gapX : 0) })
-    x += line.length > 1 ? need : it.lead + it.w
+    // A wrapped line starts with its piece, not a bullet.
+    const gap = line.length ? gapX : 0
+    const lead = line.length ? it.lead : 0
+    line.push({ ...it, lead, x: x + gap })
+    x += gap + lead + it.w
   })
   if (line.length) lines.push({ items: line, w: x })
   return lines.map((ln) => ({ ...ln, shift: center ? (maxW - ln.w) / 2 : 0, h: Math.max(...ln.items.map((it) => it.h)) }))

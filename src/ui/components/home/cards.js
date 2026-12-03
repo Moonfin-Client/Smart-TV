@@ -16,6 +16,7 @@ import { luminance } from './posterLabels.js'
 import { getCardDisplayTitle, getEpisodeLabels, isCarouselRow, isStaticLibraryCard, modernCardMetrics } from './modernCardLayout.js'
 import { classicCardSize, classicShape, rowCardType, rowImageType } from './rowPeek.js'
 import { episodeArtwork, modernCardImageUrl, requestedArtwork } from './cardArtwork.js'
+import { isLiveTvProgram } from '../../../utils/liveTvLibrary.js'
 
 const formatRuntime = (ticks) => {
   if (!isFinite(ticks) || ticks <= 0) return ''
@@ -123,11 +124,13 @@ const corner = (it, s, showServerBadge, ind, { modern = false, season = null } =
   }
 }
 
-// The server's own movies and episodes get the admin's labels.
+const LABELED_TYPES = ['Movie', 'Episode', 'Series', 'Season']
+
+// The server's own movies, shows, seasons and episodes get the admin's labels.
 // A Seerr or outside title, or one from another server, could be mistaken for one of its own.
 export const labelsIdOf = (it, s, serverUrl, on = true) => {
   if (!on || s.showPosterLabels === false || !s.useMoonfinPlugin) return ''
-  if (!it.Id || (it.Type !== 'Movie' && it.Type !== 'Episode') || it.LocationType === 'Virtual') return ''
+  if (!it.Id || LABELED_TYPES.indexOf(it.Type) < 0 || it.LocationType === 'Virtual') return ''
   if ((it._seerr || it._external) && !it._resolvedFromExternal) return ''
   if (normalizeServerUrl(serverUrl) !== getServerUrl()) return ''
   return it.Id
@@ -183,6 +186,8 @@ export const modernCard = (it, i, { s, rowKey, carousel, hideProgress, hideCount
     rest,
     // A card that doesn't grow shows its focused art in place.
     wide: expands ? wide : wide || rest,
+    // A guide gives a show a wide image as its Primary, which a poster shows whole.
+    fit: isLiveTvProgram(it) && it.PrimaryImageAspectRatio > 1,
     // A card that grows keeps its poster until the wide art is in.
     waits: expands && !!rest && !!wide && wide !== rest,
     expands,
@@ -215,15 +220,19 @@ export const classicCard = (it, i, { s, cardType, imageType, hideProgress, hideC
       ? toAbsoluteImageUrl(seerrWideArtUrl(it) || seerrThumbUrl(it), serverUrl)
       : null
   const isBanner = type === 'banner' && cardType !== 'square' && cardType !== 'circle'
+  // A guide gives films a poster and shows a wide image, both as the program's Primary, so a program
+  // takes the shape of its picture.
+  const programRatio = isLiveTvProgram(it) && !isBanner && it.PrimaryImageAspectRatio > 0 ? it.PrimaryImageAspectRatio : 0
   // A Home poster row has no episode poster to show, so it takes the series poster, as Core does.
   // Rows off Home keep the episode still.
   const seriesArt = s.useSeriesThumbnails || (!plain && type === 'poster' && cardType === 'portrait')
   const epArt = it.Type === 'Episode' && !isBanner ? episodeArtwork(it, serverUrl, type, seriesArt) : null
   const wideArt = epArt ? epArt.wide : !!(rowArt || seerrWide)
-  const landscape = !isBanner && (cardType === 'landscape' || (cardType === 'portrait' && wideArt))
-  const circle = cardType === 'circle'
+  const landscape = !isBanner && (programRatio ? programRatio > 1 : cardType === 'landscape' || (cardType === 'portrait' && wideArt))
+  const circle = cardType === 'circle' && !programRatio
   const square =
     !isBanner &&
+    !programRatio &&
     (circle || cardType === 'square' || (cardType === 'portrait' && !landscape && ['MusicAlbum', 'MusicArtist', 'Audio'].indexOf(it.Type) >= 0))
   const shape = isBanner ? 'banner' : landscape ? 'landscape' : square ? 'square' : 'portrait'
   const size = classicCardSize(shape, s.homeRowsPosterSize)

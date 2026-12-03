@@ -4,7 +4,7 @@ import { pageGrid } from '../../../utils/gridChrome.js'
 
 // A game system's grid, scrolled just far enough to keep the focused row in view. Only the rows
 // near focus are built, a row at a time between frames. Props: `items`, `geo` (GameSystem's
-// gridGeometry), `neon`, `x`, `ref`. Calls onGridFocus(card, i) and onGridSelect(card, i), and lets
+// gridGeometry), `x`, `ref`. Calls onGridFocus(card, i) and onGridSelect(card, i), and lets
 // Up and the Left from the first column bubble. Its node has page(dir).
 const AHEAD = 3
 const BEHIND = 2
@@ -136,7 +136,6 @@ export default function GameGrid(props) {
               card={card}
               w={geo().coverW}
               coverH={geo().coverH}
-              neon={props.neon}
               focused={isCur(card.idx)}
             />
           )}

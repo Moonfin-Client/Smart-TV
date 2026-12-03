@@ -1,13 +1,15 @@
-import { Show } from 'solid-js'
+import { For, Show, createMemo } from 'solid-js'
 import { hex } from '../../color.js'
-import { shadowColor, theme } from '../../theme.js'
+import { glowShadow, shadowColor, theme } from '../../theme.js'
+import * as settings from '../../../state/settings.js'
 import { textWidth } from './measure.js'
 import { tx } from '../../fx.js'
 import StillLabels from '../details/StillLabels.jsx'
 
 // One card of a library grid. Grid owns focus and passes `focused`. Only the artwork rings, in the
-// focus color, so a card without art grows but draws no ring. The page lays the cell out once in
-// `opts`: cellW and cellH, padX and padY, the card's width and art height, and the text below it.
+// focus color, and glows for a glow focus effect, so a card without art grows but draws no ring.
+// The page lays the cell out once in `opts`: cellW and cellH, padX and padY, the card's width and
+// art height, and the text below it.
 const CARD_TEXT_SHADOW = { color: '#0000008a', x: 0, y: 0, blur: 4 }
 const BADGE_SHADOW = { color: shadowColor('#00000099'), x: 0, y: 1, blur: 4, spread: 0 }
 const SERVER_SHADOW = { color: shadowColor('#00000080'), x: 0, y: 1, blur: 3, spread: 0 }
@@ -30,6 +32,9 @@ export default function LibraryTile(props) {
   const c = () => props.card || {}
   const ring = () => !!props.focused && !c().loading
   const ease = () => ({ duration: o().ms || 0, easing: 'ease' })
+  // A focused card grows only with Focus Expansion on, by the theme's scale or 5 percent.
+  const grow = () => (settings.get('cardFocusZoom') !== false ? theme().cardFocusScale || 1.05 : 1)
+  const glows = createMemo(() => theme().cardGlow.map(glowShadow))
   const serverW = () => 9 + 18 + 4 + Math.ceil(textWidth(String(c().servers), 18, 'bold')) + 9
   return (
     <view width={o().cellW} height={o().cellH}>
@@ -39,13 +44,18 @@ export default function LibraryTile(props) {
         width={o().cardW}
         height={o().cardH}
         pivot={0.5}
-        scale={ring() ? 1.05 : 1}
+        scale={ring() ? grow() : 1}
         transition={tx({ scale: ease() })}
       >
         <view>
           <Show when={o().glow}>
             <view width={o().cardW} height={o().posterH} borderRadius={8} color={CLEAR} shadow={o().glow} alpha={ring() && c().image ? 1 : 0} transition={tx({ alpha: ease() })} />
           </Show>
+        </view>
+        <view>
+          <For each={glows()}>
+            {(g) => <view width={o().cardW} height={o().posterH} borderRadius={8} color={CLEAR} shadow={g.shadow} alpha={ring() && c().image ? 1 : 0} transition={tx({ alpha: ease() })} />}
+          </For>
         </view>
         <view width={o().cardW} height={o().posterH} borderRadius={8} color={o().artBg} />
         <view>

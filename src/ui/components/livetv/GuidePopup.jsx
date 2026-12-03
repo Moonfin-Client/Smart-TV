@@ -2,8 +2,10 @@ import { For, createEffect, createMemo, createSignal, on } from 'solid-js'
 import { hex } from '../../color.js'
 import { shadowColor } from '../../theme.js'
 import { holdGuard } from '../modals/holdGuard.js'
+import { ACCENT } from './guideModels.js'
 
 const SHADOW = { color: shadowColor('#00000099'), x: 0, y: 12, blur: 48, spread: 0 }
+const RING = { width: 3, color: hex(ACCENT) }
 // The models give borders as { w, color }.
 const edge = (b) => (b && b.w ? { width: b.w, color: hex(b.color) } : undefined)
 
@@ -186,8 +188,8 @@ export default function GuidePopup(props) {
           <For each={m() ? m().buttons : []}>
             {(b) => (
               <view x={b.x} y={b.y} width={b.w} height={b.h}>
-                <view width={b.w} height={b.h} borderRadius={b.h / 2} color={b.focusBg} alpha={focusId() === b.id ? 1 : 0} />
-                <text fontFamily={b.font} fontSize={21} x={18} y={b.ty} lineHeight={1} color={b.color}>
+                <view width={b.w} height={b.h} borderRadius={b.h / 2} color={b.focusBg} border={RING} alpha={focusId() === b.id ? 1 : 0} />
+                <text fontFamily={b.font} fontSize={21} x={18} y={b.ty} lineHeight={1} color={focusId() === b.id ? '#ffffff' : b.color}>
                   {b.label}
                 </text>
               </view>

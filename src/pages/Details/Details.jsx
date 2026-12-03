@@ -30,7 +30,7 @@ import { isRatableItemType, normalizeRatingStyle } from '../../utils/personalRat
 import { isKidsMode, kidsModeSettings } from '../../utils/kidsMode.js'
 import { sectionVisibility } from '../../utils/detailSectionLayout.js'
 import { cleanOverview } from '../../utils/overviewText.js'
-import { scrimSrc } from '../../utils/scrimImage.js'
+import { scrimFor, scrimSrc } from '../../utils/scrimImage.js'
 import { pickEpisodePlayTarget, shouldResumeTarget } from '../../utils/episodePlayTarget.js'
 import { collectionPlayTarget, collectionQueue } from '../../utils/collectionPlayback.js'
 import { fetchPrerolls } from '../../utils/cinemaMode.js'
@@ -38,7 +38,8 @@ import { all } from '../../state/settings.js'
 import { getActivePage } from '../../state/pages.js'
 import { getStore, toast } from '../../state/store.js'
 import { browseRefresh, onBrowseRefresh } from '../../state/browseCache.js'
-import { sideNavRoom, navOnLeft } from '../../ui/theme.js'
+import { playThemeMusic, releaseThemeMusic } from '../../state/themeMusic.js'
+import { sideNavRoom, navOnLeft, theme } from '../../ui/theme.js'
 import { router } from '../../app/router.js'
 import { focusNav } from '../../app/focus.js'
 import { usePage } from '../../app/PageStack.jsx'
@@ -47,6 +48,7 @@ import { shuffled } from '../../utils/shuffled.js'
 import { orderItemsByIds } from './collectionPlaylist.js'
 import { collectionTitles, mergeCollectionWithMissing } from './seerrMissingCollectionItems.js'
 import { studioLogoIndex, studioCardsFor } from './studioLogos.js'
+import { compareFeatures, seasonWithExtras } from './extraCategories.js'
 import {
   apiFor,
   chooseCollectionSort,
@@ -67,6 +69,8 @@ import { detailsData, playRoute, withServer } from '../../state/libraryRoutes.js
 import { bookReader } from '../../utils/books.js'
 import { incompleteLineFor, loadAnimeMarks } from './detailMarks.js'
 import { canKeepAsComplete, keepAsComplete, onIncompleteRecordings } from '../../services/incompleteRecordings.js'
+import { canClaimItem, claimRecording, lookupOwners, onRecordingOwners, ownersCoverServer } from '../../services/recordingOwners.js'
+import { canManageLiveTv } from '../../utils/liveTvLibrary.js'
 import { loadBookSeries } from '../../ui/components/books/bookLibraryData.js'
 import { loadSeerrOnlyRecord, seerrOnlyOverlay } from '../Seerr/seerrOnly.js'
 import { layoutHero, contentLeft, overviewHeight, PAD_BOTTOM, SCREEN_W, PAD_RIGHT, ratingEntries } from './modern/hero.js'
@@ -79,7 +83,6 @@ import { scrollFor } from './modern/scroll.js'
 import { drawsMinimalist } from './minimalist/minimalistRules.js'
 import { drawsStage } from './stage/stageRules.js'
 import { STYLES, MODALS } from './parts.js'
-import { alphaHex } from '../../ui/themeColor.js'
 import { detailOriginalTitleSubtitle, eligibleOriginalTitle, formatInlineTitle } from '../../utils/originalTitle.js'
 
 // Every item type opens here, people, albums and artists included. Modern draws on this page, and
@@ -87,11 +90,12 @@ import { detailOriginalTitleSubtitle, eligibleOriginalTitle, formatInlineTitle }
 // `mediatype` marks a title only Seerr knows, `bookSeries` keys the book series the page carries,
 // `server` holds another server's item, and `quickLook` comes with onQuickLookClose() and
 // onQuickLookFull(pick) when Quick Look's drawer holds the page.
-const SCRIM = [
+// The fades blend the art into the page color, and the vignette is in the theme's scrim color.
+const SCRIM = scrimFor((rgb) => [
   { to: 'right', rgb: '11, 13, 16', stops: [[0, 1], [0.35, 0.9], [0.6, 0.45], [0.85, 0]] },
   { to: 'top', rgb: '11, 13, 16', stops: [[0, 1], [0.42, 0.4], [0.8, 0]] },
-  { at: [0.72, 0.28], rgb: '0, 0, 0', stops: [[0.42, 0], [1, 0.45]] },
-]
+  { at: [0.72, 0.28], rgb, stops: [[0.42, 0], [1, 0.45]] },
+])
 const PERSON_SCRIM = [{ to: 'top', rgb: '11, 13, 16', stops: [[0, 1], [0.5, 0.6], [1, 0.45]] }]
 const VIEW_H = 1080
 // Longest the action row waits for the loads that add its buttons.
@@ -187,6 +191,10 @@ export default function Details(props) {
     const gen = ++m.gen
     const alive = () => gen === m.gen
     m.item = null
+    m.prerolls = null
+    m.pickedSeason = null
+    m.seasonExtras = {}
+    m.seriesEpisodesRead = false
     // An item from another server is read, drawn and acted on through that server.
     m.api = apiFor(props.server)
     m.srv = (props.server && props.server._serverUrl) || getServerUrl()
@@ -255,6 +263,8 @@ export default function Details(props) {
       return
     }
     const item = rec.item
+    // Quick Look's drawer leaves the song to the full page.
+    if (!props.quickLook && isActive()) playThemeMusic(themeOwner, item, props.server)
     // The backdrop starts loading while the page lays out, so its decode (on the TV's main thread)
     // goes up ahead of the page's smaller pictures rather than behind them.
     if (styleOf(item) === 'v2') {
@@ -268,6 +278,10 @@ export default function Details(props) {
     await whenReady()
     if (!ctx.alive()) return
     m.item = item
+    // Whether a recording is someone else's decides Add to My Recordings, which follows a moment later.
+    if (!item.IsFolder && ownersCoverServer(m.srv)) lookupOwners({ itemIds: [item.Id] })
+    // The intros are asked for now, so Play finds them waiting. fetchPrerolls skips when Cinema Mode is off.
+    m.prerolls = isSeerrOnlyItem(item) ? null : { id: item.Id, p: fetchPrerolls(m.api, item, all()) }
     showNav()
     m.lists.cast = withServer(props.server, peopleOf(item))
     // The page draws before the tracks it opens on are worked out (that can read the season first),
@@ -291,6 +305,9 @@ export default function Details(props) {
     }, 0)
 
     const showsSection = sectionVisibility(s.hiddenDetailSectionsTv)
+    // Minimalist, Quick Look and Frost never draw the collections a title belongs to, so the scan
+    // for them is skipped there.
+    ctx.wantsCollections = !props.quickLook && showsSection('collections') && ['v5', 'v9'].indexOf(styleOf(item)) < 0
     const jobs = [
       (isSeerrOnlyItem(item) ? Promise.resolve(ctx.set({ playListsLoaded: true })) : loadLists(item, ctx)).then(() => maybeSettle(ctx)),
       loadSeerrOverlay(item, showsSection)
@@ -367,9 +384,11 @@ export default function Details(props) {
   const loadStudios = (item) => {
     const s = settings()
     const tmdbId = item.ProviderIds && item.ProviderIds.Tmdb
-    if (!s.useMoonfinPlugin || !tmdbId || !(item.Studios && item.Studios.length) || !m.api.getStudioCompanies) return Promise.resolve(null)
+    // A season's or episode's TMDB id isn't a movie's, so only movies and shows are looked up.
+    const tmdbType = item.Type === 'Movie' ? 'movie' : item.Type === 'Series' ? 'tv' : null
+    if (!s.useMoonfinPlugin || !tmdbId || !tmdbType || !(item.Studios && item.Studios.length) || !m.api.getStudioCompanies) return Promise.resolve(null)
     return m.api
-      .getStudioCompanies(tmdbId, item.Type === 'Series' ? 'tv' : 'movie')
+      .getStudioCompanies(tmdbId, tmdbType)
       .then((res) => (res && res.success && Array.isArray(res.companies) ? res.companies : null))
       .catch(() => null)
   }
@@ -385,7 +404,7 @@ export default function Details(props) {
     const next = userDataSync.apply(m.item)
     let changed = next !== m.item
     m.item = next
-    ;['seasons', 'episodes', 'similar', 'extras', 'nextUp', 'collectionItems', 'playlistItems', 'albumTracks', 'artistAlbums'].forEach((k) => {
+    ;['seasons', 'episodes', 'similar', 'extras', 'seasonExtras', 'nextUp', 'collectionItems', 'playlistItems', 'albumTracks', 'artistAlbums'].forEach((k) => {
       const v = userDataSync.applyAll(m.lists[k])
       if (v !== m.lists[k]) {
         m.lists[k] = v
@@ -433,8 +452,9 @@ export default function Details(props) {
     const backId = getBackdropId(it)
     let back = s.detailsBackdropEnabled !== false && !isPerson && backId ? getImageUrl(m.srv, backId, 'Backdrop', { maxWidth: 1920, quality: 90, tag: backdropTag(it) }) : ''
     if (it._externalBackdropUrl && s.detailsBackdropEnabled !== false) back = it._externalBackdropUrl
-    const shade = `#000000${alphaHex(opacity * (isPerson ? 0.4 : 0.8))}`
-    const scrimUrl = scrimSrc(isPerson ? PERSON_SCRIM : SCRIM, scale)
+    const t = theme()
+    const shade = t.scrimA(opacity * (isPerson ? 0.4 : 0.8))
+    const scrimUrl = scrimSrc(isPerson ? PERSON_SCRIM : SCRIM(t.scrimRgb), scale)
     return { back, shade, scrimUrl }
   }
 
@@ -482,7 +502,7 @@ export default function Details(props) {
     }))
     const collectionItems = t === 'BoxSet' ? collectionTitles(L.collectionItems, L.missingCollectionItems, s) : L.collectionItems
     const nextUp = showsSection('upNext') ? L.nextUp : []
-    const extras = showsSection('extras') ? L.extras : []
+    const extras = showsSection('extras') ? L.extras.concat(L.seasonExtras) : []
     const studios = showsSection('studios') ? it.Studios : undefined
     const studioCards = studioCardsFor(studios, studioLogoIndex(m.companies, server, m.token))
     const pl = m.pl
@@ -576,6 +596,7 @@ export default function Details(props) {
       .replace(/\s+/g, ' ')
       .trim()
     const tagline = showsSection('tagline') && it.Taglines && it.Taglines[0]
+    m.claimable = canClaimItem(it, m.srv)
     const actionInput = {
       item: it,
       settings: s,
@@ -594,6 +615,7 @@ export default function Details(props) {
       canChangeArtwork: admin && ARTWORK_TYPES.indexOf(t) >= 0,
       canIdentify: admin && IDENTIFIABLE_TYPES.indexOf(t) >= 0,
       canKeepAsComplete: Boolean(incomplete) && canKeepAsComplete(),
+      canClaimRecording: m.claimable && canManageLiveTv(),
       resumeTimeText: it.UserData && it.UserData.PlaybackPositionTicks > 0 ? formatDuration(it.UserData.PlaybackPositionTicks) : '',
       isReadableBook: t === 'Book' && !!bookReader(it),
       offersStreamOptions: supportsSelection && !isKidsMode(s),
@@ -749,6 +771,7 @@ export default function Details(props) {
   }
 
   const isActive = () => (page ? page.active() : true)
+  const themeOwner = {}
   const cellsRef = () => {
     const kind = untrack(tc).kind
     return kind === 'details' ? 'fileinfo' : kind === 'seerr' ? 'seerrtab' : 'cells'
@@ -849,6 +872,42 @@ export default function Details(props) {
     const pageOf = await readCollectionTitles(titles, m.item.Id, m.item)
     if (pageOf.length) m.ctx.set({ collectionItems: m.lists.collectionItems.concat(pageOf) })
   }
+  // Frost reads a show's whole episode list only once its Episodes tab opens.
+  const loadSeriesEpisodes = async () => {
+    const it = m.item
+    const ctx = m.ctx
+    const seriesId = it && (it.Type === 'Series' ? it.Id : it.Type === 'Episode' ? it.SeriesId : null)
+    if (!seriesId || isSeerrOnlyItem(it) || m.seriesEpisodesRead || m.lists.seriesEpisodes.length) return
+    m.seriesEpisodesRead = true
+    const res = await m.api.getEpisodes(seriesId).catch(() => null)
+    if (!ctx.alive()) return
+    if (res) ctx.set({ seriesEpisodes: withoutBlockedItems(res.Items || [], it.OfficialRating) })
+    else m.seriesEpisodesRead = false
+  }
+  // Styles call this with the season they show as they draw. A season folder can hold extras of its
+  // own, which follow the show's. Each season is read once, after the draw.
+  const pickSeason = (number) => {
+    const it = m.item
+    if (!it || it.Type !== 'Series') return
+    const id = seasonWithExtras(m.lists.seasons, number)
+    if (id === m.pickedSeason) return
+    m.pickedSeason = id
+    const ctx = m.ctx
+    setTimeout(() => {
+      if (!ctx.alive() || m.pickedSeason !== id) return
+      if (!id) return m.lists.seasonExtras.length && ctx.set({ seasonExtras: [] })
+      if (!m.seasonExtras[id]) {
+        m.seasonExtras[id] = m.api
+          .getSpecialFeatures(id)
+          .then((res) => withoutBlockedItems((Array.isArray(res) ? res : []).slice().sort(compareFeatures)))
+          .catch(() => {
+            delete m.seasonExtras[id]
+            return []
+          })
+      }
+      m.seasonExtras[id].then((extras) => ctx.alive() && m.pickedSeason === id && ctx.set({ seasonExtras: extras }))
+    }, 0)
+  }
   const onCellsEdge = (dir) => {
     if (dir === 'up') {
       focusZone('tabs')
@@ -904,6 +963,11 @@ export default function Details(props) {
       keepAsComplete(it.Id).then(
         () => toast($L('Marked as complete')),
         () => toast($L('Unable to mark as complete')),
+      )
+    } else if (id === 'addToMyRecordings') {
+      claimRecording('item', it.Id).then(
+        () => toast($L('Added to My Recordings')),
+        () => toast($L('Unable to create recording')),
       )
     } else if (id.indexOf('seerr') === 0) modal('openSeerr', id, m.seerr, it)
   }
@@ -1183,9 +1247,13 @@ export default function Details(props) {
   const playOwn = async (resume) => {
     const it = m.item
     const picks = streamPicks()
-    const parts = it.PartCount > 1 ? await m.api.getAdditionalParts(picks.mediaSourceId || it.Id).catch(() => null) : null
+    const early = !resume && m.prerolls && m.prerolls.id === it.Id ? m.prerolls.p : null
+    if (early) m.prerolls = null
+    const [parts, prerolls] = await Promise.all([
+      it.PartCount > 1 ? m.api.getAdditionalParts(picks.mediaSourceId || it.Id).catch(() => null) : null,
+      resume ? [] : (early || fetchPrerolls(m.api, it, all())).catch(() => []),
+    ])
     const partIds = ((parts && parts.Items) || []).map((p) => p.Id)
-    const prerolls = resume ? [] : await fetchPrerolls(m.api, it, all()).catch(() => [])
     if (prerolls.length) {
       playItem(prerolls[0], false, { queue: prerolls.map((p) => p.Id).concat(it.Id, partIds), prerolls: prerolls.length })
     } else {
@@ -1274,6 +1342,8 @@ export default function Details(props) {
     onCellSelect,
     onCellLong,
     loadMoreTitles,
+    loadSeriesEpisodes,
+    pickSeason,
     open,
     playItem,
     playCard,
@@ -1317,6 +1387,7 @@ export default function Details(props) {
   onMount(() => {
     const unsub = userDataSync.subscribe(synced)
     const unsubIncomplete = onIncompleteRecordings(() => m.item && paint())
+    const unsubOwners = onRecordingOwners(() => m.item && canClaimItem(m.item, m.srv) !== m.claimable && paint())
     // The player closes as the page under it comes back on top, in either order.
     const offPlayed = onBrowseRefresh((detail) => {
       if (!detail.played) return
@@ -1326,6 +1397,7 @@ export default function Details(props) {
     onCleanup(() => {
       unsub()
       unsubIncomplete()
+      unsubOwners()
       offPlayed()
     })
     createEffect(on(() => props.id, start))
@@ -1337,14 +1409,16 @@ export default function Details(props) {
   if (page) {
     createEffect(
       on(page.active, (on) => {
-        if (!on) return
+        if (!on) return releaseThemeMusic(themeOwner)
         store.navSection = ''
         showNav()
         if (afterPlayback) catchUpAfterPlayback()
+        if (m.item && !props.quickLook) playThemeMusic(themeOwner, m.item, props.server)
       }),
     )
   }
   onCleanup(() => {
+    releaseThemeMusic(themeOwner)
     if (m.item && m.item.Type === 'Playlist') store.navVisible = true
     m.gen++
     clearTimeout(settleTimer)

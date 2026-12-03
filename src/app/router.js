@@ -6,7 +6,7 @@
 // Each entry is one page instance. A route with keepAlive keeps its page alive and hidden while
 // pages open over it, so Back lands on the same row and card. Any other page is rebuilt when Back
 // returns to it. A route or a to() with inHistory false is replaced by whatever opens next, so Back
-// skips it (the gates, sign-in).
+// skips it (the gates, sign-in). A to() with replace takes the top page's place.
 import { createSignal } from 'solid-js'
 
 const routes = []
@@ -87,7 +87,7 @@ export const router = {
     const entry = { key: ++seq, path, params: found.params, data: data || {}, route: found.route, options: options2 }
     const s = stack().slice()
     const top = s[s.length - 1]
-    if (top && top.options.inHistory === false) s.pop()
+    if (top && (top.options.inHistory === false || options.replace)) s.pop()
     s.push(entry)
     commit(s)
     return true

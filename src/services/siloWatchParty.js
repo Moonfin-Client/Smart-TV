@@ -292,12 +292,6 @@ export const partySource = (item, fileId) => {
 
 const streamsOf = (source, type) => (source?.MediaStreams || []).filter((s) => s.Type === type && Number.isInteger(s.Index));
 
-/** The file's default audio track, so every member hears the same one whatever their own language preferences. */
-const defaultAudioIndex = (source) => {
-	const audio = streamsOf(source, 'Audio');
-	return audio.length ? (audio.find((s) => s.IsDefault) || audio[0]).Index : null;
-};
-
 /**
  * The stream index the host's subtitle choice means in `source`: the same index when that stream has the same
  * language, else the first in the language, -1 for off, or null to leave it to the member.
@@ -716,7 +710,6 @@ const createWatchParty = ({silo, moonbase = () => null, sync = syncPlay, now = (
 		const raw = await selectedItem();
 		if (!raw || room?.selectionRevision !== target.selectionRevision || !following) return;
 		const source = partySource(raw, target.selectedFileId);
-		const audio = defaultAudioIndex(source);
 		const subtitles = subtitleIndexFor(groupSubtitle, source);
 		// Snapshots only come on changes, so a player reopened mid-run starts where the room is now instead of seeking
 		// there after it opens.
@@ -731,7 +724,6 @@ const createWatchParty = ({silo, moonbase = () => null, sync = syncPlay, now = (
 			Reason: 'NewPlaylist',
 			PlaybackOptions: {
 				...(target.selectedFileId ? {mediaSourceId: target.selectedFileId} : null),
-				...(audio != null ? {audioStreamIndex: audio} : null),
 				...(subtitles != null ? {subtitleStreamIndex: subtitles} : null)
 			}
 		}}});

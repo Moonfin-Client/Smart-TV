@@ -63,14 +63,15 @@ const metaRow = (out, pieces, x0, y0, maxW, t) => {
   let line = []
   let x = 0
   items.forEach((it) => {
-    const need = it.lead + it.w
-    if (line.length && x + need > maxW) {
+    if (line.length && x + it.lead + it.w > maxW) {
       lines.push(line)
       line = []
       x = 0
     }
-    line.push({ ...it, x })
-    x += need
+    // A wrapped line starts with its piece, not a dot.
+    const lead = line.length ? it.lead : 0
+    line.push({ ...it, lead, x })
+    x += lead + it.w
   })
   if (line.length) lines.push(line)
   let y = y0

@@ -15,9 +15,9 @@ import { isLiveTvLibrary, librariesForNav } from '../utils/liveTvLibrary.js'
 import { isGameLibrary, refreshGameLibraries, resolveGameLibraryId } from '../utils/gameLibrary.js'
 import { gameHeadline } from '../utils/gameArt.js'
 import * as gamesApi from '../services/gamesApi.js'
-import { findServerSection, isPickedRow, isPickedRowShown, isSameServer, isSeerrSliderRow } from '../utils/pickedRows.js'
+import { findServerSection, isActiveServerRow, isPickedRow, isPickedRowShown, isSameServer, isSeerrSliderRow, otherSavedServerKeys } from '../utils/pickedRows.js'
 import { apiSortBy, getGenresIncludeTypes, isPlaylistOrder, resolveSortOrder } from '../utils/homeRowSorting.js'
-import { collapseLatestTvItems, latestMediaFetchLimitForCollection, normalizeLatestMediaItems } from '../utils/latestMediaRowNormalizer.js'
+import { collapseLatestTvItems, latestMediaFetchLimitForCollection, normalizeLatestMediaItems, withSeriesUserData } from '../utils/latestMediaRowNormalizer.js'
 import { genericCollectionLabel, mergeRecentRows } from '../utils/mergeRecentRows.js'
 import {
   buildSeasonalRow, fetchCalendarRows, fetchCustomHomeRow, fetchExternalPresetRow, formatWatchingNowSubtitle, getExternalHomeRowConfigs,
@@ -297,7 +297,7 @@ const FAILED = { Items: [], hasMore: false, failed: true }
 // The played episodes the merged row borrows series dates from.
 const recentlyPlayed = () =>
   api
-    .getItems({ IncludeItemTypes: 'Episode', Filters: 'IsPlayed', Recursive: true, SortBy: 'DatePlayed', SortOrder: 'Descending', Limit: 100, Fields: 'UserData,SeriesId' })
+    .getItems({ IncludeItemTypes: 'Episode', Filters: 'IsPlayed', Recursive: true, SortBy: 'DatePlayed', SortOrder: 'Descending', Limit: 100, Fields: 'UserData,SeriesId', EnableTotalRecordCount: false })
     .then(itemsOf)
     .catch(() => [])
 // One read of each serves every section that shows it. A failed one comes back as FAILED, so the
@@ -334,7 +334,7 @@ const readLatestHead = (lib, hideWatched) => (limit) =>
     limit,
     latestMediaFetchLimitForCollection(lib.CollectionType, limit, Infinity, hideWatched),
     hideWatched ? FULL_ROW_READ : undefined
-  )
+  ).then(async (head) => ({ ...head, Items: await withSeriesUserData(head.Items, api.getItems) }))
 
 // The first read. With watched titles hidden a full read can still leave the row short, so it's
 // read once more as far as FULL_ROW_READ.
@@ -399,8 +399,8 @@ const LOADERS = {
   'latest-media': async (ctx) => {
     const hideWatched = ctx.s.hideWatchedInRecentRows === true
     return recentRows(ctx, false, (lib) =>
-      readLatest(lib, hideWatched).then((latest) => ({
-        items: normalizeLatestMediaItems(latest, { collectionType: lib.CollectionType, limit: LATEST_LIMIT, hideWatched }),
+      readLatest(lib, hideWatched).then(async (latest) => ({
+        items: await withSeriesUserData(normalizeLatestMediaItems(latest, { collectionType: lib.CollectionType, limit: LATEST_LIMIT, hideWatched }), api.getItems),
         hasMore: true,
         readHead: readLatestHead(lib, hideWatched),
       }))
@@ -686,6 +686,7 @@ const loadPicked = async (ctx, section) => {
 export const planHomeRows = (libraries, tried = null) => {
   const s = tried || settings.all()
   const serverUrl = getServerUrl()
+  const others = otherSavedServerKeys(serverUrl, getStore().servers)
   // A layout from a client that predates the seasonal or Watching Now row lacks it, so its own
   // toggle decides how it comes back.
   const added = { seasonal: s.seasonalRowEnabled === true, mdblist_watching_now: s.mdblistWatchingNowEnabled === true }
@@ -708,9 +709,9 @@ export const planHomeRows = (libraries, tried = null) => {
     } else if (cfg.id.indexOf('sinceyouwatched') === 0) {
       if (parseInt(cfg.id.replace('sinceyouwatched', ''), 10) >= 1) sections.push(cfg)
     } else if (isPickedRow(cfg)) {
-      if (isPickedRowShown(cfg, s, serverUrl, getServerType()) && (!cfg.serverUrl || isSameServer(cfg.serverUrl, serverUrl))) sections.push(cfg)
+      if (isPickedRowShown(cfg, s, serverUrl, getServerType(), others) && (!cfg.serverUrl || isActiveServerRow(cfg.serverUrl, serverUrl, others))) sections.push(cfg)
     } else if (isSeerrSliderRow(cfg)) {
-      if (isSameServer(cfg.serverUrl, serverUrl)) sections.push(cfg)
+      if (isActiveServerRow(cfg.serverUrl, serverUrl, others)) sections.push(cfg)
     } else if (isRowEnabledBySetting(cfg.id, s) && (LOADERS[cfg.id] || FAVORITES[cfg.id] || SEERR_SECTION_TO_CONFIG[cfg.id] || cfg.id === 'mdblist_watching_now' || charts.some((c) => c.id === cfg.id))) {
       sections.push(cfg)
     }
