@@ -346,14 +346,11 @@ export default function DetailModals(props) {
         variant: 'track',
         title: $L('Select Version'),
         items: it.MediaSources.map((src, i) => {
-          const video = streamsOf(src, 'Video')[0]
-          const w = video && video.Width
-          const res = w >= 3800 ? '4K' : w >= 1900 ? '1080p' : w >= 1260 ? '720p' : w ? `${w}p` : ''
           const rate = src.Bitrate ? `${(src.Bitrate / 1000000).toFixed(1)} Mbps` : ''
           return {
             id: String(i), label: src.Name || `${$L('Version')} ${i + 1}`,
             detail: [
-              res, (src.Container || '').toUpperCase(), rate, src.RunTimeTicks > 0 ? formatPlaybackDuration(src.RunTimeTicks / 1e7) : '', formatFileSize(src.Size),
+              (src.Container || '').toUpperCase(), rate, src.RunTimeTicks > 0 ? formatPlaybackDuration(src.RunTimeTicks / 1e7) : '', formatFileSize(src.Size),
             ].filter(Boolean).join(' · '),
             selected: i === tr.version,
           }
