@@ -1115,7 +1115,7 @@ export const createSiloItems = ({call, images, getConfiguration, mediaSources, g
 		getAllLibraries: () => getViews(true),
 		getItems,
 		getItem: (itemId) => getItem(itemId),
-		getItemForDetail: (itemId) => getItem(itemId, null, true),
+		getItemForDetail: (itemId, {subtitles = true} = {}) => getItem(itemId, null, subtitles),
 		getItemWithChapters: (itemId) => getItem(itemId),
 		// Only a wait for a downloaded subtitle asks for `subtitles`. Previews read the files alone.
 		getItemMediaInfo: (itemId, {subtitles = false} = {}) => getItem(itemId, null, subtitles),

@@ -653,7 +653,7 @@ export const createSiloPlayback = ({call, getBaseUrl, getUserId, getAccessToken,
 
 	// Silo's combined index of a subtitle it keeps beside the file, which no session's plan has listed yet.
 	const storedCombinedIndex = async (source, fileId, index) => {
-		const at = source && index != null ? index - siloNextStreamIndex(source) : -1;
+		const at = (source?.[SILO_TRACKS_KEY] || []).length && index != null ? index - siloNextStreamIndex(source) : -1;
 		if (at < 0 || String(source.Id) !== String(fileId)) return null;
 		return at < (await getStoredSubtitles(fileId)).length ? siloSubtitleOrder(source).length + at : null;
 	};
@@ -762,7 +762,7 @@ export const createSiloPlayback = ({call, getBaseUrl, getUserId, getAccessToken,
 			return key == null ? null : parseInt(key, 10);
 		};
 		let newSubtitle = null;
-		if (body.SubtitleStreamIndex >= 0 && planSubtitle() == null) {
+		if (body.SubtitleStreamIndex >= 0 && body.SubtitleStreamIndex !== session.subtitleStreamIndex && planSubtitle() == null) {
 			// Downloaded while the session plays, so its plan doesn't list it.
 			newSubtitle = await storedCombinedIndex(session.source, session.plan.effective_media_file_id, body.SubtitleStreamIndex);
 			if (session.ended || session.stopping) throw new Error(`The Silo session for ${session.itemId} ended`);
