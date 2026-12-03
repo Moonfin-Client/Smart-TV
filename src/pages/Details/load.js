@@ -37,7 +37,7 @@ const PROBED_TYPES = ['Movie', 'Episode', 'Video', 'MusicVideo', 'Trailer']
 
 // The lists a page starts with, so the last item's never show under the next.
 export const emptyLists = () => ({
-  seasons: [], episodes: [], seriesEpisodes: [], similar: [], similarLoaded: false, playListsLoaded: false, extras: [], cast: [],
+  seasons: [], episodes: [], seriesEpisodes: [], similar: [], similarLoaded: false, playListsLoaded: false, extras: [], seasonExtras: [], cast: [],
   nextUp: [], nextEpisode: null, collectionItems: [], collectionMembers: [], missingCollectionItems: [], parentCollections: [],
   similarSource: 'jellyfin', albumTracks: [], artistAlbums: [], playlistItems: [], collectionSort: DEFAULT_SORT,
   collectionPlaylistLoading: false, episodeRatings: {}, reviews: [],
@@ -152,7 +152,7 @@ export const readCollectionTitles = async (titles, id, item) => {
 
 // The page's lists. `set(patch)` merges into the page and `get()` reads the lists back, for the
 // pieces that append.
-export const loadLists = async (data, { set, get, alive, collection }) => {
+export const loadLists = async (data, { set, get, alive, collection, wantsCollections }) => {
   const api = apiFor(data)
   const id = data.Id
   const t = data.Type
@@ -162,7 +162,8 @@ export const loadLists = async (data, { set, get, alive, collection }) => {
 
   if (t === 'Series') {
     const style = s.detailScreenStyle
-    const wantsEpisodes = ['v4', 'v5', 'v6', 'v7', 'v9'].indexOf(style) >= 0
+    // Frost reads them once its Episodes tab opens (loadSeriesEpisodes in Details.jsx).
+    const wantsEpisodes = ['v4', 'v5', 'v6', 'v7'].indexOf(style) >= 0
     const [seasonsData, nextUpData, episodesData] = await Promise.all([
       api.getSeasons(id).catch(() => null),
       api.getNextUp(1, id).catch(() => null),
@@ -190,7 +191,7 @@ export const loadLists = async (data, { set, get, alive, collection }) => {
 
   if (t === 'Episode') {
     const seasonId = data.SeasonId || data.ParentId
-    const wantsWholeSeries = Boolean(data.SeriesId) && ['v3', 'v5', 'v6', 'v7', 'v9'].indexOf(s.detailScreenStyle) >= 0 &&
+    const wantsWholeSeries = Boolean(data.SeriesId) && ['v3', 'v5', 'v6', 'v7'].indexOf(s.detailScreenStyle) >= 0 &&
       sectionVisibility(s.hiddenDetailSectionsTv)('moreEpisodes')
     resolveParentCast({ apiClient: api, seasonId, seriesId: data.SeriesId }).then((parentActors) => {
       if (alive() && parentActors && parentActors.length) set({ cast: mergeEpisodePeople({ episodePeople: data.People || [], parentActors }) })
@@ -252,7 +253,7 @@ export const loadLists = async (data, { set, get, alive, collection }) => {
 
   const needsSimilar = ['Person', 'BoxSet', 'MusicAlbum', 'MusicArtist', 'Playlist'].indexOf(t) < 0
   const needsExtras = ['Movie', 'Episode', 'Video', 'Season', 'Series'].indexOf(t) >= 0
-  const needsBoxSet = t === 'Movie' || t === 'Video' || t === 'Series'
+  const needsBoxSet = wantsCollections && (t === 'Movie' || t === 'Video' || t === 'Series')
   const collectionsLookup = needsBoxSet ? findParentCollections(api, data).catch(() => []) : Promise.resolve([])
   const [similarResult, extrasData, partsData] = await Promise.all([
     needsSimilar ? fetchSimilar(data) : null,

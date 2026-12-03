@@ -10,7 +10,7 @@ import * as userDataSync from './userDataSync';
 import {SUPPORTED_COMMANDS} from './remoteControl';
 import {createPlexApi, withEveryMethod} from './plexApi';
 import {createSiloApi, withEverySiloMethod} from './siloApi';
-import {onSiloTokensRotated, siloServerKey, siloSessionFor, siloSessionOfAccount} from './siloSession';
+import {onSiloTokensRotated, refreshSiloAvatars, siloServerKey, siloSessionFor, siloSessionOfAccount} from './siloSession';
 import {isPlexServer, registerPlexServer} from '../utils/plexUrls';
 import {registerSiloServer} from '../utils/siloUrls';
 import {readStudioRow} from '../utils/studioRowSort';
@@ -18,6 +18,7 @@ const APP_VERSION = packageJson.version;
 
 const PLATFORM_IDENTITY = {
 	tizen: {appName: 'Moonfin for Tizen', deviceName: 'Samsung Smart TV', tag: 'tizen'},
+	roku: {appName: 'Moonfin for Roku', deviceName: 'Roku', tag: 'roku'},
 	vega: {appName: 'Moonfin for Fire TV', deviceName: 'Fire TV', tag: 'vega'},
 	webos: {appName: 'Moonfin for webOS', deviceName: 'LG Smart TV', tag: 'webos'},
 	xbox: {appName: 'Moonfin for Xbox', deviceName: 'Xbox', tag: 'xbox'}
@@ -142,6 +143,7 @@ export const getServerUrl = () => currentServer;
 export const getUserId = () => currentUser;
 export const getApiKey = () => accessToken;
 export const getDeviceInfo = () => ({appName: APP_NAME, appVersion: APP_VERSION, deviceName: DEVICE_NAME, deviceId});
+export const refreshSavedSiloAvatars = (accounts) => refreshSiloAvatars(accounts, {deviceInfo: getDeviceInfo(), platform: platformTag});
 export const buildEmbyAuthHeader = (token) => buildAuthHeader('emby', token);
 
 // Past roughly this much of a query string, servers and the proxies in front of them start
@@ -606,6 +608,10 @@ export const api = {
 
 	getCurrentUser: () => request('/Users/Me'),
 
+	// The Moonfin plugin's answer to whether the user's access schedule lets them in, judged on
+	// the server's clock. It answers outside the schedule too.
+	getAccessWindow: () => request('/Moonfin/AccessWindow'),
+
 	updateUserConfiguration: (config) => {
 		userRead = null;
 		return request(userRoutes.configuration(), {
@@ -691,13 +697,13 @@ export const api = {
 		}),
 
 	search: (query, limit = 240, types = searchTypes(serverType)) =>
-		request(`${userRoutes.items()}searchTerm=${encodeURIComponent(query)}&Limit=${limit}&Recursive=true&IncludeItemTypes=${types}&Fields=PrimaryImageAspectRatio,ProductionYear,AlbumArtist,SeriesName,ParentIndexNumber,IndexNumber,ProviderIds,UserData,OfficialRating`),
+		request(`${userRoutes.items()}searchTerm=${encodeURIComponent(query)}&Limit=${limit}&Recursive=true&IncludeItemTypes=${types}&Fields=PrimaryImageAspectRatio,ProductionYear,AlbumArtist,SeriesName,ParentIndexNumber,IndexNumber,ProviderIds,UserData,OfficialRating&EnableTotalRecordCount=false`),
 
 	searchPeople: (query, limit = 24) =>
 		request(`/Persons?searchTerm=${encodeURIComponent(query)}&Limit=${limit}&Fields=PrimaryImageAspectRatio`, {timeoutMs: PEOPLE_SEARCH_TIMEOUT_MS}),
 
 	getSeasons: (seriesId) =>
-		request(`/Shows/${seriesId}/Seasons?UserId=${currentUser}&Fields=PrimaryImageAspectRatio,ChildCount`),
+		request(`/Shows/${seriesId}/Seasons?UserId=${currentUser}&Fields=PrimaryImageAspectRatio,ChildCount,SpecialFeatureCount`),
 
 	getEpisodes: (seriesId, seasonId = null) =>
 		request(`/Shows/${seriesId}/Episodes?UserId=${currentUser}${seasonId ? `&SeasonId=${seasonId}` : ''}&Fields=PrimaryImageAspectRatio,Overview,LocationType`),
@@ -766,7 +772,7 @@ export const api = {
 		const includeTypes = randomItemTypes(contentType);
 		const parentParam = parentId ? `&ParentId=${parentId}` : '';
 		const genreParam = genreName ? `&Genres=${encodeURIComponent(genreName)}` : '';
-		return request(`${userRoutes.items()}IncludeItemTypes=${includeTypes}&Recursive=true&SortBy=Random&Limit=${limit}&Fields=${encodeURIComponent(fields)}&HasBackdrop=true&ExcludeItemTypes=BoxSet${parentParam}${genreParam}`);
+		return request(`${userRoutes.items()}IncludeItemTypes=${includeTypes}&Recursive=true&SortBy=Random&Limit=${limit}&Fields=${encodeURIComponent(fields)}&HasBackdrop=true&ExcludeItemTypes=BoxSet&CollapseBoxSetItems=false${parentParam}${genreParam}`);
 	},
 
 	// Items for the setup wizard previews. The random pull above requires a backdrop, and a
@@ -776,7 +782,7 @@ export const api = {
 
 	// With no sort the server hands back the arrangement the collection keeps
 	getCollectionItems: (collectionId, limit = 50, sortBy = null, sortOrder = 'Ascending') =>
-		request(`${userRoutes.items()}ParentId=${collectionId}&Limit=${limit}&Recursive=true&Fields=PrimaryImageAspectRatio,Overview,Genres,ProviderIds,RemoteTrailers,OfficialRating,ChildCount&HasBackdrop=true${sortBy ? `&SortBy=${encodeURIComponent(sortBy)}&SortOrder=${encodeURIComponent(sortOrder)}` : ''}`),
+		request(`${userRoutes.items()}ParentId=${collectionId}&Limit=${limit}&Recursive=true&Fields=PrimaryImageAspectRatio,Overview,Genres,ProviderIds,RemoteTrailers,OfficialRating,ChildCount,DateCreated,DateLastMediaAdded,PremiereDate&HasBackdrop=true${sortBy ? `&SortBy=${encodeURIComponent(sortBy)}&SortOrder=${encodeURIComponent(sortOrder)}` : ''}`),
 
 	getCollectionMembers: (collectionId, limit = 500, startIndex = 0) =>
 		request(`${userRoutes.items()}ParentId=${collectionId}&Limit=${limit}${startIndex > 0 ? `&StartIndex=${startIndex}` : ''}`),
@@ -878,7 +884,7 @@ export const api = {
 		request(`/LiveTv/Programs/${programId}?UserId=${currentUser}`),
 
 	getLiveTvAiringPrograms: (limit) =>
-		request(`/LiveTv/Programs/Recommended?UserId=${currentUser}&IsAiring=true&Limit=${limit}`),
+		request(`/LiveTv/Programs/Recommended?UserId=${currentUser}&IsAiring=true&Limit=${limit}&Fields=PrimaryImageAspectRatio`),
 
 	// The recordings screen asks for one category per call. Without options this is the plain
 	// full listing.
@@ -889,7 +895,8 @@ export const api = {
 		if (options.isMovie) params.push('IsMovie=true');
 		if (options.isSports) params.push('IsSports=true');
 		if (options.isKids) params.push('IsKids=true');
-		params.push('Fields=ImageTags,Overview', 'EnableImages=true');
+		if (options.isInProgress) params.push('IsInProgress=true');
+		params.push(options.isInProgress ? 'Fields=ImageTags,Overview,DateCreated' : 'Fields=ImageTags,Overview', 'EnableImages=true');
 		return request(`/LiveTv/Recordings?${params.join('&')}`);
 	},
 
@@ -1277,14 +1284,14 @@ export const createApiForServer = (serverUrl, token, userId, serverTypeOverride 
 			const includeTypes = randomItemTypes(contentType);
 			const parentParam = parentId ? `&ParentId=${parentId}` : '';
 			const genreParam = genreName ? `&Genres=${encodeURIComponent(genreName)}` : '';
-			return serverRequest(`${serverUserRoutes.items()}IncludeItemTypes=${includeTypes}&Recursive=true&SortBy=Random&Limit=${limit}&Fields=${encodeURIComponent(fields)}&HasBackdrop=true&ExcludeItemTypes=BoxSet${parentParam}${genreParam}`);
+			return serverRequest(`${serverUserRoutes.items()}IncludeItemTypes=${includeTypes}&Recursive=true&SortBy=Random&Limit=${limit}&Fields=${encodeURIComponent(fields)}&HasBackdrop=true&ExcludeItemTypes=BoxSet&CollapseBoxSetItems=false${parentParam}${genreParam}`);
 		},
 
 		getRandomItem: (includeTypes = 'Movie,Series') =>
 			serverRequest(`${serverUserRoutes.items()}IncludeItemTypes=${includeTypes}&Recursive=true&SortBy=Random&Limit=1&Fields=PrimaryImageAspectRatio,Overview&ExcludeItemTypes=BoxSet`),
 
 		search: (query, limit = 240, types = searchTypes(serverTypeOverride)) =>
-			serverRequest(`${serverUserRoutes.items()}SearchTerm=${encodeURIComponent(query)}&IncludeItemTypes=${types}&Recursive=true&Limit=${limit}&Fields=PrimaryImageAspectRatio,Overview,AlbumArtist,SeriesName,ParentIndexNumber,IndexNumber,ProviderIds,UserData,OfficialRating`),
+			serverRequest(`${serverUserRoutes.items()}SearchTerm=${encodeURIComponent(query)}&IncludeItemTypes=${types}&Recursive=true&Limit=${limit}&Fields=PrimaryImageAspectRatio,Overview,AlbumArtist,SeriesName,ParentIndexNumber,IndexNumber,ProviderIds,UserData,OfficialRating&EnableTotalRecordCount=false`),
 
 		searchPeople: (query, limit = 24) =>
 			serverRequest(`/Persons?searchTerm=${encodeURIComponent(query)}&Limit=${limit}&Fields=PrimaryImageAspectRatio`, {timeoutMs: PEOPLE_SEARCH_TIMEOUT_MS}),
@@ -1300,7 +1307,7 @@ export const createApiForServer = (serverUrl, token, userId, serverTypeOverride 
 		},
 
 		getSeasons: (seriesId) =>
-			serverRequest(`/Shows/${seriesId}/Seasons?UserId=${userId}&Fields=Overview,PrimaryImageAspectRatio,ChildCount`),
+			serverRequest(`/Shows/${seriesId}/Seasons?UserId=${userId}&Fields=Overview,PrimaryImageAspectRatio,ChildCount,SpecialFeatureCount`),
 
 		getEpisodes: (seriesId, seasonId = null) =>
 			serverRequest(`/Shows/${seriesId}/Episodes?UserId=${userId}${seasonId ? `&SeasonId=${seasonId}` : ''}&Fields=Overview,PrimaryImageAspectRatio,MediaSources,MediaStreams,LocationType`),

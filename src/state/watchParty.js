@@ -203,7 +203,7 @@ const queueItemId = () => {
 
 // Opens the group's item where the group has got to. A set started at the beginning is only seeked there by the
 // server afterwards, which on a transcode means starting the stream twice while everyone waits.
-// A room's PlaybackOptions (the pinned file, the audio and the host's subtitles) go along.
+// A room's PlaybackOptions (the pinned file and the host's subtitles) go along. Each member starts on their own audio.
 export const playItem = (item) => {
   if (!item) return
   if (player && sameItemId(itemId, item.Id)) return
@@ -211,7 +211,6 @@ export const playItem = (item) => {
   const o = (playQueue && playQueue.PlaybackOptions) || {}
   const picks = {}
   if (o.mediaSourceId) Object.assign(picks, { mediaSourceId: o.mediaSourceId, pinVersion: true })
-  if (o.audioStreamIndex != null) picks.audioStreamIndex = o.audioStreamIndex
   if (o.subtitleStreamIndex != null) picks.subtitleStreamIndex = o.subtitleStreamIndex
   if (player && player.open) {
     player.open(item.Id, ticks, picks)

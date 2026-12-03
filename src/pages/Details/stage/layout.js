@@ -2,6 +2,7 @@
 // laid out as display lists. `center` lines each wrapped line up in the middle, for Premiere.
 import { cssShift, fontFor, themeSpacing } from '../../../ui/text.js'
 import { textWidth } from '../../../ui/components/details/measure.js'
+import { formatDetailReleaseDate } from '../../../utils/dateFormat.js'
 import { metaPieces, ratingValues } from '../modern/meta.js'
 import { ratingEntries, ratingsRow } from '../modern/hero.js'
 
@@ -27,14 +28,16 @@ const flow = (items, maxW, gapX, center) => {
   let line = []
   let x = 0
   items.forEach((it) => {
-    const need = (line.length ? gapX : 0) + it.lead + it.w
-    if (line.length && x + need > maxW) {
+    if (line.length && x + gapX + it.lead + it.w > maxW) {
       lines.push({ items: line, w: x })
       line = []
       x = 0
     }
-    line.push({ ...it, x: x + (line.length ? gapX : 0) })
-    x += line.length > 1 ? need : it.lead + it.w
+    // A wrapped line starts with its piece, not a bullet.
+    const gap = line.length ? gapX : 0
+    const lead = line.length ? it.lead : 0
+    line.push({ ...it, lead, x: x + gap })
+    x += gap + lead + it.w
   })
   if (line.length) lines.push({ items: line, w: x })
   return lines.map((ln) => ({ ...ln, shift: center ? (maxW - ln.w) / 2 : 0, h: Math.max(...ln.items.map((it) => it.h)) }))
@@ -48,7 +51,7 @@ export const stagePieces = (v) => {
   const it = v.item
   const L = v.lists
   const pieces = metaPieces({
-    item: it.Type === 'Episode' ? { ...it, ParentIndexNumber: null } : it, settings: v.settings, year: it.ProductionYear || '',
+    item: it.Type === 'Episode' ? { ...it, ParentIndexNumber: null } : it, settings: v.settings, year: formatDetailReleaseDate(it, { showFullDate: Boolean(v.settings?.detailShowFullDate), dateFormat: v.settings?.dateFormat }),
     officialRating: it.OfficialRating || '', runtime: v.runtime, endsAt: v.endsAt, seasonCount: it.ChildCount || L.seasons.length || 0,
     genres: it.Genres || [], episodes: L.episodes, episodeRatings: L.episodeRatings, playlistTracks: v.playlistTracks || [],
     upcomingText: v.upcoming, seerr: v.seerr,

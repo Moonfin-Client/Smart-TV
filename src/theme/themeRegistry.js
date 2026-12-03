@@ -1,9 +1,14 @@
 import {parseThemeSpec} from './themeSpec';
 
+// The built-ins' book colors, buttonActive, buttonDisabled, onButtonDisabled, seekbarBuffered and
+// media type badges hold what the screens drew before they read those tokens, so the built-ins
+// still look the way they did.
+
 const moonfinTheme = parseThemeSpec({
 	schemaVersion: 1,
 	id: 'moonfin',
 	displayName: 'Moonfin',
+	book: {background: '#FF101010', accent: '#FF00A4DC', primaryText: '#FFFFFFFF'},
 	colors: {
 		background: '#FF101010',
 		onBackground: '#FFFFFFFF',
@@ -15,11 +20,11 @@ const moonfinTheme = parseThemeSpec({
 		onAccent: '#FFFFFFFF',
 		buttonNormal: '#FF2A2A2A',
 		buttonFocused: '#FFFFFFFF',
-		buttonDisabled: '#FF1E1E1E',
-		buttonActive: '#FF3A3A3A',
+		buttonDisabled: '#12FFFFFF',
+		buttonActive: '#FF00A4DC',
 		onButtonNormal: '#FFFFFFFF',
 		onButtonFocused: '#FF00A4DC',
-		onButtonDisabled: '#FF666666',
+		onButtonDisabled: '#B3FFFFFF',
 		inputBackground: '#FF2A2A2A',
 		inputFocused: '#FF3A3A3A',
 		inputBorder: '#FF404040',
@@ -27,13 +32,14 @@ const moonfinTheme = parseThemeSpec({
 		rangeTrack: '#FF404040',
 		rangeProgress: '#FF00A4DC',
 		rangeThumb: '#FF00A4DC',
-		seekbarBuffered: '#80FFFFFF',
+		seekbarBuffered: '#CC404040',
 		badgeBackground: '#FF00A4DC',
 		onBadge: '#FFFFFFFF',
 		badgeUnplayed: '#FF00A4DC',
 		badgeWatched: '#FF22C55E',
 		recordingActive: '#FFEF4444',
-		recordingScheduled: '#FFF59E0B'
+		recordingScheduled: '#FFF59E0B',
+		accentSecondary: '#FF00F0FF'
 	},
 	borders: {
 		cardBorder: {color: '#00000000', width: 1},
@@ -46,15 +52,23 @@ const moonfinTheme = parseThemeSpec({
 	}
 });
 
+// Neon Pulse's look comes only from fields a community theme can set too. This app doesn't draw
+// outlinePanels yet.
 const neonPulseTheme = parseThemeSpec({
-	schemaVersion: 1,
+	schemaVersion: 2,
 	id: 'neon_pulse',
 	displayName: 'Neon Pulse',
+	book: {background: '#FF0B0420', accent: '#FFFF2E92', primaryText: '#FF00E5FF'},
 	fontFamily: 'NeonPulseDisplay',
+	bodyFontFamily: 'NeonPulseBody',
 	textGlow: [{color: '#6600E5FF', blurRadius: 8, spreadRadius: 0, offsetX: 0, offsetY: 0}],
 	navColorCycle: ['#FFFF2E92', '#FF00E5FF'],
 	transparentNavbarSurface: true,
+	accentTitles: true,
+	edgeGlow: true,
+	outlinePanels: true,
 	colors: {
+		accentSecondary: '#FF00E5FF',
 		background: '#FF0B0420',
 		onBackground: '#FF00E5FF',
 		surface: '#CC1E0A3F',
@@ -65,11 +79,11 @@ const neonPulseTheme = parseThemeSpec({
 		onAccent: '#FFFFFFFF',
 		buttonNormal: '#00000000',
 		buttonFocused: '#FF00E5FF',
-		buttonDisabled: '#22FFFFFF',
-		buttonActive: '#33FF2E92',
+		buttonDisabled: '#1200E5FF',
+		buttonActive: '#FFFF2E92',
 		onButtonNormal: '#FFFF2E92',
 		onButtonFocused: '#FFFFFFFF',
-		onButtonDisabled: '#AAFFFFFF',
+		onButtonDisabled: '#B300E5FF',
 		inputBackground: '#331E0A3F',
 		inputFocused: '#441E0A3F',
 		inputBorder: '#66FF2E92',
@@ -77,7 +91,7 @@ const neonPulseTheme = parseThemeSpec({
 		rangeTrack: '#66201840',
 		rangeProgress: '#FFFF2E92',
 		rangeThumb: '#FFFF2E92',
-		seekbarBuffered: '#66FFFFFF',
+		seekbarBuffered: '#CC201840',
 		badgeBackground: '#FFFF2E92',
 		onBadge: '#FFFFFFFF',
 		badgeUnplayed: '#FFFF2E92',
@@ -105,6 +119,7 @@ const glassTheme = parseThemeSpec({
 	schemaVersion: 1,
 	id: 'glass',
 	displayName: 'Glass',
+	book: {background: '#CC07090F', accent: '#FF0A84FF', primaryText: '#FFFFFFFF'},
 	isGlass: true,
 	transparentNavbarSurface: true,
 	semantic: {
@@ -113,8 +128,8 @@ const glassTheme = parseThemeSpec({
 		statusPending: '#FFFFD60A',
 		statusDownloading: '#FF0A84FF',
 		statusError: '#FFFF453A',
-		mediaTypeBadgeMovie: '#FF0A84FF',
-		mediaTypeBadgeShow: '#FFBF5AF2'
+		mediaTypeBadgeMovie: '#FF3B82F6',
+		mediaTypeBadgeShow: '#FF8B5CF6'
 	},
 	colors: {
 		background: '#CC07090F',
@@ -127,11 +142,11 @@ const glassTheme = parseThemeSpec({
 		onAccent: '#FFFFFFFF',
 		buttonNormal: '#1FFFFFFF',
 		buttonFocused: '#F2FFFFFF',
-		buttonDisabled: '#14FFFFFF',
-		buttonActive: '#3DFFFFFF',
+		buttonDisabled: '#12FFFFFF',
+		buttonActive: '#FF0A84FF',
 		onButtonNormal: '#FFFFFFFF',
 		onButtonFocused: '#FF0A0A12',
-		onButtonDisabled: '#66FFFFFF',
+		onButtonDisabled: '#B3FFFFFF',
 		inputBackground: '#1FFFFFFF',
 		inputFocused: '#33FFFFFF',
 		inputBorder: '#33FFFFFF',
@@ -139,7 +154,7 @@ const glassTheme = parseThemeSpec({
 		rangeTrack: '#33FFFFFF',
 		rangeProgress: '#FF0A84FF',
 		rangeThumb: '#FFFFFFFF',
-		seekbarBuffered: '#80FFFFFF',
+		seekbarBuffered: '#CCFFFFFF',
 		badgeBackground: '#CC0A84FF',
 		onBadge: '#FFFFFFFF',
 		badgeUnplayed: '#FF0A84FF',
@@ -167,6 +182,7 @@ const eightbitHeroTheme = parseThemeSpec({
 	schemaVersion: 1,
 	id: '8bit_hero',
 	displayName: '8-bit Hero',
+	book: {background: '#FF1A1C2C', accent: '#FFEF7D57', primaryText: '#FFF4F4F4'},
 	fontFamily: 'EightBitHero',
 	isPixel: true,
 	navColorCycle: ['#FFEF7D57', '#FFFFCD75', '#FFA7F070', '#FF41A6F6'],
@@ -176,8 +192,8 @@ const eightbitHeroTheme = parseThemeSpec({
 		statusPending: '#FFFFCD75',
 		statusDownloading: '#FF41A6F6',
 		statusError: '#FFB13E53',
-		mediaTypeBadgeMovie: '#FF3B5DC9',
-		mediaTypeBadgeShow: '#FFB13E53'
+		mediaTypeBadgeMovie: '#FF3B82F6',
+		mediaTypeBadgeShow: '#FF8B5CF6'
 	},
 	colors: {
 		background: '#FF1A1C2C',
@@ -190,11 +206,11 @@ const eightbitHeroTheme = parseThemeSpec({
 		onAccent: '#FF1A1C2C',
 		buttonNormal: '#FF29366F',
 		buttonFocused: '#FFFFCD75',
-		buttonDisabled: '#FF333C57',
-		buttonActive: '#FF41A6F6',
+		buttonDisabled: '#12F4F4F4',
+		buttonActive: '#FFEF7D57',
 		onButtonNormal: '#FFF4F4F4',
 		onButtonFocused: '#FF1A1C2C',
-		onButtonDisabled: '#FF566C86',
+		onButtonDisabled: '#B3F4F4F4',
 		inputBackground: '#FF333C57',
 		inputFocused: '#FF3B5DC9',
 		inputBorder: '#FF566C86',
@@ -202,7 +218,7 @@ const eightbitHeroTheme = parseThemeSpec({
 		rangeTrack: '#FF333C57',
 		rangeProgress: '#FFA7F070',
 		rangeThumb: '#FFFFCD75',
-		seekbarBuffered: '#FF566C86',
+		seekbarBuffered: '#CC333C57',
 		badgeBackground: '#FFB13E53',
 		onBadge: '#FFF4F4F4',
 		badgeUnplayed: '#FF41A6F6',
@@ -239,6 +255,11 @@ let storeThemes = {};
 
 export const isBuiltInThemeId = (id) => builtInThemeIds.has(id);
 
+// The Focus Color a built-in pick writes, the picker's and sync's named colors: moonfinCyan,
+// neonPulseMagenta, white and eightBitGold.
+const BUILT_IN_FOCUS_COLORS = {moonfin: '#00a4dc', neon_pulse: '#ff2e92', glass: '#ffffff', '8bit_hero': '#ffcd75'};
+export const builtInFocusColor = (id) => BUILT_IN_FOCUS_COLORS[id];
+
 export const getAvailableThemes = () => ({
 	...builtInThemes,
 	...storeThemes,
@@ -252,7 +273,14 @@ export const getAvailableThemeList = () => {
 	return [...builtIns, ...customs];
 };
 
-export const resolveThemeById = (id) => getAvailableThemes()[id] || builtInThemes.moonfin;
+// The theme Preview draws until it ends. It's held in memory only and isn't listed.
+let previewTheme = null;
+export const setPreviewTheme = (spec) => {
+	previewTheme = spec || null;
+};
+export const getPreviewTheme = () => previewTheme;
+
+export const resolveThemeById = (id) => (previewTheme && previewTheme.id === id ? previewTheme : getAvailableThemes()[id]) || builtInThemes.moonfin;
 
 export const replaceCustomThemes = (specs) => {
 	const next = {};
@@ -271,6 +299,8 @@ export const registerStoreTheme = (spec) => {
 	storeThemes = {...storeThemes, [spec.id]: spec};
 	return storeThemes[spec.id];
 };
+
+export const isStoreThemeId = (id) => !!storeThemes[id];
 
 export const removeStoreTheme = (id) => {
 	if (!storeThemes[id]) return;

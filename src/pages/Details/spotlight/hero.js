@@ -42,14 +42,15 @@ const metaRow = (out, pieces, seerrPills, x0, y0, maxW) => {
   let line = []
   let x = 0
   items.forEach((it) => {
-    const need = it.lead + it.w
-    if (line.length && x + need > maxW) {
+    if (line.length && x + it.lead + it.w > maxW) {
       lines.push(line)
       line = []
       x = 0
     }
-    line.push({ ...it, x })
-    x += need
+    // A wrapped line starts with its piece, not a dot.
+    const lead = line.length ? it.lead : 0
+    line.push({ ...it, lead, x })
+    x += lead + it.w
   })
   if (line.length) lines.push(line)
   let y = y0
@@ -159,8 +160,9 @@ export const layoutSpotlightHero = (d, t) => {
       ix += 126 + 24
     }
     const iy = top + (rowH - infoH) / 2
-    text(out, 'title', ix, iy, d.title, 52, 'bold', '#ffffffff', { lh: 59.8, maxw: x0 + W - ix, maxlines: 1 })
-    if (d.born) text(out, 'born', ix, iy + 59.8 + 6, d.born, 20, 'regular', '#ffffffb3', { lh: 33 })
+    // The name and birth line take the theme's text colour, as Core's person header does.
+    text(out, 'title', ix, iy, d.title, 52, 'bold', t && t.os ? t.onSurface : '#ffffffff', { lh: 59.8, maxw: x0 + W - ix, maxlines: 1 })
+    if (d.born) text(out, 'born', ix, iy + 59.8 + 6, d.born, 20, 'regular', t && t.os ? t.os(0.7) : '#ffffffb3', { lh: 33 })
     y = top + rowH
   } else {
     if (d.tagline) {
@@ -197,6 +199,11 @@ export const layoutSpotlightHero = (d, t) => {
       text(out, 'title', x0, top, d.title, 52, 'bold', '#ffffffff', { lh: 59.8, maxw: W, maxlines: 1 })
       if (d.version) versionBadge(out, d.version, x0 + Math.min(W, textWidth(d.title, 52, 'bold')) + 14, top, 59.8, t)
       y = top + 59.8
+    }
+    if (d.originalSubtitle) {
+      const oy = y + 4
+      text(out, 'origTitle', x0, oy, d.originalSubtitle, 22, 'medium', '#ffffffb8', { lh: 28, maxw: W, maxlines: 1 })
+      y = oy + 28
     }
   }
 

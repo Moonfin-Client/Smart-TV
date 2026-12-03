@@ -4,7 +4,7 @@
 Provide a brief description of what this PR changes and why.
 
 ## Related Issues
-Link related issues or tickets separated by commas.
+Link related issues if there are any. You don't need to open one just for this PR.
 
 - Closes #
 - Fixes #
@@ -34,6 +34,13 @@ List the key changes included in this PR.
 - [ ] Xbox
 - [ ] All / Shared code
 
+## Server
+- [ ] Jellyfin
+- [ ] Emby
+- [ ] Plex
+- [ ] Silo
+- [ ] Not server-specific
+
 ## Testing
 Describe how this change was tested.
 
@@ -52,6 +59,8 @@ Include screenshots or recordings for UI changes.
 
 ## Checklist
 - [ ] Code builds successfully
+- [ ] `npm run check` passes
 - [ ] Code follows project style and conventions
 - [ ] No unnecessary commented-out code
-- [ ] No new warnings introduced
+- [ ] New strings only go in `public/resources/strings.json`, other locales are left to Weblate
+- [ ] If an AI assistant helped, the description says so

@@ -24,9 +24,8 @@ export default function AccountBlock(props) {
   const m = () => props.m
   const p = () => props.p
   const kind = () => m().block
-  const pixel = () => !!theme().isPixel
-  const sq = (r) => (pixel() ? 0 : r)
-  const sz = (v) => (pixel() ? v * 0.6 : v)
+  const sq = (r) => (theme().isPixel ? 0 : r)
+  const sz = (v) => v * theme().textScale
   const dy = (v, font) => reDy(v, sz(v), font)
   const lit = (sid) => sid === props.focusSid
   const statusOn = () => lit('setting-useMoonfinPlugin')
@@ -424,9 +423,23 @@ export default function AccountBlock(props) {
                     />
                   </Show>
                 </view>
-                <text fontFamily={bold()} fontSize={14} lineHeight={33} x={21} y={tc().footY + 1.19} color={p().accent}>
+                <text fontFamily={bold()} fontSize={14} lineHeight={33} x={21} y={tc().actionY + 1.19} color={p().accent}>
                   {tc().action || ' '}
                 </text>
+                <view
+                  x={tc().previewX}
+                  y={17}
+                  width={tc().previewW}
+                  height={33}
+                  borderRadius={sq(10)}
+                  alpha={tc().previewSid ? 1 : 0}
+                  color={lit(tc().previewSid) ? p().tileFocusFill : p().buttonNormal}
+                  border={{ width: 2, color: hex(lit(tc().previewSid) ? p().t.focus : p().tileBorder) }}
+                >
+                  <text fontFamily={bold()} fontSize={14} lineHeight={33} x={tc().previewW / 2} mountX={0.5} y={1.19} color={lit(tc().previewSid) ? p().onButtonFocused : p().onButtonNormal}>
+                    {tc().previewLabel || ' '}
+                  </text>
+                </view>
               </view>
             )
           }}

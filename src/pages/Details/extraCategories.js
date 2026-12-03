@@ -51,6 +51,13 @@ export const getExtraCategoryLabel = (key) => {
 	}
 };
 
+// The id of the season with this number when the server says it holds extras of its own, else null,
+// so a season without any is never asked.
+export const seasonWithExtras = (seasons, number) => {
+	const season = (seasons || []).find((s) => s.IndexNumber === number);
+	return season && season.SpecialFeatureCount > 0 ? season.Id : null;
+};
+
 // Special features by their number, then by name ignoring case. A season number on one plays no
 // part, and one without a number sorts as zero.
 export const compareFeatures = (a, b) => {

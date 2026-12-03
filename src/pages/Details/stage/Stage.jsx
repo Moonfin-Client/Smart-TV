@@ -11,7 +11,7 @@ import Episodes from '../minimalist/Episodes.jsx'
 import SeerrStatusDownloads, { downloadsLayout } from '../../../ui/components/seerr/SeerrStatusDownloads.jsx'
 import { wrapLines } from '../../../ui/components/details/measure.js'
 import { cssShift, fontFor, themeSpacing } from '../../../ui/text.js'
-import { navOnLeft, sideNavRoom } from '../../../ui/theme.js'
+import { navOnLeft, sideNavRoom, theme } from '../../../ui/theme.js'
 import { highMs } from '../../../ui/tier.js'
 import { focusNav } from '../../../app/focus.js'
 import { focusScroll } from '../../../ui/components/nav/focusScroll.js'
@@ -26,7 +26,7 @@ import { stageMetaLine, stagePieces, stageRatings, stageTechLine, txt } from './
 import { collectionStops, rowStops, seerrSeasonsStop } from './stops.js'
 import { seerrBlock } from './seerrBlock.js'
 import { softBackdrop } from '../../../services/softBackdrop.js'
-import { alphaHex } from '../../../ui/themeColor.js'
+import { detailOriginalTitleSubtitle, eligibleOriginalTitle, formatInlineTitle } from '../../../utils/originalTitle.js'
 
 // The Stage details style: the poster stands on the left with Play and the other buttons under it,
 // and the title, its facts, ratings, tagline, overview, track pickers, the people and studios panel
@@ -162,7 +162,7 @@ export default function Stage(props) {
         m.soft = ''
         setBackdrop(blurred || (shown ? v.backdropUrl : ''))
       }
-      setScrim(`#000000${alphaHex(stageScrimAlpha(blur))}`)
+      setScrim(theme().scrimA(stageScrimAlpha(blur)))
       setZoom(s.cardFocusZoom !== false)
       const row = actionRow(v.actionInput, { omitTrackButtons: true, buttonCap: STAGE_BUTTON_CAP, overflowAsMenu: true, longLabels: true })
       m.behind = row.behind
@@ -240,14 +240,21 @@ export default function Stage(props) {
       let y = PAD_TOP
       const logo = logoFor(v)
       const name = (partOfShow && it.SeriesName) || it.Name || ''
+      const origTitle = eligibleOriginalTitle(it)
+      const origSub = detailOriginalTitleSubtitle(name, origTitle, s.detailOriginalTitleMode, Boolean(logo && logo.w))
       if (logo && logo.w) {
         const k = Math.min(1, 600 / logo.w, 173 / logo.h)
         out.imgs.push({ k: 'logo', x: bx, y, w: logo.w * k, h: logo.h * k, src: logo.url, fit: 'contain' })
         y += logo.h * k
       } else if (!logo) {
-        const lines = wrapLines(name, 63, 'bold', bw).slice(0, 2)
+        const lines = wrapLines(formatInlineTitle(name, origTitle, s.detailOriginalTitleMode), 63, 'bold', bw).slice(0, 2)
         lines.forEach((ln, i) => txt(out, `title${i}`, bx, y + i * 69.3, ln, 63, 'bold', '#ffffffff', { lh: 69.3 }))
         y += lines.length * 69.3
+      }
+      if (origSub) {
+        y += 6
+        txt(out, 'origTitle', bx, y, origSub, 24, 'medium', '#ffffffb8', { lh: 30, maxw: bw, maxlines: 1 })
+        y += 30
       }
       const subtitle = stageSubtitle(it)
       if (subtitle) {
@@ -692,6 +699,7 @@ export default function Stage(props) {
           alpha={ep().show ? 1 : 0}
           tokens={tokens()}
           onEpisodesEdge={onEpisodesEdge}
+          onSeasonShown={p.pickSeason}
           // An episode's own card plays it, and any other opens.
           onEpisodeSelect={(e) => p.onCellSelect({ kind: 'episode', item: e })}
           onEpisodeLong={(e) => p.onCellLong({ item: e, kind: 'card' })}

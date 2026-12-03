@@ -4,7 +4,7 @@ import NewReleaseLabel from './NewReleaseLabel.jsx'
 import RatingsRow from './RatingsRow.jsx'
 import CarouselArrow, { arrowSpots } from './CarouselArrow.jsx'
 import Frost from './Frost.jsx'
-import { cssShift, displayFont, fontFor, themeSpacing, uiFont } from '../../text.js'
+import { cssShift, displayFont, displaySpacing, fontFor, hasDisplayFace, themeSpacing, uiFont } from '../../text.js'
 import { theme, navOnLeft } from '../../theme.js'
 import { perfTier, tier } from '../../tier.js'
 import { formatDuration } from '../../../utils/helpers.js'
@@ -71,18 +71,17 @@ export default function FeaturedBar(props) {
   const cfg = createMemo(() => {
     const s = settings.all()
     const t = theme()
-    const neon = t.id === 'neon_pulse'
     const glow = t.textGlow[0]
     return {
       left: navOnLeft(s),
       hideDesc: s.hideHomeMediaDescription === true,
       spacing: themeSpacing(),
-      titleFont: neon ? displayFont('bold') : null,
-      titleInk: neon ? t.accent : t.onBackground,
-      titleSpacing: neon ? 0.4 : 0,
-      titleShadow: neon ? { color: glow ? glow.color : '#ff2e9259', x: glow ? glow.x : 0, y: glow ? glow.y : 0, blur: glow ? glow.blur : 8 } : TITLE_SHADOW,
-      dotOn: neon ? t.accent : t.onSurface,
-      dotGlow: neon ? glowOf({ color: t.accentA(0.5), x: 0, y: 0, blur: 6, spread: 0 }).shadow : null,
+      titleFont: hasDisplayFace() ? displayFont('bold') : null,
+      titleInk: t.accentTitles ? t.accent : t.onBackground,
+      titleSpacing: displaySpacing(),
+      titleShadow: glow ? { color: glow.color, x: glow.x, y: glow.y, blur: glow.blur } : TITLE_SHADOW,
+      dotOn: t.edgeGlow ? t.accent : t.onSurface,
+      dotGlow: t.edgeGlow ? glowOf({ color: t.accentA(0.5), x: 0, y: 0, blur: 6, spread: 0 }).shadow : null,
       // The pixel theme squares the box and the dots' pill.
       radius: t.isPixel ? 0 : 16,
       pillRadius: t.isPixel ? 0 : 17,
@@ -95,7 +94,7 @@ export default function FeaturedBar(props) {
       glowB: glowOf(t.focusGlow[1]),
       onBg: t.onBackground,
       onSurface: t.onSurface,
-      text: neon ? t.onSurface : t.os(0.9),
+      text: t.accentTitles ? t.accentSecondary : t.os(0.9),
       sep: t.os(0.5),
       dot: t.os(0.5),
       pill: t.scrim.slice(0, 7) + '8c',

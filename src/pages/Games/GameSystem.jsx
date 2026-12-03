@@ -6,7 +6,6 @@ import Spinner from '../../ui/components/Spinner.jsx'
 import BackdropLayer from '../../ui/components/shell/BackdropLayer.jsx'
 import { openNativeInput, usesNativeKeyboard } from '../../ui/components/account/nativeInput.js'
 import { fontsReady, textWidth } from '../../ui/components/library/measure.js'
-import { NEON_GLOW } from '../../ui/components/library/libraryChrome.js'
 import { fallbackHex } from '../../ui/components/games/art.js'
 import { fontFor, uiFont } from '../../ui/text.js'
 import { hex } from '../../ui/color.js'
@@ -80,8 +79,11 @@ export default function GameSystem(props) {
   const title = props.systemName || decodeParam(props.system) || $L('Games')
   const showDetails = () => settings.get('showMediaDetailsOnLibraryPage') !== false
   const backdrops = () => !settings.get('hideBackdropsInLibraries')
-  // Neon Pulse sets the names in its pink, and the details, titles and back glyph in its cyan.
-  const neon = () => theme().id === 'neon_pulse'
+  // Accent titles set the names in the accent and the details under them in accentSecondary, the
+  // theme's text glow lights the names, and an edge-glow theme draws the back glyph in accentSecondary.
+  const titleInk = () => (theme().accentTitles ? theme().accent : '#ffffff')
+  const subInk = () => (theme().accentTitles ? theme().accentSecondary : '#ffffffb3')
+  const titleGlow = () => theme().titleGlow || undefined
   const viewH = () => (showDetails() ? GRID_VIEW : GRID_VIEW + INFO_H)
 
   const letters = createMemo(() => {
@@ -344,8 +346,8 @@ export default function GameSystem(props) {
         contain="width"
         textAlign="center"
         maxLines={1}
-        textShadow={neon() ? NEON_GLOW : undefined}
-        color={neon() ? '#ff2e92' : '#ffffff'}
+        textShadow={titleGlow()}
+        color={titleInk()}
       >
         {title}
       </text>
@@ -368,20 +370,20 @@ export default function GameSystem(props) {
           lineHeight={33}
           maxWidth={1780}
           maxLines={1}
-          textShadow={neon() ? NEON_GLOW : undefined}
-          color={neon() ? '#ff2e92' : '#ffffff'}
+          textShadow={titleGlow()}
+          color={titleInk()}
         >
           {st.focusName}
         </text>
         <view>
           <For each={st.metaIcons}>
-            {(g) => <view x={g.x} y={126.5} width={20} height={20} src={g.src} color={neon() ? '#00e5ff' : '#ffffffb3'} />}
+            {(g) => <view x={g.x} y={126.5} width={20} height={20} src={g.src} color={subInk()} />}
           </For>
         </view>
         <view>
           <For each={st.meta}>
             {(p) => (
-              <text x={p.x} y={121} fontFamily={p.font} fontSize={20} lineHeight={33} color={neon() ? '#00e5ff' : '#ffffffb3'}>
+              <text x={p.x} y={121} fontFamily={p.font} fontSize={20} lineHeight={33} color={subInk()}>
                 {p.text}
               </text>
             )}
@@ -394,7 +396,7 @@ export default function GameSystem(props) {
 
       <view y={showDetails() ? 0 : -INFO_H} width={1920} height={1080}>
         <view x={70} y={248} width={44} height={44} borderRadius={9} color="#ffffff" alpha={backOn() ? 1 : 0} />
-        <view x={77.5} y={255.5} width={29} height={29} src="icons/game_back.webp" color={backOn() ? '#101010' : neon() ? '#00e5ff' : '#ffffff80'} />
+        <view x={77.5} y={255.5} width={29} height={29} src="icons/game_back.webp" color={backOn() ? '#101010' : theme().edgeGlow ? theme().accentSecondary : '#ffffff80'} />
         <view>
           <Index each={letters()}>
             {(lt) => (
@@ -409,7 +411,7 @@ export default function GameSystem(props) {
         </view>
         <view y={316} width={1920} height={st.geo.viewH} clipping>
           <view alpha={!st.loading && visible().length > 0 ? 1 : 0}>
-            <GameGrid ref={(n) => (grid = n)} x={70} items={visible()} geo={st.geo} neon={neon()} onGridFocus={onGridFocus} onGridSelect={onGridSelect} />
+            <GameGrid ref={(n) => (grid = n)} x={70} items={visible()} geo={st.geo} onGridFocus={onGridFocus} onGridSelect={onGridSelect} />
           </view>
         </view>
       </view>

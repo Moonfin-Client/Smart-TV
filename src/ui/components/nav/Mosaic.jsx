@@ -162,7 +162,7 @@ export default function Mosaic(props) {
         <view x={840} width={1080} height={1080} clipping>
           <view x={-840} width={840} height={1080} color="#00000000" shadow={PANEL_SHADOW} />
         </view>
-        <view width={840} height={1080} color={theme().background} />
+        <view width={840} height={1080} color={theme().navPanel(theme().background)} />
         <view width={840} height={1080} clipping>
           <view y={-scroll()} width={840} height={Math.max(1080, contentH())} transition={{ y: { duration: fx } }}>
             <view

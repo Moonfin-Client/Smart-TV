@@ -26,6 +26,7 @@ import { menuOptions } from '../ui/components/modals/menuHold.js'
 import { getStore, toast } from '../state/store.js'
 import * as settings from '../state/settings.js'
 import { holdScreensaver } from '../state/shell/idle.js'
+import { playThemeMusic, releaseThemeMusic } from '../state/themeMusic.js'
 import { shell, shellApp } from '../state/shell/shellState.js'
 import * as seerrApi from '../services/seerrApi.js'
 import { api, getApiKey, getServerUrl, getUserId } from '../services/jellyfinApi.js'
@@ -662,6 +663,16 @@ export default function Home(props) {
     ),
   )
   createEffect(on(mode, syncPreview, { defer: true }))
+  // Theme Music on Home Rows plays the settled title's song while the rows have focus, and gives way
+  // to the bar's trailer, a card preview with sound and the screensaver.
+  const themeOwner = {}
+  createEffect(() => {
+    const it = backItem()
+    const st = s()
+    const on = active() && mode() === 'rows' && !trailerOn() && !shell.saver && !(previewKey() && st.previewAudioEnabled) && st.themeMusicEnabled && st.themeMusicOnHomeRows
+    untrack(() => (on && it ? playThemeMusic(themeOwner, it) : releaseThemeMusic(themeOwner)))
+  })
+  onCleanup(() => releaseThemeMusic(themeOwner))
   // The server profile lands a moment after sign-in, and Settings changes rows while Home waits behind it.
   let settingsTimer = null
   createEffect(
@@ -714,10 +725,9 @@ export default function Home(props) {
   const onRowFocus = (card, rowKey, index, rowIndex) => {
     setMode('rows')
     loadNear(rowIndex)
-    // Classic rows hand the title to the info area, or straight to the backdrop without one.
-    // Modern and Carousel rows leave the backdrop be.
+    // Classic rows with the info area hand the title to it, and every other row goes straight to the backdrop.
     if (look().overlay && detail) detail.focusItem(card.raw)
-    else if (look().style === 'classic') {
+    else {
       clearTimeout(backTimer)
       backTimer = setTimeout(() => setBackItem(card.raw), BACKDROP_SETTLE_MS)
     }

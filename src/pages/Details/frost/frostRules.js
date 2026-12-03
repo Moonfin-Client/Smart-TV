@@ -47,6 +47,11 @@ export const frostSegments = (pieces = {}, {about = false} = {}) => [
 	about && (pieces.facts || pieces.streaming || pieces.chips) && 'about'
 ].filter(Boolean);
 
+// The season numbers the shown season comes from. The show's seasons stand in until the Episodes tab
+// loads the episodes, so the Extras tab already knows which season's extras to add.
+export const frostSeasonNumbers = (episodeNumbers, seasons) =>
+	episodeNumbers.length ? episodeNumbers : seasons.map((s) => s.IndexNumber).filter((n) => n != null).sort((a, b) => a - b);
+
 // The season shown: the one picked, else the one the viewer is in, else the first that isn't
 // Specials.
 export const frostSeason = (numbers, picked, ownSeason, nextUpSeason) => {

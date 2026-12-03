@@ -17,6 +17,7 @@ import SecondarySettings from '../../ui/components/player/SecondarySettings.jsx'
 import SubtitleSettings from '../../ui/components/player/SubtitleSettings.jsx'
 import OffsetOverlay from '../../ui/components/player/OffsetOverlay.jsx'
 import PlaybackInfo from '../../ui/components/player/PlaybackInfo.jsx'
+import PlaybackStatsOverlay from '../../ui/components/player/PlaybackStatsOverlay.jsx'
 import ChapterModal from '../../ui/components/player/ChapterModal.jsx'
 import CastModal from '../../ui/components/player/CastModal.jsx'
 import ChannelCarousel from '../../ui/components/player/ChannelCarousel.jsx'
@@ -56,7 +57,7 @@ import * as settings from '../../state/settings.js'
 import { getStore, toast } from '../../state/store.js'
 import { browseRefresh } from '../../state/browseCache.js'
 import { router } from '../../app/router.js'
-import { getPlatform, isVega } from '../../platform.js'
+import { getPlatform, isRoku, isVega } from '../../platform.js'
 import { applyResumeRewind, skipBackSeconds, skipForwardSeconds, zoomInternalFromSetting, zoomSettingFromInternal } from '../../utils/playbackTuning.js'
 import { chapterStep, chapterMarkerPositions } from '../../utils/chapterMarkers.js'
 import { formatPlaybackDuration, formatPlaybackTimeSlot } from '../../utils/playbackTimeLabels.js'
@@ -69,7 +70,7 @@ import { isHdrOutput } from '../../utils/videoRange.js'
 import { canBrowseEpisodes } from '../../utils/episodeBrowser.js'
 import { audioTrackDetail, numberedTrackName, sortSubtitleStreams, subtitleTrackDetail } from '../../utils/trackLabels.js'
 import { getItemSecondarySubtitlePref, saveSecondarySubtitlePref, saveSubtitlePref, saveAudioPref } from '../../services/subtitlePrefs.js'
-import { resolveInitialSubtitle } from './initialSubtitle.js'
+import { resolveInitialSubtitle, rewindSeek, rewindSubtitle } from './initialSubtitle.js'
 import { asServerAudioStream, directPlayAudio, resolveSeriesAudio } from './initialAudio.js'
 import { osdButtons } from './osdButtons.js'
 import { trackShortcutAction } from './trackShortcut.js'
@@ -84,6 +85,7 @@ import { createLiveRecovery } from './liveRecovery.js'
 import { createStreamReconnect } from './streamReconnect.js'
 import { createChannelSwitch, liveTvApiFor } from './channelSwitch.js'
 import { createLiveRecording } from './liveRecording.js'
+import { growingLength } from '../../utils/growingRecording.js'
 import * as bitmapSubs from './bitmapSubs.js'
 import {
   clampSecondaryDelay,
@@ -108,6 +110,7 @@ import { isPreroll, shouldAutoAdvance } from '../../utils/cinemaMode.js'
 import { isTrickplayOn } from '../../utils/trickplayLayout.js'
 import { createInBandTextSource } from '../../utils/mkvTextSource.js'
 import { shellApp } from '../../state/shell/shellState.js'
+import { wake } from '../../state/shell/idle.js'
 import { setPlayerControls } from '../../services/remoteControl.js'
 import { errorStep } from './playbackFallback.js'
 import { createServerSeek } from './serverSeek.js'
@@ -122,6 +125,8 @@ const TICKS = 10000000
 const SLIDESHOW_ERROR_DELAY = 2500
 // A Silo stream moves to a new token while it plays, and is reopened on it.
 const SILO_RENEWAL_CHECK_MS = 15000
+// A paused player closes instead of resuming once it's been in the background this long.
+const PAUSED_BACKGROUND_EXIT_MS = 15000
 // AVPlay logs every read of a live range, which only grows a segment at a time.
 const LIVE_RANGE_READ_MS = 2000
 // Cinema Mode's Skip button stays up for this much of a trailer, so only a longer one gets it.
@@ -154,6 +159,8 @@ const MODALS = {
   record: 'record',
 }
 const TEXT_GLOW = { color: '#000000ff', x: 0, y: 0, blur: 12 }
+// Under the controls' top bar at its tallest, 207 for a logo over a title line.
+const STATS_RAISED_Y = 216
 
 const clock = (sec0) => {
   let sec1 = sec0
@@ -206,6 +213,7 @@ export default function Player(props) {
     hasNext: false,
     isLive: false,
     osdHead: null,
+    stats: false,
     liveProgram: null,
     chapterList: [],
     audioCount: 0,
@@ -240,6 +248,8 @@ export default function Player(props) {
   })
   const my = {
     zone: 'page',
+    growing: 0,
+    growStart: null,
     pos: 0,
     cueText: createCueText(),
     consecutive: 0,
@@ -293,12 +303,13 @@ export default function Player(props) {
   const shownPosition = () => (s.scrubPos >= 0 ? s.scrubPos : s.seekTarget >= 0 ? s.seekTarget : s.position)
   const progress = () => (s.dur > 0 ? Math.max(0, Math.min(1, shownPosition() / s.dur)) : 0)
   // The loader is dimmed while a stream comes up, and plain while it buffers or reconnects, except while a seek
-  // is picked over a trickplay preview and for 3 s after.
+  // is picked over a trickplay preview and for 3 s after. One key for both, so going from loading straight to
+  // buffering keeps the same animation running instead of starting it over.
   const loaders = createMemo(() => {
-    if (s.loading && !s.error) return [{ key: 'load', label: $L('Loading Stream...'), dimmed: true }]
+    if (s.loading && !s.error) return [{ key: 'loader', label: $L('Loading Stream...'), dimmed: true }]
     const behindPreview = !!s.osdTp && isTrickplayOn(settings.all() || {}) && (s.seeking || s.seekGrace)
     if (s.reconnecting || (s.buffering && !behindPreview && !s.error)) {
-      return [{ key: 'buffer', label: s.reconnecting || $L('Loading Stream...'), dimmed: false }]
+      return [{ key: 'loader', label: s.reconnecting || $L('Loading Stream...'), dimmed: false }]
     }
     return []
   })
@@ -435,10 +446,13 @@ export default function Player(props) {
     my.cinemaWanted = true
     my.cinemaFrom = null
     my.subEarly = null
+    my.rewindSub = null
+    my.lastSeek = null
     clearSubtitleFetch()
     // A new item gets every fallback afresh.
     if (my.fallbackFor !== itemId) {
       my.fallbackFor = itemId
+      engine.resetPlaybackStats()
       my.triedTranscode = false
       my.forceHlsJs = false
       my.hlsRetries = 0
@@ -475,7 +489,8 @@ export default function Player(props) {
       s.isFavorite = !!(item.UserData && item.UserData.IsFavorite)
       s.castOk = item.Type === 'Episode' && !!(item.SeriesId || item.SeasonId || item.ParentId)
       s.zoomMode = zoomInternalFromSetting(settings.get('playerZoomMode'))
-      s.dur = item.RunTimeTicks ? item.RunTimeTicks / TICKS : 0
+      my.growing = growingLength(item)
+      s.dur = item.RunTimeTicks ? item.RunTimeTicks / TICKS : my.growing
       const st = settings.all()
       if (startTicks == null) {
         const saved = !s.isLive && props.resume !== false ? (item.UserData && item.UserData.PlaybackPositionTicks) || 0 : 0
@@ -484,6 +499,9 @@ export default function Player(props) {
         s.position = startTicks / TICKS
         my.pos = s.position
       }
+      // A growing recording's playlist opens at its newest part, so it's taken back to where it should start once
+      // it plays. A seek sooner doesn't hold on webOS.
+      my.growStart = my.growing ? startTicks / TICKS : null
       const directAllowed = !my.forceTranscode && !st.preferTranscode
       const opts = {
         item,
@@ -808,8 +826,11 @@ export default function Player(props) {
   // Silo replans the session at a title position and the stream opens there. Rejects when it couldn't.
   // A paused stream stays paused in its new place.
   async function reopenSiloAt(sec) {
+    const mine = my.startGen
     const wasPaused = engine.isPaused()
     const info = await playback.reanchorAt(Math.floor(sec * TICKS))
+    // The player moved to another item while Silo answered, and this stream isn't that item's.
+    if (mine !== my.startGen || gone) return
     if (!info || !info.url) throw new Error('Silo gave no stream to reopen')
     my.pos = sec
     await restart(info, sec, wasPaused ? { ...keptTracks(info), hold: true } : undefined)
@@ -913,6 +934,7 @@ export default function Player(props) {
       if (s.osd && my.tp && refs.controls) refs.controls.warmAt(t * 1000)
     }
     updateCue(t)
+    if (my.rewindSub) checkRewindSub(t)
     if (my.secEvents) updateSecondaryCue(t)
     if (s.panel === 'secOffset' || s.panel === 'subOffset') updateOffsetTimeline()
     bitmapSubs.tick(t - my.subDelay)
@@ -1147,13 +1169,18 @@ export default function Player(props) {
     const b = s.dur > 0 && end > 0 ? Math.min(1, end / s.dur) : progress()
     if (Math.abs(b - s.buffered) > 0.0005) s.buffered = Math.max(b, progress())
   }
-  // Where a seek may land: a live stream's rewind window, or the title less its last two seconds.
+  // Where a seek may land: a live stream's rewind window, a growing recording up to 10 s short of what's recorded
+  // so far, or the title less its last two seconds.
   function seekBounds() {
     const w = s.liveWindow
-    return w ? [w.start, w.edge] : [0, s.dur > 0 ? s.dur - 2 : Infinity]
+    if (w) return [w.start, w.edge]
+    const r = my.growing ? engine.liveRange() : null
+    if (r) return [0, Math.max(0, r.end - 10)]
+    return [0, s.dur > 0 ? s.dur - 2 : Infinity]
   }
   function seekTo(to) {
     const [low, high] = seekBounds()
+    if (s.seekTarget < 0) my.seekFrom = seekBase()
     s.seekTarget = Math.max(low, Math.min(high, to))
     my.consecutive = 0
     my.popups.seeked()
@@ -1166,13 +1193,50 @@ export default function Player(props) {
       s.position = at
       my.pos = at
       noteSeek()
+      noteRewind(my.seekFrom, at)
+      aimSeek(at)
       if (!party.notifyLocal('seek', at)) await engine.seek(at)
       my.popups.seeked()
       bumpOsd()
     }, 600)
   }
   function seekBy(delta) {
-    seekTo((s.seekTarget >= 0 ? s.seekTarget : engine.currentTime()) + delta)
+    seekTo((s.seekTarget >= 0 ? s.seekTarget : seekBase()) + delta)
+  }
+  // The player reports its new spot a moment after a seek lands, and a Silo reopen takes longer, so a quick
+  // follow-up seek starts from where the last one was headed.
+  function aimSeek(at) {
+    my.lastSeek = { to: at, until: Date.now() + (engine.seeksThroughServer() ? 6000 : 2000) }
+  }
+  function seekBase() {
+    const last = my.lastSeek
+    const now = engine.currentTime()
+    return last && Date.now() < last.until && Math.abs(now - last.to) > 0.8 ? last.to : now
+  }
+  // Subtitles on Short Rewind: with subtitles off, a rewind of 30 s or less puts a track up until playback is
+  // back where the rewind started. Nothing about it is saved.
+  function noteRewind(from, to) {
+    const r = my.rewindSub
+    if (r && my.subIndex !== r.index) my.rewindSub = null
+    const act = rewindSeek(from, to, my.rewindSub ? my.rewindSub.until : null)
+    if (act === 'end') return endRewindSub()
+    if (act !== 'show' || s.isLive || my.subIndex >= 0 || settings.get('rewindSubtitles') !== true) return
+    const stream = rewindSubtitle((my.info && my.info.subtitleStreams) || [], settings.all() || {}, my.secIndex)
+    if (!stream) return
+    my.rewindSub = { until: from, index: stream.index, rewound: false }
+    selectSubtitle(stream.index, true)
+  }
+  function checkRewindSub(t) {
+    const r = my.rewindSub
+    if (my.subIndex !== r.index) my.rewindSub = null
+    // Readings from before the rewind landed can still come in past where it started.
+    else if (t < r.until) r.rewound = true
+    else if (r.rewound) endRewindSub()
+  }
+  function endRewindSub() {
+    const r = my.rewindSub
+    my.rewindSub = null
+    if (r && my.subIndex === r.index) selectSubtitle(-1, true)
   }
 
   function heldStep(dir) {
@@ -1208,7 +1272,7 @@ export default function Player(props) {
       return
     }
     const [low, high] = seekBounds()
-    const base = s.scrubPos >= 0 ? s.scrubPos : my.pos
+    const base = s.scrubPos >= 0 ? s.scrubPos : seekBase()
     s.scrubPos = Math.max(low, Math.min(high, base + delta))
   }
   // A seek with a trickplay preview keeps the buffering animation off for 3 s after it lands.
@@ -1224,6 +1288,7 @@ export default function Player(props) {
     my.popups.seeked()
     s.position = at
     my.pos = at
+    aimSeek(at)
     if (!party.notifyLocal('seek', at)) engine.seek(at)
   }
   // Play during a held scrub commits it, landing on the scrubbed spot and playing on from there.
@@ -1232,7 +1297,10 @@ export default function Player(props) {
     if (!held) return false
     my.held = null
     s.seeking = false
-    if (s.scrubPos >= 0) seekNow(s.scrubPos)
+    if (s.scrubPos >= 0) {
+      noteRewind(seekBase(), s.scrubPos)
+      seekNow(s.scrubPos)
+    }
     s.scrubPos = -1
     engine.play()
     return true
@@ -1240,6 +1308,7 @@ export default function Player(props) {
   // Moving off the bar lands a held scrub where it is and stays paused.
   function settleHeldScrub() {
     if (!my.held || s.scrubPos < 0) return
+    noteRewind(seekBase(), s.scrubPos)
     seekNow(s.scrubPos)
     s.scrubPos = -1
   }
@@ -1597,8 +1666,11 @@ export default function Player(props) {
     s.subOn = index >= 0
     clearSubtitleDrawing()
     playback.updateCurrentSession({ subtitleStreamIndex: index })
-    // A pick by hand is remembered for the item and its series.
-    if (!quiet) saveSubtitlePref(my.item, index, streams)
+    // A pick by hand is remembered for the item and its series, and stays up past a short rewind's end.
+    if (!quiet) {
+      my.rewindSub = null
+      saveSubtitlePref(my.item, index, streams)
+    }
     try {
       // Leaving a burned-in track needs a stream without it, or it stays in the picture under the new pick.
       if (my.burnIn != null && !(stream && stream.isBurnIn)) {
@@ -1886,34 +1958,44 @@ export default function Player(props) {
     await start(ep.Id, (ep.UserData && ep.UserData.PlaybackPositionTicks) || 0, featureStart(ep.Id))
     showOsd()
   }
+  const infoSections = (hostAudioOutput, transcodingInfo) =>
+    buildPlaybackInfo({
+      session: playback.getCurrentSession(),
+      playMethod: my.info.playMethod,
+      selectedAudioIndex: my.audioIndex,
+      selectedSubtitleIndex: my.subIndex,
+      maxBitrate: my.quality || settings.get('maxBitrate'),
+      transcodeForced: !!settings.get('preferTranscode'),
+      isLiveTV: s.isLive,
+      item: my.item,
+      liveProgram: s.liveProgram,
+      isTizen: getPlatform() === 'tizen',
+      hostAudioOutput,
+      hostDisplay: getHostDisplay(),
+      // Only where the platform says the web player's count is worth reading.
+      droppedFrames: (playback.getCurrentSession() || {}).capabilities && playback.getCurrentSession().capabilities.watchesDroppedFrames ? engine.droppedFrames() : null,
+      transcodingInfo,
+    })
+  // The stats overlay's bitrate is the panel's Bitrate row as it reads before the server's own figure
+  // comes in, worked out once per stream.
+  const statsBitrate = () => {
+    if (my.statsFor === my.info) return my.statsBitrate
+    my.statsFor = my.info
+    const section = my.info && infoSections(null, null).find((sec) => sec.id === 'playback')
+    const row = section && section.rows.find((r) => r.label === $L('Bitrate'))
+    return (my.statsBitrate = row ? row.value : '')
+  }
   // The host's audio output and the transcode are asked for each time the dialog opens, and the rows
   // go without them until they answer.
   async function fillInfo() {
     const box = refs.playInfo
-    const sections = (hostAudioOutput, transcodingInfo) =>
-      buildPlaybackInfo({
-        session: playback.getCurrentSession(),
-        playMethod: my.info.playMethod,
-        selectedAudioIndex: my.audioIndex,
-        selectedSubtitleIndex: my.subIndex,
-        maxBitrate: my.quality || settings.get('maxBitrate'),
-        transcodeForced: !!settings.get('preferTranscode'),
-        isLiveTV: s.isLive,
-        item: my.item,
-        liveProgram: s.liveProgram,
-        isTizen: getPlatform() === 'tizen',
-        hostAudioOutput,
-        hostDisplay: getHostDisplay(),
-        // Only where the platform says the web player's count is worth reading.
-        droppedFrames: (playback.getCurrentSession() || {}).capabilities && playback.getCurrentSession().capabilities.watchesDroppedFrames ? engine.droppedFrames() : null,
-        transcodingInfo,
-      })
-    box.open(sections(null, null))
+    // AVPlay reports none of the stats, so it gets no button.
+    box.open(infoSections(null, null), engine.playbackStats() ? (s.stats ? $L('Hide Playback Stats') : $L('Show Playback Stats')) : '')
     const [hostAudioOutput, transcodingInfo] = await Promise.all([
       getHostAudioOutput().catch(() => null),
       playback.getTranscodingInfo().catch(() => null),
     ])
-    if (s.panel === 'info' && my.info && refs.playInfo === box) box.setSections(sections(hostAudioOutput, transcodingInfo))
+    if (s.panel === 'info' && my.info && refs.playInfo === box) box.setSections(infoSections(hostAudioOutput, transcodingInfo))
   }
   // Chapters live on the item, and the list asks the server when the item came without them.
   async function openChapters() {
@@ -2075,9 +2157,9 @@ export default function Player(props) {
       my.recovery.setPaused(false)
     }
   }
-  // Fit, Zoom to Fill and Stretch in turn, kept as the Zoom setting.
+  // Fit, Zoom to Fill and Stretch in turn, kept as the Zoom setting. Roku has no Stretch.
   function toggleZoom() {
-    const next = s.zoomMode === 'fit' ? 'fill' : s.zoomMode === 'fill' ? 'stretch' : 'fit'
+    const next = s.zoomMode === 'fit' ? 'fill' : s.zoomMode === 'fill' && !isRoku() ? 'stretch' : 'fit'
     s.zoomMode = next
     settings.set('playerZoomMode', zoomSettingFromInternal(next))
     engine.setZoom(next, my.aspect)
@@ -2300,7 +2382,7 @@ export default function Player(props) {
     await playAdjacent(my.next, 1, finished)
   }
   // Channel up and down step through chapters and then on to the next or previous item, and
-  // change channels on live TV.
+  // change channels on live TV. An episode skips its chapters and goes straight to the next or previous one.
   function stepChapterOrItem(step) {
     if (s.isLive) return stepChannel(step)
     showOsd()
@@ -2310,7 +2392,8 @@ export default function Player(props) {
     const elapsed = jump ? Date.now() - jump.at : Infinity
     const pos = my.pos * TICKS
     const landed = jump && pos >= jump.ticks - 20000000 && pos <= jump.ticks + elapsed * 10000 + 20000000
-    const ticks = chapterStep(my.chapters, elapsed < 5000 && !landed ? jump.ticks : pos, step)
+    const chapters = my.item && my.item.Type === 'Episode' ? [] : my.chapters
+    const ticks = chapterStep(chapters, elapsed < 5000 && !landed ? jump.ticks : pos, step)
     if (ticks != null) {
       my.jump = { ticks, at: Date.now() }
       dropScrub()
@@ -2562,9 +2645,11 @@ export default function Player(props) {
       onTime(t)
     }),
     engine.on('duration', (d) => {
-      if (d > 0 && isFinite(d)) s.dur = d
+      if (d > 0 && isFinite(d) && !my.growing) s.dur = d
     }),
     engine.on('playing', () => {
+      // A start nobody pressed a key for, like a watch party's, takes the screensaver down.
+      wake()
       const wasPaused = s.paused
       s.loading = false
       s.paused = false
@@ -2582,6 +2667,11 @@ export default function Player(props) {
         getRenderer().stage.txMemManager.cleanup(true)
       }
       if (my.stopped || !my.info) return
+      if (my.growStart != null) {
+        const at = my.growStart
+        my.growStart = null
+        if (Math.abs(engine.currentTime() - at) > 3) engine.seek(at)
+      }
       // A stop reported while the app was away starts the session over on the server.
       if (my.reReport) {
         my.reReport = false
@@ -2616,7 +2706,7 @@ export default function Player(props) {
       s.paused = true
     }),
     // An admin ended this item's Silo session: playback stops, the player closes, and the screen behind says why.
-    playback.onEndedOnServer(async (endedId) => {
+    playback.onEndedOnServer(async (endedId, reason) => {
       if (endedId == null || String(endedId) !== String(s.itemId) || my.ending === endedId || my.closing) return
       my.ending = endedId
       my.reconnect.end()
@@ -2627,7 +2717,7 @@ export default function Player(props) {
       if (props.slideshow) props.slideshow.onExit()
       else router.back()
       const app = shellApp()
-      if (app && app.showEndedOnServer) app.showEndedOnServer()
+      if (app && app.showEndedOnServer) app.showEndedOnServer(reason)
     }),
     engine.on('buffering', (b) => {
       s.buffering = b
@@ -2701,6 +2791,7 @@ export default function Player(props) {
     playback.reportBackgroundStop(posTicks())
     my.startReported = false
     my.reReport = true
+    my.hiddenAt = Date.now()
     my.suspended = engine.suspend()
   }
   function tizenForeground() {
@@ -2708,6 +2799,13 @@ export default function Player(props) {
     const sus = my.suspended
     my.suspended = null
     if (!sus || gone || my.stopped) return
+    // A paused player left in the background has already sent its stop, and reporting again later would overwrite
+    // progress made on another device since.
+    if (!sus.wasPlaying && Date.now() - my.hiddenAt > PAUSED_BACKGROUND_EXIT_MS && !party.inPartyOrGroup()) {
+      playback.discardCurrentSession()
+      exit()
+      return
+    }
     const mine = my.startGen
     const reload = () =>
       reloadHere().then((ok) => {
@@ -3016,6 +3114,12 @@ export default function Player(props) {
         </text>
       </view>
 
+      <view>
+        <Show when={s.stats && !s.loading && !s.error}>
+          <PlaybackStatsOverlay read={engine.playbackStats} bitrate={statsBitrate} y={osdShown() ? STATS_RAISED_Y : 48} />
+        </Show>
+      </view>
+
       <SubtitleFetchIndicator standalone show={s.fetching && !osdShown() && !s.loading && !s.error} />
 
       <SkipPrompt ref={(n) => (refs.skip = n)} show={skipShown()} prompt={s.skip} skipSegment={skipSegment} />
@@ -3062,7 +3166,7 @@ export default function Player(props) {
       </view>
       <view>
         <Show when={pageIs('info')}>
-          <PlaybackInfo ref={(n) => (refs.playInfo = n)} closePanel={closePanel} />
+          <PlaybackInfo ref={(n) => (refs.playInfo = n)} closePanel={closePanel} onAction={() => (s.stats = !s.stats)} />
         </Show>
       </view>
       <view>

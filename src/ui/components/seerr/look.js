@@ -89,7 +89,8 @@ const typeBadge = (mediaType) => {
   return {
     label,
     w: Math.round(spacedWidth(label, 17, 'bold', 1) + 20),
-    color: isMovie ? '#3b82f6d9' : '#8b5cf6d9',
+    // The theme's badge color at 85 percent, as Core draws it.
+    color: (isMovie ? theme().status.movie : theme().status.show).slice(0, 7) + 'd9',
   }
 }
 

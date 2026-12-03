@@ -7,6 +7,8 @@ export const detailTokens = () => {
   const t = theme()
   return {
     accent: t.accent,
+    buttonActive: t.buttonActive,
+    onButtonActive: t.onButtonActive,
     onAccent: t.onAccent,
     focus: t.focus,
     os: t.os,
@@ -19,6 +21,7 @@ export const detailTokens = () => {
     scrimA: (a) => withAlpha(t.scrim, a),
     surfaceA: (a) => withAlpha(t.surface, a),
     accentA: (a) => withAlpha(t.accent, a),
+    focusA: (a) => withAlpha(t.focus, a),
     // The current episode's ring keeps this blue in every theme.
     accentRing: '#00a4dcb3',
     isPixel: t.isPixel,

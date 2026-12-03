@@ -35,12 +35,15 @@ import { audioTrackDetail, isExternalSubtitleStream, numberedTrackName, subtitle
 import { clampRating, clearedRatingPatch, displayRatingLikes, numericRatingPatch, personalRatingOf, starsFromRating, thumbRatingPatch } from '../../../utils/personalRating.js'
 import { playedFilterOptions, playlistSortOptions, PLAYLIST_SORT_RANDOM, SORT_DIR_ASC, SORT_DIR_DESC } from '../../../utils/playlistSortFilter.js'
 import { getStore, toast } from '../../../state/store.js'
+import { freshOtherOwners, ownersCoverServer, sharedDeleteText } from '../../../services/recordingOwners.js'
 import * as settings from '../../../state/settings.js'
 import { parseHiddenMap } from '../../../state/homeRows.js'
 import { router } from '../../../app/router.js'
 import { collectionSortOptions } from '../../../pages/Details/nouveau/nouveauCollectionSort.js'
 import { TRANSCODE_QUALITIES } from '../../../pages/Details/detailsMedia.js'
 import { fetchItem, loadTrailerChoices } from '../../../pages/Details/load.js'
+import { formatPlaybackDuration } from '../../../utils/playbackTimeLabels.js'
+import { formatFileSize } from '../../../utils/formatFileSize.js'
 
 // Every dialog the details screen opens. Only the open one is mounted. The page calls open*() on
 // the handle this gives `ref` and hears back through `page` (onTracksPicked, onSubtitleAdded,
@@ -54,11 +57,13 @@ const describeError = (err) => {
   return (err && err.message) || 'HTTP error'
 }
 // Emby, Plex and Silo take an item off resume and keep its progress. Jellyfin can only clear the
-// play state, and audio is always cleared.
+// play state, and audio is always cleared. A watched item keeps its watched state and play count,
+// so the hide on this device is all it gets there.
 const hideFromResume = (a, item, serverType) => {
   const audio = item.Type === 'Audio' || item.Type === 'AudioBook' || item.MediaType === 'Audio'
   if (serverType === 'silo') return a.hideFromResume(item.Id, item).catch(() => {})
   if ((serverType === 'emby' || serverType === 'plex') && !audio) return a.hideFromResume(item.Id).catch(() => {})
+  if (item.UserData && item.UserData.Played) return Promise.resolve()
   return a.setWatched(item.Id, false).catch(() => {})
 }
 const hideFromNextUp = (a, item, serverType) => (serverType === 'silo' ? a.hideFromNextUp(item).catch(() => {}) : hideFromResume(a, item, serverType))
@@ -347,7 +352,10 @@ export default function DetailModals(props) {
           const rate = src.Bitrate ? `${(src.Bitrate / 1000000).toFixed(1)} Mbps` : ''
           return {
             id: String(i), label: src.Name || `${$L('Version')} ${i + 1}`,
-            detail: [res, (src.Container || '').toUpperCase(), rate].filter(Boolean).join(' · '), selected: i === tr.version,
+            detail: [
+              res, (src.Container || '').toUpperCase(), rate, src.RunTimeTicks > 0 ? formatPlaybackDuration(src.RunTimeTicks / 1e7) : '', formatFileSize(src.Size),
+            ].filter(Boolean).join(' · '),
+            selected: i === tr.version,
           }
         }).concat(cancel),
       }
@@ -606,13 +614,19 @@ export default function DetailModals(props) {
     toast(newName ? $L('Created "{name}" and added item').replace('{name}', newName) : playlist ? $L('Added to playlist') : $L('Added to collection'))
   }
 
-  h.openDelete = (item) => {
+  // A Live TV recording other users also own asks with the shared warning in place of the usual question.
+  h.openDelete = async (item) => {
     const n = item.Name || ''
+    const others = !item.IsFolder && ownersCoverServer(item._serverUrl) ? await freshOtherOwners('item', item.Id) : []
+    if (!alive) return
+    const shared = others.length > 0
     show('dialog', {
       dialog: {
         kind: 'confirm', title: $L('Delete Item?'), initial: 'cancel', toggle: true,
-        message: n ? $L('Are you sure you want to permanently delete "{itemName}"?').replace('{itemName}', n) : $L('Are you sure you want to permanently delete this item?'),
-        buttons: [{ id: 'cancel', label: $L('Cancel') }, { id: 'delete', label: $L('Delete'), danger: true }],
+        message: shared
+          ? sharedDeleteText(others)
+          : n ? $L('Are you sure you want to permanently delete "{itemName}"?').replace('{itemName}', n) : $L('Are you sure you want to permanently delete this item?'),
+        buttons: [{ id: 'cancel', label: shared ? $L('Keep') : $L('Cancel') }, { id: 'delete', label: shared ? $L('Delete for Everyone') : $L('Delete'), danger: true }],
       },
       onPick: async (id) => {
         close()
@@ -772,6 +786,16 @@ export default function DetailModals(props) {
       },
     })
   }
+
+  // A plain list of choices that closes on a pick. Rows are { id, icon, label, detail }.
+  h.openList = (title, rows, pick) =>
+    show('dialog', {
+      dialog: { kind: 'list', title, message: '', rows },
+      onPick: (id) => {
+        close()
+        pick(id)
+      },
+    })
 
   h.close = close
   h.mode = mode

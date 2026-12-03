@@ -94,6 +94,10 @@ const tokenSignIn = async (url, result, options) => {
   const saved = await multiServerManager.addServer(
     url, name, result.User.Id, result.User.Name, result.AccessToken, result.User.PrimaryImageTag, options.serverType || 'jellyfin', options.serverVersion || null,
   )
+  // A Plex server keeps its machine id and addresses, and its user the plex.tv token Plex Home switches with.
+  if (options.serverFields || options.userFields) {
+    await multiServerManager.updateServer(saved.serverId, options.serverFields, result.User.Id, options.userFields)
+  }
   await saveToStorage('auth', { serverUrl: url, userId: result.User.Id, token: result.AccessToken, user: result.User })
   if (!(await auth.switchUser(saved.serverId, result.User.Id))) throw new Error('sign-in failed')
   return result
@@ -562,13 +566,17 @@ export default function Login(props) {
     const saved = s.uniqueServers.map((e) => normalizeServerBaseUrl(e.url).toLowerCase())
     cancelDiscovery = discoverLocalServers({
       onFound: (f) => {
-        if (saved.indexOf(normalizeServerBaseUrl(f.address).toLowerCase()) >= 0) return
-        // A saved Plex server may have been reached through the relay, so the next start tries this address first.
+        // A saved Plex server may have been reached through the relay, so the next start tries this address first,
+        // after plex.tv's https address for the same host. One already saved at that https address keeps it.
         const savedPlex = f.serverType === 'plex' && s.uniqueServers.find((e) => e.machineId === f.id)
         if (savedPlex) {
-          const others = (savedPlex.candidateAddresses || [savedPlex.url]).filter((uri) => uri !== f.address)
-          multiServerManager.updateServer(savedPlex.serverId, { url: f.address, candidateAddresses: [f.address].concat(others) }).catch(() => {})
+          const candidateAddresses = plexTv.withAddressesFirst(savedPlex.candidateAddresses || [savedPlex.url], [f.address])
+          const url = candidateAddresses[0] === savedPlex.url ? savedPlex.url : f.address
+          if (url !== savedPlex.url || String(candidateAddresses) !== String(savedPlex.candidateAddresses)) {
+            multiServerManager.updateServer(savedPlex.serverId, { url, candidateAddresses }).catch(() => {})
+          }
         }
+        if (saved.indexOf(normalizeServerBaseUrl(f.address).toLowerCase()) >= 0) return
         s.discovered = s.discovered.concat([f])
       },
       onDone: () => {
@@ -688,11 +696,20 @@ export default function Login(props) {
     if (gone) return
     const merged = []
     const byId = {}
+    // One write at a time, since each rewrites every saved server.
+    let saving = Promise.resolve()
     s.accounts.forEach((account) => {
       if (account.serverId !== target.serverId) return
       byId[account.userId] = true
       const home = homeUsers.find((u) => u.id === account.userId)
-      merged.push({ id: account.userId, name: account.username, imageTag: account.primaryImageTag, hasToken: true, hasPassword: home ? home.hasPin : true, plexHome: !!home })
+      // The tag saved at sign-in goes stale, so the server's current one wins when it lists this user. A Silo
+      // profile's picture is looked up by its id, so it only needs a marker.
+      const listed = publicUsers.find((u) => u.Id === account.userId)
+      const imageTag = listed ? listed.PrimaryImageTag || null : target.serverType === 'silo' ? 'silo' : account.primaryImageTag
+      if (listed && imageTag !== (account.primaryImageTag || null)) {
+        saving = saving.then(() => multiServerManager.updateServer(account.serverId, null, account.userId, { primaryImageTag: imageTag })).catch(() => {})
+      }
+      merged.push({ id: account.userId, name: account.username, imageTag, hasToken: true, hasPassword: home ? home.hasPin : true, plexHome: !!home })
     })
     publicUsers.forEach((u) => {
       if (byId[u.Id]) return
@@ -723,6 +740,12 @@ export default function Login(props) {
     })
     if (carousel) carousel.setIndex(0)
     focusLater('carousel')
+    // Silo lists only the signed-in account's profiles, so each saved account's pictures are read with its own login.
+    if (target.serverType === 'silo') {
+      jellyfinApi.refreshSavedSiloAvatars(s.accounts.filter((account) => account.serverId === target.serverId)).then((recorded) => {
+        if (recorded && !gone && s.users === merged) s.users = merged.slice()
+      })
+    }
   }
 
   // First screen on arrival: a known server goes straight to its users, anything else starts
@@ -930,7 +953,7 @@ export default function Login(props) {
       await tokenSignIn(
         s.server.url,
         { User: { Id: user.id, Name: user.name, PrimaryImageTag: 'plex' }, AccessToken: match.accessToken },
-        { serverName: s.server.name, serverType: 'plex', serverVersion: s.server.version },
+        { serverName: s.server.name, serverType: 'plex', serverVersion: s.server.version, userFields: { plexToken: memberToken } },
       )
       await finishLogin()
       return true
@@ -994,8 +1017,11 @@ export default function Login(props) {
     // A slow answer would otherwise overlap the next tick, and both could sign in.
     if (qcPolling === secret) return
     qcPolling = secret
+    const request = qcRequest
     try {
       const state = await jellyfinApi.api.getQuickConnectState(secret)
+      // Cancelled (Password, Back, page left) while the poll was out: an approval must not sign in.
+      if (request !== qcRequest) return
       // A Silo code that ran out (or was declined) is done, so a fresh one is asked for.
       if (state.Expired) {
         stopQuickConnect()
@@ -1006,7 +1032,7 @@ export default function Login(props) {
       stopQuickConnect()
       s.status = isAdding() ? $L('Adding user...') : $L('Signing in...')
       const srv = s.server || {}
-      const result = await auth.pollQuickConnect(jellyfinApi.getServerUrl(), secret, { serverName: srv.name, serverType: srv.serverType, serverVersion: srv.version })
+      const result = await auth.completeQuickConnect(jellyfinApi.getServerUrl(), secret, { serverName: srv.name, serverType: srv.serverType, serverVersion: srv.version })
       if (result) await finishLogin()
     } catch (err) {
       console.error('Quick Connect poll error:', err)
@@ -1253,7 +1279,10 @@ export default function Login(props) {
       await tokenSignIn(
         uri,
         { User: { Id: account.id, Name: account.name, PrimaryImageTag: 'plex' }, AccessToken: target.accessToken },
-        { serverName: target.name, serverType: 'plex', serverVersion: target.version },
+        {
+          serverName: target.name, serverType: 'plex', serverVersion: target.version,
+          serverFields: { machineId: target.id, candidateAddresses: target.connections }, userFields: { plexToken: token },
+        },
       )
       await finishLogin()
     } catch (err) {
@@ -1282,7 +1311,7 @@ export default function Login(props) {
         const known = s.uniqueServers.find((k) => k.machineId === entry.id)
         const lan = s.discovered.filter((f) => f.serverType === 'plex' && f.id === entry.id).map((f) => f.address)
         const first = [typed].concat(lan, [known && known.url]).filter(Boolean)
-        return { ...entry, connections: first.concat(entry.connections.filter((uri) => first.indexOf(uri) < 0)) }
+        return { ...entry, connections: plexTv.withAddressesFirst(entry.connections, first) }
       })
     } catch (err) {
       batch(() => {
@@ -1361,12 +1390,31 @@ export default function Login(props) {
     s.dialog = null
     if (f) openServer(f)
   }
+  // Removing the signed-in user's server signs out first, which can take a few seconds; OK and
+  // Back wait for it.
+  let removing = false
   const confirmRemove = async () => {
     const target = s.dialog && s.dialog.server
     s.dialog = null
-    if (target) {
-      await multiServerManager.removeServer(target.serverId)
+    if (removing) return
+    if (!target) return focusLater('add-server-btn')
+    removing = true
+    try {
+      // Its Silo logins end in the background (auth.removeSavedServer).
+      const { wasActive } = await auth.removeSavedServer(target.serverId)
+      // The signed-in user's server went: the next saved user took over, or nobody is signed in.
+      if (wasActive) {
+        removing = false
+        const opts = { inHistory: false }
+        return store.authenticated ? router.to('/', { resume: true }, opts) : router.to('/login', {}, opts)
+      }
+    } catch (e) {
+      console.warn('[login] Removing the server failed:', e)
+    }
+    try {
       await reloadAccounts()
+    } finally {
+      removing = false
     }
     focusLater('add-server-btn')
   }
@@ -1666,7 +1714,7 @@ export default function Login(props) {
         return true
       }}
       onEnter={(...args) => {
-        if (wake()) return true
+        if (removing || wake()) return true
         const id = s.focusId
         if (/^saved-/.test(id)) {
           if (!args[0] || !args[0].repeat) heldId = id
@@ -1676,10 +1724,11 @@ export default function Login(props) {
         return true
       }}
       onEnterRelease={(...args) => {
-        if (/^saved-/.test(heldId)) releaseSaved(...args)
+        if (!removing && /^saved-/.test(heldId)) releaseSaved(...args)
         return true
       }}
       onBack={() => {
+        if (removing) return true
         s.dormant = false
         if (goBack()) return true
         if (isAdding() && store.authenticated) router.back()

@@ -70,8 +70,8 @@ export default function OptionsDialog(props) {
     const natural = Math.max(textWidth(props.title || '', TITLE_SIZE, 'bold') + 2 * TITLE_X, ...placed().map((o) => o.naturalW + 2 * LIST_X))
     return Math.min(COLUMN_W - 2 * PAD_X, Math.max(MIN_W, Math.ceil((natural - 1) / STEP) * STEP))
   })
-  // A pixel theme's title is 60 percent, line height and all.
-  const titleLH = () => TITLE_LH * (theme().isPixel ? 0.6 : 1)
+  // The pixel face's title is 60 percent, line height and all.
+  const titleLH = () => TITLE_LH * theme().textScale
   const headH = () => TITLE_TOP + titleLH() + TITLE_BOTTOM
   const height = () => Math.min(colH() - 2 * PAD_Y, headH() + listH() + LIST_BOTTOM)
   const viewH = () => height() - headH() - LIST_BOTTOM
@@ -152,7 +152,7 @@ export default function OptionsDialog(props) {
                       height={30.05}
                       borderRadius={15.03}
                       color="#00000000"
-                      border={{ width: 3.34, color: hex(lit() ? (o.on ? p().strong : '#00000080') : o.on ? p().accent : p().os45) }}
+                      border={{ width: 3.34, color: hex(lit() ? (o.on ? p().strong : p().ink + '80') : o.on ? p().accent : p().os45) }}
                     />
                     <view
                       x={31.71}
@@ -195,7 +195,7 @@ export default function OptionsDialog(props) {
                         y={o.labelY + LABEL_LH + 1.7}
                         maxWidth={innerW() - o.labelX - 23.37}
                         maxLines={1}
-                        color={lit() ? '#00000099' : p().os65}
+                        color={lit() ? p().ink + '99' : p().os65}
                       >
                         {o.hint}
                       </text>

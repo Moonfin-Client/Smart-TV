@@ -9,7 +9,7 @@ import { getStore } from '../../state/store.js'
 import { reactive } from '../../state/reactive.js'
 import { getActiveServer } from '../../services/multiServerManager.js'
 import { moonfinPing } from '../../services/seerrApi.js'
-import { getAvailableThemeList, isBuiltInThemeId } from '../../theme/themeRegistry.js'
+import { builtInFocusColor, getAvailableThemeList, isBuiltInThemeId } from '../../theme/themeRegistry.js'
 import { markComplete, remainingSteps } from '../../utils/setupWizardGate.js'
 import { STEP_INFO, LANGUAGE_PATH, tourDescription } from '../../ui/components/account/setupSteps.js'
 import { columnScroll, listScroll } from '../../ui/components/account/setupScroll.js'
@@ -68,6 +68,7 @@ export default function SetupWizard() {
   const regular = () => uiFont()
   let leaving = false
   let gone = false
+  let root
 
   const t = () => theme()
   const selectedFor = (key) => {
@@ -329,7 +330,7 @@ export default function SetupWizard() {
   // Theme is written straight away rather than held back with the rest, so the wizard restyles around you.
   const pickOption = (value) => {
     if (info().settingKey) pick(info().settingKey, value)
-    else settings.update({ visualTheme: value, customThemeId: '' })
+    else settings.update({ visualTheme: value, customThemeId: value, focusBorderColor: builtInFocusColor(value) })
   }
   const openPicker = (key) => {
     const lists = {
@@ -413,6 +414,8 @@ export default function SetupWizard() {
   }
 
   onMount(async () => {
+    // The page stack focuses a page as it opens, before this lazy page has loaded, so it takes focus itself.
+    root.setFocus()
     textReady().then(() => setFontsIn(true))
     const remaining = remainingSteps()
     if (!remaining.length) {
@@ -455,6 +458,7 @@ export default function SetupWizard() {
   )
   return (
     <view
+      ref={root}
       width={1920}
       height={1080}
       color="#000000ff"
