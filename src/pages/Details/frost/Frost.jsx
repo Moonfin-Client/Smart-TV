@@ -26,7 +26,7 @@ import { groupEpisodesBySeason, seasonLabel } from '../nouveau/nouveauSeasons.js
 import { ACTIONS, NAVBAR, collectionGroups, collectionLabel, resumeLine, stageTrackChoices } from '../stage/stageRules.js'
 import {
   FROST_BUTTON_CAP, FROST_COLUMNS, frostCredits, frostDownloadStatus, frostInfo, frostNeighbour, frostScrims, frostSeason, frostSeerrGroups,
-  frostSeerrStatus, frostSegments, frostStageFit, frostTabs,
+  frostSeasonNumbers, frostSeerrStatus, frostSegments, frostStageFit, frostTabs,
 } from './frostRules.js'
 import { castTab, episodesTab, extrasTab, frostColors, groupsTab, overviewTab, postersTab, seasonsTab, wa } from './layout.js'
 import * as seerrApi from '../../../services/seerrApi.js'
@@ -225,7 +225,8 @@ export default function Frost(props) {
     const numbers = []
     seasonGroups.forEach((_, k) => numbers.push(k))
     const nextUp = L.nextUp || NONE
-    const shownSeason = frostSeason(numbers, season, it.Type === 'Episode' ? it.ParentIndexNumber : null, nextUp[0] && nextUp[0].ParentIndexNumber)
+    const shownSeason = frostSeason(frostSeasonNumbers(numbers, L.seasons || NONE), season, it.Type === 'Episode' ? it.ParentIndexNumber : null, nextUp[0] && nextUp[0].ParentIndexNumber)
+    props.page.pickSeason(shownSeason)
     const seasonEpisodes = seasonGroups.get(shownSeason) || NONE
     const wanted = it.Type === 'Episode' ? it.Id : nextUp[0] && nextUp[0].Id
     const startEpisode = Math.max(0, seasonEpisodes.findIndex((ep) => ep.Id === wanted))

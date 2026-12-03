@@ -84,7 +84,7 @@ export default function Minimalist(props) {
     const extras = v.extras || []
     const row = actionRow(v.actionInput, {
       maxVisibleButtons: kids ? KIDS_VISIBLE : VISIBLE, overflowAsMenu: !kids,
-      extras: showsExtrasButton(it.Type, extras, kids), collectionItems: groups.length ? collectionLabel(groups) : null,
+      extras: showsExtrasButton(extras, kids), collectionItems: groups.length ? collectionLabel(groups) : null,
     })
     page.setBehind(row.behind)
 
@@ -335,6 +335,7 @@ export default function Minimalist(props) {
         onEpisodesEdge={(dir) => dir === 'up' && focusZone('actions')}
         onEpisodesFocus={() => (m.zone = 'episodes')}
         onEpisodesResize={repaint}
+        onSeasonShown={page.pickSeason}
         onEpisodeSelect={(e) => page.onCellSelect({ kind: 'episode', item: e })}
         onEpisodeLong={(e) => page.onCellLong({ kind: 'episode', item: e })}
       />

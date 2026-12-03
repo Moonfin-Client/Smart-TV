@@ -47,6 +47,7 @@ import { shuffled } from '../../utils/shuffled.js'
 import { orderItemsByIds } from './collectionPlaylist.js'
 import { collectionTitles, mergeCollectionWithMissing } from './seerrMissingCollectionItems.js'
 import { studioLogoIndex, studioCardsFor } from './studioLogos.js'
+import { compareFeatures, seasonWithExtras } from './extraCategories.js'
 import {
   apiFor,
   chooseCollectionSort,
@@ -190,6 +191,8 @@ export default function Details(props) {
     const alive = () => gen === m.gen
     m.item = null
     m.prerolls = null
+    m.pickedSeason = null
+    m.seasonExtras = {}
     m.seriesEpisodesRead = false
     // An item from another server is read, drawn and acted on through that server.
     m.api = apiFor(props.server)
@@ -396,7 +399,7 @@ export default function Details(props) {
     const next = userDataSync.apply(m.item)
     let changed = next !== m.item
     m.item = next
-    ;['seasons', 'episodes', 'similar', 'extras', 'nextUp', 'collectionItems', 'playlistItems', 'albumTracks', 'artistAlbums'].forEach((k) => {
+    ;['seasons', 'episodes', 'similar', 'extras', 'seasonExtras', 'nextUp', 'collectionItems', 'playlistItems', 'albumTracks', 'artistAlbums'].forEach((k) => {
       const v = userDataSync.applyAll(m.lists[k])
       if (v !== m.lists[k]) {
         m.lists[k] = v
@@ -493,7 +496,7 @@ export default function Details(props) {
     }))
     const collectionItems = t === 'BoxSet' ? collectionTitles(L.collectionItems, L.missingCollectionItems, s) : L.collectionItems
     const nextUp = showsSection('upNext') ? L.nextUp : []
-    const extras = showsSection('extras') ? L.extras : []
+    const extras = showsSection('extras') ? L.extras.concat(L.seasonExtras) : []
     const studios = showsSection('studios') ? it.Studios : undefined
     const studioCards = studioCardsFor(studios, studioLogoIndex(m.companies, server, m.token))
     const pl = m.pl
@@ -873,6 +876,30 @@ export default function Details(props) {
     if (!ctx.alive()) return
     if (res) ctx.set({ seriesEpisodes: withoutBlockedItems(res.Items || [], it.OfficialRating) })
     else m.seriesEpisodesRead = false
+  }
+  // Styles call this with the season they show as they draw. A season folder can hold extras of its
+  // own, which follow the show's. Each season is read once, after the draw.
+  const pickSeason = (number) => {
+    const it = m.item
+    if (!it || it.Type !== 'Series') return
+    const id = seasonWithExtras(m.lists.seasons, number)
+    if (id === m.pickedSeason) return
+    m.pickedSeason = id
+    const ctx = m.ctx
+    setTimeout(() => {
+      if (!ctx.alive() || m.pickedSeason !== id) return
+      if (!id) return m.lists.seasonExtras.length && ctx.set({ seasonExtras: [] })
+      if (!m.seasonExtras[id]) {
+        m.seasonExtras[id] = m.api
+          .getSpecialFeatures(id)
+          .then((res) => withoutBlockedItems((Array.isArray(res) ? res : []).slice().sort(compareFeatures)))
+          .catch(() => {
+            delete m.seasonExtras[id]
+            return []
+          })
+      }
+      m.seasonExtras[id].then((extras) => ctx.alive() && m.pickedSeason === id && ctx.set({ seasonExtras: extras }))
+    }, 0)
   }
   const onCellsEdge = (dir) => {
     if (dir === 'up') {
@@ -1289,6 +1316,7 @@ export default function Details(props) {
     onCellLong,
     loadMoreTitles,
     loadSeriesEpisodes,
+    pickSeason,
     open,
     playItem,
     playCard,

@@ -700,6 +700,7 @@ export default function Stage(props) {
           alpha={ep().show ? 1 : 0}
           tokens={tokens()}
           onEpisodesEdge={onEpisodesEdge}
+          onSeasonShown={p.pickSeason}
           // An episode's own card plays it, and any other opens.
           onEpisodeSelect={(e) => p.onCellSelect({ kind: 'episode', item: e })}
           onEpisodeLong={(e) => p.onCellLong({ item: e, kind: 'card' })}

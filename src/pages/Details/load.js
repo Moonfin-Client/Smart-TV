@@ -37,7 +37,7 @@ const PROBED_TYPES = ['Movie', 'Episode', 'Video', 'MusicVideo', 'Trailer']
 
 // The lists a page starts with, so the last item's never show under the next.
 export const emptyLists = () => ({
-  seasons: [], episodes: [], seriesEpisodes: [], similar: [], similarLoaded: false, playListsLoaded: false, extras: [], cast: [],
+  seasons: [], episodes: [], seriesEpisodes: [], similar: [], similarLoaded: false, playListsLoaded: false, extras: [], seasonExtras: [], cast: [],
   nextUp: [], nextEpisode: null, collectionItems: [], collectionMembers: [], missingCollectionItems: [], parentCollections: [],
   similarSource: 'jellyfin', albumTracks: [], artistAlbums: [], playlistItems: [], collectionSort: DEFAULT_SORT,
   collectionPlaylistLoading: false, episodeRatings: {}, reviews: [],

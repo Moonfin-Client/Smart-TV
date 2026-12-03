@@ -358,6 +358,7 @@ export default function Nouveau(props) {
     groups.forEach((_, n) => numbers.push(n))
     const nextUp = d.nextUp[0]
     const activeSeason = effectiveSeason(numbers, m.picked, nextUp && nextUp.ParentIndexNumber)
+    p.pickSeason(activeSeason)
     const seasonTabs = seasonOptions(groups, L.seasons).map((o) => ({ id: o.id, label: o.label }))
 
     const genreLine = (it.Genres || []).slice(0, 3).join(' · ')
