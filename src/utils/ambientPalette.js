@@ -2,25 +2,21 @@
 // ambient background. Falls back to the accent color when there's no artwork,
 // or when the server doesn't allow the cross origin read the canvas needs.
 
-import {shellImageSrc} from './shellImage.js';
-
 const SAMPLE_SIZE = 32;
 const MIN_HUE_DISTANCE = 24;
 const PALETTE_SIZE = 3;
 const DEFAULT_ACCENT = '#00a4dc';
 
 // The crossOrigin request is what keeps getImageData from throwing on a canvas
-// tainted by the artwork. A Silo picture on Fire TV comes from the shell instead.
-const loadImage = async (src) => {
-	const shellSrc = await shellImageSrc(src);
-	return new Promise((resolve, reject) => {
+// tainted by the artwork.
+const loadImage = (src) =>
+	new Promise((resolve, reject) => {
 		const img = document.createElement('img');
 		img.crossOrigin = 'anonymous';
 		img.onload = () => resolve(img);
 		img.onerror = reject;
-		img.src = shellSrc || src;
+		img.src = src;
 	});
-};
 
 const hexToRgb = (hex) => {
 	const match = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(String(hex || '').trim());

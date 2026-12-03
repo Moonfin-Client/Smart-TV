@@ -1,6 +1,5 @@
 import { getRenderer } from '@solidtv/solid'
 import { isVega } from '../../../platform.js'
-import { shellImageSrc } from '../../../utils/shellImage.js'
 import { scaleTile } from '../../../utils/trickplaySheets.js'
 
 // The trickplay sprite sheets already downloaded, so a scrub's next sheets are in the browser's cache by the time a
@@ -30,21 +29,18 @@ const scales = {}
 
 const measuring = {}
 const measureSheet = (url, tile) =>
-  (measuring[url] ||= Promise.resolve(shellImageSrc(url) || url).then(
-    (src) =>
-      new Promise((resolve, reject) => {
-        const image = new Image()
-        // The renderer reads it with CORS, so the cached copy has to be one it can use.
-        image.crossOrigin = 'anonymous'
-        image.onload = () => {
-          const scale = image.naturalWidth / tile.sheetWidth
-          scales[url] = scale > 0 && scale < 1 ? scale : 1
-          resolve()
-        }
-        image.onerror = reject
-        image.src = src
-      })
-  ).finally(() => {
+  (measuring[url] ||= new Promise((resolve, reject) => {
+    const image = new Image()
+    // The renderer reads it with CORS, so the cached copy has to be one it can use.
+    image.crossOrigin = 'anonymous'
+    image.onload = () => {
+      const scale = image.naturalWidth / tile.sheetWidth
+      scales[url] = scale > 0 && scale < 1 ? scale : 1
+      resolve()
+    }
+    image.onerror = reject
+    image.src = url
+  }).finally(() => {
     delete measuring[url]
   }))
 

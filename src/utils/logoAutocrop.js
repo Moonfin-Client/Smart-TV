@@ -2,8 +2,6 @@
 // a shared fixed height box some read much bigger than others. Trimming each logo to its opaque
 // bounds lands them all at a consistent visual size.
 
-import {shellImageSrc} from './shellImage.js';
-
 const ALPHA_THRESHOLD = 16;
 const CROP_PADDING_RATIO = 0.06;
 
@@ -23,17 +21,15 @@ const remember = (key, value) => {
 };
 
 // The crossOrigin request is what keeps getImageData from throwing on a canvas
-// tainted by the artwork. A Silo picture on Fire TV comes from the shell instead.
-const loadImage = async (src, crossOrigin) => {
-	const shellSrc = await shellImageSrc(src);
-	return new Promise((resolve, reject) => {
+// tainted by the artwork.
+const loadImage = (src, crossOrigin) =>
+	new Promise((resolve, reject) => {
 		const img = document.createElement('img');
 		if (crossOrigin) img.crossOrigin = 'anonymous';
 		img.onload = () => resolve(img);
 		img.onerror = reject;
-		img.src = shellSrc || src;
+		img.src = src;
 	});
-};
 
 // Jellyfin and Emby scale an image to the maxWidth asked for. Any other url is scanned as it is.
 const scanUrlFor = (url) => url.replace(/([?&]maxWidth=)\d+/, `$1${SCAN_WIDTH}`);

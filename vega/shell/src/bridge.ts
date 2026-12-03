@@ -39,7 +39,7 @@ export interface ManifestAnswer {
 }
 
 // A request the page's CORS rules would hold the answer back from, and the shell's answer, where a status of 0 means
-// nothing answered. With binary set, the answer's body is a data URL, for a picture the page can't read itself.
+// nothing answered.
 export interface HttpRequest {
 	id: number;
 	url: string;
@@ -47,7 +47,6 @@ export interface HttpRequest {
 	headers: Record<string, string>;
 	body: string | null;
 	timeoutMs: number;
-	binary?: boolean;
 }
 
 export interface HttpAnswer {

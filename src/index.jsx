@@ -12,7 +12,6 @@ import { paceArrowKeys, registerKeys } from './utils/keys.js'
 import { isTizen, isWebOS, isXbox } from './platform.js'
 import { installGamepadKeys } from './platform/xbox/keys.js'
 import { legacy } from './ui/tier.js'
-import { shellImageSrc } from './utils/shellImage.js'
 import { measureFonts, onThemeFonts } from './ui/text.js'
 import { getActivePage } from './state/pages.js'
 import { getStore } from './state/store.js'
@@ -110,8 +109,6 @@ const boot = async () => {
   })
   Config.animationsEnabled = true
   Config.fontSettings = { fontFamily: 'roboto', fontSize: 32, color: 0xffffffff, overflowSuffix: '…' }
-  // The renderer asks this before it loads an image (scripts/patch-renderer.mjs, "the shell fetches some images").
-  window.__moonfinShellImage = shellImageSrc
   Config.rendererOptions = {
     appWidth: 1920,
     appHeight: 1080,
