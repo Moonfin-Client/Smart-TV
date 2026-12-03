@@ -606,6 +606,17 @@ export default function Login(props) {
     plexPinRef = null
     plexRequest++
   }
+  // The Silo account just signed in to, while one of its profiles is being picked.
+  let pickingAccount = null
+  // After a sign-in, Home, or the server's users when a Silo household has to pick a profile first.
+  const afterLogin = async (result) => {
+    if (!result.pickOnServer) return finishLogin()
+    stopQuickConnect()
+    await reloadAccounts()
+    if (gone) return
+    pickingAccount = result.SiloAccountId
+    await openServer(s.uniqueServers.find((e) => e.serverId === result.pickOnServer))
+  }
   const finishLogin = async () => {
     stopQuickConnect()
     stopPlexPolling()
@@ -614,6 +625,7 @@ export default function Login(props) {
 
   const goToServers = () => {
     stopQuickConnect()
+    pickingAccount = null
     batch(() => {
       s.step = 'servers'
       s.server = null
@@ -700,7 +712,7 @@ export default function Login(props) {
       if (account.serverId !== target.serverId) return
       byId[account.userId] = true
       const home = homeUsers.find((u) => u.id === account.userId)
-      merged.push({ id: account.userId, name: account.username, imageTag: account.primaryImageTag, hasToken: true, hasPassword: home ? home.hasPin : true, plexHome: !!home })
+      merged.push({ id: account.userId, name: account.username, imageTag: account.primaryImageTag, hasToken: true, hasPassword: home ? home.hasPin : true, plexHome: !!home, siloAccountId: account.siloAccountId })
     })
     publicUsers.forEach((u) => {
       if (byId[u.Id]) return
@@ -754,7 +766,9 @@ export default function Login(props) {
       openServer(kept || again.server, { forceSignIn: true, signInAs: { name: again.username, hasPassword: true } })
       return
     }
-    const known = active ? s.uniqueServers.find((e) => e.serverId === active.serverId) : null
+    // A Silo login whose profile was never picked left a server without a user.
+    const activeId = active ? active.serverId : await multiServerManager.getActiveServerId().catch(() => null)
+    const known = activeId ? s.uniqueServers.find((e) => e.serverId === activeId) : null
     // Forgot PIN lands on that account's sign-in, since only its password clears the PIN.
     const forgottenName = known ? forgottenPinUsername(known.url) : null
     if (forgottenName) openServer(known, { forceSignIn: true, signInAs: { name: forgottenName, hasPassword: true } })
@@ -849,9 +863,9 @@ export default function Login(props) {
       s.status = isAdding() ? $L('Adding user...') : $L('Signing in...')
     })
     try {
-      await auth.login(jellyfinApi.getServerUrl(), name, secret, { serverName: s.server.name, serverType: s.server.serverType, serverVersion: s.server.version })
+      const result = await auth.login(jellyfinApi.getServerUrl(), name, secret, { serverName: s.server.name, serverType: s.server.serverType, serverVersion: s.server.version })
       s.isConnecting = false
-      await finishLogin()
+      await afterLogin(result)
       return true
     } catch (err) {
       batch(() => {
@@ -893,12 +907,12 @@ export default function Login(props) {
         s.passwordChange = null
         s.password = ''
       })
-      await tokenSignIn(jellyfinApi.getServerUrl(), result, { serverName: s.server.name, serverType: s.server.serverType, serverVersion: s.server.version })
+      const done = await auth.finishSignIn(jellyfinApi.getServerUrl(), result, { serverName: s.server.name, serverType: s.server.serverType, serverVersion: s.server.version })
       batch(() => {
         s.isConnecting = false
         s.status = ''
       })
-      await finishLogin()
+      await afterLogin(done)
     } catch (err) {
       batch(() => {
         if ((err && err.code === 'password_changed_sign_in') || (err && err.status === 401)) {
@@ -957,7 +971,10 @@ export default function Login(props) {
     const always = settings.get('alwaysAuthenticate') === true
     // An account with a token resumes, unless the viewer asked to be challenged every time or
     // is here to add an account.
-    if (user.hasToken && !always && !isAdding() && s.server.serverId) {
+    // The profile picked right after its Silo account signed in was challenged already.
+    const picked = !!pickingAccount && user.siloAccountId === pickingAccount
+    if (user.hasToken && (picked || (!always && !isAdding())) && s.server.serverId) {
+      if (picked && forgottenPinUsername(s.server.url) === user.name) noteProvedSignIn(s.server.url, user.id)
       batch(() => {
         s.isConnecting = true
         s.status = $L('Signing in...')
@@ -1018,7 +1035,7 @@ export default function Login(props) {
       s.status = isAdding() ? $L('Adding user...') : $L('Signing in...')
       const srv = s.server || {}
       const result = await auth.completeQuickConnect(jellyfinApi.getServerUrl(), secret, { serverName: srv.name, serverType: srv.serverType, serverVersion: srv.version })
-      if (result) await finishLogin()
+      if (result) await afterLogin(result)
     } catch (err) {
       console.error('Quick Connect poll error:', err)
       // Once approved the code is gone, so a refusal has to be said or the screen stays on
