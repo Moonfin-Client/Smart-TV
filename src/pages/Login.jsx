@@ -613,12 +613,17 @@ export default function Login(props) {
   let opened = 0
   // After a sign-in, Home, or the server's users when a Silo household has to pick a profile first.
   const afterLogin = async (result) => {
-    if (!result.pickOnServer) return finishLogin()
+    if (!result.pickOnServer) {
+      s.isConnecting = false
+      return finishLogin()
+    }
     stopQuickConnect()
     // Keys pressed while the users load don't act on the sign-in form.
     s.focusId = 'carousel'
     const turn = opened
+    // Busy until the accounts are read, so Back or another sign-in can't cut in. The users loading after it can be left.
     await reloadAccounts()
+    s.isConnecting = false
     if (gone || turn !== opened) return
     pickingAccount = result.SiloAccountId
     provedHere = true
@@ -878,9 +883,7 @@ export default function Login(props) {
     })
     try {
       const result = await auth.login(jellyfinApi.getServerUrl(), name, secret, { serverName: s.server.name, serverType: s.server.serverType, serverVersion: s.server.version })
-      // Stays busy until the next screen is up, so Back or another sign-in can't cut in.
       await afterLogin(result)
-      s.isConnecting = false
       return true
     } catch (err) {
       batch(() => {
@@ -923,11 +926,8 @@ export default function Login(props) {
         s.password = ''
       })
       const done = await auth.finishSignIn(jellyfinApi.getServerUrl(), result, { serverName: s.server.name, serverType: s.server.serverType, serverVersion: s.server.version })
+      s.status = ''
       await afterLogin(done)
-      batch(() => {
-        s.isConnecting = false
-        s.status = ''
-      })
     } catch (err) {
       batch(() => {
         if ((err && err.code === 'password_changed_sign_in') || (err && err.status === 401)) {
@@ -1054,8 +1054,11 @@ export default function Login(props) {
       s.isConnecting = true
       const result = await auth.completeQuickConnect(jellyfinApi.getServerUrl(), secret, { serverName: srv.name, serverType: srv.serverType, serverVersion: srv.version })
       if (result) await afterLogin(result)
+      else s.isConnecting = false
     } catch (err) {
       console.error('Quick Connect poll error:', err)
+      // A cancelled poll leaves the flag to the sign-in it gave way to.
+      if (busy) s.isConnecting = false
       // Once approved the code is gone, so a refusal has to be said or the screen stays on
       // "Waiting for authorization..."
       if (isSignInForbidden(err)) {
@@ -1066,8 +1069,6 @@ export default function Login(props) {
       }
     } finally {
       if (qcPolling === secret) qcPolling = null
-      // A cancelled poll leaves the flag to the sign-in it gave way to.
-      if (busy) s.isConnecting = false
     }
   }
   const startQuickConnect = async () => {
