@@ -175,7 +175,10 @@ export const finishSignIn = async (server, result, options = {}) => {
   // first, and nobody new is signed in until then.
   const profiles = result.SiloUsers || []
   const picks = profiles.length > 1 || profiles.some((p) => p.SiloHasPin)
-  if (!picks) jellyfinApi.setAuth(result.User.Id, result.AccessToken)
+  if (!picks) {
+    previous = null
+    jellyfinApi.setAuth(result.User.Id, result.AccessToken)
+  }
   const saved = await multiServerManager.addServer(
     server, name, result.User.Id, result.User.Name, result.AccessToken, result.User.PrimaryImageTag, serverType, serverVersion
   )
@@ -185,7 +188,6 @@ export const finishSignIn = async (server, result, options = {}) => {
     if (!store().authenticated) await multiServerManager.setServerWithoutUser(saved.serverId)
     return { ...result, pickOnServer: saved.serverId }
   }
-  stopMusic()
   await multiServerManager.setActiveServer(saved.serverId, result.User.Id)
   await saveToStorage('auth', { serverUrl: server, userId: result.User.Id, token: result.AccessToken, user: result.User })
   loadServers()
@@ -226,10 +228,14 @@ export const forgetPrevious = () => {
 // Signs the account from before the switch back in. Answers whether it did.
 export const returnToPrevious = async () => {
   const back = previous
-  if (!back || !(await switchUser(back.serverId, back.userId))) return false
+  if (!back) return false
+  const from = await multiServerManager.getActiveServer()
+  const ok = await switchUser(back.serverId, back.userId)
   // Back from that account's own PIN doesn't come here again.
   previous = null
-  return true
+  // The household that shows instead is the one being left.
+  if (!ok && from) await multiServerManager.setActiveServer(from.serverId, from.userId)
+  return ok
 }
 
 // The api goes back to the signed-in account's server, after a sign-in elsewhere was given up.
@@ -275,6 +281,7 @@ export const switchUser = async (serverId, userId) => {
 
 // Leaves the account without forgetting it, so it can be picked again (Time's up, Forgot PIN).
 export const leaveSession = () => {
+  previous = null
   stopMusic()
   jellyfinApi.setAuth(null, null)
   setSignedOut()
