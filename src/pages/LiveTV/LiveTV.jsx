@@ -18,6 +18,7 @@ import { isLiveTvLibrary } from '../../utils/liveTvLibrary.js'
 import { getImageUrl } from '../../utils/helpers.js'
 import { formatClockTime, formatDayLabel } from '../../utils/clock.js'
 import { KEYS, pageDirection, remoteShortcut } from '../../utils/keys.js'
+import { heldPaging } from '../../utils/longPress.js'
 import {
   CELL_KINDS, CHANNEL_SORTS, DEFAULT_SERIES_CHOICE, GUIDE_FILTERS, artworkSource, buildRowCells, clampAnchorInto,
   episodeTitleOf, floorToHalfHour, genreFor, guideLeftEdge, isLiveAt, programAiringAt, programEnd, programStart,
@@ -405,6 +406,18 @@ export default function LiveTV(props) {
     if (!cells.length || isLoadingCells(cells)) return
     my.pending = null
     focusCellAt(p.row, resolveCellIndexAt(cells, p.anchorTime))
+  }
+  const pager = heldPaging()
+  const page = (dir) => {
+    if (my.onChannel) focusChannelRow(Math.max(0, Math.min(my.channels.length - 1, my.row + dir * rowsPerViewport())))
+    else pageRows(dir)
+  }
+  // A held Up or Down pages through the grid once the hold has built up. True when it took the key.
+  const heldPage = (e, dir) => {
+    const step = pager.step(e, dir)
+    if (step === 0 || st.zone !== 'grid' || !st.count) return false
+    if (step) page(step)
+    return true
   }
   const pageRows = (dir) => {
     const list = my.channels
@@ -879,8 +892,9 @@ export default function LiveTV(props) {
     my.pending = null
   }
 
-  const up = () => {
+  const up = (e) => {
     onKey()
+    if (heldPage(e, -1)) return
     if (st.zone === 'chips') return
     if (st.zone === 'bar') return focusChip(0)
     if (!st.count) return
@@ -890,8 +904,9 @@ export default function LiveTV(props) {
     } else if (my.row === 0) focusBar(my.lastBar)
     else moveVertically(-1)
   }
-  const down = () => {
+  const down = (e) => {
     onKey()
+    if (heldPage(e, 1)) return
     if (st.zone === 'chips') return focusBar(my.lastBar)
     if (st.zone === 'bar') {
       if (!st.count) return
@@ -963,11 +978,10 @@ export default function LiveTV(props) {
       router.to('/recordings')
       return true
     }
-    const page = pageDirection(code)
-    if (page && st.zone === 'grid' && st.count) {
+    const dir = pageDirection(code)
+    if (dir && st.zone === 'grid' && st.count) {
       onKey()
-      if (my.onChannel) focusChannelRow(Math.max(0, Math.min(my.channels.length - 1, my.row + page * rowsPerViewport())))
-      else pageRows(page)
+      page(dir)
       return true
     }
     if (code >= KEYS.NUM_0 && code <= KEYS.NUM_9) {
@@ -976,8 +990,8 @@ export default function LiveTV(props) {
     }
     return false
   }
-  const handle = (fn) => () => {
-    fn()
+  const handle = (fn) => (e) => {
+    fn(e)
     return true
   }
 
@@ -1034,6 +1048,8 @@ export default function LiveTV(props) {
       }}
       onUp={handle(up)}
       onDown={handle(down)}
+      onUpRelease={pager.release}
+      onDownRelease={pager.release}
       onLeft={handle(left)}
       onRight={handle(right)}
       onEnter={handle(enterKey)}
