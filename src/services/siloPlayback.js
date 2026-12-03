@@ -2,7 +2,7 @@
 // profile Jellyfin gets, and Silo answers with a plan that comes back here in the PlaybackInfo shape the player reads.
 // While a plan plays, a new request for the same title is a replan of the same session.
 
-import {SILO_TRACKS_KEY, siloAddedSubtitleStream, siloNextStreamIndex, siloStreamIndexForTrack, siloTrackForStreamIndex} from './siloMediaSources';
+import {SILO_TRACKS_KEY, isSiloStoredStream, siloAddedSubtitleStream, siloNextStreamIndex, siloStreamIndexForTrack, siloTrackForStreamIndex} from './siloMediaSources';
 import {TICKS_PER_SECOND} from './siloMapper';
 import {resolveSiloUrl} from '../utils/siloUrls';
 import {isClientUpgradeRequired} from './siloSession';
@@ -320,14 +320,15 @@ const siloPlaybackContext = ({platform, appVersion, capabilities}) => ({
 	deliveries: capabilities.deliveries
 });
 
-// The subtitle stream indexes in Silo's combined order: the external ones first, then the file's, each by position.
+// The file's own subtitle stream indexes in Silo's combined order: the external ones first, then the file's, each by
+// position. The ones Silo keeps beside the file come after these.
 const siloSubtitleOrder = (source) => {
 	if (!source) return [];
 	const ordinal = (s) => {
 		const track = siloTrackForStreamIndex(source, s.Index);
 		return track ? track.ordinal : Infinity;
 	};
-	const streams = (source.MediaStreams || []).filter((s) => s.Type === 'Subtitle' && typeof s.Index === 'number')
+	const streams = (source.MediaStreams || []).filter((s) => s.Type === 'Subtitle' && typeof s.Index === 'number' && !isSiloStoredStream(s))
 		.map((s, i) => ({s, i}))
 		.sort((a, b) => (ordinal(a.s) - ordinal(b.s)) || (a.i - b.i))
 		.map(({s}) => s);
@@ -390,7 +391,8 @@ const sidecarFormat = (url) => {
 const siloPlanStreams = ({plan, source, baseUrl, accessToken, requestedStreamIndex}) => {
 	const subtitle = plan?.subtitle || {};
 	const inventory = (subtitle.inventory || []).filter((e) => e && typeof e === 'object');
-	const streams = (source?.MediaStreams || []).map((s) => ({...s}));
+	// The plan's inventory says which downloaded ones there are now.
+	const streams = (source?.MediaStreams || []).filter((s) => !isSiloStoredStream(s)).map((s) => ({...s}));
 	const byCombined = siloSubtitleIndexByCombined(plan, source);
 	const own = siloSubtitleOrder(source);
 	inventory.forEach((entry) => {
@@ -558,7 +560,7 @@ const upgradeRequired = () => Object.assign(new Error(SILO_PLAYBACK_UPGRADE_REQU
  * past a tenth of its life before a plan's stream is handed out. `onPlaying(itemId, fileId,
  * runTimeSeconds, source)` hears which file each plan plays, whose markers and tracks the player then uses.
  */
-export const createSiloPlayback = ({call, getBaseUrl, getUserId, getAccessToken, freshenStreamAuth = async () => {}, getDeviceInfo, platform, getItem, onPlaying, onSessionPlaying, onSessionEnded, wait = sleep}) => {
+export const createSiloPlayback = ({call, getBaseUrl, getUserId, getAccessToken, freshenStreamAuth = async () => {}, getDeviceInfo, platform, getItem, getStoredSubtitles = async () => [], onPlaying, onSessionPlaying, onSessionEnded, wait = sleep}) => {
 	const sessions = {};
 
 	// What the playback control lane needs of a session: who it is, and whether it still plays.
@@ -649,6 +651,13 @@ export const createSiloPlayback = ({call, getBaseUrl, getUserId, getAccessToken,
 		}
 	};
 
+	// Silo's combined index of a subtitle it keeps beside the file, which no session's plan has listed yet.
+	const storedCombinedIndex = async (source, fileId, index) => {
+		const at = source && index != null ? index - siloNextStreamIndex(source) : -1;
+		if (at < 0 || String(source.Id) !== String(fileId)) return null;
+		return at < (await getStoredSubtitles(fileId)).length ? siloSubtitleOrder(source).length + at : null;
+	};
+
 	const start = async (itemId, body, item, preview = false) => {
 		const profileId = getUserId();
 		if (!profileId) throw new Error('Silo playback needs the profile it plays as');
@@ -656,7 +665,8 @@ export const createSiloPlayback = ({call, getBaseUrl, getUserId, getAccessToken,
 		let server = await playable();
 		const audioTrack = file.source && body.AudioStreamIndex != null && body.AudioStreamIndex >= 0
 			? siloTrackForStreamIndex(file.source, body.AudioStreamIndex) : null;
-		const subtitle = siloSubtitleCombinedIndex(file.source, body.SubtitleStreamIndex);
+		const subtitle = siloSubtitleCombinedIndex(file.source, body.SubtitleStreamIndex) ??
+			await storedCombinedIndex(file.source, file.fileId, body.SubtitleStreamIndex);
 		const startBody = ({installationId, features}) => {
 			const caps = siloCapabilitiesFromDeviceProfile(body.DeviceProfile || {}, siloTraitsFor(platform), features, file.source?.Container);
 			// The player's fallback starts a new session with direct play off, after the original file failed to play
@@ -746,6 +756,17 @@ export const createSiloPlayback = ({call, getBaseUrl, getUserId, getAccessToken,
 	// A new request for the title already playing changes the session's plan: another track, a quality, or the place
 	// to start from.
 	const replan = async (session, body) => {
+		const planSubtitle = () => {
+			const byCombined = siloSubtitleIndexByCombined(session.plan, session.source);
+			const key = Object.keys(byCombined).find((k) => byCombined[k] === body.SubtitleStreamIndex);
+			return key == null ? null : parseInt(key, 10);
+		};
+		let newSubtitle = null;
+		if (body.SubtitleStreamIndex >= 0 && planSubtitle() == null) {
+			// Downloaded while the session plays, so its plan doesn't list it.
+			newSubtitle = await storedCombinedIndex(session.source, session.plan.effective_media_file_id, body.SubtitleStreamIndex);
+			if (session.ended || session.stopping) throw new Error(`The Silo session for ${session.itemId} ended`);
+		}
 		const plan = session.plan;
 		// The original file was asked for again with direct play off: it failed here, so Silo tries something else.
 		const failure = body.EnableDirectPlay === false && plan.delivery === 'original_http';
@@ -772,9 +793,8 @@ export const createSiloPlayback = ({call, getBaseUrl, getUserId, getAccessToken,
 			if (body.SubtitleStreamIndex === -1) {
 				delete tracks.subtitle;
 			} else if (body.SubtitleStreamIndex != null) {
-				const byCombined = siloSubtitleIndexByCombined(plan, session.source);
-				const combined = Object.keys(byCombined).find((k) => byCombined[k] === body.SubtitleStreamIndex);
-				if (combined != null) tracks.subtitle = {id: `file:${fileId}:subtitle:${combined}`, index: parseInt(combined, 10)};
+				const combined = newSubtitle ?? planSubtitle();
+				if (combined != null) tracks.subtitle = {id: `file:${fileId}:subtitle:${combined}`, index: combined};
 			}
 		}
 		const first = session.startBody;

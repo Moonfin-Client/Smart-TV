@@ -1807,7 +1807,7 @@ export default function Player(props) {
       settings.get('subtitleDownloadLanguages'),
       toSubtitleLanguage(settings.get('subtitleLanguage'), sub && sub.language, aud && aud.language, subs[0] && subs[0].language, audio[0] && audio[0].language)
     )
-    s.subsearch = { itemId: s.itemId, languages, key: Date.now() }
+    s.subsearch = { itemId: s.itemId, mediaSourceId: my.info.mediaSourceId, languages, key: Date.now() }
   }
   // The server writes the file and lists it a while later, so the item is asked again until the new track shows,
   // then the stream is negotiated once and the track is put on.
@@ -1817,11 +1817,13 @@ export default function Player(props) {
     await apiOf(item).downloadRemoteSubtitle(item.Id, result.id)
     const sourceId = my.info.mediaSourceId
     const appeared = await pollForSubtitleAppearance(async () => {
-      const fresh = await apiOf(item).getItemMediaInfo(item.Id)
+      const fresh = await apiOf(item).getItemMediaInfo(item.Id, { subtitles: true })
       const src = ((fresh && fresh.MediaSources) || []).find((m) => m.Id === sourceId) || ((fresh && fresh.MediaSources) || [])[0]
       return ((src && src.MediaStreams) || []).find((m) => m.Type === 'Subtitle' && existing.indexOf(m.Index) < 0) || null
     })
     if (!appeared) return remoteSubtitleNotAppearedMessage()
+    if (my.item !== item || gone) return null
+    if (my.info.mediaSource && my.info.mediaSource.SiloStreamUrl) return reopenSiloWithSubtitle(appeared.Index)
     const info = await apiOf(item).getPlaybackInfo(item.Id, {
       StartTimeTicks: Math.floor(my.pos * TICKS),
       MediaSourceId: sourceId,
@@ -1839,6 +1841,27 @@ export default function Player(props) {
     s.subCount = my.info.subtitleStreams.length
     closePanel()
     selectSubtitle(appeared.Index)
+    return null
+  }
+  // Silo's session learns of a downloaded subtitle by replanning with it, and the replanned stream opens where it is.
+  async function reopenSiloWithSubtitle(index) {
+    const mine = my.startGen
+    const at = my.pos
+    try {
+      const wasPaused = engine.isPaused()
+      const info = await playback.changeSubtitleStream(index, Math.floor(at * TICKS))
+      if (mine !== my.startGen || gone) return null
+      if (!info || !info.url) throw new Error('Silo gave no stream to reopen')
+      const added = (info.subtitleStreams || []).find((x) => x.index === index)
+      my.burnIn = added && added.isBurnIn ? index : null
+      closePanel()
+      await restart(info, at, wasPaused ? { ...keptTracks(info), hold: true } : undefined)
+    } catch (e) {
+      return playback.isEndedOnServer(e) || mine !== my.startGen || gone ? null : $L('Could not switch subtitles')
+    }
+    if (mine !== my.startGen || gone) return null
+    s.subCount = my.info.subtitleStreams.length
+    selectSubtitle(index)
     return null
   }
   function onSubtitleSearchClose() {
@@ -3088,6 +3111,7 @@ export default function Player(props) {
               ref={(n) => (refs.subsearch = n)}
               variant="player"
               itemId={q.itemId}
+              mediaSourceId={q.mediaSourceId}
               languages={q.languages}
               api={apiOf(my.item)}
               onRemoteSubtitlePick={onRemoteSubtitlePick}

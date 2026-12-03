@@ -272,6 +272,7 @@ export const createSiloApi = ({getBaseUrl, getToken, getUserId, getDeviceInfo, p
 		getDeviceInfo,
 		platform,
 		getItem: (itemId, fileId) => items.readItem(itemId, fileId),
+		getStoredSubtitles: (fileId) => items.storedSubtitles(fileId),
 		onPlaying: extras.notePlayingFile,
 		// The lane is this server's: its tickets, URL and token, whichever server is signed in.
 		onSessionPlaying: ({sessionId, installationId, live, retire}) => followSiloPlaybackControl({
@@ -299,10 +300,10 @@ export const createSiloApi = ({getBaseUrl, getToken, getUserId, getDeviceInfo, p
 
 	const adminItems = createSiloAdminItems({call, forget: forgetCatalog});
 
-	// The file playing for the title, or the default file of its first version.
+	// The version asked for, else the file playing for the title, or the default file of its first version.
 	const remoteSubtitles = createSiloRemoteSubtitles({
 		call,
-		fileOf: async (itemId) => siloPlayingFile(base(), itemId)?.fileId || (await items.getItem(itemId))?.MediaSources?.[0]?.Id || null,
+		fileOf: async (itemId, mediaSourceId) => mediaSourceId || siloPlayingFile(base(), itemId)?.fileId || (await items.getItem(itemId))?.MediaSources?.[0]?.Id || null,
 		forget: () => items.forget()
 	});
 

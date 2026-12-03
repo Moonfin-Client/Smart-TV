@@ -428,7 +428,7 @@ export default function DetailModals(props) {
       toSubtitleLanguage(s.subtitleLanguage, cur && cur.Language, audios[tracks.audio] && audios[tracks.audio].Language, subs[0] && subs[0].Language),
     )
     subCtx = { item, version: tracks.version }
-    raise('subsearch', { itemId: item.Id, languages })
+    raise('subsearch', { itemId: item.Id, mediaSourceId: ms && ms.Id, languages })
   }
   // The server saves the file and only then lists it, so the new track is waited for.
   const onRemoteSubtitlePick = async (result) => {
@@ -437,7 +437,7 @@ export default function DetailModals(props) {
     const old = subsOf(item).map((x) => x.Index)
     await api.downloadRemoteSubtitle(item.Id, result.id)
     const appeared = await pollForSubtitleAppearance(async () => {
-      const position = subsOf((await api.getItemMediaInfo(item.Id)) || {}).findIndex((x) => old.indexOf(x.Index) < 0)
+      const position = subsOf((await api.getItemMediaInfo(item.Id, { subtitles: true })) || {}).findIndex((x) => old.indexOf(x.Index) < 0)
       return position >= 0 ? { position } : null
     })
     if (!appeared) return remoteSubtitleNotAppearedMessage()
@@ -824,7 +824,7 @@ export default function DetailModals(props) {
         />
       </Match>
       <Match when={mode() === 'subsearch'}>
-        <SubtitleSearch ref={ref} variant="details" itemId={a().itemId} languages={a().languages} onRemoteSubtitlePick={onRemoteSubtitlePick} onSubtitleSearchClose={close} />
+        <SubtitleSearch ref={ref} variant="details" itemId={a().itemId} mediaSourceId={a().mediaSourceId} languages={a().languages} onRemoteSubtitlePick={onRemoteSubtitlePick} onSubtitleSearchClose={close} />
       </Match>
       <Match when={mode() === 'more'}>
         <OverflowMenu

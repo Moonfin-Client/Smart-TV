@@ -8,7 +8,7 @@ import {
 	siloProgressToUserData, siloSortFor, siloStudioNameOf, siloTypeOfId, siloTypesForQuery, siloWantsRandom, splitList, SILO_SUPPORTED_TYPES
 } from './siloMapper';
 import {createSiloPager, siloPage, siloPageSignature} from './siloPager';
-
+import {SILO_STORED_SUBTITLES_KEY} from './siloMediaSources';
 import {createSiloShuffles} from './siloShuffles';
 import {shuffled as shuffle} from '../utils/shuffled';
 import {siloSectionTitle} from '../utils/siloSectionTitle';
@@ -24,6 +24,7 @@ const FILTERED_LIST_TTL = 2 * 60 * 1000;
 const FILTERED_LIST_MAX = 4;
 const READ_ALL_CHUNK = 1000;
 const LIST_READ_TTL = 10 * 1000;
+const STORED_SUBTITLES_TIMEOUT_MS = 5000;
 
 const empty = (startIndex) => ({Items: [], TotalRecordCount: 0, StartIndex: startIndex || 0});
 
@@ -153,6 +154,7 @@ export const createSiloItems = ({call, images, getConfiguration, mediaSources, g
 	const map = (raw, extra) => siloItemToBaseItem(raw, {images, mediaSources, ...extra});
 
 	const details = keptReads(LIST_READ_TTL, 32);
+	const storedReads = keptReads(LIST_READ_TTL, 32);
 	const seasonLists = keptReads(LIST_READ_TTL, 16);
 	const episodeLists = keptReads(LIST_READ_TTL, 32);
 	const viewsRead = keptReads(5 * 60 * 1000);
@@ -166,6 +168,7 @@ export const createSiloItems = ({call, images, getConfiguration, mediaSources, g
 	// The caches of this profile's catalog and home, dropped when something they show changes.
 	const forgetAll = () => {
 		details.forget();
+		storedReads.forget();
 		seasonLists.forget();
 		episodeLists.forget();
 		filteredLists.clear();
@@ -481,7 +484,18 @@ export const createSiloItems = ({call, images, getConfiguration, mediaSources, g
 
 	const person = async (personId) => siloPersonToBaseItem(await call(`${CATALOG}/people/${encodeURIComponent(personId)}`), register);
 
-	const getItem = async (itemId, mediaSourceId = null) => {
+	// The subtitles Silo keeps beside a file, oldest first as the playback plan numbers them. They're an extra, so none
+	// when they can't be read in a few seconds.
+	const storedSubtitles = (fileId) => storedReads.get(String(fileId), () =>
+		call(`/api/v2/subtitles/${encodeURIComponent(fileId)}`, {timeoutMs: STORED_SUBTITLES_TIMEOUT_MS})
+	).then((json) => (Array.isArray(json?.subtitles) ? copy(json.subtitles) : []), () => []);
+
+	const addStoredSubtitles = (versions) => Promise.all(versions.filter((v) => v?.file_id != null).map(async (version) => {
+		version[SILO_STORED_SUBTITLES_KEY] = await storedSubtitles(version.file_id);
+	}));
+
+	// `withStored` adds the subtitles Silo keeps beside the files, which take a request for each version.
+	const getItem = async (itemId, mediaSourceId = null, withStored = false) => {
 		const libraryId = siloLibraryIdOf(itemId);
 		if (libraryId) {
 			// A number is a library, or else a person: Silo's person ids are numbers too.
@@ -498,7 +512,9 @@ export const createSiloItems = ({call, images, getConfiguration, mediaSources, g
 		const studio = siloStudioNameOf(itemId);
 		if (studio) return siloNamedItem(studio, true);
 		if (parseSiloCollectionId(itemId)) return collection(itemId);
-		const item = map(await detailJson(itemId, mediaSourceId));
+		const json = await detailJson(itemId, mediaSourceId);
+		if (withStored && Array.isArray(json?.versions)) await addStoredSubtitles(json.versions);
+		const item = map(json);
 		if (!item) throw Object.assign(new Error(`Silo item ${itemId} has a type the app can't show`), {status: 404});
 		rememberSeries(item);
 		return withKnownLibrary(item);
@@ -1085,6 +1101,7 @@ export const createSiloItems = ({call, images, getConfiguration, mediaSources, g
 		detailJson,
 		// A title with one of its files read in full, for playback.
 		readItem: (itemId, fileId) => getItem(itemId, fileId),
+		storedSubtitles,
 		rememberRow: (items, libraryId) => items.forEach((item) => {
 			rememberSeries(item);
 			if (libraryId) rememberLibrary(item.Id, libraryId);
@@ -1098,9 +1115,10 @@ export const createSiloItems = ({call, images, getConfiguration, mediaSources, g
 		getAllLibraries: () => getViews(true),
 		getItems,
 		getItem: (itemId) => getItem(itemId),
-		getItemForDetail: (itemId) => getItem(itemId),
+		getItemForDetail: (itemId) => getItem(itemId, null, true),
 		getItemWithChapters: (itemId) => getItem(itemId),
-		getItemMediaInfo: (itemId) => getItem(itemId),
+		// Only a wait for a downloaded subtitle asks for `subtitles`. Previews read the files alone.
+		getItemMediaInfo: (itemId, {subtitles = false} = {}) => getItem(itemId, null, subtitles),
 		getSeasons,
 		getEpisodes,
 		getAncestors,
