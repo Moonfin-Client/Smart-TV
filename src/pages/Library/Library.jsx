@@ -699,8 +699,9 @@ export default function Library(props) {
     const f = my.f
     let list = userDataSync.applyAll(my.held && !my.items.length ? my.held : my.items)
     const q = foldForSearch(my.query.trim())
-    // A merged card also answers to each copy's title and the original title they share.
-    if (q) list = list.filter((it) => foldForSearch(my.merged ? mergedSearchText(it) : `${it.SortName || it.Name || ''} ${it.OriginalTitle || ''}`).indexOf(q) >= 0)
+    // A card answers to its name as well as its sort name, which Jellyfin romanizes for Korean
+    // and Chinese titles. A merged card also answers to each copy's title and the original title they share.
+    if (q) list = list.filter((it) => foldForSearch(my.merged ? mergedSearchText(it) : `${it.Name || ''}\n${it.SortName || ''}\n${it.OriginalTitle || ''}`).indexOf(q) >= 0)
     if (f.isPlaylist && my.playlistTypes.length < PLAYLIST_CATEGORIES.length) {
       list = list.filter((it) => it.Type !== 'Playlist' || my.playlistTypes.indexOf(playlistCategory(it, my.categories)) >= 0)
     }
