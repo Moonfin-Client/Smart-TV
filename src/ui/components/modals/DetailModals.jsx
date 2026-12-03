@@ -42,6 +42,8 @@ import { router } from '../../../app/router.js'
 import { collectionSortOptions } from '../../../pages/Details/nouveau/nouveauCollectionSort.js'
 import { TRANSCODE_QUALITIES } from '../../../pages/Details/detailsMedia.js'
 import { fetchItem, loadTrailerChoices } from '../../../pages/Details/load.js'
+import { formatPlaybackDuration } from '../../../utils/playbackTimeLabels.js'
+import { formatFileSize } from '../../../utils/formatFileSize.js'
 
 // Every dialog the details screen opens. Only the open one is mounted. The page calls open*() on
 // the handle this gives `ref` and hears back through `page` (onTracksPicked, onSubtitleAdded,
@@ -350,7 +352,10 @@ export default function DetailModals(props) {
           const rate = src.Bitrate ? `${(src.Bitrate / 1000000).toFixed(1)} Mbps` : ''
           return {
             id: String(i), label: src.Name || `${$L('Version')} ${i + 1}`,
-            detail: [res, (src.Container || '').toUpperCase(), rate].filter(Boolean).join(' · '), selected: i === tr.version,
+            detail: [
+              res, (src.Container || '').toUpperCase(), rate, src.RunTimeTicks > 0 ? formatPlaybackDuration(src.RunTimeTicks / 1e7) : '', formatFileSize(src.Size),
+            ].filter(Boolean).join(' · '),
+            selected: i === tr.version,
           }
         }).concat(cancel),
       }
