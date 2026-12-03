@@ -121,8 +121,10 @@ const placeInfoItems = (items, maxW) => {
       line = []
       x = 0
     }
-    line.push({ ...it, x })
-    x += it.lead + it.w
+    // A wrapped line starts with its piece, not a bullet.
+    const lead = line.length ? it.lead : 0
+    line.push({ ...it, lead, x })
+    x += lead + it.w
   })
   if (line.length) lines.push(line)
   let y = 0
