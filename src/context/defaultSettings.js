@@ -185,6 +185,7 @@ export const defaultSettings = {
 	mediaBarNewReleaseKinds: 'newSeries,newSeason,newEpisodes,newMovie',
 	mediaBarNewMovieDays: 120,
 	mediaBarNewMovieDetail: true,
+	mediaBarFollowedFirst: false,
 	mediaBarLibraryIds: [],
 	mediaBarCollectionIds: [],
 	mediaBarExternalLists: [],

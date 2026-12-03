@@ -41,12 +41,42 @@ export const featuredKey = () => {
     s.mediaBarNewReleaseDays, s.mediaBarNewMovieDays, s.recentlyReleasedSeriesType, s.hideWatchedInRecentRows === true,
     s.mediaBarLibraryIds || [], s.mediaBarCollectionIds || [], s.excludedGenres || [], s.mediaBarExternalLists || [],
     isKidsMode(s), s.syncProfile, s.hideHomeMediaDescription, s.mediaBarOverlayColor, s.mediaBarOverlayOpacity,
+    s.mediaBarFollowedFirst === true,
   ])
 }
 
 const itemsOf = (res) => (Array.isArray(res) ? res : (res && res.Items) || [])
 
 const matchesContentType = (item, contentType) => !INCLUDE_TYPES[contentType] || (item && item.Type === INCLUDE_TYPES[contentType])
+
+// A series the user started or marked as a favorite. Started needs both counts, or a missing one
+// would read as every episode watched.
+export const isFollowedSeries = (item) => {
+  const data = item && item.Type === 'Series' && item.UserData
+  if (!data) return false
+  const total = item.RecursiveItemCount
+  const unplayed = data.UnplayedItemCount
+  return data.IsFavorite === true || data.Played === true || data.LastPlayedDate != null ||
+    (typeof total === 'number' && typeof unplayed === 'number' && unplayed < total)
+}
+
+export const followedFirst = (items, on) => (on ? items.filter(isFollowedSeries).concat(items.filter((item) => !isFollowedSeries(item))) : items)
+
+// Recently Added with each episode or season swapped for its series, in the server's order. Only
+// movies and series stay, or music albums would get through.
+export const swapInSeries = (items, series, contentType) => {
+  const byId = {}
+  series.forEach((item) => (byId[item.Id] = item))
+  const seen = {}
+  const out = []
+  items.forEach((item) => {
+    const entry = item.Type === 'Series' ? byId[item.Id] : item.Type === 'Season' || item.Type === 'Episode' ? byId[item.SeriesId] : item
+    if (!entry || seen[entry.Id] || (entry.Type !== 'Movie' && entry.Type !== 'Series') || !matchesContentType(entry, contentType)) return
+    seen[entry.Id] = true
+    out.push(entry)
+  })
+  return out
+}
 
 // An item with no genres is kept, since there is nothing to match it against.
 const withoutExcludedGenres = (items, excludedGenres) => {
@@ -177,7 +207,7 @@ const seriesIdsOf = (children) => {
 }
 
 // A null parentId reads every library. New Releases asks for episodes, since a series' own date is its first season's.
-const readDatedSource = async (sourceType, parentId, { contentType, days, movieDays, seriesType, count, hideWatched }) => {
+const readDatedSource = async (sourceType, parentId, { contentType, days, movieDays, seriesType, count, hideWatched, fields }) => {
   const unwatched = (items) => (hideWatched ? items.filter((item) => !isWatchedForRecentRow(item)) : items)
   const now = new Date()
   const released = async (types, limit, opts = {}) =>
@@ -192,7 +222,7 @@ const readDatedSource = async (sourceType, parentId, { contentType, days, movieD
         MinPremiereDate: opts.sinceDays ? new Date(now.getTime() - opts.sinceDays * 86400000).toISOString() : null,
         Filters: opts.unplayed ? 'IsUnplayed' : null,
         Limit: limit,
-        Fields: FIELDS,
+        Fields: fields,
         CollapseBoxSetItems: false,
         EnableTotalRecordCount: false,
       })
@@ -203,7 +233,7 @@ const readDatedSource = async (sourceType, parentId, { contentType, days, movieD
     const aired = latestChildDates(children, ['PremiereDate'])
     const added = latestChildDates(children, ['DateLastMediaAdded', 'DateCreated'])
     const rank = new Map(ids.map((id, i) => [id, i]))
-    return itemsOf(await api.getItems({ Ids: ids.join(','), Fields: FIELDS, EnableTotalRecordCount: false }))
+    return itemsOf(await api.getItems({ Ids: ids.join(','), Fields: fields, EnableTotalRecordCount: false }))
       .map((item) => ({ ...item, _effectivePremiereDate: aired.get(item.Id), _effectiveDateCreated: added.get(item.Id) }))
       .sort((a, b) => rank.get(a.Id) - rank.get(b.Id))
   }
@@ -233,8 +263,10 @@ const readDatedSource = async (sourceType, parentId, { contentType, days, movieD
     const [series, movies] = await Promise.all([latestSeries(), contentType === 'tv' ? [] : released('Movie', POOL_SIZE, { unplayed: hideWatched })])
     return unwatched(mergeByReleaseDate(series, movies))
   }
-  const latest = await api.getLatestItems({ ParentId: parentId, IncludeItemTypes: INCLUDE_TYPES[contentType] || 'Movie,Series', Limit: POOL_SIZE, Fields: FIELDS })
-  return Array.isArray(latest) ? unwatched(latest) : []
+  // Jellyfin answers a Series filter here with nothing, so TV is read the way the Home row reads it.
+  const tv = contentType !== 'movies'
+  const latest = itemsOf(await api.getLatestItems({ ParentId: parentId, IncludeItemTypes: tv ? null : 'Movie', Limit: POOL_SIZE, Fields: fields }))
+  return unwatched(tv ? swapInSeries(latest, await seriesOf(seriesIdsOf(latest), latest), contentType) : latest)
 }
 
 // The whole outside list goes in the pool. An id this TV has no list for comes back empty.
@@ -291,7 +323,7 @@ const withExternalSlides = async (libraryItems, listIds, s, dated) => {
   const mixed = dated
     ? libraryItems.flatMap((item, i) => (picks[i] ? [item, picks[i]] : [item])).concat(picks.slice(libraryItems.length))
     : shuffle(libraryItems.concat(picks))
-  const chosen = mixed.slice(0, count)
+  const chosen = followedFirst(mixed, s.mediaBarFollowedFirst === true).slice(0, count)
   const slides = await Promise.all(
     chosen.map(async (item) => {
       if (!item._external) return item
@@ -315,6 +347,9 @@ export const loadFeaturedItems = async () => {
   const sourceIds = libraryIds.concat(collectionIds)
   const hasSourceFilter = sourceIds.length > 0
   const externalIds = s.useMoonfinPlugin && !isKidsMode(s) ? s.mediaBarExternalLists || [] : []
+  const followed = s.mediaBarFollowedFirst === true
+  // The server only says how much of a series was watched when asked for its episode count.
+  const fields = followed ? FIELDS + ',RecursiveItemCount' : FIELDS
 
   const isUsable = (item) =>
     item.Type !== 'BoxSet' &&
@@ -322,7 +357,7 @@ export const loadFeaturedItems = async () => {
     matchesContentType(item, s.featuredContentType) &&
     withoutExcludedGenres([item], s.excludedGenres).length > 0 &&
     withoutBlockedItems([item]).length > 0
-  const pickFrom = (pool) => shuffle(pool.filter(isUsable)).slice(0, count)
+  const pickFrom = (pool) => followedFirst(shuffle(pool.filter(isUsable)), followed).slice(0, count)
 
   let items = []
   // Lists picked on their own fill the bar alone, and fall back to the default draw when empty.
@@ -343,23 +378,24 @@ export const loadFeaturedItems = async () => {
       seriesType: s.recentlyReleasedSeriesType,
       count,
       hideWatched: s.hideWatchedInRecentRows === true,
+      fields,
     }
     const readSource = async (parentId) => ({ Items: await readDatedSource(sourceType, parentId, options) })
-    items = (await readDatedSources(hasSourceFilter ? sourceIds : [null], readSource, isUsable)).slice(0, count)
+    items = followedFirst(await readDatedSources(hasSourceFilter ? sourceIds : [null], readSource, isUsable), followed).slice(0, count)
   }
 
   // A dated source with nothing in its window shows random titles instead.
   if (!items.length) {
     if (hasSourceFilter) {
-      const readSource = (id) => (collectionIds.indexOf(id) >= 0 ? api.getCollectionItems(id, 50) : api.getRandomItems(s.featuredContentType, count * 2, id, null, FIELDS))
+      const readSource = (id) => (collectionIds.indexOf(id) >= 0 ? api.getCollectionItems(id, 50) : api.getRandomItems(s.featuredContentType, count * 2, id, null, fields))
       items = pickFrom(await readFeaturedSources(sourceIds, readSource, isUsable, count))
     } else {
-      items = itemsOf(await api.getRandomItems(s.featuredContentType, count, null, null, FIELDS))
+      items = itemsOf(await api.getRandomItems(s.featuredContentType, count, null, null, fields))
     }
   }
 
   if (externalIds.length && hasSourceFilter) items = await withExternalSlides(items, externalIds, s, dated)
 
   const kept = items.filter((item) => item.Type !== 'BoxSet' && matchesContentType(item, s.featuredContentType))
-  return sortFeaturedItems(withoutExcludedGenres(kept, s.excludedGenres), s.mediaBarSortOrder)
+  return followedFirst(sortFeaturedItems(withoutExcludedGenres(kept, s.excludedGenres), s.mediaBarSortOrder), followed)
 }
