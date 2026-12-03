@@ -381,9 +381,11 @@ export default function Details(props) {
   const loadStudios = (item) => {
     const s = settings()
     const tmdbId = item.ProviderIds && item.ProviderIds.Tmdb
-    if (!s.useMoonfinPlugin || !tmdbId || !(item.Studios && item.Studios.length) || !m.api.getStudioCompanies) return Promise.resolve(null)
+    // A season's or episode's TMDB id isn't a movie's, so only movies and shows are looked up.
+    const tmdbType = item.Type === 'Movie' ? 'movie' : item.Type === 'Series' ? 'tv' : null
+    if (!s.useMoonfinPlugin || !tmdbId || !tmdbType || !(item.Studios && item.Studios.length) || !m.api.getStudioCompanies) return Promise.resolve(null)
     return m.api
-      .getStudioCompanies(tmdbId, item.Type === 'Series' ? 'tv' : 'movie')
+      .getStudioCompanies(tmdbId, tmdbType)
       .then((res) => (res && res.success && Array.isArray(res.companies) ? res.companies : null))
       .catch(() => null)
   }
