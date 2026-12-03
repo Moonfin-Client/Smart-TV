@@ -52,7 +52,7 @@ import { menuHold } from '../../ui/components/modals/menuHold.js'
 import {
   DIRECTORY_TYPES, FACET_PAGE, FILTER_FIELDS, FOLDER_DETAIL_TYPES, IMAGE_TYPE_OPTIONS, MUSIC_CONTENT_TYPES, SERIES_STATUS_BY_KEY,
   cardSubtitle, displayPanelRows, excludeTypesFor, gridMetrics, groupPanelRows, itemTypesFor, playedLabel,
-  sortPanelRows, statusFiltersFor,
+  libraryPaging, sortPanelRows, statusFiltersFor,
 } from './libraryModel.js'
 
 // One library's grid (/library/:id), or one genre or studio across the libraries (/library/all
@@ -289,11 +289,11 @@ export default function Library(props) {
       if (f.groupedActive) loadAll(gen)
     })
   }
-  const loadPage = () => {
+  const loadPage = (walk) => {
     if (my.pending) return my.pending
     if (my.fetched > 0 && my.fetched >= my.total) return Promise.resolve()
     const gen = my.gen
-    my.pending = fetchPage(gen)
+    my.pending = fetchPage(gen, walk)
       .catch((e) => console.error('[library] load failed', e))
       .then(() => {
         if (gen !== my.gen) return
@@ -357,11 +357,11 @@ export default function Library(props) {
   const loadAll = async (gen) => {
     while (gen === my.gen && my.fetched < my.total) {
       const before = my.fetched
-      await loadPage()
+      await loadPage(true)
       if (my.fetched === before) break
     }
   }
-  const fetchPage = async (gen) => {
+  const fetchPage = async (gen, walk) => {
     const f = my.f
     const filters = my.filters
     const status = statusFiltersFor(filters)
@@ -419,6 +419,14 @@ export default function Library(props) {
     // Artists, album artists and genres are lists behind their own endpoints.
     if (content && content.key === 'playlists') delete params.ParentId
     const own = !!content && ['albumArtists', 'artists', 'genres'].indexOf(content.key) >= 0
+    const paging = libraryPaging({
+      serverType: my.serverType, merged: !!my.merged, own, sortKey: f.sortKey, collapsed: params.CollapseBoxSetItems === true,
+      walk: !!walk, fetched: start,
+    })
+    if (paging) {
+      params.Limit = paging.limit
+      if (paging.skipCount) params.EnableTotalRecordCount = false
+    }
     // Everything the viewer rated loads as one page, since the plugin serves ids and scores
     // rather than a sorted stream. With the plugin out of reach the name sort stands in.
     const rated = !own && !my.merged && f.sortKey === 'MyRating' && start === 0 && my.api.getMyUserRatings
@@ -461,7 +469,8 @@ export default function Library(props) {
       page = page.filter((it) => list.indexOf(it.Type) < 0)
     }
     my.fetched += raw.length
-    my.total = (res && res.TotalRecordCount) || 0
+    // Without the count the server gives the page's own length as the total, so the first page's stays.
+    if (!paging || !paging.skipCount) my.total = (res && res.TotalRecordCount) || 0
     take(page)
   }
   // The server libraries a merged library spans. A lookup some server missed is made again on the
@@ -1114,7 +1123,7 @@ export default function Library(props) {
     let i = find()
     while (i < 0 && gen === my.gen && my.fetched < my.total) {
       const before = my.fetched
-      await loadPage()
+      await loadPage(true)
       if (my.fetched === before) break
       i = find()
     }
