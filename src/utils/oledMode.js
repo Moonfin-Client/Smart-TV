@@ -7,7 +7,7 @@ const OLED_TUNING = {
 
 // The surfaces the chrome is built from. Text and accents keep their color so
 // the darker background stays readable.
-const CRUSHED_COLORS = ['background', 'surface', 'surfaceVariant'];
+const CRUSHED_COLORS = ['background', 'surface', 'surfaceVariant', 'card'];
 
 const clampChannel = (value) => Math.max(0, Math.min(255, Math.round(value)));
 const hex2 = (value) => clampChannel(value).toString(16).padStart(2, '0');
@@ -36,5 +36,6 @@ export const applyOledMode = (theme, mode) => {
 	for (const name of CRUSHED_COLORS) {
 		if (colors[name] !== undefined) colors[name] = crushThemeColor(colors[name], tuning.crush);
 	}
-	return {...theme, colors};
+	const book = theme.book ? {...theme.book, background: crushThemeColor(theme.book.background, tuning.crush)} : theme.book;
+	return {...theme, colors, book};
 };

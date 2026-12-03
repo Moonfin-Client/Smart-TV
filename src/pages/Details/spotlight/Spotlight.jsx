@@ -9,7 +9,7 @@ import { roundedZoom } from '../../../ui/components/home/zoomShader.js'
 import SectionModal from './SectionModal.jsx'
 import { cssShift, fontFor } from '../../../ui/text.js'
 import { hex } from '../../../ui/color.js'
-import { shadowColor, sideNavRoom } from '../../../ui/theme.js'
+import { shadowColor, sideNavRoom, theme } from '../../../ui/theme.js'
 import { wrapLines } from '../../../ui/components/details/measure.js'
 import { getServerType } from '../../../services/jellyfinApi.js'
 import { formatDetailReleaseDate } from '../../../utils/dateFormat.js'
@@ -26,7 +26,6 @@ import { layoutSpotlightHero, seerrPillsOf } from './hero.js'
 import { heroWidth, spotlightCardFor, spotlightCardsFor, spotlightMetaPieces, summaryCardHeight, summaryCardWidth } from './cards.js'
 import { spotlightCardFallbackUrl } from './spotlightImages.js'
 import { loadSeerrPersonCredits, seerrPersonCards } from '../seerrPersonCredits.js'
-import { alphaHex } from '../../../ui/themeColor.js'
 import { detailOriginalTitleSubtitle, eligibleOriginalTitle, formatInlineTitle } from '../../../utils/originalTitle.js'
 
 // The Spotlight style: the backdrop under a baked scrim, the hero column at the top left, and a band
@@ -162,7 +161,7 @@ export default function Spotlight(props) {
     const backId = getBackdropId(it)
     const backdropUrl = it._externalBackdropUrl || (backId ? getImageUrl(server, backId, 'Backdrop', { maxWidth: 1920, quality: 90 }) : null)
     const back = s.detailsBackdropEnabled !== false && backdropUrl ? backdropUrl : ''
-    const shadeColor = `#000000${alphaHex(opacity * (isPerson ? 0.4 : 0.8))}`
+    const shadeColor = theme().scrimA(opacity * (isPerson ? 0.4 : 0.8))
     const scrimUrl = scrimSrc(SCRIM, 0.3 + 0.7 * opacity)
     setBackdrop(back)
     setShade(shadeColor)

@@ -723,11 +723,20 @@ export default function Login(props) {
     if (gone || turn !== opened) return
     const merged = []
     const byId = {}
+    // One write at a time, since each rewrites every saved server.
+    let saving = Promise.resolve()
     s.accounts.forEach((account) => {
       if (account.serverId !== target.serverId) return
       byId[account.userId] = true
       const home = homeUsers.find((u) => u.id === account.userId)
-      merged.push({ id: account.userId, name: account.username, imageTag: account.primaryImageTag, hasToken: true, hasPassword: home ? home.hasPin : true, plexHome: !!home, siloAccountId: account.siloAccountId })
+      // The tag saved at sign-in goes stale, so the server's current one wins when it lists this user. A Silo
+      // profile's picture is looked up by its id, so it only needs a marker.
+      const listed = publicUsers.find((u) => u.Id === account.userId)
+      const imageTag = listed ? listed.PrimaryImageTag || null : target.serverType === 'silo' ? 'silo' : account.primaryImageTag
+      if (listed && imageTag !== (account.primaryImageTag || null)) {
+        saving = saving.then(() => multiServerManager.updateServer(account.serverId, null, account.userId, { primaryImageTag: imageTag })).catch(() => {})
+      }
+      merged.push({ id: account.userId, name: account.username, imageTag, hasToken: true, hasPassword: home ? home.hasPin : true, plexHome: !!home, siloAccountId: account.siloAccountId })
     })
     publicUsers.forEach((u) => {
       if (byId[u.Id]) return
@@ -758,6 +767,12 @@ export default function Login(props) {
     })
     if (carousel) carousel.setIndex(0)
     focusLater('carousel')
+    // Silo lists only the signed-in account's profiles, so each saved account's pictures are read with its own login.
+    if (target.serverType === 'silo') {
+      jellyfinApi.refreshSavedSiloAvatars(s.accounts.filter((account) => account.serverId === target.serverId)).then((recorded) => {
+        if (recorded && !gone && s.users === merged) s.users = merged.slice()
+      })
+    }
   }
 
   // First screen on arrival: a known server goes straight to its users, anything else starts

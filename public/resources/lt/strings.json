@@ -1362,5 +1362,18 @@
     "Next air date at the end": "Kito epizodo transliacijos data – pabaigoje",
     "Next in Your Series": "Kitas jūsų serialuose",
     "The featured title opened up, with the next few lined up beside it.": "Pagrindinis pavadinimas išsiskleidė, o keli kiti išrikiuoti šalia jo.",
-    "The next thing you finish counts twice towards badges.": "Kitas jūsų pabaigtas elementas ženkleliams įskaitomas dvigubai."
+    "The next thing you finish counts twice towards badges.": "Kitas jūsų pabaigtas elementas ženkleliams įskaitomas dvigubai.",
+    "Horizontal": "Horizontaliai",
+    "Person": "Asmuo",
+    "Subtle": "Švelnus",
+    "Vivid": "Ryškus",
+    "{points} points to {tier}": "{points} taškų iki {tier}",
+    "Shop": "Parduotuvė",
+    "Easter": "Velykos",
+    "Grandparents": "Seneliai",
+    "Native": "Sistemos",
+    "space": "tarpas",
+    "Minimalist": "Minimalistinis",
+    "Stage": "Scena",
+    "This only changes rows for a single collection added in Rows. The Collections row looks the same.": "Tai keičia tik vienos kolekcijos eilutes pridėtas eilutes. Kolekcijų eilutės atrodo taip pat."
 }

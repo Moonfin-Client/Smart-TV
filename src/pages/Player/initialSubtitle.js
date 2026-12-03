@@ -162,6 +162,42 @@ const audioIsNative = (audioStream, settings) => {
 	return normalizeLanguageCode(audioStream?.language) === wanted;
 };
 
+const pickBy = (streams, settings, audioLanguage, subtitleMode) => bestSubtitle(streams, settings.subtitleLanguage, {
+	fallbackLanguage: settings.fallbackSubtitleLanguage,
+	audioLanguage,
+	preferSdh: settings.preferSdhSubtitles === true,
+	preferTextSubtitles: settings.preferTextSubtitles === true,
+	preferExternalSubtitles: settings.preferExternalSubtitles === true,
+	pgsDirectPlay: settings.enablePgsRendering !== false,
+	assDirectPlay: settings.assDirectPlay !== false,
+	subtitleMode
+});
+
+const REWIND_SUBTITLE_SECONDS = 30;
+
+/**
+ * The track a short rewind brings up while subtitles are off: the best full track for the viewer's subtitle
+ * languages whatever the subtitle mode says, leaving out the secondary track and anything that would need the
+ * stream again or that this player can't draw.
+ */
+export const rewindSubtitle = (streams, settings, secIndex) => {
+	const pgsOn = settings.enablePgsRendering !== false;
+	const usable = (streams || []).filter((s) => !isForcedTrack(s) && !s.isBurnIn && s.index !== secIndex &&
+		!(s.isImageBased && !pgsOn));
+	return pickBy(usable, settings, null, 'always') || null;
+};
+
+/**
+ * What a seek from `from` to `to` (seconds) does to rewind subtitles that are up until `until`, or null when none
+ * are: 'show' for a rewind of 30 s or less, 'end' once a seek goes further back or past the start of the rewind,
+ * else null.
+ */
+export const rewindSeek = (from, to, until) => {
+	const back = from - to;
+	if (until != null) return back > REWIND_SUBTITLE_SECONDS || to >= until ? 'end' : null;
+	return back > 0 && back <= REWIND_SUBTITLE_SECONDS ? 'show' : null;
+};
+
 /**
  * The subtitle track a fresh playback starts on: the stream, null for off, or
  * undefined when no mode is in play and the selection is left alone.
@@ -176,16 +212,7 @@ const audioIsNative = (audioStream, settings) => {
  */
 export const resolveInitialSubtitle = async (result, item, initialSubtitleIndex, settings, audioStream) => {
 	const streams = result?.subtitleStreams || [];
-	const pick = (subtitleMode) => bestSubtitle(streams, settings.subtitleLanguage, {
-		fallbackLanguage: settings.fallbackSubtitleLanguage,
-		audioLanguage: getLanguage(audioStream),
-		preferSdh: settings.preferSdhSubtitles === true,
-		preferTextSubtitles: settings.preferTextSubtitles === true,
-		preferExternalSubtitles: settings.preferExternalSubtitles === true,
-		pgsDirectPlay: settings.enablePgsRendering !== false,
-		assDirectPlay: settings.assDirectPlay !== false,
-		subtitleMode
-	});
+	const pick = (subtitleMode) => pickBy(streams, settings, getLanguage(audioStream), subtitleMode);
 
 	// A track picked for this playback outranks anything remembered, the same way the
 	// other clients take an explicit index before they look at the series.

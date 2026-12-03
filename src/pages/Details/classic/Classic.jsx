@@ -3,7 +3,7 @@ import Overview from '../../../ui/components/details/Overview.jsx'
 import SeerrStatusDownloads, { downloadsLayout } from '../../../ui/components/seerr/SeerrStatusDownloads.jsx'
 import { byKey } from '../../../ui/components/details/keyed.js'
 import { cssStops } from '../../../ui/components/account/gradient.js'
-import { displayFont, fontFor, themeSpacing, uiFont } from '../../../ui/text.js'
+import { displayFont, displaySpacing, fontFor, hasDisplayFace, themeSpacing, uiFont } from '../../../ui/text.js'
 import { glowShadow, theme, sideNavRoom, navOnLeft } from '../../../ui/theme.js'
 import { focusNav } from '../../../app/focus.js'
 import { scrimSrc } from '../../../utils/scrimImage.js'
@@ -20,7 +20,7 @@ import ClassicButtons from './Buttons.jsx'
 import ClassicPills from './Pills.jsx'
 import ClassicRow from './Row.jsx'
 import { classicActions } from './actions.js'
-import { PAD_BOTTOM, classicLeft, layoutButtons, layoutHeader, layoutMetadata, list, metadataCells, overviewH } from './layout.js'
+import { PAD_BOTTOM, classicLeft, classicScrim, layoutButtons, layoutHeader, layoutMetadata, list, metadataCells, overviewH } from './layout.js'
 import { layoutSections } from './sections.js'
 import { pageScroll } from './scroll.js'
 import { paintAudio, paintPerson, paintPlaylist, paintSeason, personTabs } from './screens.js'
@@ -32,8 +32,6 @@ import { detailOriginalTitleSubtitle, eligibleOriginalTitle, formatInlineTitle }
 //
 // It plugs into Details as parts.js says: it takes `page` (the page's handle) and hands back
 // { paint(bag), setFocus(), skeletonBoxes() } through `ref`.
-const SCRIM = [{ to: 'bottom', rgb: '0, 0, 0', stops: [[0, 0.3], [0.3, 0.5], [0.6, 0.85], [0.8, 0.95], [1, 1]] }]
-const NEON_SCRIM = [{ to: 'bottom', rgb: '11, 4, 32', stops: [[0, 0.2], [0.4, 0.55, '30, 10, 63'], [0.7, 0.85], [1, 0.95]] }]
 // The person backdrop's 135deg wash uses these colors in every theme.
 const PERSON_WASH = { angle: ((135 + 180) * Math.PI) / 180, ...cssStops([0x1a1a2eff, 0x16213eff, 0x0f3460ff], [0, 0.5, 1]) }
 const VIEW_H = 1080
@@ -44,18 +42,21 @@ const NO_MAIN_OV = { show: false, x: 0, y: 0, text: '', font: 'roboto', box: nul
 const GONE_ROW = { k: '', kind: 'none', cells: [], title: '', mode: 'none', cardsY: 0, clipX: 0, clipW: 0, h: 0, x: 0, y: 0 }
 const GONE_SHADOW = { k: '', x: 0, y: 0, w: 0, h: 0, r: 0, shadow: null }
 
-// Neon Pulse restyles what the layout placed: titles in its display face 0.4px apart with a pink
-// glow, a season's series name in cyan, and body copy 0.6px apart. Italic taglines draw as rich text
-// in Roboto's canvas face, since a theme's own face only draws upright. A trailing no-break space
-// keeps the slanted last glyph inside the canvas the line is drawn into.
+// The theme restyles what the layout placed: titles in its display face and spacing with its title
+// glow, a season's series name in accentSecondary under accent titles, and body copy in its body
+// spacing. Italic taglines draw as rich text in Roboto's canvas face, since a theme's own face only
+// draws upright. A trailing no-break space keeps the slanted last glyph inside the canvas the line is
+// drawn into.
 // shortcut: titles wrap by the body face's widths, which only differs for a title long enough to wrap.
-const NEON_TEXT_GLOW = { color: '#ff2e9259', x: 0, y: 0, blur: 8 }
 const themedText = (tx, t, seasonHeader) => {
-  const out = tx.italic ? { ...tx, rich: true, text: `${tx.text}\u00a0`, font: /^roboto/.test(tx.font) ? 'roboto-web' : tx.font } : tx
-  if (!t.neon) return out
-  if (/^title\d/.test(tx.k)) return { ...out, font: tx.font.indexOf('-web') < 0 ? displayFont('bold') : tx.font, ls: 0.4, shadow: NEON_TEXT_GLOW }
-  if (seasonHeader && tx.k === 'series') return { ...out, color: '#00e5ffff', ls: t.spacing }
-  return tx.ls ? out : { ...out, ls: t.spacing }
+  let out = tx.italic ? { ...tx, rich: true, text: `${tx.text}\u00a0`, font: /^roboto/.test(tx.font) ? 'roboto-web' : tx.font } : tx
+  if (/^title\d/.test(tx.k)) {
+    if (t.displayFace && tx.font.indexOf('-web') < 0) out = { ...out, font: displayFont('bold') }
+    if (t.titleSpacing) out = { ...out, ls: t.titleSpacing }
+    return t.titleGlow ? { ...out, shadow: t.titleGlow } : out
+  }
+  if (seasonHeader && tx.k === 'series' && t.accentTitles) return { ...out, color: t.accentSecondary, ls: t.spacing }
+  return tx.ls || !t.spacing ? out : { ...out, ls: t.spacing }
 }
 
 const zoneKey = (z) => (z ? (z.kind === 'row' ? `row:${z.i}` : z.kind === 'pills' ? `pills:${z.ref}` : z.kind) : '')
@@ -71,8 +72,13 @@ const classicTokens = () => {
     onButtonNormal: t.onButtonNormal,
     recordingActive: t.recordingActive,
     badgeUnplayed: t.badgeUnplayed,
-    id: t.id,
-    neon: t.id === 'neon_pulse',
+    scrim: t.scrim,
+    accentSecondary: t.accentSecondary,
+    accentTitles: t.accentTitles,
+    edgeGlow: t.edgeGlow,
+    titleGlow: t.titleGlow,
+    displayFace: hasDisplayFace(),
+    titleSpacing: displaySpacing(),
     spacing: themeSpacing(),
   }
 }
@@ -190,7 +196,7 @@ export default function Classic(props) {
       setBackdrop(blurred || url || '')
     }
     setPerson(isPerson)
-    setScrim(scrimSrc(t.id === 'neon_pulse' ? NEON_SCRIM : SCRIM))
+    setScrim(scrimSrc(classicScrim(t)))
     if (!isPerson) comp.personOv = NO_OV
 
     // The logo's own size decides its box, so it waits on a probe of its own.
@@ -263,6 +269,7 @@ export default function Classic(props) {
   // What every screen reads, in the shape the layout functions take.
   const model = (bag, left, contentW) => {
     const it = bag.item
+    const t = untrack(tokens)
     const logoLive = Boolean(bag.logoUrl && m.logo && !m.logo.failed && m.logo.w)
     let logo = null
     if (logoLive) {
@@ -286,8 +293,8 @@ export default function Classic(props) {
       genres: it.Genres || [],
       overview: bag.overviewText,
       overviewExpanded: untrack(overviewExpanded),
-      // Neon Pulse trades the poster's drop shadow for a pink glow.
-      posterShadow: untrack(tokens).neon ? { color: '#ff2e9233', x: 0, y: 0, blur: 14, spread: 0 } : null,
+      // An edge-glow theme trades the poster's drop shadow for an accent glow.
+      posterShadow: t.edgeGlow ? { color: t.accentA(0.2), x: 0, y: 0, blur: 14, spread: 0 } : null,
       ratingStyle: { labels: bag.settings.showRatingLabels !== false, badges: bag.settings.showRatingBadges !== false },
     }
   }

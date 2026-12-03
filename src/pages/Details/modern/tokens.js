@@ -7,6 +7,8 @@ export const detailTokens = () => {
   const t = theme()
   return {
     accent: t.accent,
+    buttonActive: t.buttonActive,
+    onButtonActive: t.onButtonActive,
     onAccent: t.onAccent,
     focus: t.focus,
     os: t.os,

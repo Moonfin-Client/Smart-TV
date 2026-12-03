@@ -686,6 +686,7 @@ export default function Settings(props) {
   const onClearDataCancel = () => {
     const open = clearAsk()
     setClearAsk(null)
+    if (open && open.ask && open.ask.onCancel) open.ask.onCancel()
     if (open && open.ask) focusList(clearFrom || null)
     else if (drawer) focusList(lastSid || null)
     else toPill()
@@ -807,6 +808,9 @@ export default function Settings(props) {
     focusZone()
   })
   onCleanup(() => {
+    // An ask left open, like a theme preview, ends the way Back would.
+    const open = untrack(clearAsk)
+    if (open && open.ask && open.ask.onCancel) open.ask.onCancel()
     intervals.forEach(clearInterval)
     if (page._romm && page._romm.timer) clearInterval(page._romm.timer)
     if (typeof page._prefsSub === 'function') page._prefsSub()
@@ -901,8 +905,7 @@ export default function Settings(props) {
   const titleFont = () => uiFont('bold')
   const pillFont = () => uiFont('bold')
   const searchFont = () => uiFont()
-  const pixel = () => !!t().isPixel
-  const searchSize = () => 23.37 * (pixel() ? 0.6 : 1)
+  const searchSize = () => 23.37 * t().textScale
   const overlayView = () => (isOverlay(current()) ? current() : null)
   // The list column: the screen, the copy of the one being left, and the pickers over them.
   const column = (x, y, corners) => (
@@ -983,11 +986,11 @@ export default function Settings(props) {
   const overlays = () => (
     <view>
       <view>
-        <Show when={clearAsk()}>
+        <Show when={clearAsk()} keyed>
           {(open) => (
             <ClearDataDialog
               ref={(n) => (clearRef = n)}
-              ask={open().ask}
+              ask={open.ask}
               onClearDataCancel={onClearDataCancel}
               onClearDataConfirm={onClearDataConfirm}
             />

@@ -48,4 +48,9 @@ assert.ok(Math.abs(overviewHeight({ canToggle: true, lines: 4 }, false, false) -
 assert.ok(Math.abs(overviewHeight({ canToggle: true, lines: 4 }, false, true) - 152.44) < 0.01)
 assert.ok(Math.abs(overviewHeight({ canToggle: true, lines: 4 }, true, true) - 176.92) < 0.01)
 assert.equal(overviewHeight({ canToggle: true, lines: 20 }, true, false), 319)
+// The facts line follows the Metadata Row's order and switches for its three pieces, as on Core.
+const { nouveauMetaPieces } = await import('./nouveauMetaPieces.js')
+const movie = { item: { Type: 'Movie' }, year: 2020, officialRating: 'PG', runtime: '2h' }
+assert.deepEqual(nouveauMetaPieces(movie), ['2020', 'PG', '2h'])
+assert.deepEqual(nouveauMetaPieces({ ...movie, order: ['runtimeAndSeasons', 'year'], hidden: ['parentalRating'] }), ['2h', '2020'])
 console.log('nouveau ok')
