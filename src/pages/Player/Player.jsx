@@ -70,7 +70,7 @@ import { isHdrOutput } from '../../utils/videoRange.js'
 import { canBrowseEpisodes } from '../../utils/episodeBrowser.js'
 import { audioTrackDetail, numberedTrackName, sortSubtitleStreams, subtitleTrackDetail } from '../../utils/trackLabels.js'
 import { getItemSecondarySubtitlePref, saveSecondarySubtitlePref, saveSubtitlePref, saveAudioPref } from '../../services/subtitlePrefs.js'
-import { resolveInitialSubtitle } from './initialSubtitle.js'
+import { resolveInitialSubtitle, rewindSeek, rewindSubtitle } from './initialSubtitle.js'
 import { asServerAudioStream, directPlayAudio, resolveSeriesAudio } from './initialAudio.js'
 import { osdButtons } from './osdButtons.js'
 import { trackShortcutAction } from './trackShortcut.js'
@@ -427,6 +427,7 @@ export default function Player(props) {
     my.cinemaWanted = true
     my.cinemaFrom = null
     my.subEarly = null
+    my.rewindSub = null
     my.lastSeek = null
     clearSubtitleFetch()
     // A new item gets every fallback afresh.
@@ -908,6 +909,7 @@ export default function Player(props) {
       if (s.osd && my.tp && refs.controls) refs.controls.warmAt(t * 1000)
     }
     updateCue(t)
+    if (my.rewindSub) checkRewindSub(t)
     if (my.secEvents) updateSecondaryCue(t)
     if (s.panel === 'secOffset' || s.panel === 'subOffset') updateOffsetTimeline()
     bitmapSubs.tick(t - my.subDelay)
@@ -1149,6 +1151,7 @@ export default function Player(props) {
   }
   function seekTo(to) {
     const [low, high] = seekBounds()
+    if (s.seekTarget < 0) my.seekFrom = seekBase()
     s.seekTarget = Math.max(low, Math.min(high, to))
     my.consecutive = 0
     my.popups.seeked()
@@ -1161,6 +1164,7 @@ export default function Player(props) {
       s.position = at
       my.pos = at
       noteSeek()
+      noteRewind(my.seekFrom, at)
       aimSeek(at)
       if (!party.notifyLocal('seek', at)) await engine.seek(at)
       my.popups.seeked()
@@ -1179,6 +1183,31 @@ export default function Player(props) {
     const last = my.lastSeek
     const now = engine.currentTime()
     return last && Date.now() < last.until && Math.abs(now - last.to) > 0.8 ? last.to : now
+  }
+  // Subtitles on Short Rewind: with subtitles off, a rewind of 30 s or less puts a track up until playback is
+  // back where the rewind started. Nothing about it is saved.
+  function noteRewind(from, to) {
+    const r = my.rewindSub
+    if (r && my.subIndex !== r.index) my.rewindSub = null
+    const act = rewindSeek(from, to, my.rewindSub ? my.rewindSub.until : null)
+    if (act === 'end') return endRewindSub()
+    if (act !== 'show' || s.isLive || my.subIndex >= 0 || settings.get('rewindSubtitles') !== true) return
+    const stream = rewindSubtitle((my.info && my.info.subtitleStreams) || [], settings.all() || {}, my.secIndex)
+    if (!stream) return
+    my.rewindSub = { until: from, index: stream.index, rewound: false }
+    selectSubtitle(stream.index, true)
+  }
+  function checkRewindSub(t) {
+    const r = my.rewindSub
+    if (my.subIndex !== r.index) my.rewindSub = null
+    // Readings from before the rewind landed can still come in past where it started.
+    else if (t < r.until) r.rewound = true
+    else if (r.rewound) endRewindSub()
+  }
+  function endRewindSub() {
+    const r = my.rewindSub
+    my.rewindSub = null
+    if (r && my.subIndex === r.index) selectSubtitle(-1, true)
   }
 
   function heldStep(dir) {
@@ -1239,7 +1268,10 @@ export default function Player(props) {
     if (!held) return false
     my.held = null
     s.seeking = false
-    if (s.scrubPos >= 0) seekNow(s.scrubPos)
+    if (s.scrubPos >= 0) {
+      noteRewind(seekBase(), s.scrubPos)
+      seekNow(s.scrubPos)
+    }
     s.scrubPos = -1
     engine.play()
     return true
@@ -1247,6 +1279,7 @@ export default function Player(props) {
   // Moving off the bar lands a held scrub where it is and stays paused.
   function settleHeldScrub() {
     if (!my.held || s.scrubPos < 0) return
+    noteRewind(seekBase(), s.scrubPos)
     seekNow(s.scrubPos)
     s.scrubPos = -1
   }
@@ -1604,8 +1637,11 @@ export default function Player(props) {
     s.subOn = index >= 0
     clearSubtitleDrawing()
     playback.updateCurrentSession({ subtitleStreamIndex: index })
-    // A pick by hand is remembered for the item and its series.
-    if (!quiet) saveSubtitlePref(my.item, index, streams)
+    // A pick by hand is remembered for the item and its series, and stays up past a short rewind's end.
+    if (!quiet) {
+      my.rewindSub = null
+      saveSubtitlePref(my.item, index, streams)
+    }
     try {
       // Leaving a burned-in track needs a stream without it, or it stays in the picture under the new pick.
       if (my.burnIn != null && !(stream && stream.isBurnIn)) {

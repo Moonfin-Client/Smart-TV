@@ -2160,6 +2160,8 @@
     "Program": "Program",
     "Quality Limit": "Quality Limit",
     "Subtitles are being burned into the video": "Subtitles are being burned into the video",
+    "Subtitles on Short Rewind": "Subtitles on Short Rewind",
+    "With subtitles off, going back 30 seconds or less shows them until playback catches up.": "With subtitles off, going back 30 seconds or less shows them until playback catches up.",
     "Technical": "Technical",
     "The audio track is in a separate file": "The audio track is in a separate file",
     "The bitrate is above the streaming limit": "The bitrate is above the streaming limit",
