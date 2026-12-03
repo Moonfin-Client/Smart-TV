@@ -2,7 +2,7 @@ import $L from '../../services/i18n.js'
 import { For, Show, batch, createEffect, createMemo, createSignal, on, onCleanup, onMount } from 'solid-js'
 import Spinner from '../../ui/components/Spinner.jsx'
 import SeerrPill, { pillWidth } from '../../ui/components/seerr/SeerrPill.jsx'
-import SeerrMediaRow, { CORE_GAP } from '../../ui/components/seerr/SeerrMediaRow.jsx'
+import SeerrMediaRow, { CORE_GAP, seerrRowHeight } from '../../ui/components/seerr/SeerrMediaRow.jsx'
 import DiscoverRow from './DiscoverRow.jsx'
 import { posterMarks, textWidth } from '../../ui/components/seerr/look.js'
 import { modernCard } from '../../ui/components/home/cards.js'
@@ -11,7 +11,7 @@ import { cssStops } from '../../ui/components/account/gradient.js'
 import { keyed } from '../../ui/components/library/pageKit.js'
 import { fontFor, uiFont, cssShift } from '../../ui/text.js'
 import { theme, navOnLeft } from '../../ui/theme.js'
-import { tier } from '../../ui/tier.js'
+import { tier, perfTier } from '../../ui/tier.js'
 import { focusNav } from '../../app/focus.js'
 import { router } from '../../app/router.js'
 import { getStore } from '../../state/store.js'
@@ -31,8 +31,8 @@ import { filterDiscoverItems, openSeerrItem, openSeerrShortcut, posterModel, see
 
 // The discover rows under a scrim, with the Search and Requests pills at the top right. The tile
 // rows (shortcuts, genres, studios, networks) are DiscoverRow, and the title rows follow the Home
-// rows style: Modern rows, or Classic posters with the info panel above them. Admin sliders come
-// after the screen's own rows.
+// rows style: Modern rows, Carousel rows with the title's panel under them, or Classic posters with
+// the info panel above them. Admin sliders come after the screen's own rows.
 const LOCAL_ROW_LIMIT = 15
 
 const buildRowConfigs = () => [
@@ -116,13 +116,17 @@ const pageItems = (config, results = []) =>
 
 const withHidden = (card, name, value) => Object.defineProperty(card, name, { value, enumerable: false, writable: true })
 
-// A Modern row's card, with Home's card model for the art and the overview.
+// A Modern row's card, with Home's card model for the art and the overview. A Carousel card has no
+// captions, since the panel under the row shows its title.
 const coreCard = (item, i, s, sizes) => {
+  const carousel = s.homeRowsStyle === 'carousel'
   const normalized = normalizeMediaItem(item)
   if (item._requestId != null) normalized.Id = `seerr-request-${item._requestId}`
-  const m = modernCard(normalized, i, { s, rowKey: 'discover' })
-  const title = normalized.Name || ''
-  const sub = (m.focusLines && m.focusLines[0]) || ''
+  const m = modernCard(normalized, i, { s, rowKey: 'discover', carousel })
+  // Silo's titles carry an age rating, which only the panel shows.
+  if (item.contentRating) normalized.OfficialRating = item.contentRating
+  const title = carousel ? '' : normalized.Name || ''
+  const sub = (!carousel && m.focusLines && m.focusLines[0]) || ''
   const card = {
     key: item._requestId != null ? `request-${item._requestId}` : `${normalized._seerrMediaType}-${item.id}`,
     idx: i,
@@ -131,7 +135,7 @@ const coreCard = (item, i, s, sizes) => {
     titleFont: fontFor(title, 'bold'),
     subtitle: sub,
     subtitleFont: fontFor(sub),
-    initial: title.charAt(0),
+    initial: (normalized.Name || '').charAt(0),
     image: m.rest,
     wide: m.wide,
     overview: m.overview,
@@ -268,6 +272,9 @@ export default function Discover(props) {
       posterH: m.imageHeight,
       openW: m.expandedWidth,
       mdb: isMdblistEnabled(st),
+      carousel: st.homeRowsStyle === 'carousel',
+      panelShadow: perfTier() === 'high',
+      hideOverview: st.hideHomeMediaDescription === true,
     }
   })
   const tileLook = createMemo(() => ({ inset: layout().inset, sizes: sizes(), leftNav: sidebar(), focus: t().focus, zoom: s().cardFocusZoom !== false }))
@@ -275,7 +282,7 @@ export default function Discover(props) {
   // Each config's cards, built again only when its items or the look change, never on a focus move.
   const built = {}
   const cardsFor = (config, items, kind) => {
-    const sig = `${kind}|${JSON.stringify(sizes())}|${modern()}`
+    const sig = `${kind}|${JSON.stringify(sizes())}|${s().homeRowsStyle}`
     const was = built[config.id]
     if (was && was.items === items && was.sig === sig) return was.cards
     const st = s()
@@ -295,7 +302,7 @@ export default function Discover(props) {
       const kind = config.type !== 'media' ? 'tile' : modern() ? 'modern' : 'poster'
       const row = { key: config.id, i: out.length, kind, title: config.title, configId: config.id, cards: cardsFor(config, items, kind) }
       if (kind === 'modern') {
-        row.h = 40 + 10 + sz.posterHeight + 89 + coreLook().itemsBottom
+        row.h = seerrRowHeight(coreLook())
         row.gap = spacing().media
       } else if (kind === 'poster') {
         row.h = 49 + sz.rowHeight
