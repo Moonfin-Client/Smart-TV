@@ -44,7 +44,7 @@ export default function TimesUp(props) {
   const label = $L('Switch User')
   const message = () => {
     const name = getStore().user && getStore().user.Name
-    return name ? $L("{name}'s account isn't available right now.").replace('{name}', name) : $L("This account isn't available right now.")
+    return name ? $L("{name}'s account isn't available right now.").replace('{name}', () => name) : $L("This account isn't available right now.")
   }
   const lines = createMemo(() => {
     minute()
@@ -62,7 +62,7 @@ export default function TimesUp(props) {
   })
   const box = createMemo(() => {
     fontsIn()
-    // A long name can wrap the message onto a second line.
+    // A long name can wrap the message onto a second line, and it stops there.
     const wrap = textWidth(message(), 31.2) > 640 ? 33 : 0
     const backInY = 133.5 + TOP + wrap
     const resumesY = backInY + (lines().backIn ? LINE : 0)
@@ -127,7 +127,7 @@ export default function TimesUp(props) {
         <text {...centered} fontFamily={face().title} fontSize={57.6} x={33} y={46.5 + TOP + face().dy[0]} letterSpacing={face().spacing}>
           {$L("Time's up")}
         </text>
-        <text {...centered} fontFamily={fontFor(message())} fontSize={31.2} x={33} y={91 + TOP + face().dy[1]} letterSpacing={face().spacing} color="#ffffffc2">
+        <text {...centered} maxLines={2} fontFamily={fontFor(message())} fontSize={31.2} x={33} y={91 + TOP + face().dy[1]} letterSpacing={face().spacing} color="#ffffffc2">
           {message()}
         </text>
         <text {...centered} fontFamily={uiFont('bold')} fontSize={27.6} x={33} y={box().backInY + face().dy[2]} letterSpacing={face().spacing} color={theme().accent}>

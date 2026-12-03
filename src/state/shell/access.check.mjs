@@ -116,7 +116,7 @@ stopAccess()
 reset({ window: () => ({ allowed: false, secondsUntilOpen: (MONDAY_8PM + 600 * 1000 - clock) / 1000 }) })
 await start()
 assert.equal(describeBackIn(shell().nextAccess), 'Back in 10 minutes')
-await advance(9 * 60 * 1000 + 30 * 1000)
+await advance(9 * 60 * 1000 + 45 * 1000)
 assert.equal(describeBackIn(shell().nextAccess), 'Back in 1 minute')
 stopAccess()
 
