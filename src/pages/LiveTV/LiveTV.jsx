@@ -14,7 +14,7 @@ import * as settings from '../../state/settings.js'
 import { api, getServerUrl } from '../../services/jellyfinApi.js'
 import { createLiveTvGuideStore } from '../../services/liveTvGuideStore.js'
 import { getLiveTvLastChannelId, loadLiveTvLastChannel, setLiveTvLastChannelId } from '../../services/liveTvLastChannel.js'
-import { isLiveTvLibrary } from '../../utils/liveTvLibrary.js'
+import { canManageLiveTv, isLiveTvLibrary } from '../../utils/liveTvLibrary.js'
 import { getImageUrl } from '../../utils/helpers.js'
 import { formatClockTime, formatDayLabel } from '../../utils/clock.js'
 import { KEYS, pageDirection, remoteShortcut } from '../../utils/keys.js'
@@ -681,7 +681,7 @@ export default function LiveTV(props) {
   }
   const openProgram = (program) => {
     openPopup('program', { program }, programPopup({
-      program, channel: my.store.channelForId(program.ChannelId), now: Date.now(), clockDisplay: settings.get('clockDisplay'),
+      program, channel: my.store.channelForId(program.ChannelId), now: Date.now(), clockDisplay: settings.get('clockDisplay'), canManage: canManageLiveTv(),
     }))
   }
   const closePopup = (refocus = true) => {

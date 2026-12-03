@@ -574,6 +574,8 @@ export const createPlexApi = ({getBaseUrl, getToken, getUserId, getDeviceInfo, g
 				EnableContentDeletion: state.mayDeleteMedia,
 				EnableSubtitleManagement: true,
 				EnableCollectionManagement: owner,
+				// Plex's per-user DVR access isn't read, so recording stays offered and the server decides.
+				EnableLiveTvManagement: true,
 				EnableAllFolders: true,
 				EnabledFolders: [],
 				BlockedMediaFolders: []

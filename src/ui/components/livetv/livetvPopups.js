@@ -41,7 +41,8 @@ const addChips = (ctx, y, labels) => {
   return labels.length ? y + (row + 1) * 59 : y
 }
 
-export const programPopup = ({ program, channel, now, clockDisplay }) => {
+// Without canManage the recording actions are left out.
+export const programPopup = ({ program, channel, now, clockDisplay, canManage }) => {
   const ended = now > programEnd(program)
   const future = now < programStart(program)
   const timer = hasTimer(program)
@@ -50,9 +51,11 @@ export const programPopup = ({ program, channel, now, clockDisplay }) => {
   const favorite = !!(channel && channel.UserData && channel.UserData.IsFavorite === true)
   const ep = episodeLine(program)
   const buttons = []
-  if (!ended) buttons.push(btn('record', timer ? $L('Cancel Recording') : $L('Record'), timer ? DANGER() : BTN()))
-  if (seriesTimer) buttons.push(btn('seriesSettings', $L('Series Settings')))
-  if (program.IsSeries || seriesTimer) buttons.push(btn('series', seriesTimer ? $L('Cancel Series Recording') : $L('Record Series'), seriesTimer ? DANGER() : BTN()))
+  if (canManage) {
+    if (!ended) buttons.push(btn('record', timer ? $L('Cancel Recording') : $L('Record'), timer ? DANGER() : BTN()))
+    if (seriesTimer) buttons.push(btn('seriesSettings', $L('Series Settings')))
+    if (program.IsSeries || seriesTimer) buttons.push(btn('series', seriesTimer ? $L('Cancel Series Recording') : $L('Record Series'), seriesTimer ? DANGER() : BTN()))
+  }
   buttons.push(btn('favorite', favorite ? $L('Unfavorite Channel') : $L('Favorite Channel'), BTN(), { disabled: !channel }))
   buttons.push(btn('watch', ended || future ? $L('Watch channel live') : $L('Watch')))
   buttons.push(btn('close', $L('Close')))
@@ -70,7 +73,7 @@ export const programPopup = ({ program, channel, now, clockDisplay }) => {
       return addChips(ctx, y + 18, genreChips(program))
     },
   })
-  m.focus = recordingNow ? 'record' : 'watch'
+  m.focus = recordingNow && canManage ? 'record' : 'watch'
   return m
 }
 

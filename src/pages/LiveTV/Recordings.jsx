@@ -18,7 +18,7 @@ import {
   canKeepAsComplete, incompleteRecordingFor, keepAsComplete, onIncompleteRecordings, refreshIncompleteRecordings,
 } from '../../services/incompleteRecordings.js'
 import { incompleteText } from '../Details/detailMarks.js'
-import { isLiveTvLibrary } from '../../utils/liveTvLibrary.js'
+import { canManageLiveTv, isLiveTvLibrary } from '../../utils/liveTvLibrary.js'
 import { formatDayLabel } from '../../utils/clock.js'
 import { formatDuration, getImageUrl } from '../../utils/helpers.js'
 import { parseServerDate } from '../../utils/serverDate.js'
@@ -307,6 +307,8 @@ export default function Recordings(props) {
   const selectCard = () => {
     const it = my.rails[st.rail] && my.rails[st.rail].items[st.col]
     if (!it) return
+    // A timer or series rule only opens for a user who may manage recordings, since all it offers is changing it.
+    if (it.kind !== 'recording' && !canManageLiveTv()) return
     openPopup(it.kind, it.payload)
   }
   const openPopup = (kind, item) => {
