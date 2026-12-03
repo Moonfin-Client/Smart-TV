@@ -617,8 +617,9 @@ export default function Login(props) {
     stopQuickConnect()
     // Keys pressed while the users load don't act on the sign-in form.
     s.focusId = 'carousel'
+    const turn = opened
     await reloadAccounts()
-    if (gone) return
+    if (gone || turn !== opened) return
     pickingAccount = result.SiloAccountId
     provedHere = true
     await openServer(s.uniqueServers.find((e) => e.serverId === result.pickOnServer))
@@ -877,8 +878,9 @@ export default function Login(props) {
     })
     try {
       const result = await auth.login(jellyfinApi.getServerUrl(), name, secret, { serverName: s.server.name, serverType: s.server.serverType, serverVersion: s.server.version })
-      s.isConnecting = false
+      // Stays busy until the next screen is up, so Back or another sign-in can't cut in.
       await afterLogin(result)
+      s.isConnecting = false
       return true
     } catch (err) {
       batch(() => {
@@ -921,11 +923,11 @@ export default function Login(props) {
         s.password = ''
       })
       const done = await auth.finishSignIn(jellyfinApi.getServerUrl(), result, { serverName: s.server.name, serverType: s.server.serverType, serverVersion: s.server.version })
+      await afterLogin(done)
       batch(() => {
         s.isConnecting = false
         s.status = ''
       })
-      await afterLogin(done)
     } catch (err) {
       batch(() => {
         if ((err && err.code === 'password_changed_sign_in') || (err && err.status === 401)) {
@@ -1033,6 +1035,7 @@ export default function Login(props) {
     if (qcPolling === secret) return
     qcPolling = secret
     const request = qcRequest
+    let busy = false
     try {
       const state = await jellyfinApi.api.getQuickConnectState(secret)
       // Cancelled (Password, Back, page left) while the poll was out: an approval must not sign in.
@@ -1047,6 +1050,7 @@ export default function Login(props) {
       stopQuickConnect()
       s.status = isAdding() ? $L('Adding user...') : $L('Signing in...')
       const srv = s.server || {}
+      busy = true
       s.isConnecting = true
       const result = await auth.completeQuickConnect(jellyfinApi.getServerUrl(), secret, { serverName: srv.name, serverType: srv.serverType, serverVersion: srv.version })
       if (result) await afterLogin(result)
@@ -1062,7 +1066,8 @@ export default function Login(props) {
       }
     } finally {
       if (qcPolling === secret) qcPolling = null
-      s.isConnecting = false
+      // A cancelled poll leaves the flag to the sign-in it gave way to.
+      if (busy) s.isConnecting = false
     }
   }
   const startQuickConnect = async () => {

@@ -1,7 +1,7 @@
 // Everything between a sign-in and Home: the account's sign-in PIN, then the first-run setup
 // wizard. Startup, sign-in and every switch of account go through enterApp.
 import { getApiKey } from '../../services/jellyfinApi.js'
-import { getActiveServer } from '../../services/multiServerManager.js'
+import { getActiveServer, setServerWithoutUser } from '../../services/multiServerManager.js'
 import {
   PIN_ACCEPTED, isSignInPinEnabled, markPinForgotten, refreshSignInPin, resetForgottenPin, signInPinChanges,
   signInPinFor, signInPinMessage, takeForgottenPin, takeProvedSignIn, verifySignInPin,
@@ -128,6 +128,9 @@ export const leavePin = async (router) => {
     router.to('/', { resume: true }, { inHistory: false })
     return true
   }
+  // A profile of the household just signed in to isn't the one in use until its PIN, after a restart either.
+  const active = picking ? await getActiveServer().catch(() => null) : null
+  if (active) await setServerWithoutUser(active.serverId).catch((e) => console.warn('[gate] the picked profile stayed active', e))
   leaveSession()
   router.to('/login', { household: true, picking }, { inHistory: false })
   return true
