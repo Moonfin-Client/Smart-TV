@@ -427,6 +427,7 @@ export default function Player(props) {
     my.cinemaWanted = true
     my.cinemaFrom = null
     my.subEarly = null
+    my.lastSeek = null
     clearSubtitleFetch()
     // A new item gets every fallback afresh.
     if (my.fallbackFor !== itemId) {
@@ -1160,13 +1161,24 @@ export default function Player(props) {
       s.position = at
       my.pos = at
       noteSeek()
+      aimSeek(at)
       if (!party.notifyLocal('seek', at)) await engine.seek(at)
       my.popups.seeked()
       bumpOsd()
     }, 600)
   }
   function seekBy(delta) {
-    seekTo((s.seekTarget >= 0 ? s.seekTarget : engine.currentTime()) + delta)
+    seekTo((s.seekTarget >= 0 ? s.seekTarget : seekBase()) + delta)
+  }
+  // The player reports its new spot a moment after a seek lands, and a Silo reopen takes longer, so a quick
+  // follow-up seek starts from where the last one was headed.
+  function aimSeek(at) {
+    my.lastSeek = { to: at, until: Date.now() + (engine.seeksThroughServer() ? 6000 : 2000) }
+  }
+  function seekBase() {
+    const last = my.lastSeek
+    const now = engine.currentTime()
+    return last && Date.now() < last.until && Math.abs(now - last.to) > 0.8 ? last.to : now
   }
 
   function heldStep(dir) {
@@ -1202,7 +1214,7 @@ export default function Player(props) {
       return
     }
     const [low, high] = seekBounds()
-    const base = s.scrubPos >= 0 ? s.scrubPos : my.pos
+    const base = s.scrubPos >= 0 ? s.scrubPos : seekBase()
     s.scrubPos = Math.max(low, Math.min(high, base + delta))
   }
   // A seek with a trickplay preview keeps the buffering animation off for 3 s after it lands.
@@ -1218,6 +1230,7 @@ export default function Player(props) {
     my.popups.seeked()
     s.position = at
     my.pos = at
+    aimSeek(at)
     if (!party.notifyLocal('seek', at)) engine.seek(at)
   }
   // Play during a held scrub commits it, landing on the scrubbed spot and playing on from there.
