@@ -964,19 +964,17 @@ export default function Login(props) {
         s.status = $L('Signing in...')
       })
       // From Select Server another account is still signed in; push its pending settings first, as the account menu does.
-      let ok = false
       try {
         await flushSettingsPush()
-        ok = await auth.switchUser(s.server.serverId, user.id)
+        if (await auth.switchUser(s.server.serverId, user.id)) {
+          await finishLogin()
+          return
+        }
       } finally {
         batch(() => {
           s.isConnecting = false
           s.status = ''
         })
-      }
-      if (ok) {
-        await finishLogin()
-        return
       }
       goToSignIn(s.server, user)
       return
@@ -1561,9 +1559,10 @@ export default function Login(props) {
     if (user) handleUserSelect(user)
   }
   const onPill = (id) => {
+    if (s.isConnecting) return
     if (id === 'add-user-btn') {
       if (s.server) goToSignIn(s.server, null)
-    } else if (id === 'select-server-btn' && !s.isConnecting) goToServers()
+    } else if (id === 'select-server-btn') goToServers()
   }
   // The carousel and the pills hand over what they don't use themselves.
   const onChildKey = (dir) => {
