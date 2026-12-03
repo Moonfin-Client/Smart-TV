@@ -14,13 +14,14 @@ import AddServerButton from '../ui/components/account/AddServerButton.jsx'
 import {
   CARD_PAD, CODE_SIZE, FRAME_PAD, LINE, LOGO, TILE_GAP, TILE_H, addressRows, codeCells, descentShift, formatQuickConnectCode, foundRows, panelBox, stepCard, usersLayout,
 } from '../ui/components/account/loginCards.js'
-import { cssStops, glows, loginColors, spacingFor, textWidth, themeDy } from '../ui/components/account/look.js'
+import { cssStops, loginColors, spacingFor, textWidth, themeDy } from '../ui/components/account/look.js'
 import { siloNewPasswordIssue, siloNewPasswordMessage } from '../ui/components/account/siloNewPassword.js'
 import { usesNativeKeyboard } from '../ui/components/account/nativeInput.js'
 import { qrDataUrl } from '../ui/components/account/qr.js'
 import { roboto } from '../ui/components/shell/MessageMarkdown.js'
 import { fontFor, textReady, uiFont } from '../ui/text.js'
 import { hex } from '../ui/color.js'
+import { isVega } from '../platform.js'
 import { shadowColor, theme } from '../ui/theme.js'
 import * as jellyfinApi from '../services/jellyfinApi.js'
 import * as embyConnect from '../services/embyConnect.js'
@@ -2343,7 +2344,7 @@ export default function Login(props) {
       </view>
 
       <view alpha={dlg().indexOf('add:') === 0 ? 1 : 0} width={1920} height={1080} color="#05071099">
-        <view x={525.9} y={panel().y} width={868.2} height={panel().h} borderRadius={40.07} color={NONE} shadow={glows ? PANEL_SHADOW : undefined} />
+        <view x={525.9} y={panel().y} width={868.2} height={panel().h} borderRadius={40.07} color={NONE} shadow={isVega() ? undefined : PANEL_SHADOW} />
         <view x={525.9} y={panel().y} width={868.2} height={panel().h} borderRadius={40.07} color={colors().panel}>
           <view width={868.2} height={panel().h * 0.35} borderRadius={[40.07, 40.07, 0, 0]} colorTop={theme().os(0.08)} colorBottom="#ffffff00" />
           <view width={868.2} height={panel().h} borderRadius={40.07} color={NONE} border={{ width: 1, color: hex(theme().os(0.2)) }} />

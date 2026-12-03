@@ -34,7 +34,8 @@ const measureSheet = (url, tile) =>
     // The renderer reads it with CORS, so the cached copy has to be one it can use.
     image.crossOrigin = 'anonymous'
     image.onload = () => {
-      const scale = image.naturalWidth / tile.sheetWidth
+      // A last sheet cut to a few tiles of one row is narrower too, but too small to be shrunk.
+      const scale = image.naturalHeight > tile.height ? image.naturalWidth / tile.sheetWidth : 1
       scales[url] = scale > 0 && scale < 1 ? scale : 1
       resolve()
     }
