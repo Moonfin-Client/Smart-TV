@@ -265,3 +265,55 @@ export const detailsSubtitlePosition = async (item, mediaSource, settings, audio
 	);
 	return chosen ? streams.indexOf(chosen) : -1;
 };
+
+/**
+ * The subtitle track a quick toggle brings up when no subtitle was active yet:
+ * the best full track matching (in order) configured subtitle language,
+ * fallback subtitle language, UI language, or active audio language, falling
+ * back to bestSubtitle's English/default tie-breaker, and to a forced track
+ * only when no full track exists.
+ *
+ * @param {Array} streams - usable subtitle tracks (excluding secondary track)
+ * @param {Object} settings
+ * @param {Object} [audioStream] - the active audio stream
+ * @returns {Object|null}
+ */
+export const resolveQuickToggleSubtitle = (streams, settings = {}, audioStream) => {
+	if (!streams || !streams.length) return null;
+	const full = streams.filter((s) => !isForcedTrack(s));
+	const pool = full.length ? full : streams;
+
+	const hasTrackFor = (lang) => {
+		const norm = normalizeLanguageCode(lang);
+		if (!norm || norm === 'none') return false;
+		return pool.some((s) => languageMatches(getLanguage(s), norm));
+	};
+
+	const audioLanguage = getLanguage(audioStream);
+	// Explicit priority: configured -> fallback -> UI -> active audio.
+	const candidates = [
+		settings.subtitleLanguage,
+		settings.fallbackSubtitleLanguage,
+		settings.uiLanguage,
+		audioLanguage
+	];
+	let preferred = '';
+	for (let i = 0; i < candidates.length; i++) {
+		if (hasTrackFor(candidates[i])) {
+			preferred = candidates[i];
+			break;
+		}
+	}
+
+	const picked = bestSubtitle(pool, preferred, {
+		fallbackLanguage: settings.fallbackSubtitleLanguage,
+		audioLanguage,
+		preferSdh: settings.preferSdhSubtitles === true,
+		preferTextSubtitles: settings.preferTextSubtitles === true,
+		preferExternalSubtitles: settings.preferExternalSubtitles === true,
+		pgsDirectPlay: settings.enablePgsRendering !== false,
+		assDirectPlay: settings.assDirectPlay !== false,
+		subtitleMode: 'always'
+	});
+	return picked || pool[0] || null;
+};

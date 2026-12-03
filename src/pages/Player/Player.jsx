@@ -70,7 +70,7 @@ import { isHdrOutput } from '../../utils/videoRange.js'
 import { canBrowseEpisodes } from '../../utils/episodeBrowser.js'
 import { audioTrackDetail, numberedTrackName, sortSubtitleStreams, subtitleTrackDetail } from '../../utils/trackLabels.js'
 import { getItemSecondarySubtitlePref, saveSecondarySubtitlePref, saveSubtitlePref, saveAudioPref } from '../../services/subtitlePrefs.js'
-import { resolveInitialSubtitle } from './initialSubtitle.js'
+import { resolveInitialSubtitle, resolveQuickToggleSubtitle } from './initialSubtitle.js'
 import { asServerAudioStream, directPlayAudio, resolveSeriesAudio } from './initialAudio.js'
 import { osdButtons } from './osdButtons.js'
 import { trackShortcutAction } from './trackShortcut.js'
@@ -551,6 +551,10 @@ export default function Player(props) {
             ? autoAudio.index
             : null
       my.subIndex = -1
+      my.quickSubIndex = -1
+      my.quickSubSourceId = null
+      my.quickSubGen = (my.quickSubGen || 0) + 1
+      my.quickSubPendingGen = null
       s.subOn = false
       s.audioCount = audioStreams.length
       s.subCount = (info.subtitleStreams || []).length
@@ -1344,6 +1348,10 @@ export default function Player(props) {
       focusRef('skip', 'skip')
       return
     }
+    if (name === 'up' && !s.osd && !props.slideshow && !cinemaActive() && settings.get('quickSubtitleToggle') === true) {
+      toggleSubtitlesQuick()
+      return
+    }
     showOsd()
   }
 
@@ -1528,10 +1536,14 @@ export default function Player(props) {
   }
   async function loadCues(stream, quiet) {
     const index = stream.index
+    const mine = my.startGen
     const data = await trackFetch(playback.fetchSubtitleData(stream))
-    if (my.subIndex !== index) return
+    if (mine !== my.startGen || gone || my.subIndex !== index) return false
     my.cues = data && data.TrackEvents ? data.TrackEvents.slice().sort((a, b) => a.StartPositionTicks - b.StartPositionTicks) : null
-    if (!my.cues && !quiet) toast($L('Subtitles could not be loaded'))
+    if (!my.cues) {
+      if (!quiet) toast($L('Subtitles could not be loaded'))
+      return false
+    }
   }
   // An SRT track left inside the file is read out of it near the playhead, and only a track that can't be read
   // that way is asked of the server.
@@ -1576,12 +1588,16 @@ export default function Player(props) {
   // again whenever one is picked or dropped.
   async function reloadWithSubtitle(index) {
     const at = my.pos
+    const mine = my.startGen
     s.buffering = true
     const info = await playback.changeSubtitleStream(index)
-    if (info && info.url && !gone) await restart(info, at)
+    if (mine !== my.startGen || gone || my.subIndex !== index) return false
+    if (info && info.url) await restart(info, at)
+    return mine === my.startGen && !gone && my.subIndex === index
   }
   // A track the viewer picked, or the start's own pick when quiet.
-  async function selectSubtitle(index, quiet) {
+  async function selectSubtitle(index, quiet, fromQuickToggle) {
+    if (!fromQuickToggle) my.quickSubPendingGen = null
     // Picking the second track's file as the primary takes it over.
     if (index >= 0 && index === my.secIndex) selectSecondary(-1)
     const streams = (my.info && my.info.subtitleStreams) || []
@@ -1592,13 +1608,18 @@ export default function Player(props) {
     clearSubtitleDrawing()
     playback.updateCurrentSession({ subtitleStreamIndex: index })
     // A pick by hand is remembered for the item and its series.
-    if (!quiet) saveSubtitlePref(my.item, index, streams)
+    if (!quiet) {
+      saveSubtitlePref(my.item, index, streams)
+      if (index >= 0) {
+        my.quickSubIndex = index
+        my.quickSubSourceId = my.info && my.info.mediaSourceId
+      }
+    }
     try {
       // Leaving a burned-in track needs a stream without it, or it stays in the picture under the new pick.
       if (my.burnIn != null && !(stream && stream.isBurnIn)) {
+        if (!(await reloadWithSubtitle(index)) || my.subIndex !== index) return false
         my.burnIn = null
-        await reloadWithSubtitle(index)
-        if (my.subIndex !== index) return
       }
       if (!stream) return
       if (tizen && stream.isEmbeddedNative && engine.selectNativeSubtitle(stream, streams)) {
@@ -1607,14 +1628,14 @@ export default function Player(props) {
       }
       if (stream.isBurnIn) {
         if (my.burnIn !== index) {
-          await reloadWithSubtitle(index)
+          if (!(await reloadWithSubtitle(index))) return false
           my.burnIn = index
         }
         return
       }
     } catch (e) {
       if (!playback.isEndedOnServer(e) && !quiet) toast($L('Could not switch subtitles'))
-      return
+      return false
     }
     if (!tizen && stream.hostRendered && engine.showHostSubtitle(index)) return
     const pgsOn = settings.get('enablePgsRendering') !== false
@@ -1629,17 +1650,71 @@ export default function Player(props) {
         bitmapSubs.tick(my.pos - my.subDelay)
         // The worker reads the whole track and its fonts, which takes a while on a slow TV.
         trackFetch(bitmapSubs.ready(ASS_FETCH_INDICATOR_LIMIT, () => my.subIndex === index))
-      } else if (my.subIndex === index) await loadCues(stream, quiet)
+      } else if (my.subIndex === index) return loadCues(stream, quiet)
       return
     }
     if (!tizen && stream.inBandText) return startInBandText(stream)
     if (stream.isTextBased || (tizen && stream.isEmbeddedNative)) return loadCues(stream, quiet)
     if (stream.isImageBased && pgsOn) return startPgs(stream, quiet)
   }
+  async function toggleSubtitlesQuick() {
+    if (s.loading || s.error || !my.info) return
+    const currentGen = my.quickSubGen || 0
+    if (my.quickSubBusy) {
+      my.quickSubPendingGen = my.quickSubPendingGen === currentGen ? null : currentGen
+      return
+    }
+    my.quickSubBusy = true
+    const sourceId = my.info && my.info.mediaSourceId
+    const showToast = settings.get('quickSubtitleToggleToast') !== false
+    try {
+      const activeIndex = my.subIndex
+      if (activeIndex >= 0) {
+        const ok = await selectSubtitle(-1, false, true)
+        if (ok === false || gone || (my.quickSubGen || 0) !== currentGen || my.subIndex !== -1) return
+        my.quickSubIndex = activeIndex
+        my.quickSubSourceId = sourceId
+        if (showToast) toast($L('Subtitles: Off'))
+        return
+      }
+      const streams = ((my.info && my.info.subtitleStreams) || []).filter((x) => x.index !== my.secIndex)
+      let target = null
+      if (my.quickSubIndex >= 0 && my.quickSubSourceId === sourceId) {
+        target = streams.find((x) => x.index === my.quickSubIndex) || null
+      }
+      if (!target) {
+        const audioStreams = (my.info && my.info.audioStreams) || []
+        const activeAudio = audioStreams.find((x) => x.index === my.audioIndex) || audioStreams[0]
+        target = resolveQuickToggleSubtitle(streams, settings.all(), activeAudio)
+      }
+      if (!target) {
+        if (showToast) toast($L('No subtitles available'))
+        return
+      }
+      const ok = await selectSubtitle(target.index, false, true)
+      if (ok === false || gone || (my.quickSubGen || 0) !== currentGen || my.subIndex !== target.index) return
+      if (showToast) {
+        const label = String(target.displayTitle || target.title || target.language || $L('Subtitles')).trim()
+        toast($L('Subtitles: {track}').replace('{track}', label || $L('Subtitles')))
+      }
+    } finally {
+      my.quickSubBusy = false
+      const pendingGen = my.quickSubPendingGen
+      if (pendingGen != null) {
+        my.quickSubPendingGen = null
+        if (!gone && pendingGen === (my.quickSubGen || 0)) {
+          Promise.resolve().then(() => toggleSubtitlesQuick())
+        }
+      }
+    }
+  }
   async function startPgs(stream, quiet) {
     const index = stream.index
     if (await bitmapSubs.startPgs(stream, my.pos - my.subDelay)) bitmapSubs.tick(my.pos - my.subDelay)
-    else if (!quiet && my.subIndex === index) toast($L('Subtitles could not be loaded'))
+    else {
+      if (!quiet && my.subIndex === index) toast($L('Subtitles could not be loaded'))
+      return false
+    }
   }
   // AVPlay never put the embedded track on, so the same track is drawn here instead.
   function nativeFallback(stream) {
@@ -2924,6 +2999,10 @@ export default function Player(props) {
         const shortcut = remoteShortcut(e)
         if (shortcut === 'guide' && s.isLive) {
           openGuide()
+          return true
+        }
+        if (shortcut === 'subtitle' && s.panel === 'none' && !s.dialog && !props.slideshow && !cinemaActive() && settings.get('quickSubtitleToggle') === true) {
+          toggleSubtitlesQuick()
           return true
         }
         const open = s.panel === 'none' ? null : SUBTITLE_KINDS.indexOf(s.panel) >= 0 ? 'subtitle' : s.panel
