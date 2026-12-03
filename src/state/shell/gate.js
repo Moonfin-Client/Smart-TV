@@ -10,7 +10,7 @@ import { signInPinStillUnlocked } from '../../services/serverPinApi.js'
 import { deferThisLaunch, shouldRun } from '../../utils/setupWizardGate.js'
 import * as settings from '../settings.js'
 import { getStore } from '../store.js'
-import { leaveSession } from '../auth.js'
+import { forgetPrevious, leaveSession, readUser, returnToPrevious } from '../auth.js'
 import { afterSignIn, settingsRead } from '../session.js'
 import { shellApp } from './shellState.js'
 
@@ -78,6 +78,8 @@ const wizardDue = async () => {
 
 // A locked Silo profile answers nothing before its PIN, so its session starts after it.
 let startAfterPin = false
+// The Silo account just signed in to, until a pick of its profiles is through.
+let pickingAccount = null
 
 const startAccount = async () => {
   startAfterPin = false
@@ -87,12 +89,18 @@ const startAccount = async () => {
 }
 
 export const afterPin = async (router) => {
-  if (startAfterPin) await startAccount()
+  pickingAccount = null
+  forgetPrevious()
+  if (startAfterPin) {
+    await readUser().catch((e) => console.warn('[gate] the unlocked profile was not read', e))
+    await startAccount().catch((e) => console.warn('[gate] the account did not start', e))
+  }
   if (await wizardDue()) router.to('/setup', {}, { inHistory: false })
   else router.to('/home')
 }
 
-export const enterApp = async (router) => {
+export const enterApp = async (router, picking = null) => {
+  pickingAccount = picking
   // The PIN check runs alongside the libraries' read, except for a Silo profile with a PIN.
   const pinCheck = checkPin()
   const active = await getActiveServer().catch(() => null)
@@ -111,12 +119,17 @@ export const submitPin = async (entered) => {
   return result.outcome === PIN_ACCEPTED ? null : signInPinMessage(result)
 }
 
-// Back from a Silo profile's PIN returns to the household, as closing Core's PIN dialog does.
-// Answers whether it left.
-export const leavePin = (router) => {
+// Back from a Silo profile's PIN, as closing Core's PIN dialog: the account from before stays the one
+// signed in, or the household shows with nobody signed in. Answers whether it left.
+export const leavePin = async (router) => {
   if (store().serverType !== 'silo') return false
+  const picking = pickingAccount
+  if (await returnToPrevious()) {
+    router.to('/', { resume: true }, { inHistory: false })
+    return true
+  }
   leaveSession()
-  router.to('/login', {}, { inHistory: false })
+  router.to('/login', { household: true, picking }, { inHistory: false })
   return true
 }
 

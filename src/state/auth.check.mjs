@@ -1,4 +1,4 @@
-// Self-check for auth.js's Sign Out with the saved servers in memory and the server APIs stubbed:
+// Self-check for auth.js's Silo sign-in and Sign Out with the saved servers in memory and the server APIs stubbed:
 //   node --conditions=browser src/state/auth.check.mjs
 // Signing out of any profile of a Silo account takes the account's other profiles with it and ends
 // the login on Silo once, while other accounts and servers stay saved. Sign Out All Users ends every
@@ -159,6 +159,23 @@ await test('Adding a Silo household leaves the signed-in user active until the p
   assert.equal(globalThis.__store.userId, 'jf')
   assert.equal(globalThis.__auth.userId, 'jf')
   assert.equal((await msm.getActiveServer()).userId, 'jf')
+})
+
+await test('Back from a locked profile returns to the account from before, once', async () => {
+  const ids = await seed()
+  await signInAs(ids.jf, 'jf')
+  await signInAs(ids.silo, 'kid')
+  assert.equal(await auth.returnToPrevious(), true)
+  assert.equal(globalThis.__store.userId, 'jf')
+  assert.equal(await auth.returnToPrevious(), false)
+})
+
+await test('Giving up a sign-in on another server puts the api back on the signed-in one', async () => {
+  const ids = await seed()
+  await signInAs(ids.jf, 'jf')
+  Object.assign(globalThis.__auth, { url: SILO, type: 'silo' })
+  auth.resumeServer()
+  assert.deepEqual([globalThis.__auth.url, globalThis.__auth.type], [JELLYFIN, 'jellyfin'])
 })
 
 await test('Sign Out moves to the next user without waiting for the Silo logout, so a server out of reach doesn\'t hold it up', async () => {
