@@ -268,6 +268,11 @@ export default function Library(props) {
     const f = derive()
     my.gen++
     my.pending = null
+    // A sort or filter change keeps the last list on screen until the new first page lands, also
+    // through a change made before the last one landed. Playlists read their categories again and
+    // groups refocus by row, so those aren't kept.
+    if (landing !== false || f.isPlaylist || f.groupedActive) my.held = null
+    else if (my.items.length) my.held = my.items
     my.fetched = 0
     my.total = 0
     my.blocked = 0
@@ -298,10 +303,18 @@ export default function Library(props) {
       .then(() => {
         if (gen !== my.gen) return
         my.pending = null
+        const held = my.held
+        my.held = null
+        if (held) my.refocus = null
         batch(() => {
           st.loading = false
           redraw()
         })
+        // The new list starts at the top, since the grid stayed up with the old one's place.
+        if (held && grid) {
+          grid.reset()
+          if (isInside(activeElement(), grid)) grid.focusIndex(0)
+        }
         refocus()
       })
     return my.pending
@@ -689,7 +702,7 @@ export default function Library(props) {
   // search and the playlist types, then grouped when grouping is on.
   const shown = () => {
     const f = my.f
-    let list = userDataSync.applyAll(my.items)
+    let list = userDataSync.applyAll(my.held && !my.items.length ? my.held : my.items)
     const q = foldForSearch(my.query.trim())
     // A merged card also answers to each copy's title and the original title they share.
     if (q) list = list.filter((it) => foldForSearch(my.merged ? mergedSearchText(it) : `${it.SortName || it.Name || ''} ${it.OriginalTitle || ''}`).indexOf(q) >= 0)
