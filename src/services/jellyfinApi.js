@@ -10,7 +10,7 @@ import * as userDataSync from './userDataSync';
 import {SUPPORTED_COMMANDS} from './remoteControl';
 import {createPlexApi, withEveryMethod} from './plexApi';
 import {createSiloApi, withEverySiloMethod} from './siloApi';
-import {onSiloTokensRotated, siloServerKey, siloSessionFor, siloSessionOfAccount} from './siloSession';
+import {onSiloTokensRotated, refreshSiloAvatars, siloServerKey, siloSessionFor, siloSessionOfAccount} from './siloSession';
 import {isPlexServer, registerPlexServer} from '../utils/plexUrls';
 import {registerSiloServer} from '../utils/siloUrls';
 import {readStudioRow} from '../utils/studioRowSort';
@@ -143,6 +143,7 @@ export const getServerUrl = () => currentServer;
 export const getUserId = () => currentUser;
 export const getApiKey = () => accessToken;
 export const getDeviceInfo = () => ({appName: APP_NAME, appVersion: APP_VERSION, deviceName: DEVICE_NAME, deviceId});
+export const refreshSavedSiloAvatars = (accounts) => refreshSiloAvatars(accounts, {deviceInfo: getDeviceInfo(), platform: platformTag});
 export const buildEmbyAuthHeader = (token) => buildAuthHeader('emby', token);
 
 // Past roughly this much of a query string, servers and the proxies in front of them start

@@ -94,4 +94,36 @@ await test('session writes land in order, so a slow one cannot bring back a clos
   assert.ok(!stored.some((entry) => entry.accountId === 'one' || entry.accountId === 'two'))
 })
 
+await test('avatars of every saved account are read with their own login and never refresh it', async () => {
+  const { siloImageUrl } = await import('../utils/siloUrls.js')
+  const asked = []
+  const answer = (status, body) => async (url, init) => {
+    asked.push(`${init.method} ${url} ${init.headers.Authorization}`)
+    return { ok: status < 400, status, headers: { get: () => null }, text: async () => JSON.stringify(body) }
+  }
+  const hour = 3600000
+  const fresh = silo.openSiloSession(SILO, 'house', { accessToken: 'h1', refreshToken: 'hr', expiresAt: Date.now() + hour, lifetimeMs: hour })
+  silo.openSiloSession(SILO, 'stale', { accessToken: 's1', refreshToken: 'sr', expiresAt: Date.now() - 1000, lifetimeMs: hour })
+  const accounts = [
+    { serverType: 'silo', url: SILO, siloAccountId: 'house', userId: 'p1' },
+    { serverType: 'silo', url: SILO, siloAccountId: 'house', userId: 'p2' },
+    { serverType: 'silo', url: SILO, siloAccountId: 'stale', userId: 'p3' },
+    { serverType: 'jellyfin', url: SILO, userId: 'j' },
+  ]
+  globalThis.__fetch = answer(200, { items: [{ id: 7, avatar_url: '/avatars/7.png?sig=1' }] })
+  assert.equal(await silo.refreshSiloAvatars(accounts), true)
+  assert.deepEqual(asked, [`GET ${SILO}/api/v2/profiles Bearer h1`], 'one read per account, none for an expired login')
+  assert.equal(siloImageUrl(SILO, '7', 'Primary'), `${SILO}/avatars/7.png?sig=1`)
+
+  // Due for a refresh and refused: still no refresh, and the login stays.
+  asked.length = 0
+  fresh.tokens = { ...fresh.tokens, expiresAt: Date.now() + 30000 }
+  const tokens = fresh.tokens
+  globalThis.__fetch = answer(401, {})
+  assert.equal(await silo.refreshSiloAvatars(accounts), false)
+  assert.deepEqual(asked, [`GET ${SILO}/api/v2/profiles Bearer h1`])
+  assert.equal(fresh.tokens, tokens)
+  globalThis.__fetch = refused
+})
+
 if (failed) process.exit(1)
