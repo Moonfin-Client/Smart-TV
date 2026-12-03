@@ -787,6 +787,16 @@ export default function DetailModals(props) {
     })
   }
 
+  // A plain list of choices that closes on a pick. Rows are { id, icon, label, detail }.
+  h.openList = (title, rows, pick) =>
+    show('dialog', {
+      dialog: { kind: 'list', title, message: '', rows },
+      onPick: (id) => {
+        close()
+        pick(id)
+      },
+    })
+
   h.close = close
   h.mode = mode
   if (props.ref) props.ref(h)
