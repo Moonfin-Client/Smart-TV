@@ -42,14 +42,15 @@ const metaRow = (out, pieces, seerrPills, x0, y0, maxW) => {
   let line = []
   let x = 0
   items.forEach((it) => {
-    const need = it.lead + it.w
-    if (line.length && x + need > maxW) {
+    if (line.length && x + it.lead + it.w > maxW) {
       lines.push(line)
       line = []
       x = 0
     }
-    line.push({ ...it, x })
-    x += need
+    // A wrapped line starts with its piece, not a dot.
+    const lead = line.length ? it.lead : 0
+    line.push({ ...it, lead, x })
+    x += lead + it.w
   })
   if (line.length) lines.push(line)
   let y = y0
@@ -198,6 +199,11 @@ export const layoutSpotlightHero = (d, t) => {
       text(out, 'title', x0, top, d.title, 52, 'bold', '#ffffffff', { lh: 59.8, maxw: W, maxlines: 1 })
       if (d.version) versionBadge(out, d.version, x0 + Math.min(W, textWidth(d.title, 52, 'bold')) + 14, top, 59.8, t)
       y = top + 59.8
+    }
+    if (d.originalSubtitle) {
+      const oy = y + 4
+      text(out, 'origTitle', x0, oy, d.originalSubtitle, 22, 'medium', '#ffffffb8', { lh: 28, maxw: W, maxlines: 1 })
+      y = oy + 28
     }
   }
 

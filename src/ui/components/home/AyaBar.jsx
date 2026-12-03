@@ -63,13 +63,9 @@ function AyaSlide(props) {
     stop()
     setZoom(1)
     if (!on) return
-    const first = (anim = img.animate({ shaderProps: { zoom: 1.012 } }, { duration: 320, easing: EASE }))
-    first.start()
-    first.waitUntilStopped().then(() => {
-      if (anim !== first) return
-      anim = img.animate({ shaderProps: { zoom: 1 } }, { duration: 8000, easing: 'linear' })
-      anim.start()
-    })
+    // The zoom holds while focused, since a slow ease back jiggles on TVs and keeps redrawing.
+    anim = img.animate({ shaderProps: { zoom: 1.012 } }, { duration: 320, easing: EASE })
+    anim.start()
   }
   createEffect(on(() => props.focused, depth))
   onMount(() => {

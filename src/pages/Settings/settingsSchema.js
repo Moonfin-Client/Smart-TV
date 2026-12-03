@@ -26,7 +26,9 @@ import {
 	getBlurOptions,
 	getContentTypeOptions,
 	getControlsHideDelayOptions,
+	getDetailOriginalTitleModeOptions,
 	getDetailScreenStyleOptions,
+	getLibraryOriginalTitleModeOptions,
 	getDetailButtonsMaxVisibleOptions,
 	getDetailsOpacityOptions,
 	getEnabledRatingSourcesSummary,
@@ -723,6 +725,7 @@ export const SETTINGS_SCHEMA = [
 					{kind: KIND.OPTION, key: 'mediaBarNewReleaseDays', label: () => $L('New Episode Window'), desc: () => $L('How long after an episode airs it still counts as new.'), options: getNewReleaseDaysOptions, fallback: () => $L('30 days'), icon: 'date_range', padded: true},
 					{kind: KIND.OPTION, key: 'mediaBarNewMovieDays', label: () => $L('New Movie Window'), desc: () => $L('How long a movie stays new after it comes out. Theatrical movies often reach servers a while after their release, so give it longer than for episodes.'), options: getNewMovieDaysOptions, fallback: () => $L('120 days'), icon: 'event_outlined', keywords: () => ['new movie'], padded: true},
 					{kind: KIND.TOGGLE, key: 'mediaBarNewMovieDetail', label: () => $L('Show Tagline'), desc: () => $L("Under New Movie, show the movie's tagline. With none, the label stays on its own."), icon: 'format_quote', keywords: () => ['tagline', 'slogan', 'new movie']},
+					{kind: KIND.TOGGLE, key: 'mediaBarFollowedFirst', label: () => $L('Followed Series First'), desc: () => $L("Series you've started or marked as favorite come first."), icon: 'playlist_play', keywords: () => ['favorite', 'started', 'series', 'order'], when: (ctx) => ctx.settings.featuredContentType !== 'movies'},
 					{kind: KIND.SECTION, id: 'mediaBarBehavior', label: () => $L('Behavior')},
 					{kind: KIND.TOGGLE, key: 'autoAdvance', label: () => $L('Auto Advance'), desc: () => $L('Automatically advance to next slide'), icon: 'skip_next'},
 					{kind: KIND.SLIDER, key: 'autoAdvanceInterval', label: () => $L('Auto Advance Interval'), min: 2, max: 20, step: 1, format: seconds, icon: 'timer', when: (ctx) => ctx.settings.autoAdvance},
@@ -755,6 +758,7 @@ export const SETTINGS_SCHEMA = [
 					{kind: KIND.TOGGLE, key: 'groupItemsIntoCollections', label: () => $L('Group Items into Collections'), desc: () => $L('Hide Collection associated library items when browsing libraries'), icon: 'collections_bookmark'},
 					{kind: KIND.TOGGLE, key: 'showMediaDetailsOnLibraryPage', label: () => $L('Show Media Details'), desc: () => $L('Show details of the selected item at the top of Library pages.'), icon: 'info_outline'},
 					{kind: KIND.TOGGLE, key: 'libraryCardTitles', label: () => $L('Titles Under Posters'), desc: () => $L("Show each item's title and details below its artwork in library grids."), icon: 'text_fields'},
+					{kind: KIND.OPTION, key: 'libraryOriginalTitleMode', label: () => $L('Show Original Title'), desc: () => $L('Display the original title on library items when it differs from the localized title'), options: getLibraryOriginalTitleModeOptions, fallback: () => $L('Off'), icon: 'language'},
 					{kind: KIND.TOGGLE, key: 'hideBackdropsInLibraries', label: () => $L('Library Backdrops'), icon: 'photo', isOn: (ctx) => !ctx.settings.hideBackdropsInLibraries},
 					{kind: KIND.TOGGLE, key: 'useDetailedSubHeadings', label: () => $L('Use Detailed Sub-Headings'), desc: () => $L('Show detailed or minimal subrow on Library pages.'), icon: 'subtitles'},
 					{kind: KIND.TOGGLE, key: 'hideLibraryWatchProgress', label: () => $L('Hide Watch Progress'), desc: () => $L("Hide the progress bar on posters you've started watching."), icon: 'linear_scale', keywords: () => ['resume', 'played']},
@@ -794,16 +798,22 @@ export const SETTINGS_SCHEMA = [
 						key: 'detailButtonsMaxVisible',
 						padded: true,
 						label: () => $L('Action Buttons on Screen'),
-						desc: () => $L('Customize how many action buttons appear before folding into the More Actions menu.'),
+						// Stage, Quick Look and Frost cap the row whatever this says.
+						desc: (ctx) => (['v6', 'v8', 'v9'].indexOf(ctx.settings.detailScreenStyle) >= 0
+							? $L('Stage shows at most 5 buttons, and Quick Look and Frost at most 6. The rest are under More.')
+							: $L('Customize how many action buttons appear before folding into the More Actions menu.')),
 						options: getDetailButtonsMaxVisibleOptions,
 						fallback: () => $L('Auto (Theme Default)'),
 						icon: 'more_horiz'
 					},
+					{kind: KIND.SLIDER, key: 'trailerVolume', label: () => $L('Trailer Volume'), desc: () => $L('How loud trailers play in the featured media bar and details screen'), min: 0, max: 100, step: 5, format: percent, icon: 'volume_down'},
 					{kind: KIND.SECTION, id: 'mediaDetailsAndSpoilers', label: () => $L('Media Details and Spoilers')},
 					{kind: KIND.NAV, id: 'detailMetadata', label: () => $L('Metadata Row'), desc: () => $L('Choose and reorder what metadata the details screen shows'), icon: 'view_headline_outlined', action: (ctx) => ctx.actions.openDetailMetadata()},
 					{kind: KIND.NAV, id: 'detailSections', label: () => $L('Sections'), desc: () => $L('Choose which parts of the Details screen to show'), icon: 'dashboard_customize_outlined', keywords: () => ['sections', 'hide', 'logo', 'tagline', 'cast', 'crew', 'studios', 'chapters', 'extras', 'collections', 'similar', 'more like this', 'episodes', 'media info', 'seerr', 'recommendations', 'biography'], action: (ctx) => ctx.actions.openDetailSections()},
 					{kind: KIND.TOGGLE, key: 'detailExpandedTabs', label: () => $L('Expanded Tabs'), desc: () => $L('Automatically show tab content while browsing tabs. Turn off to open and close each tab manually.'), icon: 'tab', when: (ctx) => ctx.settings.detailScreenStyle === 'v2'},
 					{kind: KIND.TOGGLE, key: 'detailShowTechnicalDetails', label: () => $L('Show Technical Details'), desc: () => $L('Show codec, resolution, and stream information in banner summary'), icon: 'info_outline'},
+					{kind: KIND.TOGGLE, key: 'detailShowFullDate', label: () => $L('Show Full Date'), desc: () => $L('Show the full release or air date instead of only the year on details pages'), icon: 'calendar_today_outlined'},
+					{kind: KIND.OPTION, key: 'detailOriginalTitleMode', label: () => $L('Show Original Title'), desc: () => $L('Display the original title on detail pages when it differs from the localized title'), options: getDetailOriginalTitleModeOptions, fallback: () => $L('Off'), icon: 'language'},
 					{kind: KIND.TOGGLE, key: 'hideDetailsMediaDescription', label: () => $L('Hide Media Description'), desc: () => $L('Hide the movie or episode descriptive text.'), icon: 'description_outlined'},
 					{kind: KIND.TOGGLE, key: 'detailUseSeriesThumbnails', label: () => $L('Use Series Thumbnails'), desc: () => $L('Replace thumbnails on the details page with the series thumbnail'), icon: 'image_outlined', when: (ctx) => ['v1', 'v4', 'v5', 'v6', 'v7'].indexOf(ctx.settings.detailScreenStyle) >= 0},
 					{kind: KIND.SECTION, id: 'recommendations', label: () => $L('Recommendations')},
@@ -1035,6 +1045,8 @@ export const SETTINGS_SCHEMA = [
 				rows: [
 					{kind: KIND.SECTION, id: 'subtitlesGeneral', label: () => $L('General')},
 					{kind: KIND.OPTION, key: 'subtitleMode', label: () => $L('Subtitle Mode'), options: getSubtitleModeOptions, subtitleOf: subtitleModeHint, fallback: () => $L('Flagged'), icon: 'subtitles'},
+					// Shown whatever the mode, since it matters most with subtitles off.
+					{kind: KIND.TOGGLE, key: 'rewindSubtitles', label: () => $L('Subtitles on Short Rewind'), desc: () => $L('With subtitles off, going back 30 seconds or less shows them until playback catches up.'), icon: 'replay', keywords: () => ['rewind', 'skip back', 'captions', 'dialogue']},
 					{
 						kind: KIND.NAV,
 						id: 'subtitleDownloadLanguages',

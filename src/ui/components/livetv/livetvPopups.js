@@ -4,6 +4,7 @@ import { formatClockTime, formatDayLabel, formatShowingTime } from '../../../uti
 import { CHANNEL_SORTS, SERIES_EPISODE_CHOICES, episodeLine, hasSeriesTimer, hasTimer, programEnd, programStart } from '../../../utils/liveTvGuide.js'
 import { RECORD_CHOICE, descriptionsDiffer, laterShowingWhen, recordPromptChannel } from '../../../utils/recordAiring.js'
 import { ACCENT, LH, addText, popupModel, wrapLines } from './guideModels.js'
+import { ownerLineText, sharedCancelText, sharedDeleteText } from '../../../services/recordingOwners.js'
 
 // Models for the Live TV popups, laid out by guideModels.popupModel.
 
@@ -41,7 +42,9 @@ const addChips = (ctx, y, labels) => {
   return labels.length ? y + (row + 1) * 59 : y
 }
 
-export const programPopup = ({ program, channel, now, clockDisplay }) => {
+// Without canManage the recording actions are left out. owners is programOwners(program), which names
+// the other users recording it and whether the user can join their recording.
+export const programPopup = ({ program, channel, now, clockDisplay, canManage, owners = null }) => {
   const ended = now > programEnd(program)
   const future = now < programStart(program)
   const timer = hasTimer(program)
@@ -50,9 +53,14 @@ export const programPopup = ({ program, channel, now, clockDisplay }) => {
   const favorite = !!(channel && channel.UserData && channel.UserData.IsFavorite === true)
   const ep = episodeLine(program)
   const buttons = []
-  if (!ended) buttons.push(btn('record', timer ? $L('Cancel Recording') : $L('Record'), timer ? DANGER() : BTN()))
-  if (seriesTimer) buttons.push(btn('seriesSettings', $L('Series Settings')))
-  if (program.IsSeries || seriesTimer) buttons.push(btn('series', seriesTimer ? $L('Cancel Series Recording') : $L('Record Series'), seriesTimer ? DANGER() : BTN()))
+  if (canManage) {
+    // Joining a one-off recording comes before Cancel, the only other thing an owner could do with it.
+    if (!ended && owners && owners.joinProgram) buttons.push(btn('join', $L('Add to My Recordings')))
+    if (!ended) buttons.push(btn('record', timer ? $L('Cancel Recording') : $L('Record'), timer ? DANGER() : BTN()))
+    if (seriesTimer && owners && owners.joinSeries) buttons.push(btn('joinSeries', $L('Add Series to My Recordings')))
+    else if (seriesTimer) buttons.push(btn('seriesSettings', $L('Series Settings')))
+    if (program.IsSeries || seriesTimer) buttons.push(btn('series', seriesTimer ? $L('Cancel Series Recording') : $L('Record Series'), seriesTimer ? DANGER() : BTN()))
+  }
   buttons.push(btn('favorite', favorite ? $L('Unfavorite Channel') : $L('Favorite Channel'), BTN(), { disabled: !channel }))
   buttons.push(btn('watch', ended || future ? $L('Watch channel live') : $L('Watch')))
   buttons.push(btn('close', $L('Close')))
@@ -62,7 +70,9 @@ export const programPopup = ({ program, channel, now, clockDisplay }) => {
     buttons,
     body: (ctx) => {
       const time = `${formatClockTime(new Date(programStart(program)), clockDisplay)} – ${formatClockTime(new Date(programEnd(program)), clockDisplay)}`
-      let y = addText(ctx, 'time', 0, time, { size: 21, color: '#ffffffb3' })
+      const ownerLine = owners ? ownerLineText(owners.others) : ''
+      let y = ownerLine ? addText(ctx, 'owners', 0, ownerLine, { size: 21, color: '#ffffffb3' }) + 12 : 0
+      y = addText(ctx, 'time', y, time, { size: 21, color: '#ffffffb3' })
       if (ep) y = addText(ctx, 'ep', y + 12, ep, { size: 21, color: '#ffffffb3' })
       // shortcut: this note should be italic, but the Roboto atlases don't carry an italic face. Add one to draw it.
       if (seriesTimer && !timer && !ended) y = addText(ctx, 'note', y + 12, $L('The series recording will skip this showing'), { size: 20, color: '#ffffff99' })
@@ -70,7 +80,7 @@ export const programPopup = ({ program, channel, now, clockDisplay }) => {
       return addChips(ctx, y + 18, genreChips(program))
     },
   })
-  m.focus = recordingNow ? 'record' : 'watch'
+  m.focus = recordingNow && canManage ? 'record' : 'watch'
   return m
 }
 
@@ -163,6 +173,35 @@ export const seriesPopup = (selected, titleStyle = null) => {
     },
   })
   m.focus = selected
+  return m
+}
+
+// Asks before changing a recording other users also own. Focus starts on Keep, so a stray OK changes nothing.
+// `kind` is 'cancel', 'change' or 'delete', and `others` are the other owners.
+export const sharedPopup = (kind, others, danger = DANGER()) => {
+  const [message, keepLabel, goLabel] =
+    kind === 'change' ? [$L('Other users also record this series. Changes apply to everyone.'), $L('Keep As Is'), $L('Change for Everyone')]
+      : kind === 'delete' ? [sharedDeleteText(others), $L('Keep'), $L('Delete for Everyone')]
+        : [sharedCancelText(others), $L('Keep'), $L('Cancel for Everyone')]
+  const m = popupModel({
+    width: 840,
+    title: '',
+    buttons: [btn('keep', keepLabel), btn('go', goLabel, danger)],
+    body: (ctx) => addText(ctx, 'q', 0, message, { size: 21, color: '#ffffffcc' }),
+  })
+  m.focus = 'keep'
+  return m
+}
+
+// Tuning to a channel whose program is being recorded asks whether to watch live or the recording from its start.
+export const fromStartPopup = (name) => {
+  const m = popupModel({
+    width: 700,
+    title: name || '',
+    buttons: [btn('live', $L('Watch channel live')), btn('start', $L('Watch from the start'))],
+    body: (ctx) => addText(ctx, 'q', 0, $L('This program is being recorded, so you can watch it from the beginning.'), { size: 21, color: '#ffffffcc' }),
+  })
+  m.focus = 'live'
   return m
 }
 

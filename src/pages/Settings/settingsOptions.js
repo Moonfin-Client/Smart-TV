@@ -47,6 +47,19 @@ export const getDateFormatOptions = () => [
 	{ value: 'dayMonth', label: $L('Day / Month (10 Nov)') }
 ];
 
+export const getDetailOriginalTitleModeOptions = () => [
+	{ value: 'off', label: $L('Off') },
+	{ value: 'replace', label: $L('Show Original Title') },
+	{ value: 'subtitle', label: $L('Show as Sub-Title') },
+	{ value: 'parentheses', label: $L('Show in Parentheses') }
+];
+
+export const getLibraryOriginalTitleModeOptions = () => [
+	{ value: 'off', label: $L('Off') },
+	{ value: 'replace', label: $L('Show Original Title') },
+	{ value: 'parentheses', label: $L('Show in Parentheses') }
+];
+
 export const getNewReleaseDaysOptions = () => [
 	{ value: 7, label: $L('7 days') },
 	{ value: 14, label: $L('14 days') },
@@ -90,12 +103,14 @@ export const getFeaturedItemCountOptions = () => [
 	{ value: 30, label: $L('30 items') }
 ];
 
+// 0 to 25 like every client's blur. 3.1's 10 to 40 steps halve onto the same labels.
 export const getBlurOptions = () => [
 	{ value: 0, label: $L('Off') },
-	{ value: 10, label: $L('Light') },
-	{ value: 20, label: $L('Medium') },
-	{ value: 30, label: $L('Strong') },
-	{ value: 40, label: $L('Heavy') }
+	{ value: 5, label: $L('Light') },
+	{ value: 10, label: $L('Medium') },
+	{ value: 15, label: $L('Strong') },
+	{ value: 20, label: $L('Heavy') },
+	{ value: 25, label: $L('Maximum') }
 ];
 
 export const getDetailsOpacityOptions = () => [

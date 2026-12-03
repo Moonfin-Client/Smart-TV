@@ -143,7 +143,7 @@ const boot = async () => {
   registerDefaultShaders(renderer.stage.shManager)
   renderer.stage.renderer.textDefer = TEXT_DEFER
   loadFonts(rendererFonts(isWebOS()))
-  onThemeFonts((id) => loadFonts(themeFonts(id)).catch((e) => console.warn('[boot] theme fonts', e)))
+  onThemeFonts((name) => loadFonts(themeFonts(name)).catch((e) => console.warn('[boot] theme fonts', e)))
 
   // A handle for DevTools, tools/cdp.mjs and the component lab.
   window.__moonfin = { getActivePage, getStore, auth, router, renderer, activeElement }

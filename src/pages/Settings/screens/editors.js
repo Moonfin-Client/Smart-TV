@@ -6,10 +6,11 @@ import $L from '../../../services/i18n.js'
 import * as settings from '../../../state/settings.js'
 import { api, createApiForServer, getServerType, getServerUrl, getUserId } from '../../../services/jellyfinApi.js'
 import { canKeepAsComplete } from '../../../services/incompleteRecordings.js'
+import { ownersSupported } from '../../../services/recordingOwners.js'
 import { defaultSettings } from '../../../context/defaultSettings.js'
 import { DEFAULT_HOME_ROWS } from '../../../utils/homeLayout.js'
 import { ratingKey } from '../../../utils/ratingSources.js'
-import { findServerSection, isPickedRow, isSameServer, isSectionTypeRow, isSeerrSliderRow, makePickedRow, makeSeerrSliderRow, serverKey } from '../../../utils/pickedRows.js'
+import { findServerSection, isActiveServerRow, isPickedRow, isSectionTypeRow, isSeerrSliderRow, makePickedRow, makeSeerrSliderRow, mergeFoundRows, otherSavedServerKeys, serverKey } from '../../../utils/pickedRows.js'
 import { getGenresIncludeTypes } from '../../../utils/homeRowSorting.js'
 import { isSupportedSlider, loadDiscoverSliders, reconcileSliderRows } from '../../../utils/seerrSliders.js'
 import { getSeerrHomeRowConfigs, SEERR_CONFIG_TO_SECTION } from '../../../utils/seerrHomeRows.js'
@@ -21,7 +22,7 @@ import { DETAIL_SECTION_GROUPS, offeredSections, sectionVisibility, toggleHidden
 import { BORDER_REST, ROW, TOGGLE, dp, textWidth } from '../../../ui/components/settings/look.js'
 import { buttonsBlock, cancelSave, inputBlock, spinnerBlock } from '../../../ui/components/settings/blocks.js'
 import { COLUMN_W, layoutCard } from '../../../ui/components/settings/layoutRows.js'
-import connectionPool from '../../../services/connectionPool.js'
+import connectionPool, { oneAccountPerServer } from '../../../services/connectionPool.js'
 import { resetLibraryScope } from '../../../services/libraryScope.js'
 import serverLogger from '../../../services/serverLogger.js'
 import { fetchCustomRow, constructSourceUrl } from '../../../services/externalRowsApi.js'
@@ -31,7 +32,7 @@ import { loadLibraries } from '../../../state/homeRows.js'
 import { getStore } from '../../../state/store.js'
 import { browseRefresh } from '../../../state/browseCache.js'
 import { getChipLabel, getExternalRowSortByOptions, getExternalRowSortOrderOptions, getImageTypeOptions, getLabel, getRatingSourceOptions } from '../settingsOptions.js'
-import { HOME_ROW_GROUPS, editorRowName, homeRowGroup, homeRowSource, isHomeRowVisibleByGates, mergeFoundRows, pickedRowLabel } from '../homeSectionsModel.js'
+import { HOME_ROW_GROUPS, editorRowName, homeRowGroup, homeRowSource, isHomeRowVisibleByGates, pickedRowLabel } from '../homeSectionsModel.js'
 import { toggleEntry } from '../schemaEntries.js'
 
 export const SCREENS = {}
@@ -139,30 +140,25 @@ const groupLabel = (group) => {
 }
 
 // A Silo row's title in the app's language, for the editor to show. The saved row keeps Silo's title.
-export const serverRowLabel = (sections, serverUrl, row) => {
-  if (!row || row.source !== 'server' || (row.serverUrl && !isSameServer(row.serverUrl, serverUrl))) return null
+export const serverRowLabel = (sections, serverUrl, row, others = null) => {
+  if (!row || row.source !== 'server' || (row.serverUrl && !isActiveServerRow(row.serverUrl, serverUrl, others))) return null
   const section = findServerSection(sections || [], row)
   return (section && section.label) || null
 }
 
-const rowTitle = (item, sections) =>
-  isPickedRow(item) || isSeerrSliderRow(item) ? serverRowLabel(sections, getServerUrl(), item) || item.name : editorRowName($L(item.name))
+// Every address the other saved servers are known by, to tell which rows are this server's.
+const othersOf = (page) => otherSavedServerKeys(getServerUrl(), page.ctx.accounts)
 
-// One sign in per server other than this one.
-const otherServers = (servers, url) => {
-  const seen = [serverKey(url)]
-  return (servers || []).filter((server) => {
-    const key = serverKey(server.url)
-    if (seen.indexOf(key) >= 0) return false
-    seen.push(key)
-    return true
-  })
-}
+const rowTitle = (item, sections, others) =>
+  isPickedRow(item) || isSeerrSliderRow(item) ? serverRowLabel(sections, getServerUrl(), item, others) || item.name : editorRowName($L(item.name))
+
+// The account each server other than this one is read with, as merged libraries reads it.
+const otherServers = (servers, active, url) => oneAccountPerServer(servers, active).filter((server) => serverKey(server.url) !== serverKey(url))
 
 // Everything that can have a row of its own: the collections, genres and playlists of the lists
 // switched on, the collections of the other signed in servers while multi-server libraries is on,
 // and Silo's own home sections.
-const findPickableRows = async (s, servers, rows) => {
+const findPickableRows = async (s, servers, active, rows) => {
   const lists = []
   const url = getServerUrl()
   const add = (source, serverUrl, request) =>
@@ -175,7 +171,7 @@ const findPickableRows = async (s, servers, rows) => {
   if (s.displayCollectionsRows) {
     add('collections', url, api.getCollections(PICKABLE_LIMIT))
     if (s.unifiedLibraryMode) {
-      otherServers(servers, url).forEach((server) => {
+      otherServers(servers, active, url).forEach((server) => {
         const serverApi = createApiForServer(server.url, server.accessToken, server.userId, server.serverType || 'jellyfin')
         add('collections', server.url, serverApi.getCollections(PICKABLE_LIMIT))
       })
@@ -185,7 +181,8 @@ const findPickableRows = async (s, servers, rows) => {
   if (s.displayPlaylistsRows) add('playlists', url, api.getPlaylists())
   // A Silo section a section-type row (from Moonbase's defaults) already stands for isn't listed again.
   if (getServerType() === 'silo') {
-    const typed = rows.filter((row) => isSectionTypeRow(row) && (!row.serverUrl || isSameServer(row.serverUrl, url))).map((row) => row.itemId)
+    const others = otherSavedServerKeys(url, servers)
+    const typed = rows.filter((row) => isSectionTypeRow(row) && (!row.serverUrl || isActiveServerRow(row.serverUrl, url, others))).map((row) => row.itemId)
     add(
       'server',
       url,
@@ -228,13 +225,13 @@ const openHomeRows = (page, view) => {
   // A failed slider read leaves the slider rows alone, rather than reading as Seerr having none.
   // Silo's own sections, read once per open, name its rows in the app's language.
   Promise.all([
-    findPickableRows(s, page.ctx.accounts, rows).catch(() => []),
+    findPickableRows(s, page.ctx.accounts, page.ctx.activeServer, rows).catch(() => []),
     s.useMoonfinPlugin ? loadDiscoverSliders({ force: true }).catch(() => null) : null,
     getServerType() === 'silo' && api.getServerHomeSections ? api.getServerHomeSections().catch(() => []) : [],
   ]).then(
     ([found, sliders, sections]) => {
       const reconciled = sliders ? reconcileSliderRows(rows, sliders, getServerUrl()) : { rows, changed: false }
-      const merged = mergeFoundRows(reconciled.rows, found)
+      const merged = mergeFoundRows(reconciled.rows, found, getServerUrl(), othersOf(page))
       // A pick or slider the server dropped or renamed is saved right away.
       if (merged.changed || reconciled.changed) settings.set('homeRows', withOrder(merged.rows))
       view.opened = listKey(merged.rows)
@@ -260,7 +257,7 @@ const toggleRowIn = (list, id) => {
   return [...rest.slice(0, after), { ...row, enabled: true }, ...rest.slice(after)].map((entry, index) => ({ ...entry, order: index }))
 }
 
-const homeRowsVisible = (page, view, row) => isHomeRowVisibleByGates(row, settings.all(), view.liveTv, getServerUrl(), page.ctx.seerr.pluginInfo)
+const homeRowsVisible = (page, view, row, others) => isHomeRowVisibleByGates(row, settings.all(), view.liveTv, getServerUrl(), page.ctx.seerr.pluginInfo, others)
 
 SCREENS.homeRows = {
   clean: true,
@@ -278,7 +275,8 @@ SCREENS.homeRows = {
   entries: (page, view) => {
     if (!view.rows) openHomeRows(page, view)
     if (view.loading) return [spinnerBlock('spin')]
-    const visible = view.rows.filter((row) => homeRowsVisible(page, view, row))
+    const others = othersOf(page)
+    const visible = view.rows.filter((row) => homeRowsVisible(page, view, row, others))
     const enabled = visible.filter((row) => row.enabled)
     const disabled = visible.filter((row) => !row.enabled)
     const subtitle = (item) => {
@@ -295,7 +293,7 @@ SCREENS.homeRows = {
     }
     // Only enabled rows move, and a press steps over the ones the gates hide.
     const move = (id) => (pg, direction) => {
-      const shown = view.rows.filter((row) => row.enabled && homeRowsVisible(pg, view, row))
+      const shown = view.rows.filter((row) => row.enabled && homeRowsVisible(pg, view, row, others))
       const at = shown.findIndex((row) => row.id === id)
       const target = shown[at + direction]
       if (at < 0 || !target) return
@@ -313,7 +311,7 @@ SCREENS.homeRows = {
       out.push(
         reorderEntry({
           sid: 'homerow-' + item.id,
-          title: rowTitle(item, view.sections),
+          title: rowTitle(item, view.sections, others),
           subtitle: subtitle(item),
           checkbox: true,
           enabled: true,
@@ -348,7 +346,7 @@ SCREENS.homeRows = {
         out.push(
           reorderEntry({
             sid: 'homerow-' + item.id,
-            title: rowTitle(item, view.sections),
+            title: rowTitle(item, view.sections, others),
             subtitle: subtitle(item),
             checkbox: true,
             enabled: false,
@@ -405,7 +403,7 @@ const LAYOUT_ICONS = {
     trailer: 'movie_outlined', watchWithGroup: 'groups_rounded', watched: 'check_circle_outline', favorite: 'favorite_border',
     personalRating: 'star_outline', goToSeries: 'tv', playlist: 'playlist_add', collection: 'library_add', deleteFiles: 'delete_outline',
     artwork: 'image', seerrWatchlist: 'bookmark_border', seerrReportIssue: 'report_problem_outlined', seerrManage: 'rule',
-    keepAsComplete: 'task_alt', admin: 'settings',
+    keepAsComplete: 'task_alt', addToMyRecordings: 'bookmark_border', admin: 'settings',
   },
   osd: {
     favorite: 'favorite_border', chapters: 'bookmark_outline_rounded', episodes: 'video_library_outlined', subtitles: 'subtitles_outlined',
@@ -425,11 +423,13 @@ const LAYOUT_DESCRIPTIONS = {
 }
 
 // The details row, the player controls and the metadata row differ only in their keys and catalog.
-// Keep as Complete is only offered when the server has Live TV and its recordings can be managed.
+// Keep as Complete is only offered when the server has Live TV and its recordings can be managed, and
+// Add to My Recordings when it has Live TV and the plugin keeps recording owners.
 const layoutKeys = (kind, hasLiveTv) => {
   if (kind === 'osd') return { catalog: OSD_BUTTONS, orderKey: OSD_ORDER_KEY, hiddenKey: OSD_HIDDEN_KEY }
   if (kind === 'metadata') return { catalog: DETAIL_METADATA, orderKey: DETAIL_METADATA_ORDER_KEY, hiddenKey: DETAIL_METADATA_HIDDEN_KEY }
-  const catalog = canKeepAsComplete() && hasLiveTv ? DETAIL_BUTTONS : DETAIL_BUTTONS.filter((item) => item.id !== 'keepAsComplete')
+  const offered = { keepAsComplete: canKeepAsComplete() && hasLiveTv, addToMyRecordings: ownersSupported() && hasLiveTv }
+  const catalog = DETAIL_BUTTONS.filter((item) => offered[item.id] !== false)
   return { catalog, orderKey: DETAIL_ORDER_KEY, hiddenKey: DETAIL_HIDDEN_KEY }
 }
 

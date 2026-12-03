@@ -16,11 +16,10 @@ const TYPES_WITH_EPISODES = ['Series', 'Season', 'Episode'];
 
 export const showsEpisodes = (type) => TYPES_WITH_EPISODES.indexOf(type) >= 0;
 
-// A page without episodes has no rail to put extras in, so they open from a button in the row
-// instead. Kids Mode keeps to its own fixed set of buttons. The list is already empty when the
-// Extras section is switched off.
-export const showsExtrasButton = (type, extras, kidsMode) =>
-	!showsEpisodes(type) && !kidsMode && extras.length > 0;
+// Extras open from a button in the row, a show's included, since its rail holds only episodes. Kids
+// Mode keeps to its own fixed set of buttons. The list is already empty when the Extras section is
+// switched off.
+export const showsExtrasButton = (extras, kidsMode) => !kidsMode && extras.length > 0;
 
 // What the Extras button opens, one widescreen grid per kind of extra.
 export const minimalistExtrasCard = (extras) => ({

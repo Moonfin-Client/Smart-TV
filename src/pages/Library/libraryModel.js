@@ -15,6 +15,16 @@ export const FOLDER_DETAIL_TYPES = ['Series', 'BoxSet', 'Playlist', 'MusicAlbum'
 // folder too, so sorting on IsFolder would put every show ahead of every movie.
 export const DIRECTORY_TYPES = 'Folder,CollectionFolder,UserView,PhotoAlbum'
 
+// Counting runs the whole query a second time. A collapsed browse pays that on every page and a walk
+// through the library (Group By, search, a letter jump) on each of its pages, so those count once and
+// reuse the first page's total. Plex, Silo, merged libraries, the artist lists and the rating sort
+// page their own way, which is null here. A walk's pages grow once the first thousand are in.
+export const libraryPaging = ({ serverType, merged, own, sortKey, collapsed, walk, fetched }) => {
+  if (!(collapsed || walk) || merged || own || sortKey === 'MyRating') return null
+  if (serverType !== 'jellyfin' && serverType !== 'emby') return null
+  return { limit: walk && fetched >= 1000 ? 1000 : 300, skipCount: fetched > 0 }
+}
+
 // What a music library's grid shows, picked in its Sort & Filter's Show section.
 export const MUSIC_CONTENT_TYPES = [
   { key: 'albums', label: 'Albums', itemType: 'MusicAlbum' },

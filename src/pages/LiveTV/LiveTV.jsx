@@ -14,20 +14,25 @@ import * as settings from '../../state/settings.js'
 import { api, getServerUrl } from '../../services/jellyfinApi.js'
 import { createLiveTvGuideStore } from '../../services/liveTvGuideStore.js'
 import { getLiveTvLastChannelId, loadLiveTvLastChannel, setLiveTvLastChannelId } from '../../services/liveTvLastChannel.js'
-import { isLiveTvLibrary } from '../../utils/liveTvLibrary.js'
+import { canManageLiveTv, isLiveTvLibrary } from '../../utils/liveTvLibrary.js'
 import { getImageUrl } from '../../utils/helpers.js'
 import { formatClockTime, formatDayLabel } from '../../utils/clock.js'
 import { KEYS, pageDirection, remoteShortcut } from '../../utils/keys.js'
+import { heldPaging } from '../../utils/longPress.js'
 import {
   CELL_KINDS, CHANNEL_SORTS, DEFAULT_SERIES_CHOICE, GUIDE_FILTERS, artworkSource, buildRowCells, clampAnchorInto,
-  episodeTitleOf, floorToHalfHour, genreFor, guideLeftEdge, isLiveAt, programAiringAt, programEnd, programStart,
+  episodeTitleOf, floorToHalfHour, genreFor, guideLeftEdge, hasSeriesTimer, hasTimer, isLiveAt, programAiringAt, programEnd, programStart,
   reanchorSelection, recordingMark, resolveCellIndexAt, seasonEpisodeLabel, seriesChoiceFlags, seriesChoiceOf,
 } from '../../utils/liveTvGuide.js'
 import { RECORD_OUTCOME, outcomeAddsFutureShowing, recordAiring, recordAiringMessage, recordPromptChannel } from '../../utils/recordAiring.js'
 import {
   GRID_H, PX, ROW_H, WINDOW_MS, barModels, cellModels, channelModel, chipModels, collapse, flattenCells, heroModel, marqueeItems,
 } from '../../ui/components/livetv/guideModels.js'
-import { datePopup, programPopup, recordPromptPopup, seriesPopup, sortPopup } from '../../ui/components/livetv/livetvPopups.js'
+import { datePopup, fromStartPopup, programPopup, recordPromptPopup, seriesPopup, sharedPopup, sortPopup } from '../../ui/components/livetv/livetvPopups.js'
+import {
+  claimRecording, freshOtherOwners, lookupOwners, ownersSupported, programOwners,
+} from '../../services/recordingOwners.js'
+import { sameId } from '../Player/liveRecording.js'
 
 // The program guide: filter chips, the hero that previews the focused program, the window bar, and
 // the grid of channels and their programs, with liveTvGuideStore holding the data. Only the rows near
@@ -406,6 +411,18 @@ export default function LiveTV(props) {
     my.pending = null
     focusCellAt(p.row, resolveCellIndexAt(cells, p.anchorTime))
   }
+  const pager = heldPaging()
+  const page = (dir) => {
+    if (my.onChannel) focusChannelRow(Math.max(0, Math.min(my.channels.length - 1, my.row + dir * rowsPerViewport())))
+    else pageRows(dir)
+  }
+  // A held Up or Down pages through the grid once the hold has built up. True when it took the key.
+  const heldPage = (e, dir) => {
+    const step = pager.step(e, dir)
+    if (step === 0 || st.zone !== 'grid' || !st.count) return false
+    if (step) page(step)
+    return true
+  }
   const pageRows = (dir) => {
     const list = my.channels
     if (!list.length) return
@@ -639,11 +656,27 @@ export default function LiveTV(props) {
     cycle()
   }
 
-  const watchChannel = (channelId) => {
+  const tune = (channelId) => {
+    setLiveTvLastChannelId(channelId)
+    router.to(`/player/${channelId}`, { live: true })
+  }
+  // A channel whose airing program is being recorded first asks whether to watch it live or the
+  // recording from its start. Back on that question stays in the guide.
+  const watchChannel = async (channelId) => {
     const ch = my.channels.find((c) => c.Id === channelId)
-    if (!ch) return
-    setLiveTvLastChannelId(ch.Id)
-    router.to(`/player/${ch.Id}`, { live: true })
+    if (!ch || my.tuning) return
+    const airing = programAiringAt(my.store.unfilteredProgramsForChannel(ch.Id), Date.now())
+    if (!hasTimer(airing)) return tune(ch.Id)
+    my.tuning = true
+    const recording = await api.getLiveTvRecordings({ isInProgress: true }).then(
+      (r) => ((r && r.Items) || []).find((it) => sameId(it.TimerId, airing.TimerId)) || null,
+      () => null,
+    )
+    my.tuning = false
+    if (!my.store || !active()) return
+    if (!recording) return tune(ch.Id)
+    my.busy = false
+    openPopup('fromStart', { channelId: ch.Id, recording }, fromStartPopup(recording.Name))
   }
   const selectCell = () => {
     const ch = my.channels[my.row]
@@ -666,10 +699,23 @@ export default function LiveTV(props) {
     st.popup = model
     if (popupRef) popupRef.setFocus()
   }
-  const openProgram = (program) => {
+  const showProgram = (program) => {
     openPopup('program', { program }, programPopup({
-      program, channel: my.store.channelForId(program.ChannelId), now: Date.now(), clockDisplay: settings.get('clockDisplay'),
+      program, channel: my.store.channelForId(program.ChannelId), now: Date.now(), clockDisplay: settings.get('clockDisplay'), canManage: canManageLiveTv(),
+      owners: ownersSupported() ? programOwners(program) : null,
     }))
+  }
+  // Who owns the recording decides the buttons, so it's read first, but a slow or failed read doesn't
+  // hold the popup up.
+  const openProgram = (program) => {
+    if (!ownersSupported() || (!hasTimer(program) && !hasSeriesTimer(program))) return showProgram(program)
+    if (my.opening) return
+    my.opening = true
+    const read = lookupOwners({ timerIds: [program.TimerId], seriesTimerIds: [program.SeriesTimerId] })
+    Promise.race([read, new Promise((resolve) => later(resolve, 2000))]).then(() => {
+      my.opening = false
+      if (my.store && active() && !st.popup) showProgram(program)
+    })
   }
   const closePopup = (refocus = true) => {
     st.popup = null
@@ -697,12 +743,24 @@ export default function LiveTV(props) {
       showToast(failure)
     }
   }
-  // The Record prompt, answered by onPopup. Back answers null.
-  const prompt = (p) => new Promise((resolve) => {
+  // A question in place of the open popup, answered by onPopup, which puts that popup back. Back answers null.
+  const ask = (model) => new Promise((resolve) => {
     my.resolvePrompt = resolve
     my.promptReturn = { kind: my.popupKind, data: my.popupData, model: st.popup }
-    openPopup('prompt', null, recordPromptPopup({ ...p, clockDisplay: settings.get('clockDisplay') }))
+    openPopup('prompt', null, model)
   })
+  const prompt = (p) => ask(recordPromptPopup({ ...p, clockDisplay: settings.get('clockDisplay') }))
+  // Other users who own the recording are named before it's canceled or changed. True to go ahead.
+  const confirmShared = async (kind, id, change) => {
+    if (my.busy) return false
+    my.busy = true
+    const others = await freshOtherOwners(kind, id)
+    my.busy = false
+    // Backed out of the program popup while the owners were read.
+    if (my.popupKind !== 'program') return false
+    if (!others.length) return true
+    return (await ask(sharedPopup(change ? 'change' : 'cancel', others))) === 'go'
+  }
   const settlePrompt = (choice) => {
     const resolve = my.resolvePrompt
     my.resolvePrompt = null
@@ -790,18 +848,32 @@ export default function LiveTV(props) {
           await s.refreshRecordings()
         }, $L('Series recording updated'), $L('Unable to update series recording'))
       }
+    } else if (kind === 'fromStart') {
+      closePopup(false)
+      if (id === 'start') router.to(`/player/${data.recording.Id}`)
+      else if (id === 'live') tune(data.channelId)
     } else if (kind === 'program') {
       const program = data.program
       const channel = s.channelForId(program.ChannelId)
       const favorite = !!(channel && channel.UserData && channel.UserData.IsFavorite === true)
       if (id === 'record') {
         if (program.TimerId == null) recordProgram(program)
-        else runAction(() => s.toggleProgramRecording(program), $L('Recording cancelled'), $L('Failed to cancel recording'))
+        else {
+          confirmShared('timer', program.TimerId).then(
+            (go) => go && runAction(() => s.toggleProgramRecording(program), $L('Recording cancelled'), $L('Failed to cancel recording')),
+          )
+        }
+      } else if (id === 'join') {
+        runAction(() => claimRecording('timer', program.TimerId), $L('Program set to record'), $L('Unable to create recording'))
+      } else if (id === 'joinSeries') {
+        runAction(() => claimRecording('series', program.SeriesTimerId), $L('Series set to record'), $L('Unable to create series recording'))
       } else if (id === 'seriesSettings') {
-        openSeriesSettings(program)
+        confirmShared('series', program.SeriesTimerId, true).then((go) => go && openSeriesSettings(program))
       } else if (id === 'series') {
         if (program.SeriesTimerId != null) {
-          runAction(() => s.toggleSeriesRecording(program), $L('Series recording cancelled'), $L('Failed to cancel series recording'))
+          confirmShared('series', program.SeriesTimerId).then(
+            (go) => go && runAction(() => s.toggleSeriesRecording(program), $L('Series recording cancelled'), $L('Failed to cancel series recording')),
+          )
         } else {
           openPopup('series', { program, rule: null }, seriesPopup(DEFAULT_SERIES_CHOICE))
         }
@@ -879,8 +951,9 @@ export default function LiveTV(props) {
     my.pending = null
   }
 
-  const up = () => {
+  const up = (e) => {
     onKey()
+    if (heldPage(e, -1)) return
     if (st.zone === 'chips') return
     if (st.zone === 'bar') return focusChip(0)
     if (!st.count) return
@@ -890,8 +963,9 @@ export default function LiveTV(props) {
     } else if (my.row === 0) focusBar(my.lastBar)
     else moveVertically(-1)
   }
-  const down = () => {
+  const down = (e) => {
     onKey()
+    if (heldPage(e, 1)) return
     if (st.zone === 'chips') return focusBar(my.lastBar)
     if (st.zone === 'bar') {
       if (!st.count) return
@@ -982,11 +1056,10 @@ export default function LiveTV(props) {
       router.to('/recordings')
       return true
     }
-    const page = pageDirection(code)
-    if (page && st.zone === 'grid' && st.count) {
+    const dir = pageDirection(code)
+    if (dir && st.zone === 'grid' && st.count) {
       onKey()
-      if (my.onChannel) focusChannelRow(Math.max(0, Math.min(my.channels.length - 1, my.row + page * rowsPerViewport())))
-      else pageRows(page)
+      page(dir)
       return true
     }
     if (code >= KEYS.NUM_0 && code <= KEYS.NUM_9) {
@@ -995,8 +1068,8 @@ export default function LiveTV(props) {
     }
     return false
   }
-  const handle = (fn) => () => {
-    fn()
+  const handle = (fn) => (e) => {
+    fn(e)
     return true
   }
 
@@ -1053,6 +1126,8 @@ export default function LiveTV(props) {
       }}
       onUp={handle(up)}
       onDown={handle(down)}
+      onUpRelease={pager.release}
+      onDownRelease={pager.release}
       onLeft={handle(left)}
       onRight={handle(right)}
       onEnter={handle(enterKey)}

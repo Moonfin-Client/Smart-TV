@@ -9,7 +9,7 @@ import { getStore } from '../../state/store.js'
 import { reactive } from '../../state/reactive.js'
 import { getActiveServer } from '../../services/multiServerManager.js'
 import { moonfinPing } from '../../services/seerrApi.js'
-import { getAvailableThemeList, isBuiltInThemeId } from '../../theme/themeRegistry.js'
+import { builtInFocusColor, getAvailableThemeList, isBuiltInThemeId } from '../../theme/themeRegistry.js'
 import { markComplete, remainingSteps } from '../../utils/setupWizardGate.js'
 import { STEP_INFO, LANGUAGE_PATH, tourDescription } from '../../ui/components/account/setupSteps.js'
 import { columnScroll, listScroll } from '../../ui/components/account/setupScroll.js'
@@ -330,7 +330,7 @@ export default function SetupWizard() {
   // Theme is written straight away rather than held back with the rest, so the wizard restyles around you.
   const pickOption = (value) => {
     if (info().settingKey) pick(info().settingKey, value)
-    else settings.update({ visualTheme: value, customThemeId: '' })
+    else settings.update({ visualTheme: value, customThemeId: value, focusBorderColor: builtInFocusColor(value) })
   }
   const openPicker = (key) => {
     const lists = {

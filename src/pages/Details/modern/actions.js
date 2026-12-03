@@ -71,6 +71,7 @@ export const catalogue = (p) => {
       { id: 'seerrSwapRelease', when: sr.showsSwapRelease, icon: 'swapRelease', label: $L('Get a different release') },
     ] },
     { id: 'keepAsComplete', icon: 'keepAsComplete', label: $L('Keep as Complete'), when: p.canKeepAsComplete },
+    { id: 'addToMyRecordings', icon: 'watchlist', label: $L('Add to My Recordings'), when: p.canClaimRecording },
     { id: 'admin', icon: 'admin', label: $L('Admin Controls'), when: p.canIdentify },
   ]
 }

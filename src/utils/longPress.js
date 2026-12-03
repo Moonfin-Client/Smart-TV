@@ -37,3 +37,33 @@ export const holdPress = () => {
 		}
 	};
 };
+
+// Up or Down held in the guide moves a row at a time for HOLD_BEFORE_PAGING_MS, then a page at a
+// time, but no faster than one page per HELD_PAGE_EVERY_MS however quickly the remote repeats.
+// Older engines don't flag repeats, so a key counts as held from its press until its release.
+export const HOLD_BEFORE_PAGING_MS = 1500;
+export const HELD_PAGE_EVERY_MS = 350;
+export const heldPaging = () => {
+	let held = null;
+	let pagesFrom = 0;
+	let pagedAt = 0;
+	return {
+		// 0 moves one row, dir pages that way, and null drops a repeat while the last page settles.
+		step: (e, dir, now = Date.now()) => {
+			const repeat = e.repeat || held === e.keyCode;
+			held = e.keyCode;
+			if (!repeat) {
+				pagesFrom = now + HOLD_BEFORE_PAGING_MS;
+				pagedAt = 0;
+				return 0;
+			}
+			if (now < pagesFrom) return 0;
+			if (now - pagedAt < HELD_PAGE_EVERY_MS) return null;
+			pagedAt = now;
+			return dir;
+		},
+		release: (e) => {
+			if (e.keyCode === held) held = null;
+		}
+	};
+};

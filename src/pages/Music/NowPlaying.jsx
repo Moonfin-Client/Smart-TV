@@ -17,6 +17,7 @@ import { getAmbientPalette, accentPalette } from '../../utils/ambientPalette.js'
 import { formatPlaybackDuration, formatPlaybackTrailingTime } from '../../utils/playbackTimeLabels.js'
 import * as player from '../../state/audioPlayer.js'
 import * as settings from '../../state/settings.js'
+import { trackLinks } from './trackLinks.js'
 
 const { audio } = player
 
@@ -73,6 +74,12 @@ export default function NowPlaying() {
   const track = () => (audio.itemId ? player.current() : null)
   const art = createMemo(() => trackArt(track()))
   const album = () => (track() && track().Album) || ''
+  const links = createMemo(() => trackLinks(track()))
+  const goToLabel = () => {
+    const l = links()
+    if (l.length !== 1) return $L('Go to Album or Artist')
+    return l[0].kind === 'album' ? $L('Go to Album') : $L('Go to Artist')
+  }
   const infoY = () => {
     const h = 518 + 21 + 60 + (audio.artist ? 6 + 35 : 0) + (album() ? 4 + 30 : 0)
     return PANEL_Y + (PANEL_H - h) / 2
@@ -103,6 +110,7 @@ export default function NowPlaying() {
     const list = [
       { id: 'favorite', icon: st.favorite ? 'mus_p_favorite_filled' : 'mus_p_favorite', label: $L('Favorite'), active: st.favorite, x: 40 },
       { id: 'addToPlaylist', icon: 'mus_p_playlist_add', label: $L('Add to Playlist'), x: 132 },
+      { id: 'goTo', icon: 'core_album', label: goToLabel(), x: 224 },
       { id: 'shuffle', icon: 'mus_p_shuffle', label: $L('Shuffle'), active: audio.shuffle, x: 702 },
       { id: 'previous', icon: 'mus_p_previous', label: $L('Previous'), disabled: !(audio.orderVersion >= 0 && player.hasPrev()) && !audio.shuffle, x: 810 },
       // The player starts unpaused, so a track still loading shows Pause.
@@ -119,8 +127,10 @@ export default function NowPlaying() {
         { id: 'queue', icon: 'mus_p_queue', label: $L('Up Next'), active: panel() === 'queue', selected: panel() === 'queue', x: 1796 }
       )
     }
-    return list.map((b, i) => ({ ...b, i }))
+    return list.filter((b) => b.id !== 'goTo' || links().length).map((b, i) => ({ ...b, i }))
   })
+  // The page takes the player's place, so playing from it can't stack a second player on this one.
+  const openLink = (link) => router.to((link.kind === 'album' ? '/album/' : '/artist/') + link.id, {}, { replace: true })
   const dockFocus = () => (!st.modalOpen && st.row === 'bottom' ? st.dcur : -1)
   // The bar and the times follow a scrub while it's under way.
   const shown = () => (st.scrubTo >= 0 ? st.scrubTo : audio.position)
@@ -134,7 +144,7 @@ export default function NowPlaying() {
     })
   const seekColors = createMemo(() => {
     const t = theme()
-    return { track: t.rangeTrack, buffered: t.rangeTrack.slice(0, 7) + 'cc', fill: t.rangeProgress, thumb: t.rangeThumb }
+    return { track: t.rangeTrack, buffered: t.seekbarBuffered, fill: t.rangeProgress, thumb: t.rangeThumb }
   })
   const timeY = 908 + 7.4
 
@@ -217,6 +227,18 @@ export default function NowPlaying() {
       if (!t || !modals) return
       st.modalOpen = true
       modals.openAddTo('playlist', t)
+    } else if (btn.id === 'goTo') {
+      const list = links()
+      if (list.length === 1) return openLink(list[0])
+      if (!list.length || !modals) return
+      st.modalOpen = true
+      const rows = list.map((l, i) => ({
+        id: String(i),
+        icon: l.kind === 'album' ? 'core_album' : 'core_person',
+        label: l.name || $L('Album'),
+        detail: l.kind === 'album' ? $L('Go to Album') : $L('Go to Artist'),
+      }))
+      modals.openList($L('Go to Album or Artist'), rows, (id) => list[Number(id)] && openLink(list[Number(id)]))
     } else if (btn.id === 'shuffle') player.toggleShuffle()
     else if (btn.id === 'repeat') player.cycleRepeat()
     else if (btn.id === 'previous') player.previous()
@@ -259,6 +281,18 @@ export default function NowPlaying() {
     },
   }
 
+  // Go To comes and goes with the track, so the dock cursor follows its button, not its place.
+  createEffect(
+    on(buttons, (list, prev) => {
+      const keep = (i) => {
+        const id = prev ? prev[i] && prev[i].id : 'playPause'
+        const at = list.findIndex((b) => b.id === id)
+        return at >= 0 ? at : Math.min(i, list.length - 1)
+      }
+      st.dcur = keep(st.dcur)
+      if (st.dockNote >= 0) st.dockNote = keep(st.dockNote)
+    })
+  )
   createEffect(
     on(
       () => audio.itemId,

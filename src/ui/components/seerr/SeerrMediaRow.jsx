@@ -1,6 +1,7 @@
-import { For, createEffect, createMemo, createSelector, createSignal, on, onCleanup, untrack } from 'solid-js'
+import { For, Show, createEffect, createMemo, createSelector, createSignal, on, onCleanup, untrack } from 'solid-js'
 import SeerrPosterCard from './SeerrPosterCard.jsx'
 import RatingsRow from '../home/RatingsRow.jsx'
+import CarouselPanel from '../home/CarouselPanel.jsx'
 import { artLoaded, noteArt, warmArt } from '../home/cards.js'
 import { lineCount } from '../games/wrap.js'
 import { uiFont, cssShift, textWidth } from '../../text.js'
@@ -12,9 +13,11 @@ import { pointerFocus } from '../../../app/pointer.js'
 // overview under it. The row owns Left, Right and Enter, and tells the page onRowFocus(rowIndex,
 // card), onRowSelect(rowIndex, card), onRowMore(rowIndex) near its end and onRowGrow(rowIndex,
 // extra) as an open card's text pushes the rows under it down. Its node has focusIndex(i), and
-// `startIndex` is where focus starts.
+// `startIndex` is where focus starts. With `look.carousel` the cards don't grow and Home's Carousel
+// panel under them shows the row's current title.
 // row: { key, title, cards: [{ ...SeerrPosterCard model, x, wide, overview, overviewFont, raw }] }
-// look: { inset, titleSize, itemsBottom, openMs, focus, leftNav, posterW, posterH, openW, mdb }
+// look: { inset, titleSize, itemsBottom, openMs, focus, leftNav, posterW, posterH, openW, mdb,
+// carousel, panelShadow, hideOverview }
 const GAP = 28
 const ART_WAIT_MS = 300
 const WARM_REACH = 2
@@ -27,8 +30,16 @@ const CAPTION_ROOM = 89
 // The scroller's right padding.
 const PAD_RIGHT = 33
 const OPEN_EASE = 'cubic-bezier(0.65, 0, 0.35, 1)'
+// The Carousel panel's height, the gap over it and the room under it, as Home's rowBox has them.
+const PANEL_GAP = 18
+const PANEL_H = 556
+const PANEL_BOTTOM = 70
 
 export const CORE_GAP = GAP
+
+const laneHeight = (look) => 10 + look.posterH + (look.carousel ? 0 : CAPTION_ROOM) + look.itemsBottom
+// A row's height without an open card's text: the title line, the lane and, for Carousel, the panel.
+export const seerrRowHeight = (look) => 40 + laneHeight(look) + (look.carousel ? PANEL_GAP + PANEL_H + PANEL_BOTTOM : 0)
 
 export default function SeerrMediaRow(props) {
   const [cur, setCur] = createSignal(props.startIndex || 0)
@@ -76,7 +87,7 @@ export default function SeerrMediaRow(props) {
     const lines = Math.min(3, lineCount(overview(), 20, 'regular', detailsW(), textWidth))
     return Math.max(0, textTop() + overviewTop() + lines * 28 - (L().posterH + CAPTION_ROOM))
   })
-  const laneH = () => 10 + L().posterH + CAPTION_ROOM + L().itemsBottom
+  const laneH = () => laneHeight(L())
   createEffect(on(grow, (h) => props.onRowGrow && props.onRowGrow(props.rowIndex, h), { defer: true }))
   createEffect(on(ratingsItem, (it) => !it && setRatingsH(0), { defer: true }))
   const glide = () => (L().openMs ? { duration: L().openMs, easing: OPEN_EASE } : undefined)
@@ -87,16 +98,19 @@ export default function SeerrMediaRow(props) {
     clearTimeout(wait)
     setOpen(false)
     if (!c) return
-    if (c.wide && !artLoaded(c.wide)) {
-      warmArt(c.wide)
-      wait = setTimeout(() => {
-        noteArt(c.wide)
-        setOpen(true)
-      }, ART_WAIT_MS)
-    } else setOpen(true)
     const list = cards()
-    for (let i = Math.max(0, cur() - WARM_REACH); i <= Math.min(list.length - 1, cur() + WARM_REACH); i++) {
-      if (i !== cur() && list[i].wide) warmArt(list[i].wide)
+    // A Carousel card doesn't grow, so its wide art is never shown.
+    if (!L().carousel) {
+      if (c.wide && !artLoaded(c.wide)) {
+        warmArt(c.wide)
+        wait = setTimeout(() => {
+          noteArt(c.wide)
+          setOpen(true)
+        }, ART_WAIT_MS)
+      } else setOpen(true)
+      for (let i = Math.max(0, cur() - WARM_REACH); i <= Math.min(list.length - 1, cur() + WARM_REACH); i++) {
+        if (i !== cur() && list[i].wide) warmArt(list[i].wide)
+      }
     }
     if (props.onRowFocus) props.onRowFocus(props.rowIndex, c)
     // A row that pages asks for more once focus is among its last few cards.
@@ -130,7 +144,7 @@ export default function SeerrMediaRow(props) {
       x={props.x || 0}
       y={props.y || 0}
       width={1920}
-      height={40 + laneH() + grow()}
+      height={seerrRowHeight(L()) + grow()}
       onFocusChanged={(has) => {
         setOn(has)
         if (has) return settle()
@@ -207,6 +221,19 @@ export default function SeerrMediaRow(props) {
             </text>
           </view>
         </view>
+      </view>
+      <view>
+        <Show when={L().carousel}>
+          <CarouselPanel
+            x={L().inset}
+            y={40 + laneH() + PANEL_GAP}
+            w={1920 - 2 * L().inset}
+            item={card() ? card().raw : null}
+            look={L()}
+            rowFocused={on_()}
+            hideOverview={L().hideOverview}
+          />
+        </Show>
       </view>
     </view>
   )

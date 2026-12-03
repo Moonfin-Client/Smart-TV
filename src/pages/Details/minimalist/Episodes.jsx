@@ -27,7 +27,8 @@ import { pointerFocus } from '../../../app/pointer.js'
 // top), enterTabs(at) and enterRail().
 // Calls onEpisodesEdge(dir) ('up' off the top part, 'down' off the rail, 'left' as above),
 // onEpisodeSelect(ep) on OK, onEpisodeLong(ep) on a held OK when given, onEpisodesFocus({y, h}) as
-// a part takes focus, in section pixels, and onEpisodesResize(h) when a picked season changes it.
+// a part takes focus, in section pixels, onEpisodesResize(h) when a picked season changes it, and
+// onSeasonShown(number) on every draw with the season the rail shows.
 const CLEARANCE = 20
 const SMALL = { w: 266, gap: 20, barH: 63, barGap: 18 }
 const LARGE = { gap: 34, barH: 73, barGap: 10 }
@@ -103,6 +104,7 @@ export default function Episodes(props) {
       const numbers = Array.from(groups.keys())
       const arrivedIn = it.Type === 'Episode' ? it.ParentIndexNumber : undefined
       const season = effectiveSeason(numbers, m.picked, arrivedIn)
+      if (props.onSeasonShown) props.onSeasonShown(season)
       const list = groups.get(season) || []
       m.list = list
       const showsTabs = numbers.length > 1

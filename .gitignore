@@ -29,6 +29,9 @@ public/ass-fallback-font.ttf
 # test clips for the Xbox probe, made by probe/make-clips.cjs
 xbox/probe/media
 
+# left over from the old build-clis package in tools
+tools/package-lock.json
+
 # misc
 .DS_Store
 .vscode

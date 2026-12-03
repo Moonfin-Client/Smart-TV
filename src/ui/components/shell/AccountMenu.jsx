@@ -5,7 +5,7 @@ import ProfileCarousel, { carouselHeight } from '../account/ProfileCarousel.jsx'
 import PillRow from '../account/PillRow.jsx'
 import { switcherColors } from '../account/look.js'
 import { rowFont, rowUiFont } from '../settings/rowFont.js'
-import { getUserImageUrl } from '../../../services/jellyfinApi.js'
+import { getUserImageUrl, refreshSavedSiloAvatars } from '../../../services/jellyfinApi.js'
 import * as multiServerManager from '../../../services/multiServerManager.js'
 import * as settings from '../../../state/settings.js'
 import { loadServers } from '../../../state/auth.js'
@@ -67,7 +67,7 @@ export default function AccountMenu(props) {
     const active = current ? list.findIndex((s) => s.serverId === current.serverId && s.userId === current.userId) : -1
     const me = active >= 0 ? list[active] : null
     setStart(Math.max(0, active))
-    setItems(
+    const build = () =>
       list.map((s, i) => {
         const on = i === active
         const tag = on && store.user && store.user.PrimaryImageTag ? store.user.PrimaryImageTag : s.primaryImageTag
@@ -83,8 +83,12 @@ export default function AccountMenu(props) {
           lines,
           server: s,
         }
-      }),
-    )
+      })
+    setItems(build())
+    // Silo lists only the signed-in account's profiles, so the other accounts' pictures are read with their own logins.
+    if (list.some((s) => s.serverType === 'silo')) {
+      refreshSavedSiloAvatars(list).then((recorded) => recorded && setItems(build()))
+    }
     // Sign Out already takes a Silo profile's whole household, so Sign Out All Users is only
     // offered for more than that.
     setOthers(me ? list.some((s) => s !== me && !multiServerManager.sameSiloHousehold(s, me)) : list.length > 1)
@@ -94,15 +98,7 @@ export default function AccountMenu(props) {
     if (items().length) carousel.setFocus()
     else focusPills('addUser')
   })
-  const onPill = async (id) => {
-    if (id !== 'signOutAll') return tell(id)
-    // Every saved server goes, including ones kept after their last user signed out, and then
-    // App's Sign Out finds nobody left and goes to sign-in.
-    // shortcut: Silo logins aren't ended on the server here. Add that along with Silo sign-out.
-    const unique = await multiServerManager.getUniqueServers().catch(() => [])
-    for (let i = 0; i < unique.length; i++) await multiServerManager.removeServer(unique[i].serverId)
-    tell('signOut')
-  }
+  const onPill = (id) => tell(id)
   return (
     <view
       ref={props.ref}
