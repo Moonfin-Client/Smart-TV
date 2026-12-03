@@ -339,6 +339,8 @@ export default function SetupWizard() {
   }
   // Theme is written straight away rather than held back with the rest, so the wizard restyles around you.
   const pickOption = (value) => {
+    // A settings pull can swap the bar under the style step, leaving focus on the other bar's option.
+    if (!options().some((o) => o.value === value)) return
     if (info().settingKey) pick(info().settingKey, value)
     else settings.update({ visualTheme: value, customThemeId: value, focusBorderColor: builtInFocusColor(value) })
   }
