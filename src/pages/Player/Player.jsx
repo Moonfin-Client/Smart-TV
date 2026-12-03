@@ -571,7 +571,9 @@ export default function Player(props) {
         if (mine !== my.startGen || gone) return
       }
       // The track the file starts on, which stays when the TV can't decode the one it was asked for and Silo couldn't send it.
-      const startsOn = fileDefault || audioStreams[0]
+      // Read from the answer, since Silo can have moved to another original file, whose indexes are its own.
+      const answered = info.audioStreams || audioStreams
+      const startsOn = answered.find((a) => a.isDefault) || answered[0]
       // The subtitle is settled before the url plays, since a burn-in one needs the stream again.
       let choice = await resolveInitialSubtitle(info, item, picks.subtitleStreamIndex, st, keepStartTrack && startsOn ? startsOn : startingAudio)
       if (choice && choice.isBurnIn) {
@@ -2123,7 +2125,8 @@ export default function Player(props) {
       const playable = !engine.usesAvplay() || (await playback.canPlayAudioStreamNatively(asServerAudioStream(target)))
       notNative = !playable
       try {
-        if (playable && engine.switchAudio(index, streams)) {
+        // A track Silo is still being asked for moves its plan, so it's told about this one too.
+        if (playable && !my.audioAsk && engine.switchAudio(index, streams)) {
           playback.updateCurrentSession({ audioStreamIndex: index })
           return
         }
@@ -2134,11 +2137,21 @@ export default function Player(props) {
     await reloadWithAudio(index, notNative)
   }
   async function reloadWithAudio(index, notNative) {
-    const at = my.pos
+    let at = my.pos
     s.buffering = true
     try {
-      const info = await playback.changeAudioStream(index, Math.floor(at * TICKS), notNative)
-      if (!info || gone) return
+      // One ask at a time, so the last pick is planned last, and one a newer pick replaced is dropped.
+      const ask = Promise.resolve(my.audioAsk).then(() => {
+        if (gone || index !== my.audioIndex) return null
+        at = my.pos
+        return playback.changeAudioStream(index, Math.floor(at * TICKS), notNative)
+      })
+      const settled = ask.catch(() => {}).then(() => {
+        if (my.audioAsk === settled) my.audioAsk = null
+      })
+      my.audioAsk = settled
+      const info = await ask
+      if (!info || gone || index !== my.audioIndex) return
       // A direct play url the element already has wouldn't load again.
       const direct = info.playMethod === playback.PlayMethod.DirectPlay
       const url = direct ? `${info.url}${info.url.indexOf('?') >= 0 ? '&' : '?'}_audioSwitch=${Date.now()}` : info.url
