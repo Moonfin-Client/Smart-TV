@@ -67,6 +67,8 @@ import { detailsData, playRoute, withServer } from '../../state/libraryRoutes.js
 import { bookReader } from '../../utils/books.js'
 import { incompleteLineFor, loadAnimeMarks } from './detailMarks.js'
 import { canKeepAsComplete, keepAsComplete, onIncompleteRecordings } from '../../services/incompleteRecordings.js'
+import { canClaimItem, claimRecording, lookupOwners, onRecordingOwners, ownersCoverServer } from '../../services/recordingOwners.js'
+import { canManageLiveTv } from '../../utils/liveTvLibrary.js'
 import { loadBookSeries } from '../../ui/components/books/bookLibraryData.js'
 import { loadSeerrOnlyRecord, seerrOnlyOverlay } from '../Seerr/seerrOnly.js'
 import { layoutHero, contentLeft, overviewHeight, PAD_BOTTOM, SCREEN_W, PAD_RIGHT, ratingEntries } from './modern/hero.js'
@@ -268,6 +270,8 @@ export default function Details(props) {
     await whenReady()
     if (!ctx.alive()) return
     m.item = item
+    // Whether a recording is someone else's decides Add to My Recordings, which follows a moment later.
+    if (!item.IsFolder && ownersCoverServer(m.srv)) lookupOwners({ itemIds: [item.Id] })
     showNav()
     m.lists.cast = withServer(props.server, peopleOf(item))
     // The page draws before the tracks it opens on are worked out (that can read the season first),
@@ -576,6 +580,7 @@ export default function Details(props) {
       .replace(/\s+/g, ' ')
       .trim()
     const tagline = showsSection('tagline') && it.Taglines && it.Taglines[0]
+    m.claimable = canClaimItem(it, m.srv)
     const actionInput = {
       item: it,
       settings: s,
@@ -594,6 +599,7 @@ export default function Details(props) {
       canChangeArtwork: admin && ARTWORK_TYPES.indexOf(t) >= 0,
       canIdentify: admin && IDENTIFIABLE_TYPES.indexOf(t) >= 0,
       canKeepAsComplete: Boolean(incomplete) && canKeepAsComplete(),
+      canClaimRecording: m.claimable && canManageLiveTv(),
       resumeTimeText: it.UserData && it.UserData.PlaybackPositionTicks > 0 ? formatDuration(it.UserData.PlaybackPositionTicks) : '',
       isReadableBook: t === 'Book' && !!bookReader(it),
       offersStreamOptions: supportsSelection && !isKidsMode(s),
@@ -904,6 +910,11 @@ export default function Details(props) {
       keepAsComplete(it.Id).then(
         () => toast($L('Marked as complete')),
         () => toast($L('Unable to mark as complete')),
+      )
+    } else if (id === 'addToMyRecordings') {
+      claimRecording('item', it.Id).then(
+        () => toast($L('Added to My Recordings')),
+        () => toast($L('Unable to create recording')),
       )
     } else if (id.indexOf('seerr') === 0) modal('openSeerr', id, m.seerr, it)
   }
@@ -1297,9 +1308,11 @@ export default function Details(props) {
   onMount(() => {
     const unsub = userDataSync.subscribe(synced)
     const unsubIncomplete = onIncompleteRecordings(() => m.item && paint())
+    const unsubOwners = onRecordingOwners(() => m.item && canClaimItem(m.item, m.srv) !== m.claimable && paint())
     onCleanup(() => {
       unsub()
       unsubIncomplete()
+      unsubOwners()
     })
     createEffect(on(() => props.id, start))
   })

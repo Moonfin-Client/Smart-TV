@@ -5,6 +5,7 @@ import {
 } from '../../utils/liveTvGuide.js'
 import { recordAiring, recordAiringMessage } from '../../utils/recordAiring.js'
 import { canManageLiveTv } from '../../utils/liveTvLibrary.js'
+import { recordProgram, recordSeries } from '../../services/recordingOwners.js'
 
 const MINUTE = 60000
 
@@ -153,7 +154,7 @@ export const createLiveRecording = ({
         const outcome = await recordAiring({
           program: current,
           start: new Date(programStart(current)),
-          createTimer: () => a.createLiveTvTimer(current.Id),
+          createTimer: () => recordProgram(a, current.Id),
           prompt,
           setLoading,
           stillValid: () => {
@@ -179,7 +180,7 @@ export const createLiveRecording = ({
     recordSeries(key) {
       const a = api()
       const current = state.program
-      return run(() => a.createLiveTvSeriesTimer(current.Id, seriesChoiceFlags(key)), $L('Series set to record'), $L('Unable to create series recording'))
+      return run(() => recordSeries(a, current.Id, seriesChoiceFlags(key)), $L('Series set to record'), $L('Unable to create series recording'))
     },
     cancelSeries() {
       const a = api()

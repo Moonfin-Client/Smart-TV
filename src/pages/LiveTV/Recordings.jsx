@@ -9,7 +9,7 @@ import { cssShift, displayFont, fontFor, normalShift, textWidth, uiFont } from '
 import { activeThemeId } from '../../ui/theme.js'
 import { hex } from '../../ui/color.js'
 import { reactive } from '../../state/reactive.js'
-import { getStore } from '../../state/store.js'
+import { getStore, toast } from '../../state/store.js'
 import { router } from '../../app/router.js'
 import { configureIncomplete } from '../../ui/components/livetv/incompleteSetup.js'
 import * as settings from '../../state/settings.js'
@@ -24,7 +24,11 @@ import { formatDuration, getImageUrl } from '../../utils/helpers.js'
 import { parseServerDate } from '../../utils/serverDate.js'
 import { seriesChoiceFlags, seriesChoiceOf } from '../../utils/liveTvGuide.js'
 import { LH, addText, popupModel } from '../../ui/components/livetv/guideModels.js'
-import { BTN, REC_DANGER, seriesPopup } from '../../ui/components/livetv/livetvPopups.js'
+import { BTN, REC_DANGER, seriesPopup, sharedPopup } from '../../ui/components/livetv/livetvPopups.js'
+import {
+  claimRecording, freshOtherOwners, isMine, loadRecordingsScope, lookupOwners, mineView, onRecordingOwners, ownerBadge, ownerLineText,
+  othersOf, ownersOf, ownersSupported, ownsAnything, readMine, readOwnItems, saveRecordingsScope,
+} from '../../services/recordingOwners.js'
 import { nextStop } from '../../ui/components/settings/focusStops.js'
 
 // The Recordings, Schedule and Series Recordings tabs as rails of cards, and the popups a card opens
@@ -39,6 +43,10 @@ const RAIL_H = 18 + LH + 12 + LANE_H
 const CARD_STEP = 318
 const COVER = { resizeMode: { type: 'cover' } }
 const RING = { width: 3, color: hex('#ffffff') }
+// The owner badge's pictures: the user's own ringed in the accent cyan, which never reads as focus here,
+// and everyone else's thinly outlined so a dark picture still shows on dark artwork.
+const ME_RING = { width: 3, color: hex('#00a4dc') }
+const OWNER_RING = { width: 1.5, color: hex('#ffffff80') }
 // Under Neon Pulse the titles take the display face and glow pink, the subtitles turn cyan and the
 // focus ring is pink.
 const neonOn = () => activeThemeId(settings.all()) === 'neon_pulse'
@@ -98,6 +106,8 @@ export default function Recordings(props) {
     emptyText: '',
     trackH: BODY_H,
     popup: null,
+    // The Mine | Everyone switch's track, while the plugin keeps recording owners.
+    track: null,
   })
   const my = {
     rows: { recent: [], series: [], movies: [], sports: [], kids: [] },
@@ -108,6 +118,13 @@ export default function Recordings(props) {
     lanes: [],
     scrollX: null,
     sel: null,
+    // What the user owns, while the plugin keeps owners. Null hides Mine, My Recordings and the owner badges.
+    mine: null,
+    myItems: [],
+    scope: 'everyone',
+    ownersOn: false,
+    loads: 0,
+    reading: false,
   }
   let root
   let popupRef = null
@@ -137,8 +154,10 @@ export default function Recordings(props) {
     }, () => {})
   }
   const load = async () => {
+    const run = ++my.loads
     st.loading = true
-    const [recent, series, movies, sports, kids, seriesTimers] = await Promise.all([
+    my.ownersOn = ownersSupported()
+    const [recent, series, movies, sports, kids, seriesTimers, , mine, saved] = await Promise.all([
       api.getLiveTvRecordings({ limit: 40 }).catch(() => null),
       api.getLiveTvRecordings({ limit: 60, isSeries: true }).catch(() => null),
       api.getLiveTvRecordings({ limit: 60, isMovie: true }).catch(() => null),
@@ -146,22 +165,64 @@ export default function Recordings(props) {
       api.getLiveTvRecordings({ limit: 60, isKids: true }).catch(() => null),
       api.getLiveTvSeriesTimers().catch(() => null),
       reloadTimers(),
+      readMine(),
+      loadRecordingsScope(),
     ])
+    if (run !== my.loads) return
     const items = (r) => (r && r.Items) || []
     my.rows = { recent: items(recent), series: items(series), movies: items(movies), sports: items(sports), kids: items(kids) }
     my.seriesTimers = items(seriesTimers)
+    const myItems = mine ? await readOwnItems(mine.itemIds) : []
+    if (run !== my.loads) return
+    my.mine = mine
+    my.myItems = myItems
+    // A first visit opens on Mine only when the user owns something the server still has.
+    my.scope = !mine ? 'everyone' : saved || (ownsAnything(mine, my.timers, my.seriesTimers) ? 'mine' : 'everyone')
     st.loading = false
     build()
+    lookupAll()
+  }
+  // One owners read for everything the page shows.
+  const lookupAll = () => {
+    if (!my.mine) return
+    const r = my.rows
+    const itemIds = []
+    ;[r.recent, r.series, r.movies, r.sports, r.kids, my.myItems].forEach((list) => list.forEach((it) => itemIds.push(it.Id)))
+    lookupOwners({ timerIds: my.timers.map((t) => t.Id), seriesTimerIds: my.seriesTimers.map((t) => t.Id), itemIds })
+  }
+  // A claim changes what the user owns, so My Recordings and Mine read it again.
+  const refreshMine = async () => {
+    const run = my.loads
+    const mine = await readMine()
+    if (!mine || run !== my.loads) return
+    const items = await readOwnItems(mine.itemIds)
+    if (run !== my.loads) return
+    my.mine = mine
+    my.myItems = items
+    build()
+  }
+  const mineOnly = () => !!my.mine && my.scope === 'mine'
+  const shown = () => (mineOnly() ? mineView(my.mine, my.myItems, my.timers, my.seriesTimers) : { rows: my.rows, timers: my.timers, seriesTimers: my.seriesTimers })
+  // Everyone's view names every owner on a card, Mine only the others, so cards that are only yours stay clean.
+  // The badge sits in the thumbnail's bottom right corner, clear of the incomplete badge top left.
+  const badgeFor = (it) => {
+    if (!my.mine) return { badge: [], badgeX: 0 }
+    const kind = it.kind === 'recording' ? 'item' : it.kind === 'timer' ? 'timer' : 'series'
+    const b = mineOnly() ? ownerBadge(othersOf(kind, it.payload.Id)) : ownerBadge(ownersOf(kind, it.payload.Id), { me: true })
+    return { badge: b.badge, badgeX: 300 - 9 - b.width }
   }
   const railsFor = () => {
     const server = getServerUrl()
     const rec = (r) => ({ payload: r, kind: 'recording', image: recordingImageUrl(server, r), title: r.Name, sub: joinParts(r.ChannelName, r.EpisodeTitle) })
     const timer = (t) => ({ payload: t, kind: 'timer', image: recordingImageUrl(server, t.ProgramInfo), title: t.Name, sub: joinParts(t.ChannelName, t.ProgramInfo && t.ProgramInfo.EpisodeTitle) })
+    const view = shown()
     if (st.tab === 'recordings') {
       const cutoff = Date.now() + 86400000
-      const soon = my.timers.filter((t) => t.StartDate && new Date(t.StartDate).getTime() < cutoff)
-      const r = my.rows
+      const soon = view.timers.filter((t) => t.StartDate && new Date(t.StartDate).getTime() < cutoff)
+      const r = view.rows
+      // Everyone's view starts with the user's own. In Mine every row is already theirs.
       return [
+        { title: $L('My Recordings'), items: my.mine && !mineOnly() ? my.myItems.map(rec) : [] },
         { title: $L('Scheduled in Next 24 Hours'), items: soon.map(timer) },
         { title: $L('Recent Recordings'), items: r.recent.map(rec) },
         { title: $L('TV Series'), items: r.series.map(rec) },
@@ -172,7 +233,7 @@ export default function Recordings(props) {
     }
     if (st.tab === 'schedule') {
       const groups = {}
-      my.timers.forEach((t) => {
+      view.timers.forEach((t) => {
         if (!t.StartDate) return
         const start = new Date(t.StartDate)
         const key = dayKey(start)
@@ -181,22 +242,25 @@ export default function Recordings(props) {
       })
       return Object.keys(groups).sort().map((k) => ({ title: friendlyDate(groups[k].date), items: groups[k].items.map(timer) }))
     }
-    if (!my.seriesTimers.length) return []
+    if (!view.seriesTimers.length) return []
     return [{
       title: '',
-      items: my.seriesTimers.map((s) => ({
+      items: view.seriesTimers.map((s) => ({
         payload: s, kind: 'seriesTimer', image: '', series: true, title: s.Name,
         sub: joinParts(s.RecordAnyChannel ? $L('All channels') : s.ChannelName, s.DayPattern),
       })),
     }]
   }
   const build = () => {
-    const r = my.rows
-    const count = r.recent.length + r.series.length + r.movies.length + r.sports.length + r.kids.length
+    const view = shown()
+    const r = view.rows
+    // A recording can sit in several rows, Recent and TV Series say, so each counts once.
+    const seen = {}
+    ;[r.recent, r.series, r.movies, r.sports, r.kids, mineOnly() ? [] : my.myItems].forEach((list) => list.forEach((it) => (seen[it.Id] = true)))
     const labels = [
-      { id: 'recordings', label: `${$L('Recordings')} (${count})` },
-      { id: 'schedule', label: `${$L('Schedule')} (${my.timers.length})` },
-      { id: 'series', label: `${$L('Series Recordings')} (${my.seriesTimers.length})` },
+      { id: 'recordings', label: `${$L('Recordings')} (${Object.keys(seen).length})` },
+      { id: 'schedule', label: `${$L('Schedule')} (${view.timers.length})` },
+      { id: 'series', label: `${$L('Series Recordings')} (${view.seriesTimers.length})` },
     ]
     // Right aligned: 12 between the tab pills and 18 before the back arrow.
     let x = 1884 - 69 - 18
@@ -210,6 +274,19 @@ export default function Recordings(props) {
     tabs.forEach((p, i) => {
       p.i = i
     })
+    // Mine | Everyone sit on one track left of the tabs, so they read as a switch rather than two
+    // more tabs. They take 4 and 5, since 3 is the back arrow.
+    let track = null
+    if (my.mine) {
+      x -= 12
+      const right = x
+      ;[{ id: 'everyone', label: $L('Everyone'), i: 5 }, { id: 'mine', label: $L('Mine'), i: 4 }].forEach((l) => {
+        const w = Math.round(textWidth(l.label, 20) + 42)
+        x -= w
+        tabs.unshift({ k: l.id, id: l.id, i: l.i, x, y: 31.5, w, h: 44, label: l.label, on: my.scope === l.id, quiet: true, ty: 10 + normalShift(20) })
+      })
+      track = { x: x - 2, w: right - x + 4 }
+    }
     const rails = railsFor()
     my.rails = rails
     const titles = []
@@ -226,15 +303,19 @@ export default function Recordings(props) {
     my.lanes = lanes
     batch(() => {
       st.pills = tabs
+      st.track = track
       st.railTitles = titles
       st.lanes = lanes
       st.trackH = Math.max(BODY_H, rails.length * RAIL_H + 18)
-      st.emptyText = rails.length ? '' : st.tab === 'recordings' ? $L('No recordings found') : st.tab === 'schedule' ? $L('No scheduled recordings') : $L('No series recordings')
-      if (st.zone === 'rails' && !rails.length) focusPills(st.pillCur)
+      const noRecordings = mineOnly() ? $L('Recordings you schedule will show up here.') : $L('No recordings found')
+      st.emptyText = rails.length ? '' : st.tab === 'recordings' ? noRecordings : st.tab === 'schedule' ? $L('No scheduled recordings') : $L('No series recordings')
+      if (st.zone === 'pills' && st.pillCur > 3 && !track) focusPills(0)
+      else if (st.zone === 'rails' && !rails.length) focusPills(st.pillCur)
       else if (st.zone === 'rails') focusCard(Math.min(st.rail, rails.length - 1), st.col)
     })
   }
   const cardModel = (it, ri, ci) => ({
+    ...badgeFor(it),
     k: `${ri}-${it.payload.Id}`, fk: `${ri}-${ci}`, c: ci, x: 90 + ci * CARD_STEP - my.scrollX[ri],
     // The card is as tall as its lines: the 168 thumb, 8 and a 33 title line, then 2 and a 33 subtitle line.
     h: it.sub ? 244 : 209,
@@ -246,7 +327,7 @@ export default function Recordings(props) {
   const focusPills = (i) => {
     batch(() => {
       st.zone = 'pills'
-      st.pillCur = Math.max(0, Math.min(3, i))
+      st.pillCur = Math.max(0, Math.min(5, i))
     })
   }
   // Focus scrolls the card into view by the least it takes, keeping the row's 90 side margin so a
@@ -309,14 +390,32 @@ export default function Recordings(props) {
     if (!it) return
     // A timer or series rule only opens for a user who may manage recordings, since all it offers is changing it.
     if (it.kind !== 'recording' && !canManageLiveTv()) return
+    if (it.kind === 'timer') return warnFirst('timer', it.payload, 'sharedTimer', () => openPopup('timer', it.payload))
     openPopup(it.kind, it.payload)
   }
-  const openPopup = (kind, item) => {
+  // Other users who own it get the shared warning in place of the usual popup or change. Backing out
+  // of the popup while the owners are read drops both.
+  const warnFirst = async (kind, item, shared, otherwise) => {
+    if (my.reading) return
+    my.reading = true
+    const sel = my.sel
+    const others = await freshOtherOwners(kind, item.Id)
+    my.reading = false
+    if (!active() || my.sel !== sel) return
+    if (others.length) openPopup(shared, item, others)
+    else await otherwise()
+  }
+  const shareWarning = (kind, others) =>
+    sharedPopup(kind === 'sharedDelete' ? 'delete' : kind === 'sharedChange' ? 'change' : 'cancel', others, REC_DANGER())
+  const openPopup = (kind, item, others = []) => {
     my.sel = { kind, item }
     let m
-    if (kind === 'recording') {
+    if (kind.indexOf('shared') === 0) {
+      m = shareWarning(kind, others)
+    } else if (kind === 'recording') {
       const buttons = [{ id: 'play', label: $L('Play'), ...BTN() }]
       const incomplete = incompleteText(incompleteRecordingFor(item.Id), settings.get('clockDisplay'))
+      if (my.mine && canManageLiveTv() && isMine('item', item.Id) === false) buttons.push({ id: 'claim', label: $L('Add to My Recordings'), ...BTN() })
       if (incomplete && canKeepAsComplete()) buttons.push({ id: 'keep', label: $L('Keep as Complete'), ...BTN() })
       buttons.push({ id: 'delete', label: $L('Delete'), ...REC_DANGER() }, { id: 'close', label: $L('Close'), ...BTN() })
       m = popupModel({
@@ -340,13 +439,17 @@ export default function Recordings(props) {
       // No is the default so a stray OK can't cancel anything.
       m.focus = 'no'
     } else if (kind === 'seriesTimer') {
+      // Someone not recording the series is offered to join it in place of its settings.
+      const offerJoin = !!my.mine && isMine('series', item.Id) === false
+      const line = my.mine ? ownerLineText(othersOf('series', item.Id)) : ''
       m = popupModel({
         width: 700, bg: '#1a1a2e', title: item.Name || '', titleStyle: neonTitle(), titleGap: 18,
         buttons: [
           { id: 'close', label: $L('Close'), ...BTN() },
-          { id: 'settings', label: $L('Series Settings'), ...BTN() },
+          offerJoin ? { id: 'joinSeries', label: $L('Add Series to My Recordings'), ...BTN() } : { id: 'settings', label: $L('Series Settings'), ...BTN() },
           { id: 'cancelSeries', label: $L('Cancel Series Recording'), ...REC_DANGER() },
         ],
+        body: line ? (ctx) => addText(ctx, 'owners', 0, line, { size: 21, color: '#ffffffb3' }) : undefined,
       })
       m.focus = 'close'
     } else if (kind === 'seriesChoice') {
@@ -364,43 +467,67 @@ export default function Recordings(props) {
     my.sel = null
     if (root) root.setFocus()
   }
+  const deleteRecording = async (item) => {
+    await api.deleteItem(item.Id)
+    Object.keys(my.rows).forEach((k) => {
+      my.rows[k] = my.rows[k].filter((r) => r.Id !== item.Id)
+    })
+    my.myItems = my.myItems.filter((r) => r.Id !== item.Id)
+    closePopup()
+    build()
+  }
+  const cancelTimer = async (item) => {
+    await api.cancelLiveTvTimer(item.Id)
+    // A read started before the cancel can still return the canceled timer.
+    my.reads.applied = ++my.reads.started
+    my.timers = my.timers.filter((t) => t.Id !== item.Id)
+    closePopup()
+    build()
+  }
+  const cancelSeries = async (item) => {
+    await api.cancelLiveTvSeriesTimer(item.Id)
+    my.seriesTimers = my.seriesTimers.filter((s) => s.Id !== item.Id)
+    reloadTimers()
+    closePopup()
+    build()
+  }
+  const join = (kind, item, done, failed) => {
+    closePopup()
+    return claimRecording(kind, item.Id).then(() => {
+      toast(done)
+      refreshMine()
+    }, () => toast(failed))
+  }
   const onPopup = async (id) => {
     const sel = my.sel
     if (!sel) return
     const item = sel.item
-    if (id === 'back' || id === 'close' || id === 'no') return closePopup()
+    if (id === 'back' || id === 'close' || id === 'no' || (id === 'keep' && sel.kind.indexOf('shared') === 0)) return closePopup()
     try {
       if (sel.kind === 'recording') {
         if (id === 'play') {
           closePopup()
           router.to(`/player/${item.Id}`)
         } else if (id === 'delete') {
-          await api.deleteItem(item.Id)
-          Object.keys(my.rows).forEach((k) => {
-            my.rows[k] = my.rows[k].filter((r) => r.Id !== item.Id)
-          })
-          closePopup()
-          build()
+          await warnFirst('item', item, 'sharedDelete', () => deleteRecording(item))
+        } else if (id === 'claim') {
+          await join('item', item, $L('Added to My Recordings'), $L('Unable to create recording'))
         } else if (id === 'keep') {
           await keepAsComplete(item.Id)
           closePopup()
         }
-      } else if (sel.kind === 'timer' && id === 'yes') {
-        await api.cancelLiveTvTimer(item.Id)
-        // A read started before the cancel can still return the canceled timer.
-        my.reads.applied = ++my.reads.started
-        my.timers = my.timers.filter((t) => t.Id !== item.Id)
-        closePopup()
-        build()
+      } else if (sel.kind === 'sharedDelete' && id === 'go') {
+        await deleteRecording(item)
+      } else if ((sel.kind === 'timer' && id === 'yes') || (sel.kind === 'sharedTimer' && id === 'go')) {
+        await cancelTimer(item)
       } else if (sel.kind === 'seriesTimer') {
-        if (id === 'settings') openPopup('seriesChoice', item)
-        else if (id === 'cancelSeries') {
-          await api.cancelLiveTvSeriesTimer(item.Id)
-          my.seriesTimers = my.seriesTimers.filter((s) => s.Id !== item.Id)
-          reloadTimers()
-          closePopup()
-          build()
-        }
+        if (id === 'settings') await warnFirst('series', item, 'sharedChange', () => openPopup('seriesChoice', item))
+        else if (id === 'joinSeries') await join('series', item, $L('Series set to record'), $L('Unable to create series recording'))
+        else if (id === 'cancelSeries') await warnFirst('series', item, 'sharedSeries', () => cancelSeries(item))
+      } else if (sel.kind === 'sharedChange' && id === 'go') {
+        openPopup('seriesChoice', item)
+      } else if (sel.kind === 'sharedSeries' && id === 'go') {
+        await cancelSeries(item)
       } else if (sel.kind === 'seriesChoice') {
         if (seriesChoiceOf(item) !== id) {
           const updated = { ...item, ...seriesChoiceFlags(id) }
@@ -421,9 +548,17 @@ export default function Recordings(props) {
     if (st.zone === 'lost') return focusCard(st.rail, st.col)
     if (st.zone === 'rails') return selectCard()
     if (st.pillCur === 3) return router.back()
-    const p = st.pills[st.pillCur]
+    const p = st.pills.find((x) => x.i === st.pillCur)
     if (!p) return
-    if (p.id !== st.tab) {
+    if (p.quiet) {
+      if (p.id !== my.scope) {
+        my.scope = p.id
+        saveRecordingsScope(p.id)
+        my.scrollX = null
+        st.scrollY = 0
+        build()
+      }
+    } else if (p.id !== st.tab) {
       st.tab = p.id
       my.scrollX = null
       st.scrollY = 0
@@ -436,6 +571,7 @@ export default function Recordings(props) {
   }
 
   let offIncomplete = null
+  let offOwners = null
   onMount(() => {
     enter()
     configureIncomplete(store.user)
@@ -445,11 +581,20 @@ export default function Recordings(props) {
     offIncomplete = onIncompleteRecordings(() => {
       if (!st.loading) build()
     })
+    // Owner badges follow the owners as they're read. The plugin's support can arrive or go after the
+    // page opened, which changes what it loads.
+    offOwners = onRecordingOwners(() => {
+      if (ownersSupported() !== my.ownersOn) load()
+      else if (!st.loading) build()
+    })
     // A lazy page isn't there when the stack focuses its root, so it takes focus itself.
     if (root && active()) root.setFocus()
   })
   createEffect(on(active, (on) => on && enter(), { defer: true }))
-  onCleanup(() => offIncomplete && offIncomplete())
+  onCleanup(() => {
+    if (offIncomplete) offIncomplete()
+    if (offOwners) offOwners()
+  })
 
   return (
     <view
@@ -483,13 +628,20 @@ export default function Recordings(props) {
         >
           {$L('Recordings')}
         </text>
+        <view x={st.track ? st.track.x : 0} y={29.5} width={st.track ? st.track.w : 0} height={48} borderRadius={30} color="#ffffff1a" alpha={st.track ? 1 : 0} />
         <view>
           <For each={pills.keys()}>
             {(k) => {
               const p = pills.item(k)
               return (
                 <view x={p().x} y={p().y} width={p().w} height={p().h}>
-                  <view width={p().w} height={p().h} borderRadius={30} color={p().on ? '#00a4dcb3' : '#ffffff1a'} alpha={pillOn(p().i) ? 0 : 1} />
+                  <view
+                    width={p().w}
+                    height={p().h}
+                    borderRadius={30}
+                    color={p().on ? '#00a4dcb3' : p().quiet ? '#00000000' : '#ffffff1a'}
+                    alpha={pillOn(p().i) ? 0 : 1}
+                  />
                   <view width={p().w} height={p().h} borderRadius={30} color="#00a4dc" alpha={pillOn(p().i) ? 1 : 0} />
                   <text fontFamily={font} fontSize={20} x={21} y={p().ty} lineHeight={1} color={p().on || pillOn(p().i) ? '#ffffff' : '#ffffffcc'}>
                     {p().label}
@@ -562,6 +714,20 @@ export default function Recordings(props) {
                                   <Show when={c().incomplete}>
                                     <IncompleteBadge x={8} y={8} />
                                   </Show>
+                                </view>
+                                <view x={c().badgeX} y={99}>
+                                  <For each={c().badge}>
+                                    {(o) => (
+                                      <view x={o.x} width={60} height={60}>
+                                        <view width={60} height={60} borderRadius={30} color={o.plus ? '#000000cc' : o.color} />
+                                        <text fontFamily={fontFor(o.plus || o.initial, 'bold')} fontSize={24} x={30} y={13.5 + cssShift(24)} mountX={0.5} lineHeight={33} color="#ffffff">
+                                          {o.plus || o.initial}
+                                        </text>
+                                        <view width={60} height={60} borderRadius={30} src={o.url || ''} textureOptions={COVER} alpha={o.url ? 1 : 0} />
+                                        <view width={60} height={60} borderRadius={30} color="#00000000" border={o.ring ? ME_RING : OWNER_RING} alpha={o.plus ? 0 : 1} />
+                                      </view>
+                                    )}
+                                  </For>
                                 </view>
                                 <text fontFamily={c().titleFont} fontSize={20} y={176 + c().tShift} lineHeight={33} maxWidth={300} maxLines={1} letterSpacing={neonOn() ? 0.4 : 0} color={neonOn() ? '#ff2e92' : '#ffffff'} textShadow={neonOn() ? NEON_GLOW : undefined}>
                                   {c().title}

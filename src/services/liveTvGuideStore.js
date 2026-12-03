@@ -8,6 +8,7 @@ import {
 	DEFAULT_GUIDE_WINDOW_MS, SERVER_FILTERED_CATEGORIES, artworkSource, channelComparator,
 	isCategoryFilter, matchesFilter, programEnd, programStart
 } from '../utils/liveTvGuide';
+import {recordProgram, recordSeries} from './recordingOwners';
 
 const MINUTE = 60000;
 
@@ -490,7 +491,7 @@ export const createLiveTvGuideStore = (api, {sortBy = 'number', now = () => Date
 			if (!program.TimerId) throw new Error(`TimerId missing for scheduled program ${program.Id}`);
 			await api.cancelLiveTvTimer(program.TimerId);
 		} else {
-			await api.createLiveTvTimer(program.Id);
+			await recordProgram(api, program.Id);
 		}
 		await refreshRecordings();
 	};
@@ -500,7 +501,7 @@ export const createLiveTvGuideStore = (api, {sortBy = 'number', now = () => Date
 			if (!program.SeriesTimerId) throw new Error(`SeriesTimerId missing for scheduled series ${program.Id}`);
 			await api.cancelLiveTvSeriesTimer(program.SeriesTimerId);
 		} else {
-			await api.createLiveTvSeriesTimer(program.Id, flags);
+			await recordSeries(api, program.Id, flags);
 		}
 		await refreshRecordings();
 	};

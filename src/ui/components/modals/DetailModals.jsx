@@ -35,6 +35,7 @@ import { audioTrackDetail, isExternalSubtitleStream, numberedTrackName, subtitle
 import { clampRating, clearedRatingPatch, displayRatingLikes, numericRatingPatch, personalRatingOf, starsFromRating, thumbRatingPatch } from '../../../utils/personalRating.js'
 import { playedFilterOptions, playlistSortOptions, PLAYLIST_SORT_RANDOM, SORT_DIR_ASC, SORT_DIR_DESC } from '../../../utils/playlistSortFilter.js'
 import { getStore, toast } from '../../../state/store.js'
+import { freshOtherOwners, ownersCoverServer, sharedDeleteText } from '../../../services/recordingOwners.js'
 import * as settings from '../../../state/settings.js'
 import { parseHiddenMap } from '../../../state/homeRows.js'
 import { router } from '../../../app/router.js'
@@ -608,13 +609,19 @@ export default function DetailModals(props) {
     toast(newName ? $L('Created "{name}" and added item').replace('{name}', newName) : playlist ? $L('Added to playlist') : $L('Added to collection'))
   }
 
-  h.openDelete = (item) => {
+  // A Live TV recording other users also own asks with the shared warning in place of the usual question.
+  h.openDelete = async (item) => {
     const n = item.Name || ''
+    const others = !item.IsFolder && ownersCoverServer(item._serverUrl) ? await freshOtherOwners('item', item.Id) : []
+    if (!alive) return
+    const shared = others.length > 0
     show('dialog', {
       dialog: {
         kind: 'confirm', title: $L('Delete Item?'), initial: 'cancel', toggle: true,
-        message: n ? $L('Are you sure you want to permanently delete "{itemName}"?').replace('{itemName}', n) : $L('Are you sure you want to permanently delete this item?'),
-        buttons: [{ id: 'cancel', label: $L('Cancel') }, { id: 'delete', label: $L('Delete'), danger: true }],
+        message: shared
+          ? sharedDeleteText(others)
+          : n ? $L('Are you sure you want to permanently delete "{itemName}"?').replace('{itemName}', n) : $L('Are you sure you want to permanently delete this item?'),
+        buttons: [{ id: 'cancel', label: shared ? $L('Keep') : $L('Cancel') }, { id: 'delete', label: shared ? $L('Delete for Everyone') : $L('Delete'), danger: true }],
       },
       onPick: async (id) => {
         close()

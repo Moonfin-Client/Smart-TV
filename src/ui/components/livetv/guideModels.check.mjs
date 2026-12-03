@@ -12,7 +12,7 @@ registerHooks({
   },
 })
 const { PX, ROW_H, cellModels, layoutActions, popupModel, rgba, collapse } = await import('./guideModels.js')
-const { sortPopup, programPopup, fromStartPopup } = await import('./livetvPopups.js')
+const { sortPopup, programPopup, fromStartPopup, sharedPopup } = await import('./livetvPopups.js')
 
 assert.equal(ROW_H, 87)
 // The window spans three hours across the 1553 wide program area.
@@ -75,6 +75,18 @@ assert.equal(pop.buttons[0].label, 'Cancel Recording')
 const viewer = programPopup({ program: { ...p, SeriesTimerId: 's' }, channel: null, now, clockDisplay: '12-hour', canManage: false })
 assert.deepEqual(viewer.buttons.map((b) => b.id), ['favorite', 'watch', 'close'])
 assert.equal(viewer.focus, 'watch')
+// Other users' recording: they're named first, a one-off is joined ahead of Cancel and a series
+// rule in place of its settings.
+const alex = { userId: 'a', name: 'Alex' }
+const shared = programPopup({ program: p, channel: null, now, clockDisplay: '12-hour', canManage: true, owners: { others: [alex], joinProgram: true, joinSeries: false } })
+assert.deepEqual(shared.buttons.map((b) => b.id), ['join', 'record', 'series', 'favorite', 'watch', 'close'])
+assert.equal(shared.texts.find((t) => t.k === 'owners0').text, 'Alex is recording this')
+const sharedSeries = programPopup({ program: { ...p, SeriesTimerId: 's' }, channel: null, now, clockDisplay: '12-hour', canManage: true, owners: { others: [], joinProgram: false, joinSeries: true } })
+assert.deepEqual(sharedSeries.buttons.map((b) => b.id), ['record', 'joinSeries', 'series', 'favorite', 'watch', 'close'])
+const warn = sharedPopup('cancel', [alex])
+assert.deepEqual([warn.buttons.map((b) => b.id), warn.focus], [['keep', 'go'], 'keep'])
+assert.deepEqual(sharedPopup('change', []).buttons.map((b) => b.label), ['Keep As Is', 'Change for Everyone'])
+assert.deepEqual(sharedPopup('delete', [alex]).buttons.map((b) => b.label), ['Keep', 'Delete for Everyone'])
 // Watching live is where focus lands on the recording question.
 const fromStart = fromStartPopup('News')
 assert.deepEqual(fromStart.buttons.map((b) => b.id), ['live', 'start'])

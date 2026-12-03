@@ -6,6 +6,7 @@ import $L from '../../../services/i18n.js'
 import * as settings from '../../../state/settings.js'
 import { api, createApiForServer, getServerType, getServerUrl, getUserId } from '../../../services/jellyfinApi.js'
 import { canKeepAsComplete } from '../../../services/incompleteRecordings.js'
+import { ownersSupported } from '../../../services/recordingOwners.js'
 import { defaultSettings } from '../../../context/defaultSettings.js'
 import { DEFAULT_HOME_ROWS } from '../../../utils/homeLayout.js'
 import { ratingKey } from '../../../utils/ratingSources.js'
@@ -402,7 +403,7 @@ const LAYOUT_ICONS = {
     trailer: 'movie_outlined', watchWithGroup: 'groups_rounded', watched: 'check_circle_outline', favorite: 'favorite_border',
     personalRating: 'star_outline', goToSeries: 'tv', playlist: 'playlist_add', collection: 'library_add', deleteFiles: 'delete_outline',
     artwork: 'image', seerrWatchlist: 'bookmark_border', seerrReportIssue: 'report_problem_outlined', seerrManage: 'rule',
-    keepAsComplete: 'task_alt', admin: 'settings',
+    keepAsComplete: 'task_alt', addToMyRecordings: 'bookmark_border', admin: 'settings',
   },
   osd: {
     favorite: 'favorite_border', chapters: 'bookmark_outline_rounded', episodes: 'video_library_outlined', subtitles: 'subtitles_outlined',
@@ -422,11 +423,13 @@ const LAYOUT_DESCRIPTIONS = {
 }
 
 // The details row, the player controls and the metadata row differ only in their keys and catalog.
-// Keep as Complete is only offered when the server has Live TV and its recordings can be managed.
+// Keep as Complete is only offered when the server has Live TV and its recordings can be managed, and
+// Add to My Recordings when it has Live TV and the plugin keeps recording owners.
 const layoutKeys = (kind, hasLiveTv) => {
   if (kind === 'osd') return { catalog: OSD_BUTTONS, orderKey: OSD_ORDER_KEY, hiddenKey: OSD_HIDDEN_KEY }
   if (kind === 'metadata') return { catalog: DETAIL_METADATA, orderKey: DETAIL_METADATA_ORDER_KEY, hiddenKey: DETAIL_METADATA_HIDDEN_KEY }
-  const catalog = canKeepAsComplete() && hasLiveTv ? DETAIL_BUTTONS : DETAIL_BUTTONS.filter((item) => item.id !== 'keepAsComplete')
+  const offered = { keepAsComplete: canKeepAsComplete() && hasLiveTv, addToMyRecordings: ownersSupported() && hasLiveTv }
+  const catalog = DETAIL_BUTTONS.filter((item) => offered[item.id] !== false)
   return { catalog, orderKey: DETAIL_ORDER_KEY, hiddenKey: DETAIL_HIDDEN_KEY }
 }
 

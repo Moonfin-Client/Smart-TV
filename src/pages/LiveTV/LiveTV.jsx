@@ -21,14 +21,17 @@ import { KEYS, pageDirection, remoteShortcut } from '../../utils/keys.js'
 import { heldPaging } from '../../utils/longPress.js'
 import {
   CELL_KINDS, CHANNEL_SORTS, DEFAULT_SERIES_CHOICE, GUIDE_FILTERS, artworkSource, buildRowCells, clampAnchorInto,
-  episodeTitleOf, floorToHalfHour, genreFor, guideLeftEdge, hasTimer, isLiveAt, programAiringAt, programEnd, programStart,
+  episodeTitleOf, floorToHalfHour, genreFor, guideLeftEdge, hasSeriesTimer, hasTimer, isLiveAt, programAiringAt, programEnd, programStart,
   reanchorSelection, recordingMark, resolveCellIndexAt, seasonEpisodeLabel, seriesChoiceFlags, seriesChoiceOf,
 } from '../../utils/liveTvGuide.js'
 import { RECORD_OUTCOME, outcomeAddsFutureShowing, recordAiring, recordAiringMessage, recordPromptChannel } from '../../utils/recordAiring.js'
 import {
   GRID_H, PX, ROW_H, WINDOW_MS, barModels, cellModels, channelModel, chipModels, collapse, flattenCells, heroModel, marqueeItems,
 } from '../../ui/components/livetv/guideModels.js'
-import { datePopup, fromStartPopup, programPopup, recordPromptPopup, seriesPopup, sortPopup } from '../../ui/components/livetv/livetvPopups.js'
+import { datePopup, fromStartPopup, programPopup, recordPromptPopup, seriesPopup, sharedPopup, sortPopup } from '../../ui/components/livetv/livetvPopups.js'
+import {
+  claimRecording, freshOtherOwners, lookupOwners, ownersSupported, programOwners,
+} from '../../services/recordingOwners.js'
 import { sameId } from '../Player/liveRecording.js'
 
 // The program guide: filter chips, the hero that previews the focused program, the window bar, and
@@ -696,10 +699,23 @@ export default function LiveTV(props) {
     st.popup = model
     if (popupRef) popupRef.setFocus()
   }
-  const openProgram = (program) => {
+  const showProgram = (program) => {
     openPopup('program', { program }, programPopup({
       program, channel: my.store.channelForId(program.ChannelId), now: Date.now(), clockDisplay: settings.get('clockDisplay'), canManage: canManageLiveTv(),
+      owners: ownersSupported() ? programOwners(program) : null,
     }))
+  }
+  // Who owns the recording decides the buttons, so it's read first, but a slow or failed read doesn't
+  // hold the popup up.
+  const openProgram = (program) => {
+    if (!ownersSupported() || (!hasTimer(program) && !hasSeriesTimer(program))) return showProgram(program)
+    if (my.opening) return
+    my.opening = true
+    const read = lookupOwners({ timerIds: [program.TimerId], seriesTimerIds: [program.SeriesTimerId] })
+    Promise.race([read, new Promise((resolve) => later(resolve, 2000))]).then(() => {
+      my.opening = false
+      if (my.store && active() && !st.popup) showProgram(program)
+    })
   }
   const closePopup = (refocus = true) => {
     st.popup = null
@@ -727,12 +743,24 @@ export default function LiveTV(props) {
       showToast(failure)
     }
   }
-  // The Record prompt, answered by onPopup. Back answers null.
-  const prompt = (p) => new Promise((resolve) => {
+  // A question in place of the open popup, answered by onPopup, which puts that popup back. Back answers null.
+  const ask = (model) => new Promise((resolve) => {
     my.resolvePrompt = resolve
     my.promptReturn = { kind: my.popupKind, data: my.popupData, model: st.popup }
-    openPopup('prompt', null, recordPromptPopup({ ...p, clockDisplay: settings.get('clockDisplay') }))
+    openPopup('prompt', null, model)
   })
+  const prompt = (p) => ask(recordPromptPopup({ ...p, clockDisplay: settings.get('clockDisplay') }))
+  // Other users who own the recording are named before it's canceled or changed. True to go ahead.
+  const confirmShared = async (kind, id, change) => {
+    if (my.busy) return false
+    my.busy = true
+    const others = await freshOtherOwners(kind, id)
+    my.busy = false
+    // Backed out of the program popup while the owners were read.
+    if (my.popupKind !== 'program') return false
+    if (!others.length) return true
+    return (await ask(sharedPopup(change ? 'change' : 'cancel', others))) === 'go'
+  }
   const settlePrompt = (choice) => {
     const resolve = my.resolvePrompt
     my.resolvePrompt = null
@@ -830,12 +858,22 @@ export default function LiveTV(props) {
       const favorite = !!(channel && channel.UserData && channel.UserData.IsFavorite === true)
       if (id === 'record') {
         if (program.TimerId == null) recordProgram(program)
-        else runAction(() => s.toggleProgramRecording(program), $L('Recording cancelled'), $L('Failed to cancel recording'))
+        else {
+          confirmShared('timer', program.TimerId).then(
+            (go) => go && runAction(() => s.toggleProgramRecording(program), $L('Recording cancelled'), $L('Failed to cancel recording')),
+          )
+        }
+      } else if (id === 'join') {
+        runAction(() => claimRecording('timer', program.TimerId), $L('Program set to record'), $L('Unable to create recording'))
+      } else if (id === 'joinSeries') {
+        runAction(() => claimRecording('series', program.SeriesTimerId), $L('Series set to record'), $L('Unable to create series recording'))
       } else if (id === 'seriesSettings') {
-        openSeriesSettings(program)
+        confirmShared('series', program.SeriesTimerId, true).then((go) => go && openSeriesSettings(program))
       } else if (id === 'series') {
         if (program.SeriesTimerId != null) {
-          runAction(() => s.toggleSeriesRecording(program), $L('Series recording cancelled'), $L('Failed to cancel series recording'))
+          confirmShared('series', program.SeriesTimerId).then(
+            (go) => go && runAction(() => s.toggleSeriesRecording(program), $L('Series recording cancelled'), $L('Failed to cancel series recording')),
+          )
         } else {
           openPopup('series', { program, rule: null }, seriesPopup(DEFAULT_SERIES_CHOICE))
         }
