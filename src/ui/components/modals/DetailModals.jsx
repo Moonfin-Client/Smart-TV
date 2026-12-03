@@ -54,11 +54,13 @@ const describeError = (err) => {
   return (err && err.message) || 'HTTP error'
 }
 // Emby, Plex and Silo take an item off resume and keep its progress. Jellyfin can only clear the
-// play state, and audio is always cleared.
+// play state, and audio is always cleared. A watched item keeps its watched state and play count,
+// so the hide on this device is all it gets there.
 const hideFromResume = (a, item, serverType) => {
   const audio = item.Type === 'Audio' || item.Type === 'AudioBook' || item.MediaType === 'Audio'
   if (serverType === 'silo') return a.hideFromResume(item.Id, item).catch(() => {})
   if ((serverType === 'emby' || serverType === 'plex') && !audio) return a.hideFromResume(item.Id).catch(() => {})
+  if (item.UserData && item.UserData.Played) return Promise.resolve()
   return a.setWatched(item.Id, false).catch(() => {})
 }
 const hideFromNextUp = (a, item, serverType) => (serverType === 'silo' ? a.hideFromNextUp(item).catch(() => {}) : hideFromResume(a, item, serverType))
