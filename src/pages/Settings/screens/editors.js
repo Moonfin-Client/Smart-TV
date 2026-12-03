@@ -9,7 +9,7 @@ import { canKeepAsComplete } from '../../../services/incompleteRecordings.js'
 import { defaultSettings } from '../../../context/defaultSettings.js'
 import { DEFAULT_HOME_ROWS } from '../../../utils/homeLayout.js'
 import { ratingKey } from '../../../utils/ratingSources.js'
-import { findServerSection, isPickedRow, isSameServer, isSectionTypeRow, isSeerrSliderRow, makePickedRow, makeSeerrSliderRow, serverKey } from '../../../utils/pickedRows.js'
+import { findServerSection, isActiveServerRow, isPickedRow, isSectionTypeRow, isSeerrSliderRow, makePickedRow, makeSeerrSliderRow, mergeFoundRows, otherSavedServerKeys, serverKey } from '../../../utils/pickedRows.js'
 import { getGenresIncludeTypes } from '../../../utils/homeRowSorting.js'
 import { isSupportedSlider, loadDiscoverSliders, reconcileSliderRows } from '../../../utils/seerrSliders.js'
 import { getSeerrHomeRowConfigs, SEERR_CONFIG_TO_SECTION } from '../../../utils/seerrHomeRows.js'
@@ -31,7 +31,7 @@ import { loadLibraries } from '../../../state/homeRows.js'
 import { getStore } from '../../../state/store.js'
 import { browseRefresh } from '../../../state/browseCache.js'
 import { getChipLabel, getExternalRowSortByOptions, getExternalRowSortOrderOptions, getImageTypeOptions, getLabel, getRatingSourceOptions } from '../settingsOptions.js'
-import { HOME_ROW_GROUPS, editorRowName, homeRowGroup, homeRowSource, isHomeRowVisibleByGates, mergeFoundRows, pickedRowLabel } from '../homeSectionsModel.js'
+import { HOME_ROW_GROUPS, editorRowName, homeRowGroup, homeRowSource, isHomeRowVisibleByGates, pickedRowLabel } from '../homeSectionsModel.js'
 import { toggleEntry } from '../schemaEntries.js'
 
 export const SCREENS = {}
@@ -139,14 +139,17 @@ const groupLabel = (group) => {
 }
 
 // A Silo row's title in the app's language, for the editor to show. The saved row keeps Silo's title.
-export const serverRowLabel = (sections, serverUrl, row) => {
-  if (!row || row.source !== 'server' || (row.serverUrl && !isSameServer(row.serverUrl, serverUrl))) return null
+export const serverRowLabel = (sections, serverUrl, row, others = null) => {
+  if (!row || row.source !== 'server' || (row.serverUrl && !isActiveServerRow(row.serverUrl, serverUrl, others))) return null
   const section = findServerSection(sections || [], row)
   return (section && section.label) || null
 }
 
-const rowTitle = (item, sections) =>
-  isPickedRow(item) || isSeerrSliderRow(item) ? serverRowLabel(sections, getServerUrl(), item) || item.name : editorRowName($L(item.name))
+// Every address the other saved servers are known by, to tell which rows are this server's.
+const othersOf = (page) => otherSavedServerKeys(getServerUrl(), page.ctx.accounts)
+
+const rowTitle = (item, sections, others) =>
+  isPickedRow(item) || isSeerrSliderRow(item) ? serverRowLabel(sections, getServerUrl(), item, others) || item.name : editorRowName($L(item.name))
 
 // One sign in per server other than this one.
 const otherServers = (servers, url) => {
@@ -185,7 +188,8 @@ const findPickableRows = async (s, servers, rows) => {
   if (s.displayPlaylistsRows) add('playlists', url, api.getPlaylists())
   // A Silo section a section-type row (from Moonbase's defaults) already stands for isn't listed again.
   if (getServerType() === 'silo') {
-    const typed = rows.filter((row) => isSectionTypeRow(row) && (!row.serverUrl || isSameServer(row.serverUrl, url))).map((row) => row.itemId)
+    const others = otherSavedServerKeys(url, servers)
+    const typed = rows.filter((row) => isSectionTypeRow(row) && (!row.serverUrl || isActiveServerRow(row.serverUrl, url, others))).map((row) => row.itemId)
     add(
       'server',
       url,
@@ -234,7 +238,7 @@ const openHomeRows = (page, view) => {
   ]).then(
     ([found, sliders, sections]) => {
       const reconciled = sliders ? reconcileSliderRows(rows, sliders, getServerUrl()) : { rows, changed: false }
-      const merged = mergeFoundRows(reconciled.rows, found)
+      const merged = mergeFoundRows(reconciled.rows, found, getServerUrl(), othersOf(page))
       // A pick or slider the server dropped or renamed is saved right away.
       if (merged.changed || reconciled.changed) settings.set('homeRows', withOrder(merged.rows))
       view.opened = listKey(merged.rows)
@@ -260,7 +264,7 @@ const toggleRowIn = (list, id) => {
   return [...rest.slice(0, after), { ...row, enabled: true }, ...rest.slice(after)].map((entry, index) => ({ ...entry, order: index }))
 }
 
-const homeRowsVisible = (page, view, row) => isHomeRowVisibleByGates(row, settings.all(), view.liveTv, getServerUrl(), page.ctx.seerr.pluginInfo)
+const homeRowsVisible = (page, view, row, others) => isHomeRowVisibleByGates(row, settings.all(), view.liveTv, getServerUrl(), page.ctx.seerr.pluginInfo, others)
 
 SCREENS.homeRows = {
   clean: true,
@@ -278,7 +282,8 @@ SCREENS.homeRows = {
   entries: (page, view) => {
     if (!view.rows) openHomeRows(page, view)
     if (view.loading) return [spinnerBlock('spin')]
-    const visible = view.rows.filter((row) => homeRowsVisible(page, view, row))
+    const others = othersOf(page)
+    const visible = view.rows.filter((row) => homeRowsVisible(page, view, row, others))
     const enabled = visible.filter((row) => row.enabled)
     const disabled = visible.filter((row) => !row.enabled)
     const subtitle = (item) => {
@@ -295,7 +300,7 @@ SCREENS.homeRows = {
     }
     // Only enabled rows move, and a press steps over the ones the gates hide.
     const move = (id) => (pg, direction) => {
-      const shown = view.rows.filter((row) => row.enabled && homeRowsVisible(pg, view, row))
+      const shown = view.rows.filter((row) => row.enabled && homeRowsVisible(pg, view, row, others))
       const at = shown.findIndex((row) => row.id === id)
       const target = shown[at + direction]
       if (at < 0 || !target) return
@@ -313,7 +318,7 @@ SCREENS.homeRows = {
       out.push(
         reorderEntry({
           sid: 'homerow-' + item.id,
-          title: rowTitle(item, view.sections),
+          title: rowTitle(item, view.sections, others),
           subtitle: subtitle(item),
           checkbox: true,
           enabled: true,
@@ -348,7 +353,7 @@ SCREENS.homeRows = {
         out.push(
           reorderEntry({
             sid: 'homerow-' + item.id,
-            title: rowTitle(item, view.sections),
+            title: rowTitle(item, view.sections, others),
             subtitle: subtitle(item),
             checkbox: true,
             enabled: false,

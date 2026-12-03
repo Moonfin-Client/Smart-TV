@@ -15,7 +15,7 @@ import { isLiveTvLibrary, librariesForNav } from '../utils/liveTvLibrary.js'
 import { isGameLibrary, refreshGameLibraries, resolveGameLibraryId } from '../utils/gameLibrary.js'
 import { gameHeadline } from '../utils/gameArt.js'
 import * as gamesApi from '../services/gamesApi.js'
-import { findServerSection, isPickedRow, isPickedRowShown, isSameServer, isSeerrSliderRow } from '../utils/pickedRows.js'
+import { findServerSection, isActiveServerRow, isPickedRow, isPickedRowShown, isSameServer, isSeerrSliderRow, otherSavedServerKeys } from '../utils/pickedRows.js'
 import { apiSortBy, getGenresIncludeTypes, isPlaylistOrder, resolveSortOrder } from '../utils/homeRowSorting.js'
 import { collapseLatestTvItems, latestMediaFetchLimitForCollection, normalizeLatestMediaItems, withSeriesUserData } from '../utils/latestMediaRowNormalizer.js'
 import { genericCollectionLabel, mergeRecentRows } from '../utils/mergeRecentRows.js'
@@ -668,6 +668,7 @@ const loadPicked = async (ctx, section) => {
 export const planHomeRows = (libraries, tried = null) => {
   const s = tried || settings.all()
   const serverUrl = getServerUrl()
+  const others = otherSavedServerKeys(serverUrl, getStore().servers)
   // A layout from a client that predates the seasonal or Watching Now row lacks it, so its own
   // toggle decides how it comes back.
   const added = { seasonal: s.seasonalRowEnabled === true, mdblist_watching_now: s.mdblistWatchingNowEnabled === true }
@@ -690,9 +691,9 @@ export const planHomeRows = (libraries, tried = null) => {
     } else if (cfg.id.indexOf('sinceyouwatched') === 0) {
       if (parseInt(cfg.id.replace('sinceyouwatched', ''), 10) >= 1) sections.push(cfg)
     } else if (isPickedRow(cfg)) {
-      if (isPickedRowShown(cfg, s, serverUrl, getServerType()) && (!cfg.serverUrl || isSameServer(cfg.serverUrl, serverUrl))) sections.push(cfg)
+      if (isPickedRowShown(cfg, s, serverUrl, getServerType(), others) && (!cfg.serverUrl || isActiveServerRow(cfg.serverUrl, serverUrl, others))) sections.push(cfg)
     } else if (isSeerrSliderRow(cfg)) {
-      if (isSameServer(cfg.serverUrl, serverUrl)) sections.push(cfg)
+      if (isActiveServerRow(cfg.serverUrl, serverUrl, others)) sections.push(cfg)
     } else if (isRowEnabledBySetting(cfg.id, s) && (LOADERS[cfg.id] || FAVORITES[cfg.id] || SEERR_SECTION_TO_CONFIG[cfg.id] || cfg.id === 'mdblist_watching_now' || charts.some((c) => c.id === cfg.id))) {
       sections.push(cfg)
     }

@@ -1,19 +1,19 @@
-// How the home row editor decides what a viewer is allowed to see and reorder, and how the
-// collections, genres and playlists it finds join the rows already arranged.
+// How the home row editor decides what a viewer is allowed to see and reorder, and how it labels
+// the collections, genres and playlists given a row of their own.
 
 import $L from '../../services/i18n.js';
 
 import {FAVORITE_ROW_IDS, isExternalRowAvailable, isPluginSourcedRow, isRowEnabledBySetting} from '../../utils/homeRowGates.js';
 import {CHART_ROWS} from '../../utils/homeLayout.js';
 import {getServerType} from '../../services/jellyfinApi.js';
-import {isPickedRow, isPickedRowShown, isSameServer, isSectionTypeRow, isSeerrSliderRow} from '../../utils/pickedRows.js';
+import {isActiveServerRow, isPickedRow, isPickedRowShown, isSameServer, isSeerrSliderRow, otherSavedServerKeys} from '../../utils/pickedRows.js';
 import {isSliderRowLive} from '../../utils/seerrSliders.js';
 
 const LIVE_TV_ROW_IDS = ['livetv', 'onnow', 'activerecordings'];
 
-export const isHomeRowVisibleByGates = (row, settings, serverHasLiveTv = true, serverUrl, pluginInfo = null) => {
-	if (isPickedRow(row)) return isPickedRowShown(row, settings, serverUrl, getServerType());
-	if (isSeerrSliderRow(row)) return Boolean(settings.useMoonfinPlugin) && isSameServer(row.serverUrl, serverUrl) && isSliderRowLive(row);
+export const isHomeRowVisibleByGates = (row, settings, serverHasLiveTv = true, serverUrl, pluginInfo = null, others = null) => {
+	if (isPickedRow(row)) return isPickedRowShown(row, settings, serverUrl, getServerType(), others);
+	if (isSeerrSliderRow(row)) return Boolean(settings.useMoonfinPlugin) && isActiveServerRow(row.serverUrl, serverUrl, others) && isSliderRowLive(row);
 	if (!serverHasLiveTv && LIVE_TV_ROW_IDS.includes(row.id)) return false;
 	const external = isExternalRowAvailable(row.id, {settings, pluginInfo, serverType: getServerType()});
 	if (external !== null) return external;
@@ -51,44 +51,11 @@ export const homeRowSource = (row) => {
 // The editor leaves an outside list's source to its group and subtitle
 export const editorRowName = (name) => name.replace(/^(IMDb|TMDB|TMDb) /, '');
 
-// A row's id without the item on the end names the list and server it was picked from
-const listOf = (row) => row.id.slice(0, row.id.length - row.itemId.length).toLowerCase();
-
-// The rows found in the lists, joined to the arranged ones. A pick its list came back without is
-// gone, and the rest take the name their server gives them now. A list that came back empty proves
-// nothing, since a failed request looks the same, so its picks stay. What's new comes back in
-// added, switched off.
-export const mergeFoundRows = (rows, found) => {
-	const foundById = new Map(found.map((row) => [row.id.toLowerCase(), row]));
-	const lists = new Set(found.map(listOf));
-	const known = new Set();
-	let changed = false;
-	const kept = [];
-	rows.forEach((row) => {
-		// A section-type row stands for whatever section of that type the server has, so it never goes stale.
-		if (!isPickedRow(row) || isSectionTypeRow(row)) {
-			kept.push(row);
-			return;
-		}
-		const fresh = foundById.get(row.id.toLowerCase());
-		known.add(row.id.toLowerCase());
-		if (fresh && fresh.name !== row.name) {
-			kept.push({...row, name: fresh.name});
-			changed = true;
-		} else if (fresh || !lists.has(listOf(row))) {
-			kept.push(row);
-		} else {
-			changed = true;
-		}
-	});
-	return {rows: kept, added: found.filter((row) => !known.has(row.id.toLowerCase())), changed};
-};
-
 export const pickedRowLabel = (row, serverUrl, servers) => {
 	if (row.source === 'server') return $L('Silo Home row');
 	if (row.source === 'genres') return $L('Genres row');
 	if (row.source === 'playlists') return $L('Playlists row');
-	if (isSameServer(row.serverUrl, serverUrl)) return $L('Collections row');
+	if (isActiveServerRow(row.serverUrl, serverUrl, otherSavedServerKeys(serverUrl, servers))) return $L('Collections row');
 	const server = (servers || []).find((entry) => isSameServer(entry.url, row.serverUrl));
 	return $L('Collections row from {server}').replace('{server}', server?.name || row.serverUrl);
 };
