@@ -8,7 +8,7 @@ import { canManageLiveTv } from '../../utils/liveTvLibrary.js'
 
 const MINUTE = 60000
 
-const sameId = (a, b) => a != null && b != null && String(a).replace(/-/g, '') === String(b).replace(/-/g, '')
+export const sameId = (a, b) => a != null && b != null && String(a).replace(/-/g, '') === String(b).replace(/-/g, '')
 
 // The timer recording this showing, a running one ahead of one still waiting. Canceled and finished timers don't count.
 export const timerFor = (program, timers) => {

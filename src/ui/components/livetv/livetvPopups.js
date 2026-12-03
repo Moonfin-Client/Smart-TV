@@ -169,6 +169,18 @@ export const seriesPopup = (selected, titleStyle = null) => {
   return m
 }
 
+// Tuning to a channel whose program is being recorded asks whether to watch live or the recording from its start.
+export const fromStartPopup = (name) => {
+  const m = popupModel({
+    width: 700,
+    title: name || '',
+    buttons: [btn('live', $L('Watch channel live')), btn('start', $L('Watch from the start'))],
+    body: (ctx) => addText(ctx, 'q', 0, $L('This program is being recorded, so you can watch it from the beginning.'), { size: 21, color: '#ffffffcc' }),
+  })
+  m.focus = 'live'
+  return m
+}
+
 const plural = (count, one, other) => (count === 1 ? one : other.replace('{minutes}', count))
 
 // The Record prompt for an airing already underway and, when the plugin found one, a later showing.

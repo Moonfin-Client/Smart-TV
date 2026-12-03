@@ -21,14 +21,15 @@ import { KEYS, pageDirection, remoteShortcut } from '../../utils/keys.js'
 import { heldPaging } from '../../utils/longPress.js'
 import {
   CELL_KINDS, CHANNEL_SORTS, DEFAULT_SERIES_CHOICE, GUIDE_FILTERS, artworkSource, buildRowCells, clampAnchorInto,
-  episodeTitleOf, floorToHalfHour, genreFor, guideLeftEdge, isLiveAt, programAiringAt, programEnd, programStart,
+  episodeTitleOf, floorToHalfHour, genreFor, guideLeftEdge, hasTimer, isLiveAt, programAiringAt, programEnd, programStart,
   reanchorSelection, recordingMark, resolveCellIndexAt, seasonEpisodeLabel, seriesChoiceFlags, seriesChoiceOf,
 } from '../../utils/liveTvGuide.js'
 import { RECORD_OUTCOME, outcomeAddsFutureShowing, recordAiring, recordAiringMessage, recordPromptChannel } from '../../utils/recordAiring.js'
 import {
   GRID_H, PX, ROW_H, WINDOW_MS, barModels, cellModels, channelModel, chipModels, collapse, flattenCells, heroModel, marqueeItems,
 } from '../../ui/components/livetv/guideModels.js'
-import { datePopup, programPopup, recordPromptPopup, seriesPopup, sortPopup } from '../../ui/components/livetv/livetvPopups.js'
+import { datePopup, fromStartPopup, programPopup, recordPromptPopup, seriesPopup, sortPopup } from '../../ui/components/livetv/livetvPopups.js'
+import { sameId } from '../Player/liveRecording.js'
 
 // The program guide: filter chips, the hero that previews the focused program, the window bar, and
 // the grid of channels and their programs, with liveTvGuideStore holding the data. Only the rows near
@@ -652,11 +653,27 @@ export default function LiveTV(props) {
     cycle()
   }
 
-  const watchChannel = (channelId) => {
+  const tune = (channelId) => {
+    setLiveTvLastChannelId(channelId)
+    router.to(`/player/${channelId}`, { live: true })
+  }
+  // A channel whose airing program is being recorded first asks whether to watch it live or the
+  // recording from its start. Back on that question stays in the guide.
+  const watchChannel = async (channelId) => {
     const ch = my.channels.find((c) => c.Id === channelId)
-    if (!ch) return
-    setLiveTvLastChannelId(ch.Id)
-    router.to(`/player/${ch.Id}`, { live: true })
+    if (!ch || my.tuning) return
+    const airing = programAiringAt(my.store.unfilteredProgramsForChannel(ch.Id), Date.now())
+    if (!hasTimer(airing)) return tune(ch.Id)
+    my.tuning = true
+    const recording = await api.getLiveTvRecordings({ isInProgress: true }).then(
+      (r) => ((r && r.Items) || []).find((it) => sameId(it.TimerId, airing.TimerId)) || null,
+      () => null,
+    )
+    my.tuning = false
+    if (!my.store || !active()) return
+    if (!recording) return tune(ch.Id)
+    my.busy = false
+    openPopup('fromStart', { channelId: ch.Id, recording }, fromStartPopup(recording.Name))
   }
   const selectCell = () => {
     const ch = my.channels[my.row]
@@ -803,6 +820,10 @@ export default function LiveTV(props) {
           await s.refreshRecordings()
         }, $L('Series recording updated'), $L('Unable to update series recording'))
       }
+    } else if (kind === 'fromStart') {
+      closePopup(false)
+      if (id === 'start') router.to(`/player/${data.recording.Id}`)
+      else if (id === 'live') tune(data.channelId)
     } else if (kind === 'program') {
       const program = data.program
       const channel = s.channelForId(program.ChannelId)

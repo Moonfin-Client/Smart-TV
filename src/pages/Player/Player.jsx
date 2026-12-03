@@ -85,6 +85,7 @@ import { createLiveRecovery } from './liveRecovery.js'
 import { createStreamReconnect } from './streamReconnect.js'
 import { createChannelSwitch, liveTvApiFor } from './channelSwitch.js'
 import { createLiveRecording } from './liveRecording.js'
+import { growingLength } from '../../utils/growingRecording.js'
 import * as bitmapSubs from './bitmapSubs.js'
 import {
   clampSecondaryDelay,
@@ -247,6 +248,8 @@ export default function Player(props) {
   })
   const my = {
     zone: 'page',
+    growing: 0,
+    growStart: null,
     pos: 0,
     cueText: createCueText(),
     consecutive: 0,
@@ -472,7 +475,8 @@ export default function Player(props) {
       s.isFavorite = !!(item.UserData && item.UserData.IsFavorite)
       s.castOk = item.Type === 'Episode' && !!(item.SeriesId || item.SeasonId || item.ParentId)
       s.zoomMode = zoomInternalFromSetting(settings.get('playerZoomMode'))
-      s.dur = item.RunTimeTicks ? item.RunTimeTicks / TICKS : 0
+      my.growing = growingLength(item)
+      s.dur = item.RunTimeTicks ? item.RunTimeTicks / TICKS : my.growing
       const st = settings.all()
       if (startTicks == null) {
         const saved = !s.isLive && props.resume !== false ? (item.UserData && item.UserData.PlaybackPositionTicks) || 0 : 0
@@ -481,6 +485,9 @@ export default function Player(props) {
         s.position = startTicks / TICKS
         my.pos = s.position
       }
+      // A growing recording's playlist opens at its newest part, so it's taken back to where it should start once
+      // it plays. A seek sooner doesn't hold on webOS.
+      my.growStart = my.growing ? startTicks / TICKS : null
       const directAllowed = !my.forceTranscode && !st.preferTranscode
       const opts = {
         item,
@@ -1146,10 +1153,14 @@ export default function Player(props) {
     const b = s.dur > 0 && end > 0 ? Math.min(1, end / s.dur) : progress()
     if (Math.abs(b - s.buffered) > 0.0005) s.buffered = Math.max(b, progress())
   }
-  // Where a seek may land: a live stream's rewind window, or the title less its last two seconds.
+  // Where a seek may land: a live stream's rewind window, a growing recording up to 10 s short of what's recorded
+  // so far, or the title less its last two seconds.
   function seekBounds() {
     const w = s.liveWindow
-    return w ? [w.start, w.edge] : [0, s.dur > 0 ? s.dur - 2 : Infinity]
+    if (w) return [w.start, w.edge]
+    const r = my.growing ? engine.liveRange() : null
+    if (r) return [0, Math.max(0, r.end - 10)]
+    return [0, s.dur > 0 ? s.dur - 2 : Infinity]
   }
   function seekTo(to) {
     const [low, high] = seekBounds()
@@ -2615,7 +2626,7 @@ export default function Player(props) {
       onTime(t)
     }),
     engine.on('duration', (d) => {
-      if (d > 0 && isFinite(d)) s.dur = d
+      if (d > 0 && isFinite(d) && !my.growing) s.dur = d
     }),
     engine.on('playing', () => {
       // A start nobody pressed a key for, like a watch party's, takes the screensaver down.
@@ -2637,6 +2648,11 @@ export default function Player(props) {
         getRenderer().stage.txMemManager.cleanup(true)
       }
       if (my.stopped || !my.info) return
+      if (my.growStart != null) {
+        const at = my.growStart
+        my.growStart = null
+        if (Math.abs(engine.currentTime() - at) > 3) engine.seek(at)
+      }
       // A stop reported while the app was away starts the session over on the server.
       if (my.reReport) {
         my.reReport = false

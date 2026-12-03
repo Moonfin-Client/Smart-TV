@@ -895,7 +895,8 @@ export const api = {
 		if (options.isMovie) params.push('IsMovie=true');
 		if (options.isSports) params.push('IsSports=true');
 		if (options.isKids) params.push('IsKids=true');
-		params.push('Fields=ImageTags,Overview', 'EnableImages=true');
+		if (options.isInProgress) params.push('IsInProgress=true');
+		params.push(options.isInProgress ? 'Fields=ImageTags,Overview,DateCreated' : 'Fields=ImageTags,Overview', 'EnableImages=true');
 		return request(`/LiveTv/Recordings?${params.join('&')}`);
 	},
 

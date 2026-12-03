@@ -12,7 +12,7 @@ registerHooks({
   },
 })
 const { PX, ROW_H, cellModels, layoutActions, popupModel, rgba, collapse } = await import('./guideModels.js')
-const { sortPopup, programPopup } = await import('./livetvPopups.js')
+const { sortPopup, programPopup, fromStartPopup } = await import('./livetvPopups.js')
 
 assert.equal(ROW_H, 87)
 // The window spans three hours across the 1553 wide program area.
@@ -75,4 +75,8 @@ assert.equal(pop.buttons[0].label, 'Cancel Recording')
 const viewer = programPopup({ program: { ...p, SeriesTimerId: 's' }, channel: null, now, clockDisplay: '12-hour', canManage: false })
 assert.deepEqual(viewer.buttons.map((b) => b.id), ['favorite', 'watch', 'close'])
 assert.equal(viewer.focus, 'watch')
+// Watching live is where focus lands on the recording question.
+const fromStart = fromStartPopup('News')
+assert.deepEqual(fromStart.buttons.map((b) => b.id), ['live', 'start'])
+assert.equal(fromStart.focus, 'live')
 console.log('guideModels ok')
