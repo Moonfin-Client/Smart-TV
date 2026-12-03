@@ -21,7 +21,7 @@ import { DETAIL_SECTION_GROUPS, offeredSections, sectionVisibility, toggleHidden
 import { BORDER_REST, ROW, TOGGLE, dp, textWidth } from '../../../ui/components/settings/look.js'
 import { buttonsBlock, cancelSave, inputBlock, spinnerBlock } from '../../../ui/components/settings/blocks.js'
 import { COLUMN_W, layoutCard } from '../../../ui/components/settings/layoutRows.js'
-import connectionPool from '../../../services/connectionPool.js'
+import connectionPool, { oneAccountPerServer } from '../../../services/connectionPool.js'
 import { resetLibraryScope } from '../../../services/libraryScope.js'
 import serverLogger from '../../../services/serverLogger.js'
 import { fetchCustomRow, constructSourceUrl } from '../../../services/externalRowsApi.js'
@@ -151,21 +151,13 @@ const othersOf = (page) => otherSavedServerKeys(getServerUrl(), page.ctx.account
 const rowTitle = (item, sections, others) =>
   isPickedRow(item) || isSeerrSliderRow(item) ? serverRowLabel(sections, getServerUrl(), item, others) || item.name : editorRowName($L(item.name))
 
-// One sign in per server other than this one.
-const otherServers = (servers, url) => {
-  const seen = [serverKey(url)]
-  return (servers || []).filter((server) => {
-    const key = serverKey(server.url)
-    if (seen.indexOf(key) >= 0) return false
-    seen.push(key)
-    return true
-  })
-}
+// The account each server other than this one is read with, as merged libraries reads it.
+const otherServers = (servers, active, url) => oneAccountPerServer(servers, active).filter((server) => serverKey(server.url) !== serverKey(url))
 
 // Everything that can have a row of its own: the collections, genres and playlists of the lists
 // switched on, the collections of the other signed in servers while multi-server libraries is on,
 // and Silo's own home sections.
-const findPickableRows = async (s, servers, rows) => {
+const findPickableRows = async (s, servers, active, rows) => {
   const lists = []
   const url = getServerUrl()
   const add = (source, serverUrl, request) =>
@@ -178,7 +170,7 @@ const findPickableRows = async (s, servers, rows) => {
   if (s.displayCollectionsRows) {
     add('collections', url, api.getCollections(PICKABLE_LIMIT))
     if (s.unifiedLibraryMode) {
-      otherServers(servers, url).forEach((server) => {
+      otherServers(servers, active, url).forEach((server) => {
         const serverApi = createApiForServer(server.url, server.accessToken, server.userId, server.serverType || 'jellyfin')
         add('collections', server.url, serverApi.getCollections(PICKABLE_LIMIT))
       })
@@ -232,7 +224,7 @@ const openHomeRows = (page, view) => {
   // A failed slider read leaves the slider rows alone, rather than reading as Seerr having none.
   // Silo's own sections, read once per open, name its rows in the app's language.
   Promise.all([
-    findPickableRows(s, page.ctx.accounts, rows).catch(() => []),
+    findPickableRows(s, page.ctx.accounts, page.ctx.activeServer, rows).catch(() => []),
     s.useMoonfinPlugin ? loadDiscoverSliders({ force: true }).catch(() => null) : null,
     getServerType() === 'silo' && api.getServerHomeSections ? api.getServerHomeSections().catch(() => []) : [],
   ]).then(
