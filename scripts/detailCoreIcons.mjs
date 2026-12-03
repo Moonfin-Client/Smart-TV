@@ -9,7 +9,7 @@ const FILE = new URL('../src/views/Settings/settingsCoreIcons.js', import.meta.u
 const NAMES = [
   'keyboard_arrow_down', 'chevron_right', 'unfold_more', 'check_circle', 'person', 'smart_display_outlined',
   'collections_bookmark_outlined', 'format_list_bulleted', 'layers_outlined', 'people_outline', 'video_library_outlined',
-  'grid_view', 'info_outline',
+  'grid_view', 'info_outline', 'album',
 ]
 const text = readFileSync(FILE, 'utf8')
 let n = 0

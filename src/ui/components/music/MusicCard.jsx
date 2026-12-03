@@ -1,5 +1,5 @@
 import { For, Show, createMemo } from 'solid-js'
-import { glowShadow, shadowColor } from '../../theme.js'
+import { glowShadow, shadowColor, theme } from '../../theme.js'
 import { hex } from '../../color.js'
 import * as settings from '../../../state/settings.js'
 
@@ -26,7 +26,7 @@ export default function MusicCard(props) {
       height={props.size + 86}
       pivot={0.5}
       transition={{ scale: { duration: 150, easing: 'ease-out' } }}
-      scale={grow() && props.focused ? 1.05 : 1}
+      scale={grow() && props.focused ? theme().cardFocusScale || 1.05 : 1}
     >
       <view>
         <For each={glows()}>

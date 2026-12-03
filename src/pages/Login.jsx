@@ -696,11 +696,20 @@ export default function Login(props) {
     if (gone) return
     const merged = []
     const byId = {}
+    // One write at a time, since each rewrites every saved server.
+    let saving = Promise.resolve()
     s.accounts.forEach((account) => {
       if (account.serverId !== target.serverId) return
       byId[account.userId] = true
       const home = homeUsers.find((u) => u.id === account.userId)
-      merged.push({ id: account.userId, name: account.username, imageTag: account.primaryImageTag, hasToken: true, hasPassword: home ? home.hasPin : true, plexHome: !!home })
+      // The tag saved at sign-in goes stale, so the server's current one wins when it lists this user. A Silo
+      // profile's picture is looked up by its id, so it only needs a marker.
+      const listed = publicUsers.find((u) => u.Id === account.userId)
+      const imageTag = listed ? listed.PrimaryImageTag || null : target.serverType === 'silo' ? 'silo' : account.primaryImageTag
+      if (listed && imageTag !== (account.primaryImageTag || null)) {
+        saving = saving.then(() => multiServerManager.updateServer(account.serverId, null, account.userId, { primaryImageTag: imageTag })).catch(() => {})
+      }
+      merged.push({ id: account.userId, name: account.username, imageTag, hasToken: true, hasPassword: home ? home.hasPin : true, plexHome: !!home })
     })
     publicUsers.forEach((u) => {
       if (byId[u.Id]) return
@@ -731,6 +740,12 @@ export default function Login(props) {
     })
     if (carousel) carousel.setIndex(0)
     focusLater('carousel')
+    // Silo lists only the signed-in account's profiles, so each saved account's pictures are read with its own login.
+    if (target.serverType === 'silo') {
+      jellyfinApi.refreshSavedSiloAvatars(s.accounts.filter((account) => account.serverId === target.serverId)).then((recorded) => {
+        if (recorded && !gone && s.users === merged) s.users = merged.slice()
+      })
+    }
   }
 
   // First screen on arrival: a known server goes straight to its users, anything else starts
@@ -1375,12 +1390,31 @@ export default function Login(props) {
     s.dialog = null
     if (f) openServer(f)
   }
+  // Removing the signed-in user's server signs out first, which can take a few seconds; OK and
+  // Back wait for it.
+  let removing = false
   const confirmRemove = async () => {
     const target = s.dialog && s.dialog.server
     s.dialog = null
-    if (target) {
-      await multiServerManager.removeServer(target.serverId)
+    if (removing) return
+    if (!target) return focusLater('add-server-btn')
+    removing = true
+    try {
+      // Its Silo logins end in the background (auth.removeSavedServer).
+      const { wasActive } = await auth.removeSavedServer(target.serverId)
+      // The signed-in user's server went: the next saved user took over, or nobody is signed in.
+      if (wasActive) {
+        removing = false
+        const opts = { inHistory: false }
+        return store.authenticated ? router.to('/', { resume: true }, opts) : router.to('/login', {}, opts)
+      }
+    } catch (e) {
+      console.warn('[login] Removing the server failed:', e)
+    }
+    try {
       await reloadAccounts()
+    } finally {
+      removing = false
     }
     focusLater('add-server-btn')
   }
@@ -1680,7 +1714,7 @@ export default function Login(props) {
         return true
       }}
       onEnter={(...args) => {
-        if (wake()) return true
+        if (removing || wake()) return true
         const id = s.focusId
         if (/^saved-/.test(id)) {
           if (!args[0] || !args[0].repeat) heldId = id
@@ -1690,10 +1724,11 @@ export default function Login(props) {
         return true
       }}
       onEnterRelease={(...args) => {
-        if (/^saved-/.test(heldId)) releaseSaved(...args)
+        if (!removing && /^saved-/.test(heldId)) releaseSaved(...args)
         return true
       }}
       onBack={() => {
+        if (removing) return true
         s.dormant = false
         if (goBack()) return true
         if (isAdding() && store.authenticated) router.back()

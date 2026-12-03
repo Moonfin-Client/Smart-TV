@@ -6,6 +6,7 @@ stubUnloadable()
 globalThis.window = globalThis.window || { innerWidth: 1920 }
 const { BTN, TAG_H, tagFor, toolbarLayout } = await import('./toolbar.js')
 const { tmdbSoft } = await import('./softArt.js')
+const { frostSeason, frostSeasonNumbers } = await import('./frostRules.js')
 
 // Play runs 6px over the pane's 12px padding at its 312px floor, and every icon after it sits 9px
 // from the one before, Play included.
@@ -20,4 +21,13 @@ assert.equal(tagFor(laid.placed[0]), null)
 assert.equal(tmdbSoft('https://image.tmdb.org/t/p/w1280/abc.jpg'), 'https://image.tmdb.org/t/p/w45/abc.jpg')
 assert.equal(tmdbSoft('https://image.tmdb.org/t/p/original/abc.jpg'), 'https://image.tmdb.org/t/p/w45/abc.jpg')
 assert.equal(tmdbSoft('http://server/Items/1/Images/Backdrop'), '')
+// Before the Episodes tab loads the episodes, the show's seasons (in number order, unnumbered left
+// out) pick the shown season, so the first that isn't Specials still wins.
+const seasons = [{ IndexNumber: 2 }, { IndexNumber: 0 }, { IndexNumber: null }, { IndexNumber: 1 }]
+assert.deepEqual(frostSeasonNumbers([], seasons), [0, 1, 2])
+assert.equal(frostSeason(frostSeasonNumbers([], seasons), null, null, null), 1)
+assert.equal(frostSeason(frostSeasonNumbers([], seasons), null, null, 2), 2)
+assert.equal(frostSeason(frostSeasonNumbers([], []), null, null, null), null)
+// Once the episodes are in, their seasons are what count.
+assert.deepEqual(frostSeasonNumbers([3, 4], seasons), [3, 4])
 console.log('frost ok')

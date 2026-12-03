@@ -67,7 +67,7 @@ function Overlay(props) {
       width={c().w}
       height={c().h}
       pivot={0.5}
-      scale={props.focused && props.look.zoom ? 1.05 : 1}
+      scale={props.focused && props.look.zoom ? props.look.focusScale : 1}
       transition={{ scale: { duration: 150, easing: 'ease-out' } }}
     >
       <view width={c().w} height={c().h} borderRadius={props.look.classicRadius} colorTop="#00000040" colorBottom="#000000d9" />

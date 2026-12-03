@@ -2,7 +2,7 @@ import $L from '../../../services/i18n.js'
 import { Show, createMemo } from 'solid-js'
 import { theme } from '../../theme.js'
 import { hex } from '../../color.js'
-import { cssShift, displayFont } from '../../text.js'
+import { cssShift, displayFont, displaySpacing } from '../../text.js'
 import { roboto } from './MessageMarkdown.js'
 import { dp, coreFrame } from './coreFrame.js'
 
@@ -24,7 +24,6 @@ export default function CoreDialog(props) {
     if (th.isPixel) return { r: 0, bw: 3, bc: th.surfaceVariant }
     return { r: dp(20), bw: 1, bc: th.isGlass ? '#ffffff33' : th.os(0.12) }
   }
-  const glow = () => t().textGlow.length > 0
   return (
     <view width={1920} height={1080}>
       <view width={1920} height={1080} color="#0000008a" />
@@ -45,8 +44,8 @@ export default function CoreDialog(props) {
         lineHeight={39.068}
         maxWidth={L().w - 2 - 80.139}
         maxLines={1}
-        color={glow() ? t().accent : t().onSurface}
-        letterSpacing={glow() ? 0.4 : 0}
+        color={t().accentTitles ? t().accent : t().onSurface}
+        letterSpacing={displaySpacing()}
       >
         {props.title || ' '}
       </text>

@@ -20,7 +20,7 @@ registerHooks({
     return next(spec, ctx)
   },
 })
-const { breakLong, collapse, layoutButtons, classicLeft } = await import('./layout.js')
+const { breakLong, collapse, layoutButtons, classicLeft, classicScrim } = await import('./layout.js')
 const { textWidth } = await import('../../../ui/components/details/measure.js')
 const { pageScroll, plumbIndex, rowScroll } = await import('./scroll.js')
 
@@ -75,4 +75,10 @@ assert.ok(px[2 * 4] > 0 && px[0] < px[2 * 4])
 const w = textWidth('Collectio', 16, 'bold')
 assert.deepEqual(breakLong(['Add to', 'Collection'], 16, 'bold', w), ['Add to', 'Collectio', 'n'])
 assert.deepEqual(breakLong(['Play'], 16, 'bold', w), ['Play'])
+// Every paint hands the baked scrim cache the same layers for the same colors, so it stops growing.
+const neon = { edgeGlow: true, scrim: '#0b0420cc', surface: '#1a0b2eff' }
+assert.equal(classicScrim(neon), classicScrim({ ...neon }))
+assert.notEqual(classicScrim(neon), classicScrim({ ...neon, surface: '#000000ff' }))
+assert.deepEqual(classicScrim(neon)[0].stops[1], [0.4, 0.55, '26, 11, 46'])
+assert.equal(classicScrim({ scrim: '#000000ff' }), classicScrim({ scrim: '#000000ff', surface: '#222222ff' }))
 console.log('classic ok')

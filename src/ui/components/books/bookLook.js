@@ -1,14 +1,17 @@
-import { theme } from '../../theme.js'
+import { lc, theme } from '../../theme.js'
 import { flatten } from './bookGrid.js'
 
+// The book group's background, accent and text colors, with the rest from the general tokens.
 export const bookLook = () => {
   const t = theme()
-  const bg = flatten(t.background)
+  const bk = t.book
+  const bg = flatten(lc(bk.background))
+  const accentA = (a) => lc(bk.accent, a)
   return {
     t,
     bg,
-    accent: t.accent,
-    accentA: t.accentA,
+    accent: lc(bk.accent),
+    accentA,
     onAccent: t.onAccent,
     focus: t.focus,
     glow: t.focusGlow,
@@ -29,9 +32,9 @@ export const bookLook = () => {
     os75: t.os(0.75),
     os80: t.os(0.8),
     os90: t.os(0.9),
-    accent16: t.accentA(0.16),
-    accent45: t.accentA(0.45),
-    onSurface: t.onSurface,
+    accent16: accentA(0.16),
+    accent45: accentA(0.45),
+    onSurface: lc(bk.primaryText),
     radius: t.cardRadius,
     buttonFocused: t.buttonFocused,
     buttonInk: t.onButtonFocused,

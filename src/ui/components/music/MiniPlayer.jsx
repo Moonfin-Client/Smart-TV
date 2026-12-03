@@ -2,7 +2,7 @@ import { For, Show, createEffect, createMemo, createSelector, createSignal, on }
 import * as player from '../../../state/audioPlayer.js'
 import * as settings from '../../../state/settings.js'
 import { fontFor, textWidth } from '../../text.js'
-import { theme, rgba } from '../../theme.js'
+import { theme } from '../../theme.js'
 import { hex } from '../../color.js'
 import { focusActivePage } from '../../../state/pages.js'
 import { focusNav } from '../../../app/focus.js'
@@ -20,9 +20,9 @@ const CONTROLS = [
   { id: 'stop', icon: 'mus_p_stop', i: 4 },
 ]
 
-// Each top nav style draws it inside its bar, passing where the bar ends (`barBottom`), its fill
-// (`surface`) and text color (`ink`), so it fades with the nav, and focuses it with focusPill() on
-// its node. With the sidebar nav the music sits in the sidebar instead.
+// Each top nav style draws it inside its bar, passing where the bar ends (`barBottom`) and its text
+// color (`ink`), so it fades with the nav, and focuses it with focusPill() on its node. It fills like
+// the top pill, frosted under glass. With the sidebar nav the music sits in the sidebar instead.
 export default function MiniPlayer(props) {
   const [cur, setCur] = createSignal(0)
   const [active, setActive] = createSignal(false)
@@ -37,10 +37,9 @@ export default function MiniPlayer(props) {
   const w = () => 1 + 32 + 64 + 12 + 12 + titleW() + 12 + 28 + 4 * 64 + 3 * 8 + 32 + 1
   const btnX = () => 1 + 32 + 64 + 12 + 12 + titleW() + 12 + 28
   const art = createMemo(() => (audio.itemId ? trackArt(player.current()) : ''))
-  const fill = () => {
-    if (props.surface) return props.surface
-    return theme().id === 'glass' ? rgba('#ffffff', 0.08) : theme().navFill
-  }
+  const fill = () => theme().navPill.fill
+  // Core's music bar: an edge-glow theme edges it in accentSecondary.
+  const border = () => (theme().edgeGlow ? { width: 1.5, color: hex(theme().accentSecondary) } : { width: 1, color: hex(theme().os(0.15)) })
   const iconOf = (ct) => (ct.id !== 'toggle' ? ct.icon : audio.playing ? 'mus_p_pause' : 'mus_p_play')
   createEffect(
     on(shown, (on) => {
@@ -91,7 +90,7 @@ export default function MiniPlayer(props) {
         return true
       }}
     >
-      <view width={w()} height={H} borderRadius={45} color={fill()} border={{ width: 1, color: hex(theme().os(0.15)) }} />
+      <view width={w()} height={H} borderRadius={45} color={fill()} border={border()} />
       <view x={33} y={13} width={64} height={64} borderRadius={12} color="#ffffff1a">
         <view x={12} y={12} width={40} height={40} src="icons/mus_note.webp" color="#ffffff80" />
       </view>

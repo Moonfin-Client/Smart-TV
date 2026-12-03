@@ -24,9 +24,7 @@ const DEFAULT_T = {
 const GONE = { k: '', id: '', x: 0, y: 0, h: 0, icon: '', glyph: false, label: '', labelLines: [], detail: '', state: '', i: -1 }
 const GONE_LINE = { k: '', x: 0, y: 0, t: '' }
 const GROW = { scale: { duration: 200 } }
-// Neon Pulse edges each tile in pink with a soft glow.
-const NEON_EDGE = hex('#ff2e9280')
-const NEON_GLOW = glowShadow({ color: '#ff2e9233', x: 0, y: 0, blur: 10, spread: 0 }).shadow
+const NO_GLOW = glowShadow({ color: '#00000000', x: 0, y: 0, blur: 10, spread: 0 }).shadow
 
 export default function ClassicButtons(props) {
   const [cur, setCur] = createSignal(0)
@@ -37,6 +35,10 @@ export default function ClassicButtons(props) {
   const bold = () => uiFont('bold')
   const regular = () => uiFont('regular')
   const r = () => (t().isPixel ? 0 : 22)
+  // An edge-glow theme edges each tile in its accent with a soft glow.
+  const edge = createMemo(() =>
+    t().edgeGlow ? { line: hex(t().accentA(0.5)), glow: glowShadow({ color: t().accentA(0.2), x: 0, y: 0, blur: 10, spread: 0 }).shadow } : { line: 0, glow: NO_GLOW },
+  )
   const isOn = createSelector(() => (focused() ? cur() : -1))
   const tiles = byKey(() => placed().map((b, i) => ({ ...b, k: `${b.id}-${i}`, i })), GONE)
   const lines = byKey(() => {
@@ -154,9 +156,9 @@ export default function ClassicButtons(props) {
               return (
                 <view x={b().x} y={b().y} width={157} height={b().h}>
                   <view x={35.5} width={86} height={86} pivot={0.5} transition={GROW} scale={on() ? 1.1 : 1}>
-                    <view alpha={t().neon ? 1 : 0} width={86} height={86} borderRadius={r()} color="#00000000" shadow={NEON_GLOW} />
+                    <view alpha={t().edgeGlow ? 1 : 0} width={86} height={86} borderRadius={r()} color="#00000000" shadow={edge().glow} />
                     <view width={86} height={86} borderRadius={r()} color={on() ? t().buttonFocused : t().buttonNormal} />
-                    <view width={86} height={86} borderRadius={r()} color="#00000001" border={{ width: 1, color: NEON_EDGE }} alpha={t().neon && !on() ? 1 : 0} />
+                    <view width={86} height={86} borderRadius={r()} color="#00000001" border={{ width: 1, color: edge().line }} alpha={t().edgeGlow && !on() ? 1 : 0} />
                     <view width={86} height={86} borderRadius={r()} color="#00000001" border={{ width: 1, color: hex(t().focus) }} alpha={on() ? 1 : 0} />
                     <view
                       x={b().glyph ? 26.5 : 23.5}

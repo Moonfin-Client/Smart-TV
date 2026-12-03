@@ -1,42 +1,35 @@
 import { For, Show, createMemo, createSignal, onCleanup, onMount } from 'solid-js'
-import { displayFont, fontFor, themeSpacing, uiFont } from '../../text.js'
+import { displayFont, displaySpacing, fontFor, hasDisplayFace, themeSpacing, uiFont } from '../../text.js'
 import { hex } from '../../color.js'
 import { focusMs } from './motion.js'
 import { layoutSide } from './sideLayout.js'
-import { activeThemeId, rgba, theme } from '../../theme.js'
+import { rgba, theme } from '../../theme.js'
 import { keyed } from './pageKit.js'
-import * as settings from '../../../state/settings.js'
 
 // The sort and settings sheet the Genres and Favorites screens slide in from the right. Up and Down
 // move between rows and Enter calls onSideSelect(row) on the holder. Its node has select(id).
-// `neon` draws the Genres sheet's Neon Pulse look (Favorites has none), and `metrics`
-// ({ titleGap, labelGap, radioH, restInk }) takes Favorites' roomier sheet, whose resting options are
-// dimmer.
+// `themed` gives the Genres sheet the theme's title face, accent titles, text glow and edge-glow fill
+// (Favorites has none), and `metrics` ({ titleGap, labelGap, radioH, restInk }) takes Favorites'
+// roomier sheet, whose resting options are dimmer.
 // shortcut: the sheet's backdrop blur isn't drawn, only its 92 percent tint.
 const FOCUSABLE = { radio: 1, setting: 1 }
-const NEON = {
-  accent: '#ff2e92',
-  cyan: '#00e5ff',
-  glow: { color: '#ff2e9259', x: 0, y: 0, blur: 8 },
-  edge: { width: 1, color: hex('#ff2e92') },
-  lit: '#ff2e9226',
-  picked: '#ff2e921f',
-}
 
 export default function SidePanel(props) {
   const [cur, setCur] = createSignal(0)
   const [shown, setShown] = createSignal(false)
   const [focused, setFocused] = createSignal(false)
   const ms = focusMs(250)
+  const accentOn = () => props.themed && theme().accentTitles
   const placed = createMemo(() => {
     let f = 0
-    return layoutSide(props.rows || [], props.metrics, activeThemeId(settings.all()) === 'neon_pulse')
+    // Rajdhani's line box makes a radio row 1px taller.
+    return layoutSide(props.rows || [], props.metrics, /^neon-body/.test(uiFont('medium')))
       .filter((r) => r.kind !== 'end')
       .map((r, i) => ({
         ...r,
         rk: (r.id || r.kind) + '-' + i,
         fi: FOCUSABLE[r.kind] ? f++ : -1,
-        font: r.kind === 'radio' ? fontFor(r.label || '', 'medium') : props.neon && (r.kind === 'title' || r.kind === 'setting') ? displayFont('bold', r.label || '') : uiFont('bold'),
+        font: r.kind === 'radio' ? fontFor(r.label || '', 'medium') : props.themed && hasDisplayFace() && (r.kind === 'title' || r.kind === 'setting') ? displayFont('bold', r.label || '') : uiFont('bold'),
         valueFont: uiFont(),
         text: r.kind === 'header' || r.kind === 'label' ? String(r.label || '').toUpperCase() : r.label || '',
         isLabel: r.kind === 'header' || r.kind === 'label',
@@ -97,9 +90,9 @@ export default function SidePanel(props) {
                   lineHeight={33}
                   x={33}
                   y={lb().y}
-                  letterSpacing={lb().isTitle ? (props.neon ? 0.4 : 0) : 1}
-                  color={lb().isTitle ? (props.neon ? NEON.accent : theme().onSurface) : props.neon ? NEON.cyan : theme().os(0.4)}
-                  textShadow={lb().isTitle && props.neon ? NEON.glow : undefined}
+                  letterSpacing={lb().isTitle ? (props.themed ? displaySpacing() : 0) : 1}
+                  color={lb().isTitle ? (accentOn() ? theme().accent : theme().onSurface) : accentOn() ? theme().accentSecondary : theme().os(0.4)}
+                  textShadow={lb().isTitle && props.themed ? theme().titleGlow || undefined : undefined}
                 >
                   {lb().text}
                 </text>
@@ -114,19 +107,19 @@ export default function SidePanel(props) {
               const lit = () => focused() && op().fi === cur()
               return (
                 <view x={33} y={op().y} width={380} height={op().h}>
-                  <view width={380} height={op().h} borderRadius={8} color={op().selected ? (props.neon ? NEON.picked : theme().accentA(0.12)) : '#00000000'} />
+                  <view width={380} height={op().h} borderRadius={8} color={op().selected ? theme().accentA(0.12) : '#00000000'} />
                   <view
                     width={380}
                     height={op().h}
                     borderRadius={8}
-                    color={props.neon ? NEON.lit : theme().os(0.1)}
-                    border={props.neon ? NEON.edge : { width: 1, color: hex(theme().accent) }}
+                    color={props.themed && theme().edgeGlow ? theme().accentA(0.15) : theme().os(0.1)}
+                    border={{ width: 1, color: hex(theme().accent) }}
                     alpha={lit() ? 1 : 0}
                   />
                   <Show when={op().isRadio}>
                     <view x={17} y={(op().h - 22) / 2} width={22} height={22} borderRadius={11} color="#00000000" border={{ width: 1, color: hex(theme().os(0.4)) }} />
                     <Show when={op().selected}>
-                      <view x={23} y={(op().h - 22) / 2 + 6} width={10} height={10} borderRadius={5} color={props.neon ? NEON.accent : theme().accent} />
+                      <view x={23} y={(op().h - 22) / 2 + 6} width={10} height={10} borderRadius={5} color={theme().accent} />
                     </Show>
                   </Show>
                   <text
@@ -136,14 +129,14 @@ export default function SidePanel(props) {
                     y={op().isRadio ? (op().h - 22) / 2 : 19}
                     maxWidth={340}
                     maxLines={1}
-                    letterSpacing={props.neon && op().isSetting ? 0.4 : themeSpacing()}
-                    color={props.neon && op().isSetting ? NEON.accent : op().isRadio && !op().selected && !lit() && props.metrics ? props.metrics.restInk : theme().onSurface}
-                    textShadow={props.neon && op().isSetting ? NEON.glow : undefined}
+                    letterSpacing={(props.themed && op().isSetting && displaySpacing()) || themeSpacing()}
+                    color={accentOn() && op().isSetting ? theme().accent : op().isRadio && !op().selected && !lit() && props.metrics ? props.metrics.restInk : theme().onSurface}
+                    textShadow={props.themed && op().isSetting ? theme().titleGlow || undefined : undefined}
                   >
                     {op().text}
                   </text>
                   <Show when={op().isSetting}>
-                    <text fontFamily={op().valueFont} fontSize={16} x={17} y={45} letterSpacing={themeSpacing()} color={props.neon ? NEON.cyan : theme().os(0.55)}>
+                    <text fontFamily={op().valueFont} fontSize={16} x={17} y={45} letterSpacing={themeSpacing()} color={accentOn() ? theme().accentSecondary : theme().os(0.55)}>
                       {op().value || ''}
                     </text>
                   </Show>

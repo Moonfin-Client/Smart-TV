@@ -12,8 +12,9 @@ import { focusMs, slideMs } from '../../ui/components/library/motion.js'
 import { fontsReady, textWidth } from '../../ui/components/library/measure.js'
 import { goHome } from '../../ui/components/library/goHome.js'
 import { unifiedMode } from '../../ui/components/library/multiServer.js'
-import { displayFont, fontFor, uiFont } from '../../ui/text.js'
-import { activeThemeId, shadowColor } from '../../ui/theme.js'
+import { displayFont, displaySpacing, fontFor, hasDisplayFace, uiFont } from '../../ui/text.js'
+import { shadowColor, theme } from '../../ui/theme.js'
+import { hex } from '../../ui/color.js'
 import { reactive } from '../../state/reactive.js'
 import { getStore } from '../../state/store.js'
 import { router } from '../../app/router.js'
@@ -40,25 +41,34 @@ const CARD_SIZES = ['small', 'medium', 'large']
 const ITEM_SIZES = { small: [240, 130], medium: [320, 180], large: [400, 230] }
 const CARD_HEIGHTS = { small: 100, medium: 140, large: 180 }
 const VIEW_H = 874
+// The grid's columns span 1844px from x=38, so a card (10px in from its column) runs from 48 to 1872,
+// in line with the status text. The clipping view around them reaches further each side, room for the
+// focus zoom of the first and last columns.
+const GRID_X = 18
+const GRID_W = 1844
 const serverOf = (s) => ({
   _serverUrl: s._serverUrl, _serverType: s._serverType, _serverAccessToken: s._serverAccessToken,
   _serverUserId: s._serverUserId, _serverName: s._serverName, _serverId: s._serverId,
 })
 
-const neonOn = () => activeThemeId(settings.all()) === 'neon_pulse'
-const NEON = {
-  accent: '#ff2e92',
-  cyan: '#00e5ff',
-  glow: { color: '#ff2e9259', x: 0, y: 0, blur: 8 },
-  button: { fill: '#ff2e9226', ringBorder: { w: 1, color: 0xff2e92ff }, next: { down: 'out' } },
-  tile: {
-    ring: { width: 3, color: 0xff2e92ff },
-    glow: { color: shadowColor('#ff2e9259'), x: 0, y: 0, blur: 14, spread: 0 },
-    nameColor: '#ff2e92',
-    nameSpacing: 0.4,
-    nameShadow: { color: '#ff2e9259', x: 0, y: 0, blur: 8 },
-    countColor: '#00e5ff',
-  },
+// The theme's looks: titles in its display face, spacing and text glow, accent titles with
+// accentSecondary captions, and edge-glow buttons and cards in its accent, the focused card ringed in
+// the focus color.
+const sub = (plain) => (theme().accentTitles ? theme().accentSecondary : plain)
+const edgeButton = () => {
+  const t = theme()
+  return t.edgeGlow ? { fill: t.accentA(0.15), ringBorder: { w: 1, color: hex(t.accent) }, next: { down: 'out' } } : undefined
+}
+const tileLook = () => {
+  const t = theme()
+  return {
+    ring: t.edgeGlow ? { width: t.edgeRingW, color: hex(t.focus) } : undefined,
+    glow: t.edgeGlow ? { color: shadowColor(t.accentA(0.35)), x: 0, y: 0, blur: 14, spread: 0 } : undefined,
+    nameColor: t.accentTitles ? t.accent : undefined,
+    nameSpacing: displaySpacing(),
+    nameShadow: t.titleGlow || undefined,
+    countColor: t.accentTitles ? t.accentSecondary : undefined,
+  }
 }
 
 export default function Genres(props) {
@@ -196,7 +206,7 @@ export default function Genres(props) {
   const show = () => {
     batch(() => {
       st.cards = sorted().map((g, i) => ({
-        key: g.id + '-' + i, idx: i, name: g.name, nameFont: neonOn() ? displayFont('bold', g.name) : fontFor(g.name, 'bold'),
+        key: g.id + '-' + i, idx: i, name: g.name, nameFont: hasDisplayFace() ? displayFont('bold', g.name) : fontFor(g.name, 'bold'),
         countText: g.itemCount > 0 ? `${g.itemCount} ${$L('items')}` : '', image: g.backdropUrl, raw: g,
       }))
       st.emptyText = !st.loading && !st.cards.length ? $L('No genres found') : ''
@@ -211,13 +221,13 @@ export default function Genres(props) {
   // The title, the library it's narrowed to and the count, centered on their baseline.
   const header = () => {
     const title = $L('Genres')
-    const neon = neonOn()
+    const t = theme()
+    const face = hasDisplayFace() ? displayFont('bold') : null
+    const spacing = displaySpacing() || -0.5
     const parts = [
-      neon
-        ? { k: 'title', text: title, size: 42, font: displayFont('bold'), color: NEON.accent, spacing: 0.4, shadow: NEON.glow, w: textWidth(title, 42, 'neon-display-bold', 0.4), y: 24, gap: 0 }
-        : { k: 'title', text: title, size: 42, font: uiFont('bold'), color: '#ffffff', spacing: -0.5, w: textWidth(title, 42, 'bold', -0.5), y: 24, gap: 0 },
+      { k: 'title', text: title, size: 42, font: face || uiFont('bold'), color: t.accentTitles ? t.accent : '#ffffff', spacing, shadow: t.titleGlow || undefined, w: textWidth(title, 42, face || 'bold', spacing), y: 24, gap: 0 },
     ]
-    const muted = neon ? NEON.cyan : '#ffffff80'
+    const muted = sub('#ffffff80')
     if (my.lib) parts.push({ k: 'sub', text: my.lib.Name, size: 18, font: fontFor(my.lib.Name), color: muted, w: textWidth(my.lib.Name, 18), y: 32, gap: 12 })
     const counter = `${st.cards.length} ${$L('genres')}`
     parts.push({ k: 'count', text: counter, size: 18, font: uiFont(), color: muted, w: textWidth(counter, 18), y: 32, gap: 16 })
@@ -231,14 +241,14 @@ export default function Genres(props) {
     })
     const ms = focusMs(200)
     st.controls = [
-      roundButton('home', 'lib_home_plain', 862, 75, ms, neonOn() ? NEON.button : undefined),
-      roundButton('sort', 'lib_sort_az', 934, 75, ms, neonOn() ? NEON.button : undefined),
-      roundButton('settings', 'lib_settings_outline', 1006, 75, ms, neonOn() ? NEON.button : undefined),
+      roundButton('home', 'lib_home_plain', 862, 75, ms, edgeButton()),
+      roundButton('sort', 'lib_sort_az', 934, 75, ms, edgeButton()),
+      roundButton('settings', 'lib_settings_outline', 1006, 75, ms, edgeButton()),
     ]
   }
   const layout = () => {
     const [minW, minH] = ITEM_SIZES[my.size] || ITEM_SIZES.medium
-    const g = virtualGridLayout(1880, minW, minH, 20)
+    const g = virtualGridLayout(GRID_W, minW, minH, 20)
     const cardH = CARD_HEIGHTS[my.size] || 140
     // Cards are 20px narrower than their column and drawn at a fixed height, so a row is the card plus
     // the same 40px gap that separates the columns.
@@ -246,7 +256,7 @@ export default function Genres(props) {
       st.cols = g.columns
       st.tileW = g.stepX
       st.tileH = cardH + 40
-      st.opts = { cardW: g.itemWidth - 20, cardH, ms: focusMs(250), slide: slideMs(200), countFont: uiFont(), ...(neonOn() ? NEON.tile : {}) }
+      st.opts = { cardW: g.itemWidth - 20, cardH, ms: focusMs(250), slide: slideMs(200), countFont: uiFont(), ...tileLook() }
     })
   }
   const focusZone = () => {
@@ -379,19 +389,21 @@ export default function Genres(props) {
       <view x={20} y={147} width={1880} height={VIEW_H} clipping onCaptureEnter={hold.down} onCaptureEnterRelease={hold.up} onMenu={hold.menu}>
         <Show when={st.cards.length}>
           <Kept gone={() => (grid = null)}>
-            <Grid
-              ref={(n) => (grid = n)}
-              items={st.cards}
-              tile={GenreTile}
-              cols={st.cols}
-              tileW={st.tileW}
-              tileH={st.tileH}
-              gap={20}
-              viewH={VIEW_H}
-              opts={st.opts}
-              slideMs={st.opts.slide}
-              onGridSelect={onGridSelect}
-            />
+            <view x={GRID_X} width={GRID_W} height={VIEW_H}>
+              <Grid
+                ref={(n) => (grid = n)}
+                items={st.cards}
+                tile={GenreTile}
+                cols={st.cols}
+                tileW={st.tileW}
+                tileH={st.tileH}
+                gap={20}
+                viewH={VIEW_H}
+                opts={st.opts}
+                slideMs={st.opts.slide}
+                onGridSelect={onGridSelect}
+              />
+            </view>
           </Kept>
         </Show>
       </view>
@@ -407,7 +419,7 @@ export default function Genres(props) {
           </text>
         </Show>
       </view>
-      <text fontFamily={plainFont} fontSize={14} x={48} y={1037} lineHeight={33} color={neonOn() ? NEON.cyan : '#ffffff59'}>
+      <text fontFamily={plainFont} fontSize={14} x={48} y={1037} lineHeight={33} color={sub('#ffffff59')}>
         {st.statusText}
       </text>
       <Chrome
@@ -425,7 +437,7 @@ export default function Genres(props) {
       <view>
         <Show when={st.panel}>
           <Kept gone={() => (panelRef = null)}>
-            <SidePanel ref={(n) => (panelRef = n)} rows={st.panelRows} neon={neonOn()} onSideSelect={onSideSelect} />
+            <SidePanel ref={(n) => (panelRef = n)} rows={st.panelRows} themed onSideSelect={onSideSelect} />
           </Kept>
         </Show>
       </view>

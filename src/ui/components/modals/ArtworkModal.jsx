@@ -307,13 +307,14 @@ export default function ArtworkModal(props) {
     setView('main')
     load(history[next])
   }
-  // Read again after a write so the current cards show the new tags.
-  const refreshItem = async () => {
+  // Read again on open and after a write so the cards show every tag. Each history entry for the
+  // item takes it, and the cards only while they still show it.
+  const refreshItem = async (id) => {
     try {
-      const updated = await api.getItem(untrack(item).Id)
+      const updated = await api.getItem(id)
       if (updated && alive) {
-        setItem(updated)
-        history[untrack(hi)] = updated
+        history = history.map((h) => (h.Id === id ? updated : h))
+        if (untrack(item).Id === id) setItem(updated)
       }
     } catch (e) {
       console.warn('Failed to refresh item metadata:', e)
@@ -346,10 +347,11 @@ export default function ArtworkModal(props) {
   const write = async (category, action, run, done) => {
     if (busy[category]) return
     busy[category] = true
+    const id = untrack(item).Id
     try {
       await run()
       changed = true
-      await refreshItem()
+      await refreshItem(id)
       toast(done)
     } catch (e) {
       actionError(e, action)
@@ -358,19 +360,26 @@ export default function ArtworkModal(props) {
     }
   }
   const clearAll = async () => {
-    const it = untrack(item)
-    const types = getSupportedImageTypes(it.Type, getServerType())
+    const id = untrack(item).Id
+    const mine = gen
+    const types = getSupportedImageTypes(untrack(item).Type, getServerType())
     types.forEach((t) => (busy[t] = true))
     try {
-      for (const category of types) {
-        const tags = getCurrentTags(it, category)
-        if (!tags.length) continue
+      // The card that opened the dialog can leave images out, so this waits for the full item.
+      if (id === props.item.Id) await opening
+      // Nothing is deleted if the dialog closed or moved to another item while that loaded.
+      if (!alive || mine !== gen) return
+      // Counted once, so a link followed while it deletes can't change what goes.
+      const it = untrack(item)
+      const counts = types.map((category) => getCurrentTags(it, category).length)
+      for (let c = 0; c < types.length; c++) {
+        const category = types[c]
         // Backdrops go back to front, since removing one shifts the rest down.
-        if (category === 'Backdrop') for (let i = tags.length - 1; i >= 0; i--) await api.deleteItemImage(it.Id, category, i)
-        else await api.deleteItemImage(it.Id, category)
+        if (category === 'Backdrop') for (let i = counts[c] - 1; i >= 0; i--) await api.deleteItemImage(id, category, i)
+        else if (counts[c]) await api.deleteItemImage(id, category)
       }
       changed = true
-      await refreshItem()
+      await refreshItem(id)
       toast($L('All custom artwork cleared'))
     } catch (e) {
       actionError(e, 'clear')
@@ -509,6 +518,7 @@ export default function ArtworkModal(props) {
 
   history = [props.item]
   load(props.item)
+  const opening = refreshItem(props.item.Id)
 
   const ov = () => over() || { x: 0, y: 0, w: 0, h: 0 }
   return (

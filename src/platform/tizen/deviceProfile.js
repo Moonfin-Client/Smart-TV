@@ -335,8 +335,9 @@ export const getJellyfinDeviceProfile = async (options = {}) => {
 
 	// Samsung lists VP9 and AV1 as WebM only, but the decoders handle them in MKV as well, as
 	// other Jellyfin clients find. MPEG2 has no container limit in the spec tables, unlike
-	// HEVC, and every set has an MPEG2 broadcast decoder.
-	const generalVideoCodecs = ['h264', 'mpeg2video'];
+	// HEVC, and every set has an MPEG2 broadcast decoder. MPEG-4 Part 2 (Xvid and DivX) is
+	// in the same tables.
+	const generalVideoCodecs = ['h264', 'mpeg2video', 'mpeg4'];
 	if (caps.hevc) generalVideoCodecs.push('hevc');
 	if (caps.vp9) generalVideoCodecs.push('vp9');
 	if (caps.av1) generalVideoCodecs.push('av1');
@@ -583,6 +584,17 @@ export const getJellyfinDeviceProfile = async (options = {}) => {
 					Value: hevcRangeTypes.join('|'),
 					IsRequired: false
 				}
+			]
+		},
+		// Samsung's MPEG-4 SP/ASP limits. Its "GMC 2 and higher" exclusion has no profile
+		// property, so AVPlay refuses those files and the player falls back to a transcode.
+		{
+			Type: 'Video',
+			Codec: 'mpeg4',
+			Conditions: [
+				{ Condition: 'LessThanEqual', Property: 'Width', Value: '1920', IsRequired: false },
+				{ Condition: 'LessThanEqual', Property: 'Height', Value: '1080', IsRequired: false },
+				{ Condition: 'LessThanEqual', Property: 'VideoBitrate', Value: '20000000', IsRequired: false }
 			]
 		},
 		{

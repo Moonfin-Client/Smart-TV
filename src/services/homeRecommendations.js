@@ -206,7 +206,8 @@ export async function getRecommendations(api, seed, {includeWatched, candidateIt
 			Genres: genres.join('|'),
 			Recursive: true,
 			Limit: 40,
-			Fields: CANDIDATE_FIELDS
+			Fields: CANDIDATE_FIELDS,
+			EnableTotalRecordCount: false
 		}).then(gather).catch(() => {}));
 	}
 	if (tags.length) {
@@ -215,7 +216,8 @@ export async function getRecommendations(api, seed, {includeWatched, candidateIt
 			Tags: tags.join('|'),
 			Recursive: true,
 			Limit: 40,
-			Fields: CANDIDATE_FIELDS
+			Fields: CANDIDATE_FIELDS,
+			EnableTotalRecordCount: false
 		}).then(gather).catch(() => {}));
 	}
 	const allPersonIds = [...idsOf(people, 'Director'), ...idsOf(people, 'Writer'), ...idsOf(people, 'Actor').slice(0, 10)];
@@ -225,7 +227,8 @@ export async function getRecommendations(api, seed, {includeWatched, candidateIt
 			PersonIds: allPersonIds.join(','),
 			Recursive: true,
 			Limit: 40,
-			Fields: CANDIDATE_FIELDS
+			Fields: CANDIDATE_FIELDS,
+			EnableTotalRecordCount: false
 		}).then(gather).catch(() => {}));
 	}
 	await Promise.all(queries);
@@ -250,7 +253,8 @@ export async function getRecommendations(api, seed, {includeWatched, candidateIt
 				Limit: 30,
 				SortBy: 'ProductionYear,SortName',
 				SortOrder: 'Descending',
-				Fields: CANDIDATE_FIELDS
+				Fields: CANDIDATE_FIELDS,
+				EnableTotalRecordCount: false
 			});
 			for (const item of (res && res.Items) || []) {
 				const id = item && item.Id ? String(item.Id) : '';

@@ -53,6 +53,8 @@ export const defaultSettings = {
 	preferSdhSubtitles: false,
 	preferTextSubtitles: false,
 	preferExternalSubtitles: false,
+	// Stays on this device.
+	rewindSubtitles: false,
 	// The second subtitle track's settings stay on this device. A size of 0 and an empty
 	// color follow the first track.
 	secondarySubtitlesEnabled: false,
@@ -162,8 +164,10 @@ export const defaultSettings = {
 	showHomeBackdrop: true,
 	homeBackdropStyle: 'fullScreen',
 	detailsBackdropEnabled: true,
-	backdropBlurHome: 20,
-	backdropBlurDetail: 20,
+	backdropBlurHome: 10,
+	backdropBlurDetail: 10,
+	// Marks the blurs as 0 to 25. Settings saved without it hold 3.1's 0 to 40 (see loadSettings).
+	blurScale: 25,
 	serverLogging: false,
 	diagnosticLoggingEnabled: false,
 	featuredContentType: 'both',
@@ -185,6 +189,7 @@ export const defaultSettings = {
 	mediaBarNewReleaseKinds: 'newSeries,newSeason,newEpisodes,newMovie',
 	mediaBarNewMovieDays: 120,
 	mediaBarNewMovieDetail: true,
+	mediaBarFollowedFirst: false,
 	mediaBarLibraryIds: [],
 	mediaBarCollectionIds: [],
 	mediaBarExternalLists: [],
@@ -297,6 +302,7 @@ export const defaultSettings = {
 	useDetailedSubHeadings: true,
 	showMediaDetailsOnLibraryPage: true,
 	libraryCardTitles: true,
+	libraryOriginalTitleMode: 'off',
 	photoSlideshowInterval: 5,
 	photoSlideshowVideos: true,
 	photoSlideshowVideoSound: true,
@@ -331,9 +337,11 @@ export const defaultSettings = {
 	modernCardsOnMyMediaRow: false,
 	modernCardTransitionSpeed: 'off',
 	detailScreenStyle: 'v9',
+	detailOriginalTitleMode: 'off',
 	detailButtonsMaxVisible: 0,
 	personalRatingStyle: 'thumbs',
 	detailExpandedTabs: true,
+	detailShowFullDate: false,
 	hideDetailsMediaDescription: false,
 	detailUseSeriesThumbnails: false,
 	hideHomeMediaDescription: false,
@@ -420,8 +428,9 @@ export const defaultSettings = {
 	showServerMessagesButton: false,
 	showFriendsButton: false,
 	muteChatBannersDuringPlayback: true,
-	// Synced but not shown anywhere in this app, so null keeps the TV from stamping a default
-	// of its own over what another client set.
+	// Synced with no default here, so the TV doesn't stamp one over what another client set. Cast and
+	// the parental rating cap have no screen in this app. Show Technical Details reads null as off and
+	// Recommendation System as Moonfin Recommends.
 	showCastButton: null,
 	detailShowTechnicalDetails: null,
 	recommendationSystemSource: null,

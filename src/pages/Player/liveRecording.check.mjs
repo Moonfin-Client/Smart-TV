@@ -95,8 +95,13 @@ const r = createLiveRecording({
   stopEvery: (h) => (ticks[h - 1] = null),
   after: () => 1,
   cancelAfter: () => {},
+  canManage: () => true,
 })
 const settle = () => new Promise((res) => setTimeout(res, 0))
+// Without recording management the Record button never shows.
+const viewer = createLiveRecording({ api: () => api, program: () => program, onChange: () => {}, toast: () => {}, onChanged: () => {}, now: () => NOW, after: () => 1, cancelAfter: () => {}, canManage: () => false })
+viewer.sync(false)
+assert.equal(viewer.state().available, false)
 r.sync(true)
 await settle()
 assert.deepEqual(calls, ['program p1', 'timers'])

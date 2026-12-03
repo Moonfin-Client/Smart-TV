@@ -17,7 +17,6 @@ export const homeLook = (s) => {
   // Home has only the sidebar's offset and the top bar's, and Reel and Mosaic take the sidebar's.
   const left = navOnLeft(s)
   const style = s.homeRowsStyle === 'v1' ? 'classic' : s.homeRowsStyle === 'carousel' ? 'carousel' : 'modern'
-  const neon = t.id === 'neon_pulse'
   // A modern card's open speeds. The lower tiers open it at once.
   const openMs = tier === 'high' ? { extraSlow: 450, slow: 300, medium: 180, fast: 90 }[s.modernCardTransitionSpeed] || 0 : 0
   return {
@@ -34,6 +33,9 @@ export const homeLook = (s) => {
     // while a card scrolled past stays hidden behind the 24px gap.
     lead: 20,
     zoom: s.cardFocusZoom === true,
+    // How much a focused classic card grows while zoom is on, the theme's or 5 percent.
+    focusScale: t.cardFocusScale || 1.05,
+    cardGlow: t.cardGlow,
     openMs,
     overlay: style === 'classic' && s.homeRowOverlay !== false,
     spacing: homeRowSpacing(s),
@@ -47,6 +49,9 @@ export const homeLook = (s) => {
     // On webOS a modern card's art rounds 2px more than the theme says.
     modernRadius: t.cardRadius + (platform === 'webos' ? 2 : 0),
     classicRadius: t.cardRadius,
+    modernRadii: t.cardRadii.map((r) => r + (platform === 'webos' ? 2 : 0)),
+    classicRadii: t.cardRadii,
+    focusRing: t.focusRing,
     border: t.cardBorder,
     focus: t.focus,
     panelShadow: tier === 'high',
@@ -60,12 +65,12 @@ export const homeLook = (s) => {
     onBadge: t.onBadge,
     surface: t.surface,
     onSurface: t.onSurface,
-    title: neon ? t.accent : t.onSurface,
-    secondary: neon ? t.onSurface : t.os(0.6),
-    classicSecondary: neon ? t.onSurface : t.os(0.65),
-    overview: neon ? t.onSurface : t.os(0.7),
+    title: t.accentTitles ? t.accent : t.onSurface,
+    secondary: t.accentTitles ? t.accentSecondary : t.os(0.6),
+    classicSecondary: t.accentTitles ? t.accentSecondary : t.os(0.65),
+    overview: t.accentTitles ? t.accentSecondary : t.os(0.7),
     rowSubtitle: t.os(0.95),
-    placeholder: t.surfaceVariant,
+    placeholder: t.card,
     placeholderTint: t.accentA(0.25),
     // The cards' placeholder wash, linear-gradient(135deg, accent 25%, accent 5% at 50%, transparent)
     // over the surface color, in the renderer's angle (CSS's plus 180 degrees).

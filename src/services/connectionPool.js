@@ -29,12 +29,14 @@ const timeOf = (value) => {
 const siloNeedsPin = (account) => account.siloHasPin === true &&
 	!profileProof(siloSessionOfAccount(account.url, account.siloAccountId), account.userId);
 
-// The account each server is read with: the signed-in one on its own server, elsewhere the first saved account with a
-// token, or for Silo the most recently used profile that can act without asking for its PIN. A server with none of
-// those is left out. One account per server keeps a title several servers hold to one copy per server, and marking it
-// watched from here never reaches another saved account.
-const oneAccountPerServer = (servers, active) => {
+// The account each server is read with: the signed-in one on its own server, on another Jellyfin or Emby server the one
+// saved account with the viewer's username, elsewhere the first saved account with a token, or for Silo the most
+// recently used profile that can act without asking for its PIN. A server with none of those is left out. One account
+// per server keeps a title several servers hold to one copy per server, and marking it watched from here never reaches
+// another saved account.
+export const oneAccountPerServer = (servers, active) => {
 	const activeServerId = active?.serverId || active?.id;
+	const activeName = String(active?.username || '').toLowerCase();
 	const byServer = new Map();
 	(servers || []).forEach((server) => {
 		if (!byServer.has(server.serverId)) byServer.set(server.serverId, []);
@@ -44,8 +46,14 @@ const oneAccountPerServer = (servers, active) => {
 	byServer.forEach((accounts, serverId) => {
 		const usable = accounts.filter((entry) => entry.accessToken);
 		let picked = serverId === activeServerId ? usable.find((entry) => entry.userId === active?.userId) : null;
+		const type = accounts[0]?.serverType || 'jellyfin';
+		const matchesViewer = Boolean(activeServerId) && serverId !== activeServerId && (type === 'jellyfin' || type === 'emby');
+		if (!picked && matchesViewer && activeName) {
+			const named = accounts.filter((entry) => String(entry.username || '').toLowerCase() === activeName);
+			if (named.length === 1 && named[0].accessToken) picked = named[0];
+		}
 		if (!picked) {
-			picked = (accounts[0]?.serverType === 'silo')
+			picked = (type === 'silo')
 				? usable.filter((entry) => !siloNeedsPin(entry)).sort((a, b) => timeOf(b.lastConnected) - timeOf(a.lastConnected))[0]
 				: usable[0];
 		}

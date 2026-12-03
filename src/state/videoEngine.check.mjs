@@ -218,6 +218,8 @@ globalThis.__platform = 'tizen'
   // Nothing drawn natively: the firmware is kept from turning a track on by itself.
   engine.silenceNativeSubtitles()
   assert.deepEqual(av.calls.at(-1), ['silent', true])
+  // AVPlay reports none of the playback stats.
+  assert.equal(engine.playbackStats(), null)
   await engine.stop()
 }
 
@@ -411,6 +413,31 @@ const makeVideo = (audioTracks) => {
   v.fire('loadeddata')
   assert.equal(v.currentTime, 50)
   globalThis.__afterFrame = false
+  await engine.stop()
+}
+{
+  // The playback stats: a stall once it plays is a rebuffer, but the first load and a seek, up to when it
+  // plays again, aren't. The device's own player reports no bytes or buffer limit.
+  const v = makeVideo()
+  v.buffered = { length: 1, start: () => 0, end: () => 42 }
+  globalThis.__video = v
+  engine.resetPlaybackStats()
+  await engine.open({ url: 'http://s/v.mp4', playMethod: 'DirectPlay' })
+  v.fire('waiting')
+  assert.equal(engine.playbackStats().rebuffers, 0)
+  v.fire('playing')
+  v.seeking = true
+  v.currentTime = 12
+  v.fire('seeking')
+  v.fire('waiting')
+  v.seeking = false
+  v.fire('waiting')
+  assert.equal(engine.playbackStats().rebuffers, 0)
+  v.fire('playing')
+  v.fire('waiting')
+  assert.deepEqual(engine.playbackStats(), { bufferAhead: 30, bufferCeiling: null, bytes: null, rebuffers: 1 })
+  engine.resetPlaybackStats()
+  assert.equal(engine.playbackStats().rebuffers, 0)
   await engine.stop()
 }
 {

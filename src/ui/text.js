@@ -2,8 +2,7 @@
 // string falls back to canvas text when it holds anything else (CJK, Cyrillic, Arabic...).
 // The atlas charset is MSDF_CHARS, also written to public/fonts/*.config.json by scripts/fonts.mjs.
 import { currentLocale } from '../services/i18n.js'
-import * as settings from '../state/settings.js'
-import { activeThemeId } from './theme.js'
+import { theme } from './theme.js'
 import { getStore } from '../state/store.js'
 
 import { MSDF_CHARS } from './msdfChars.js'
@@ -33,33 +32,46 @@ const families = {
   bold: ['roboto-bold', 'roboto-bold-web'],
 }
 
-// Neon Pulse and 8-bit Hero set the whole app in their own faces. Those faces have no medium cut, so
-// medium draws in the regular one. Text a face's atlas can't cover, its non-Latin glyphs or the
-// Latin ones its TTF lacks (Rajdhani has no "Ž"), draws with the face's canvas twin, which takes
-// each missing glyph from sans-serif.
-const THEME_FACES = {
-  neon_pulse: { regular: 'neon-body', medium: 'neon-body', bold: 'neon-body-bold' },
-  '8bit_hero': { regular: 'eightbit', medium: 'eightbit', bold: 'eightbit' },
+// A theme sets body text in its bodyFontFamily (or its fontFamily) and titles in its fontFamily, by the
+// names in SCHEMA.md. Only Archivo Narrow has a medium cut, so the others draw medium in the regular
+// one. A name this app doesn't have keeps Roboto. Text a face's atlas can't cover, its non-Latin
+// glyphs or the Latin ones its TTF lacks (Rajdhani has no "Ž"), draws with the face's canvas twin,
+// which takes each missing glyph from sans-serif.
+const FONT_FACES = {
+  ArchivoNarrow: { regular: 'archivo-narrow', medium: 'archivo-narrow-medium', bold: 'archivo-narrow-bold' },
+  NeonPulseBody: { regular: 'neon-body', medium: 'neon-body', bold: 'neon-body-bold' },
+  NeonPulseDisplay: { regular: 'neon-display', medium: 'neon-display', bold: 'neon-display-bold' },
+  EightBitHero: { regular: 'eightbit', medium: 'eightbit', bold: 'eightbit' },
 }
-// index.jsx hands over the loader for a theme's atlases. The first ask for a theme's family starts
-// its upload, so the renderer knows the family is coming before any text can take it.
+const bodyFontName = () => {
+  const t = theme()
+  return t.bodyFontFamily || t.fontFamily
+}
+// index.jsx hands over the loader for a font's atlases. The first ask for a font's family starts its
+// upload, so the renderer knows the family is coming before any text can take it.
 let loadTheme = null
 const asked = {}
 export const onThemeFonts = (fn) => {
   loadTheme = fn
 }
-const needTheme = (id) => {
-  if (asked[id] || !loadTheme) return
-  asked[id] = true
-  loadTheme(id)
+const needFont = (name) => {
+  if (asked[name] || !loadTheme) return
+  asked[name] = true
+  loadTheme(name)
 }
 const themeFace = (weight) => {
-  const id = activeThemeId(settings.all())
-  const faces = THEME_FACES[id]
+  const name = bodyFontName()
+  const faces = FONT_FACES[name]
   if (!faces) return null
-  needTheme(id)
+  needFont(name)
   return faces[weight]
 }
+// The title faces, when the theme's fontFamily is one this app has and differs from its body font.
+const displayFaces = () => {
+  const name = theme().fontFamily
+  return name !== bodyFontName() && FONT_FACES[name] ? name : null
+}
+export const hasDisplayFace = () => !!displayFaces()
 const faceCovers = (family, str) => {
   const gaps = MSDF_GAPS[THEME_TTF[family]]
   if (!gaps || !str) return true
@@ -78,13 +90,13 @@ export const uiFont = (weight = 'regular') => {
   if (!uiUsesSdf()) return face ? face + '-web' : families[weight][1]
   return face || families[weight][0]
 }
-// Neon Pulse's display face, for the few titles set in it (the Settings title). Pass the
-// text when it's the server's, so glyphs Orbitron lacks draw from its canvas twin.
+// The theme's title face, for the few titles set in it (the Settings title). Pass the text when it's
+// the server's, so glyphs the face lacks draw from its canvas twin.
 export const displayFont = (weight = 'bold', str) => {
-  const id = activeThemeId(settings.all())
-  if (id === 'neon_pulse') {
-    needTheme(id)
-    const face = weight === 'bold' ? 'neon-display-bold' : 'neon-display'
+  const name = displayFaces()
+  if (name) {
+    needFont(name)
+    const face = FONT_FACES[name][weight === 'bold' ? 'bold' : 'regular']
     return str == null ? face : themed(face, str)
   }
   return str == null ? uiFont(weight) : fontFor(str, weight)
@@ -140,6 +152,9 @@ export const textReady = () => {
 // A theme face is measured from its own TTF, loaded the first time the theme needs it. Neon Pulse
 // spaces its body text 0.6px, added after each character.
 const THEME_TTF = {
+  'archivo-narrow': 'ArchivoNarrow-Regular',
+  'archivo-narrow-medium': 'ArchivoNarrow-Medium',
+  'archivo-narrow-bold': 'ArchivoNarrow-Bold',
   'neon-body': 'Rajdhani-Regular',
   'neon-body-bold': 'Rajdhani-Bold',
   eightbit: 'PressStart2P-Regular',
@@ -198,7 +213,9 @@ export const measureFonts = (fonts) => {
   if (typeof window !== 'undefined') window.__moonfinAdvance = hintedAdvance
   return textReady()
 }
-export const themeSpacing = () => (activeThemeId(settings.all()) === 'neon_pulse' ? 0.6 : 0)
+// Rajdhani body text is spaced 0.6px and Orbitron titles 0.4px, like Core's Neon Pulse.
+export const themeSpacing = () => (bodyFontName() === 'NeonPulseBody' ? 0.6 : 0)
+export const displaySpacing = () => (theme().fontFamily === 'NeonPulseDisplay' ? 0.4 : 0)
 
 // `weight` is 'regular', 'medium' or 'bold' (the theme's face for it, spaced as the theme spaces its
 // body), or a theme family by name ('neon-display-bold', unspaced).
@@ -247,13 +264,14 @@ export const textWidth = (text, size, weight = 'regular') => {
 // line-height shift ((Chrome's ascender - descender) - (the renderer's)) / 2. From the font files.
 const ROBOTO = { asc: 0.927734, desc: 0.244141, sdfAsc: 0.75, shift: 0.0918 }
 const FACE_METRICS = {
+  'archivo-narrow': { asc: 1.035, desc: 0.312, sdfAsc: 1.035, shift: 0 },
   'neon-body': { asc: 0.93, desc: 0.346, sdfAsc: 0.93, shift: 0 },
   'neon-display': { asc: 1.011, desc: 0.243, sdfAsc: 1.011, shift: 0 },
   eightbit: { asc: 1, desc: 0, sdfAsc: 1, shift: 0 },
 }
 export const faceMetrics = (font) => {
   const f = font || themeFace('regular') || ''
-  return FACE_METRICS[f.replace(/(-bold)?(-web)?$/, '')] || ROBOTO
+  return FACE_METRICS[f.replace(/(-medium|-bold)?(-web)?$/, '')] || ROBOTO
 }
 export const cssShift = (size, font) => Math.round(faceMetrics(font).shift * size * 2) / 2
 export const normalShift = (size, font) => {
