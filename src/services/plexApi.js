@@ -64,6 +64,9 @@ const SEGMENT_TYPES = {intro: 'Intro', credits: 'Outro', commercial: 'Commercial
 const CINEMA_TRAILER_COUNT = 2;
 
 const NEW_COLLECTION_PREFIX = 'new-collection:';
+// Playlists belong to the account, not a library, so this view id can't clash with a section or ratingKey.
+const PLEX_PLAYLISTS_VIEW_ID = 'plex-playlists';
+const playlistsView = () => ({Id: PLEX_PLAYLISTS_VIEW_ID, Name: $L('Playlists'), Type: 'CollectionFolder', CollectionType: 'playlists', IsFolder: true, ImageTags: {}});
 
 const TRICKPLAY_WIDTH = 320;
 const TRICKPLAY_INTERVAL_MS = 10000;
@@ -346,6 +349,7 @@ export const createPlexApi = ({getBaseUrl, getToken, getUserId, getDeviceInfo, g
 			genreIds.some((id) => plexKeyOf(id, PLEX_GENRE_PREFIX) == null) ||
 			playFilters.some((f) => !FILTERS[f]);
 		if (cantFilter) return plexItemsResult([]);
+		if (q.ParentId === PLEX_PLAYLISTS_VIEW_ID && includeItemTypes.length && !includeItemTypes.includes('Playlist')) return plexItemsResult([]);
 
 		const startIndex = q.StartIndex != null ? Number(q.StartIndex) : null;
 		const limit = q.Limit != null ? Number(q.Limit) : null;
@@ -395,7 +399,7 @@ export const createPlexApi = ({getBaseUrl, getToken, getUserId, getDeviceInfo, g
 		const sectionKey = plexKeyOf(parent, PLEX_SECTION_PREFIX);
 		let path;
 		// Playlists sit outside the libraries, filed by where their items live.
-		if (includeItemTypes.length === 1 && includeItemTypes[0] === 'Playlist') {
+		if (parent === PLEX_PLAYLISTS_VIEW_ID || (includeItemTypes.length === 1 && includeItemTypes[0] === 'Playlist')) {
 			path = '/playlists';
 		} else if (!parent) {
 			if (!types.length) return plexItemsResult([]);
@@ -454,6 +458,7 @@ export const createPlexApi = ({getBaseUrl, getToken, getUserId, getDeviceInfo, g
 	const librarySections = async () => list((await container('/library/sections')).Directory).filter(Boolean);
 
 	const getItem = async (itemId) => {
+		if (itemId === PLEX_PLAYLISTS_VIEW_ID) return playlistsView();
 		const state = here();
 		const sectionKey = plexKeyOf(itemId, PLEX_SECTION_PREFIX);
 		if (sectionKey) {
@@ -1047,6 +1052,7 @@ export const createPlexApi = ({getBaseUrl, getToken, getUserId, getDeviceInfo, g
 			const [all, config] = await Promise.all([librarySections(), readConfiguration()]);
 			const hidden = config.MyMediaExcludes || [];
 			const sections = all.filter((s) => !s.hidden).map(plexSectionToView).filter((v) => !hidden.includes(v.Id));
+			sections.push(playlistsView());
 			// Every Plex account has the free channels, and the guide opens from a livetv view.
 			sections.push({Id: 'livetv', Name: $L('Live TV'), Type: 'CollectionFolder', CollectionType: 'livetv', IsFolder: true, ImageTags: {}});
 			return plexItemsResult(inViewOrder(sections, config.OrderedViews));
