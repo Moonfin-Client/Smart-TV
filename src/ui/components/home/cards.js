@@ -123,11 +123,13 @@ const corner = (it, s, showServerBadge, ind, { modern = false, season = null } =
   }
 }
 
-// The server's own movies and episodes get the admin's labels.
+const LABELED_TYPES = ['Movie', 'Episode', 'Series', 'Season']
+
+// The server's own movies, shows, seasons and episodes get the admin's labels.
 // A Seerr or outside title, or one from another server, could be mistaken for one of its own.
 export const labelsIdOf = (it, s, serverUrl, on = true) => {
   if (!on || s.showPosterLabels === false || !s.useMoonfinPlugin) return ''
-  if (!it.Id || (it.Type !== 'Movie' && it.Type !== 'Episode') || it.LocationType === 'Virtual') return ''
+  if (!it.Id || LABELED_TYPES.indexOf(it.Type) < 0 || it.LocationType === 'Virtual') return ''
   if ((it._seerr || it._external) && !it._resolvedFromExternal) return ''
   if (normalizeServerUrl(serverUrl) !== getServerUrl()) return ''
   return it.Id
