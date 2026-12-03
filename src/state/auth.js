@@ -183,9 +183,9 @@ export const finishSignIn = async (server, result, options = {}) => {
   if (picks) {
     // Adding a user leaves the one signed in as they are until the pick.
     if (!store().authenticated) await multiServerManager.setServerWithoutUser(saved.serverId)
-    await loadServers()
     return { ...result, pickOnServer: saved.serverId }
   }
+  stopMusic()
   await multiServerManager.setActiveServer(saved.serverId, result.User.Id)
   await saveToStorage('auth', { serverUrl: server, userId: result.User.Id, token: result.AccessToken, user: result.User })
   loadServers()
@@ -217,7 +217,35 @@ const stopMusic = () => {
   if (audio.active) stopAudio()
 }
 
+// Who was signed in before the last switch, for Back from the next account's PIN.
+let previous = null
+export const forgetPrevious = () => {
+  previous = null
+}
+
+// Signs the account from before the switch back in. Answers whether it did.
+export const returnToPrevious = async () => {
+  const back = previous
+  if (!back || !(await switchUser(back.serverId, back.userId))) return false
+  // Back from that account's own PIN doesn't come here again.
+  previous = null
+  return true
+}
+
+// The api goes back to the signed-in account's server, after a sign-in elsewhere was given up.
+export const resumeServer = () => {
+  jellyfinApi.setServer(store().serverUrl)
+  jellyfinApi.setServerType(store().serverType)
+}
+
+// A locked Silo profile is read in full only once its PIN unlocked it.
+export const readUser = async () => {
+  store().user = await jellyfinApi.api.getUserConfiguration()
+}
+
 export const switchUser = async (serverId, userId) => {
+  const before = store().authenticated ? await multiServerManager.getActiveServer() : null
+  previous = before && (before.serverId !== serverId || before.userId !== userId) ? before : null
   await remoteControl.runPlayerCommand('stop')
   stopMusic()
   const ok = await multiServerManager.setActiveServer(serverId, userId)

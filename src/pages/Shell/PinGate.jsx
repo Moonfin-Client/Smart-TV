@@ -120,6 +120,11 @@ export default function PinGate(props) {
     if (outcome.signIn) router.to('/login', {}, { inHistory: false })
     else setMessage(outcome.error || '')
   }
+  const leave = async () => {
+    if (busy) return
+    busy = true
+    busy = await leavePin(router).catch(() => false)
+  }
   const onKeyboardClose = (submitted) => {
     batch(() => {
       setKeyboardOpen(false)
@@ -223,7 +228,8 @@ export default function PinGate(props) {
         return true
       }}
       onBack={() => {
-        if (!busy) busy = leavePin(router)
+        if (wake()) return true
+        leave()
         return true
       }}
     >

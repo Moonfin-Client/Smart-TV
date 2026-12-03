@@ -608,7 +608,7 @@ export default function Login(props) {
     plexRequest++
   }
   // The Silo account just signed in to, while one of its profiles is being picked.
-  let pickingAccount = null
+  let pickingAccount = props.picking || null
   // After a sign-in, Home, or the server's users when a Silo household has to pick a profile first.
   const afterLogin = async (result) => {
     if (!result.pickOnServer) return finishLogin()
@@ -616,12 +616,14 @@ export default function Login(props) {
     await reloadAccounts()
     if (gone) return
     pickingAccount = result.SiloAccountId
+    // The sign-in form is gone, so keys pressed while the users load don't act on it.
+    s.focusId = 'carousel'
     await openServer(s.uniqueServers.find((e) => e.serverId === result.pickOnServer))
   }
   const finishLogin = async () => {
     stopQuickConnect()
     stopPlexPolling()
-    await enterApp(router)
+    await enterApp(router, pickingAccount)
   }
 
   const goToServers = () => {
@@ -785,6 +787,10 @@ export default function Login(props) {
     // A Silo login whose profile was never picked left a server without a user.
     const activeId = active ? active.serverId : await multiServerManager.getActiveServerId().catch(() => null)
     const known = activeId ? s.uniqueServers.find((e) => e.serverId === activeId) : null
+    if (props.household && known) {
+      openServer(known)
+      return
+    }
     // Forgot PIN lands on that account's sign-in, since only its password clears the PIN.
     const forgottenName = known ? forgottenPinUsername(known.url) : null
     if (forgottenName) openServer(known, { forceSignIn: true, signInAs: { name: forgottenName, hasPassword: true } })
@@ -990,7 +996,7 @@ export default function Login(props) {
     // The profile picked right after its Silo account signed in was challenged already.
     const picked = !!pickingAccount && user.siloAccountId === pickingAccount
     if (user.hasToken && (picked || (!always && props.mode !== 'addUser')) && s.server.serverId) {
-      if (picked && forgottenPinUsername(s.server.url) === user.name) noteProvedSignIn(s.server.url, user.id)
+      if (picked && !props.picking) noteProvedSignIn(s.server.url, user.id)
       batch(() => {
         s.isConnecting = true
         s.status = $L('Signing in...')
@@ -1756,8 +1762,10 @@ export default function Login(props) {
         if (removing) return true
         s.dormant = false
         if (goBack()) return true
-        if (isAdding() && store.authenticated) router.back()
-        else requestExit()
+        if (isAdding() && store.authenticated) {
+          auth.resumeServer()
+          router.back()
+        } else requestExit()
         return true
       }}
     >
