@@ -1027,5 +1027,8 @@
     "Unavailable": "nedostupné",
     "Recently Released Episodes": "Nedávno vydané epizódy",
     "Date Added (Newest First)": "Dátum pridania (najnovšie prvé)",
-    "Date Added (Oldest First)": "Dátum pridania (najstaršie prvé)"
+    "Date Added (Oldest First)": "Dátum pridania (najstaršie prvé)",
+    "Go to Album": "Prejdite do albumu",
+    "Go to Artist": "Prejdite na položku Umelec",
+    "This theme couldn't be loaded.": "Túto tému sa nepodarilo načítať."
 }
