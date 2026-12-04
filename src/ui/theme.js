@@ -116,6 +116,10 @@ const build = (s) => {
     titleGlow: theme.textGlow.length ? { color: lc(c.accent, 0.35), x: 0, y: 0, blur: 8 } : null,
     oled: s.oledMode === 'subtle' || s.oledMode === 'vivid' ? s.oledMode : '',
 
+    // A light theme's ink would vanish on a fill that stays dark, so such a fill gives way to the theme's own.
+    isLight: relativeLuminance(c.background) > 0.179,
+    darkFill: (fixed, themed = lc(c.background)) => (relativeLuminance(c.background) > 0.179 ? themed : fixed),
+
     background: lc(c.background),
     onBackground: lc(c.onBackground),
     surface: lc(c.surface),
