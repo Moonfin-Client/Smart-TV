@@ -70,7 +70,7 @@ export default function StageFacts(props) {
   const [open, setOpen] = createSignal('')
   const [nameCur, setNameCur] = createSignal(0)
   const [focused, setFocused] = createSignal(false)
-  const t = () => props.tokens || { focus: '#00a4dcff' }
+  const t = () => props.tokens || { focus: theme().accent }
   const semi = () => uiFont('bold')
   const cellList = byKey(cells, NO_CELL)
   const nameList = byKey(names, NO_NAME)
@@ -207,14 +207,14 @@ export default function StageFacts(props) {
       }}
       onBack={() => close()}
     >
-      <view width={box().w} height={box().h} borderRadius={20} color="#ffffff08" border={{ width: 1, color: PANEL_EDGE }} />
+      <view width={box().w} height={box().h} borderRadius={20} color={theme().os(0.03)} border={{ width: 1, color: PANEL_EDGE }} />
       <view width={box().w} height={box().h}>
         <For each={cellList.keys()}>
           {(k) => {
             const c = () => cellList.at(k)
             return (
               <view x={c().x} y={1} width={c().w} height={box().h - 2}>
-                <view alpha={c().i ? 1 : 0} width={1} height={box().h - 2} color="#ffffff14" />
+                <view alpha={c().i ? 1 : 0} width={1} height={box().h - 2} color={theme().os(0.08)} />
                 <view
                   alpha={cellOn(c().i) ? 1 : 0}
                   width={c().w}
@@ -223,7 +223,7 @@ export default function StageFacts(props) {
                   color={t().accentA ? t().accentA(0.1) : theme().accentA(0.1)}
                   border={{ width: 2.5, color: hex(t().focus) }}
                 />
-                <text x={c().titleX} y={c().titleY} fontFamily={semi()} fontSize={18.4} lineHeight={33} letterSpacing={1.7} color="#ffffff66">
+                <text x={c().titleX} y={c().titleY} fontFamily={semi()} fontSize={18.4} lineHeight={33} letterSpacing={1.7} color={theme().os(0.4)}>
                   {c().title}
                 </text>
               </view>
@@ -238,7 +238,7 @@ export default function StageFacts(props) {
             const on = () => nameOn(n())
             return (
               <view x={n().x} y={n().y} width={n().w} height={NAME_H}>
-                <view width={n().w} height={NAME_H} borderRadius={13} color="#ffffff0a" border={{ width: 2, color: NAME_EDGE }} alpha={on() ? 0 : 1} />
+                <view width={n().w} height={NAME_H} borderRadius={13} color={theme().os(0.04)} border={{ width: 2, color: NAME_EDGE }} alpha={on() ? 0 : 1} />
                 <view width={n().w} height={NAME_H} borderRadius={13} color={theme().accentA(0.15)} border={{ width: 2, color: hex(t().focus) }} alpha={on() ? 1 : 0} />
                 <text
                   x={19}
@@ -249,7 +249,7 @@ export default function StageFacts(props) {
                   letterSpacing={themeSpacing()}
                   maxWidth={n().cut ? n().w - 2 * BORDER - 34 : n().w}
                   maxLines={1}
-                  color={on() ? '#ffffffff' : '#ffffffd9'}
+                  color={on() ? theme().onSurface : theme().os(0.85)}
                 >
                   {n().name}
                 </text>
