@@ -1392,5 +1392,13 @@
     "Show Playback Stats": "Rodyti atkūrimo statistiką",
     "Go to Album": "Eiti į albumą",
     "Go to Artist": "Eikite į atlikėją",
-    "This theme couldn't be loaded.": "Šios temos įkelti nepavyko."
+    "This theme couldn't be loaded.": "Šios temos įkelti nepavyko.",
+    "SINCE YOU WATCHED": "PAGAL TAI, KĄ ŽIŪRĖJOTE",
+    "Since you watched": "Pagal tai, ką žiūrėjote",
+    "Since you watched {name}": "Pagal tai, ką žiūrėjote: „{name}“",
+    "Since You Watched Row 1": "Pagal tai, ką žiūrėjote eilutė 1",
+    "Since You Watched Row 2": "Pagal tai, ką žiūrėjote eilutė 2",
+    "Since You Watched Row 3": "Pagal tai, ką žiūrėjote eilutė 3",
+    "Since You Watched Row 4": "Pagal tai, ką žiūrėjote eilutė 4",
+    "Since You Watched Row 5": "Pagal tai, ką žiūrėjote eilutė 5"
 }
