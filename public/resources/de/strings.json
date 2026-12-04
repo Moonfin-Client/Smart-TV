@@ -3412,5 +3412,18 @@
     "{first} and {second} are recording this": "{first} und {second} nehmen das auf",
     "{name} also has this in My Recordings. Deleting removes it for everyone.": "{name} hat das auch in „Meine Aufnahmen“. Beim Löschen wird es für alle entfernt.",
     "{first} and {second} also have this in My Recordings. Deleting removes it for everyone.": "{first} und {second} haben das auch in „Meine Aufnahmen“. Beim Löschen wird es für alle entfernt.",
-    "Watch from the start": "Von Anfang an ansehen"
+    "Watch from the start": "Von Anfang an ansehen",
+    "Couldn't download this theme. Check your connection and try again.": "Das Theme konnte nicht heruntergeladen werden. Prüfe deine Verbindung und versuche es erneut.",
+    "Keep mine": "Meins behalten",
+    "Restore my previous layout": "Mein vorheriges Layout wiederherstellen",
+    "Revert": "Zurücksetzen",
+    "Stage shows at most 5 buttons, and Quick Look and Frost at most 6. The rest are under More.": "„Bühne“ zeigt höchstens 5 Schaltflächen, „Schnellansicht“ und „Frost“ höchstens 6. Die übrigen findest du unter „Mehr“.",
+    "Use its layout": "Sein Layout verwenden",
+    "Use its layout on this device too? It changes: {list}.": "Sein Layout auch auf diesem Gerät verwenden? Folgendes ändert sich: {list}.",
+    "{name} has its own layout": "{name} hat ein eigenes Layout",
+    "{count} other users are recording this": "{count} weitere Personen nehmen dies auf",
+    "{name} also has this in My Recordings. Canceling stops it for everyone.": "{name} hat dies ebenfalls in „Meine Aufnahmen“. Wenn du abbrichst, wird die Aufnahme für alle gestoppt.",
+    "{first} and {second} also have this in My Recordings. Canceling stops it for everyone.": "{first} und {second} haben dies ebenfalls in „Meine Aufnahmen“. Wenn du abbrichst, wird die Aufnahme für alle gestoppt.",
+    "{count} other users also have this in My Recordings. Canceling stops it for everyone.": "{count} weitere Personen haben dies ebenfalls in „Meine Aufnahmen“. Wenn du abbrichst, wird die Aufnahme für alle gestoppt.",
+    "{count} other users also have this in My Recordings. Deleting removes it for everyone.": "{count} weitere Personen haben dies ebenfalls in „Meine Aufnahmen“. Wenn du löschst, wird die Aufnahme für alle entfernt."
 }
