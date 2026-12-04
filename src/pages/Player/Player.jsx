@@ -1851,7 +1851,7 @@ export default function Player(props) {
     let closed = false
     try {
       const info = await playback.changeSubtitleStream(index, Math.floor(at * TICKS))
-      if (mine !== my.startGen || gone) return null
+      if (mine !== my.startGen || gone || my.stopped) return null
       if (!info || !info.url) throw new Error('Silo gave no stream to reopen')
       added = (info.subtitleStreams || []).find((x) => x.index === index)
       my.burnIn = added && added.isBurnIn ? index : null
