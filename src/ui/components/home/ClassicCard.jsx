@@ -129,7 +129,7 @@ export default function ClassicCard(props) {
                 maxLines={4}
                 contain="width"
                 textAlign="center"
-                color="#ffffff80"
+                color={theme().os(0.5)}
               >
                 {c().name}
               </text>

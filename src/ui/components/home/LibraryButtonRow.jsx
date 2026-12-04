@@ -1,6 +1,6 @@
 import { For, createMemo, createSelector, createSignal } from 'solid-js'
 import { fontFor, uiFont } from '../../text.js'
-import { tier } from '../../tier.js'
+import { theme } from '../../theme.js'
 import { hex } from '../../color.js'
 import { isGameLibrary } from '../../../utils/gameLibrary.js'
 import { menuHold } from '../modals/menuHold.js'
@@ -34,9 +34,10 @@ const iconFor = (lib) => {
 const SIZE = 180
 const GAP = 24
 // The oldest engines, which lack backdrop-filter, get the opaque fallback tint.
-const FILL = tier.legacy ? '#1e1e28d1' : '#1e1e288c'
-const EDGE_ON = { width: 3, color: hex('#ffffffff') }
-const EDGE_OFF = { width: 3, color: hex('#ffffff29') }
+// Core's grid button: the Focus Color with ink that reads on it when focused, the theme's button color at rest.
+const fill = (on) => (on ? theme().focus : theme().buttonNormal)
+const ink = (on) => (on ? theme().onFocus : theme().onButtonNormal)
+const edge = (on) => ({ width: 3, color: hex(on ? theme().focus : theme().os(0.16)) })
 const titleFont = () => uiFont('bold')
 
 export default function LibraryButtonRow(props) {
@@ -108,9 +109,9 @@ export default function LibraryButtonRow(props) {
               const on = () => isCur(b.idx) && focused()
               return (
                 <view x={b.x} width={SIZE} height={SIZE} pivot={0.5} scale={on() ? 1.05 : 1} transition={{ scale: { duration: 150, easing: 'ease' } }}>
-                  <view width={SIZE} height={SIZE} borderRadius={12} color={on() ? '#00a4dcff' : FILL} border={on() ? EDGE_ON : EDGE_OFF} />
+                  <view width={SIZE} height={SIZE} borderRadius={12} color={fill(on())} border={edge(on())} />
                   <view x={3} y={3} width={174} height={61} borderRadius={[9, 9, 0, 0]} colorTop="#ffffff14" colorBottom="#ffffff00" />
-                  <view x={58} y={33.5} width={64} height={64} src={b.icon} color={on() ? '#ffffffff' : '#ffffffb3'} />
+                  <view x={58} y={33.5} width={64} height={64} src={b.icon} color={ink(on())} />
                   <text
                     x={19}
                     y={115.5}
@@ -121,7 +122,7 @@ export default function LibraryButtonRow(props) {
                     maxLines={1}
                     contain="width"
                     textAlign="center"
-                    color="#ffffffff"
+                    color={theme().onSurface}
                   >
                     {b.name}
                   </text>

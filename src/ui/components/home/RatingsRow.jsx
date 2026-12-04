@@ -160,12 +160,12 @@ export default function RatingsRow(props) {
     const mine = isRatingSourceEnabled(s, 'personal') ? personalRatingOf(it.UserData) : null
     if (mine !== null) {
       const value = normalizeRatingStyle(s.personalRatingStyle) === 'stars' ? `${(mine / 2).toFixed(1)}/5` : mine.toFixed(1)
-      out.push({ k: 'personal', star: '#00a4dc', value, name: $L('My Rating') })
+      out.push({ k: 'personal', star: t.accent, value, name: $L('My Rating') })
     }
     if (isRatingSourceEnabled(s, 'stars') && it.CommunityRating) {
       out.push({
         k: 'community',
-        star: compact ? t.recordingScheduled : '#ffc107',
+        star: '#ffc107',
         value: it.CommunityRating.toFixed(1),
         name: $L('Community'),
       })

@@ -184,6 +184,8 @@ const build = (s) => {
     // Focus: the ring color (the Focus Color setting wins over the theme's), its width, and the
     // theme's glow, as a list of { color, x, y, blur, spread } (empty for most themes).
     focus,
+    // Ink on a fill of the Focus Color.
+    onFocus: inkOn('#FF' + focus.slice(1, 7), 1),
     focusWidth: b.focusBorder.width,
     // A focused card's ring, Core's max(3, width) on this canvas. That's 4px for every built-in.
     focusRing: Math.max(4, Math.round((b.focusBorder.width * 4) / 3)),

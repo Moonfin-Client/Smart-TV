@@ -8,7 +8,7 @@ import { videoRangeLabel } from '../../../utils/videoRange.js'
 import { scrimSrc } from '../../../utils/scrimImage.js'
 import * as settings from '../../../state/settings.js'
 import { cssShift, fontFor, textWidth, uiFont } from '../../text.js'
-import { shadowColor } from '../../theme.js'
+import { rgba, shadowColor, theme } from '../../theme.js'
 import { hex } from '../../color.js'
 import { CAROUSEL_PANEL_SCRIM, getCardDisplayTitle, getEpisodeLabels } from './modernCardLayout.js'
 import { tx } from '../../fx.js'
@@ -96,9 +96,6 @@ const pillsOf = (labels) => {
 }
 
 const SHADOW = { color: shadowColor('#00000073'), x: 0, y: 24, blur: 60, spread: 0 }
-const EDGE_ON = { width: 1, color: hex('#ffffff14') }
-const EDGE_EMPTY = { width: 1, color: hex('#ffffff1f') }
-const PILL_EDGE = { width: 1, color: hex('#ffffff59') }
 const BACKDROP = { resizeMode: { type: 'cover', clipX: 0.5, clipY: 0.62 } }
 
 export default function CarouselPanel(props) {
@@ -206,7 +203,7 @@ export default function CarouselPanel(props) {
           <view width={props.w} height={H} borderRadius={28} color="#10121800" shadow={SHADOW} />
         </Show>
       </view>
-      <view width={props.w} height={H} borderRadius={28} color={m() ? '#101218ff' : '#ffffff0f'} border={m() ? EDGE_ON : EDGE_EMPTY} />
+      <view width={props.w} height={H} borderRadius={28} color={m() ? theme().darkFill('#101218ff', rgba(theme().surface, 1)) : theme().os(0.06)} border={{ width: 1, color: hex(theme().os(m() ? 0.08 : 0.12)) }} />
       {/* Each part that comes and goes keeps its place in a container of its own. */}
       <view>
         <Show when={m() && m().backdrop}>
@@ -232,12 +229,12 @@ export default function CarouselPanel(props) {
           letterSpacing={-1.32}
           maxWidth={contentW()}
           maxLines={2}
-          color="#ffffffff"
+          color={theme().onSurface}
           onEvent={{ loaded: (_, e) => e && e.type === 'text' && e.dimensions.h && setTitleH(e.dimensions.h) }}
         >
           {m().title}
         </text>
-        <text x={73} y={stack().epY} fontFamily={m().epFont} fontSize={26} lineHeight={33} maxWidth={contentW()} maxLines={1} color="#ffffffff">
+        <text x={73} y={stack().epY} fontFamily={m().epFont} fontSize={26} lineHeight={33} maxWidth={contentW()} maxLines={1} color={theme().onSurface}>
           {m().ep}
         </text>
         <view x={73} y={stack().infoY} width={contentW()} height={33} clipping>
@@ -246,20 +243,20 @@ export default function CarouselPanel(props) {
             {(p) => (
               <view>
                 <Show when={p().dotX >= 0}>
-                  <text x={p().dotX} fontFamily={dotFont} fontSize={21} lineHeight={33} color="#ffffff73">
+                  <text x={p().dotX} fontFamily={dotFont} fontSize={21} lineHeight={33} color={theme().os(0.45)}>
                     •
                   </text>
                 </Show>
                 <Show
                   when={p().chip}
                   fallback={
-                    <text x={p().x} fontFamily={p().font} fontSize={21} lineHeight={33} color="#ffffffd6">
+                    <text x={p().x} fontFamily={p().font} fontSize={21} lineHeight={33} color={theme().os(0.84)}>
                       {p().label}
                     </text>
                   }
                 >
-                  <view x={p().x} y={2.5} width={p().w} height={28} borderRadius={6} color="#ffffff14" border={PILL_EDGE}>
-                    <text x={11} y={4} fontFamily={p().font} fontSize={17} lineHeight={20} color="#ffffffd6">
+                  <view x={p().x} y={2.5} width={p().w} height={28} borderRadius={6} color={theme().chipBackground} border={{ width: theme().chipBorder.w, color: hex(theme().chipBorder.color) }}>
+                    <text x={11} y={4} fontFamily={p().font} fontSize={17} lineHeight={20} color={theme().os(0.84)}>
                       {p().label}
                     </text>
                   </view>
@@ -282,8 +279,8 @@ export default function CarouselPanel(props) {
         <view x={73} y={stack().pillsY}>
           <Index each={m().pills}>
             {(p) => (
-              <view x={p().x} width={p().w} height={43} borderRadius={6} color="#ffffff14" border={PILL_EDGE}>
-                <text x={10} y={6.5} fontFamily="roboto-bold" fontSize={16} lineHeight={33} letterSpacing={0.64} color="#ffffffff">
+              <view x={p().x} width={p().w} height={43} borderRadius={6} color={theme().chipBackground} border={{ width: theme().chipBorder.w, color: hex(theme().chipBorder.color) }}>
+                <text x={10} y={6.5} fontFamily="roboto-bold" fontSize={16} lineHeight={33} letterSpacing={0.64} color={theme().onSurface}>
                   {p().label}
                 </text>
               </view>
@@ -298,7 +295,7 @@ export default function CarouselPanel(props) {
           lineHeight={30}
           maxWidth={Math.min(820, contentW())}
           maxLines={3}
-          color="#ffffffcc"
+          color={theme().os(0.8)}
           onEvent={{ loaded: (_, e) => e && e.type === 'text' && e.dimensions.h && setOverviewH(e.dimensions.h) }}
         >
           {m().overview}

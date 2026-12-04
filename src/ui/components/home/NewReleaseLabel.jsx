@@ -2,6 +2,7 @@ import $L from '../../../services/i18n.js'
 import { Show, createEffect, createMemo, createSignal, on } from 'solid-js'
 import { NEW_EPISODES, NEW_MOVIE, NEW_SEASON, NEW_SERIES } from '../../../utils/mediaBarNewRelease.js'
 import { cssShift, fontFor, uiFont } from '../../text.js'
+import { theme } from '../../theme.js'
 
 // A media bar's new release label: a white rule down the left of an uppercase kind and, under it,
 // the season, the episode or a new movie's tagline. It tells its parent how tall it drew through
@@ -46,7 +47,7 @@ export default function NewReleaseLabel(props) {
       <Show when={model()} keyed>
         {(m) => (
           <view>
-            <view width={3} height={height()} color="#ffffffff" />
+            <view width={3} height={height()} color={theme().onSurface} />
             <text
               x={20}
               y={SHIFT.label}
@@ -56,7 +57,7 @@ export default function NewReleaseLabel(props) {
               letterSpacing={2}
               maxWidth={650}
               maxLines={1}
-              color="#ffffffff"
+              color={theme().onSurface}
             >
               {m.label}
             </text>
@@ -68,7 +69,7 @@ export default function NewReleaseLabel(props) {
               lineHeight={46}
               maxWidth={650}
               maxLines={1}
-              color="#ffffffff"
+              color={theme().onSurface}
             >
               {m.detail}
             </text>
@@ -80,7 +81,7 @@ export default function NewReleaseLabel(props) {
               lineHeight={46}
               maxWidth={650}
               maxLines={2}
-              color="#ffffffff"
+              color={theme().onSurface}
               onEvent={{ loaded: (_, e) => e.dimensions.h && setQuoteH(e.dimensions.h) }}
             >
               {m.quote}

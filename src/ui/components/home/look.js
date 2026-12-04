@@ -65,6 +65,8 @@ export const homeLook = (s) => {
     fav: t.recordingActive,
     onBadge: t.onBadge,
     surface: t.surface,
+    os08: t.os(0.08),
+    secondaryInk: t.os(0.6),
     onSurface: t.onSurface,
     title: t.accentTitles ? t.accent : t.onSurface,
     secondary: t.accentTitles ? t.accentSecondary : t.os(0.6),
