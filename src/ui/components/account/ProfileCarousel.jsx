@@ -134,7 +134,7 @@ export default function ProfileCarousel(props) {
             x={140.244}
             y={80.139 + INITIAL_SIZE * 0.0918}
             mountX={0.5}
-            color="#ffffffff"
+            color={c().base}
           >
             {initial}
           </text>

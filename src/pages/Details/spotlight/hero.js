@@ -72,7 +72,7 @@ const metaRow = (out, pieces, seerrPills, x0, y0, maxW, t) => {
         // The runtime draws as the clock alone, without its text.
         out.imgs.push({ k: `${k}i`, x: ix, y: iy + 7.5, w: 18, h: 18, src: 'icons/d/schedule.webp', color })
       } else if (p.kind === 'status' || p.kind === 'upcoming') {
-        out.rects.push({ k: `${k}r`, x: ix, y: iy, w: it.w, h: 37, r: 4, color: p.kind === 'upcoming' ? '#00a4dcff' : p.ended ? '#b71c1cff' : '#2e7d32ff' })
+        out.rects.push({ k: `${k}r`, x: ix, y: iy, w: it.w, h: 37, r: 4, color: p.kind === 'upcoming' ? (t && t.accent) || '#00a4dcff' : p.ended ? '#b71c1cff' : '#2e7d32ff' })
         let tx = ix + 8
         if (p.kind === 'upcoming') {
           out.imgs.push({ k: `${k}i`, x: tx, y: iy + 10.5, w: 16, h: 16, src: 'icons/d/calendar.webp', color: '#ffffffff' })

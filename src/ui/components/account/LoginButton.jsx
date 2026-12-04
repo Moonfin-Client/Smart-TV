@@ -4,6 +4,7 @@ import { textReady, uiFont } from '../../text.js'
 import { hex } from '../../color.js'
 import { buttonWidth, BUTTONS } from './loginLayout.js'
 import { spacingFor, themeDy } from './look.js'
+import { theme } from '../../theme.js'
 
 // The sign-in screens' buttons. They're visual only: the page owns focus and passes `focused`.
 // `kind` is outline (Back, Sign In), action (a full width Back), toggle (Quick Connect, Password,
@@ -17,7 +18,7 @@ export default function LoginButton(props) {
   onMount(() => textReady().then(() => setFontsIn(true)))
   const kind = () => props.kind || 'outline'
   const k = () => BUTTONS[kind()]
-  const a = () => props.accent || '#00a4dc'
+  const a = () => props.accent || theme().accent.slice(0, 7)
   const width = createMemo(() => {
     fontsIn()
     return props.w || buttonWidth(kind(), props.label)
@@ -26,22 +27,22 @@ export default function LoginButton(props) {
     const kd = kind()
     if (kd === 'toggle' && props.selected) return a()
     if (kd === 'primary') return props.disabled ? a() + '8c' : a()
-    if (kd === 'ghost') return '#ffffff0f'
-    if (kd === 'round') return '#ffffff12'
+    if (kd === 'ghost') return theme().os(0.06)
+    if (kd === 'round') return theme().os(0.07)
     return NONE
   }
   const rest = () => {
     const kd = kind()
     if (kd === 'toggle' && props.selected) return NONE
-    return kd === 'outline' || kd === 'toggle' || kd === 'action' ? '#ffffff33' : NONE
+    return kd === 'outline' || kd === 'toggle' || kd === 'action' ? theme().os(0.2) : NONE
   }
-  const ring = () => (kind() === 'primary' || (kind() === 'toggle' && props.selected) ? '#ffffff' : a())
+  const ring = () => (kind() === 'primary' || (kind() === 'toggle' && props.selected) ? theme().onSurface : a())
   const ink = () => {
     const kd = kind()
-    if (kd === 'primary') return '#04151c'
-    if (kd === 'toggle' && props.selected) return '#ffffff'
-    if (kd === 'ghost' || kd === 'round') return props.disabled ? '#ffffff59' : '#ffffffe6'
-    return props.focused ? a() : '#ffffffcc'
+    if (kd === 'primary') return theme().id === 'moonfin' ? '#04151c' : theme().onAccent
+    if (kd === 'toggle' && props.selected) return theme().onAccent
+    if (kd === 'ghost' || kd === 'round') return props.disabled ? theme().os(0.35) : theme().os(0.9)
+    return props.focused ? a() : theme().os(0.8)
   }
   const font = () => uiFont(k().weight === 'bold' ? 'bold' : 'medium')
   const on = () => (props.focused ? 1 : 0)
@@ -78,7 +79,7 @@ export default function LoginButton(props) {
           x={(width() - k().spin) / 2}
           y={(k().h - k().spin) / 2}
           size={k().spin || 1}
-          tint={kind() === 'primary' ? '#04151c' : '#ffffff'}
+          tint={kind() === 'primary' ? (theme().id === 'moonfin' ? '#04151c' : theme().onAccent) : theme().onSurface}
           thick={kind() === 'primary' ? 7 : 12}
         />
       </view>

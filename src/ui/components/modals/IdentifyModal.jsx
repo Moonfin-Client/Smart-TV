@@ -3,7 +3,7 @@ import { Show, createMemo, createSignal, onCleanup } from 'solid-js'
 import Keyboard from '../Keyboard.jsx'
 import { cssShift, fontFor } from '../../text.js'
 import { hex } from '../../color.js'
-import { shadowColor } from '../../theme.js'
+import { shadowColor, theme } from '../../theme.js'
 import { textWidth } from '../details/measure.js'
 import { api } from '../../../services/jellyfinApi.js'
 import { toast } from '../../../state/store.js'
@@ -18,7 +18,6 @@ import { Rects, Texts } from './draw.jsx'
 // Props: `item`. It calls onIdentifyClose() when it's done and onItemRefreshed(newId) once the item
 // changed.
 const RESULT_LIMIT = 20
-const ACCENT = '#00a4dcff'
 
 export default function IdentifyModal(props) {
   const it = props.item || {}
@@ -53,9 +52,9 @@ export default function IdentifyModal(props) {
     const f = laid().focusables[cur()]
     return laid().boxes.map((b) => {
       const on = Boolean(f && f.id === b.id)
-      if (b.kind === 'row') return { ...b, color: on ? '#00a4dc40' : '#00000000', bw: 2, bc: on ? ACCENT : '#00000000' }
-      if (b.kind === 'input') return { ...b, color: on ? '#ffffff1a' : '#ffffff0f', bw: 1, bc: on ? ACCENT : '#ffffff26' }
-      return { ...b, color: on || b.primary ? ACCENT : '#ffffff1a', bw: 1, bc: on ? '#ffffffff' : '#00000000', a: b.dim ? 0.7 : 1 }
+      if (b.kind === 'row') return { ...b, color: on ? theme().accentA(0.25) : '#00000000', bw: 2, bc: on ? theme().focus : '#00000000' }
+      if (b.kind === 'input') return { ...b, color: on ? '#ffffff1a' : '#ffffff0f', bw: 1, bc: on ? theme().focus : '#ffffff26' }
+      return { ...b, color: on || b.primary ? theme().accent : '#ffffff1a', bw: 1, bc: on ? '#ffffffff' : '#00000000', a: b.dim ? 0.7 : 1 }
     })
   })
   const rings = () => boxes().filter((b) => b.kind === 'row')

@@ -2,6 +2,7 @@ import $L from '../../../../services/i18n.js'
 import {
   RESOLUTIONS, getCardSizeClass, getCategoryDisplayName, getCurrentTags, getOptimizedRemoteImageUrl, getRemoteImageWidth,
 } from './artworkTypes.js'
+import { theme } from '../../../theme.js'
 
 // Where everything in Change Artwork sits on the 1920x1080 screen: a 90vw by 85vh panel, the header
 // with its crumbs and round buttons, the filter bar, then either a row per image category or one
@@ -15,7 +16,6 @@ const SIZES = {
 }
 const ROW_PREVIEW_COUNT = 8
 const LH = 33
-const ACCENT = '#00a4dcff'
 const ROW_GAP = 12
 
 const cardSize = (category, itemType) => SIZES[getCardSizeClass(category, itemType)]
@@ -37,7 +37,7 @@ export const cardPieces = (c, measure) => {
   if (c.kind === 'current') {
     const label = $L('Current').toUpperCase()
     const bw = 12 + measure(label, 11, 'bold')
-    out.rects.push({ k: 'b', x: 9, y: 9, w: bw, h: 39, r: 4, color: ACCENT, bw: 0, bc: '#00000000' })
+    out.rects.push({ k: 'b', x: 9, y: 9, w: bw, h: 39, r: 4, color: theme().accent, bw: 0, bc: '#00000000' })
     out.texts.push({ k: 'bt', x: 15, y: 12, t: label, size: 11, weight: 'bold', color: '#ffffffff' })
     if (c.canDelete) out.del = { x: w - 41, y: 9, w: 32, h: 32 }
   } else {
@@ -87,8 +87,8 @@ export const artworkLayout = (s, measure) => {
   crumbs.forEach((c, i) => {
     const w = 16 + measure(c.name, 15, 'bold')
     button(out, { id: `crumb:${c.id}`, x: cx, y: cy, w, h: 33 + 8, zone: 'fixed', kind: 'crumb', r: 6 })
-    text(fixed.texts, `cr${i}`, cx + 8, cy + 4, c.name, 15, 'bold', ACCENT, { underline: true })
-    fixed.rects.push({ k: `cru${i}`, id: `crumb:${c.id}`, x: cx + 8, y: cy + 4 + 25, w: w - 16, h: 1, r: 0, color: ACCENT, underline: true })
+    text(fixed.texts, `cr${i}`, cx + 8, cy + 4, c.name, 15, 'bold', theme().accent, { underline: true })
+    fixed.rects.push({ k: `cru${i}`, id: `crumb:${c.id}`, x: cx + 8, y: cy + 4 + 25, w: w - 16, h: 1, r: 0, color: theme().accent, underline: true })
     cx += w + 4
     text(fixed.texts, `cs${i}`, cx, cy + 4, ' \\ ', 15, 'regular', '#ffffff4d')
     cx += measure(' \\ ', 15) + 4
@@ -96,7 +96,7 @@ export const artworkLayout = (s, measure) => {
   text(fixed.texts, 'name', cx, cy + (crumbs.length ? 4 : 0), it.Name || '', 15, 'regular', '#ffffffb3', { maxw: 300 })
   ;[['back', s.canBack, 'icons/chevron_left.webp'], ['forward', s.canForward, 'icons/chevron_right.webp'], ['close', true, 'icons/close.webp']].forEach(([id, on, src], i) => {
     const bx = CONTENT.x + CONTENT.w - 44 - (2 - i) * 52
-    fixed.rects.push({ k: `hb-${id}`, id, x: bx, y, w: 44, h: 44, r: 22, color: '#ffffff14', bw: 0, bc: '#00000000', dim: !on, focusFill: ACCENT })
+    fixed.rects.push({ k: `hb-${id}`, id, x: bx, y, w: 44, h: 44, r: 22, color: '#ffffff14', bw: 0, bc: '#00000000', dim: !on, focusFill: theme().accent })
     fixed.icons.push({ k: `hi-${id}`, x: bx + 10, y: y + 10, w: 24, h: 24, src, dim: !on })
     if (on) button(out, { id, x: bx, y, w: 44, h: 44, zone: 'fixed', kind: 'round' })
   })
@@ -112,8 +112,8 @@ export const artworkLayout = (s, measure) => {
       button(out, { id, x: fx, y, w, h: 36, zone: 'fixed', kind: 'filter' })
       fx += w + 12
     }
-    if (s.hasSources) chip('sources', $L('Sources'), ['#ffffff0f', '#ffffff1a', ACCENT])
-    chip('lang', s.onlyLang ? $L('Show All Languages') : $L('Local Language Only'), s.onlyLang ? ['#00a4dc33', ACCENT, ACCENT] : ['#ffffff0f', '#ffffff1a', ACCENT])
+    if (s.hasSources) chip('sources', $L('Sources'), ['#ffffff0f', '#ffffff1a', theme().accent])
+    chip('lang', s.onlyLang ? $L('Show All Languages') : $L('Local Language Only'), s.onlyLang ? [theme().accentA(0.2), theme().accent, theme().accent] : ['#ffffff0f', '#ffffff1a', theme().accent])
     if (s.canDelete) chip('clear', $L('Clear All Artwork'), ['#ff475726', '#ff47574d', '#ff4757ff'])
     y += 36 + 20
     out.bodyTop = y
@@ -127,7 +127,7 @@ export const artworkLayout = (s, measure) => {
         const label = $L('View All ({count})').replace('{count}', remote.length)
         const w = 24 + measure(label, 14, 'bold')
         const vx = CONTENT.w - w
-        body.rects.push({ k: `va-${category}`, id: `all:${category}`, x: vx, y: by + 4.5, w, h: 24, r: 8, color: '#ffffff0f', bw: 0, bc: '#00000000', focusFill: ACCENT })
+        body.rects.push({ k: `va-${category}`, id: `all:${category}`, x: vx, y: by + 4.5, w, h: 24, r: 8, color: '#ffffff0f', bw: 0, bc: '#00000000', focusFill: theme().accent })
         body.texts.push({ k: `vt-${category}`, id: `all:${category}`, x: vx + 12, y: by + 4.5 + 4 - 8.5, t: label, size: 14, weight: 'bold', color: '#ffffffb3', focusColor: '#ffffffff' })
         button(out, { id: `all:${category}`, x: vx, y: by + 4.5, w, h: 24, zone: 'body', kind: 'viewAll' })
       }
@@ -156,7 +156,7 @@ export const artworkLayout = (s, measure) => {
     const category = s.gridCategory
     const backLabel = $L('Back')
     const bw = 16 + 24 + 8 + measure(backLabel, 16, 'bold') + 16
-    fixed.rects.push({ k: 'gb', id: 'gridBack', x: CONTENT.x, y, w: bw, h: 40, r: 12, color: '#ffffff14', bw: 0, bc: '#00000000', focusFill: ACCENT })
+    fixed.rects.push({ k: 'gb', id: 'gridBack', x: CONTENT.x, y, w: bw, h: 40, r: 12, color: '#ffffff14', bw: 0, bc: '#00000000', focusFill: theme().accent })
     fixed.icons.push({ k: 'gbi', x: CONTENT.x + 16, y: y + 8, w: 24, h: 24, src: 'icons/arrow_back.webp' })
     text(fixed.texts, 'gbt', CONTENT.x + 48, y + 10.5 - 7, backLabel, 16, 'bold', '#ffffffff')
     button(out, { id: 'gridBack', x: CONTENT.x, y, w: bw, h: 40, zone: 'fixed', kind: 'back' })
@@ -168,7 +168,7 @@ export const artworkLayout = (s, measure) => {
       const label = $L(res)
       const on = s.resolution === res
       const w = 28 + measure(label, 13, 'bold') + (on ? 2 : 0)
-      fixed.rects.push({ k: `rc${i}`, id: `res:${res}`, x: chx, y: y + 5.5, w, h: 29, r: 14.5, color: on ? '#00a4dc40' : '#ffffff0f', bw: on ? 1 : 0, bc: on ? ACCENT : '#00000000', focusFill: ACCENT })
+      fixed.rects.push({ k: `rc${i}`, id: `res:${res}`, x: chx, y: y + 5.5, w, h: 29, r: 14.5, color: on ? theme().accentA(0.25) : '#ffffff0f', bw: on ? 1 : 0, bc: on ? theme().accent : '#00000000', focusFill: theme().accent })
       text(fixed.texts, `rt${i}`, chx + 14 + (on ? 1 : 0), y + 5.5 + 6 - 8, label, 13, 'bold', on ? '#ffffffff' : '#ffffff99', { id: `res:${res}`, focusColor: '#ffffffff' })
       button(out, { id: `res:${res}`, x: chx, y: y + 5.5, w, h: 29, zone: 'fixed', kind: 'chip' })
       chx += w + 8
@@ -207,7 +207,7 @@ export const overlayLayout = (o, measure, wrap) => {
   let y = 25
   const btn = (id, label, primary, x, by) => {
     const w = 48 + measure(label, 16, 'bold')
-    out.rects.push({ k: `b-${id}`, id, x, y: by, w, h: 39, r: 10, color: primary ? ACCENT : '#ffffff14', focusFill: primary ? ACCENT : '#ffffff33', ring: primary })
+    out.rects.push({ k: `b-${id}`, id, x, y: by, w, h: 39, r: 10, color: primary ? theme().accent : '#ffffff14', focusFill: primary ? theme().accent : '#ffffff33', ring: primary })
     out.texts.push({ k: `bt-${id}`, x: x + 24, y: by + 10 - 7, t: label, size: 16, weight: 'bold', color: '#ffffffff' })
     out.focusables.push({ id, x, y: by, w, h: 39 })
     return w
@@ -262,7 +262,7 @@ export const overlayLayout = (o, measure, wrap) => {
     y += 16
     o.sources.forEach((src, i) => {
       if (i) y += 4
-      out.rects.push({ k: `s${i}`, id: `src:${src}`, x: x0, y, w: cw, h: 53, r: 8, color: '#00000000', focusFill: '#00a4dc33' })
+      out.rects.push({ k: `s${i}`, id: `src:${src}`, x: x0, y, w: cw, h: 53, r: 8, color: '#00000000', focusFill: theme().accentA(0.2) })
       out.rects.push({ k: `sc${i}`, x: x0 + 16, y: y + 17.5, w: 18, h: 18, r: 3, color: o.off.indexOf(src) < 0 ? '#0075ffff' : '#ffffffff', bw: o.off.indexOf(src) < 0 ? 0 : 1, bc: '#767676ff', check: o.off.indexOf(src) < 0 })
       out.texts.push({ k: `sn${i}`, x: x0 + 46, y: y + 10, t: src, size: 16, weight: 'regular', color: '#ffffffff' })
       out.focusables.push({ id: `src:${src}`, x: x0, y, w: cw, h: 53 })

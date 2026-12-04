@@ -5,6 +5,7 @@ import { byKey } from '../../../ui/components/details/keyed.js'
 import { cssShift, fontFor, themeSpacing, uiFont } from '../../../ui/text.js'
 import { hex } from '../../../ui/color.js'
 import { factsWeight } from '../premiere/premiereRules.js'
+import { theme } from '../../../ui/theme.js'
 
 // The people and studios behind a title, one cell each. A cell takes focus first, and OK opens it
 // so its names can be picked, holding focus there until Back closes it. The crew list merges a
@@ -219,7 +220,7 @@ export default function StageFacts(props) {
                   width={c().w}
                   height={box().h - 2}
                   borderRadius={c().radius}
-                  color={t().accentA ? t().accentA(0.1) : '#00a4dc1a'}
+                  color={t().accentA ? t().accentA(0.1) : theme().accentA(0.1)}
                   border={{ width: 2.5, color: hex(t().focus) }}
                 />
                 <text x={c().titleX} y={c().titleY} fontFamily={semi()} fontSize={18.4} lineHeight={33} letterSpacing={1.7} color="#ffffff66">
@@ -238,7 +239,7 @@ export default function StageFacts(props) {
             return (
               <view x={n().x} y={n().y} width={n().w} height={NAME_H}>
                 <view width={n().w} height={NAME_H} borderRadius={13} color="#ffffff0a" border={{ width: 2, color: NAME_EDGE }} alpha={on() ? 0 : 1} />
-                <view width={n().w} height={NAME_H} borderRadius={13} color="#00a4dc26" border={{ width: 2, color: hex(t().focus) }} alpha={on() ? 1 : 0} />
+                <view width={n().w} height={NAME_H} borderRadius={13} color={theme().accentA(0.15)} border={{ width: 2, color: hex(t().focus) }} alpha={on() ? 1 : 0} />
                 <text
                   x={19}
                   y={n().textY}

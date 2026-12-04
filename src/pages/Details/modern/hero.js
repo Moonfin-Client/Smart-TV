@@ -90,7 +90,7 @@ const metaRow = (out, pieces, x0, y0, maxW, t) => {
         out.imgs.push({ k: `${k}i`, x: ix, y: iy + 6.5, w: 20, h: 20, src: 'icons/d/schedule.webp', color })
         text(out, k, ix + 26, iy, p.text, 20, 'regular', color, { lh: 33 })
       } else if (p.kind === 'status' || p.kind === 'upcoming') {
-        out.rects.push({ k: `${k}r`, x: ix, y: iy, w: it.w, h: 39, r: 12, color: p.kind === 'upcoming' ? '#00a4dcff' : p.ended ? '#b71c1cff' : '#2e7d32ff' })
+        out.rects.push({ k: `${k}r`, x: ix, y: iy, w: it.w, h: 39, r: 12, color: p.kind === 'upcoming' ? t.accent : p.ended ? '#b71c1cff' : '#2e7d32ff' })
         let tx = ix + 12
         if (p.kind === 'upcoming') {
           out.imgs.push({ k: `${k}i`, x: tx, y: iy + 10.5, w: 18, h: 18, src: 'icons/d/calendar.webp', color: '#ffffffff' })

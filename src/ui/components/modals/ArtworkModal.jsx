@@ -2,7 +2,7 @@ import $L from '../../../services/i18n.js'
 import { Show, batch, createMemo, createSignal, onCleanup, untrack } from 'solid-js'
 import { cssShift, fontFor } from '../../text.js'
 import { hex } from '../../color.js'
-import { shadowColor } from '../../theme.js'
+import { shadowColor, theme } from '../../theme.js'
 import { textWidth, wrapLines } from '../details/measure.js'
 import { api, getServerType, getServerUrl } from '../../../services/jellyfinApi.js'
 import { getImageUrl } from '../../../utils/helpers.js'
@@ -562,7 +562,7 @@ export default function ArtworkModal(props) {
         <Show when={lift()} keyed>
           {(lf) => (
             <view x={lf.x} y={lf.y} width={lf.w} height={lf.h} scale={1.02}>
-              <view x={-2} y={-2} width={lf.w + 4} height={lf.h + 4} borderRadius={14} color="#00000000" border={{ width: 2, color: hex('#00a4dcff') }} />
+              <view x={-2} y={-2} width={lf.w + 4} height={lf.h + 4} borderRadius={14} color="#00000000" border={{ width: 2, color: hex(theme().accent) }} />
               <view width={lf.w} height={lf.h} borderRadius={12} color="#1b1b21ff" border={{ width: 1, color: hex('#ffffffff') }} />
               <view x={1} y={1} width={lf.w - 2} height={lf.h - 2} borderRadius={11} src={lf.src} textureOptions={{ resizeMode: { type: 'cover' } }} />
               <view alpha={lf.footer ? 1 : 0} x={lf.footer ? lf.footer.x : 0} y={lf.footer ? lf.footer.y : 0} width={lf.footer ? lf.footer.w : 0} height={lf.footer ? lf.footer.h : 0} borderRadius={BOTTOM_R} color="#000000d9" />

@@ -40,9 +40,10 @@ export const loginColors = () => {
   const t = theme()
   const own = t.id === 'moonfin'
   return {
-    accent: t.accent,
-    base: t.onSurface,
-    badgeInk: own ? '#04131a' : t.onAccent,
+    // Six digits, since the sign-in controls add their own alpha.
+    accent: t.accent.slice(0, 7),
+    base: t.onSurface.slice(0, 7),
+    badgeInk: own ? '#04131a' : t.onAccent.slice(0, 7),
     page: own ? [0x0a0a0aff, 0x1a1a2eff, 0x16213eff] : [t.background, t.surfaceVariant, t.surface].map((c) => hex(c.slice(0, 7) + 'ff')),
     card: own ? '#111528cc' : rgba(t.surface, 0.8),
     cardBorder: own ? { width: 1, color: hex('#ffffff33') } : { width: t.cardBorder.w, color: hex(t.cardBorder.color) },
