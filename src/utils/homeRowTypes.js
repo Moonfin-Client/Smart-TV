@@ -249,3 +249,11 @@ export const anyRowIs = (rt, test) =>
 
 // Whether row [id] shows its focused item's details in the band at the top of Home.
 export const showsBand = (rt, id) => kindFor(rt, id) === 'classic' && detailsFor(rt, id)
+
+// Whether every row on Home shows the band, so the space between rows is the band's. With no row
+// on, All rows' look decides.
+export const everyRowShowsBand = (s) => {
+  const rt = rowTypesOf(s)
+  const on = (s.homeRows || []).filter((r) => r.enabled)
+  return on.length ? on.every((r) => showsBand(rt, r.id)) : rt.all.type === 'classic' && rt.all.details
+}
