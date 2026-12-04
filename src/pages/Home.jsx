@@ -266,10 +266,13 @@ export default function Home(props) {
       publishBar(items)
       return items
     }
-    if (fallback && fallback.length) {
+    const hideWatchedChanged = settings.get('mediaBarHideWatched') === true && mem.featuredConfigKey !== key
+    if (fallback && fallback.length && !hideWatchedChanged) {
       publishBar(fallback)
       return fallback
     }
+    mem.featuredItems = []
+    mem.featuredConfigKey = key
     showBar([])
     return null
   }
