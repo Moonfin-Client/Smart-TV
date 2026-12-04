@@ -1027,5 +1027,8 @@
     "Unavailable": "अनुपलब्ध",
     "Recently Released Episodes": "हाल ही में रिलीज़ हुए एपिसोड",
     "Date Added (Newest First)": "जोड़ने की तिथि (सबसे नया पहले)",
-    "Date Added (Oldest First)": "जोड़ने की तिथि (सबसे पुराना पहले)"
+    "Date Added (Oldest First)": "जोड़ने की तिथि (सबसे पुराना पहले)",
+    "Go to Album": "एल्बम पर जाएँ",
+    "Go to Artist": "कलाकार के पास जाएँ",
+    "This theme couldn't be loaded.": "यह थीम लोड नहीं हो सकी।"
 }
