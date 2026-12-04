@@ -19,6 +19,8 @@ import { BASELINE_DROP } from './measure.js'
 import { flowText } from './sheetMath.js'
 import { toastText, toastIcon, quickReplies, waitLine, startingAnyway } from './words.js'
 import { tx } from '../../fx.js'
+import { theme } from '../../theme.js'
+import { playerPartyColors } from './partyColors.js'
 
 const LINE = 33
 const TICK_MS = 250
@@ -31,8 +33,6 @@ const TOAST_OUT_AT = 3600
 const BUBBLE_TEXT_MAX = 668
 const ROW_W = 1740
 const GREEN_RING = { width: 3, color: hex('#3ecf8e') }
-const COUNT_RING = { width: 6, color: hex('#00a4dc') }
-const TYPE_RING = { width: 3, color: hex('#ffffff') }
 const COVER = { resizeMode: { type: 'cover' } }
 
 // Where a text node goes so its glyphs land in a line box whose top is `top`.
@@ -81,6 +81,8 @@ export default function PartyLayer(props) {
   const [panel, setPanel] = createSignal(false)
   const [focusIdx, setFocusIdx] = createSignal(-1)
   const [scroll, setScroll] = createSignal(0)
+  // The theme's accents, taken again on each refresh, which a theme change runs.
+  const [ac, setAc] = createSignal(playerPartyColors(theme()))
   const my = { open: false, typing: false, cur: 0, keys: [], wp: null, toastSeen: null, toastAt: 0, timer: null, typed: '', onClose: null, unsub: null, gone: false }
   let root
   let kb
@@ -264,6 +266,7 @@ export default function PartyLayer(props) {
   }
 
   const refresh = () => {
+    setAc(playerPartyColors(theme()))
     const st = my.wp && my.wp.state()
     const room = st && st.room
     if (!room || st.backend !== 'moonbase') return clear()
@@ -493,7 +496,7 @@ export default function PartyLayer(props) {
               {l().initial}
             </text>
             <view x={12} y={12} width={44} height={44} borderRadius={22} src={l().pic} alpha={l().pic ? 1 : 0} textureOptions={COVER} />
-            <text x={70} y={l().ny} fontFamily={l().nameFont} fontSize={18} lineHeight={24.3} color="#9fd0ff">
+            <text x={70} y={l().ny} fontFamily={l().nameFont} fontSize={18} lineHeight={24.3} color={ac().name}>
               {l().name}
             </text>
             <text x={70} y={l().ty} fontFamily={l().textFont} fontSize={24} lineHeight={32.4} color="#ffffff">
@@ -529,7 +532,7 @@ export default function PartyLayer(props) {
       <Keyed list={counts}>
         {(c) => (
           <view width={1920} height={1080} color="#00000099">
-            <view x={876} y={432.5} width={168} height={168} borderRadius={84} color="#00000000" border={COUNT_RING} />
+            <view x={876} y={432.5} width={168} height={168} borderRadius={84} color="#00000000" border={ac().countRing} />
             <text x={960} y={c().ny} mountX={0.5} fontFamily={uiBold()} fontSize={84} lineHeight={33} color="#ffffff">
               {c().n}
             </text>
@@ -567,7 +570,7 @@ export default function PartyLayer(props) {
                 width={k().w}
                 height={k().h}
                 borderRadius={k().r}
-                color={k().i === focusIdx() && k().kind !== 'type' ? '#ffffff' : '#2a2a2a'}
+                color={k().i === focusIdx() && k().kind !== 'type' ? ac().keyFocus : '#2a2a2a'}
               >
                 <view x={17} y={17} width={50} height={50} src={k().src} alpha={k().src ? 1 : 0} />
                 <text
@@ -577,7 +580,7 @@ export default function PartyLayer(props) {
                   fontFamily={k().font}
                   fontSize={23}
                   lineHeight={26.96}
-                  color={k().i === focusIdx() && k().kind === 'reply' ? '#101010' : k().ink}
+                  color={k().i === focusIdx() && k().kind === 'reply' ? ac().keyFocusInk : k().ink}
                 >
                   {k().label || ' '}
                 </text>
@@ -586,7 +589,7 @@ export default function PartyLayer(props) {
                   height={k().h}
                   color="#00000000"
                   borderRadius={k().r}
-                  border={TYPE_RING}
+                  border={ac().typeRing}
                   alpha={k().kind === 'type' && k().i === focusIdx() ? 1 : 0}
                 />
               </view>
