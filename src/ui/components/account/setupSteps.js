@@ -29,7 +29,7 @@ export const STEP_INFO = {
 	homeRows: {
 		settingKey: 'homeRowsStyle',
 		settingName: () => $L('Row Type'),
-		crumbs: () => [$L('Settings'), $L('Appearance'), $L('Home Screen')],
+		crumbs: () => [$L('Settings'), $L('Appearance'), $L('Home Screen'), $L('Rows')],
 		options: () => [
 			{value: 'v1', label: $L('Classic'), desc: $L('Compact. More rows on screen at once.')},
 			{value: 'v2', label: $L('Modern'), desc: $L('Larger cards with titles underneath.')},

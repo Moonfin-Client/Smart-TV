@@ -14,6 +14,7 @@ import { homeLook, placeholderCard, rowBox } from '../ui/components/home/look.js
 import { shapeRow } from '../ui/components/home/cards.js'
 import { shapeTileRow, tileRowBox } from '../ui/components/home/tileCards.js'
 import { rowPeekHeight } from '../ui/components/home/rowPeek.js'
+import { rowSettings, rowTypeId, rowTypesOf, showsBand } from '../utils/homeRowTypes.js'
 import { onScreen } from '../ui/components/home/onScreen.js'
 import { createCardPreview } from '../ui/components/home/cardPreview.js'
 import { setNavFeatured } from '../ui/components/nav/navEntries.js'
@@ -124,20 +125,36 @@ export default function Home(props) {
   const active = () => (page ? page.active() : true)
 
   const s = createMemo(() => settings.all())
+  // The page's look, from All rows. Each row is drawn in its own type's look.
   const look = createMemo(() => homeLook(s()))
+  const rowTypes = createMemo(() => rowTypesOf(s()))
+  const rowLooks = createMemo(() => {
+    look()
+    const looks = {}
+    return (st) => {
+      const k = st.homeRowsStyle + '|' + st.homeRowOverlay
+      return looks[k] || (looks[k] = homeLook(st))
+    }
+  })
+  const [focusedKey, setFocusedKey] = createSignal(null)
   const partyRow = createMemo(() => (partyRooms().length && partiesEnabled() ? partyRowOf(partyRooms(), look(), store.serverType === 'jellyfin') : null))
   const shaped = createMemo(() => {
-    const L = look()
-    const st = s()
+    const rt = rowTypes()
+    const lookOf = rowLooks()
     const party = partyRow() ? [partyRow()] : []
     return party.concat(
       rows().map((r) => {
+        const id = rowTypeId(r)
+        const st = rowSettings(s(), rt, id)
+        const L = lookOf(st)
         const kept = shapedRows.get(r)
         if (kept && kept.look === L) return kept.row
         const tiles = r.isTileRow || r.isGameRow
         const watching = r.isWatchingNowRow
         const row = tiles ? shapeTileRow(r, L, st) : watching ? shapeWatchingRow(r, L, st) : r.isPlaceholder ? { ...r, cards: [], seeAll: null } : shapeRow(r, L, st)
         row.box = tiles ? tileRowBox(row, st) : watching ? watchingRowBox(row, L) : rowBox(row, L, st)
+        row.look = L
+        row.band = showsBand(rt, id)
         shapedRows.set(r, { look: L, row })
         return row
       }),
@@ -147,17 +164,26 @@ export default function Home(props) {
   const rowPeek = createMemo(() => {
     const first = shaped()[0]
     if (mode() !== 'bar' || !barEnabled() || !featured().length || !first) return 0
-    return rowPeekHeight({ ...s(), featuredBarStyle: barStyle() }, { ...first, type: first.type === 'poster' ? 'portrait' : first.type })
+    return rowPeekHeight({ ...rowSettings(s(), rowTypes(), rowTypeId(first)), featuredBarStyle: barStyle() }, { ...first, type: first.type === 'poster' ? 'portrait' : first.type })
   })
   // Where the rows band sits: under the navbar's clip edge in rows mode, below the bar while it's
   // up, or along the bottom of the bar as a peek.
+  // Classic rows with details show the focused item's in the info area at the top. The area is up
+  // while one of them has focus, or the first row before any has, or All rows before rows load.
+  const hasBand = () => (shaped().length ? shaped().some((r) => r.band) : rowTypes().all.type === 'classic' && rowTypes().all.details)
+  const bandRow = () => {
+    const list = shaped()
+    if (!list.length) return hasBand()
+    const row = list.find((r) => r.key === focusedKey()) || list[0]
+    return !!row.band
+  }
   const band = createMemo(
     () => {
       const L = look()
       const left = L.left
       if (mode() === 'rows') {
         // Under Classic's info area the rows start below it, and with the top bar keep its 130px clearance.
-        if (L.overlay) return { y: 461, h: 619, padTop: left ? 0 : 130, pin: left ? 0 : 20 }
+        if (bandRow()) return { y: 461, h: 619, padTop: left ? 0 : 130, pin: left ? 0 : 20 }
         const y = left ? 42 : 130
         return { y, h: 1080 - y, padTop: 0, pin: 0 }
       }
@@ -724,9 +750,10 @@ export default function Home(props) {
 
   const onRowFocus = (card, rowKey, index, rowIndex) => {
     setMode('rows')
+    setFocusedKey(rowKey)
     loadNear(rowIndex)
     // Classic rows with the info area hand the title to it, and every other row goes straight to the backdrop.
-    if (look().overlay && detail) detail.focusItem(card.raw)
+    if (bandRow() && detail) detail.focusItem(card.raw)
     else {
       clearTimeout(backTimer)
       backTimer = setTimeout(() => setBackItem(card.raw), BACKDROP_SETTLE_MS)
@@ -888,8 +915,8 @@ export default function Home(props) {
       </view>
 
       <view>
-        <Show when={look().overlay && !loading()}>
-          <DetailSection ref={(n) => (detail = n)} visible={mode() === 'rows'} left={look().left} onFocusedItemChange={setBackItem} />
+        <Show when={hasBand() && !loading()}>
+          <DetailSection ref={(n) => (detail = n)} visible={mode() === 'rows' && bandRow()} left={look().left} onFocusedItemChange={setBackItem} />
         </Show>
       </view>
       <view>
