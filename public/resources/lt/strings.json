@@ -1378,5 +1378,19 @@
     "This only changes rows for a single collection added in Rows. The Collections row looks the same.": "Tai keičia tik vienos kolekcijos eilutes pridėtas eilutes. Kolekcijų eilutės atrodo taip pat.",
     "White looks far brighter next to HDR video, so the player controls dim by this much while it plays.": "Šalia HDR vaizdo įrašų balta atrodo daug ryškesnė, todėl atkūrimo metu leistuvo valdikliai pritemdomi šiuo dydžiu.",
     "Overlay Color": "Sluoksnio spalva",
-    "Overlay Opacity": "Sluoksnio skaidrumas"
+    "Overlay Opacity": "Sluoksnio skaidrumas",
+    "Playback pauses while you seek and resumes when you press play. Turn this off to keep playing and jump straight to the new spot": "Atkūrimas pristabdomas, kai prasukate, ir tęsiamas paspaudus paleidimo mygtuką. Išjunkite tai, kad atkūrimas nesustotų ir iškart peršoktų į naują vietą",
+    "Default Action": "Numatytasis veiksmas",
+    "{played} of {total}": "{played} iš {total}",
+    "New messages show for a few seconds": "Naujos žinutės rodomos kelias sekundes",
+    "Show chat over the video": "Rodyti pokalbį virš vaizdo",
+    "Joining a group may replace your current playback queue.": "Prisijungus prie grupės, dabartinė atkūrimo eilė gali būti pakeista.",
+    "Buffer Health": "Buferio būklė",
+    "Hide Playback Stats": "Slėpti atkūrimo statistiką",
+    "Network Activity": "Tinklo veikla",
+    "Rebuffers": "Pertrūkiai dėl buferio",
+    "Show Playback Stats": "Rodyti atkūrimo statistiką",
+    "Go to Album": "Eiti į albumą",
+    "Go to Artist": "Eikite į atlikėją",
+    "This theme couldn't be loaded.": "Šios temos įkelti nepavyko."
 }
