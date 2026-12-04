@@ -168,10 +168,13 @@ const readTaglines = async (items, apiFor) => {
 const seriesStartedOf = (item) => {
 	const data = item?.Type === 'Series' && item?.UserData;
 	if (!data) return undefined;
+	if (data.Played === true || data.LastPlayedDate != null) return true;
 	const total = item.RecursiveItemCount;
 	const unplayed = data.UnplayedItemCount;
-	return data.Played === true || data.LastPlayedDate != null ||
-		(typeof total === 'number' && typeof unplayed === 'number' && unplayed < total);
+	if (typeof total === 'number' && typeof unplayed === 'number') {
+		return unplayed < total;
+	}
+	return undefined;
 };
 
 // [kinds] are the labels picked in settings. A series is only asked about when one of its labels is wanted.

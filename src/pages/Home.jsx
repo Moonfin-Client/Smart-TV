@@ -10,6 +10,7 @@ import WatchPartyAlert from '../ui/components/home/WatchPartyAlert.jsx'
 import { shapeWatchingRow, watchingRowBox } from '../ui/components/home/WatchingNowRow.jsx'
 import { ALERT_MS, alertOf, createPartyRooms, partiesEnabled, partyRowOf } from '../ui/components/home/partyRooms.js'
 import { barEnabled, featuredKey, loadFeaturedItems } from '../ui/components/home/featured.js'
+import { isWatchedForRecentRow } from '../utils/latestMediaRowNormalizer.js'
 import { homeLook, placeholderCard, rowBox } from '../ui/components/home/look.js'
 import { shapeRow } from '../ui/components/home/cards.js'
 import { shapeTileRow, tileRowBox } from '../ui/components/home/tileCards.js'
@@ -248,9 +249,11 @@ export default function Home(props) {
   }
   const fetchFreshFeatured = async (fallback = null) => {
     const key = cache.featuredConfigKey(settings.all())
+    const hideWatched = settings.get('mediaBarHideWatched') === true
     const mem = cache.memoryCache
-    // The bar already holds a set for these settings, and a new random draw would only reshuffle it.
-    if (mem.featuredItems && mem.featuredItems.length && mem.featuredConfigKey === key) return null
+    // The bar already holds a set for these settings, and a new random draw would only reshuffle it —
+    // unless Hide Watched is on, where items watched elsewhere should be pruned on refresh.
+    if (!hideWatched && mem.featuredItems && mem.featuredItems.length && mem.featuredConfigKey === key) return null
     const publishBar = (items) => {
       mem.featuredItems = items
       mem.featuredConfigKey = key
@@ -262,14 +265,18 @@ export default function Home(props) {
     } catch (e) {
       console.warn('[home] media bar failed', e)
     }
+    // Discard stale results if settings changed while this load was in flight.
+    if (cache.featuredConfigKey(settings.all()) !== key) return null
     if (items.length) {
       publishBar(items)
       return items
     }
-    const hideWatchedChanged = settings.get('mediaBarHideWatched') === true && mem.featuredConfigKey !== key
-    if (fallback && fallback.length && !hideWatchedChanged) {
-      publishBar(fallback)
-      return fallback
+    const usableFallback = hideWatched
+      ? (fallback || []).filter((item) => item && (item._external || (item.UserData && !isWatchedForRecentRow(item))))
+      : fallback
+    if (usableFallback && usableFallback.length) {
+      publishBar(usableFallback)
+      return usableFallback
     }
     mem.featuredItems = []
     mem.featuredConfigKey = key

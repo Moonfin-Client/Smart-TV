@@ -381,7 +381,7 @@ export const loadFeaturedItems = async () => {
     const res = await seerrApi.getMoonfinMediaBar(getServerUrl(), getApiKey(), activeSyncProfile(s.syncProfile)).catch(() => null)
     if (res && res.Items && res.Items.length) {
       const enriched = await withBarFields(res.Items, needsCounts ? ',RecursiveItemCount' : '')
-      items = hideWatched ? enriched.filter((item) => !isWatchedForRecentRow(item)) : enriched
+      items = hideWatched ? enriched.filter((item) => item.UserData && !isWatchedForRecentRow(item)) : enriched
     }
   }
 
@@ -402,10 +402,13 @@ export const loadFeaturedItems = async () => {
   // A dated source with nothing in its window shows random titles instead.
   if (!items.length) {
     if (hasSourceFilter) {
-      const readSource = (id) => (collectionIds.indexOf(id) >= 0 ? api.getCollectionItems(id, 50, null, 'Ascending', fields, hideWatched) : api.getRandomItems(s.featuredContentType, count * 2, id, null, fields, hideWatched))
+      const collectionLimit = hideWatched ? 100 : 50
+      const randomLimit = hideWatched ? count * 4 : count * 2
+      const readSource = (id) => (collectionIds.indexOf(id) >= 0 ? api.getCollectionItems(id, collectionLimit, null, 'Ascending', fields, hideWatched) : api.getRandomItems(s.featuredContentType, randomLimit, id, null, fields, hideWatched))
       items = pickFrom(await readFeaturedSources(sourceIds, readSource, isUsable, count))
     } else {
-      items = itemsOf(await api.getRandomItems(s.featuredContentType, count, null, null, fields, hideWatched))
+      const randomLimit = hideWatched ? count * 4 : count
+      items = pickFrom(itemsOf(await api.getRandomItems(s.featuredContentType, randomLimit, null, null, fields, hideWatched)))
     }
   }
 

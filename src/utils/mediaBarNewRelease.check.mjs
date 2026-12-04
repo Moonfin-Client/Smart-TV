@@ -118,3 +118,13 @@ const shown = await loadNewReleases(
 )
 assert.equal(shown['m-seen'].kind, NEW_MOVIE)
 assert.equal(shown['sp'].episode, 6)
+
+// Series with UserData but missing RecursiveItemCount / UnplayedItemCount is treated as unknown, not unstarted.
+const unknownProgress = await loadNewReleases(
+  [{ Id: 'yj', Type: 'Series', ChildCount: 4, UserData: { Played: false } }],
+  { days: 30, movieDays: 120, kinds: [NEW_SERIES, NEW_SEASON, NEW_EPISODES, NEW_MOVIE], tagline: true, hideWatched: true },
+  () => fakeApi
+)
+assert.equal(unknownProgress['yj'].kind, NEW_EPISODES)
+assert.equal(unknownProgress['yj'].episode, 3)
+assert.equal(unknownProgress['yj'].seasonCount, undefined)
