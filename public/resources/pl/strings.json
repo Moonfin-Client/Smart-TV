@@ -2458,5 +2458,8 @@
     "Unavailable": "Niedostępne",
     "Recently Released Episodes": "Ostatnio wyemitowane odcinki",
     "Date Added (Newest First)": "Data dodania (od najnowszych)",
-    "Date Added (Oldest First)": "Data dodania (od najstarszych)"
+    "Date Added (Oldest First)": "Data dodania (od najstarszych)",
+    "Go to Album": "Przejdź do albumu",
+    "Go to Artist": "Przejdź do artysty",
+    "This theme couldn't be loaded.": "Nie udało się wczytać tego motywu."
 }
