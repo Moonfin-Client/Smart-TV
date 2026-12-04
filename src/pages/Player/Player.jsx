@@ -850,7 +850,6 @@ export default function Player(props) {
   async function reloadHere() {
     const mine = my.startGen
     const at = my.pos
-    const audio = my.audioIndex
     try {
       const info = await playback.getPlaybackInfo(s.itemId, {
         startPositionTicks: Math.floor(at * TICKS),
@@ -863,7 +862,6 @@ export default function Player(props) {
       })
       if (mine !== my.startGen || gone) return null
       if (!info || !info.url) return false
-      keepNewerAudio(info, audio)
       await restart(info, at)
       return true
     } catch (e) {
@@ -871,24 +869,16 @@ export default function Player(props) {
       return false
     }
   }
-  // A track the player switched to itself while Silo answered is the one the reopened file plays, not the one asked with.
-  function keepNewerAudio(info, asked) {
-    const silo = !!(info.mediaSource && info.mediaSource.SiloDelivery)
-    if (!silo || info.playMethod !== playback.PlayMethod.DirectPlay || info.mediaSourceId !== (my.info && my.info.mediaSourceId)) return
-    if (my.audioIndex != null && my.audioIndex !== asked && !my.audioAsk) playback.updateCurrentSession({ audioStreamIndex: my.audioIndex })
-  }
   // Silo replans the session at a title position and the stream opens there. Rejects when it couldn't.
   // A paused stream stays paused in its new place.
   async function reopenSiloAt(sec) {
     const mine = my.startGen
     const wasPaused = engine.isPaused()
-    const audio = my.audioIndex
     const info = await playback.reanchorAt(Math.floor(sec * TICKS))
     // The player moved to another item while Silo answered, and this stream isn't that item's.
     if (mine !== my.startGen || gone) return
     if (!info || !info.url) throw new Error('Silo gave no stream to reopen')
     my.pos = sec
-    keepNewerAudio(info, audio)
     await restart(info, sec, wasPaused ? { ...keptTracks(info), hold: true } : undefined)
   }
   function canReconnect() {

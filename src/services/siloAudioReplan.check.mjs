@@ -40,7 +40,7 @@ const plan = (delivery, audio, n) => ({
 
 // Starts the title on a plan (direct play unless told), lets `before` act on the playing session, then sends each ask
 // in turn and returns the replans Silo was sent. A reanchor keeps the route; anything else answers with a remux.
-const replansFor = async (bodies, { delivery = 'original_http', before } = {}) => {
+const replansFor = async (bodies, { delivery = 'original_http', before, during } = {}) => {
   const replans = []
   let current = delivery
   const call = async (path, opts = {}) => {
@@ -48,6 +48,7 @@ const replansFor = async (bodies, { delivery = 'original_http', before } = {}) =
     if (path.endsWith('/playback/start')) return { outcome: 'playable', session_id: 'session', playback_plan: plan(delivery, { id: 'file:235:audio:0', index: 0 }, 1) }
     if (path.endsWith('/replan')) {
       replans.push(opts.body)
+      if (during && replans.length === 1) during(silo, 'session')
       if (opts.body.operation !== 'seek_reanchor') current = 'server_remux_hls'
       return { outcome: 'playable', session_id: 'session', playback_plan: plan(current, opts.body.selected_tracks.audio, replans.length + 1) }
     }
@@ -85,6 +86,12 @@ for (const r of reanchors) {
   assert.equal(r.operation, 'seek_reanchor')
   assert.deepEqual(r.selected_tracks.audio, ENGLISH)
 }
+
+// The player switches to Spanish itself while a reanchor asked with English waits: Spanish stays the playing track, so
+// asking for English next is a track change.
+const late = await replansFor([{ AudioStreamIndex: english }, { AudioStreamIndex: english }], { during: (silo, id) => silo.noteAudioPlaying(id, spanish) })
+assert.equal(late[0].operation, 'seek_reanchor')
+assert.equal(late[1].operation, 'track_change')
 
 // A reload with the plan's own track (the original file plays its default, which the plan has): only the timeline moves.
 const same = await replanFor({ AudioStreamIndex: english })

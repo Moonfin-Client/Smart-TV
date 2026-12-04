@@ -980,6 +980,8 @@ const siloPlaybackResult = async ({
 	startPositionTicks, subtitleStreamIndex, requestedSubtitleStreamIndex
 }) => {
 	const generation = endedHoldGeneration;
+	const askedFrom = currentSession;
+	const audioBefore = askedFrom?.audioStreamIndex;
 	await stopOnItsWay(itemId);
 	if (heldEndedOnServer(itemId)) {
 		tellEndedOnServer(itemId);
@@ -1031,7 +1033,12 @@ const siloPlaybackResult = async ({
 	// On another file than the one asked for (another version), an index from the old one names another track, so the
 	// plan's own track is the one playing.
 	const movedFile = options.mediaSourceId != null && String(mediaSource.Id) !== String(options.mediaSourceId);
-	const selectedAudio = movedFile ? mediaSource.DefaultAudioStreamIndex : options.audioStreamIndex ?? mediaSource.DefaultAudioStreamIndex;
+	// A track the player switched to itself while Silo answered is still the one on, when the original file goes on.
+	const switched = askedFrom && currentSession === askedFrom && askedFrom.audioStreamIndex !== audioBefore &&
+		askedFrom.playSessionId === playbackInfo.PlaySessionId && String(askedFrom.mediaSourceId) === String(mediaSource.Id) &&
+		askedFrom.playMethod === PlayMethod.DirectPlay && playMethod === PlayMethod.DirectPlay;
+	const askedAudio = switched ? askedFrom.audioStreamIndex : options.audioStreamIndex;
+	const selectedAudio = movedFile ? mediaSource.DefaultAudioStreamIndex : askedAudio ?? mediaSource.DefaultAudioStreamIndex;
 
 	const replaced = currentSession;
 	replaceSession({

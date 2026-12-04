@@ -815,6 +815,7 @@ export const createSiloPlayback = ({call, getBaseUrl, getUserId, getAccessToken,
 		const plan = session.plan;
 		const changes = (asked, playing) => asked != null && asked !== playing;
 		const direct = plan.delivery === 'original_http';
+		const playing = session.playingAudioStreamIndex;
 		// The track the player plays is the plan's, or on the original file one the player switched to itself and
 		// sets again after a reload. Asking for another one changes the audio.
 		const audioChange = changes(body.AudioStreamIndex, session.playingAudioStreamIndex);
@@ -899,10 +900,12 @@ export const createSiloPlayback = ({call, getBaseUrl, getUserId, getAccessToken,
 		// A lane given up on gets another try.
 		if (onSessionPlaying) onSessionPlaying(laneOf(session));
 		await freshenStreamAuth();
+		const noted = session.playingAudioStreamIndex;
 		const info = playingTracks(session, asPlaybackInfo(session, body.SubtitleStreamIndex));
-		// A reanchor that stays on the same original file plays the track the player asked with, which it sets again.
+		// A track the player switched to itself while Silo answered is still the one on. Otherwise a reanchor that stays on the same original file plays the track the player asked with, which it sets again.
 		const sameFile = next.delivery === 'original_http' && String(next.effective_media_file_id) === fileId;
-		if (operation === 'seek_reanchor' && sameFile && body.AudioStreamIndex != null) session.playingAudioStreamIndex = body.AudioStreamIndex;
+		if (sameFile && direct && noted !== playing) session.playingAudioStreamIndex = noted;
+		else if (operation === 'seek_reanchor' && sameFile && body.AudioStreamIndex != null) session.playingAudioStreamIndex = body.AudioStreamIndex;
 		return info;
 	};
 
