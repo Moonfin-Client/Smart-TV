@@ -27,29 +27,36 @@ const { layoutHero: nouveauHero } = await import('./nouveau/layout.js')
 // Neon Pulse's text colour, so white can't pass for it.
 const CYAN = '#00e5ffff'
 const os = (a) => CYAN.slice(0, 7) + Math.round(a * 255).toString(16).padStart(2, '0')
-const t = { accent: '#ff2bd6ff', onAccent: '#000000ff', focus: '#ff2bd6ff', onSurface: CYAN, onBackground: CYAN, os, accentA: os, surfaceA: os, scrimA: os, isPixel: false, isGlass: false }
+const t = { accent: '#ff2bd6ff', onAccent: '#000000ff', focus: '#ff2bd6ff', onSurface: CYAN, onBackground: CYAN, os, ob: os, accentA: os, surfaceA: os, scrimA: os, isPixel: false, isGlass: false }
 const ink = (out, k) => {
   const hit = out.texts.find((x) => x.k === k)
   assert.ok(hit, `no text ${k}`)
   return hit.color
 }
 
-// Modern: the name in the theme's text colour and the birth line at 70%; a film's title stays white.
-const modern = (person) => modernHero({ left: 58, title: 'Jane Doe', born: person ? '1970 · Paris' : '', person, meta: [], techChips: [], ratings: [], ratingStyle: {}, tagline: '', overview: '' }, t)
+// Modern: the name in the theme's text colour and the birth line at 70%; a film's title in the
+// theme's background ink, or the accent for an accent-titles theme (Core's _titleColor).
+const modern = (person, tok = t) => modernHero({ left: 58, title: 'Jane Doe', born: person ? '1970 · Paris' : '', person, meta: [], techChips: [], ratings: [], ratingStyle: {}, tagline: '', overview: '' }, tok)
 assert.equal(ink(modern(true), 'title0'), CYAN)
 assert.equal(ink(modern(true), 'born'), os(0.7))
-assert.equal(ink(modern(false), 'title0'), '#ffffffff')
+assert.equal(ink(modern(false), 'title0'), CYAN)
+assert.equal(ink(modern(false, { ...t, accentTitles: true }), 'title0'), t.accent)
 
 // Spotlight: the same for its person row.
 const spot = layoutSpotlightHero({ x0: 58, y0: 135, W: 1000, person: true, avatar: '', born: '1970', ringColor: t.focus, title: 'Jane Doe', meta: [], seerrPills: [], techChips: [], ratings: [], ratingStyle: {}, overview: '' }, t)
 assert.equal(ink(spot, 'title'), CYAN)
 assert.equal(ink(spot, 'born'), os(0.7))
+// A film's name stays white over the backdrop, in the accent for an accent-titles theme.
+const film = (tok) => layoutSpotlightHero({ x0: 58, y0: 135, W: 1000, title: 'Some Film', meta: [], seerrPills: [], techChips: [], ratings: [], ratingStyle: {}, overview: '' }, tok)
+assert.equal(ink(film(t), 'title'), '#ffffffff')
+assert.equal(ink(film({ ...t, accentTitles: true }), 'title'), t.accent)
 
 // Nouveau: the name and the facts line.
 const nouveau = (isPerson) => nouveauHero({ left: 56, top: 135, isPerson, name: 'Jane Doe', meta: ['1970', 'Paris'], tech: [], ratings: [], seerrPills: [] }, t)
 assert.equal(ink(nouveau(true), 'title0'), CYAN)
 assert.equal(ink(nouveau(true), 'meta0'), os(0.66))
 assert.equal(ink(nouveau(true), 'metaDot1'), os(0.4))
-assert.equal(ink(nouveau(false), 'title0'), '#ffffffff')
+assert.equal(ink(nouveau(false), 'title0'), CYAN)
+assert.equal(ink(nouveau(false), 'meta0'), os(0.66))
 
 console.log('personTheme.check: ok')

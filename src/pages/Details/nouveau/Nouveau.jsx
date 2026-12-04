@@ -422,8 +422,8 @@ export default function Nouveau(props) {
         textW: b.textW,
         text: prose,
         font: fontFor(prose),
-        // A person's biography takes the theme's text colour.
-        ink: isPerson && tok && tok.os ? tok.os(0.87) : '',
+        // The overview takes the theme's text colour, as in Core.
+        ink: tok && tok.os ? tok.os(0.87) : '',
         maxlines: b.canToggle && !m.expanded ? 3 : 0,
         more: m.expanded ? $L('Read Less') : $L('Read More'),
         moreY: shownLines * OVERVIEW_LH + 12,

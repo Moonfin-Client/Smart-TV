@@ -129,10 +129,10 @@ const techRow = (out, size, chips, x0, y0, maxW, t) => {
       const k = `t${y}-${i}`
       if (it.kind === 'size') {
         text(out, k, x0 + it.x, iy, it.text, 20, 'bold', t.os(0.75), { lh: 33 })
-        if (chips.length) text(out, `${k}d`, x0 + it.x + textWidth(it.text, 20, 'bold') + 12, iy, DOT, 20, 'regular', '#ffffff80', { lh: 33 })
+        if (chips.length) text(out, `${k}d`, x0 + it.x + textWidth(it.text, 20, 'bold') + 12, iy, DOT, 20, 'regular', t.os(0.5), { lh: 33 })
       } else {
-        out.rects.push({ k: `${k}r`, x: x0 + it.x, y: iy, w: it.w, h: 43, r: 6, color: '#00000001', bw: 1, bc: '#ffffff4d' })
-        text(out, k, x0 + it.x + 13, iy + 5, it.text, 16, 'medium', '#ffffffcc', { lh: 33 })
+        out.rects.push({ k: `${k}r`, x: x0 + it.x, y: iy, w: it.w, h: 43, r: 6, color: '#00000001', bw: 1, bc: t.edgeGlow ? t.accentA(0.7) : '#ffffff4d' })
+        text(out, k, x0 + it.x + 13, iy + 5, it.text, 16, 'medium', t.onSurface, { lh: 33 })
       }
     })
     y += lh + 9
@@ -238,12 +238,12 @@ const titleBlock = (out, d, x0, y0, maxW, t) => {
   if (d.avatar) {
     const ay = at()
     out.imgs.push({ k: 'avatar', x: x0 + 4, y: ay + 4, w: 180, h: 180, src: d.avatar, r: 90, fit: 'cover', color: '#ffffffff' })
-    out.rects.push({ k: 'avatarRing', x: x0, y: ay, w: 188, h: 188, r: 94, color: '#00000001', bw: 4, bc: '#ffffff33' })
+    out.rects.push({ k: 'avatarRing', x: x0, y: ay, w: 188, h: 188, r: 94, color: '#00000001', bw: 4, bc: t.os(0.22) })
     y = ay + 188
   }
   if (d.seriesLabel) {
     const sy = at()
-    text(out, 'series', x0, sy, d.seriesLabel, 20, 'medium', '#ffffffb3', { lh: 33, ls: 1.74, maxw: maxW, maxlines: 1 })
+    text(out, 'series', x0, sy, d.seriesLabel, 20, 'medium', t.os(0.7), { lh: 33, ls: 1.74, maxw: maxW, maxlines: 1 })
     y = sy + 33
   }
   if (d.logo) {
@@ -260,18 +260,18 @@ const titleBlock = (out, d, x0, y0, maxW, t) => {
     const ty = at()
     const lines = wrapLines(d.title, 52, 'bold', maxW)
     // A person's name and birth line take the theme's text colour, as Core's person header does.
-    const ink = d.person && t ? t.onSurface : '#ffffffff'
+    const ink = d.person ? t.onSurface : t.accentTitles ? t.accent : t.onBackground
     lines.forEach((ln, i) => text(out, `title${i}`, x0, ty + i * 63.44, ln, 52, 'bold', ink, { lh: 63.44 }))
     y = ty + lines.length * 63.44
   }
   if (d.originalSubtitle) {
     const oy = y + 4
-    text(out, 'origTitle', x0, oy, d.originalSubtitle, 22, 'medium', '#ffffffb8', { lh: 28, maxw: maxW, maxlines: 1 })
+    text(out, 'origTitle', x0, oy, d.originalSubtitle, 22, 'medium', t.os(0.72), { lh: 28, maxw: maxW, maxlines: 1 })
     y = oy + 28
   }
   if (d.born) {
     const by = at()
-    text(out, 'born', x0, by, d.born, 20, 'regular', t ? t.os(0.7) : '#ffffffb3', { lh: 33 })
+    text(out, 'born', x0, by, d.born, 20, 'regular', t.os(0.7), { lh: 33 })
     y = by + 33
   }
   if (d.meta.length) {
@@ -328,7 +328,7 @@ export const layoutHero = (d, t) => {
         // so it draws upright there.
         const face = fontFor(ln, 'medium')
         const font = /^roboto/.test(face) ? 'roboto-medium-web' : face
-        out.texts.push({ k: `tag${i}`, x: x0, y: ty + i * 33 + cssShift(20), text: `[i]${ln.replace(/\[/g, '(')}[/i]`, rich: true, size: 20, font, color: '#ffffffe6', lh: 33, maxw: 0, maxlines: 0, ls: 0 })
+        out.texts.push({ k: `tag${i}`, x: x0, y: ty + i * 33 + cssShift(20), text: `[i]${ln.replace(/\[/g, '(')}[/i]`, rich: true, size: 20, font, color: t.os(0.9), lh: 33, maxw: 0, maxlines: 0, ls: 0 })
       })
       y = ty + lines.length * 33
     }

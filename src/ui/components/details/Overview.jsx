@@ -10,7 +10,8 @@ import { hex } from '../../color.js'
 // Props: `text`, `font`, `box` ({canToggle, textW, lines, width} from modern/hero.js), `expanded`,
 // `tokens`, `x`, `y`, `alpha`, `variant` ('stage' for Stage's 23.4px copy or 'classic' for
 // Classic's tighter, dimmer copy), `spacing`, the theme's letter spacing (Neon Pulse's 0.6px), and
-// `person`, which writes a biography in the theme's text colour (Core's onSurface) instead of white.
+// `person`, which writes a biography in the theme's text colour (Core's onSurface); a film's overview
+// takes onBackground.
 // Enter calls onOverviewToggle(), and a press with nowhere left to scroll goes on to the page.
 const LH = 29
 const STEP = 58
@@ -26,7 +27,10 @@ export default function Overview(props) {
   const size = () => (props.variant === 'stage' ? 23.4 : 20)
   const ink = () => {
     if (props.person && t().os) return t().os(0.85)
-    return props.variant === 'stage' ? '#ffffffd1' : props.variant === 'classic' ? '#e6e6e6cc' : '#ffffffd9'
+    if (props.variant === 'classic') return '#e6e6e6cc'
+    // Films take the theme's background ink, as in Core.
+    if (t().ob) return t().ob(props.variant === 'stage' ? 0.82 : 0.85)
+    return props.variant === 'stage' ? '#ffffffd1' : '#ffffffd9'
   }
   // The box's own height: four lines and the button, or up to 319px open.
   const h = () => {

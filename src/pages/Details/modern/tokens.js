@@ -12,6 +12,7 @@ export const detailTokens = () => {
     onAccent: t.onAccent,
     focus: t.focus,
     os: t.os,
+    ob: t.ob,
     onSurface: t.onSurface,
     onBackground: t.onBackground,
     buttonFocused: t.buttonFocused,
@@ -25,6 +26,9 @@ export const detailTokens = () => {
     // The current episode's ring keeps this blue in every theme.
     accentRing: '#00a4dcb3',
     isPixel: t.isPixel,
+    // An accent-titles theme titles its films in the accent, an edge-glow one outlines its codec chips in it.
+    accentTitles: t.accentTitles,
+    edgeGlow: t.edgeGlow,
     isGlass: t.isGlass,
   }
 }
