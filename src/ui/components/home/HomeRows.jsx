@@ -15,7 +15,7 @@ import { onScreen } from './onScreen.js'
 // first ones sooner, and only the rows near the band exist, each coming back on the card it was
 // left on.
 //
-// Props: `rows` (shaped, each with its `box`), `look`, `band` ({ y, h, padTop, pin }, pin being how
+// Props: `rows` (shaped, each with its `box` and its own `look`), `look` for the page, `band` ({ y, h, padTop, pin }, pin being how
 // far below the band's top a focused row rests), `firstMargin`, `preview`, `alpha`, `ref`. It calls
 // onRowFocus(card, rowKey, index, rowIndex), onRowSelect(card, rowKey, index), onRowSeeAll(row),
 // onRowLoadMore(rowKey), onCardPreview(rowKey, card, rect) and onRowsNear(rowIndex). Its node has
@@ -244,7 +244,7 @@ export default function HomeRows(props) {
                 y={at().y}
                 row={at().row}
                 box={at().box}
-                look={props.look}
+                look={at().row.look || props.look}
                 leftNav={props.look.left}
                 preview={props.preview}
                 dim={dim()}

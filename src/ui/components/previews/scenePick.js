@@ -1,6 +1,7 @@
 // Which preview the stage draws, and with what, for the settings live preview and the setup wizard.
 import { MEDIA_BAR_KEYS, SEASONAL_KEYS, SUBTITLE_HDR_KEYS, sceneOfRow } from '../../../pages/Settings/previewRows.js'
 import { homeBackdropSettings } from '../../../utils/homeBackdropStyle.js'
+import { legacyFields, readRowTypes } from '../../../utils/homeRowTypes.js'
 
 const PLAYER_MOMENTS = {
   introAction: 'intro', nextUpCountdownStyle: 'countdown', outroAction: 'outro', replaceSkipOutroWithNextUp: 'outro', nextUpBehavior: 'end',
@@ -19,7 +20,10 @@ export const triedOverrides = (scene, trying) => {
   const keys = TRIED_KEYS[scene]
   if (!trying || (keys && keys.indexOf(trying.key) < 0)) return null
   // Home's backdrop picker saves its switch along with the style, so both are tried together.
-  return trying.key === 'homeBackdropStyle' ? homeBackdropSettings(trying.value) : { [trying.key]: trying.value }
+  if (trying.key === 'homeBackdropStyle') return homeBackdropSettings(trying.value)
+  // Row types bring the old style fields worked out from them, which the page around the rows reads.
+  if (trying.key === 'homeRowTypes') return { homeRowTypes: trying.value, ...legacyFields(readRowTypes(trying.value)) }
+  return { [trying.key]: trying.value }
 }
 
 // [s] holds the settings with the tried value over them.
