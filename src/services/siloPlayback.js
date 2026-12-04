@@ -715,8 +715,9 @@ export const createSiloPlayback = ({call, getBaseUrl, getUserId, getAccessToken,
 		const startBody = ({installationId, features}) => {
 			const caps = siloCapabilitiesFromDeviceProfile(body.DeviceProfile || {}, siloTraitsFor(platform, device, body.SelectsAnyAudioTrack), features, file.source?.Container);
 			// The player's fallback starts a new session with direct play off, after the original file failed to play
-			// here, and a setting can have it off for every title. Without this Silo plans the original file anyway.
-			if ((body.EnableDirectPlay === false || body.DirectPlayFailed === true) && caps.deliveries?.original_http) {
+			// here, and a setting can have it off for every title. The TV can also refuse the asked track from the
+			// file. Without this Silo plans the original file anyway.
+			if ((body.EnableDirectPlay === false || body.DirectPlayFailed === true || body.AudioNotNative === true) && caps.deliveries?.original_http) {
 				caps.deliveries.original_http = {...caps.deliveries.original_http, enabled: false};
 			}
 			const context = siloPlaybackContext({platform, appVersion: getDeviceInfo().appVersion, capabilities: caps});
@@ -854,6 +855,11 @@ export const createSiloPlayback = ({call, getBaseUrl, getUserId, getAccessToken,
 			}
 		}
 		const first = session.startBody;
+		// A track the TV refused from the original file isn't planned on it again.
+		const deliveries = first.client_playback_context?.deliveries;
+		const context = body.AudioNotNative === true && deliveries?.original_http
+			? {...first.client_playback_context, deliveries: {...deliveries, original_http: {...deliveries.original_http, enabled: false}}}
+			: first.client_playback_context;
 		const sent = {
 			protocol_version: 3,
 			client_features: first.client_features,
@@ -870,7 +876,7 @@ export const createSiloPlayback = ({call, getBaseUrl, getUserId, getAccessToken,
 			metered: first.metered || false,
 			selected_tracks: tracks,
 			client_capabilities: first.client_capabilities,
-			client_playback_context: first.client_playback_context,
+			client_playback_context: context,
 			installation_id: session.installationId,
 			...(failure ? {failure: {classification: 'playback_error'}} : null),
 			...(session.bandwidthCapKbps ? {bandwidth_cap_kbps: session.bandwidthCapKbps} : null)

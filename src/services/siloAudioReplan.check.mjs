@@ -107,6 +107,14 @@ const refused = await replanFor({ AudioStreamIndex: english, AudioNotNative: tru
 assert.equal(refused.operation, 'failure_recovery')
 assert.deepEqual(refused.failure, { classification: 'playback_error' })
 assert.deepEqual(refused.selected_tracks.audio, ENGLISH)
+assert.equal(refused.client_playback_context.deliveries.original_http.enabled, false)
+
+// Another track the TV can't play from the file: a track change that keeps Silo off the original file for it.
+const refusedOther = await replanFor({ AudioStreamIndex: spanish, AudioNotNative: true })
+assert.equal(refusedOther.operation, 'track_change')
+assert.deepEqual(refusedOther.selected_tracks.audio, SPANISH)
+assert.equal(refusedOther.client_playback_context.deliveries.original_http.enabled, false)
+assert.equal(back.client_playback_context.deliveries.original_http.enabled, true)
 
 // A quality change after the switch carries the track the player plays.
 const quality = await replanFor({ AudioStreamIndex: spanish, MaxStreamingBitrate: 1500000 }, switchedToSpanish)
@@ -163,5 +171,7 @@ assert.ok(!(await startClaims('xbox')).includes('client_selected_audio_track_v1'
 // A new session starts without the original file where direct play is off for the title, or it failed here.
 assert.equal((await startDelivery('webos', { DirectPlayFailed: true })).enabled, false)
 assert.equal((await startDelivery('webos', { DirectPlayFailed: false })).enabled, true)
+// Or the TV can't play the asked track from the file.
+assert.equal((await startDelivery('tizen', { AudioNotNative: true })).enabled, false)
 
 console.log('ok siloAudioReplan')
