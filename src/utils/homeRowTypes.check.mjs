@@ -1,7 +1,7 @@
 // Self-check for homeRowTypes.js: node --conditions=browser src/utils/homeRowTypes.check.mjs
 import assert from 'node:assert/strict'
 import {
-  anyRowIs, decodeRowTypes, detailsFor, encodeRowTypes, followsAll, imageTypeFor, kindFor, legacyFields, readRowTypes, rowSettings,
+  anyRowIs, decodeRowTypes, detailsFor, everyRowShowsBand, encodeRowTypes, followsAll, imageTypeFor, kindFor, legacyFields, readRowTypes, rowSettings,
   rowTypeId, rowTypesOf, showsBand, withAll, withAllType, withRow, withRowType, withRowTypesPatch, withServerFields,
 } from './homeRowTypes.js'
 import { rowBox } from '../ui/components/home/rowLayout.js'
@@ -163,5 +163,15 @@ const offAgain = withRow(withRowType(allClassic, 'nextup', 'carousel'), 'nextup'
 assert.equal(detailsFor(offAgain, 'nextup'), false)
 // Follow All rows keeps only the row's own image type.
 assert.deepEqual(withRowType(withRow(allClassic, 'nextup', { type: 'carousel', details: true, imageType: 'banner' }), 'nextup', '').rows.nextup, { imageType: 'banner' })
+
+// Row Padding stays on unless every row on Home shows the band.
+const bandAll = { homeRowTypes: withAll(allClassic, { type: 'classic', details: true }), homeRows: [{ id: 'resume', enabled: true }, { id: 'latest-media', enabled: true }, { id: 'nextup', enabled: false }] }
+assert.equal(everyRowShowsBand(bandAll), true)
+const oneOff = { ...bandAll, homeRowTypes: withRow(withAll(allClassic, { type: 'classic', details: true }), 'resume', { type: 'classic', details: false }) }
+assert.equal(everyRowShowsBand(oneOff), false)
+// A disabled row doesn't count, and with no row on All rows decides.
+const offDisabled = { ...bandAll, homeRowTypes: withRow(withAll(allClassic, { type: 'classic', details: true }), 'nextup', { type: 'modern' }) }
+assert.equal(everyRowShowsBand(offDisabled), true)
+assert.equal(everyRowShowsBand({ ...bandAll, homeRows: [] }), true)
 
 console.log('homeRowTypes ok')
