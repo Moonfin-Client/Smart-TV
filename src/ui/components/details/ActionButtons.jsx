@@ -5,6 +5,7 @@ import { hex } from '../../color.js'
 import { holdPress } from '../../../utils/longPress.js'
 import { BACKDROP_BLUR } from './env.js'
 import LoopMarquee from './LoopMarquee.jsx'
+import { theme } from '../../theme.js'
 
 // Modern's action row: round glass buttons that open into a labeled pill while focused, Play and
 // Resume into a wider one with the icon beside the label. The row is clipped to the hero column and
@@ -21,7 +22,6 @@ const H = 75
 const GAP = 12
 const CIRCLE = 72
 const LABEL_MAX = 175
-const RING = hex('#ffffff59')
 // The closed pill keeps an icon, since a src that goes away and comes back draws the icon white.
 const NO_PILL = { x: 0, w: CIRCLE, label: '', detail: '', icon: 'icons/d/play.webp', iconX: 0, textX: 0, labelY: 0, detailY: 0, textW: LABEL_MAX }
 
@@ -200,8 +200,8 @@ export default function ActionButtons(props) {
           <Index each={buttons()}>
             {(b, i) => (
               <view x={placed()[i] ? placed()[i].x : 0} width={CIRCLE} height={H} alpha={placed()[i] && placed()[i].open ? 0 : 1}>
-                <view width={CIRCLE} height={H} borderRadius={r()} color={b().active ? '#ff47572e' : '#ffffff0f'} border={{ width: 1, color: RING }} />
-                <view x={18.5} y={20} width={35} height={35} src={`icons/d/${b().icon}.webp`} color={b().active ? '#ff4757ff' : '#ffffffff'} />
+                <view width={CIRCLE} height={H} borderRadius={r()} color={b().active ? '#ff47572e' : theme().os(0.06)} border={{ width: 1, color: hex(theme().os(0.35)) }} />
+                <view x={18.5} y={20} width={35} height={35} src={`icons/d/${b().icon}.webp`} color={b().active ? '#ff4757ff' : theme().onSurface} />
               </view>
             )}
           </Index>

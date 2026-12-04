@@ -85,12 +85,12 @@ export default function TabCells(props) {
     const out = []
     groups().person.forEach((k) => {
       const c = at(k)
-      c.name.forEach((ln, i) => out.push({ k: `${c.k}n${i}`, x: c.x + ln.x, y: c.y + 152 + ln.y, t: ln.t, font: ln.font, size: 20, color: '#ffffffff' }))
-      c.role.forEach((ln, i) => out.push({ k: `${c.k}r${i}`, x: c.x + ln.x, y: c.y + c.roleY + 1.5 + ln.y, t: ln.t, font: ln.font, size: 18, color: '#ffffffa6' }))
+      c.name.forEach((ln, i) => out.push({ k: `${c.k}n${i}`, x: c.x + ln.x, y: c.y + 152 + ln.y, t: ln.t, font: ln.font, size: 20, color: theme().onSurface }))
+      c.role.forEach((ln, i) => out.push({ k: `${c.k}r${i}`, x: c.x + ln.x, y: c.y + c.roleY + 1.5 + ln.y, t: ln.t, font: ln.font, size: 18, color: theme().os(0.65) }))
     })
     groups().studio.forEach((k) => {
       const c = at(k)
-      c.name.forEach((ln, i) => out.push({ k: `${c.k}n${i}`, x: c.x + ln.x, y: c.y + 144 + ln.y, t: ln.t, font: ln.font, size: 20, color: '#ffffffcc' }))
+      c.name.forEach((ln, i) => out.push({ k: `${c.k}n${i}`, x: c.x + ln.x, y: c.y + 144 + ln.y, t: ln.t, font: ln.font, size: 20, color: theme().os(0.8) }))
     })
     return out
   })
@@ -232,8 +232,8 @@ export default function TabCells(props) {
             <view x={at(k).x} y={at(k).y} width={160} height={at(k).h}>
               <view x={10} width={140} height={140} pivot={0.5} scale={isFocus(at(k).idx) ? 1.08 : 1} transition={{ scale: FADE }}>
                 <view x={-4} y={-4} width={148} height={148} borderRadius={74} color={t().focusA(0.6)} alpha={isFocus(at(k).idx) ? 1 : 0} transition={{ alpha: FADE }} />
-                <view width={140} height={140} borderRadius={70} color="#ffffff1a" />
-                <view alpha={at(k).photo ? 0 : 0.4} x={40} y={40} width={60} height={60} src="icons/d/series.webp" color="#ffffffff" />
+                <view width={140} height={140} borderRadius={70} color={theme().os(0.1)} />
+                <view alpha={at(k).photo ? 0 : 0.4} x={40} y={40} width={60} height={60} src="icons/d/series.webp" color={theme().onSurface} />
                 <view
                   alpha={at(k).photo ? 1 : 0}
                   width={140}
@@ -264,12 +264,12 @@ export default function TabCells(props) {
                   textureOptions={{ resizeMode: { type: 'cover' } }}
                 />
                 <view alpha={at(k).time ? 1 : 0} x={300 - 8 - at(k).timeW} y={125.75} width={at(k).timeW} height={35} borderRadius={6} color="#000000b3">
-                  <text x={8} y={3.5} fontFamily={regular()} fontSize={18} lineHeight={33} color="#ffffffff">
+                  <text x={8} y={3.5} fontFamily={regular()} fontSize={18} lineHeight={33} color={theme().onSurface}>
                     {at(k).time}
                   </text>
                 </view>
               </view>
-              <text y={178.75} fontFamily={at(k).nameFont} fontSize={20} lineHeight={33} maxWidth={300} maxLines={1} color="#ffffffff">
+              <text y={178.75} fontFamily={at(k).nameFont} fontSize={20} lineHeight={33} maxWidth={300} maxLines={1} color={theme().onSurface}>
                 {at(k).name}
               </text>
             </view>
@@ -283,7 +283,7 @@ export default function TabCells(props) {
             <view x={at(k).x} y={at(k).y} width={240} height={at(k).h}>
               <view width={240} height={130} pivot={0.5} scale={isFocus(at(k).idx) ? 1.05 : 1} transition={{ scale: FADE }}>
                 <view x={-4} y={-4} width={248} height={138} borderRadius={16} color={t().focusA(0.6)} alpha={isFocus(at(k).idx) ? 1 : 0} transition={{ alpha: FADE }} />
-                <view width={240} height={130} borderRadius={12} color="#ffffff1a" />
+                <view width={240} height={130} borderRadius={12} color={theme().os(0.1)} />
                 <view
                   alpha={at(k).logo ? 1 : 0}
                   x={20}
@@ -293,7 +293,7 @@ export default function TabCells(props) {
                   src={at(k).logo || undefined}
                   textureOptions={{ resizeMode: { type: 'contain' } }}
                 />
-                <view alpha={at(k).logo ? 0 : 0.4} x={90} y={35} width={60} height={60} src="icons/d/series.webp" color="#ffffffff" />
+                <view alpha={at(k).logo ? 0 : 0.4} x={90} y={35} width={60} height={60} src="icons/d/series.webp" color={theme().onSurface} />
               </view>
             </view>
           )}
@@ -452,11 +452,11 @@ export default function TabCells(props) {
                 width={at(k).w}
                 height={at(k).h}
                 borderRadius={10}
-                color="#ffffff26"
+                color={theme().os(0.15)}
                 alpha={at(k).kind === 'track' && isFocus(at(k).idx) ? 1 : 0}
                 transition={{ alpha: FADE }}
               />
-              <text x={20} y={16} fontFamily={regular()} fontSize={22} lineHeight={33} color="#ffffff99">
+              <text x={20} y={16} fontFamily={regular()} fontSize={22} lineHeight={33} color={theme().os(0.6)}>
                 {at(k).index || ''}
               </text>
               <text
@@ -467,21 +467,21 @@ export default function TabCells(props) {
                 lineHeight={33}
                 maxWidth={Math.max(1, (at(k).durationX || 0) - 100)}
                 maxLines={1}
-                color="#ffffffff"
+                color={theme().onSurface}
               >
                 {at(k).title || ''}
               </text>
-              <text x={at(k).durationX || 0} y={16} fontFamily={regular()} fontSize={20} lineHeight={33} color="#ffffff99">
+              <text x={at(k).durationX || 0} y={16} fontFamily={regular()} fontSize={20} lineHeight={33} color={theme().os(0.6)}>
                 {at(k).duration || ''}
               </text>
               <view alpha={at(k).kind === 'sort' ? 1 : 0} width={at(k).w} height={at(k).h}>
-                <view width={at(k).w} height={at(k).h} borderRadius={27} color="#ffffff1a" />
+                <view width={at(k).w} height={at(k).h} borderRadius={27} color={theme().os(0.1)} />
                 <view
                   alpha={isFocus(at(k).idx) ? 1 : 0}
                   width={at(k).w}
                   height={at(k).h}
                   borderRadius={27}
-                  color="#ffffffff"
+                  color={theme().onSurface}
                   border={{ width: 3, color: hex(t().focus) }}
                 />
                 <text
@@ -490,7 +490,7 @@ export default function TabCells(props) {
                   fontFamily={at(k).font || medium()}
                   fontSize={20}
                   lineHeight={33}
-                  color={isFocus(at(k).idx) ? '#000000ff' : '#ffffffff'}
+                  color={isFocus(at(k).idx) ? '#000000ff' : theme().onSurface}
                 >
                   {at(k).label || ''}
                 </text>
@@ -507,8 +507,8 @@ export default function TabCells(props) {
                 width={at(k).w}
                 height={37}
                 borderRadius={20}
-                color={at(k).active ? t().accentA(0.22) : '#ffffff14'}
-                border={{ width: 1, color: hex(at(k).active ? t().accent : '#ffffff1f') }}
+                color={at(k).active ? t().accentA(0.22) : theme().os(0.08)}
+                border={{ width: 1, color: hex(at(k).active ? t().accent : theme().os(0.12)) }}
               />
               <view alpha={isFocus(at(k).idx) ? 1 : 0} width={at(k).w} height={37} borderRadius={20} color={t().focus} />
               <text
@@ -517,7 +517,7 @@ export default function TabCells(props) {
                 fontFamily={at(k).font}
                 fontSize={16}
                 lineHeight={1}
-                color={isFocus(at(k).idx) ? t().onButtonFocused : at(k).active ? '#ffffffff' : '#ffffffd9'}
+                color={isFocus(at(k).idx) ? t().onButtonFocused : at(k).active ? theme().onSurface : theme().os(0.85)}
               >
                 {at(k).label}
               </text>
@@ -542,7 +542,7 @@ export default function TabCells(props) {
         <For each={groups().empty}>
           {(k) => (
             <view x={at(k).x} y={at(k).y} width={900} height={at(k).h}>
-              <text x={at(k).iconX} y={at(k).iconY} fontFamily={at(k).iconFont} fontSize={48} lineHeight={72} color="#ffffff59">
+              <text x={at(k).iconX} y={at(k).iconY} fontFamily={at(k).iconFont} fontSize={48} lineHeight={72} color={theme().os(0.35)}>
                 {at(k).icon}
               </text>
               <text
@@ -553,7 +553,7 @@ export default function TabCells(props) {
                 textAlign="center"
                 contain="width"
                 maxWidth={900}
-                color="#ffffffa6"
+                color={theme().os(0.65)}
               >
                 {at(k).text}
               </text>
@@ -565,7 +565,7 @@ export default function TabCells(props) {
         <For each={groups().clear}>
           {(k) => (
             <view x={at(k).x} y={at(k).y} width={at(k).w} height={41} pivot={0.5} scale={isFocus(at(k).idx) ? 1.05 : 1} transition={{ scale: FADE }}>
-              <view width={at(k).w} height={41} borderRadius={20.5} color="#ffffff1a" border={{ width: 1, color: CLEAR_EDGE }} />
+              <view width={at(k).w} height={41} borderRadius={20.5} color={theme().os(0.1)} border={{ width: 1, color: CLEAR_EDGE }} />
               <view alpha={isFocus(at(k).idx) ? 1 : 0} width={at(k).w} height={41} borderRadius={20.5} color={t().focus} />
               <text
                 y={4 + cssShift(16)}
@@ -575,7 +575,7 @@ export default function TabCells(props) {
                 textAlign="center"
                 contain="width"
                 maxWidth={at(k).w}
-                color="#ffffffff"
+                color={theme().onSurface}
               >
                 {at(k).label}
               </text>
@@ -602,7 +602,7 @@ export default function TabCells(props) {
       <view>
         <For each={props.headings || []}>
           {(hd) => (
-            <text x={hd.x} y={hd.y + 2} fontFamily={hd.font} fontSize={24} lineHeight={29} color="#ffffffff">
+            <text x={hd.x} y={hd.y + 2} fontFamily={hd.font} fontSize={24} lineHeight={29} color={theme().onSurface}>
               {hd.text}
             </text>
           )}

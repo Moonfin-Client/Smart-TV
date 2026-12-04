@@ -72,7 +72,8 @@ const classicTokens = () => {
     onButtonNormal: t.onButtonNormal,
     recordingActive: t.recordingActive,
     badgeUnplayed: t.badgeUnplayed,
-    scrim: t.scrim,
+    // A light theme's ink needs a light page under it.
+    scrim: t.isLight ? t.page : t.scrim,
     accentSecondary: t.accentSecondary,
     accentTitles: t.accentTitles,
     edgeGlow: t.edgeGlow,

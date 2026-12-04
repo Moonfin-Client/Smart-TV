@@ -1076,12 +1076,12 @@ export default function Settings(props) {
           x={53.43}
           y={65.65 + faceDy(40.07, false, titleFont())}
           letterSpacing={themeSpacing()}
-          color="#ffffff"
+          color={theme().onSurface}
         >
           {heading}
         </text>
         <view x={top().wrapX} width={Math.max(1, top().wrapW)} height={140} clipping>
-        <view x={top().pillX - top().wrapX - pillScroll()} y={41.9} width={top().pillW} height={76.43} borderRadius={38.2} color="#ffffff14">
+        <view x={top().pillX - top().wrapX - pillScroll()} y={41.9} width={top().pillW} height={76.43} borderRadius={38.2} color={theme().os(0.08)}>
           <For each={top().pill}>
             {(it) => (
               <view
@@ -1090,7 +1090,7 @@ export default function Settings(props) {
                 width={it.w}
                 height={59.72}
                 borderRadius={29.86}
-                color={it.i === pillLit() ? '#ffffffff' : it.id === category() ? p().accent : '#00000000'}
+                color={it.i === pillLit() ? theme().onSurface : it.id === category() ? p().accent : '#00000000'}
               >
                 <text
                   fontFamily={pillFont()}
@@ -1099,7 +1099,7 @@ export default function Settings(props) {
                   x={26.71}
                   y={15.49 + faceDy(25.04, false, pillFont())}
                   letterSpacing={themeSpacing()}
-                  color={it.i === pillLit() ? '#000000ff' : it.id === category() ? '#ffffffff' : '#ffffffc7'}
+                  color={it.i === pillLit() ? theme().page : it.id === category() ? theme().onAccent : theme().os(0.78)}
                 >
                   {it.label}
                 </text>

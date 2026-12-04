@@ -11,7 +11,7 @@ import Episodes from '../minimalist/Episodes.jsx'
 import SeerrStatusDownloads, { downloadsLayout } from '../../../ui/components/seerr/SeerrStatusDownloads.jsx'
 import { wrapLines } from '../../../ui/components/details/measure.js'
 import { cssShift, fontFor, themeSpacing } from '../../../ui/text.js'
-import { navOnLeft, sideNavRoom, theme } from '../../../ui/theme.js'
+import { navOnLeft, rgba, sideNavRoom, theme } from '../../../ui/theme.js'
 import { highMs } from '../../../ui/tier.js'
 import { focusNav } from '../../../app/focus.js'
 import { focusScroll } from '../../../ui/components/nav/focusScroll.js'
@@ -162,7 +162,7 @@ export default function Stage(props) {
         m.soft = ''
         setBackdrop(blurred || (shown ? v.backdropUrl : ''))
       }
-      setScrim(theme().scrimA(stageScrimAlpha(blur)))
+      setScrim(theme().isLight ? rgba(theme().page, 0.8) : theme().scrimA(stageScrimAlpha(blur)))
       setZoom(s.cardFocusZoom !== false)
       const row = actionRow(v.actionInput, { omitTrackButtons: true, buttonCap: STAGE_BUTTON_CAP, overflowAsMenu: true, longLabels: true })
       m.behind = row.behind

@@ -16,7 +16,7 @@ import { fontsReady, textWidth } from '../../ui/components/library/measure.js'
 import { goHome } from '../../ui/components/library/goHome.js'
 import { unifiedMode } from '../../ui/components/library/multiServer.js'
 import { fontFor, uiFont } from '../../ui/text.js'
-import { theme } from '../../ui/theme.js'
+import { rgba, theme } from '../../ui/theme.js'
 import { legacy } from '../../ui/tier.js'
 import { reactive } from '../../state/reactive.js'
 import { getStore } from '../../state/store.js'
@@ -654,7 +654,7 @@ export default function Favorites(props) {
       <view width={1920} height={1080} colorTl={theme().background} colorTr={theme().surface} colorBl={theme().surface} colorBr={theme().surface} />
       <view>
         <Show when={st.home}>
-          <BackdropLayer url={st.backdrop} blur={backdropBlur()} overlayOpacity={0.85} />
+          <BackdropLayer url={st.backdrop} blur={backdropBlur()} overlayOpacity={0.85} scrim={theme().isLight ? rgba(theme().page, 0.85) : undefined} />
         </Show>
       </view>
       <view>
