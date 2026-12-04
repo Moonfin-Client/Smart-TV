@@ -3547,5 +3547,6 @@
     "Watch from the start": "Katso alusta alkaen",
     "Couldn't download this theme. Check your connection and try again.": "Tätä teemaa ei voitu ladata. Tarkista verkkoyhteytesi ja yritä uudelleen.",
     "Keep mine": "Pidä omani",
-    "Restore my previous layout": "Palauta edellinen asettelu"
+    "Restore my previous layout": "Palauta edellinen asettelu",
+    "Revert": "Palauta"
 }
