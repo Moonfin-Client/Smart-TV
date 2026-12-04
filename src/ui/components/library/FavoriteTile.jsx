@@ -3,8 +3,8 @@ import { hex } from '../../color.js'
 import { tx } from '../../fx.js'
 import { Disc } from './LibraryTile.jsx'
 import StillLabels from '../details/StillLabels.jsx'
+import { theme } from '../../theme.js'
 
-const RING = { width: 3, color: hex('#ffffff') }
 const COVER = { resizeMode: { type: 'cover' } }
 const CLEAR = '#00000000'
 
@@ -12,7 +12,7 @@ export default function FavoriteTile(props) {
   const o = () => props.opts || {}
   const c = () => props.card || {}
   // The poster's 3px border sits outside its width and height, so the box is 6 more each way than
-  // the card, and the card's line box adds 6 under it.
+  // the card. The title and subtitle sit under the box, in the textH the page made room for.
   const bw = () => o().cardW + 6
   const bh = () => o().posterH + 6
   // A person's or artist's picture is rounded off, but its empty placeholder keeps the 8px corners.
@@ -22,10 +22,10 @@ export default function FavoriteTile(props) {
   const ease = () => ({ duration: o().ms || 0, easing: 'ease' })
   return (
     <view
-      x={10}
+      x={4}
       y={10}
       width={o().cardW}
-      height={o().posterH + 12}
+      height={bh() + (o().textH || 6)}
       pivot={0.5}
       scale={props.focused ? 1.05 : 1}
       transition={tx({ scale: ease() })}
@@ -49,7 +49,7 @@ export default function FavoriteTile(props) {
         </Show>
       </view>
       {/* Only the artwork rings, so a placeholder grows without one. */}
-      <view width={bw()} height={bh()} borderRadius={r()} color={CLEAR} border={RING} alpha={props.focused && c().image ? 1 : 0} transition={tx({ alpha: ease() })} />
+      <view width={bw()} height={bh()} borderRadius={r()} color={CLEAR} border={{ width: 3, color: hex(theme().focus) }} alpha={props.focused && c().image ? 1 : 0} transition={tx({ alpha: ease() })} />
       <view>
         <Show when={c().played}>
           <Disc x={o().cardW - 36} y={8} fill={o().watchedBg} icon="icons/lib_check.webp" ink={o().onBadge} />
@@ -65,6 +65,21 @@ export default function FavoriteTile(props) {
           </view>
         </Show>
       </view>
+      <view>
+        <Show when={o().showText && props.card}>
+          <text fontFamily={c().titleFont} fontSize={19} y={bh() + 4} lineHeight={22.8} maxWidth={bw()} maxLines={1} color="#ffffff">
+            {c().title || ''}
+          </text>
+          <Show when={c().subtitle}>
+            <text fontFamily={c().subtitleFont} fontSize={17} y={bh() + 26.8} lineHeight={20.4} maxWidth={bw()} maxLines={1} color="#ffffff99">
+              {c().subtitle}
+            </text>
+          </Show>
+        </Show>
+      </view>
+      {/* The pointer's hit area and hover ring, the size of the focus ring (Grid passes the click).
+      Like the library grid's cards, the text under it takes no click. */}
+      <view width={bw()} height={bh()} pointerRing={c().image ? r() : undefined} onPointerClick={props.onPointerClick} />
     </view>
   )
 }
