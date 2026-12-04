@@ -1194,5 +1194,8 @@
     "Unavailable": "Ikke tilgængelig",
     "Recently Released Episodes": "Nyligt udgivne afsnit",
     "Date Added (Newest First)": "Tilføjelsesdato (nyeste først)",
-    "Date Added (Oldest First)": "Tilføjelsesdato (ældste først)"
+    "Date Added (Oldest First)": "Tilføjelsesdato (ældste først)",
+    "Go to Album": "Gå til Album",
+    "Go to Artist": "Gå til kunstner",
+    "This theme couldn't be loaded.": "Dette tema kunne ikke indlæses."
 }
