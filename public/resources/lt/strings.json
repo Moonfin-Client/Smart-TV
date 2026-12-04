@@ -348,7 +348,7 @@
     "Moonbase Plugin": "Moonbase papildinys",
     "Moonfin version {version}": "Moonfin versija {version}",
     "More": "Daugiau",
-    "More Like This": "Daugiau panašaus",
+    "More Like This": "Daugiau panašių",
     "Movie": "Filmas",
     "Movies": "Filmai",
     "Movies & TV Shows": "Filmai ir TV laidos",
@@ -1415,5 +1415,6 @@
     "Custom List": "Individualus sąrašas",
     "Custom Order": "Individualus eiliškumas",
     "Custom themes": "Individualios temos",
-    "More Actions": "Daugiau veiksmų"
+    "More Actions": "Daugiau veiksmų",
+    "{count} more presses": "Dar {count} paspaudimai"
 }
