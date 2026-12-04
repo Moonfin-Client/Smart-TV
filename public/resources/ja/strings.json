@@ -1027,5 +1027,8 @@
     "Unavailable": "利用不可",
     "Recently Released Episodes": "最近公開されたエピソード",
     "Date Added (Newest First)": "追加日 (新しい順)",
-    "Date Added (Oldest First)": "追加日 (古い順)"
+    "Date Added (Oldest First)": "追加日 (古い順)",
+    "Go to Album": "アルバムに移動",
+    "Go to Artist": "アーティストに移動",
+    "This theme couldn't be loaded.": "このテーマを読み込めませんでした。"
 }
