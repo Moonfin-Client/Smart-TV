@@ -34,7 +34,7 @@ import { browseRefresh } from '../../../state/browseCache.js'
 import { getChipLabel, getExternalRowSortByOptions, getExternalRowSortOrderOptions, getImageTypeOptions, getLabel, getRatingSourceOptions } from '../settingsOptions.js'
 import { HOME_ROW_GROUPS, editorRowName, homeRowGroup, homeRowSource, isHomeRowVisibleByGates, pickedRowLabel } from '../homeSectionsModel.js'
 import { toggleEntry } from '../schemaEntries.js'
-import { MUSIC_ROWS, detailsFor, followedKindFor, followsAll, imageTypeFor, kindFor, rowTypesOf, skipsCarousel, withAll, withRow } from '../../../utils/homeRowTypes.js'
+import { MUSIC_ROWS, detailsFor, followedKindFor, followsAll, imageTypeFor, kindFor, rowTypesOf, skipsCarousel, withAll, withAllType, withRow, withRowType } from '../../../utils/homeRowTypes.js'
 
 export const SCREENS = {}
 export const CUSTOM = {}
@@ -299,7 +299,7 @@ const allRowsEntries = (page) => {
   const out = [
     { type: 'section', k: 'sec-all', text: $L('All rows') },
     typeCard('homerows-type-all', $L('Row Type'), $L('Rows set to Follow All rows use this'), 'view_carousel', kindLabel(rt.all.type), (pg) =>
-      pickRowTypes(pg, 'homerows-type-all', $L('Row Type'), kinds, rt.all.type, (kind) => withAll(rt, { type: kind }))
+      pickRowTypes(pg, 'homerows-type-all', $L('Row Type'), kinds, rt.all.type, (kind) => withAllType(rt, kind))
     ),
     switchCard('homerows-details-all', $L('Details'), detailsDescription(rt.all.type), 'info_outline', rt.all.details, () =>
       settings.set('homeRowTypes', withAll(rt, { details: !rt.all.details }))
@@ -713,9 +713,7 @@ SCREENS.homeRowLook = {
     out.push({ type: 'section', k: 'sec-options', text: $L('Options') })
     out.push(
       typeCard(sid('type'), $L('Row Type'), own.type ? typeDescription(kind, id) : following, 'view_carousel', own.type ? kindLabel(kind) : $L('Follow All rows'), (pg) =>
-        pickRowTypes(pg, sid('type'), $L('Row Type'), [{ value: '', label: $L('Follow All rows'), hint: following }, ...kinds], own.type || '', (type) =>
-          withRow(rt, id, type ? { ...own, type } : { imageType: own.imageType })
-        )
+        pickRowTypes(pg, sid('type'), $L('Row Type'), [{ value: '', label: $L('Follow All rows'), hint: following }, ...kinds], own.type || '', (type) => withRowType(rt, id, type))
       )
     )
     if (own.type && !skipsCarousel(id)) {

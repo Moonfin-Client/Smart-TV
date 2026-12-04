@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import {
   anyRowIs, decodeRowTypes, detailsFor, encodeRowTypes, followsAll, imageTypeFor, kindFor, legacyFields, readRowTypes, rowSettings,
-  rowTypeId, rowTypesOf, showsBand, withAll, withRow, withRowTypesPatch, withServerFields,
+  rowTypeId, rowTypesOf, showsBand, withAll, withAllType, withRow, withRowType, withRowTypesPatch, withServerFields,
 } from './homeRowTypes.js'
 import { rowBox } from '../ui/components/home/rowLayout.js'
 import { homeRowSpacing, isCarouselRow, isStaticLibraryCard } from '../ui/components/home/modernCardLayout.js'
@@ -152,5 +152,16 @@ assert.equal(anyRowIs(withRow(allClassic, 'nextup', { type: 'modern' }), modernR
 // A row that follows All rows counts as All rows.
 assert.equal(anyRowIs(withRow(allClassic, 'nextup', { imageType: 'thumb' }), modernRow), false)
 assert.equal(anyRowIs(mixed, (kind, details) => kind === 'classic' && !details), true)
+
+// Picking Carousel turns Details on. The other choices keep the details they had.
+assert.equal(withAllType(allClassic, 'carousel').all.details, true)
+assert.equal(withAllType(allClassic, 'modern').all.details, false)
+assert.deepEqual(withRowType(allClassic, 'nextup', 'carousel').rows.nextup, { type: 'carousel', details: true })
+assert.deepEqual(withRowType(allClassic, 'nextup', 'modern').rows.nextup, { type: 'modern', details: false })
+// Switching Details off afterwards sticks.
+const offAgain = withRow(withRowType(allClassic, 'nextup', 'carousel'), 'nextup', { type: 'carousel', details: false })
+assert.equal(detailsFor(offAgain, 'nextup'), false)
+// Follow All rows keeps only the row's own image type.
+assert.deepEqual(withRowType(withRow(allClassic, 'nextup', { type: 'carousel', details: true, imageType: 'banner' }), 'nextup', '').rows.nextup, { imageType: 'banner' })
 
 console.log('homeRowTypes ok')

@@ -113,6 +113,16 @@ export const withRow = (rt, id, entry) => {
   return { all: rt.all, rows }
 }
 
+// All rows or row [id] given [type] in the Row Type picker. Carousel turns Details on, since its
+// panel is the details, and the other choices keep the details they had. Follow All rows keeps
+// only the row's own image type.
+export const withAllType = (rt, type) => withAll(rt, type === 'carousel' ? { type, details: true } : { type })
+export const withRowType = (rt, id, type) => {
+  const own = entryFor(rt, id)
+  if (!type) return withRow(rt, id, { imageType: own.imageType })
+  return withRow(rt, id, type === 'carousel' ? { ...own, type, details: true } : { ...own, type })
+}
+
 // The single style older apps read. Carousel without details is closest to Modern there.
 const legacyStyle = (rt) => (rt.all.type === 'classic' ? 'v1' : rt.all.type === 'carousel' && rt.all.details ? 'carousel' : 'v2')
 const legacyMyMediaModern = (rt) => kindFor(rt, 'library-tiles') !== 'classic'
