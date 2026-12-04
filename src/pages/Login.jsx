@@ -1009,11 +1009,13 @@ export default function Login(props) {
         s.isConnecting = true
         s.status = $L('Signing in...')
       })
+      const turn = opened
       const ok = await auth.switchUser(s.server.serverId, user.id)
       batch(() => {
         s.isConnecting = false
         s.status = ''
       })
+      if (gone || turn !== opened) return
       if (ok) {
         await finishLogin()
         return
@@ -1602,11 +1604,14 @@ export default function Login(props) {
       focusLater('plex-username-input')
     } else if (id === 'plex-signin-btn') handlePlexPasswordSignIn()
   }
+  // While a profile switches in, the users screen waits for it.
   const onCarouselActivate = (item) => {
+    if (s.isConnecting) return
     const user = s.users.find((u) => String(u.id) === String(item.id))
     if (user) handleUserSelect(user)
   }
   const onPill = (id) => {
+    if (s.isConnecting) return
     if (id === 'add-user-btn') {
       if (s.server) goToSignIn(s.server, null)
     } else if (id === 'select-server-btn') goToServers()
