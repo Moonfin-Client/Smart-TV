@@ -277,12 +277,14 @@ export default function Home(props) {
       publishBar(items)
       return items
     }
-    const usableFallback = hideWatched
-      ? (fallback || []).filter((item) => item && (item._external || (item.UserData && !isWatchedForRecentRow(item))))
-      : fallback
-    if (usableFallback && usableFallback.length) {
-      publishBar(usableFallback)
-      return usableFallback
+    if (failed) {
+      const usableFallback = hideWatched
+        ? (fallback || []).filter((item) => item && (item._external || (item.UserData && !isWatchedForRecentRow(item))))
+        : fallback
+      if (usableFallback && usableFallback.length) {
+        publishBar(usableFallback)
+        return usableFallback
+      }
     }
     mem.featuredItems = []
     mem.featuredConfigKey = key
@@ -316,7 +318,7 @@ export default function Home(props) {
     const current = cache.memoryCache.featuredItems
     cache.memoryCache.featuredItems = null
     try {
-      if ((await fetchFreshFeatured(current)) === null) cache.memoryCache.featuredItems = current
+      await fetchFreshFeatured(current)
     } finally {
       drawing = false
     }
