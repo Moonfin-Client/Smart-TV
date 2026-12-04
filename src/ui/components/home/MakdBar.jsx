@@ -396,6 +396,7 @@ export default function MakdBar(props) {
       },
     ),
   )
+  createEffect(on(() => settings.get('mediaBarHideWatched'), () => loadReleases(bar), { defer: true }))
   onMount(() => {
     facesReady(ARCHIVO).then(() => setFontsIn(fontsIn() + 1))
   })
