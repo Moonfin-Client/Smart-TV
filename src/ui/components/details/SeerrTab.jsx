@@ -12,6 +12,7 @@ import { textWidth, wrapLines } from './measure.js'
 import { byKey } from './keyed.js'
 import * as seerrApi from '../../../services/seerrApi.js'
 import { buildMediaFacts } from '../../../utils/seerrMediaFacts.js'
+import { rgba, theme } from '../../theme.js'
 
 // Modern's Seerr tab: the Genres and Tags chip, the collection banner, the production facts three to
 // a line, where it streams, then Seerr's recommendations and similar titles as headed grids, all
@@ -52,20 +53,20 @@ export const seerrTabLayout = (tab) => {
       next()
       out.focusables.push({ id: 'chips', kind: 'chips', row: row++, x: 0, y, w: width, h: 53 })
       out.blocks.push({ k: 'chips', x: 0, y, w: width, h: 53, r: 26.5, color: '#374151ff', bw: 0, bc: NONE, chip: true })
-      text('chips', 20, y + 10, $L('Genres and Tags'), 14, 'regular', '#ffffffff')
+      text('chips', 20, y + 10, $L('Genres and Tags'), 14, 'regular', theme().onSurface)
       y += 53
     }
     if (sr.pieces.collection && d.collection) {
       next()
       const c = d.collection
       out.focusables.push({ id: 'collection', kind: 'collection', row: row++, x: 0, y, w: 1162, h: 83, data: c })
-      out.blocks.push({ k: 'banner', x: 0, y, w: 1162, h: 83, r: 12, color: '#181818ff', bw: 3, bc: '#ffffff1f' })
+      out.blocks.push({ k: 'banner', x: 0, y, w: 1162, h: 83, r: 12, color: rgba(theme().surface, 1), bw: 3, bc: theme().os(0.12) })
       // The art and its scrim draw under the icons, in a pair of their own.
       out.scrim = { x: 3, y: y + 3, src: c.backdropPath ? seerrApi.getImageUrl(c.backdropPath, 'w780') : '' }
-      out.imgs.push({ k: 'bannerIcon', x: 31, y: y + 27.5, w: 28, h: 28, src: 'icons/d/watchlist.webp', r: 0, fit: 'contain', color: '#ffffffff' })
+      out.imgs.push({ k: 'bannerIcon', x: 31, y: y + 27.5, w: 28, h: 28, src: 'icons/d/watchlist.webp', r: 0, fit: 'contain', color: theme().onSurface })
       const cta = $L('View Collection')
       const ctaW = textWidth(cta, 20, 'bold')
-      text('bannerText', 75, y + 25, $L('Part of {name}').replace('{name}', c.name || ''), 24, 'bold', '#ffffffff')
+      text('bannerText', 75, y + 25, $L('Part of {name}').replace('{name}', c.name || ''), 24, 'bold', theme().onSurface)
       text('bannerCta', 1162 - 31 - 24 - ctaW, y + 25, cta, 20, 'bold', ACCENT)
       out.imgs.push({ k: 'bannerChevron', x: 1162 - 31 - 24, y: y + 29.5, w: 24, h: 24, src: 'icons/d/chevronRight.webp', r: 0, fit: 'contain', color: ACCENT })
       y += 83
@@ -77,19 +78,19 @@ export const seerrTabLayout = (tab) => {
       for (let i = 0; i < facts.length; i += 3) lines.push(facts.slice(i, i + 3))
       const top = y
       let ly = y + 15
-      const box = { k: 'facts', x: 0, y: top, w: 1142, h: 0, r: 10, color: '#ffffff0f', bw: 1, bc: '#ffffff1f' }
+      const box = { k: 'facts', x: 0, y: top, w: 1142, h: 0, r: 10, color: theme().os(0.06), bw: 1, bc: theme().os(0.12) }
       out.blocks.push(box)
       lines.forEach((line, li) => {
         if (li) {
           ly += 10
-          out.blocks.push({ k: `rule${li}`, x: 21, y: ly, w: 1100, h: 1, r: 0, color: '#ffffff1a', bw: 0, bc: NONE })
+          out.blocks.push({ k: `rule${li}`, x: 21, y: ly, w: 1100, h: 1, r: 0, color: theme().os(0.1), bw: 0, bc: NONE })
           ly += 11
         }
         line.forEach((f, ci) => {
           const x = 21 + ci * 378
-          if (ci) out.blocks.push({ k: `sep${li}-${ci}`, x: x - 17, y: ly + 18, w: 1, h: 32, r: 0, color: '#ffffff1a', bw: 0, bc: NONE })
-          text(`fl${li}-${ci}`, x, ly, f.label, 14, 'medium', '#ffffff99')
-          text(`fv${li}-${ci}`, x, ly + 36, f.value, 16, 'bold', '#ffffffff')
+          if (ci) out.blocks.push({ k: `sep${li}-${ci}`, x: x - 17, y: ly + 18, w: 1, h: 32, r: 0, color: theme().os(0.1), bw: 0, bc: NONE })
+          text(`fl${li}-${ci}`, x, ly, f.label, 14, 'medium', theme().os(0.6))
+          text(`fv${li}-${ci}`, x, ly + 36, f.value, 16, 'bold', theme().onSurface)
         })
         ly += 69
       })
@@ -100,9 +101,9 @@ export const seerrTabLayout = (tab) => {
     if (sr.pieces.streaming) {
       next()
       const top = y
-      const box = { k: 'streaming', x: 0, y: top, w: 1142, h: 0, r: 10, color: '#ffffff0f', bw: 1, bc: '#ffffff1f' }
+      const box = { k: 'streaming', x: 0, y: top, w: 1142, h: 0, r: 10, color: theme().os(0.06), bw: 1, bc: theme().os(0.12) }
       out.blocks.push(box)
-      text('streamLabel', 21, y + 15, $L('Streaming on'), 14, 'medium', '#ffffff99')
+      text('streamLabel', 21, y + 15, $L('Streaming on'), 14, 'medium', theme().os(0.6))
       let px = 21
       let py = y + 15 + 33 + 10
       let rowH = 0
@@ -112,7 +113,7 @@ export const seerrTabLayout = (tab) => {
           py += rowH + 10
           rowH = 0
         }
-        out.imgs.push({ k: `sl${i}`, x: px + 14, y: py, w: 64, h: 64, src: seerrApi.getImageUrl(p.logoPath, 'w92'), r: 12, fit: 'cover', color: '#ffffffff' })
+        out.imgs.push({ k: `sl${i}`, x: px + 14, y: py, w: 64, h: 64, src: seerrApi.getImageUrl(p.logoPath, 'w92'), r: 12, fit: 'cover', color: theme().onSurface })
         const names = wrapLines(p.name || '', 14, 'bold', 92)
         names.forEach((n, j) =>
           out.texts.push({
@@ -122,7 +123,7 @@ export const seerrTabLayout = (tab) => {
             t: n,
             size: 14,
             font: fontFor(n, 'bold'),
-            color: '#ffffffff',
+            color: theme().onSurface,
             lh: 16.8,
           }),
         )
@@ -139,7 +140,7 @@ export const seerrTabLayout = (tab) => {
     const grid = (title, cards) => {
       if (!cards || !cards.length) return
       next()
-      text(`h-${title}`, 0, y, title, 24, 'bold', '#ffffffff', 29)
+      text(`h-${title}`, 0, y, title, 24, 'bold', theme().accentTitles ? theme().accent : theme().onSurface, 29)
       y += 29 + 12
       for (let start = 0; start < cards.length; start += perRow) {
         if (start) y += GAP_Y
@@ -165,7 +166,7 @@ export const seerrTabLayout = (tab) => {
 export default function SeerrTab(props) {
   const [cur, setCur] = createSignal(0)
   const [focused, setFocused] = createSignal(false)
-  const t = () => props.tokens || { focus: '#00a4dcff', accent: '#00a4dcff' }
+  const t = () => props.tokens || { focus: theme().accent, accent: theme().accent }
   const ink = (c) => (c === ACCENT ? t().accent : c)
   const look = createMemo(() => ({ ...homeLook({ ...cardSettings(), homeRowsStyle: 'v1' }), plain: true }))
   const laid = createMemo(() => (props.tab && props.tab.laid) || seerrTabLayout(props.tab))

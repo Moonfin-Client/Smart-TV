@@ -9,6 +9,7 @@ import { fontFor } from '../../../ui/text.js'
 import { textWidth, wrapLines } from '../../../ui/components/details/measure.js'
 import { fileName, fileSizeLine, trackRows, videoLines } from './nouveauFooterFields'
 import { finish, text } from './layout.js'
+import { theme } from '../../../ui/theme.js'
 
 const GROUP_GAP = 26
 
@@ -34,7 +35,7 @@ export const layoutFooter = (d, x0, y0, width) => {
   if (!studios.length && !showsChips && !showsFacts && !showsStreaming && !fileSource) return { ...finish(o), focusables, h: 0, activeAudio, activeSubtitle }
 
   let y = y0
-  text(o, 'title', x0, y, $L('Details'), 30, 'bold', '#ffffffff', { lh: 33 })
+  text(o, 'title', x0, y, $L('Details'), 30, 'bold', theme().accentTitles ? theme().accent : theme().onSurface, { lh: 33 })
   y += 33 + 24
   let first = true
   const group = (title) => {
@@ -127,38 +128,38 @@ export const layoutFooter = (d, x0, y0, width) => {
     const size = fileSizeLine(fileSource)
     if (name) {
       const lines = wrapLines(name, 17, 'medium', width).slice(0, 2)
-      lines.forEach((ln, i) => text(o, `file${i}`, x0, y + i * 22.95, ln, 17, 'medium', '#ffffffe6', { lh: 22.95 }))
+      lines.forEach((ln, i) => text(o, `file${i}`, x0, y + i * 22.95, ln, 17, 'medium', theme().os(0.9), { lh: 22.95 }))
       y += lines.length * 22.95
     }
     if (size) {
       if (name) y += 7
-      text(o, 'fileMeta', x0, y, size, 15, 'regular', '#ffffff80', { lh: 19.5 })
+      text(o, 'fileMeta', x0, y, size, 15, 'regular', theme().os(0.5), { lh: 19.5 })
       y += 19.5
     }
     const play = d.play || { status: 'loading' }
     if (play.status === 'loading') {
       y += 12
-      text(o, 'pending', x0, y, $L('Checking Direct Play capability...'), 14, 'regular', '#ffffff6b', { lh: 18.2 })
+      text(o, 'pending', x0, y, $L('Checking Direct Play capability...'), 14, 'regular', theme().os(0.42), { lh: 18.2 })
       y += 18.2
     } else if (play.status === 'failed') {
       y += 12
       const failed = $L('Failed to load')
       const fw = textWidth(failed, 14)
       const retry = $L('Retry')
-      text(o, 'failed', x0, y + (43 - 18.2) / 2, failed, 14, 'regular', '#ffffff6b', { lh: 18.2 })
+      text(o, 'failed', x0, y + (43 - 18.2) / 2, failed, 14, 'regular', theme().os(0.42), { lh: 18.2 })
       focusables.push({ k: 'retry', kind: 'retry', row: 3, x: x0 + fw + 8, y, w: textWidth(retry, 14, 'bold') + 22, h: 43, label: retry })
       y += 43
     } else if (play.status === 'ready') {
       y += 12
       const direct = play.result.supportsDirectPlay
-      o.rects.push({ k: 'dot', x: x0 - 0.5, y: y + 13, w: 7, h: 7, r: 3.5, color: direct ? '#4caf50ff' : '#e5534bff' })
-      text(o, 'direct', x0 + 14, y, $L('Direct Play'), 14, 'bold', '#ffffff99', { lh: 33 })
+      o.rects.push({ k: 'dot', x: x0 - 0.5, y: y + 13, w: 7, h: 7, r: 3.5, color: direct ? theme().status.available : theme().status.error })
+      text(o, 'direct', x0 + 14, y, $L('Direct Play'), 14, 'bold', theme().os(0.6), { lh: 33 })
       y += 33
       const reasons = direct ? [] : play.result.transcodeReasons || []
       if (reasons.length) {
         const lines = wrapLines(reasons.map(transcodeReasonLabel).join(' · '), 14, 'regular', width - 14)
         y += 5
-        lines.forEach((ln, i) => text(o, `reason${i}`, x0 + 14, y + i * 18.9, ln, 14, 'regular', '#ffffff66', { lh: 18.9 }))
+        lines.forEach((ln, i) => text(o, `reason${i}`, x0 + 14, y + i * 18.9, ln, 14, 'regular', theme().os(0.4), { lh: 18.9 }))
         y += lines.length * 18.9
       }
     }
@@ -167,7 +168,7 @@ export const layoutFooter = (d, x0, y0, width) => {
   const lines = videoLines(video)
   if (lines.length) {
     group($L('Video'))
-    lines.forEach((ln, i) => text(o, `video${i}`, x0, y + i * 26.6, ln, 16, 'regular', '#ffffffb8', { lh: 21.6 }))
+    lines.forEach((ln, i) => text(o, `video${i}`, x0, y + i * 26.6, ln, 16, 'regular', theme().os(0.72), { lh: 21.6 }))
     y += lines.length * 26.6 - 5
   }
 
@@ -176,11 +177,11 @@ export const layoutFooter = (d, x0, y0, width) => {
     group(title)
     rows.forEach((row, i) => {
       if (i) y += 7
-      o.rects.push({ k: `${title}dot${i}`, x: x0 - 0.5, y: y + 6.5, w: 6, h: 6, r: 3, color: row.active ? d.accent : '#ffffff38' })
-      text(o, `${title}l${i}`, x0 + 14, y + 4.9, row.label, 16, 'regular', row.active ? '#fffffff0' : '#ffffffa8', { lh: 21.6 })
+      o.rects.push({ k: `${title}dot${i}`, x: x0 - 0.5, y: y + 6.5, w: 6, h: 6, r: 3, color: row.active ? d.accent : theme().os(0.22) })
+      text(o, `${title}l${i}`, x0 + 14, y + 4.9, row.label, 16, 'regular', row.active ? theme().os(0.94) : theme().os(0.66), { lh: 21.6 })
       y += 33
       if (row.detail) {
-        text(o, `${title}d${i}`, x0 + 14, y + 2, row.detail, 14, 'regular', '#ffffff73', { lh: 33 })
+        text(o, `${title}d${i}`, x0 + 14, y + 2, row.detail, 14, 'regular', theme().os(0.45), { lh: 33 })
         y += 35
       }
     })

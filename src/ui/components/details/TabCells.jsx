@@ -10,6 +10,7 @@ import { hex } from '../../color.js'
 import { textWidth } from './measure.js'
 import { byKey } from './keyed.js'
 import { holdPress } from '../../../utils/longPress.js'
+import { rgba, theme } from '../../theme.js'
 
 // The open tab's content on Modern: media cards, cast photos, chapter and extra stills, studio logos,
 // review cards, episode rows and track rows, at the places pages/Details/modern/tabs.js gives them.
@@ -253,7 +254,7 @@ export default function TabCells(props) {
             <view x={at(k).x} y={at(k).y} width={300} height={at(k).h}>
               <view width={300} height={168.75} pivot={0.5} scale={isFocus(at(k).idx) ? 1.05 : 1} transition={{ scale: FADE }}>
                 <view x={-4} y={-4} width={308} height={176.75} borderRadius={14} color={t().focusA(0.6)} alpha={isFocus(at(k).idx) ? 1 : 0} transition={{ alpha: FADE }} />
-                <view width={300} height={168.75} borderRadius={10} color="#1a1d22ff" />
+                <view width={300} height={168.75} borderRadius={10} color={rgba(theme().surface, 0.6)} />
                 <view
                   alpha={at(k).thumb ? 1 : 0}
                   width={300}
@@ -303,10 +304,10 @@ export default function TabCells(props) {
         <For each={groups().review}>
           {(k) => (
             <view x={at(k).x} y={at(k).y} width={520} height={250}>
-              <view width={520} height={250} borderRadius={16} color={isFocus(at(k).idx) ? '#34343cd1' : '#24242ab8'} />
+              <view width={520} height={250} borderRadius={16} color={theme().os(isFocus(at(k).idx) ? 0.12 : 0.06)} />
               <view width={520} height={250} borderRadius={16} color="#00000001" border={{ width: 3, color: hex(t().focus) }} alpha={isFocus(at(k).idx) ? 1 : 0} />
-              <view x={27} y={25} width={56} height={56} borderRadius={28} color="#ffffff29">
-                <text y={13.5} fontFamily={bold()} fontSize={26} lineHeight={34} textAlign="center" contain="width" maxWidth={56} color="#ffffffff">
+              <view x={27} y={25} width={56} height={56} borderRadius={28} color={theme().accentA(0.35)}>
+                <text y={13.5} fontFamily={bold()} fontSize={26} lineHeight={34} textAlign="center" contain="width" maxWidth={56} color={theme().onSurface}>
                   {at(k).initial}
                 </text>
                 <view
@@ -326,14 +327,14 @@ export default function TabCells(props) {
                 lineHeight={33}
                 maxWidth={394}
                 maxLines={1}
-                color="#ffffffff"
+                color={theme().onSurface}
               >
                 {at(k).author}
               </text>
-              <text x={99} y={61.5} fontFamily={regular()} fontSize={18} lineHeight={33} color="#ffffffa8">
+              <text x={99} y={61.5} fontFamily={regular()} fontSize={18} lineHeight={33} color={theme().os(0.66)}>
                 {at(k).meta}
               </text>
-              <text x={27} y={99} fontFamily={at(k).previewFont} fontSize={20} lineHeight={28} maxWidth={466} maxLines={4} color="#ffffffd1">
+              <text x={27} y={99} fontFamily={at(k).previewFont} fontSize={20} lineHeight={28} maxWidth={466} maxLines={4} color={theme().os(0.82)}>
                 {at(k).preview}
               </text>
             </view>
@@ -353,17 +354,17 @@ export default function TabCells(props) {
               scale={isFocus(at(k).idx) ? 1.01 : 1}
               transition={{ scale: FADE }}
             >
-              <view width={at(k).w} height={at(k).h} borderRadius={14} color="#ffffff0a" />
-              <view width={at(k).w} height={at(k).h} borderRadius={14} color="#ffffff1a" alpha={isFocus(at(k).idx) ? 1 : 0} transition={{ alpha: FADE }} />
+              <view width={at(k).w} height={at(k).h} borderRadius={14} color={theme().os(0.04)} />
+              <view width={at(k).w} height={at(k).h} borderRadius={14} color={theme().os(0.1)} alpha={isFocus(at(k).idx) ? 1 : 0} transition={{ alpha: FADE }} />
               <view
                 alpha={at(k).current ? 1 : 0}
                 width={at(k).w}
                 height={at(k).h}
                 borderRadius={14}
                 color="#00000001"
-                border={{ width: 2, color: hex(t().accentRing || '#00a4dcb3') }}
+                border={{ width: 2, color: hex(t().accentRing || theme().accentA(0.7)) }}
               />
-              <view x={12} y={12} width={260} height={at(k).thumbH} borderRadius={10} color="#1a1d22ff" clipping>
+              <view x={12} y={12} width={260} height={at(k).thumbH} borderRadius={10} color={rgba(theme().surface, 0.6)} clipping>
                 <view
                   alpha={at(k).thumb ? 1 : 0}
                   width={260}
@@ -371,8 +372,8 @@ export default function TabCells(props) {
                   src={at(k).thumb || undefined}
                   textureOptions={{ resizeMode: { type: 'cover' } }}
                 />
-                <view alpha={at(k).progress > 0 ? 1 : 0} y={at(k).thumbH - 5} width={260} height={5} color="#ffffff40">
-                  <view height={5} width={260 * at(k).progress} color="#ffffffff" />
+                <view alpha={at(k).progress > 0 ? 1 : 0} y={at(k).thumbH - 5} width={260} height={5} color={theme().os(0.25)}>
+                  <view height={5} width={260 * at(k).progress} color={theme().onSurface} />
                 </view>
                 <view alpha={at(k).played ? 1 : 0} x={220} y={8} width={32} height={32} borderRadius={16} color={t().badgeWatched}>
                   <view x={6} y={6} width={20} height={20} src="icons/d/watched.webp" color={t().onBadge} />
@@ -387,11 +388,11 @@ export default function TabCells(props) {
                 lineHeight={33}
                 maxWidth={at(k).bodyW}
                 maxLines={1}
-                color="#ffffffff"
+                color={theme().onSurface}
               >
                 {at(k).name}
               </text>
-              <text x={296} y={61} fontFamily={regular()} fontSize={20} lineHeight={33} color="#ffffff99">
+              <text x={296} y={61} fontFamily={regular()} fontSize={20} lineHeight={33} color={theme().os(0.6)}>
                 {at(k).runtime}
               </text>
               <text
@@ -402,7 +403,7 @@ export default function TabCells(props) {
                 lineHeight={28}
                 maxWidth={at(k).bodyW}
                 maxLines={2}
-                color="#ffffffcc"
+                color={theme().os(0.8)}
               >
                 {at(k).overview}
               </text>

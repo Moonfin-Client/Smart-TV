@@ -1,5 +1,5 @@
 import { For, Show } from 'solid-js'
-import { glowShadow } from '../../theme.js'
+import { glowShadow, theme } from '../../theme.js'
 import { hex } from '../../color.js'
 import { cssShift, uiFont } from '../../text.js'
 
@@ -27,7 +27,7 @@ export default function SubtitleRow(props) {
       <view>
         <For each={glows()}>{(g) => <view width={660} height={props.row.h} borderRadius={8} color="#00000000" shadow={g.shadow} />}</For>
       </view>
-      <view alpha={framed() ? 1 : 0} width={660} height={props.row.h} borderRadius={8} color="#ffffff14" border={{ width: 1, color: hex('#ffffff26') }} />
+      <view alpha={framed() ? 1 : 0} width={660} height={props.row.h} borderRadius={8} color={theme().os(0.08)} border={{ width: 1, color: hex(theme().os(0.15)) }} />
       <view
         width={660}
         height={props.row.h}
@@ -44,7 +44,7 @@ export default function SubtitleRow(props) {
         y={props.row.nameY - top() + cssShift(24)}
         lineHeight={props.row.nameLh}
         maxWidth={props.row.nameW + 2}
-        color="#ffffffff"
+        color={theme().onSurface}
       >
         {props.row.name || ' '}
       </text>
@@ -57,7 +57,7 @@ export default function SubtitleRow(props) {
             y={props.row.infoY - top() + cssShift(20)}
             lineHeight={24}
             maxWidth={props.row.infoW + 2}
-            color="#ffffffb3"
+            color={theme().os(0.7)}
           >
             {props.row.info}
           </text>
@@ -66,8 +66,8 @@ export default function SubtitleRow(props) {
       <view>
         <For each={props.row.flags}>
           {(f) => (
-            <view x={f.x} y={f.y - top()} width={f.w} height={f.h} borderRadius={6} color="#ffffff29">
-              <text fontFamily={flagFont} fontSize={16} x={10} y={2 + cssShift(16)} lineHeight={19} letterSpacing={0.4} color="#ffffffd9">
+            <view x={f.x} y={f.y - top()} width={f.w} height={f.h} borderRadius={6} color={theme().os(0.16)}>
+              <text fontFamily={flagFont} fontSize={16} x={10} y={2 + cssShift(16)} lineHeight={19} letterSpacing={0.4} color={theme().os(0.85)}>
                 {f.text}
               </text>
             </view>

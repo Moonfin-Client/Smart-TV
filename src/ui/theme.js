@@ -121,6 +121,9 @@ const build = (s) => {
     darkFill: (fixed, themed = lc(c.background)) => (relativeLuminance(c.background) > 0.179 ? themed : fixed),
 
     background: lc(c.background),
+    // The background as an opaque page, and as the "r, g, b" a baked fade blends into.
+    page: lc(over(c.background, '#FF000000')),
+    pageRgb: rgbTriplet(lc(over(c.background, '#FF000000'))),
     onBackground: lc(c.onBackground),
     surface: lc(c.surface),
     onSurface: lc(c.onSurface),

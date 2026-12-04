@@ -90,13 +90,16 @@ import { detailOriginalTitleSubtitle, eligibleOriginalTitle, formatInlineTitle }
 // `mediatype` marks a title only Seerr knows, `bookSeries` keys the book series the page carries,
 // `server` holds another server's item, and `quickLook` comes with onQuickLookClose() and
 // onQuickLookFull(pick) when Quick Look's drawer holds the page.
-// The fades blend the art into the page color, and the vignette is in the theme's scrim color.
-const SCRIM = scrimFor((rgb) => [
-  { to: 'right', rgb: '11, 13, 16', stops: [[0, 1], [0.35, 0.9], [0.6, 0.45], [0.85, 0]] },
-  { to: 'top', rgb: '11, 13, 16', stops: [[0, 1], [0.42, 0.4], [0.8, 0]] },
-  { at: [0.72, 0.28], rgb, stops: [[0.42, 0], [1, 0.45]] },
-])
-const PERSON_SCRIM = [{ to: 'top', rgb: '11, 13, 16', stops: [[0, 1], [0.5, 0.6], [1, 0.45]] }]
+// The fades blend the art into the theme's background, and the vignette is in the theme's scrim color.
+const SCRIM = scrimFor((key) => {
+  const [rgb, page] = key.split('|')
+  return [
+    { to: 'right', rgb: page, stops: [[0, 1], [0.35, 0.9], [0.6, 0.45], [0.85, 0]] },
+    { to: 'top', rgb: page, stops: [[0, 1], [0.42, 0.4], [0.8, 0]] },
+    { at: [0.72, 0.28], rgb, stops: [[0.42, 0], [1, 0.45]] },
+  ]
+})
+const PERSON_SCRIM = scrimFor((page) => [{ to: 'top', rgb: page, stops: [[0, 1], [0.5, 0.6], [1, 0.45]] }])
 const VIEW_H = 1080
 // Longest the action row waits for the loads that add its buttons.
 const ACTIONS_WAIT_MS = 250
@@ -454,7 +457,7 @@ export default function Details(props) {
     if (it._externalBackdropUrl && s.detailsBackdropEnabled !== false) back = it._externalBackdropUrl
     const t = theme()
     const shade = t.scrimA(opacity * (isPerson ? 0.4 : 0.8))
-    const scrimUrl = scrimSrc(isPerson ? PERSON_SCRIM : SCRIM(t.scrimRgb), scale)
+    const scrimUrl = scrimSrc(isPerson ? PERSON_SCRIM(t.pageRgb) : SCRIM(`${t.scrimRgb}|${t.pageRgb}`), scale)
     return { back, shade, scrimUrl }
   }
 
@@ -1471,7 +1474,7 @@ export default function Details(props) {
         return false
       }}
     >
-      <view width={1920} height={1080} color="#0b0d10ff" alpha={props.quickLook ? 0 : 1} />
+      <view width={1920} height={1080} color={theme().page} alpha={props.quickLook ? 0 : 1} />
       <view
         alpha={backdrop() ? 1 : 0}
         width={1920}

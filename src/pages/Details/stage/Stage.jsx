@@ -628,7 +628,7 @@ export default function Stage(props) {
         return false
       }}
     >
-      <view width={1920} height={1080} color="#0b0d10ff" />
+      <view width={1920} height={1080} color={theme().page} />
       <view alpha={backdrop() ? 1 : 0} width={1920} height={1080} src={backdrop() || undefined} textureOptions={{ resizeMode: { type: 'cover' } }} />
       <view width={1920} height={1080} color={scrim()} />
       <view

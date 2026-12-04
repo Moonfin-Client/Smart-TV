@@ -244,7 +244,7 @@ export default function Premiere(props) {
       if (!h) return
       if (titled) {
         const label = sec.title.toUpperCase()
-        out.texts.push({ k: `st-${sec.id}`, x: ix, y: top + FRAME + FRAME_PAD.top + cssShift(23.4), text: label, size: 23.4, font: fontFor(label, 'bold'), color: '#ffffffbf', lh: 33.46, ls: 3.3 })
+        out.texts.push({ k: `st-${sec.id}`, x: ix, y: top + FRAME + FRAME_PAD.top + cssShift(23.4), text: label, size: 23.4, font: fontFor(label, 'bold'), color: theme().ob(0.75), lh: 33.46, ls: 3.3 })
       }
       const fh = inner + h + FRAME_PAD.bottom + FRAME - top
       framed.push({ id: sec.id, x: L, y: top, w: heroW, h: fh, whole })
@@ -444,7 +444,7 @@ export default function Premiere(props) {
                 width={frames.at(k).w}
                 height={frames.at(k).h}
                 borderRadius={23.4}
-                color={frames.at(k).whole ? '#ffffff12' : '#00000000'}
+                color={frames.at(k).whole ? theme().os(0.07) : '#00000000'}
                 border={{ width: FRAME, color: frames.at(k).whole ? WHOLE_RING : RING }}
                 alpha={has() && zone() === k ? 1 : 0}
               />
@@ -515,7 +515,7 @@ export default function Premiere(props) {
             borderRadius={26.5}
             color="#4b5563ff"
           >
-            <text x={20} y={10 + cssShift(14)} fontFamily={fontFor(CHIP_LABEL(), 'regular')} fontSize={14} lineHeight={33} color="#ffffffff">
+            <text x={20} y={10 + cssShift(14)} fontFamily={fontFor(CHIP_LABEL(), 'regular')} fontSize={14} lineHeight={33} color={theme().onSurface}>
               {CHIP_LABEL()}
             </text>
           </view>

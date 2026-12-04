@@ -229,7 +229,7 @@ export default function Minimalist(props) {
         return true
       }}
     >
-      <view width={1920} height={1080} color="#0b0d10ff" />
+      <view width={1920} height={1080} color={theme().page} />
       <view alpha={backdrop() ? 1 : 0} width={1920} height={1080} src={backdrop() || undefined} textureOptions={COVER} />
       <view width={1920} height={1080} color={scrim()} />
       <view
@@ -253,7 +253,7 @@ export default function Minimalist(props) {
         letterSpacing={themeSpacing()}
         maxWidth={760}
         maxLines={2}
-        color="#ffffffff"
+        color={theme().onSurface}
         textShadow={SHADOW}
       >
         {title().text}
@@ -268,7 +268,7 @@ export default function Minimalist(props) {
         letterSpacing={themeSpacing()}
         maxWidth={760}
         maxLines={2}
-        color="#ffffffff"
+        color={theme().onSurface}
         textShadow={SHADOW}
       >
         {episodeName().text}
@@ -283,7 +283,7 @@ export default function Minimalist(props) {
         letterSpacing={themeSpacing()}
         maxWidth={760}
         maxLines={1}
-        color="#ffffffc7"
+        color={theme().os(0.78)}
         textShadow={SHADOW}
       >
         {originalSubtitle().text}
