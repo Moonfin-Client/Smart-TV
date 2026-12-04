@@ -661,6 +661,7 @@ export const SETTINGS_SCHEMA = [
 					{kind: KIND.OPTION, key: 'featuredContentType', label: () => $L('Content Type'), options: getContentTypeOptions, fallback: () => $L('Movies & TV Shows'), icon: 'category', padded: true},
 					{kind: KIND.OPTION, key: 'featuredItemCount', label: () => $L('Item Count'), options: getFeaturedItemCountOptions, fallback: () => $L('10 items'), icon: 'format_list_numbered', padded: true},
 					{kind: KIND.OPTION, key: 'mediaBarSortOrder', label: () => $L('Sort Order'), desc: () => $L('Order in which selected media bar slides are displayed'), options: getMediaBarSortOrderOptions, fallback: () => $L('Source Default'), icon: 'sort', keywords: () => ['sort', 'order', 'random', 'date added', 'release date', 'newest', 'oldest'], padded: true},
+					{kind: KIND.TOGGLE, key: 'mediaBarHideWatched', label: () => $L('Hide Watched Library Items'), desc: () => $L('Hide watched movies and shows from your libraries in the media bar.'), icon: 'visibility_off_outlined', keywords: () => ['hide', 'watched', 'played', 'unwatched', 'new releases']},
 					{kind: KIND.OPTION, key: 'mediaBarOverlayColor', label: () => $L('Overlay Color'), options: getOverlayColorOptions, fallback: () => $L('Gray'), icon: 'palette'},
 					{kind: KIND.SLIDER, key: 'mediaBarOverlayOpacity', label: () => $L('Overlay Opacity'), min: 0, max: 100, step: 5, format: percent, icon: 'opacity'},
 					{kind: KIND.SECTION, id: 'mediaSources', label: () => $L('Media Sources')},

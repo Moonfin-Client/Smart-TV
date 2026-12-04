@@ -12,14 +12,24 @@ import { theme } from '../../theme.js'
 const LABELS = {
   [NEW_SERIES]: () => $L('New Series'),
   [NEW_SEASON]: () => $L('New Season'),
-  [NEW_EPISODES]: () => $L('New Episodes'),
+  [NEW_EPISODES]: (episodeCount, seasonCount) =>
+    !(seasonCount > 1) && (episodeCount === 1 || episodeCount === '' || episodeCount == null)
+      ? $L('New Episode')
+      : $L('New Episodes'),
   [NEW_MOVIE]: () => $L('New Movie'),
 }
 
-const detailOf = (kind, season, episode) => {
+const detailOf = (kind, season, episode, firstEpisode, seasonCount) => {
   if (kind === NEW_MOVIE) return ''
   if (kind !== NEW_EPISODES) return $L('Season {number}').replace('{number}', season)
-  return episode === '' || episode == null ? '' : `S${season}:E${episode}`
+  if (seasonCount > 1) return $L('{count} Seasons').replace('{count}', seasonCount)
+  if (firstEpisode !== '' && firstEpisode != null && episode !== '' && episode != null && firstEpisode < episode) {
+    return $L('S{season}:E{firstEpisode}–E{lastEpisode}')
+      .replace('{season}', season)
+      .replace('{firstEpisode}', firstEpisode)
+      .replace('{lastEpisode}', episode)
+  }
+  return episode === '' || episode == null ? '' : $L('S{season}:E{episode}').replace('{season}', season).replace('{episode}', episode)
 }
 
 const LABEL_LH = 23 * 1.2
@@ -31,9 +41,9 @@ export default function NewReleaseLabel(props) {
   const model = createMemo(() => {
     const kind = props.kind
     if (!kind || !LABELS[kind]) return null
-    const label = LABELS[kind]().toUpperCase()
+    const label = LABELS[kind](props.episodeCount, props.seasonCount).toUpperCase()
     const quote = kind === NEW_MOVIE ? props.tagline || '' : ''
-    const detail = detailOf(kind, props.season, props.episode)
+    const detail = detailOf(kind, props.season, props.episode, props.firstEpisode, props.seasonCount)
     return { label, labelFont: uiFont('bold'), quote, quoteFont: fontFor(quote, 'bold'), detail, detailFont: uiFont('bold') }
   })
   const height = createMemo(() => {
