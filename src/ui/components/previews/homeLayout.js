@@ -7,6 +7,7 @@ import { classicShape, rowCardType, rowImageType } from '../home/rowPeek.js'
 import { rowCardHeights } from './mediaBarMath.js'
 import { metaLayout } from './mediaBarKit.js'
 import { ROW_LEFT_INSET, ROW_SCALE, SAMPLE_PILLS, itemAt, metaParts } from './kit.js'
+import { rowTypesOf } from '../../../utils/homeRowTypes.js'
 
 const LINE = 33
 const SHAPE_ASPECT = { portrait: 2 / 3, landscape: 16 / 9, square: 1, banner: 1168 / 216 }
@@ -233,9 +234,11 @@ export const rowsColumn = ({ s, t, items, rows, modern, focusFirst = false, caro
       { title: $L('Recently Added'), shape: sampleShape({ isLatestRow: true }, 'portrait'), offset: 3 },
       { title: $L('Next Up'), shape: sampleShape({ id: 'nextup' }, 'landscape'), offset: 6 },
     ]
+    // The sample rows follow All rows' Details.
+    const details = rowTypesOf(s).all.details
     sample.forEach((row, index) => {
       if (index > 0) y += gapOf(modern)
-      if (y < 540 * 2) y += homeRow(out, 'r' + index, { ...row, items, carousel }, x0, y, ctx)
+      if (y < 540 * 2) y += homeRow(out, 'r' + index, { ...row, items, carousel, details }, x0, y, ctx)
     })
   }
   return out
