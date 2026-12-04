@@ -225,9 +225,9 @@ export default function Genres(props) {
     const face = hasDisplayFace() ? displayFont('bold') : null
     const spacing = displaySpacing() || -0.5
     const parts = [
-      { k: 'title', text: title, size: 42, font: face || uiFont('bold'), color: t.accentTitles ? t.accent : '#ffffff', spacing, shadow: t.titleGlow || undefined, w: textWidth(title, 42, face || 'bold', spacing), y: 24, gap: 0 },
+      { k: 'title', text: title, size: 42, font: face || uiFont('bold'), color: t.accentTitles ? t.accent : t.onSurface, spacing, shadow: t.titleGlow || undefined, w: textWidth(title, 42, face || 'bold', spacing), y: 24, gap: 0 },
     ]
-    const muted = sub('#ffffff80')
+    const muted = sub(theme().os(0.5))
     if (my.lib) parts.push({ k: 'sub', text: my.lib.Name, size: 18, font: fontFor(my.lib.Name), color: muted, w: textWidth(my.lib.Name, 18), y: 32, gap: 12 })
     const counter = `${st.cards.length} ${$L('genres')}`
     parts.push({ k: 'count', text: counter, size: 18, font: uiFont(), color: muted, w: textWidth(counter, 18), y: 32, gap: 16 })
@@ -373,7 +373,7 @@ export default function Genres(props) {
         return true
       }}
     >
-      <view width={1920} height={1080} colorTl="#101010" colorTr="#161616" colorBl="#171717" colorBr="#171717" />
+      <view width={1920} height={1080} colorTl={theme().background} colorTr={theme().surface} colorBl={theme().surface} colorBr={theme().surface} />
       <view>
         <For each={texts.keys()}>
           {(k) => {
@@ -414,12 +414,12 @@ export default function Genres(props) {
       </view>
       <view>
         <Show when={st.emptyText}>
-          <text fontFamily={plainFont} fontSize={24} x={960} y={574} mountX={0.5} color="#ffffff80">
+          <text fontFamily={plainFont} fontSize={24} x={960} y={574} mountX={0.5} color={theme().os(0.5)}>
             {st.emptyText}
           </text>
         </Show>
       </view>
-      <text fontFamily={plainFont} fontSize={14} x={48} y={1037} lineHeight={33} color={sub('#ffffff59')}>
+      <text fontFamily={plainFont} fontSize={14} x={48} y={1037} lineHeight={33} color={sub(theme().os(0.35))}>
         {st.statusText}
       </text>
       <Chrome

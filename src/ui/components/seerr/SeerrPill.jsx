@@ -2,7 +2,7 @@ import { Show } from 'solid-js'
 import { highMs } from '../../tier.js'
 import { uiFont } from '../../text.js'
 import { hex } from '../../color.js'
-import { theme } from '../../theme.js'
+import { rgba, theme } from '../../theme.js'
 import { textWidth } from './look.js'
 import { tx } from '../../fx.js'
 
@@ -11,7 +11,6 @@ import { tx } from '../../fx.js'
 export const pillWidth = (label, badge) =>
   Math.round(textWidth(label, 23) + 91 + (badge > 0 ? 13 + textWidth(String(badge), 19, 'bold') + 20 : 0))
 
-const EDGE = { width: 1, color: hex('#ffffff3d') }
 
 export default function SeerrPill(props) {
   const t = () => theme()
@@ -29,7 +28,7 @@ export default function SeerrPill(props) {
       transition={tx({ scale: { duration: highMs(120), easing: 'ease' } })}
       scale={props.focused ? 1.05 : 1}
     >
-      <view width={w()} height={60} borderRadius={30} color="#1a1a1acc" border={EDGE} />
+      <view width={w()} height={60} borderRadius={30} color={rgba(t().surface, 0.8)} border={{ width: 1, color: hex(t().os(0.24)) }} />
       <view
         width={w()}
         height={60}
@@ -38,8 +37,8 @@ export default function SeerrPill(props) {
         border={{ width: 3, color: hex(props.ring || t().focus) }}
         alpha={props.focused ? 1 : 0}
       />
-      <view x={24} y={15} width={30} height={30} src={'icons/' + props.icon + '.webp'} color="#ffffffb3" />
-      <text x={67} y={15} fontFamily={font} fontSize={23} lineHeight={30} color="#ffffffff">
+      <view x={24} y={15} width={30} height={30} src={'icons/' + props.icon + '.webp'} color={theme().os(0.7)} />
+      <text x={67} y={15} fontFamily={font} fontSize={23} lineHeight={30} color={theme().onSurface}>
         {props.label}
       </text>
       <view>

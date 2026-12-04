@@ -6,6 +6,7 @@ import { artLoaded, noteArt, warmArt } from '../home/cards.js'
 import { lineCount } from '../games/wrap.js'
 import { uiFont, cssShift, textWidth } from '../../text.js'
 import { tx } from '../../fx.js'
+import { theme } from '../../theme.js'
 
 // A Modern title row on Seerr Discover: the title at the screen's inset, posters 28px apart, and
 // the focused one parked at the leading edge and grown to its wide art with the ratings and
@@ -163,7 +164,7 @@ export default function SeerrMediaRow(props) {
         lineHeight={33}
         maxWidth={1700}
         maxLines={1}
-        color="#ffffffff"
+        color={theme().onSurface}
       >
         {(props.row && props.row.title) || ''}
       </text>
@@ -203,7 +204,7 @@ export default function SeerrMediaRow(props) {
               lineHeight={28}
               maxWidth={detailsW()}
               maxLines={3}
-              color="#ffffffb3"
+              color={theme().os(0.7)}
             >
               {overview()}
             </text>

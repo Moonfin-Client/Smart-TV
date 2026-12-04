@@ -87,7 +87,7 @@ export default function PillTabs(props) {
       width={barW()}
       height={63}
       borderRadius={31.5}
-      color="#ffffff14"
+      color={theme().os(0.08)}
       clipping
       alpha={props.alpha == null ? 1 : props.alpha}
       onFocusChanged={(has) => {
@@ -133,7 +133,7 @@ export default function PillTabs(props) {
                   lineHeight={26.6}
                   x={25}
                   y={14.2}
-                  color={tab.active ? '#ffffff' : '#ffffffbf'}
+                  color={tab.active ? theme().onAccent : theme().os(0.75)}
                 >
                   {tab.label}
                 </text>

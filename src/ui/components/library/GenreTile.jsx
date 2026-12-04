@@ -21,7 +21,7 @@ export default function GenreTile(props) {
       <view>
         <Show
           when={c().image}
-          fallback={<view width={o().cardW} height={o().cardH} colorTl="#1a1a2e" colorTr="#151520" colorBl="#151520" colorBr="#151520" />}
+          fallback={<view width={o().cardW} height={o().cardH} colorTl={theme().darkFill('#1a1a2e', theme().surfaceVariant)} colorTr={theme().darkFill('#151520', theme().surface)} colorBl={theme().darkFill('#151520', theme().surface)} colorBr={theme().darkFill('#151520', theme().surface)} />}
         >
           <view width={o().cardW} height={o().cardH} src={c().image} textureOptions={COVER} />
         </Show>

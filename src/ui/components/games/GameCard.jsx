@@ -1,4 +1,5 @@
 import { Show, createEffect, createSignal, on } from 'solid-js'
+import { rgba, theme } from '../../theme.js'
 
 // Box art on the surface color, or the game's seeded color with a gamepad glyph when the server has
 // no art. `card` comes from gameModels.relatedCard. Props: `card`, `focused`, `ring` (the focus
@@ -21,8 +22,8 @@ export default function GameCard(props) {
       scale={props.focused ? 1.06 : 1}
       transition={{ scale: { duration: 120, easing: 'ease' } }}
     >
-      <view x={-4} y={c().top - 4} width={c().w + 8} height={c().posterH + 8} borderRadius={16} color={props.ring || '#00a4dcff'} alpha={props.focused ? 1 : 0} />
-      <view y={c().top} width={c().w} height={c().posterH} borderRadius={12} color={art() ? '#1c1c1cff' : c().bg} />
+      <view x={-4} y={c().top - 4} width={c().w + 8} height={c().posterH + 8} borderRadius={16} color={props.ring || theme().focus} alpha={props.focused ? 1 : 0} />
+      <view y={c().top} width={c().w} height={c().posterH} borderRadius={12} color={art() ? rgba(theme().surface, 1) : c().bg} />
       <view>
         <Show
           when={art()}
@@ -55,7 +56,7 @@ export default function GameCard(props) {
         lineHeight={26.4}
         maxWidth={c().w}
         maxLines={c().maxLines || 2}
-        color={props.focused ? '#ffffffff' : '#cfd6e0ff'}
+        color={props.focused ? theme().onSurface : theme().os(0.8)}
       >
         {c().title}
       </text>
