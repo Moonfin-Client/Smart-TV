@@ -3542,5 +3542,19 @@
     "{first} and {second} are recording this": "{first} i {second} ho estan enregistrant",
     "{name} also has this in My Recordings. Deleting removes it for everyone.": "{name} també té això a «Els meus enregistraments». Si ho suprimeixes, s'eliminarà per a tothom.",
     "{first} and {second} also have this in My Recordings. Deleting removes it for everyone.": "{first} i {second} també tenen això a «Els meus enregistraments». Si ho suprimeixes, s'eliminarà per a tothom.",
-    "Watch from the start": "Mira-ho des del principi"
+    "Watch from the start": "Mira-ho des del principi",
+    "Couldn't download this theme. Check your connection and try again.": "No s'ha pogut baixar aquest tema. Comprova la connexió i torna-ho a provar.",
+    "Go to Album or Artist": "Ves a l'àlbum o a l'artista",
+    "Keep mine": "Mantén el meu",
+    "Restore my previous layout": "Restaura el meu disseny anterior",
+    "Revert": "Reverteix",
+    "Stage shows at most 5 buttons, and Quick Look and Frost at most 6. The rest are under More.": "Stage mostra com a màxim 5 botons, i Quick Look i Frost, com a màxim 6. La resta són a «Més».",
+    "Use its layout": "Fes servir el seu disseny",
+    "Use its layout on this device too? It changes: {list}.": "Vols fer servir el seu disseny també en aquest dispositiu? Canviarà: {list}.",
+    "{name} has its own layout": "{name} té el seu propi disseny",
+    "{count} other users are recording this": "{count} altres usuaris ho estan enregistrant",
+    "{name} also has this in My Recordings. Canceling stops it for everyone.": "{name} també té això a «Els meus enregistraments». Si ho cancel·les, s'aturarà per a tothom.",
+    "{first} and {second} also have this in My Recordings. Canceling stops it for everyone.": "{first} i {second} també tenen això a «Els meus enregistraments». Si ho cancel·les, s'aturarà per a tothom.",
+    "{count} other users also have this in My Recordings. Canceling stops it for everyone.": "{count} usuaris més també tenen això a «Els meus enregistraments». Si ho cancel·les, s'aturarà per a tothom.",
+    "{count} other users also have this in My Recordings. Deleting removes it for everyone.": "{count} usuaris més també tenen això a «Els meus enregistraments». Si ho suprimeixes, s'eliminarà per a tothom."
 }
