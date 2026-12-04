@@ -1740,5 +1740,8 @@
     "Unavailable": "Није доступно",
     "Recently Released Episodes": "Недавно објављене епизоде",
     "Date Added (Newest First)": "Датум додавања (од најновијег)",
-    "Date Added (Oldest First)": "Датум додавања (од најстаријег)"
+    "Date Added (Oldest First)": "Датум додавања (од најстаријег)",
+    "Go to Album": "Иди на албум",
+    "Go to Artist": "Иди на извођача",
+    "This theme couldn't be loaded.": "Учитавање ове теме није успело."
 }
