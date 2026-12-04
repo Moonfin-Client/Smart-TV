@@ -34,6 +34,7 @@ import { browseRefresh } from '../../../state/browseCache.js'
 import { getChipLabel, getExternalRowSortByOptions, getExternalRowSortOrderOptions, getImageTypeOptions, getLabel, getRatingSourceOptions } from '../settingsOptions.js'
 import { HOME_ROW_GROUPS, editorRowName, homeRowGroup, homeRowSource, isHomeRowVisibleByGates, pickedRowLabel } from '../homeSectionsModel.js'
 import { toggleEntry } from '../schemaEntries.js'
+import { mergesContinueWatchingNextUp } from '../../../utils/kidsMode.js'
 import { MUSIC_ROWS, detailsFor, followedKindFor, followsAll, imageTypeFor, kindFor, rowTypesOf, skipsCarousel, withAll, withAllType, withRow, withRowType } from '../../../utils/homeRowTypes.js'
 
 export const SCREENS = {}
@@ -272,8 +273,13 @@ const detailsDescription = (kind) => {
   return $L("Show the focused item's details at the top of Home")
 }
 
+// Next Up merged into Continue Watching is drawn under Continue Watching's id, so it has no look of
+// its own while the merge is on (the setting, or Kids Mode).
+const mergedNextUp = (id) => id === 'nextup' && mergesContinueWatchingNextUp(settings.all())
+
 // The line under a row in the Rows list, such as "Follow All rows (Carousel)" or "Classic · Poster · Details on".
 const rowTypeLine = (rt, id) => {
+  if (mergedNextUp(id)) return $L("Merged with Continue Watching, which sets this row's look.")
   const kind = kindFor(rt, id)
   if (followsAll(rt, id)) return $L('Follow All rows ({type})').replace('{type}', kindLabel(kind))
   if (skipsCarousel(id)) return kindLabel(kind)
@@ -713,6 +719,10 @@ SCREENS.homeRowLook = {
           pg.refresh()
         })
       )
+    }
+    if (mergedNextUp(id)) {
+      out.push({ type: 'text', style: 'caption', k: 'note', text: $L("Merged with Continue Watching, which sets this row's look.") })
+      return out
     }
     out.push({ type: 'section', k: 'sec-options', text: $L('Options') })
     out.push(
