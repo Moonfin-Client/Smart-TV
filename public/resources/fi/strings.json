@@ -3548,5 +3548,14 @@
     "Couldn't download this theme. Check your connection and try again.": "Tätä teemaa ei voitu ladata. Tarkista verkkoyhteytesi ja yritä uudelleen.",
     "Keep mine": "Pidä omani",
     "Restore my previous layout": "Palauta edellinen asettelu",
-    "Revert": "Palauta"
+    "Revert": "Palauta",
+    "Stage shows at most 5 buttons, and Quick Look and Frost at most 6. The rest are under More.": "Stage-sovelluksessa on enintään 5 painiketta, Quick Lookissa 6 ja Frostissa 5 tai 6 näytöstä riippuen. Loput löytyvät ”Lisää”-kohdasta.",
+    "Use its layout": "Käytä sen asettelua",
+    "Use its layout on this device too? It changes: {list}.": "Käytetäänkö samaa asettelua myös tällä laitteella? Se muuttaa: {list}.",
+    "{name} has its own layout": "{name} sillä on oma ulkoasunsa",
+    "{count} other users are recording this": "{count} muut käyttäjät tallentavat tätä",
+    "{name} also has this in My Recordings. Canceling stops it for everyone.": "{name} tämä näkyy myös kohdassa Omat tallenteet. Peruuttaminen keskeyttää sen kaikille.",
+    "{first} and {second} also have this in My Recordings. Canceling stops it for everyone.": "{first} ja {second} Tämä näkyy myös kohdassa Omat tallenteet. Peruuttaminen keskeyttää sen kaikille.",
+    "{count} other users also have this in My Recordings. Canceling stops it for everyone.": "{count} Myös muilla käyttäjillä on tämä kohdassa Omat tallenteet” Peruuttaminen lopettaa sen kaikille.",
+    "{count} other users also have this in My Recordings. Deleting removes it for everyone.": "{count} Myös muilla käyttäjillä on tämä kohde Omat tallenteet kohdassa. Poistaminen poistaa sen kaikilta."
 }
