@@ -16,7 +16,6 @@ import { hex } from '../../color.js'
 const LH = 29
 const STEP = 58
 const NO_BOX = { canToggle: false, textW: 1160, lines: 0, width: 1160 }
-const EDGE = hex('#ffffff14')
 
 export default function Overview(props) {
   const [scroll, setScroll] = createSignal(0)
@@ -27,7 +26,7 @@ export default function Overview(props) {
   const size = () => (props.variant === 'stage' ? 23.4 : 20)
   const ink = () => {
     if (props.person && t().os) return t().os(0.85)
-    if (props.variant === 'classic') return '#e6e6e6cc'
+    if (props.variant === 'classic') return t().os ? t().os(0.72) : '#e6e6e6cc'
     // Films take the theme's background ink, as in Core.
     if (t().ob) return t().ob(props.variant === 'stage' ? 0.82 : 0.85)
     return props.variant === 'stage' ? '#ffffffd1' : '#ffffffd9'
@@ -72,14 +71,14 @@ export default function Overview(props) {
         return false
       }}
     >
-      <view alpha={b().canToggle ? 1 : 0} width={b().width} height={h()} borderRadius={r()} color={focused() ? '#ffffff0a' : '#ffffff05'} />
+      <view alpha={b().canToggle ? 1 : 0} width={b().width} height={h()} borderRadius={r()} color={focused() ? (t().os ? t().os(0.04) : '#ffffff0a') : (t().os ? t().os(0.02) : '#ffffff05')} />
       <view
         alpha={b().canToggle && !focused() ? 1 : 0}
         width={b().width}
         height={h()}
         borderRadius={r()}
         color="#00000001"
-        border={{ width: 1, color: EDGE }}
+        border={{ width: 1, color: hex(t().os ? t().os(0.08) : '#ffffff14') }}
       />
       <view
         alpha={b().canToggle && focused() ? 1 : 0}

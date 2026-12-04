@@ -183,7 +183,7 @@ export default function StyledActions(props) {
           const on = () => isOn(b().i)
           return (
             <view x={b().x} y={b().y} width={b().w} height={b().h}>
-              <view width={b().w} height={b().h} borderRadius={b().r} color={b().fill} border={{ width: 2, color: RING }} alpha={on() ? 0 : 1} />
+              <view width={b().w} height={b().h} borderRadius={b().r} color={b().fill} border={{ width: 2, color: hex(theme().os(0.35)) }} alpha={on() ? 0 : 1} />
               <view width={b().w} height={b().h} borderRadius={b().r} color={b().onFill} border={{ width: 4, color: hex(t().focus) }} alpha={on() ? 1 : 0} />
               <view x={b().iconX} y={b().iconY} width={40} height={40} src={b().icon} color={on() ? b().inkOn : b().ink} />
               <text
