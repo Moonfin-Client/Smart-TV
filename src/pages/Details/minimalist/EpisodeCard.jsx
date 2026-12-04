@@ -36,7 +36,7 @@ export default function EpisodeCard(props) {
         borderRadius={m().r}
         color="#000000c7"
       >
-        <text x={m().numPad} y={m().numPadY + cssShift(m().num)} fontFamily={c().numFont} fontSize={m().num} lineHeight={33} letterSpacing={themeSpacing()} color={theme().onSurface}>
+        <text x={m().numPad} y={m().numPadY + cssShift(m().num)} fontFamily={c().numFont} fontSize={m().num} lineHeight={33} letterSpacing={themeSpacing()} color="#ffffffff">
           {c().numText}
         </text>
       </view>

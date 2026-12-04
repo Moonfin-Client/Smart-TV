@@ -113,7 +113,7 @@ export default function ChapterModal(props) {
       >
         <view width={1502} height={459} borderRadius={20} color="#00000000" shadow={SHADOW} />
         <view width={1502} height={459} borderRadius={20} color={rgba(theme().surface, 0.94)} border={{ width: 1, color: hex(theme().chipBorder.color) }} />
-        <text fontFamily={titleFont()} fontSize={30} x={37} y={33.92} maxWidth={1428} lineHeight={33} color="#ffffffff">
+        <text fontFamily={titleFont()} fontSize={30} x={37} y={33.92} maxWidth={1428} lineHeight={33} color={theme().onSurface}>
           {title() || ' '}
         </text>
         <view x={1} y={82} width={1500} height={1} color={theme().os(0.08)} />

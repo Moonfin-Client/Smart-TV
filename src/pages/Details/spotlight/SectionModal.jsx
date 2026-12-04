@@ -429,7 +429,7 @@ export default function SectionModal(props) {
                   <view x={7} y={7} width={300} height={158} borderRadius={6} color={theme().os(0.08)} />
                   <view alpha={at(k).thumb ? 1 : 0} x={7} y={7} width={300} height={158} borderRadius={6} src={at(k).thumb || undefined} textureOptions={COVER} />
                   <view x={7 + 300 - 6 - at(k).timeW} y={130} width={at(k).timeW} height={37} borderRadius={4} color="#000000bf">
-                    <text x={6} y={3.5} fontFamily={regular()} fontSize={16} lineHeight={33} color={theme().onSurface}>
+                    <text x={6} y={3.5} fontFamily={regular()} fontSize={16} lineHeight={33} color="#ffffffff">
                       {at(k).time}
                     </text>
                   </view>

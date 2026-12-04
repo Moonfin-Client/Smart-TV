@@ -35,7 +35,7 @@ export const playerPartyColors = perTheme((t) => ({
 // Moonfin blue chip was. The chips sit on the art like the dark line pill, so the PIN chip keeps its
 // fixed dark grey; the card under missing art takes the surface variant.
 export const rowPartyColors = perTheme((t) => ({
-  card: opaque(t.surfaceVariant),
+  card: t.variantOnPage || opaque(t.surfaceVariant),
   party: {
     fill: over('#101010', t.accent, 0.3),
     ink: over('#ffffff', t.accent, 0.44),

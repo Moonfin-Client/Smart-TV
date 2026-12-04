@@ -108,7 +108,7 @@ export default function ClearDataDialog(props) {
             color={cur() === 0 ? lit() : theme().os(0.1)}
             border={{ width: 2, color: hex(cur() === 0 ? theme().onSurface : '#00000000') }}
           >
-            <text fontFamily={uiFont('bold')} fontSize={20} lineHeight={23.44} x={box().buttons.cancelW / 2} mountX={0.5} y={17.84} color={theme().onSurface}>
+            <text fontFamily={uiFont('bold')} fontSize={20} lineHeight={23.44} x={box().buttons.cancelW / 2} mountX={0.5} y={17.84} color={cur() === 0 ? theme().onAccent : theme().onSurface}>
               {words().cancel}
             </text>
           </view>
@@ -121,7 +121,7 @@ export default function ClearDataDialog(props) {
             color={cur() === 1 ? danger() : theme().os(0.1)}
             border={{ width: 2, color: hex(cur() === 1 ? danger() : '#00000000') }}
           >
-            <text fontFamily={uiFont('bold')} fontSize={20} lineHeight={23.44} x={box().buttons.confirmW / 2} mountX={0.5} y={17.84} color={theme().onSurface}>
+            <text fontFamily={uiFont('bold')} fontSize={20} lineHeight={23.44} x={box().buttons.confirmW / 2} mountX={0.5} y={17.84} color={cur() !== 1 ? theme().onSurface : safe ? theme().onAccent : '#ffffffff'}>
               {words().confirm || ' '}
             </text>
           </view>

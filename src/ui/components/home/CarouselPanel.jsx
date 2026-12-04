@@ -9,8 +9,9 @@ import { scrimSrc } from '../../../utils/scrimImage.js'
 import * as settings from '../../../state/settings.js'
 import { cssShift, fontFor, textWidth, uiFont } from '../../text.js'
 import { rgba, shadowColor, theme } from '../../theme.js'
+import { rgbTriplet } from '../../themeColor.js'
 import { hex } from '../../color.js'
-import { CAROUSEL_PANEL_SCRIM, getCardDisplayTitle, getEpisodeLabels } from './modernCardLayout.js'
+import { carouselPanelScrim, getCardDisplayTitle, getEpisodeLabels } from './modernCardLayout.js'
 import { tx } from '../../fx.js'
 
 // The focused title's panel under a Carousel row's cards: its backdrop on the right behind a scrim,
@@ -216,7 +217,7 @@ export default function CarouselPanel(props) {
             textureOptions={BACKDROP}
             borderRadius={[0, 27, 27, 0]}
           />
-          <view x={1} y={1} width={props.w - 2} height={554} src={scrimSrc(CAROUSEL_PANEL_SCRIM)} borderRadius={27} />
+          <view x={1} y={1} width={props.w - 2} height={554} src={scrimSrc(carouselPanelScrim(theme().isLight ? rgbTriplet(theme().surface) : undefined))} borderRadius={27} />
         </Show>
       </view>
       <Show when={m()}>

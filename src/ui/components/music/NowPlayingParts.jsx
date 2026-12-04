@@ -354,7 +354,7 @@ function DockButton(props) {
       <view>
         <Show when={props.focused}>
           <view x={42 - tipW() / 2} y={-63} width={tipW()} height={51} borderRadius={12} color="#000000c7" border={{ width: 2, color: hex(theme().os(0.45)) }}>
-            <text fontFamily={uiFont('bold')} fontSize={18} x={17} y={2 + 8 + 5.9} color={theme().onSurface}>
+            <text fontFamily={uiFont('bold')} fontSize={18} x={17} y={2 + 8 + 5.9} color="#ffffffff">
               {b().label}
             </text>
           </view>

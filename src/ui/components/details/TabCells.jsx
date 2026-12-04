@@ -264,7 +264,7 @@ export default function TabCells(props) {
                   textureOptions={{ resizeMode: { type: 'cover' } }}
                 />
                 <view alpha={at(k).time ? 1 : 0} x={300 - 8 - at(k).timeW} y={125.75} width={at(k).timeW} height={35} borderRadius={6} color="#000000b3">
-                  <text x={8} y={3.5} fontFamily={regular()} fontSize={18} lineHeight={33} color={theme().onSurface}>
+                  <text x={8} y={3.5} fontFamily={regular()} fontSize={18} lineHeight={33} color="#ffffffff">
                     {at(k).time}
                   </text>
                 </view>
@@ -490,7 +490,7 @@ export default function TabCells(props) {
                   fontFamily={at(k).font || medium()}
                   fontSize={20}
                   lineHeight={33}
-                  color={isFocus(at(k).idx) ? '#000000ff' : theme().onSurface}
+                  color={isFocus(at(k).idx) ? theme().page : theme().onSurface}
                 >
                   {at(k).label || ''}
                 </text>

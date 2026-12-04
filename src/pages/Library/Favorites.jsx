@@ -605,6 +605,8 @@ export default function Favorites(props) {
     )
   }
   let unsub = null
+  // The header and its controls hold the theme's colors, so a theme change lays them out again.
+  createEffect(on(theme, () => st.controls.length && chrome(), { defer: true }))
   onMount(async () => {
     unsub = userDataSync.subscribe(() => show())
     const stored = await Promise.all(['favorites_sortKey', 'favorites_imageSize', 'favorites_imageType', 'favorites_gridDirection', 'favorites_viewStyle']

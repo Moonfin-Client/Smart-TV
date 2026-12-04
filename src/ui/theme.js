@@ -124,6 +124,9 @@ const build = (s) => {
     // The background as an opaque page, and as the "r, g, b" a baked fade blends into.
     page: lc(over(c.background, '#FF000000')),
     pageRgb: rgbTriplet(lc(over(c.background, '#FF000000'))),
+    // surfaceVariant as it looks over the page, for a fill that has to be opaque.
+    variantOnPage: lc(over(c.surfaceVariant, over(c.background, '#FF000000'))),
+    surfaceOnPage: lc(over(c.surface, over(c.background, '#FF000000'))),
     onBackground: lc(c.onBackground),
     surface: lc(c.surface),
     onSurface: lc(c.onSurface),

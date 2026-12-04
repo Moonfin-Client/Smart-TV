@@ -361,7 +361,7 @@ export default function LivePreview(props) {
                   <view width={o().w} height={CHIP_H} borderRadius={24.18} color={theme().os(0.06)} border={{ width: 1, color: hex(theme().os(0.14)) }} alpha={o().live || o().saved ? 0 : 1} />
                   <view width={o().w} height={CHIP_H} borderRadius={24.18} color={theme().os(0.06)} border={{ width: 1, color: hex(props.accent) }} alpha={o().saved ? 1 : 0} />
                   <view width={o().w} height={CHIP_H} borderRadius={24.18} color={theme().onSurface} alpha={o().live ? 1 : 0} />
-                  <text fontFamily={fontFor(o().label, 'bold')} fontSize={20.87} x={19.37} y={9.45} lineHeight={33} color={o().live ? '#000000ff' : theme().onSurface}>
+                  <text fontFamily={fontFor(o().label, 'bold')} fontSize={20.87} x={19.37} y={9.45} lineHeight={33} color={o().live ? theme().page : theme().onSurface}>
                     {o().label}
                   </text>
                   <text fontFamily={chipFont()} fontSize={16.7} x={o().tagX} y={9.1} lineHeight={33} color={theme().os(0.7)} alpha={o().saved ? 1 : 0}>

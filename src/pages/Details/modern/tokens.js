@@ -28,6 +28,7 @@ export const detailTokens = () => {
     isPixel: t.isPixel,
     // An accent-titles theme titles its films in the accent, an edge-glow one outlines its codec chips in it.
     accentTitles: t.accentTitles,
+    isLight: t.isLight,
     edgeGlow: t.edgeGlow,
     isGlass: t.isGlass,
   }

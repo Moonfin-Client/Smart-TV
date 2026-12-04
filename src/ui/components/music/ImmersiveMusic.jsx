@@ -501,7 +501,7 @@ export default function ImmersiveMusic(props) {
         </view>
 
         <RoundButton x={48} icon="icons/nav_home.webp" look={look()} focused={at('header') && st.hcur === 0} />
-        <text fontFamily={uiFont('bold')} fontSize={24} x={124} y={31 + 4.3} color="#ffffffff">
+        <text fontFamily={uiFont('bold')} fontSize={24} x={124} y={31 + 4.3} color={theme().onSurface}>
           {libNameShown()}
         </text>
         <view x={tabsX()} y={16} width={tabBarWidth(TABS, highlight())} height={63} clipping>

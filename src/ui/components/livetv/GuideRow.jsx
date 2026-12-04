@@ -80,7 +80,7 @@ export default function GuideRow(props) {
             const n = num.item(k)
             return (
               <view x={n().x} y={8.5} width={n().w} height={33} borderRadius={10} color={onCh() ? theme().accent : theme().os(0.12)}>
-                <text fontFamily={uiFont('bold')} fontSize={19} x={9} y={n().ty} lineHeight={33} color={onCh() ? '#062430' : theme().os(0.85)}>
+                <text fontFamily={uiFont('bold')} fontSize={19} x={9} y={n().ty} lineHeight={33} color={onCh() ? (theme().id === 'moonfin' ? '#062430' : theme().onAccent) : theme().os(0.85)}>
                   {n().text}
                 </text>
               </view>

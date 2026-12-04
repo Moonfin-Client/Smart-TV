@@ -42,7 +42,7 @@ export const layoutFooter = (d, x0, y0, width) => {
     if (!first) y += GROUP_GAP
     first = false
     if (title) {
-      text(o, `g-${title}`, x0, y, title, 20, 'bold', '#ffffffd9', { lh: 33 })
+      text(o, `g-${title}`, x0, y, title, 20, 'bold', theme().os(0.85), { lh: 33 })
       y += 33 + 10
     }
   }
@@ -76,19 +76,19 @@ export const layoutFooter = (d, x0, y0, width) => {
     const facts = buildMediaFacts(sr.details, sr.mediaType)
     const top = y
     let ly = y + 15
-    const box = { k: 'facts', x: x0, y: top, w: 1142, h: 0, r: 10, color: '#ffffff0f', bw: 1, bc: '#ffffff1f' }
+    const box = { k: 'facts', x: x0, y: top, w: 1142, h: 0, r: 10, color: theme().os(0.06), bw: 1, bc: theme().os(0.12) }
     o.rects.push(box)
     for (let i = 0, li = 0; i < facts.length; i += 3, li++) {
       if (li) {
         ly += 10
-        o.rects.push({ k: `rule${li}`, x: x0 + 21, y: ly, w: 1100, h: 1, color: '#ffffff1a' })
+        o.rects.push({ k: `rule${li}`, x: x0 + 21, y: ly, w: 1100, h: 1, color: theme().os(0.1) })
         ly += 11
       }
       facts.slice(i, i + 3).forEach((f, ci) => {
         const fx = x0 + 21 + ci * 378
-        if (ci) o.rects.push({ k: `sep${li}-${ci}`, x: fx - 17, y: ly + 18, w: 1, h: 32, color: '#ffffff1a' })
-        text(o, `fl${li}-${ci}`, fx, ly, f.label, 14, 'medium', '#ffffff99', { lh: 33 })
-        text(o, `fv${li}-${ci}`, fx, ly + 36, f.value, 16, 'bold', '#ffffffff', { lh: 33 })
+        if (ci) o.rects.push({ k: `sep${li}-${ci}`, x: fx - 17, y: ly + 18, w: 1, h: 32, color: theme().os(0.1) })
+        text(o, `fl${li}-${ci}`, fx, ly, f.label, 14, 'medium', theme().os(0.6), { lh: 33 })
+        text(o, `fv${li}-${ci}`, fx, ly + 36, f.value, 16, 'bold', theme().onSurface, { lh: 33 })
       })
       ly += 69
     }
@@ -100,9 +100,9 @@ export const layoutFooter = (d, x0, y0, width) => {
   if (showsStreaming) {
     group('')
     const top = y
-    const box = { k: 'streaming', x: x0, y: top, w: 1142, h: 0, r: 10, color: '#ffffff0f', bw: 1, bc: '#ffffff1f' }
+    const box = { k: 'streaming', x: x0, y: top, w: 1142, h: 0, r: 10, color: theme().os(0.06), bw: 1, bc: theme().os(0.12) }
     o.rects.push(box)
-    text(o, 'streamLabel', x0 + 21, y + 15, $L('Streaming on'), 14, 'medium', '#ffffff99', { lh: 33 })
+    text(o, 'streamLabel', x0 + 21, y + 15, $L('Streaming on'), 14, 'medium', theme().os(0.6), { lh: 33 })
     let px = 21
     let py = y + 15 + 33 + 10
     let rowH = 0
@@ -114,7 +114,7 @@ export const layoutFooter = (d, x0, y0, width) => {
       }
       o.imgs.push({ k: `sl${i}`, x: x0 + px + 14, y: py, w: 64, h: 64, src: seerrApi.getImageUrl(p.logoPath, 'w92'), r: 12 })
       const names = wrapLines(p.name || '', 14, 'bold', 92)
-      names.forEach((n, j) => text(o, `sn${i}-${j}`, x0 + px + (92 - textWidth(n, 14, 'bold')) / 2, py + 70 + j * 16.8, n, 14, 'bold', '#ffffffff', { lh: 16.8 }))
+      names.forEach((n, j) => text(o, `sn${i}-${j}`, x0 + px + (92 - textWidth(n, 14, 'bold')) / 2, py + 70 + j * 16.8, n, 14, 'bold', theme().onSurface, { lh: 16.8 }))
       rowH = Math.max(rowH, 70 + names.length * 16.8)
       px += 92 + 20
     })

@@ -131,7 +131,7 @@ const techRow = (out, size, chips, x0, y0, maxW, t) => {
         text(out, k, x0 + it.x, iy, it.text, 20, 'bold', t.os(0.75), { lh: 33 })
         if (chips.length) text(out, `${k}d`, x0 + it.x + textWidth(it.text, 20, 'bold') + 12, iy, DOT, 20, 'regular', t.os(0.5), { lh: 33 })
       } else {
-        out.rects.push({ k: `${k}r`, x: x0 + it.x, y: iy, w: it.w, h: 43, r: 6, color: '#00000001', bw: 1, bc: t.edgeGlow ? t.accentA(0.7) : '#ffffff4d' })
+        out.rects.push({ k: `${k}r`, x: x0 + it.x, y: iy, w: it.w, h: 43, r: 6, color: '#00000001', bw: 1, bc: t.edgeGlow ? t.accentA(0.7) : t.os(0.3) })
         text(out, k, x0 + it.x + 13, iy + 5, it.text, 16, 'medium', t.onSurface, { lh: 33 })
       }
     })

@@ -111,7 +111,7 @@ const techRow = (out, size, chips, x0, y0, maxW, t) => {
       const k = `t${y}-${i}`
       if (it.kind === 'size') text(out, k, x0 + it.x, iy, it.text, 19, 'bold', t && t.os ? t.os(0.75) : '#ffffffbf', { lh: 33 })
       else {
-        out.rects.push({ k: `${k}r`, x: x0 + it.x, y: iy, w: it.w, h: 41, r: 4, color: '#00000001', bw: 1, bc: t && t.edgeGlow ? t.accentA(0.7) : '#ffffff4d' })
+        out.rects.push({ k: `${k}r`, x: x0 + it.x, y: iy, w: it.w, h: 41, r: 4, color: '#00000001', bw: 1, bc: t && t.edgeGlow ? t.accentA(0.7) : t && t.os ? t.os(0.3) : '#ffffff4d' })
         text(out, k, x0 + it.x + 9, iy + 4, it.text, 17, 'regular', t && t.os ? t.onSurface : '#ffffffd9', { lh: 33 })
       }
     })
@@ -143,8 +143,8 @@ export const layoutSpotlightHero = (d, t) => {
   const out = { rects: [], imgs: [], texts: [] }
   const x0 = d.x0
   const W = d.W
-  // A film's name stays white over the backdrop, in the accent for an accent-titles theme (Core's Spotlight).
-  const title = t && t.accentTitles ? t.accent : '#ffffffff'
+  // A film's name stays white over the backdrop (or a light theme's ink on its light fade), in the accent for an accent-titles theme (Core's Spotlight).
+  const title = t && t.accentTitles ? t.accent : t && t.isLight ? t.onBackground : '#ffffffff'
   let y = d.y0
   let first = true
   const at = () => {
