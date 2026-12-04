@@ -594,7 +594,7 @@ export const createSiloPlayback = ({call, getBaseUrl, getUserId, getAccessToken,
 
 	// The file to play: the one asked for, else the title's default, read with its tracks when the item came without.
 	// It's explicit, so Silo plays no other version, when it's pinned (the one Details shows, the default too) or it
-	// isn't the default.
+	// isn't the default. A pinned file stays explicit when its title couldn't be read.
 	const fileOf = async (itemId, mediaSourceId, item, picked = false) => {
 		const pick = (list, id) => (id ? list.find((s) => String(s.Id) === String(id)) : list[0]) || null;
 		let sources = item?.MediaSources || [];
@@ -610,7 +610,7 @@ export const createSiloPlayback = ({call, getBaseUrl, getUserId, getAccessToken,
 		}
 		const fileId = source ? String(source.Id) : (mediaSourceId || item?._silo?.file_id);
 		if (fileId == null) throw new Error(`Silo item ${itemId} has no file to play`);
-		return {fileId: String(fileId), source, sources, explicit: sources.length > 1 && (picked || String(sources[0].Id) !== String(fileId))};
+		return {fileId: String(fileId), source, sources, explicit: picked ? sources.length !== 1 : sources.length > 1 && String(sources[0].Id) !== String(fileId)};
 	};
 
 	const kbps = (bitsPerSecond) => (bitsPerSecond > 0 ? Math.min(Math.max(Math.round(bitsPerSecond / 1000), 100), 1000000) : null);
