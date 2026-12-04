@@ -1042,5 +1042,8 @@
     "Unavailable": "Pole saadaval",
     "Recently Released Episodes": "Hiljuti avaldatud episoodid",
     "Date Added (Newest First)": "Lisamiskuupäev (uusimad enne)",
-    "Date Added (Oldest First)": "Lisamiskuupäev (vanimad enne)"
+    "Date Added (Oldest First)": "Lisamiskuupäev (vanimad enne)",
+    "Go to Album": "Minge albumisse",
+    "Go to Artist": "Mine Artist",
+    "This theme couldn't be loaded.": "Seda teemat ei õnnestunud laadida."
 }
