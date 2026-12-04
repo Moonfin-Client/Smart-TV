@@ -1027,5 +1027,8 @@
     "Unavailable": "不可用",
     "Recently Released Episodes": "最近上架嘅集數",
     "Date Added (Newest First)": "加入日期（由新到舊）",
-    "Date Added (Oldest First)": "加入日期（由舊到新）"
+    "Date Added (Oldest First)": "加入日期（由舊到新）",
+    "Go to Album": "前往相簿",
+    "Go to Artist": "前往藝術家",
+    "This theme couldn't be loaded.": "載入唔到呢個主題。"
 }
