@@ -1607,7 +1607,9 @@ export default function Login(props) {
       focusLater('plex-username-input')
     } else if (id === 'plex-signin-btn') handlePlexPasswordSignIn()
   }
+  // While a profile switches in, the users screen waits for it.
   const onCarouselActivate = (item) => {
+    if (s.isConnecting) return
     const user = s.users.find((u) => String(u.id) === String(item.id))
     if (user) handleUserSelect(user)
   }
