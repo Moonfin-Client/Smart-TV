@@ -1,6 +1,6 @@
 import { For, Index, createMemo, createSelector, createSignal, onCleanup } from 'solid-js'
 import { fontFor, fontProps, uiFont } from '../../text.js'
-import { theme, shadowColor } from '../../theme.js'
+import { rgba, shadowColor, theme } from '../../theme.js'
 import { hex } from '../../color.js'
 import { white } from './look.js'
 import { TRACK, trackLayout, centerIfNeeded } from './layouts.js'
@@ -16,7 +16,6 @@ import { tx } from '../../fx.js'
 // shortcut: a name wider than the dialog is cut off and doesn't scroll while focused. Add a marquee
 // if testers miss the long names.
 const SHADOW = { color: shadowColor('#000000cc'), x: 0, y: 15, blur: 50, spread: 0 }
-const BORDER = { width: 1, color: hex('#ffffff29') }
 
 // A note is set in italics, slanted from Roboto Regular. The canvas cuts a slanted last letter at
 // the text's advance width, so a no-break space gives it room. Canvas faces sit a pixel lower than
@@ -140,13 +139,13 @@ export default function TrackModal(props) {
         height={boxH()}
       >
         <view width={662} height={boxH()} borderRadius={20} color="#00000000" shadow={SHADOW} />
-        <view width={662} height={boxH()} borderRadius={20} color="#171717f0" border={BORDER} />
+        <view width={662} height={boxH()} borderRadius={20} color={rgba(theme().surface, 0.94)} border={{ width: 1, color: hex(theme().chipBorder.color) }} />
         <view x={1} y={1} width={660} height={viewH()} clipping>
           <view y={-scroll()} width={660} height={contentH()}>
-            <text fontFamily={titleFont()} fontSize={30} x={36} y={32.92} maxWidth={588} lineHeight={33} color="#ffffffff">
+            <text fontFamily={titleFont()} fontSize={30} x={36} y={32.92} maxWidth={588} lineHeight={33} color={theme().onSurface}>
               {title() || ' '}
             </text>
-            <view width={660} height={1} y={30 + placed().ruleY} color="#ffffff14" />
+            <view width={660} height={1} y={30 + placed().ruleY} color={theme().os(0.08)} />
             <view>
               <Index each={placed().details}>
                 {(dt) => (
@@ -166,7 +165,7 @@ export default function TrackModal(props) {
                       width={660}
                       height={row().h}
                       transition={{ color: { duration: 150, easing: 'ease-out' } }}
-                      color={row().divider ? t().os(0.08) : isCur(row().i) ? t().accentA(0.3) : '#00000000'}
+                      color={row().divider ? t().os(0.08) : isCur(row().i) ? rgba(t().focus, 0.2) : '#00000000'}
                     >
                       <view alpha={row().divider ? 0 : 1} x={36} y={(row().h - 30) / 2} width={30} height={30} src={row().icon} color={row().iconColor} />
                       <text
@@ -182,7 +181,7 @@ export default function TrackModal(props) {
                       >
                         {row().label || ' '}
                       </text>
-                      <text alpha={row().detail ? 1 : 0} fontFamily={row().detailFont} fontSize={20} x={84} y={51.28} maxWidth={540} maxLines={1} color="#ffffffb3">
+                      <text alpha={row().detail ? 1 : 0} fontFamily={row().detailFont} fontSize={20} x={84} y={51.28} maxWidth={540} maxLines={1} color={theme().os(0.7)}>
                         {row().detail || ' '}
                       </text>
                     </view>
@@ -193,7 +192,7 @@ export default function TrackModal(props) {
             <view>
               <Index each={placed().footers}>
                 {(f) => (
-                  <text fontFamily={footFont} fontSize={18} x={330} y={37.95 + f().y} mountX={0.5} color="#ffffff6b">
+                  <text fontFamily={footFont} fontSize={18} x={330} y={37.95 + f().y} mountX={0.5} color={theme().os(0.42)}>
                     {f().text}
                   </text>
                 )}

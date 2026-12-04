@@ -8,7 +8,6 @@ import TrickplayPreview from './TrickplayPreview.jsx'
 import SubtitleFetchIndicator from './SubtitleFetchIndicator.jsx'
 import { BAR, BTN, LIVE_BTN, bottomLayout, buttonXs, logoCrop, logoHeight, topLayout } from './osdLayout.js'
 
-const ACTIVE = '#00a4dc'
 const CLEAR = '#00000000'
 const FADE = { duration: 300, easing: 'ease' }
 const RING_FADE = { duration: 200, easing: 'ease' }
@@ -111,7 +110,7 @@ export default function PlayerOsd(props) {
       src: `icons/${btn.icon}.webp`,
       ix: (sz - icon) / 2,
       is: icon,
-      color: btn.color || (btn.active ? ACTIVE : '#ffffff'),
+      color: btn.color || (btn.active ? t().accent : '#ffffff'),
       alpha: btn.disabled ? 0.3 : 1,
       chip: isLive(),
     }))
@@ -125,7 +124,7 @@ export default function PlayerOsd(props) {
     return { on: !!b, label: (b && b.label) || ' ', x: x - w / 2, w }
   })
   const ring = createMemo(() =>
-    isLive() ? { fill: '#00a4dc4d', border: { width: 1, color: hex(t().focus) } } : { fill: '#ffffff38', border: { width: 3, color: hex('#ffffff') } }
+    isLive() ? { fill: t().accentA(0.3), border: { width: 1, color: hex(t().focus) } } : { fill: '#ffffff38', border: { width: 3, color: hex('#ffffff') } }
   )
   const ringAlpha = () => {
     const b = focusBtn()
@@ -301,8 +300,8 @@ export default function PlayerOsd(props) {
       >
         {top().title || ' '}
       </text>
-      <view alpha={isLive() && top().badge ? 1 : 0} x={24} y={top().badgeY || 0} width={top().badgeW || 1} height={45} borderRadius={6} color="#00a4dcff">
-        <text fontFamily={boldFont} fontSize={24} lineHeight={33} x={15} y={8} color="#ffffffff">
+      <view alpha={isLive() && top().badge ? 1 : 0} x={24} y={top().badgeY || 0} width={top().badgeW || 1} height={45} borderRadius={6} color={t().accent}>
+        <text fontFamily={boldFont} fontSize={24} lineHeight={33} x={15} y={8} color={t().onAccent}>
           {top().badge || ' '}
         </text>
       </view>

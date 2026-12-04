@@ -1,7 +1,7 @@
 import $L from '../../../services/i18n.js'
 import { For, createMemo, createSignal, onCleanup } from 'solid-js'
 import { fontFor, uiFont } from '../../text.js'
-import { shadowColor } from '../../theme.js'
+import { rgba, shadowColor, theme } from '../../theme.js'
 import { hex } from '../../color.js'
 import { textWidth } from './look.js'
 import { keyed } from '../library/pageKit.js'
@@ -14,17 +14,14 @@ import { tx } from '../../fx.js'
 const MINUS = '−'
 const SHADOW = { color: shadowColor('#000000cc'), x: 0, y: 15, blur: 50, spread: 0 }
 const PLAYHEAD_SHADOW = { color: shadowColor('#000000e6'), x: 0, y: 0, blur: 8, spread: 0 }
-const PANEL_EDGE = { width: 1, color: hex('#ffffff26') }
-const BUTTON_EDGE = { width: 1, color: hex('#ffffff33') }
-const FOCUS_EDGE = { width: 1, color: hex('#00a4dc') }
 const FADE = { duration: 200 }
 
 const Round = (props) => (
   <view x={props.x} width={64} height={64} transition={{ scale: FADE }} scale={props.lit ? 1.1 : 1}>
-    <view width={64} height={64} borderRadius={32} transition={{ color: FADE }} color={props.lit ? '#00a4dc4d' : '#ffffff1a'} />
-    <view width={64} height={64} borderRadius={32} color="#00000000" border={BUTTON_EDGE} />
-    <view width={64} height={64} borderRadius={32} color="#00000000" border={FOCUS_EDGE} transition={{ alpha: FADE }} alpha={props.lit ? 1 : 0} />
-    <text fontFamily={props.font} fontSize={28} x={32} y={32} mountX={0.5} mountY={0.5} color="#ffffffff">
+    <view width={64} height={64} borderRadius={32} transition={{ color: FADE }} color={props.lit ? theme().accentA(0.3) : theme().os(0.1)} />
+    <view width={64} height={64} borderRadius={32} color="#00000000" border={{ width: 1, color: hex(theme().chipBorder.color) }} />
+    <view width={64} height={64} borderRadius={32} color="#00000000" border={{ width: 1, color: hex(theme().focus) }} transition={{ alpha: FADE }} alpha={props.lit ? 1 : 0} />
+    <text fontFamily={props.font} fontSize={28} x={32} y={32} mountX={0.5} mountY={0.5} color={theme().onSurface}>
       {props.glyph}
     </text>
   </view>
@@ -69,7 +66,7 @@ export default function OffsetOverlay(props) {
           key: b.key,
           x: (b.left / 100) * 898,
           w: (b.width / 100) * 898,
-          color: b.isActive ? '#00a4dc8c' : '#ffffff38',
+          color: b.isActive ? theme().accentA(0.85) : theme().os(0.22),
           text: b.text,
           font: fontFor(b.text),
         }))
@@ -143,14 +140,14 @@ export default function OffsetOverlay(props) {
         height={panelH()}
       >
         <view width={panelW()} height={panelH()} borderRadius={16} color="#00000000" shadow={SHADOW} />
-        <view width={panelW()} height={panelH()} borderRadius={16} color="#1e1e1efa" border={PANEL_EDGE} />
-        <text fontFamily={titleFont} fontSize={30} x={panelW() / 2} y={54.82} mountX={0.5} color="#ffffffff">
+        <view width={panelW()} height={panelH()} borderRadius={16} color={rgba(theme().surface, 0.94)} border={{ width: 1, color: hex(theme().chipBorder.color) }} />
+        <text fontFamily={titleFont} fontSize={30} x={panelW() / 2} y={54.82} mountX={0.5} color={theme().onSurface}>
           {title}
         </text>
 
         <view x={rowX()} y={108.9} width={360} height={64}>
           <Round x={0} lit={lit('minus')} font={glyphFont} glyph={MINUS} />
-          <text fontFamily={valueFont} fontSize={36} x={164} y={14.9} mountX={0.5} color="#ffffffff">
+          <text fontFamily={valueFont} fontSize={36} x={164} y={14.9} mountX={0.5} color={theme().onSurface}>
             {shown()}
           </text>
           <Round x={264} lit={lit('plus')} font={plainFont} glyph="+" />
@@ -162,14 +159,14 @@ export default function OffsetOverlay(props) {
               {(k) => {
                 const m = markList.item(k)
                 return (
-                  <text fontFamily={plainFont} fontSize={18} x={m().x} mountX={0.5} color="#ffffff80">
+                  <text fontFamily={plainFont} fontSize={18} x={m().x} mountX={0.5} color={theme().os(0.5)}>
                     {m().label}
                   </text>
                 )
               }}
             </For>
           </view>
-          <view x={27} y={32} width={900} height={102} borderRadius={8} color="#00000080" border={PANEL_EDGE} />
+          <view x={27} y={32} width={900} height={102} borderRadius={8} color={theme().darkFill('#00000080', theme().os(0.08))} border={{ width: 1, color: hex(theme().os(0.15)) }} />
           <view x={28} y={33} width={898} height={100} clipping>
             <view>
               <For each={barList.keys()}>
@@ -177,7 +174,7 @@ export default function OffsetOverlay(props) {
                   const b = barList.item(k)
                   return (
                     <view x={b().x} y={12} width={b().w} height={76} borderRadius={4} color={b().color}>
-                      <text fontFamily={b().font} fontSize={18} x={6} y={8.25} maxWidth={Math.max(1, b().w - 12)} maxLines={1} color="#ffffffff">
+                      <text fontFamily={b().font} fontSize={18} x={6} y={8.25} maxWidth={Math.max(1, b().w - 12)} maxLines={1} color={theme().onSurface}>
                         {b().text || ' '}
                       </text>
                     </view>
@@ -186,21 +183,21 @@ export default function OffsetOverlay(props) {
               </For>
             </view>
             <view x={playX()} width={4} height={100} color="#00000000" shadow={PLAYHEAD_SHADOW} />
-            <view x={playX()} width={4} height={100} color="#ffffffff" />
+            <view x={playX()} width={4} height={100} color={theme().onSurface} />
           </view>
         </view>
 
         <view x={(panelW() - resetW) / 2} y={actionsY()} width={resetW} height={56}>
-          <view width={resetW} height={56} borderRadius={8} transition={{ color: FADE }} color={lit('reset') ? '#00a4dc4d' : '#ffffff1a'} />
-          <view width={resetW} height={56} borderRadius={8} color="#00000000" border={BUTTON_EDGE} />
-          <view width={resetW} height={56} borderRadius={8} color="#00000000" border={FOCUS_EDGE} transition={{ alpha: FADE }} alpha={lit('reset') ? 1 : 0} />
-          <text fontFamily={plainFont} fontSize={20} x={31} y={18.28} color="#ffffffff">
+          <view width={resetW} height={56} borderRadius={8} transition={{ color: FADE }} color={lit('reset') ? theme().accentA(0.3) : theme().os(0.1)} />
+          <view width={resetW} height={56} borderRadius={8} color="#00000000" border={{ width: 1, color: hex(theme().chipBorder.color) }} />
+          <view width={resetW} height={56} borderRadius={8} color="#00000000" border={{ width: 1, color: hex(theme().focus) }} transition={{ alpha: FADE }} alpha={lit('reset') ? 1 : 0} />
+          <text fontFamily={plainFont} fontSize={20} x={31} y={18.28} color={theme().onSurface}>
             {resetLabel}
           </text>
         </view>
 
-        <view x={27} y={actionsY() + 68} width={closeW} height={41} borderRadius={4} color={lit('close') ? '#ffffff1a' : '#00000000'}>
-          <text fontFamily={plainFont} fontSize={18} x={20} y={11.95} color={lit('close') ? '#ffffffff' : '#ffffff99'}>
+        <view x={27} y={actionsY() + 68} width={closeW} height={41} borderRadius={4} color={lit('close') ? theme().os(0.1) : '#00000000'}>
+          <text fontFamily={plainFont} fontSize={18} x={20} y={11.95} color={lit('close') ? theme().onSurface : theme().os(0.6)}>
             {closeLabel}
           </text>
         </view>

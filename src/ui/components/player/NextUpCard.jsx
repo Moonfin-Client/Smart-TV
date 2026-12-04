@@ -27,6 +27,7 @@ export default function NextUpCard(props) {
   const regular = uiFont()
   const fill = panelFill()
   const t = theme()
+  const corner = t.isPixel ? 0 : 26
   const shadow = panelShadow()
   const airs = () => !!(props.card && props.card.airs)
 
@@ -154,11 +155,11 @@ export default function NextUpCard(props) {
       onStop={() => (airs() ? say('hide') : false)}
       onKeyPress={(e, mapped) => mapped !== 'Stop'}
     >
-      <view width={look().w} height={look().h} borderRadius={26} color="#00000000" shadow={shadow} />
-      <view width={look().w} height={look().h} borderRadius={26} color={fill} />
+      <view width={look().w} height={look().h} borderRadius={corner} color="#00000000" shadow={shadow} />
+      <view width={look().w} height={look().h} borderRadius={corner} color={fill} border={t.cardBorder.w ? { width: t.cardBorder.w, color: hex(t.cardBorder.color) } : undefined} />
       <view width={look().w} height={look().thumbH} alpha={look().thumb}>
-        <view width={look().w} height={look().thumbH} borderRadius={[26, 26, 0, 0]} color="#00000066" />
-        <view width={look().w} height={look().thumbH} borderRadius={[26, 26, 0, 0]} src={look().image} textureOptions={COVER} />
+        <view width={look().w} height={look().thumbH} borderRadius={[corner, corner, 0, 0]} color="#00000066" />
+        <view width={look().w} height={look().thumbH} borderRadius={[corner, corner, 0, 0]} src={look().image} textureOptions={COVER} />
         <view y={look().thumbH * 0.45} width={look().w} height={look().thumbH * 0.51} colorTop="#00000000" colorBottom="#000000de" />
         <view y={look().thumbH * 0.96} width={look().w} height={look().thumbH * 0.04} color="#000000de" />
       </view>
@@ -214,7 +215,7 @@ export default function NextUpCard(props) {
         </text>
       </view>
       <view x={look().dismissX} y={look().dismissY} width={64} height={64}>
-        <view width={64} height={64} borderRadius={17} color={t.os(0.08)} border={{ width: 1, color: hex(t.os(0.18)) }} alpha={dismissFocused() ? 0 : 1} />
+        <view width={64} height={64} borderRadius={17} color={t.os(0.08)} border={{ width: 1, color: hex(t.chipBorder.color) }} alpha={dismissFocused() ? 0 : 1} />
         <view width={64} height={64} borderRadius={17} color={t.accentA(0.24)} border={{ width: 1, color: hex(t.focus) }} alpha={dismissFocused() ? 1 : 0} />
         <view x={17.5} y={17.5} width={29} height={29} src="icons/close.webp" color={t.onSurface} />
       </view>
