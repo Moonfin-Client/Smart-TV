@@ -2281,5 +2281,8 @@
     "Not changed on {servers}": "在 {servers} 上未更改",
     "Recently Released Episodes": "最近发布的剧集",
     "Date Added (Newest First)": "添加日期（最新优先）",
-    "Date Added (Oldest First)": "添加日期（最旧优先）"
+    "Date Added (Oldest First)": "添加日期（最旧优先）",
+    "Go to Album": "前往专辑",
+    "Go to Artist": "前往艺人",
+    "This theme couldn't be loaded.": "无法加载此主题。"
 }
