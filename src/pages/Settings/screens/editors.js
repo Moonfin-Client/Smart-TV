@@ -286,8 +286,12 @@ const typeCard = (sid, title, sub, icon, bubble, press) => ({ type: 'card', sid,
 const switchCard = (sid, title, sub, icon, on, press) => ({ type: 'card', sid, title, sub, subTone: 'desc', tight: true, icon, iconStyle: 'strong', trail: 'toggle', on, press })
 
 // A picker for row types. The preview draws each choice with focus on it before it's picked.
-const pickRowTypes = (page, sid, title, options, value, next) =>
-  page.openOptions({ title, options, value, settingKey: 'homeRowTypes', tryValue: next, onSelect: (picked) => settings.set('homeRowTypes', next(picked)), returnFocusTo: sid })
+// [next] gets the row types as they are when a choice is tried or picked, so a sync that lands
+// while the picker is open isn't undone.
+const pickRowTypes = (page, sid, title, options, value, next) => {
+  const apply = (picked) => next(picked, rowTypesOf(settings.all()))
+  page.openOptions({ title, options, value, settingKey: 'homeRowTypes', tryValue: apply, onSelect: (picked) => settings.set('homeRowTypes', apply(picked)), returnFocusTo: sid })
+}
 
 // The lists' rows, Watching on MDBList and Library Buttons draw their own cards, so they have no
 // page and follow All rows. Core gives the plugin's rows none either.
@@ -299,7 +303,7 @@ const allRowsEntries = (page) => {
   const out = [
     { type: 'section', k: 'sec-all', text: $L('All rows') },
     typeCard('homerows-type-all', $L('Row Type'), $L('Rows set to Follow All rows use this'), 'view_carousel', kindLabel(rt.all.type), (pg) =>
-      pickRowTypes(pg, 'homerows-type-all', $L('Row Type'), kinds, rt.all.type, (kind) => withAllType(rt, kind))
+      pickRowTypes(pg, 'homerows-type-all', $L('Row Type'), kinds, rt.all.type, (kind, now) => withAllType(now, kind))
     ),
     switchCard('homerows-details-all', $L('Details'), detailsDescription(rt.all.type), 'info_outline', rt.all.details, () =>
       settings.set('homeRowTypes', withAll(rt, { details: !rt.all.details }))
@@ -309,7 +313,7 @@ const allRowsEntries = (page) => {
     const image = rt.all.imageType || 'poster'
     out.push(
       typeCard('homerows-image-all', $L('Image Type'), $L('Card image for rows set to Follow All rows'), 'image', imageTypeLabel(image), (pg) =>
-        pickRowTypes(pg, 'homerows-image-all', $L('Image Type'), getImageTypeOptions(), image, (type) => withAll(rt, { imageType: type }))
+        pickRowTypes(pg, 'homerows-image-all', $L('Image Type'), getImageTypeOptions(), image, (type, now) => withAll(now, { imageType: type }))
       )
     )
   }
@@ -713,7 +717,7 @@ SCREENS.homeRowLook = {
     out.push({ type: 'section', k: 'sec-options', text: $L('Options') })
     out.push(
       typeCard(sid('type'), $L('Row Type'), own.type ? typeDescription(kind, id) : following, 'view_carousel', own.type ? kindLabel(kind) : $L('Follow All rows'), (pg) =>
-        pickRowTypes(pg, sid('type'), $L('Row Type'), [{ value: '', label: $L('Follow All rows'), hint: following }, ...kinds], own.type || '', (type) => withRowType(rt, id, type))
+        pickRowTypes(pg, sid('type'), $L('Row Type'), [{ value: '', label: $L('Follow All rows'), hint: following }, ...kinds], own.type || '', (type, now) => withRowType(now, id, type))
       )
     )
     if (own.type && !skipsCarousel(id)) {
@@ -725,7 +729,7 @@ SCREENS.homeRowLook = {
       const image = imageTypeFor(rt, id)
       out.push(
         typeCard(sid('image'), $L('Image Type'), $L('Card image for this row'), 'image', imageTypeLabel(image), (pg) =>
-          pickRowTypes(pg, sid('image'), $L('Image Type'), getImageTypeOptions(), image, (type) => withRow(rt, id, { ...own, imageType: type }))
+          pickRowTypes(pg, sid('image'), $L('Image Type'), getImageTypeOptions(), image, (type, now) => withRow(now, id, { ...now.rows[id], imageType: type }))
         )
       )
     }

@@ -678,6 +678,12 @@ export const loadSyncProfile = async () => {
   pendingPush = null
   forgetUnpushedMarks()
   const local = profileToLocal(resolved)
+  // As on a pull, an older app's change to the old row style fields goes on top of the row types,
+  // leaving out Core's universal image type while its override is off.
+  if (local.homeRowTypes) {
+    const fields = resolved.homeRowsImageTypeOverride === false ? { ...local, homeRowsImageType: undefined } : local
+    local.homeRowTypes = withServerFields(local.homeRowTypes, fields, settings.all())
+  }
   const homeRows = homeRowsFromProfile(resolved, {
     seasonal: local.seasonalRowEnabled === true,
     mdblist_watching_now: local.mdblistWatchingNowEnabled === true,
