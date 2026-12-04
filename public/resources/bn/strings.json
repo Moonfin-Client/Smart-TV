@@ -1028,5 +1028,8 @@
     "Unavailable": "অনুপলব্ধ",
     "Recently Released Episodes": "সম্প্রতি প্রকাশিত পর্বগুলি",
     "Date Added (Newest First)": "যোগ করার তারিখ (নতুন আগে)",
-    "Date Added (Oldest First)": "যোগ করার তারিখ (পুরোনো আগে)"
+    "Date Added (Oldest First)": "যোগ করার তারিখ (পুরোনো আগে)",
+    "Go to Album": "অ্যালবামে যান",
+    "Go to Artist": "শিল্পীর কাছে যান",
+    "This theme couldn't be loaded.": "এই থিমটি লোড করা যায়নি।"
 }
