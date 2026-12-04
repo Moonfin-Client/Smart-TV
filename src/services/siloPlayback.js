@@ -717,7 +717,7 @@ export const createSiloPlayback = ({call, getBaseUrl, getUserId, getAccessToken,
 			// The player's fallback starts a new session with direct play off, after the original file failed to play
 			// here, and a setting can have it off for every title. The TV can also refuse the asked track from the
 			// file. Without this Silo plans the original file anyway.
-			if ((body.EnableDirectPlay === false || body.DirectPlayFailed === true || body.AudioNotNative === true) && caps.deliveries?.original_http) {
+			if ((body.EnableDirectPlay === false || body.DirectPlayFailed === true || (body.AudioNotNative === true && body.AudioStreamIndex != null)) && caps.deliveries?.original_http) {
 				caps.deliveries.original_http = {...caps.deliveries.original_http, enabled: false};
 			}
 			const context = siloPlaybackContext({platform, appVersion: getDeviceInfo().appVersion, capabilities: caps});
@@ -774,6 +774,7 @@ export const createSiloPlayback = ({call, getBaseUrl, getUserId, getAccessToken,
 			ended: false,
 			planAttemptId: siloNewUuid(),
 			attemptedPlanKeys: [],
+			offOriginal: false,
 			recoveries: 0,
 			bandwidthCapKbps: sent.bandwidth_cap_kbps || null
 		};
@@ -855,9 +856,11 @@ export const createSiloPlayback = ({call, getBaseUrl, getUserId, getAccessToken,
 			}
 		}
 		const first = session.startBody;
-		// A track the TV refused from the original file isn't planned on it again.
+		// A track the TV refused from the original file keeps Silo off the file for the rest of the session, as it does
+		// for a session started with one.
+		if (body.AudioNotNative === true && body.AudioStreamIndex != null) session.offOriginal = true;
 		const deliveries = first.client_playback_context?.deliveries;
-		const context = body.AudioNotNative === true && deliveries?.original_http
+		const context = session.offOriginal && deliveries?.original_http
 			? {...first.client_playback_context, deliveries: {...deliveries, original_http: {...deliveries.original_http, enabled: false}}}
 			: first.client_playback_context;
 		const sent = {

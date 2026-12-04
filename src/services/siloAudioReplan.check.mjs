@@ -115,6 +115,10 @@ assert.equal(refusedOther.operation, 'track_change')
 assert.deepEqual(refusedOther.selected_tracks.audio, SPANISH)
 assert.equal(refusedOther.client_playback_context.deliveries.original_http.enabled, false)
 assert.equal(back.client_playback_context.deliveries.original_http.enabled, true)
+// It stays off for the session, so a later quality change can't put the refused track back on the file.
+const afterRefused = await replansFor([{ AudioStreamIndex: spanish, AudioNotNative: true }, { AudioStreamIndex: spanish, MaxStreamingBitrate: 1500000 }])
+assert.equal(afterRefused[1].operation, 'quality_change')
+assert.equal(afterRefused[1].client_playback_context.deliveries.original_http.enabled, false)
 
 // A quality change after the switch carries the track the player plays.
 const quality = await replanFor({ AudioStreamIndex: spanish, MaxStreamingBitrate: 1500000 }, switchedToSpanish)
