@@ -1027,5 +1027,8 @@
     "Unavailable": "Nedostupan",
     "Recently Released Episodes": "Nedavno objavljene epizode",
     "Date Added (Newest First)": "Datum dodavanja (najnovije prvo)",
-    "Date Added (Oldest First)": "Datum dodavanja (najstarije prvo)"
+    "Date Added (Oldest First)": "Datum dodavanja (najstarije prvo)",
+    "Go to Album": "Idite na Album",
+    "Go to Artist": "Idite na Umjetnik",
+    "This theme couldn't be loaded.": "Ovu temu nije bilo moguće učitati."
 }
