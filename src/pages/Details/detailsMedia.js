@@ -19,12 +19,22 @@ export const COLLECTION_ITEM_TYPES = ['Movie', 'Series', 'Season', 'Episode', 'V
 
 export const IDENTIFIABLE_TYPES = ['Movie', 'Series', 'Season', 'Episode', 'BoxSet', 'Person', 'MusicAlbum', 'MusicArtist', 'Book', 'Trailer', 'MusicVideo'];
 
-// Whether the summary is being kept back for someone avoiding spoilers. Only a
-// film or an episode gives the plot away, so a series or a season keeps its
-// description either way.
-export const hidesMediaDescription = (item, settings) =>
-	settings?.hideDetailsMediaDescription === true &&
-	(item?.Type === 'Movie' || item?.Type === 'Episode');
+// The per type switches for keeping the summary back. Movies and episodes follow their own switch
+// once it's set, and the old single switch until then. Shows, seasons and collections follow only
+// their own.
+const DESCRIPTION_SWITCHES = {
+	Movie: 'hideDetailsMediaDescriptionMovie',
+	Series: 'hideDetailsMediaDescriptionShow',
+	Season: 'hideDetailsMediaDescriptionSeason',
+	Episode: 'hideDetailsMediaDescriptionEpisode',
+	BoxSet: 'hideDetailsMediaDescriptionBoxSet'
+};
+
+export const hidesMediaDescription = (item, settings) => {
+	const own = settings?.[DESCRIPTION_SWITCHES[item?.Type]];
+	if (typeof own === 'boolean') return own;
+	return settings?.hideDetailsMediaDescription === true && (item?.Type === 'Movie' || item?.Type === 'Episode');
+};
 
 // The parent series artwork, for standing in where an episode still or a chapter
 // frame would give something away. Null when the series offers no artwork, which

@@ -339,6 +339,8 @@ export const SYNCABLE_KEYS = [
   'showCastButton',
   'classicHomeRowsPadding', 'modernHomeRowsPadding',
   'detailShowTechnicalDetails',
+  'hideDetailsMediaDescriptionMovie', 'hideDetailsMediaDescriptionShow', 'hideDetailsMediaDescriptionSeason',
+  'hideDetailsMediaDescriptionEpisode', 'hideDetailsMediaDescriptionBoxSet',
   'recommendationSystemSource', 'recommendationsApplyParentalRatingCap',
   'calendarReminders',
   'detailButtonsMaxVisible',
