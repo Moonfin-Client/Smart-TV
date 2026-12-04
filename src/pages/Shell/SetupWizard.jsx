@@ -1,5 +1,5 @@
 import $L from '../../services/i18n.js'
-import { Index, batch, createMemo, createSelector, createSignal, onCleanup, onMount } from 'solid-js'
+import { Index, batch, createEffect, createMemo, createSelector, createSignal, on, onCleanup, onMount } from 'solid-js'
 import { fontFor, textReady, uiFont } from '../../ui/text.js'
 import { hex } from '../../ui/color.js'
 import { shadowColor, theme } from '../../ui/theme.js'
@@ -79,8 +79,9 @@ export default function SetupWizard() {
     return held != null ? held : settings.get(key)
   }
   const position = () => (selectedFor('navbarPosition') === 'left' ? 'left' : 'top')
-  // The style step comes and goes with the navbar answer. That can only change on the navbar
-  // step, which sits before it, so s.cur stays put.
+  // The style step comes and goes with the navbar answer, which the user changes on the navbar
+  // step before it. A settings pull only lands mid-wizard on a rerun, and a rerun always shows
+  // the step, so s.cur stays put.
   const steps = createMemo(() => visibleSteps(s.steps, position(), s.answeredStyles))
   const step = () => (s.ready ? steps()[s.cur] : '')
   const info = () => STEP_INFO[step() === 'navbarStyle' ? NAVBAR_STYLE_KEYS[position()] : step()] || null
@@ -301,6 +302,8 @@ export default function SetupWizard() {
     })
     keepInView()
   }
+  // A settings pull during a rerun can swap the bar under the style step, so focus moves to the new bar's options.
+  createEffect(on(position, () => step() === 'navbarStyle' && landFocus(), { defer: true }))
   const completeAndLeave = async () => {
     if (leaving) return
     leaving = true
