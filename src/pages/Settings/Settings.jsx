@@ -34,8 +34,8 @@ import { fx } from '../../ui/components/settings/fx.js'
 
 // Settings with its live preview: the categories in a pill across the top with the search field
 // beside it, the chosen category's screens in a column on the left, and a preview of the screen
-// the focused setting changes on the right, with the setting spelled out under it. Its page stays
-// #101010 under every theme, and only the list column takes the theme's.
+// the focused setting changes on the right, with the setting spelled out under it. Its page is
+// the theme's background.
 //
 // The screen modules (screens/*.js, settingsCtx.js) call the page through `page` below.
 
@@ -54,7 +54,6 @@ const COL_Y = 156.89
 const PREVIEW_X = 828.1
 const EASE = 'cubic-bezier(0.33, 1, 0.68, 1)'
 const TOAST_EASE = 'cubic-bezier(0.25, 0.1, 0.25, 1)'
-const PAGE = '#101010ff'
 const FADE_MS = 220
 // The Friends drawer, which is Settings opened on one screen at the right edge.
 const DRAWER_W = dp(420)
@@ -1035,7 +1034,7 @@ export default function Settings(props) {
           <view width={1920} height={1080} onLeft={() => true} onRight={() => true} onUp={() => true} onDown={() => true} onEnter={() => true} onBack={onBack}>
             <view transition={SCRIM_FADE} width={1920 - DRAWER_W} height={1080} color="#0000008a" alpha={open() ? 1 : 0} />
             <view transition={DRAWER_SLIDE} x={open() ? 1920 - DRAWER_W : 1920} width={DRAWER_W} height={1080} alpha={open() ? 1 : 0}>
-              <view width={DRAWER_W} height={1080} borderRadius={DRAWER_R} color={PAGE} />
+              <view width={DRAWER_W} height={1080} borderRadius={DRAWER_R} color={theme().page} />
               {column(0, 0, DRAWER_R)}
             </view>
             {overlays()}
@@ -1055,7 +1054,7 @@ export default function Settings(props) {
     <view
       width={1920}
       height={1080}
-      color={PAGE}
+      color={theme().page}
       transition={fx('alpha', shown() ? FADE_MS : 0, 'ease')}
       alpha={shown() && !closing() ? 1 : 0}
       forwardFocus={() => {
@@ -1149,7 +1148,7 @@ export default function Settings(props) {
           stageProps={p()}
           colH={COL_H}
           multiServer={ctx().hasMultipleServers}
-          bg={PAGE}
+          bg={theme().page}
           hasLiveTv={ctx().hasLiveTv}
           onPickScene={setScene}
           onLeaveChips={onLeaveChips}

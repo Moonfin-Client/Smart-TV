@@ -2,7 +2,7 @@ import $L from '../../../services/i18n.js'
 import { For, Show, createMemo, createSignal, onCleanup } from 'solid-js'
 import { cssShift, fontFor, uiFont } from '../../text.js'
 import { hex } from '../../color.js'
-import { glowShadow } from '../../theme.js'
+import { glowShadow, rgba, theme } from '../../theme.js'
 import { perfTier } from '../../tier.js'
 import { dp } from './look.js'
 import { textWidth } from '../details/measure.js'
@@ -50,13 +50,9 @@ const CHIP_H = 48.36
 const CHIP_CLIP = dp(8)
 const RADIUS = 23.37
 const NONE = '#00000000'
-const CHIP_BORDER = { width: 1, color: hex('#ffffff38') }
-const CHIP_FOCUS_BORDER = { width: 1, color: hex('#00a4dcb8') }
-const OPTION_BORDER = { width: 1, color: hex('#ffffff24') }
-const RING = { width: 1.67, color: hex('#ffffff24') }
 // The focused chip's glow, and the plain ring the low tier draws instead.
-const CHIP_GLOW = glowShadow({ color: '#00a4dc99', x: 0, y: 0, blur: 10.02, spread: 3.34 }).shadow
-const CHIP_RING = glowShadow({ color: '#00a4dce6', x: 0, y: 0, blur: 0, spread: 3.34 }).shadow
+const softGlow = () => glowShadow({ color: rgba(theme().focus, 0.6), x: 0, y: 0, blur: 10.02, spread: 3.34 }).shadow
+const chipRing = () => glowShadow({ color: rgba(theme().focus, 0.9), x: 0, y: 0, blur: 0, spread: 3.34 }).shadow
 const FRAME_SHADOW = glowShadow({ color: '#00000080', x: 0, y: 26.71, blur: 66.78, spread: 0 }).shadow
 
 // The first library of one of [types] in the order the server lists them, which is the user's own.
@@ -203,7 +199,7 @@ export default function LivePreview(props) {
   })
   const options = keyed(() => ins().options, (o) => o.k)
   const focusedChip = () => (active() ? cur() : -1)
-  const chipGlow = () => (perfTier() === 'low' ? CHIP_RING : CHIP_GLOW)
+  const chipGlow = () => (perfTier() === 'low' ? chipRing() : softGlow())
   // Home writes its rows as each section loads, and the preview draws every write.
   onCleanup(onHomeRowsShown(() => setRoTick(roTick() + 1)))
 
@@ -261,7 +257,7 @@ export default function LivePreview(props) {
           x={26.71}
           y={8.58}
           lineHeight={33}
-          color="#ffffff99"
+          color={theme().os(0.6)}
           maxWidth={Math.max(1, chipRow().boxX - 26.71)}
           maxLines={1}
         >
@@ -274,9 +270,9 @@ export default function LivePreview(props) {
             const c = chipList.item(k)
             return (
               <view x={c().x - chipRow().boxX + CHIP_CLIP} y={CHIP_CLIP} width={c().w} height={CHIP_H}>
-                <view width={c().w} height={CHIP_H} borderRadius={24.18} color={NONE} border={CHIP_BORDER} alpha={c().id === props.scene ? 0 : 1} />
-                <view width={c().w} height={CHIP_H} borderRadius={24.18} color="#ffffffff" alpha={c().id === props.scene ? 1 : 0} />
-                <view width={c().w} height={CHIP_H} borderRadius={24.18} color={NONE} border={CHIP_FOCUS_BORDER} shadow={chipGlow()} alpha={c().i === focusedChip() ? 1 : 0} />
+                <view width={c().w} height={CHIP_H} borderRadius={24.18} color={NONE} border={{ width: 1, color: hex(theme().os(0.22)) }} alpha={c().id === props.scene ? 0 : 1} />
+                <view width={c().w} height={CHIP_H} borderRadius={24.18} color={theme().onSurface} alpha={c().id === props.scene ? 1 : 0} />
+                <view width={c().w} height={CHIP_H} borderRadius={24.18} color={NONE} border={{ width: 1, color: hex(theme().focus) }} shadow={chipGlow()} alpha={c().i === focusedChip() ? 1 : 0} />
                 <text
                   fontFamily={chipFont()}
                   fontSize={20.87}
@@ -284,7 +280,7 @@ export default function LivePreview(props) {
                   mountX={0.5}
                   y={9.45}
                   lineHeight={33}
-                  color={c().id === props.scene ? '#000000ff' : '#ffffffb3'}
+                  color={c().id === props.scene ? theme().page : theme().os(0.7)}
                 >
                   {c().label}
                 </text>
@@ -304,7 +300,7 @@ export default function LivePreview(props) {
           homeRows={stageRows()}
           hasLiveTv={props.hasLiveTv}
           radius={RADIUS}
-          behind={props.bg || '#101010ff'}
+          behind={props.bg || theme().page}
         />
         <view width={frameW()} height={frameH()} borderRadius={RADIUS} color={NONE} shadow={FRAME_SHADOW} />
         <view>
@@ -320,7 +316,7 @@ export default function LivePreview(props) {
                   maxWidth={nt().maxW}
                   contain="width"
                   textAlign="center"
-                  color="#ffffffff"
+                  color={theme().onSurface}
                 >
                   {nt().text}
                 </text>
@@ -332,28 +328,28 @@ export default function LivePreview(props) {
           <Show when={caption()}>
             {(cp) => (
               <view y={cp().y} width={frameW()} height={cp().h} borderRadius={[0, 0, RADIUS, RADIUS]} color="#000000b8">
-                <text fontFamily={fontFor(cp().text)} fontSize={20.87} lineHeight={cp().lh} x={RADIUS} y={cp().ty} maxWidth={cp().maxW} color="#ffffffd9">
+                <text fontFamily={fontFor(cp().text)} fontSize={20.87} lineHeight={cp().lh} x={RADIUS} y={cp().ty} maxWidth={cp().maxW} color={theme().os(0.85)}>
                   {cp().text}
                 </text>
               </view>
             )}
           </Show>
         </view>
-        <view x={-1.67} y={-1.67} width={frameW() + 3.34} height={frameH() + 3.34} borderRadius={25.04} color={NONE} border={RING} />
+        <view x={-1.67} y={-1.67} width={frameW() + 3.34} height={frameH() + 3.34} borderRadius={25.04} color={NONE} border={{ width: 1.67, color: hex(theme().os(0.14)) }} />
       </view>
 
       <view y={FRAME_TOP + frameH() + INSPECT_GAP} width={COL_W} height={inspectorH() || 1} alpha={inspector() ? 1 : 0}>
-        <view width={COL_W} height={inspectorH() || 1} borderRadius={30.05} color="#ffffff0f" />
+        <view width={COL_W} height={inspectorH() || 1} borderRadius={30.05} color={theme().os(0.06)} />
         <view x={30.05} y={status().y} width={978.4} height={33} alpha={ins().status ? 1 : 0}>
           <view y={10.65} width={11.69} height={11.69} borderRadius={5.85} color={status().dot} />
           <text fontFamily={labelFont()} fontSize={20.87} x={25.05} y={1.77} lineHeight={33} color={status().color} maxWidth={950} maxLines={1}>
             {status().text}
           </text>
         </view>
-        <text fontFamily={fontFor(ins().title, 'bold')} fontSize={31.72} x={30.05} y={ins().titleY + 2.7} lineHeight={33} color="#ffffffff" maxWidth={978.4} maxLines={1}>
+        <text fontFamily={fontFor(ins().title, 'bold')} fontSize={31.72} x={30.05} y={ins().titleY + 2.7} lineHeight={33} color={theme().onSurface} maxWidth={978.4} maxLines={1}>
           {ins().title}
         </text>
-        <text fontFamily={fontFor(ins().desc)} fontSize={22.54} x={30.05} y={ins().descY + 1.92} lineHeight={31.55} color="#ffffff99" maxWidth={978.4} maxLines={2}>
+        <text fontFamily={fontFor(ins().desc)} fontSize={22.54} x={30.05} y={ins().descY + 1.92} lineHeight={31.55} color={theme().os(0.6)} maxWidth={978.4} maxLines={2}>
           {ins().desc}
         </text>
         <view>
@@ -362,13 +358,13 @@ export default function LivePreview(props) {
               const o = options.item(k)
               return (
                 <view x={30.05 + o().x} y={o().y} width={o().w} height={CHIP_H}>
-                  <view width={o().w} height={CHIP_H} borderRadius={24.18} color="#ffffff0f" border={OPTION_BORDER} alpha={o().live || o().saved ? 0 : 1} />
-                  <view width={o().w} height={CHIP_H} borderRadius={24.18} color="#ffffff0f" border={{ width: 1, color: hex(props.accent) }} alpha={o().saved ? 1 : 0} />
-                  <view width={o().w} height={CHIP_H} borderRadius={24.18} color="#ffffffff" alpha={o().live ? 1 : 0} />
-                  <text fontFamily={fontFor(o().label, 'bold')} fontSize={20.87} x={19.37} y={9.45} lineHeight={33} color={o().live ? '#000000ff' : '#ffffffff'}>
+                  <view width={o().w} height={CHIP_H} borderRadius={24.18} color={theme().os(0.06)} border={{ width: 1, color: hex(theme().os(0.14)) }} alpha={o().live || o().saved ? 0 : 1} />
+                  <view width={o().w} height={CHIP_H} borderRadius={24.18} color={theme().os(0.06)} border={{ width: 1, color: hex(props.accent) }} alpha={o().saved ? 1 : 0} />
+                  <view width={o().w} height={CHIP_H} borderRadius={24.18} color={theme().onSurface} alpha={o().live ? 1 : 0} />
+                  <text fontFamily={fontFor(o().label, 'bold')} fontSize={20.87} x={19.37} y={9.45} lineHeight={33} color={o().live ? '#000000ff' : theme().onSurface}>
                     {o().label}
                   </text>
-                  <text fontFamily={chipFont()} fontSize={16.7} x={o().tagX} y={9.1} lineHeight={33} color="#ffffffb3" alpha={o().saved ? 1 : 0}>
+                  <text fontFamily={chipFont()} fontSize={16.7} x={o().tagX} y={9.1} lineHeight={33} color={theme().os(0.7)} alpha={o().saved ? 1 : 0}>
                     {$L('Saved').toUpperCase()}
                   </text>
                 </view>

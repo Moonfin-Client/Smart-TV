@@ -36,10 +36,10 @@ export default function ClearDataDialog(props) {
   })
   const t = () => theme()
   // The low and mid tiers draw the theme's surface nearly solid instead of the frosted glass.
-  const fill = () => (perfTier() === 'high' ? '#1e1e28d9' : withAlpha(t().surface, 0.97))
+  const fill = () => (withAlpha(t().surface, perfTier() === 'high' ? 0.85 : 0.97))
   // Both colors stay fixed whatever the theme.
   const danger = () => (safe ? lit() : '#c62828ff')
-  const lit = () => '#00a4dcff'
+  const lit = () => t().accent
   const box = createMemo(() => {
     const w0 = words()
     const widths = [w0.cancel, w0.confirm].map((label) => Math.max(140, textWidth(label, BTN, 'bold') + 80 + 4))
@@ -81,9 +81,9 @@ export default function ClearDataDialog(props) {
         }}
       >
         <view x={box().x} y={box().y} width={box().w} height={box().h} borderRadius={24} color="#00000000" shadow={SHADOW} />
-        <view x={box().x} y={box().y} width={box().w} height={box().h} borderRadius={24} color={fill()} border={{ width: 1, color: hex('#ffffff1f') }}>
-          <view x={24} y={1} width={box().w - 48} height={1} color="#ffffff14" />
-          <text fontFamily={uiFont('bold')} fontSize={30} lineHeight={35.16} x={box().w / 2} mountX={0.5} y={43.75} color="#ffffffff">
+        <view x={box().x} y={box().y} width={box().w} height={box().h} borderRadius={24} color={fill()} border={{ width: 1, color: hex(theme().os(0.12)) }}>
+          <view x={24} y={1} width={box().w - 48} height={1} color={theme().os(0.08)} />
+          <text fontFamily={uiFont('bold')} fontSize={30} lineHeight={35.16} x={box().w / 2} mountX={0.5} y={43.75} color={theme().onSurface}>
             {words().title || ' '}
           </text>
           <text
@@ -95,7 +95,7 @@ export default function ClearDataDialog(props) {
             maxWidth={box().w - 98}
             contain="width"
             textAlign="center"
-            color="#ffffff99"
+            color={theme().os(0.6)}
           >
             {words().message || ' '}
           </text>
@@ -105,10 +105,10 @@ export default function ClearDataDialog(props) {
             width={box().buttons.cancelW}
             height={box().btnH}
             borderRadius={16}
-            color={cur() === 0 ? lit() : '#ffffff1a'}
-            border={{ width: 2, color: hex(cur() === 0 ? '#ffffffff' : '#00000000') }}
+            color={cur() === 0 ? lit() : theme().os(0.1)}
+            border={{ width: 2, color: hex(cur() === 0 ? theme().onSurface : '#00000000') }}
           >
-            <text fontFamily={uiFont('bold')} fontSize={20} lineHeight={23.44} x={box().buttons.cancelW / 2} mountX={0.5} y={17.84} color="#ffffffff">
+            <text fontFamily={uiFont('bold')} fontSize={20} lineHeight={23.44} x={box().buttons.cancelW / 2} mountX={0.5} y={17.84} color={theme().onSurface}>
               {words().cancel}
             </text>
           </view>
@@ -118,10 +118,10 @@ export default function ClearDataDialog(props) {
             width={box().buttons.confirmW}
             height={box().btnH}
             borderRadius={16}
-            color={cur() === 1 ? danger() : '#ffffff1a'}
+            color={cur() === 1 ? danger() : theme().os(0.1)}
             border={{ width: 2, color: hex(cur() === 1 ? danger() : '#00000000') }}
           >
-            <text fontFamily={uiFont('bold')} fontSize={20} lineHeight={23.44} x={box().buttons.confirmW / 2} mountX={0.5} y={17.84} color="#ffffffff">
+            <text fontFamily={uiFont('bold')} fontSize={20} lineHeight={23.44} x={box().buttons.confirmW / 2} mountX={0.5} y={17.84} color={theme().onSurface}>
               {words().confirm || ' '}
             </text>
           </view>

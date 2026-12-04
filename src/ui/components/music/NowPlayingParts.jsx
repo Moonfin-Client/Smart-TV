@@ -6,12 +6,10 @@ import { textWidth, wrapLines } from '../details/measure.js'
 import { keyed } from '../library/pageKit.js'
 import { uiFont, fontFor } from '../../text.js'
 import { hex } from '../../color.js'
-import { shadowColor } from '../../theme.js'
+import { shadowColor, theme } from '../../theme.js'
 import { perfTier } from '../../tier.js'
 
 // The player keeps the default blue accent whatever the theme.
-export const PLAYER_ACCENT = '#00a4dc'
-const ACCENT = '#00a4dcff'
 const NONE = '#00000000'
 const COVER = { resizeMode: { type: 'cover' } }
 
@@ -93,8 +91,8 @@ export const qualityLabel = (item) => {
 export function QualityBadge(props) {
   const w = () => Math.ceil(textWidth(props.label, 12, 'bold', 0.3)) + 20 + 2
   return (
-    <view x={1880 - w()} y={10} width={w()} height={43} borderRadius={13} color="#ffffff1a" border={{ width: 1, color: hex(ACCENT) }} alpha={0.92}>
-      <text fontFamily={uiFont('bold')} fontSize={12} letterSpacing={0.3} x={11} y={15} color={ACCENT}>
+    <view x={1880 - w()} y={10} width={w()} height={43} borderRadius={13} color={theme().os(0.1)} border={{ width: 1, color: hex(theme().accentA(0.55)) }} alpha={0.92}>
+      <text fontFamily={uiFont('bold')} fontSize={12} letterSpacing={0.3} x={11} y={15} color={theme().accent}>
         {props.label}
       </text>
     </view>
@@ -108,10 +106,10 @@ export function TrackInfo(props) {
   return (
     <view x={props.x} y={props.y} width={518} height={700}>
       <view width={518} height={518} borderRadius={16} color={NONE} shadow={ART_SHADOW} />
-      <view width={518} height={518} borderRadius={16} color="#ffffff14" />
+      <view width={518} height={518} borderRadius={16} color={theme().os(0.08)} />
       <view>
         <Show when={!props.art}>
-          <view x={211} y={211} width={96} height={96} src="icons/mus_note.webp" color="#ffffff61" />
+          <view x={211} y={211} width={96} height={96} src="icons/mus_note.webp" color={theme().os(0.38)} />
         </Show>
       </view>
       <view>
@@ -119,24 +117,23 @@ export function TrackInfo(props) {
           {(src) => <view width={518} height={518} borderRadius={16} src={src} textureOptions={COVER} />}
         </Show>
       </view>
-      <LoopMarquee y={539} text={props.title} font={fontFor(props.title, 'bold')} size={48} lh={60} ink="#ffffffff" width={518} active weight="bold" />
+      <LoopMarquee y={539} text={props.title} font={fontFor(props.title, 'bold')} size={48} lh={60} ink={theme().onSurface} width={518} active weight="bold" />
       <view>
         <Show when={props.artist}>
-          <text fontFamily={fontFor(props.artist, 'medium')} fontSize={28} y={605} maxWidth={518} maxLines={1} color={ACCENT}>
+          <text fontFamily={fontFor(props.artist, 'medium')} fontSize={28} y={605} maxWidth={518} maxLines={1} color={theme().accent}>
             {props.artist}
           </text>
         </Show>
       </view>
       <view>
         <Show when={props.album}>
-          <LoopMarquee y={albumY()} text={props.album} font={fontFor(props.album)} size={24} lh={30} ink="#ffffff80" width={518} active />
+          <LoopMarquee y={albumY()} text={props.album} font={fontFor(props.album)} size={24} lh={30} ink={theme().os(0.5)} width={518} active />
         </Show>
       </view>
     </view>
   )
 }
 
-const GLOW_SHADOW = { color: '#00a4dc8c', x: 0, y: 0, blur: 18 }
 const LINE_T = { scale: { duration: 220, easing: 'ease-out' }, color: { duration: 220, easing: 'ease-out' } }
 
 // Follows playback with the line being sung a third of the way down. Once the remote is inside,
@@ -221,8 +218,8 @@ export function LyricsPanel(props) {
                         maxWidth={ln.maxW}
                         y={ln.ty}
                         transition={LINE_T}
-                        color={!props.synced ? '#ffffffcc' : on() ? ACCENT : '#ffffff61'}
-                        textShadow={props.synced && on() ? GLOW_SHADOW : undefined}
+                        color={!props.synced ? theme().os(0.8) : on() ? theme().accent : theme().os(0.38)}
+                        textShadow={props.synced && on() ? { color: theme().accentA(0.55), x: 0, y: 0, blur: 18 } : undefined}
                       >
                         {ln.text}
                       </text>
@@ -241,7 +238,7 @@ export function LyricsPanel(props) {
               <For each={boxes()}>
                 {(bx) => (
                   <view y={bx.y} width={bx.boxW} height={bx.boxH}>
-                    <view width={bx.boxW} height={bx.boxH} borderRadius={10} color="#00a4dc38" border={{ width: 1, color: hex(ACCENT) }} alpha={isCur(bx.i) ? 1 : 0} />
+                    <view width={bx.boxW} height={bx.boxH} borderRadius={10} color={theme().accentA(0.22)} border={{ width: 1, color: hex(theme().accent) }} alpha={isCur(bx.i) ? 1 : 0} />
                     <text
                       fontFamily={fontFor(bx.text, isCur(bx.i) ? 'bold' : 'medium')}
                       fontSize={27}
@@ -249,7 +246,7 @@ export function LyricsPanel(props) {
                       y={bx.cy}
                       maxWidth={bx.boxW - 40}
                       lineHeight={33}
-                      color={isCur(bx.i) ? '#ffffffff' : '#ffffffb3'}
+                      color={isCur(bx.i) ? theme().onSurface : theme().os(0.7)}
                     >
                       {bx.text}
                     </text>
@@ -262,7 +259,7 @@ export function LyricsPanel(props) {
       </view>
       <view>
         <Show when={message()}>
-          <text fontFamily={uiFont()} fontSize={16} x={props.w / 2} y={props.h / 2 - 9} mountX={0.5} color="#ffffff80">
+          <text fontFamily={uiFont()} fontSize={16} x={props.w / 2} y={props.h / 2 - 9} mountX={0.5} color={theme().os(0.5)}>
             {message()}
           </text>
         </Show>
@@ -271,16 +268,15 @@ export function LyricsPanel(props) {
   )
 }
 
-const ROW_GLOW = { color: shadowColor('#00a4dc66'), x: 0, y: 0, blur: 14, spread: 1 }
 
 function QueueRow(props) {
   const r = () => props.row
   const textW = () => props.w - 2 - 36 - 84 - 24 - (r().current ? 24 + 20 : 0)
   return (
     <view y={8 + r().i * 114} width={props.w} height={110}>
-      <view width={props.w} height={110} borderRadius={16} color={NONE} shadow={ROW_GLOW} alpha={props.focused ? 1 : 0} />
-      <view width={props.w} height={110} borderRadius={16} color="#00a4dc38" border={{ width: 1, color: hex(ACCENT) }} alpha={props.focused ? 1 : 0} />
-      <view x={19} y={13} width={84} height={84} borderRadius={4} color="#ffffff1a" />
+      <view width={props.w} height={110} borderRadius={16} color={NONE} shadow={{ color: shadowColor(theme().accentA(0.4)), x: 0, y: 0, blur: 14, spread: 1 }} alpha={props.focused ? 1 : 0} />
+      <view width={props.w} height={110} borderRadius={16} color={theme().accentA(0.22)} border={{ width: 1, color: hex(theme().focus) }} alpha={props.focused ? 1 : 0} />
+      <view x={19} y={13} width={84} height={84} borderRadius={4} color={theme().os(0.1)} />
       <view>
         <Show when={r().art} keyed>
           {(src) => <view x={19} y={13} width={84} height={84} borderRadius={4} src={src} textureOptions={COVER} />}
@@ -293,17 +289,17 @@ function QueueRow(props) {
         font={fontFor(r().title, r().current ? 'bold' : 'regular')}
         size={28}
         lh={33}
-        ink={r().current ? ACCENT : '#ffffffff'}
+        ink={r().current ? theme().accent : theme().onSurface}
         width={textW()}
         active={props.focused}
         weight={r().current ? 'bold' : 'regular'}
       />
-      <text fontFamily={uiFont()} fontSize={22} x={127} y={56 + 5.6} maxWidth={textW()} maxLines={1} color="#ffffff80">
+      <text fontFamily={uiFont()} fontSize={22} x={127} y={56 + 5.6} maxWidth={textW()} maxLines={1} color={theme().os(0.5)}>
         {r().artist}
       </text>
       <view>
         <Show when={r().current}>
-          <view x={props.w - 19 - 20} y={45} width={20} height={20} src="icons/mus_equalizer.webp" color={ACCENT} />
+          <view x={props.w - 19 - 20} y={45} width={20} height={20} src="icons/mus_equalizer.webp" color={theme().accent} />
         </Show>
       </view>
     </view>
@@ -338,7 +334,7 @@ export function QueuePanel(props) {
       </view>
       <view>
         <Show when={!(props.rows || []).length}>
-          <text fontFamily={uiFont()} fontSize={16} x={props.w / 2} y={props.h / 2 - 9} mountX={0.5} color="#ffffff8a">
+          <text fontFamily={uiFont()} fontSize={16} x={props.w / 2} y={props.h / 2 - 9} mountX={0.5} color={theme().os(0.54)}>
             {$L('Queue is empty')}
           </text>
         </Show>
@@ -352,13 +348,13 @@ function DockButton(props) {
   const tipW = () => Math.ceil(textWidth(b().label, 18, 'bold')) + 30 + 4
   return (
     <view x={b().x} width={84} height={84}>
-      <view width={84} height={84} borderRadius={42} color="#00a4dc2e" alpha={b().selected && !props.focused ? 1 : 0} />
-      <view width={84} height={84} borderRadius={42} color="#ffffff38" border={{ width: 3, color: 0xffffffff }} alpha={props.focused ? 1 : 0} />
-      <view x={21} y={21} width={42} height={42} src={'icons/' + b().icon + '.webp'} color={b().active ? ACCENT : '#ffffffff'} alpha={b().disabled ? 0.3 : 1} />
+      <view width={84} height={84} borderRadius={42} color={theme().accentA(0.18)} alpha={b().selected && !props.focused ? 1 : 0} />
+      <view width={84} height={84} borderRadius={42} color={theme().os(0.22)} border={{ width: 3, color: hex(theme().focus) }} alpha={props.focused ? 1 : 0} />
+      <view x={21} y={21} width={42} height={42} src={'icons/' + b().icon + '.webp'} color={b().active ? theme().accent : theme().onSurface} alpha={b().disabled ? 0.3 : 1} />
       <view>
         <Show when={props.focused}>
-          <view x={42 - tipW() / 2} y={-63} width={tipW()} height={51} borderRadius={12} color="#000000c7" border={{ width: 2, color: hex('#ffffff73') }}>
-            <text fontFamily={uiFont('bold')} fontSize={18} x={17} y={2 + 8 + 5.9} color="#ffffffff">
+          <view x={42 - tipW() / 2} y={-63} width={tipW()} height={51} borderRadius={12} color="#000000c7" border={{ width: 2, color: hex(theme().os(0.45)) }}>
+            <text fontFamily={uiFont('bold')} fontSize={18} x={17} y={2 + 8 + 5.9} color={theme().onSurface}>
               {b().label}
             </text>
           </view>
@@ -396,7 +392,7 @@ export function SeekBar(props) {
         mountX={0.5}
         mountY={0.5}
         borderRadius={10.5}
-        color={props.focused ? '#ffffffff' : props.colors.thumb}
+        color={props.focused ? theme().onSurface : props.colors.thumb}
         shadow={THUMB_SHADOW}
         scale={props.focused ? 1.3 : 1}
       />

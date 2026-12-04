@@ -11,6 +11,7 @@ import { uiFont, fontFor, textWidth } from '../../text.js'
 import { hex } from '../../color.js'
 import { reactive } from '../../../state/reactive.js'
 import { SEE_ALL_TARGET, cardLine, mediaCard, musicArtUrl, musicCategories, openMusicItem, playSongFromAlbum, songSubtitle } from '../../../pages/Music/music.js'
+import { theme } from '../../theme.js'
 
 const RAIL_W = 248
 const INSET = 32
@@ -274,7 +275,7 @@ export default function QuickAccessMusic(props) {
       }}
       width={1920}
       height={1080}
-      color="#0a0a0aff"
+      color={theme().page}
       onFocusChanged={(has) => (st.active = has)}
       onLeft={() => {
         const z = st.zone
@@ -355,7 +356,7 @@ export default function QuickAccessMusic(props) {
             <view width={60} height={60} borderRadius={30} color="#00000059" />
             <view x={15} y={15} width={30} height={30} src="icons/nav_home.webp" />
           </view>
-          <text fontFamily={fontFor(name(), 'bold')} fontSize={24} x={96} y={16 + lineY((60 - 33) / 2, 33, 24)} maxWidth={140} maxLines={1} color="#ffffffff">
+          <text fontFamily={fontFor(name(), 'bold')} fontSize={24} x={96} y={16 + lineY((60 - 33) / 2, 33, 24)} maxWidth={140} maxLines={1} color={theme().onSurface}>
             {name()}
           </text>
           <For each={railRows()}>{(it) => <RailItem item={it} look={look()} focused={it.kind === 'item' && railSel(it.i)} />}</For>
@@ -363,14 +364,14 @@ export default function QuickAccessMusic(props) {
       </view>
       <view x={RAIL_W} width={CONTENT_W} height={1080} clipping>
         <view y={-st.scrollY} width={CONTENT_W} height={Math.max(1080, layout().end)}>
-          <text fontFamily={uiFont('bold')} fontSize={26} x={32} y={16 + lineY((40 - 33) / 2, 33, 26)} maxWidth={CONTENT_W - 64 - pillW() - 16} maxLines={1} color="#ffffffff">
+          <text fontFamily={uiFont('bold')} fontSize={26} x={32} y={16 + lineY((40 - 33) / 2, 33, 26)} maxWidth={CONTENT_W - 64 - pillW() - 16} maxLines={1} color={theme().onSurface}>
             {title()}
           </text>
           <view x={CONTENT_W - 32 - pillW()} y={16} width={pillW()} height={40}>
             <view x={-3} y={-3} width={pillW() + 6} height={46} borderRadius={23} color={NONE} border={{ width: 3, color: hex(look().focus) }} alpha={live() && st.zone === 'header' ? 1 : 0} />
             <view width={pillW()} height={40} borderRadius={20} color={look().os(0.08)} />
             <view x={16} y={11} width={18} height={18} src="icons/mus_filter.webp" />
-            <text fontFamily={uiFont('bold')} fontSize={14} x={42} y={lineY((40 - 33) / 2, 33, 14)} color="#ffffffff">
+            <text fontFamily={uiFont('bold')} fontSize={14} x={42} y={lineY((40 - 33) / 2, 33, 14)} color={theme().onSurface}>
               {filterLabel}
             </text>
           </view>
@@ -386,7 +387,7 @@ export default function QuickAccessMusic(props) {
                       <view width={64} height={64} borderRadius={10} src={tl.art} textureOptions={COVER} />
                     </Show>
                   </view>
-                  <text fontFamily={tl.font} fontSize={14} lineHeight={16.8} maxLines={2} x={76} y={tl.ty} maxWidth={QUICK_W - 86} color="#ffffffff">
+                  <text fontFamily={tl.font} fontSize={14} lineHeight={16.8} maxLines={2} x={76} y={tl.ty} maxWidth={QUICK_W - 86} color={theme().onSurface}>
                     {tl.label}
                   </text>
                 </view>

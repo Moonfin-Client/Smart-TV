@@ -2,7 +2,7 @@ import $L from '../../services/i18n.js'
 import { Show, createEffect, createMemo, on, onCleanup, onMount } from 'solid-js'
 import DetailModals from '../../ui/components/modals/DetailModals.jsx'
 import LoadingAnimation from '../../ui/components/shell/LoadingAnimation.jsx'
-import { AmbientBackground, QualityBadge, TrackInfo, LyricsPanel, QueuePanel, Dock, SeekBar, qualityLabel, PLAYER_ACCENT } from '../../ui/components/music/NowPlayingParts.jsx'
+import { AmbientBackground, QualityBadge, TrackInfo, LyricsPanel, QueuePanel, Dock, SeekBar, qualityLabel } from '../../ui/components/music/NowPlayingParts.jsx'
 import { trackArt } from '../../ui/components/music/trackArt.js'
 import { holdStep } from '../../ui/components/music/heldSeek.js'
 import { detailTokens } from '../Details/modern/tokens.js'
@@ -61,7 +61,7 @@ export default function NowPlaying() {
     lyricsError: '',
     lyricTime: 0,
     favorite: false,
-    palette: accentPalette(PLAYER_ACCENT),
+    palette: accentPalette(theme().accent.slice(0, 7)),
     modalOpen: false,
     // Where a seekbar scrub has got to. It lands once the presses stop.
     scrubTo: -1,
@@ -170,7 +170,7 @@ export default function NowPlaying() {
     }
     if (my.itemId !== id || !my.alive) return
     st.lyricsLoading = false
-    getAmbientPalette(trackArt(t), PLAYER_ACCENT).then((pal) => {
+    getAmbientPalette(trackArt(t), theme().accent.slice(0, 7)).then((pal) => {
       if (my.itemId === id && my.alive && pal) st.palette = pal
     })
   }
@@ -391,7 +391,7 @@ export default function NowPlaying() {
         return true
       }}
     >
-      <AmbientBackground palette={st.palette} bg="#0a0a0a" />
+      <AmbientBackground palette={st.palette} bg={theme().page.slice(0, 7)} />
       <view>
         <Show when={badge()}>
           <QualityBadge label={badge()} />
@@ -425,10 +425,10 @@ export default function NowPlaying() {
           focused={st.row === 'progress' && !st.modalOpen}
           colors={seekColors()}
         />
-        <text fontFamily={uiFont()} fontSize={18} x={48} y={timeY} color="#ffffffb3">
+        <text fontFamily={uiFont()} fontSize={18} x={48} y={timeY} color={theme().os(0.7)}>
           {formatPlaybackDuration(shown())}
         </text>
-        <text fontFamily={uiFont()} fontSize={18} x={1872} y={timeY} mountX={1} color="#ffffffb3">
+        <text fontFamily={uiFont()} fontSize={18} x={1872} y={timeY} mountX={1} color={theme().os(0.7)}>
           {trailing()}
         </text>
         <Dock y={956} buttons={buttons()} focus={dockFocus()} />
