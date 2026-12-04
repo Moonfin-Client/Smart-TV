@@ -755,6 +755,8 @@ export default function Home(props) {
     // Classic rows with the info area hand the title to it, and every other row goes straight to the backdrop.
     if (bandRow() && detail) detail.focusItem(card.raw)
     else {
+      // A title the info area still has on its way from a band row would replace this backdrop.
+      if (detail) detail.cancel()
       clearTimeout(backTimer)
       backTimer = setTimeout(() => setBackItem(card.raw), BACKDROP_SETTLE_MS)
     }
