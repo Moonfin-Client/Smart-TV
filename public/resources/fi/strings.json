@@ -3544,5 +3544,8 @@
     "{first} and {second} are recording this": "{first} ja {second} nauhoittavat tätä",
     "{name} also has this in My Recordings. Deleting removes it for everyone.": "{name} Tämä näkyy myös kohdassa ”Omat tallenteet”. Poistamalla se poistetaan kaikilta.",
     "{first} and {second} also have this in My Recordings. Deleting removes it for everyone.": "{first} and {second} Tämä näkyy myös kohdassa ”Omat tallenteet”. Poistamalla se poistetaan kaikilta.",
-    "Watch from the start": "Katso alusta alkaen"
+    "Watch from the start": "Katso alusta alkaen",
+    "Couldn't download this theme. Check your connection and try again.": "Tätä teemaa ei voitu ladata. Tarkista verkkoyhteytesi ja yritä uudelleen.",
+    "Keep mine": "Pidä omani",
+    "Restore my previous layout": "Palauta edellinen asettelu"
 }
