@@ -22,8 +22,6 @@ const PAD_Y = 23
 const BORDER = 2
 const NAME_H = 48
 const NAME_GAP = 13.4
-const PANEL_EDGE = hex('#ffffff0f')
-const NAME_EDGE = hex('#ffffff1a')
 const NO_CELL = { key: '', i: -1, x: 0, w: 0, title: '', titleX: 0, titleY: 0, radius: 0 }
 const NO_NAME = { k: '', cell: '', j: -1, x: 0, y: 0, w: 0, name: '', font: 'roboto', textY: 0, row: 0, cx: 0 }
 
@@ -207,7 +205,7 @@ export default function StageFacts(props) {
       }}
       onBack={() => close()}
     >
-      <view width={box().w} height={box().h} borderRadius={20} color={theme().os(0.03)} border={{ width: 1, color: PANEL_EDGE }} />
+      <view width={box().w} height={box().h} borderRadius={20} color={theme().os(0.03)} border={{ width: 1, color: hex(theme().os(0.06)) }} />
       <view width={box().w} height={box().h}>
         <For each={cellList.keys()}>
           {(k) => {
@@ -238,7 +236,7 @@ export default function StageFacts(props) {
             const on = () => nameOn(n())
             return (
               <view x={n().x} y={n().y} width={n().w} height={NAME_H}>
-                <view width={n().w} height={NAME_H} borderRadius={13} color={theme().os(0.04)} border={{ width: 2, color: NAME_EDGE }} alpha={on() ? 0 : 1} />
+                <view width={n().w} height={NAME_H} borderRadius={13} color={theme().os(0.04)} border={{ width: 2, color: hex(theme().os(0.1)) }} alpha={on() ? 0 : 1} />
                 <view width={n().w} height={NAME_H} borderRadius={13} color={theme().accentA(0.15)} border={{ width: 2, color: hex(t().focus) }} alpha={on() ? 1 : 0} />
                 <text
                   x={19}
