@@ -247,26 +247,32 @@ export default function Home(props) {
       if (active()) focusZone()
     }
   }
+  let featuredLoadSeq = 0
+  // Returns the published array (including [] for an intentional empty result), null on a failed draw,
+  // or undefined when superseded/skipped so redrawMediaBar never restores stale slides over a newer load.
   const fetchFreshFeatured = async (fallback = null) => {
     const key = cache.featuredConfigKey(settings.all())
     const hideWatched = settings.get('mediaBarHideWatched') === true
     const mem = cache.memoryCache
     // The bar already holds a set for these settings, and a new random draw would only reshuffle it —
     // unless Hide Watched is on, where items watched elsewhere should be pruned on refresh.
-    if (!hideWatched && mem.featuredItems && mem.featuredItems.length && mem.featuredConfigKey === key) return null
+    if (!hideWatched && mem.featuredItems && mem.featuredItems.length && mem.featuredConfigKey === key) return undefined
+    const seq = ++featuredLoadSeq
     const publishBar = (items) => {
       mem.featuredItems = items
       mem.featuredConfigKey = key
       showBar(items)
     }
     let items = []
+    let failed = false
     try {
       items = await loadFeaturedItems()
     } catch (e) {
+      failed = true
       console.warn('[home] media bar failed', e)
     }
-    // Discard stale results if settings changed while this load was in flight.
-    if (cache.featuredConfigKey(settings.all()) !== key) return null
+    // Discard stale results if a newer load started or settings changed while in flight.
+    if (seq !== featuredLoadSeq || cache.featuredConfigKey(settings.all()) !== key) return undefined
     if (items.length) {
       publishBar(items)
       return items
@@ -281,7 +287,7 @@ export default function Home(props) {
     mem.featuredItems = []
     mem.featuredConfigKey = key
     showBar([])
-    return null
+    return failed ? null : []
   }
   // Items already remembered show on the spot, and a fresh draw only follows if the bar's settings changed.
   const primeFeatured = async (remembered, rememberedKey) => {
@@ -310,7 +316,7 @@ export default function Home(props) {
     const current = cache.memoryCache.featuredItems
     cache.memoryCache.featuredItems = null
     try {
-      if (!(await fetchFreshFeatured(current))) cache.memoryCache.featuredItems = current
+      if ((await fetchFreshFeatured(current)) === null) cache.memoryCache.featuredItems = current
     } finally {
       drawing = false
     }
