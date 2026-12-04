@@ -272,7 +272,6 @@ const makeActions = (page, data) => {
     openLibraries: () => push({ view: 'libraries', returnFocusTo: 'setting-hideLibraries' }),
     openLibraryOrder: () => push({ view: 'libraryOrder', returnFocusTo: 'setting-libraryOrder' }),
     openParentalControls: () => push({ view: 'blockedRatings', returnFocusTo: 'setting-parentalControls' }),
-    openRowImageTypes: () => push({ view: 'rowImageTypes', returnFocusTo: 'setting-rowImageTypes' }),
     openImdbLists: () => push({ view: 'imdbLists', returnFocusTo: 'setting-imdbLists' }),
     openSeasonalRow: () => push({ view: 'seasonalRow', returnFocusTo: 'setting-seasonalRow' }),
     openExternalTmdbLists: () => push({ view: 'externalTmdbLists', returnFocusTo: 'setting-externalTmdbLists' }),

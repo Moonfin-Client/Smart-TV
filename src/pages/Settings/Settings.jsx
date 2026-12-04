@@ -566,7 +566,8 @@ export default function Settings(props) {
     if (cv.view !== 'options' || !cv.settingKey) return
     const option = cv.options[index]
     if (!option) return
-    setTrying({ key: cv.settingKey, value: option.value, index })
+    // A picker over part of a setting tries the whole value the choice gives.
+    setTrying({ key: cv.settingKey, value: cv.tryValue ? cv.tryValue(option.value) : option.value, index })
     if (SCENE_BY_KEY[cv.settingKey]) setScene(SCENE_BY_KEY[cv.settingKey])
   }
   const applySetting = (key, value) => {

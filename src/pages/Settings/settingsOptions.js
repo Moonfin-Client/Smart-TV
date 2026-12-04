@@ -331,12 +331,6 @@ export const getImageTypeOptions = () => [
 	{ value: 'banner', label: $L('Banner') }
 ];
 
-export const getHomeRowsStyleOptions = () => [
-	{ value: 'v2', label: $L('Modern') },
-	{ value: 'v1', label: $L('Classic') },
-	{ value: 'carousel', label: $L('Carousel') }
-];
-
 export const getHomeBackdropStyleOptions = () => [
 	{ value: 'off', label: $L('Off') },
 	{ value: 'fullScreen', label: $L('Full Screen') },
