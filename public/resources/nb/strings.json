@@ -1058,5 +1058,8 @@
     "Unavailable": "Utilgjengelig",
     "Recently Released Episodes": "Nylig utgitte episoder",
     "Date Added (Newest First)": "Lagt til (nyeste først)",
-    "Date Added (Oldest First)": "Lagt til (eldste først)"
+    "Date Added (Oldest First)": "Lagt til (eldste først)",
+    "Go to Album": "Gå til Album",
+    "Go to Artist": "Gå til artist",
+    "This theme couldn't be loaded.": "Dette temaet kunne ikke lastes inn."
 }
