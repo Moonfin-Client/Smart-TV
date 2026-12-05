@@ -34,7 +34,7 @@ import {
   classifyError, detectServerType, getConnectionMessage, getSignInMessage, isSignInForbidden, isVersionSupported,
   supportsQuickConnectWebLink, INVALID_ADDRESS, SERVER_NOT_JELLYFIN, VERSION_UNSUPPORTED, INSECURE_CERT, MIN_SERVER_VERSION,
 } from '../utils/connectionErrors.js'
-import { forgottenPinUsername, noteProvedSignIn } from '../utils/signInPin.js'
+import { forgottenPinUsername, noteProvedSignIn, takeProvedSignIn } from '../utils/signInPin.js'
 import * as auth from '../state/auth.js'
 import * as settings from '../state/settings.js'
 import { getStore } from '../state/store.js'
@@ -1010,12 +1010,15 @@ export default function Login(props) {
         s.status = $L('Signing in...')
       })
       const turn = opened
+      const url = s.server.url
       // A switch that throws is a failed one, so the screen unlocks and sign-in takes over.
       const ok = await auth.switchUser(s.server.serverId, user.id).catch(() => false)
       batch(() => {
         s.isConnecting = false
         s.status = ''
       })
+      // The proof was for this switch. Left behind, a later pick without a sign in would use it.
+      if (!ok) takeProvedSignIn(url, user.id)
       if (gone || turn !== opened) return
       if (ok) {
         await finishLogin()
