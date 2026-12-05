@@ -115,8 +115,12 @@ export default function Home(props) {
   let slots = []
   let ctx = null
   let gen = 0
+  // Counts load() runs, and only the latest one ends loading.
+  let loadRun = 0
   let rowsKey
   let barKey
+  // The latest bar draw started, which a load waits on before clearing the skeleton.
+  let barPending = null
   let paging = {}
   let touched = false
   let stale = false
@@ -246,11 +250,22 @@ export default function Home(props) {
       if (active()) focusZone()
     }
   }
-  const fetchFreshFeatured = async (fallback = null) => {
+  // Only the latest draw publishes, so one started under older settings can't land over a newer one.
+  // drawKey holds the settings the latest draw is for.
+  let barDraw = 0
+  let drawKey = null
+  // `force` draws even when the bar already holds a set for these settings (a redraw).
+  const fetchFreshFeatured = async (fallback = null, force = false) => {
     const key = cache.featuredConfigKey(settings.all())
     const mem = cache.memoryCache
     // The bar already holds a set for these settings, and a new random draw would only reshuffle it.
-    if (mem.featuredItems && mem.featuredItems.length && mem.featuredConfigKey === key) return null
+    // A draw still out for other settings is dropped, and one for these settings (a redraw) still lands.
+    if (!force && mem.featuredItems && mem.featuredItems.length && mem.featuredConfigKey === key) {
+      if (drawKey !== key) ++barDraw
+      return null
+    }
+    const mine = ++barDraw
+    drawKey = key
     const publishBar = (items) => {
       mem.featuredItems = items
       mem.featuredConfigKey = key
@@ -262,12 +277,14 @@ export default function Home(props) {
     } catch (e) {
       console.warn('[home] media bar failed', e)
     }
+    if (mine !== barDraw) return null
     if (items.length) {
       publishBar(items)
       return items
     }
+    // The fallback is already cached under the settings it was drawn for, so a later draw tries again.
     if (fallback && fallback.length) {
-      publishBar(fallback)
+      showBar(fallback)
       return fallback
     }
     showBar([])
@@ -284,23 +301,19 @@ export default function Home(props) {
     }
     await fetchFreshFeatured(remembered)
   }
-  const loadBar = () => {
+  const loadBar = (featured = [cache.memoryCache.featuredItems, cache.memoryCache.featuredConfigKey]) => {
     barKey = featuredKey()
-    if (!barEnabled()) {
-      showBar([])
-      return Promise.resolve()
-    }
-    return primeFeatured(cache.memoryCache.featuredItems, cache.memoryCache.featuredConfigKey)
+    barPending = barEnabled() ? primeFeatured(featured[0], featured[1]) : (showBar([]), Promise.resolve())
   }
   // A new random set, drawn while the current one stays up and kept if the draw fails.
   let drawing = false
   const redrawMediaBar = async () => {
     if (drawing || !barEnabled()) return
     drawing = true
-    const current = cache.memoryCache.featuredItems
-    cache.memoryCache.featuredItems = null
+    // The current set stays in the cache meanwhile, so a draw that overlaps this one keeps it too.
+    barPending = fetchFreshFeatured(cache.memoryCache.featuredItems, true)
     try {
-      if (!(await fetchFreshFeatured(current))) cache.memoryCache.featuredItems = current
+      await barPending
     } finally {
       drawing = false
     }
@@ -432,6 +445,7 @@ export default function Home(props) {
   // Loading clears once both the bar's titles and the first phase's rows are in, or the first rows
   // when there's no bar. The bar is asked for alongside those rows rather than after.
   const load = async () => {
+    const run = ++loadRun
     setLoading(true)
     setMode(barEnabled() ? 'bar' : 'rows')
     // Signing in as someone else throws the rows away. An ordinary load keeps them.
@@ -441,11 +455,11 @@ export default function Home(props) {
       cache.resetEmptySections()
       cache.memoryCache.owner = who
     }
-    let barRead
+    let started = false
     const startBar = (featured) => {
-      if (barRead !== undefined) return
-      barKey = featuredKey()
-      barRead = barEnabled() ? primeFeatured(featured[0], featured[1]) : (showBar([]), null)
+      if (started) return
+      started = true
+      loadBar(featured)
     }
     try {
       const got = await loadRows(startBar)
@@ -453,7 +467,11 @@ export default function Home(props) {
       startBar(got.featured)
       // The other sections load alongside the bar.
       if (got.after) got.after()
-      if (mode() === 'bar') await barRead
+      // A bar setting changed meanwhile starts a newer draw, and the load waits for that one.
+      for (let read; run === loadRun && mode() === 'bar' && read !== barPending; ) {
+        read = barPending
+        await read
+      }
     } catch (e) {
       console.warn('[home] load failed', e)
     }
@@ -462,6 +480,7 @@ export default function Home(props) {
     // shortcut: this calls requestAnimationFrame from a page. Move it behind src/platform if a
     // target lacks it.
     if (mode() === 'bar') await new Promise((resolve) => requestAnimationFrame(resolve))
+    if (run !== loadRun) return
     setLoading(false)
     markHomeReady()
     // An overlay opened while Home loaded (who's watching, an update, a message) keeps focus, and
@@ -479,6 +498,13 @@ export default function Home(props) {
       return
     }
     stale = false
+    // Row settings that land while Home still loads (the server's, just after sign-in) start the
+    // load over, bar included. Reloading only the rows would leave that load waiting on rows it no
+    // longer owns, and the skeleton up for good.
+    if (rowsChanged && loading()) {
+      load()
+      return
+    }
     // A bar switched on comes in above the rows, reached with Up, so focus never moves under the viewer.
     if (barChanged) loadBar()
     if (rowsChanged) loadRows().then((got) => got.after && got.g === gen && got.after())
