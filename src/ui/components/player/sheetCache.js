@@ -85,9 +85,7 @@ export const whenTileLoaded = (url, tile, done) => {
   if (waiting[key]) return
   if (!isMeasured(url, tile)) {
     waiting[key] = true
-    const settle = () => {
-      delete waiting[key]
-    }
+    const settle = () => delete waiting[key]
     measureSheet(url, tile).then(() => {
       settle()
       whenTileLoaded(url, tile, done)

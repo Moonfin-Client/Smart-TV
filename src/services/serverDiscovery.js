@@ -12,7 +12,9 @@ import {plexVersion} from './plexMapper';
 import {isSiloSystemInfo} from './siloMapper';
 
 const REQUEST_TIMEOUT = 1200;
-const MAX_IN_FLIGHT = 16;
+// Fire TV probes fewer addresses at once, since the probes share its one slow thread with the UI and each Plex or
+// Silo probe goes through the shell.
+const MAX_IN_FLIGHT = isVega() ? 8 : 16;
 const COMMON_PORTS = [8096, 8920];
 // Plex answers on its own port, over plain http on a LAN, since its certificate names a plex.direct host and not the address.
 const PLEX_PORT = 32400;
@@ -232,15 +234,11 @@ const probeServer = async (baseUrl, state) => {
 	return null;
 };
 
-// On Fire TV the walk shares one slow thread with the UI, and every Plex and Silo probe is a round trip through the
-// shell, so it asks fewer addresses at once there.
-const VEGA_MAX_IN_FLIGHT = 8;
-
 const probeCandidates = async (candidates, state) => {
 	if (candidates.length === 0 || state.canceled) return;
 
 	let next = 0;
-	const workerCount = Math.min(candidates.length, isVega() ? VEGA_MAX_IN_FLIGHT : MAX_IN_FLIGHT);
+	const workerCount = Math.min(candidates.length, MAX_IN_FLIGHT);
 	const workers = [];
 	for (let i = 0; i < workerCount; i++) {
 		workers.push((async () => {
