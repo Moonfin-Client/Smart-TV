@@ -421,6 +421,7 @@ const extractAudioStreams = (mediaSource) => {
 			bitRate: s.BitRate,
 			sampleRate: s.SampleRate,
 			isDefault: s.IsDefault,
+			isOriginal: s.IsOriginal === true,
 			isForced: s.IsForced,
 			isAudioDescription: s.IsAudioDescription
 		}));

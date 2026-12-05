@@ -71,6 +71,7 @@ export const selectPreferredAudioStream = (audioStreams, settings = {}) => {
 	const {
 		audioLanguage,
 		fallbackAudioLanguage,
+		originalLanguage,
 		preferDefaultAudioTrack = false,
 		preferAudioDescription = false,
 		explicitAudioIndex,
@@ -104,6 +105,15 @@ export const selectPreferredAudioStream = (audioStreams, settings = {}) => {
 	}
 
 	for (const language of [audioLanguage, fallbackAudioLanguage, 'eng']) {
+		if (String(language || '').trim().toLowerCase() === 'originallanguage') {
+			const originalFlagged = candidates.filter((stream) => stream.isOriginal === true);
+			if (originalFlagged.length) return preferRemembered(originalFlagged, prefs);
+			if (originalLanguage) {
+				const originalMatches = candidates.filter((stream) => languageMatches(stream.language, originalLanguage));
+				if (originalMatches.length) return preferRemembered(originalMatches, prefs);
+			}
+			continue;
+		}
 		const matches = candidates.filter((stream) => languageMatches(stream.language, language));
 		if (matches.length) return preferRemembered(matches, prefs);
 	}
