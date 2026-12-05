@@ -35,7 +35,7 @@ import {
   classifyError, detectServerType, getConnectionMessage, getSignInMessage, isSignInForbidden, isVersionSupported,
   supportsQuickConnectWebLink, INVALID_ADDRESS, SERVER_NOT_JELLYFIN, VERSION_UNSUPPORTED, INSECURE_CERT, MIN_SERVER_VERSION,
 } from '../utils/connectionErrors.js'
-import { forgottenPinUsername, noteProvedSignIn } from '../utils/signInPin.js'
+import { forgottenPinUsername, noteProvedSignIn, takeProvedSignIn } from '../utils/signInPin.js'
 import * as auth from '../state/auth.js'
 import * as settings from '../state/settings.js'
 import { flushSettingsPush } from '../state/settingsSync.js'
@@ -1024,6 +1024,8 @@ export default function Login(props) {
           s.status = ''
         })
       }
+      // The proof was for this switch. Left behind, a later pick without a sign in would use it.
+      takeProvedSignIn(s.server.url, user.id)
       goToSignIn(s.server, user)
       return
     }
