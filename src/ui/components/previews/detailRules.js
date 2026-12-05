@@ -38,7 +38,7 @@ export const detailMeta = (item, s) => arrange(DETAIL_METADATA, { order: s[DETAI
 
 // A 4K HDR film with surround sound, labeled by the same helper the details screen uses.
 const SAMPLE_MEDIA = { MediaSources: [{ Container: 'mkv', MediaStreams: [
-  { Type: 'Video', Width: 3840, VideoRangeType: 'HDR10', Codec: 'hevc' },
+  { Type: 'Video', Width: 3840, Height: 2160, VideoRangeType: 'HDR10', Codec: 'hevc' },
   { Type: 'Audio', Channels: 6, Codec: 'eac3' },
 ] }] }
 const SAMPLE_FILE_BYTES = 26.4 * 1024 * 1024 * 1024

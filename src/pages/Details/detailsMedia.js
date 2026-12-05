@@ -3,7 +3,7 @@
 
 import $L from '../../services/i18n.js';
 
-import {getImageUrl} from '../../utils/helpers';
+import {getImageUrl, videoResolutionLabel} from '../../utils/helpers';
 import {videoRangeBadges} from '../../utils/videoRange';
 
 // Caps that match the mobile clients, so a title forced down on one device looks the
@@ -120,9 +120,8 @@ export const getMediaBadges = (item, versionIndex = 0) => {
 	const audio = streams.find(s => s.Type === 'Audio');
 
 	if (video) {
-		if (video.Width >= 3800) badges.push({type: 'badge4k', label: $L('4K')});
-		else if (video.Width >= 1900) badges.push({type: 'badgeHd', label: $L('1080p')});
-		else if (video.Width >= 1260) badges.push({type: 'badgeHd', label: $L('720p')});
+		const resolution = videoResolutionLabel({MediaStreams: streams});
+		if (resolution) badges.push({type: 'badgeResolution', label: resolution});
 
 		videoRangeBadges(video).forEach((label) => {
 			badges.push({type: label.indexOf('DV') === 0 ? 'badgeDv' : 'badgeHdr', label: $L(label)});
