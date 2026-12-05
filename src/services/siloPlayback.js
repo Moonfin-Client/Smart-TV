@@ -32,17 +32,25 @@ const TRAITS = {
 // own player plays it, which is what lets Silo keep a copied Dolby Vision track marked as Dolby Vision.
 // Tizen's AVPlay fails on HEVC copied into fMP4 HLS on several firmwares (2018 and 2019 sets above all), and its Jellyfin
 // profile sends H.264 and HEVC as TS for that reason, so Silo's HLS copies are asked for in MPEG-TS there too.
-const PLATFORM_TRAITS = {webos: {playsProgressive: false, playsHlsNatively: true}, tizen: {wantsMpegtsHlsCopies: true}};
+// webOS (the element's audioTracks) and Tizen (AVPlay) put any audio track of the original file on themselves, so a
+// non-default track still direct plays. Without the claim Silo remuxes for it, and on webOS an AV1 file that can't go
+// in HLS is then transcoded. The Fire TV WebView has no audioTracks, and the Xbox has them only through the console
+// player, which its capabilities report.
+const PLATFORM_TRAITS = {
+	webos: {playsProgressive: false, playsHlsNatively: true, selectsAnyAudioTrack: true},
+	tizen: {wantsMpegtsHlsCopies: true, selectsAnyAudioTrack: true}
+};
 
 // Tizen before 6 can't play HEVC in fMP4 HLS, which is the only way Silo packages an HEVC encode.
 export const siloTraitsFor = (platform, capabilities) => ({
 	...TRAITS,
 	...PLATFORM_TRAITS[platform],
-	...(platform === 'tizen' && capabilities?.tizenVersion < 6 ? {playsHevcFmp4Hls: false} : null)
+	...(platform === 'tizen' && capabilities?.tizenVersion < 6 ? {playsHevcFmp4Hls: false} : null),
+	...(typeof capabilities?.selectsAnyAudioTrack === 'boolean' ? {selectsAnyAudioTrack: capabilities.selectsAnyAudioTrack} : null)
 });
 
-// Only Tizen's traits depend on the TV, and Tizen keeps its capabilities after the first read.
-const READS_CAPABILITIES = ['tizen'];
+// Only Tizen's and the Xbox's traits depend on the TV, and both keep their capabilities after the first read.
+const READS_CAPABILITIES = ['tizen', 'xbox'];
 
 export const siloNewUuid = () => {
 	const bytes = [];
@@ -668,6 +676,7 @@ export const createSiloPlayback = ({call, getBaseUrl, getUserId, getAccessToken,
 		const ticks = session.source?.RunTimeTicks;
 		if (onPlaying) onPlaying(session.itemId, info.MediaSources[0].Id, ticks > 0 ? ticks / TICKS_PER_SECOND : null, session.source);
 		session.audioStreamIndex = info.MediaSources[0].DefaultAudioStreamIndex;
+		session.playingAudioStreamIndex = session.audioStreamIndex;
 		session.subtitleStreamIndex = info.MediaSources[0].DefaultSubtitleStreamIndex;
 		return info;
 	};
@@ -706,8 +715,9 @@ export const createSiloPlayback = ({call, getBaseUrl, getUserId, getAccessToken,
 		const startBody = ({installationId, features}) => {
 			const caps = siloCapabilitiesFromDeviceProfile(body.DeviceProfile || {}, siloTraitsFor(platform, device), features, file.source?.Container);
 			// The player's fallback starts a new session with direct play off, after the original file failed to play
-			// here. Without this Silo plans the same original file again.
-			if (body.EnableDirectPlay === false && caps.deliveries?.original_http) {
+			// here, and a setting can have it off for every title. The TV can also refuse the asked track from the
+			// file. Without this Silo plans the original file anyway.
+			if ((body.EnableDirectPlay === false || body.DirectPlayFailed === true || (body.AudioNotNative === true && body.AudioStreamIndex != null)) && caps.deliveries?.original_http) {
 				caps.deliveries.original_http = {...caps.deliveries.original_http, enabled: false};
 			}
 			const context = siloPlaybackContext({platform, appVersion: getDeviceInfo().appVersion, capabilities: caps});
@@ -764,6 +774,7 @@ export const createSiloPlayback = ({call, getBaseUrl, getUserId, getAccessToken,
 			ended: false,
 			planAttemptId: siloNewUuid(),
 			attemptedPlanKeys: [],
+			offOriginal: false,
 			recoveries: 0,
 			bandwidthCapKbps: sent.bandwidth_cap_kbps || null
 		};
@@ -804,10 +815,17 @@ export const createSiloPlayback = ({call, getBaseUrl, getUserId, getAccessToken,
 			if (session.ended || session.stopping) throw new Error(`The Silo session for ${session.itemId} ended`);
 		}
 		const plan = session.plan;
-		// The original file was asked for again with direct play off: it failed here, so Silo tries something else.
-		const failure = body.EnableDirectPlay === false && plan.delivery === 'original_http';
 		const changes = (asked, playing) => asked != null && asked !== playing;
-		const trackChange = !failure && (changes(body.AudioStreamIndex, session.audioStreamIndex) || changes(body.SubtitleStreamIndex, session.subtitleStreamIndex));
+		const direct = plan.delivery === 'original_http';
+		const playing = session.playingAudioStreamIndex;
+		// The track the player plays is the plan's, or on the original file one the player switched to itself and
+		// sets again after a reload. Asking for another one changes the audio.
+		const audioChange = changes(body.AudioStreamIndex, session.playingAudioStreamIndex);
+		const offPlan = changes(body.AudioStreamIndex, session.audioStreamIndex);
+		// The original file failed here, or the TV can't play the plan's own track from it, so Silo tries something
+		// else.
+		const failure = direct && (body.DirectPlayFailed === true || (body.AudioNotNative === true && body.AudioStreamIndex != null && !offPlan));
+		const trackChange = !failure && (audioChange || changes(body.SubtitleStreamIndex, session.subtitleStreamIndex));
 		const qualityChange = !failure && !trackChange && kbps(body.MaxStreamingBitrate) !== session.bandwidthCapKbps;
 		let operation = 'seek_reanchor';
 		if (failure) operation = 'failure_recovery';
@@ -823,9 +841,13 @@ export const createSiloPlayback = ({call, getBaseUrl, getUserId, getAccessToken,
 		}
 		const fileId = String(plan.effective_media_file_id);
 		const tracks = selectedTracks(plan);
-		if (trackChange) {
+		// A new route carries the track asked for, which on the original file can be one the player switched to
+		// itself. A reanchor keeps the route, and the player sets that track again.
+		if (offPlan && operation !== 'seek_reanchor') {
 			const audio = session.source && body.AudioStreamIndex != null ? siloTrackForStreamIndex(session.source, body.AudioStreamIndex) : null;
 			if (audio && audio.kind === 'audio') tracks.audio = {id: `file:${fileId}:audio:${audio.ordinal}`, index: audio.ordinal};
+		}
+		if (trackChange) {
 			if (body.SubtitleStreamIndex === -1) {
 				delete tracks.subtitle;
 			} else if (body.SubtitleStreamIndex != null) {
@@ -834,6 +856,13 @@ export const createSiloPlayback = ({call, getBaseUrl, getUserId, getAccessToken,
 			}
 		}
 		const first = session.startBody;
+		// A track the TV refused from the original file keeps Silo off the file for the rest of the session, as it does
+		// for a session started with one.
+		if (body.AudioNotNative === true && body.AudioStreamIndex != null) session.offOriginal = true;
+		const deliveries = first.client_playback_context?.deliveries;
+		const context = session.offOriginal && deliveries?.original_http
+			? {...first.client_playback_context, deliveries: {...deliveries, original_http: {...deliveries.original_http, enabled: false}}}
+			: first.client_playback_context;
 		const sent = {
 			protocol_version: 3,
 			client_features: first.client_features,
@@ -850,7 +879,7 @@ export const createSiloPlayback = ({call, getBaseUrl, getUserId, getAccessToken,
 			metered: first.metered || false,
 			selected_tracks: tracks,
 			client_capabilities: first.client_capabilities,
-			client_playback_context: first.client_playback_context,
+			client_playback_context: context,
 			installation_id: session.installationId,
 			...(failure ? {failure: {classification: 'playback_error'}} : null),
 			...(session.bandwidthCapKbps ? {bandwidth_cap_kbps: session.bandwidthCapKbps} : null)
@@ -880,7 +909,14 @@ export const createSiloPlayback = ({call, getBaseUrl, getUserId, getAccessToken,
 		// A lane given up on gets another try.
 		if (onSessionPlaying) onSessionPlaying(laneOf(session));
 		await freshenStreamAuth();
-		return playingTracks(session, asPlaybackInfo(session, body.SubtitleStreamIndex));
+		const noted = session.playingAudioStreamIndex;
+		const info = playingTracks(session, asPlaybackInfo(session, body.SubtitleStreamIndex));
+		// A track the player switched to itself while Silo answered is still the one on. Otherwise a reanchor that stays
+		// on the same original file plays the track the player asked with, which it sets again.
+		const sameFile = next.delivery === 'original_http' && String(next.effective_media_file_id) === fileId;
+		if (sameFile && direct && noted !== playing) session.playingAudioStreamIndex = noted;
+		else if (operation === 'seek_reanchor' && sameFile && body.AudioStreamIndex != null) session.playingAudioStreamIndex = body.AudioStreamIndex;
+		return info;
 	};
 
 	const liveSessionOf = (itemId) => Object.keys(sessions).map((id) => sessions[id]).find((s) => s.itemId === itemId && !s.ended && !s.stopping);
@@ -978,6 +1014,11 @@ export const createSiloPlayback = ({call, getBaseUrl, getUserId, getAccessToken,
 			}
 		},
 
+		// The player switched the original file to another of its tracks itself.
+		noteAudioPlaying: (playSessionId, streamIndex) => {
+			const session = sessions[playSessionId];
+			if (session) session.playingAudioStreamIndex = streamIndex;
+		},
 		reportPlaybackStopped: (info) => {
 			const session = sessions[info?.PlaySessionId];
 			if (!session) return Promise.resolve(null);

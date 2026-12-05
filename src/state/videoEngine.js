@@ -44,6 +44,7 @@ const START_TIMEOUT_MS = 120000
 // as the backstop for a stream whose position sits still.
 const SETTLE_MS = 2000
 const RESUME_CHECK_MS = 5000
+const MUST_APPLY_LIST_MS = 3000
 const AVPLAY_SCREEN = { width: 1920, height: 1080 }
 
 let mode = null
@@ -274,6 +275,18 @@ const firstTimes = () => {
   const list = video.audioTracks
   if (list && list.length > 1) {
     if (enableAudioTrack(p.streamIndex, p.audioStreams) < 0 && !p.afterReload) emit('audioMismatch', p.streamIndex)
+    pendingAudio = null
+  } else if (p.mustApply && (!list || list.length <= 1)) {
+    // Silo sent the original file for a pick it trusted the player with (mustApply), so a TV that lists no tracks, or
+    // one that isn't the pick, has the server send the track instead of playing the file's default. A list can still
+    // fill after playback starts (the Xbox host sends its tracks later), so an empty or unmatched one gets a few seconds.
+    const at = list && list.length === 1 ? matchAudioTrack(list, p.audioStreams, p.streamIndex, playsNatively) : -1
+    if (at === 0) list[0].enabled = true
+    else if (list) {
+      if (p.listUntil == null) p.listUntil = Date.now() + MUST_APPLY_LIST_MS
+      if (Date.now() < p.listUntil) return
+    }
+    if (at !== 0 && !p.afterReload) emit('audioMismatch', p.streamIndex)
     pendingAudio = null
   } else if (!list || list.length > 0) pendingAudio = null
 }
@@ -513,6 +526,11 @@ const applyPendingTracks = () => {
         const now = (tz.avplayGetCurrentTracks().find((t) => t.type === 'AUDIO') || {}).index
         if (now !== at) tz.avplaySelectTrack('AUDIO', at)
         p.audioApplied = true
+      } else if (expired && p.audioMustApply) {
+        // Silo sent the original file for a pick it trusted the player with, so the server sends the track rather
+        // than AVPlay guessing at its own numbering.
+        p.audioApplied = true
+        emit('audioMismatch', p.audioIndex)
       } else if (expired) {
         // AVPlay's own pick is silence when the set can't decode it, so the stream index is tried,
         // but only when AVPlay listed that index itself.
@@ -526,7 +544,10 @@ const applyPendingTracks = () => {
         p.audioApplied = true
       }
     } catch (e) {
-      if (expired) p.audioApplied = true
+      if (expired && !p.audioApplied) {
+        p.audioApplied = true
+        if (p.audioMustApply) emit('audioMismatch', p.audioIndex)
+      }
     }
   }
   if (!p.subApplied && p.subStream) {
@@ -720,7 +741,7 @@ const settle = () => {
 }
 
 // opts: url, mimeType, playMethod, mediaSource, startSeconds, isLive, runTimeSeconds, startDelayMs,
-// forceHlsJs (the H.264 fallback), audio ({ streamIndex, audioStreams, afterReload }: a pick to put
+// forceHlsJs (the H.264 fallback), audio ({ streamIndex, audioStreams, afterReload, mustApply }: a pick to put
 // on in the player), nativeSub ({ stream, streams }: Tizen's embedded track), hold (load and wait on
 // the first frame for play(), with 'held' once it's there).
 export const open = async (opts) => {
@@ -769,6 +790,7 @@ export const open = async (opts) => {
         ? {
             audioIndex: a ? a.streamIndex : null,
             audioApplied: !a,
+            audioMustApply: !!(a && a.mustApply && !a.afterReload),
             audioStreams: (a && a.audioStreams) || [],
             subStream: sub ? sub.stream : null,
             subApplied: !sub,
