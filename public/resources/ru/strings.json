@@ -2590,5 +2590,6 @@
     "{first} and {second} are recording this": "{first} и {second} тоже записывают это",
     "{name} also has this in My Recordings. Deleting removes it for everyone.": "Эта запись также есть в списке пользователя {name}. Удаление сотрёт её для всех.",
     "{first} and {second} also have this in My Recordings. Deleting removes it for everyone.": "Эта запись также есть у пользователей {first} и {second}. Удаление сотрёт её для всех.",
-    "Watch from the start": "Смотреть сначала"
+    "Watch from the start": "Смотреть сначала",
+    "All libraries": "Все библиотеки"
 }
