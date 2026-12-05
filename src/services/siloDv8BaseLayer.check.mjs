@@ -1,12 +1,15 @@
 // A Dolby Vision profile 8 file on a TV without Dolby Vision: webOS and Tizen play its HDR10 base layer, so they claim
 // client_dv8_base_layer_fallback_v1 and Silo can send the original file instead of a remux without the Dolby Vision.
-// A failed original file drops the claim for the rest of the session.
+// A failed original file drops the claim for the rest of the session. A direct play without the Dolby Vision names the
+// lost range, and Details shows it under a direct play.
 //   node --conditions=browser src/services/siloDv8BaseLayer.check.mjs
 import assert from 'node:assert/strict'
 import { registerHooks } from 'node:module'
 
 registerHooks({
   resolve(spec, ctx, next) {
+    // Details asks for the set's device profile, which needs the TV.
+    if (/detailPlaybackInfo/.test(ctx.parentURL || '') && /services\/deviceProfile$/.test(spec)) return { url: 'data:text/javascript,export const getDeviceProfile = async () => null', shortCircuit: true }
     if (spec.startsWith('.') && !/\.m?js$/.test(spec)) spec += '.js'
     return next(spec, ctx)
   },
@@ -92,8 +95,9 @@ const DeviceProfile = profile(HDR10_NO_DV)
 const original = (body) => body.client_playback_context.deliveries.original_http
 const started = await silo.getPlaybackInfo(ITEM, { MediaSourceId: '235', DeviceProfile }, item)
 assert.ok(original(sent[0]).validated_claims.includes(CLAIM))
-// The base layer plays as the original file.
+// The base layer plays as the original file, and says the Dolby Vision is left out.
 assert.equal(started.MediaSources[0].SupportsDirectPlay, true)
+assert.deepEqual(started.MediaSources[0].TranscodeReasons, ['VideoRangeTypeNotSupported'])
 
 const again = (extra) => silo.getPlaybackInfo(ITEM, { MediaSourceId: '235', DeviceProfile, StartTimeTicks: 300000000, DirectPlayFailed: false, ...extra }, item)
 await again({})
@@ -106,11 +110,22 @@ assert.ok(!original(sent[2]).validated_claims.includes(CLAIM), 'a failed origina
 assert.notEqual(original(sent[2]).enabled, false, 'the original file stays on offer for other reasons')
 assert.ok(original(sent[2]).validated_claims.includes('client_selected_audio_track_v1'), 'other claims stay')
 assert.equal(fallback.MediaSources[0].SupportsDirectPlay, false)
+assert.deepEqual(fallback.MediaSources[0].TranscodeReasons, ['VideoRangeTypeNotSupported'])
 
 await again({ MaxStreamingBitrate: 20000000 })
 assert.equal(sent[3].operation, 'quality_change')
 assert.ok(!original(sent[3]).validated_claims.includes(CLAIM), 'and stays dropped')
 // The start's offer is untouched for later sessions.
 assert.ok(original(sent[0]).validated_claims.includes(CLAIM))
+
+// Details reads a direct play's reasons from the source, and only from a direct play's own list.
+const { fetchDetailPlaybackInfo } = await import('../pages/Details/detailPlaybackInfo.js')
+const preview = (source, result = {}) => fetchDetailPlaybackInfo({ getPlaybackInfo: async () => ({ ...result, MediaSources: [source] }) }, { itemId: ITEM, serverType: 'jellyfin' })
+const reasonsOf = async (source, result) => (await preview(source, result)).directPlayReasons
+assert.deepEqual(await reasonsOf({ Id: '1', SupportsDirectPlay: true, TranscodeReasons: ['VideoRangeTypeNotSupported'] }), ['VideoRangeTypeNotSupported'])
+assert.deepEqual(await reasonsOf({ Id: '1', SupportsDirectPlay: true }), [])
+// Plex puts an empty list on the result; a server's reasons for a transcode stay out of the direct play line.
+assert.deepEqual(await reasonsOf({ Id: '1', SupportsDirectPlay: true }, { TranscodeReasons: ['ContainerNotSupported'] }), [])
+assert.deepEqual(await reasonsOf({ Id: '1', SupportsDirectPlay: false, TranscodeReasons: ['ContainerNotSupported'] }), [])
 
 console.log('ok siloDv8BaseLayer')

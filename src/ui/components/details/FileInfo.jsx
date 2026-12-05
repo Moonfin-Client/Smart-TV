@@ -220,8 +220,11 @@ export default function FileInfo(props) {
       if (mine !== key) return
       if (!result) return setPlayStatus('empty')
       const src = result.source || {}
+      const direct = result.directPlayReasons || []
       const reasons = result.supportsDirectPlay
-        ? []
+        ? direct.length
+          ? buildDirectPlayReasonItems({ serverReasons: direct, mediaSource: {}, settings: s })
+          : []
         : buildDirectPlayReasonItems({
             serverReasons: result.transcodeReasons,
             mediaSource: {

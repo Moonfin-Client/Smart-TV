@@ -155,7 +155,7 @@ export const layoutFooter = (d, x0, y0, width) => {
       o.rects.push({ k: 'dot', x: x0 - 0.5, y: y + 13, w: 7, h: 7, r: 3.5, color: direct ? theme().status.available : theme().status.error })
       text(o, 'direct', x0 + 14, y, $L('Direct Play'), 14, 'bold', theme().os(0.6), { lh: 33 })
       y += 33
-      const reasons = direct ? [] : play.result.transcodeReasons || []
+      const reasons = (direct ? play.result.directPlayReasons : play.result.transcodeReasons) || []
       if (reasons.length) {
         const lines = wrapLines(reasons.map(transcodeReasonLabel).join(' · '), 14, 'regular', width - 14)
         y += 5

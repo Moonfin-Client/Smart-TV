@@ -236,6 +236,7 @@ const resolveDirectPlayFailureDetails = ({
 const SHORT_LABELS = () => ({
 	ContainerNotSupported: $L('Container format is not supported by the player.'),
 	VideoCodecNotSupported: $L('Video codec is not supported.'),
+	VideoRangeTypeNotSupported: $L('Video dynamic range (e.g. Dolby Vision / HDR) is not supported by this display.'),
 	AudioCodecNotSupported: $L('Audio codec is not supported.'),
 	SubtitleCodecNotSupported: $L('Subtitle format is not supported (requires burning).'),
 	AudioProfileNotSupported: $L('Audio profile is not supported.'),

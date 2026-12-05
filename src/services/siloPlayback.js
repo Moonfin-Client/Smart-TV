@@ -509,6 +509,7 @@ const DECISION_REASONS = {
 	subtitle_burn_in_required: 'SubtitleCodecNotSupported',
 	client_dv7_to_dv81: 'VideoRangeTypeNotSupported',
 	client_dv7_to_hdr10: 'VideoRangeTypeNotSupported',
+	client_dv8_base_layer: 'VideoRangeTypeNotSupported',
 	evidence_insufficient_for_direct: 'VideoCodecNotSupported',
 	quality_device_limit: 'VideoResolutionNotSupported',
 	quality_bandwidth_limit: 'ContainerBitrateExceedsLimit',
@@ -524,8 +525,14 @@ const WARNING_REASONS = {
 	bandwidth_cap_applied: 'ContainerBitrateExceedsLimit'
 };
 
+// The original file played without its Dolby Vision: profile 7 as its HDR10 base layer, or profile 8's base layer on
+// a TV without Dolby Vision. Profile 7 played as 8.1 keeps Dolby Vision and stays a clean direct play.
+const ORIGINAL_DECISION_REASONS = ['client_dv7_to_hdr10', 'client_dv8_base_layer'];
+
 const siloTranscodeReasons = (plan) => {
-	if (plan?.delivery === 'original_http') return [];
+	if (plan?.delivery === 'original_http') {
+		return ORIGINAL_DECISION_REASONS.includes(plan.decision_reason) ? [DECISION_REASONS[plan.decision_reason]] : [];
+	}
 	const reasons = [];
 	const add = (reason) => {
 		if (reason && !reasons.includes(reason)) reasons.push(reason);
@@ -549,6 +556,7 @@ const siloPlanToMediaSource = ({plan, source, baseUrl, accessToken, requestedSub
 	const hls = stream.protocol === 'hls' || /\.m3u8(\?|$)/i.test(String(stream.url || ''));
 	const offset = typeof timeline.timeline_offset_seconds === 'number' && timeline.timeline_offset_seconds > 0 ? timeline.timeline_offset_seconds : 0;
 	const bitrate = plan.source?.bitrate_kbps;
+	const reasons = siloTranscodeReasons(plan);
 	return {
 		...(source || {}),
 		Id: String(plan.effective_media_file_id != null ? plan.effective_media_file_id : (source?.Id || '')),
@@ -563,8 +571,10 @@ const siloPlanToMediaSource = ({plan, source, baseUrl, accessToken, requestedSub
 			TranscodingUrl: url,
 			TranscodingSubProtocol: hls ? 'hls' : 'http',
 			TranscodingContainer: hls ? 'ts' : container,
-			TranscodeReasons: siloTranscodeReasons(plan)
+			TranscodeReasons: reasons
 		} : null),
+		// A direct play that leaves the file's Dolby Vision out says so.
+		...(playMethod === 'DirectPlay' && reasons.length ? {TranscodeReasons: reasons} : null),
 		...(selectedAudio != null ? {DefaultAudioStreamIndex: selectedAudio} : null),
 		DefaultSubtitleStreamIndex: selected != null ? selected : (source?.DefaultSubtitleStreamIndex != null ? source.DefaultSubtitleStreamIndex : -1),
 		...(typeof bitrate === 'number' && bitrate > 0 ? {Bitrate: Math.round(bitrate * 1000)} : null),
