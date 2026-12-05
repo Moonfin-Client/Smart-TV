@@ -58,8 +58,8 @@ export default function NoConnection(props) {
         width={retryW()}
         height={67}
         borderRadius={8}
-        color={focused() ? '#00a4dc66' : '#ffffff1a'}
-        border={{ width: 1, color: hex(focused() ? '#00a4dcff' : '#ffffff4d') }}
+        color={focused() ? theme().accentA(0.4) : '#ffffff1a'}
+        border={{ width: 1, color: hex(focused() ? theme().accent : '#ffffff4d') }}
       >
         <text
           fontFamily={face().body}

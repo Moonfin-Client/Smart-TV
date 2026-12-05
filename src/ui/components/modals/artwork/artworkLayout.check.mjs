@@ -1,6 +1,9 @@
 // node src/ui/components/modals/artwork/artworkLayout.check.mjs
 import assert from 'node:assert/strict'
 
+import { stubUnloadable } from '../../../../../scripts/stubUnloadable.mjs'
+
+stubUnloadable()
 const { artworkLayout, overlayLayout } = await import('./artworkLayout.js')
 
 const measure = (t, size) => String(t || '').length * size * 0.5

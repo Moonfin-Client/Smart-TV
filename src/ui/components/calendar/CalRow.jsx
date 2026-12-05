@@ -1,4 +1,5 @@
 import { For } from 'solid-js'
+import { theme } from '../../theme.js'
 
 const COVER = { resizeMode: { type: 'cover' } }
 
@@ -8,18 +9,18 @@ export default function CalRow(props) {
   const r = () => props.r
   return (
     <view y={props.y || 0} width={r().w} height={r().h}>
-      <text fontFamily={r().timeFont} fontSize={21.7} x={r().timeX} y={r().timeY} lineHeight={r().timeLh} letterSpacing={0.42} color="#ffffffb3">
+      <text fontFamily={r().timeFont} fontSize={21.7} x={r().timeX} y={r().timeY} lineHeight={r().timeLh} letterSpacing={0.42} color={theme().os(0.7)}>
         {r().time}
       </text>
       <view x={r().barX} y={r().barY} width={5.01} height={r().barH} borderRadius={3.34} color={r().bar} />
-      <view x={r().thumbX} y={r().barY} width={r().artW} height={r().artH} borderRadius={13.36} color="#ffffff0f">
-        <view x={r().artW / 2 - 20} y={r().artH / 2 - 20} width={40} height={40} src={r().icon} color="#ffffff4d" />
+      <view x={r().thumbX} y={r().barY} width={r().artW} height={r().artH} borderRadius={13.36} color={theme().os(0.06)}>
+        <view x={r().artW / 2 - 20} y={r().artH / 2 - 20} width={40} height={40} src={r().icon} color={theme().os(0.3)} />
         <view width={r().artW} height={r().artH} borderRadius={13.36} src={r().src || ''} textureOptions={COVER} alpha={r().src ? 1 : 0} />
       </view>
-      <text fontFamily={r().titleFont} fontSize={25.04} x={r().textX} y={r().titleY} letterSpacing={0.42} color="#ffffff">
+      <text fontFamily={r().titleFont} fontSize={25.04} x={r().textX} y={r().titleY} letterSpacing={0.42} color={theme().onSurface}>
         {r().title}
       </text>
-      <text fontFamily={r().subFont} fontSize={21.7} x={r().textX} y={r().subY} letterSpacing={0.42} color="#ffffffa6">
+      <text fontFamily={r().subFont} fontSize={21.7} x={r().textX} y={r().subY} letterSpacing={0.42} color={theme().os(0.65)}>
         {r().subtitle}
       </text>
       <view>

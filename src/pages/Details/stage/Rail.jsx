@@ -3,7 +3,7 @@ import { wrapLines } from '../../../ui/components/details/measure.js'
 import { byKey } from '../../../ui/components/details/keyed.js'
 import { cssShift, fontFor, themeSpacing } from '../../../ui/text.js'
 import { hex } from '../../../ui/color.js'
-import { navOnLeft } from '../../../ui/theme.js'
+import { navOnLeft, theme } from '../../../ui/theme.js'
 import { highMs } from '../../../ui/tier.js'
 import { focusNav } from '../../../app/focus.js'
 import { holdPress } from '../../../utils/longPress.js'
@@ -105,7 +105,7 @@ export default function StageRail(props) {
       if (cur() >= cfg.entries.length) setCur(Math.max(0, cfg.entries.length - 1))
       const lead = person ? 6.7 : 0
       // Inside one of Premiere's frames, the row's title takes the frame title's look.
-      const ts = cfg.sectionTitle ? { size: 23.4, lh: 33.46, ls: 3.3, color: '#ffffffbf' } : { size: 36.7, lh: 46.6, ls: 0, color: '#ffffffff' }
+      const ts = cfg.sectionTitle ? { size: 23.4, lh: 33.46, ls: 3.3, color: theme().ob(0.75) } : { size: 36.7, lh: 46.6, ls: 0, color: theme().accentTitles ? theme().accent : theme().onSurface }
       const titleH = cfg.title ? ts.lh + Math.max(0, cfg.titleGap - clearance) : 0
       const hasSub = cfg.entries.some((e) => e.subtitle)
       const cardH = person ? size.h : size.h + 10 + 28.2 + (hasSub ? 26 : 0)
@@ -127,14 +127,14 @@ export default function StageRail(props) {
             const nameLines = Math.max(1, Math.min(2, wrapLines(e.title || '', 20, 'bold', size.w).length))
             const roleLines = e.subtitle ? Math.min(3, wrapLines(e.subtitle, 18.4, 'regular', size.w).length) : 1
             return {
-              ...base, ax: 8, ay: 5, aw: 150, ah: 150, ar: 75, bg: '#ffffff14', rx: -5, rr: 80.5, rw: 2, placeholder: '', lb: OFF, rb: OFF, progress: 0,
+              ...base, ax: 8, ay: 5, aw: 150, ah: 150, ar: 75, bg: theme().os(0.08), rx: -5, rr: 80.5, rw: 2, placeholder: '', lb: OFF, rb: OFF, progress: 0,
               title: e.title || '', titleFont: fontFor(e.title || '', 'bold'), titleSize: 20, titleLh: 27, titleLines: 2, titleY: 178 + cssShift(20),
               subtitle: e.subtitle || '', subtitleFont: fontFor(e.subtitle || '', 'regular'), subSize: 18.4, subLh: 24.84, subLines: roleLines,
               subY: 178 + nameLines * 27 + cssShift(18.4), align: 'center',
             }
           }
           return {
-            ...base, ax: 0, ay: 0, aw: size.w, ah: size.h, ar: 13, bg: '#ffffff0f', rx: -8, rr: 21, rw: 5,
+            ...base, ax: 0, ay: 0, aw: size.w, ah: size.h, ar: 13, bg: theme().os(0.06), rx: -8, rr: 21, rw: 5,
             placeholder: (e.placeholder != null ? e.placeholder : e.title || '').toUpperCase(), lb: leftBadge(e, tk), rb: rightBadge(e, size.w, tk), progress: e.progress || 0,
             title: e.title || '', titleFont: fontFor(e.title || '', 'bold'), titleSize: 21.7, titleLh: 28.2, titleLines: 1, titleY: size.h + 10 + cssShift(21.7),
             subtitle: e.subtitle || '', subtitleFont: fontFor(e.subtitle || '', 'regular'), subSize: 20, subLh: 26, subLines: 1,
@@ -307,7 +307,7 @@ export default function StageRail(props) {
                         fontFamily={c().titleFont}
                         fontSize={25}
                         letterSpacing={6}
-                        color="#ffffff8c"
+                        color={theme().os(0.55)}
                         maxWidth={c().aw - 20}
                         maxLines={1}
                         textAlign="center"
@@ -340,7 +340,7 @@ export default function StageRail(props) {
                         <view x={c().rb.ix} y={c().rb.iy} width={c().rb.iw} height={c().rb.iw} src={c().rb.src} color={c().rb.ink} />
                       </view>
                       <view alpha={c().progress > 0 ? 1 : 0} x={10} y={c().ah - 20} width={c().aw - 20} height={10} borderRadius={5} color="#0000008a">
-                        <view width={(c().aw - 20) * c().progress} height={10} borderRadius={5} color={t().accent || '#00a4dcff'} />
+                        <view width={(c().aw - 20) * c().progress} height={10} borderRadius={5} color={t().accent || theme().accent} />
                       </view>
                       <view
                         alpha={on() ? 1 : 0}
@@ -359,7 +359,7 @@ export default function StageRail(props) {
                       fontSize={c().titleSize}
                       lineHeight={c().titleLh}
                       letterSpacing={themeSpacing()}
-                      color="#ffffffff"
+                      color={theme().onSurface}
                       maxWidth={c().cw}
                       maxLines={c().titleLines}
                       textAlign={c().align}
@@ -375,7 +375,7 @@ export default function StageRail(props) {
                       fontSize={c().subSize}
                       lineHeight={c().subLh}
                       letterSpacing={themeSpacing()}
-                      color="#ffffff99"
+                      color={theme().os(0.6)}
                       maxWidth={c().cw}
                       maxLines={c().subLines}
                       textAlign={c().align}

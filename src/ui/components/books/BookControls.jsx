@@ -1,6 +1,6 @@
 import { For, Show, createMemo } from 'solid-js'
 import { hex } from '../../color.js'
-import { shadowColor } from '../../theme.js'
+import { shadowColor, theme } from '../../theme.js'
 import { uiFont } from '../../text.js'
 import { keyed } from '../library/pageKit.js'
 import { lineY } from './bookGrid.js'
@@ -89,10 +89,10 @@ export function HeroButtons(props) {
         {(k) => {
           const b = list.item(k)
           const lit = () => props.focus === b().i
-          const ink = () => (lit() ? props.look.buttonInk : b().primary ? props.look.onAccent : '#ffffff')
+          const ink = () => (lit() ? props.look.buttonInk : b().primary ? props.look.onAccent : theme().onSurface)
           return (
             <view x={b().x} width={b().w} height={52}>
-              <view width={b().w} height={52} borderRadius={26} color={lit() ? props.look.buttonFocused : b().primary ? props.look.accent : '#ffffff24'} />
+              <view width={b().w} height={52} borderRadius={26} color={lit() ? props.look.buttonFocused : b().primary ? props.look.accent : theme().os(0.14)} />
               <view width={b().w} height={52} borderRadius={26} color={CLEAR} border={ring(3, props.look.focus)} alpha={lit() ? 1 : 0} />
               <view>
                 <Show when={b().icon}>
@@ -102,7 +102,7 @@ export function HeroButtons(props) {
                     width={22}
                     height={22}
                     src={'icons/' + b().icon + '.webp'}
-                    color={lit() ? props.look.buttonInk : b().primary ? props.look.onAccent : b().iconColor || '#ffffff'}
+                    color={lit() ? props.look.buttonInk : b().primary ? props.look.onAccent : b().iconColor || theme().onSurface}
                   />
                 </Show>
               </view>

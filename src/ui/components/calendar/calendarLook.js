@@ -21,13 +21,14 @@ export { KICKER_LS, LH, LS, argb, dp, fitLine, fitLines, flowPills, flowTags, li
 const MOVIE_COLOR = '#FFF2A93B'
 export const READY_COLOR = '#FF5BC46A'
 const MISSING_COLOR = '#FFE0A15A'
-const MUTED_COLOR = '#99FFFFFF'
-const CHIP_COLOR = '#BFFFFFFF'
+
+// A '#rrggbbaa' theme color as the '#AARRGGBB' the entry colors are.
+const argbOf = (c) => '#' + c.slice(7, 9) + c.slice(1, 7)
 
 /** The theme accent, page color and per entry colors, which all follow the Look settings. */
 export const calendarLook = (s = settings.all()) => {
   const t = theme()
-  const accentHex = '#' + t.accent.slice(7, 9) + t.accent.slice(1, 7)
+  const accentHex = argbOf(t.accent)
   const byStatus = s.calendarColorBy === 'status'
   const badges = s.calendarShowBadges !== false
   // The app layer and the page both paint the theme background over black.
@@ -61,13 +62,13 @@ export const calendarLook = (s = settings.all()) => {
       if (badge) out.push({ label: badge, color: accentHex })
       if (inLibrary(e)) out.push({ label: $L('In library'), color: READY_COLOR })
       else if (statusAt(e, now) === 'missing') out.push({ label: $L('Missing'), color: MISSING_COLOR })
-      if (!e.monitored) out.push({ label: $L('Not monitored'), color: MUTED_COLOR })
+      if (!e.monitored) out.push({ label: $L('Not monitored'), color: argbOf(theme().os(0.6)) })
       return out
     },
     chips: (e) =>
       [
-        e.network ? { label: e.network, color: CHIP_COLOR } : null,
-        e.runtimeMinutes > 0 ? { label: $L('{minutes} min').replace('{minutes}', String(e.runtimeMinutes)), color: CHIP_COLOR } : null,
+        e.network ? { label: e.network, color: argbOf(theme().os(0.75)) } : null,
+        e.runtimeMinutes > 0 ? { label: $L('{minutes} min').replace('{minutes}', String(e.runtimeMinutes)), color: argbOf(theme().os(0.75)) } : null,
       ].filter(Boolean),
   }
 }
@@ -216,8 +217,8 @@ export const pillModel = (b, look, uiFont) => ({
   src: b.icon ? `icons/${b.icon}.webp` : '',
   font: uiFont('bold'),
   ls: LS,
-  bg: b.primary ? look.accent : '#ffffff1f',
-  fg: '#ffffff',
+  bg: b.primary ? look.accent : theme().os(0.12),
+  fg: b.primary ? theme().onAccent : theme().onSurface,
   dim: !!b.disabled,
 })
 
@@ -245,8 +246,8 @@ export const tabModel = (id, label, selected, look, uiFont) => {
     textY: lineY(border + dp(8), line, size),
     font: uiFont('bold'),
     ls: LS,
-    bg: selected ? look.accent : '#ffffff1a',
-    fg: selected ? '#ffffff' : '#ffffffd9',
+    bg: selected ? look.accent : theme().os(0.1),
+    fg: selected ? theme().onAccent : theme().os(0.85),
     dim: false,
   }
 }

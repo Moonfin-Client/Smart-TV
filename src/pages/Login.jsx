@@ -21,7 +21,7 @@ import { qrDataUrl } from '../ui/components/account/qr.js'
 import { roboto } from '../ui/components/shell/MessageMarkdown.js'
 import { fontFor, textReady, uiFont } from '../ui/text.js'
 import { hex } from '../ui/color.js'
-import { shadowColor } from '../ui/theme.js'
+import { shadowColor, theme } from '../ui/theme.js'
 import * as jellyfinApi from '../services/jellyfinApi.js'
 import * as embyConnect from '../services/embyConnect.js'
 import * as plexTv from '../services/plexTv.js'
@@ -61,12 +61,10 @@ const FOUND_TILES = {
 }
 const NONE = '#00000000'
 const CODE_FONT = roboto('bold')
-const COLORS = loginColors()
 // Corner to corner, which is 119 degrees on a 16:9 screen. The renderer's line runs the other way
 // round from CSS's, hence the half turn.
-const BG = { angle: ((119 + 180) * Math.PI) / 180, ...cssStops([0x0a0a0aff, 0x1a1a2eff, 0x16213eff], [0, 0.5, 1]) }
+const pageWash = () => ({ angle: ((119 + 180) * Math.PI) / 180, ...cssStops(loginColors().page, [0, 0.5, 1]) })
 const PANEL_SHADOW = { color: shadowColor('#0000008c'), x: 0, y: 40.07, blur: 100.17, spread: 0 }
-const STATUS_BORDER = { width: 2, color: hex('#00a4dc66') }
 // The sign-in carousel always shows two faces either side, whatever its width.
 const USERS_REACH = 2
 
@@ -117,6 +115,7 @@ const FIELDS = {
 }
 
 export default function Login(props) {
+  const colors = createMemo(loginColors)
   const store = getStore()
   const [fontsIn, setFontsIn] = createSignal(false)
   const s = reactive({
@@ -1696,7 +1695,7 @@ export default function Login(props) {
       width={1920}
       height={1080}
       color="#ffffffff"
-      linearGradient={BG}
+      linearGradient={pageWash()}
       forwardFocus={() => {
         applyFocus()
         return true
@@ -1754,7 +1753,7 @@ export default function Login(props) {
           x={960}
           y={556.55 + themeDy(23.374, regular)}
           mountX={0.5}
-          color="#ffffff"
+          color={theme().onSurface}
           letterSpacing={spacingFor(regular)}
         >
           {T.loading}
@@ -1764,7 +1763,7 @@ export default function Login(props) {
       <view alpha={showFrame()} y={-s.scroll} width={1920} height={Math.max(1080, frameH())}>
         <view x={960 - logo().w / 2} y={frameTop() + 26.71} width={logo().w} height={logo().h} src="resources/logo-and-text.webp" />
         <view x={960 - card().w / 2} y={frameTop() + 26.71 + logo().box} width={card().w} height={77.07} alpha={statusBoxH() ? 1 : 0}>
-          <view width={card().w} height={77.07} borderRadius={20.03} color="#00a4dc2e" border={STATUS_BORDER} />
+          <view width={card().w} height={77.07} borderRadius={20.03} color={theme().accentA(0.18)} border={{ width: 2, color: hex(theme().accentA(0.4)) }} />
           <text
             fontFamily={statusFont()}
             fontSize={21.704}
@@ -1772,14 +1771,14 @@ export default function Login(props) {
             x={card().w / 2}
             y={24.02 + themeDy(21.704, statusFont())}
             mountX={0.5}
-            color="#00a4dc"
+            color={theme().accent}
             letterSpacing={spacingFor(statusFont())}
           >
             {s.status || ' '}
           </text>
         </view>
         <view x={960 - card().w / 2} y={cardTop()} width={card().w} height={card().h}>
-          <view width={card().w} height={card().h} borderRadius={33.39} color="#111528cc" border={{ width: 1, color: hex('#ffffff33') }} />
+          <view width={card().w} height={card().h} borderRadius={33.39} color={colors().card} border={colors().cardBorder} />
 
           <view alpha={s.step === 'servers' ? 1 : 0} x={54.43} y={54.43}>
             <view alpha={savedItems().length ? 1 : 0}>
@@ -1788,7 +1787,7 @@ export default function Login(props) {
                 fontFamily={bold}
                 fontSize={23.374}
                 lineHeight={33}
-                color="#ffffff"
+                color={theme().onSurface}
                 letterSpacing={spacingFor(bold)}
               >
                 {T.savedServers}
@@ -1805,7 +1804,7 @@ export default function Login(props) {
                 fontFamily={bold}
                 fontSize={23.374}
                 lineHeight={33}
-                color="#ffffff"
+                color={theme().onSurface}
                 letterSpacing={spacingFor(bold)}
               >
                 {T.discoveredServers}
@@ -1823,7 +1822,7 @@ export default function Login(props) {
                 fontSize={23.374}
                 lineHeight={33}
                 y={68.54 + themeDy(23.374, regular)}
-                color="#ffffff66"
+                color={theme().os(0.4)}
                 alpha={rows().none ? 1 : 0}
                 letterSpacing={spacingFor(regular)}
               >
@@ -1839,7 +1838,7 @@ export default function Login(props) {
               lineHeight={33}
               y={((rows().error || 0) + 2.15) + themeDy(23.374, errorFont())}
               maxWidth={1059.9}
-              color="#ef4444"
+              color={colors().error}
               alpha={s.error ? 1 : 0}
               letterSpacing={spacingFor(errorFont())}
             >
@@ -1856,7 +1855,7 @@ export default function Login(props) {
               lineHeight={33}
               x={mainW() / 2}
               mountX={0.5}
-              color="#ffffff"
+              color={theme().onSurface}
               letterSpacing={spacingFor(bold)}
             >
               {T.signIn}
@@ -1868,7 +1867,7 @@ export default function Login(props) {
               x={mainW() / 2}
               y={41.52 + themeDy(20.035, regular)}
               mountX={0.5}
-              color="#ffffff80"
+              color={theme().os(0.5)}
               letterSpacing={spacingFor(regular)}
             >
               {$L('Connecting to {serverName}').replace('{serverName}', serverName())}
@@ -1885,7 +1884,7 @@ export default function Login(props) {
                 fontSize={23.374}
                 lineHeight={33}
                 {...centered(mainW() || 1)}
-                color="#ffffffb3"
+                color={theme().os(0.7)}
                 letterSpacing={spacingFor(regular)}
               >
                 {T.qcInstruction}
@@ -1894,20 +1893,20 @@ export default function Login(props) {
                 <view>
                   <Index each={qcCells()}>
                     {(c) => (
-                      <text fontFamily={CODE_FONT} fontSize={CODE_SIZE} lineHeight={33} x={c().x} y={79.75} mountX={0.5} color="#00a4dc">
+                      <text fontFamily={CODE_FONT} fontSize={CODE_SIZE} lineHeight={33} x={c().x} y={79.75} mountX={0.5} color={theme().accent}>
                         {c().ch}
                       </text>
                     )}
                   </Index>
                 </view>
-                <Ring x={-23.04} y={132.78} size={46.07} tint="#00a4dcb3" />
+                <Ring x={-23.04} y={132.78} size={46.07} tint={theme().accentA(0.7)} />
                 <text
                   fontFamily={regular}
                   fontSize={20.035}
                   lineHeight={33}
                   y={207.14 + (rows().spinShift || 0) + themeDy(20.035, regular)}
                   mountX={0.5}
-                  color="#ffffff80"
+                  color={theme().os(0.5)}
                   letterSpacing={spacingFor(regular)}
                 >
                   {T.waiting}
@@ -1922,7 +1921,7 @@ export default function Login(props) {
                 fontSize={23.374}
                 lineHeight={33}
                 y={((rows().qcError || 0) + 2.15) + themeDy(23.374, errorFont())}
-                color="#ef4444"
+                color={colors().error}
                 alpha={s.error ? 1 : 0}
                 letterSpacing={spacingFor(errorFont())}
               >
@@ -1937,7 +1936,7 @@ export default function Login(props) {
                 fontFamily={regular}
                 fontSize={20.035}
                 lineHeight={33}
-                color="#ffffff80"
+                color={theme().os(0.5)}
                 alpha={s.passwordChange ? 1 : 0}
                 letterSpacing={spacingFor(regular)}
               >
@@ -1970,7 +1969,7 @@ export default function Login(props) {
                 fontSize={23.374}
                 lineHeight={33}
                 y={((rows().formError || 0) + 2.15) + themeDy(23.374, errorFont())}
-                color="#ef4444"
+                color={colors().error}
                 alpha={s.error ? 1 : 0}
                 letterSpacing={spacingFor(errorFont())}
               >
@@ -2000,7 +1999,7 @@ export default function Login(props) {
                 fontSize={20.035}
                 lineHeight={33}
                 y={382.5 + themeDy(20.035, regular)}
-                color="#ffffff80"
+                color={theme().os(0.5)}
                 letterSpacing={spacingFor(regular)}
               >
                 {T.qrCaption}
@@ -2016,7 +2015,7 @@ export default function Login(props) {
               lineHeight={33}
               x={446.45}
               mountX={0.5}
-              color="#ffffff"
+              color={theme().onSurface}
               letterSpacing={spacingFor(bold)}
             >
               {T.embyConnect}
@@ -2028,7 +2027,7 @@ export default function Login(props) {
               x={446.45}
               y={41.52 + themeDy(20.035, regular)}
               mountX={0.5}
-              color="#ffffff80"
+              color={theme().os(0.5)}
               letterSpacing={spacingFor(regular)}
             >
               {T.embySub}
@@ -2058,7 +2057,7 @@ export default function Login(props) {
               fontSize={23.374}
               lineHeight={33}
               y={((rows().formError || 0) + 2.15) + themeDy(23.374, errorFont())}
-              color="#ef4444"
+              color={colors().error}
               alpha={s.error ? 1 : 0}
               letterSpacing={spacingFor(errorFont())}
             >
@@ -2077,7 +2076,7 @@ export default function Login(props) {
               fontFamily={bold}
               fontSize={23.374}
               lineHeight={33}
-              color="#ffffff"
+              color={theme().onSurface}
               letterSpacing={spacingFor(bold)}
             >
               {T.selectServer}
@@ -2087,7 +2086,7 @@ export default function Login(props) {
               fontSize={23.374}
               lineHeight={33}
               y={68.54 + themeDy(23.374, regular)}
-              color="#ffffff66"
+              color={theme().os(0.4)}
               alpha={rows().none ? 1 : 0}
               letterSpacing={spacingFor(regular)}
             >
@@ -2104,7 +2103,7 @@ export default function Login(props) {
               lineHeight={33}
               y={((rows().error || 0) + 2.15) + themeDy(23.374, errorFont())}
               maxWidth={1059.9}
-              color="#ef4444"
+              color={colors().error}
               alpha={s.error ? 1 : 0}
               letterSpacing={spacingFor(errorFont())}
             >
@@ -2121,7 +2120,7 @@ export default function Login(props) {
               lineHeight={33}
               x={mainW() / 2}
               mountX={0.5}
-              color="#ffffff"
+              color={theme().onSurface}
               letterSpacing={spacingFor(bold)}
             >
               {T.signInPlex}
@@ -2133,7 +2132,7 @@ export default function Login(props) {
                 fontSize={23.374}
                 lineHeight={33}
                 {...centered(mainW() || 1)}
-                color="#ffffffb3"
+                color={theme().os(0.7)}
                 letterSpacing={spacingFor(regular)}
               >
                 {T.plexLink}
@@ -2142,20 +2141,20 @@ export default function Login(props) {
                 <view>
                   <Index each={plexCells()}>
                     {(c) => (
-                      <text fontFamily={CODE_FONT} fontSize={CODE_SIZE} lineHeight={33} x={c().x} y={79.75} mountX={0.5} color="#00a4dc">
+                      <text fontFamily={CODE_FONT} fontSize={CODE_SIZE} lineHeight={33} x={c().x} y={79.75} mountX={0.5} color={theme().accent}>
                         {c().ch}
                       </text>
                     )}
                   </Index>
                 </view>
-                <Ring x={-23.04} y={132.78} size={46.07} tint="#00a4dcb3" />
+                <Ring x={-23.04} y={132.78} size={46.07} tint={theme().accentA(0.7)} />
                 <text
                   fontFamily={regular}
                   fontSize={20.035}
                   lineHeight={33}
                   y={207.14 + (rows().spinShift || 0) + themeDy(20.035, regular)}
                   mountX={0.5}
-                  color="#ffffff80"
+                  color={theme().os(0.5)}
                   letterSpacing={spacingFor(regular)}
                 >
                   {T.plexWaiting}
@@ -2170,7 +2169,7 @@ export default function Login(props) {
                 fontSize={23.374}
                 lineHeight={33}
                 y={((rows().qcError || 0) + 2.15) + themeDy(23.374, errorFont())}
-                color="#ef4444"
+                color={colors().error}
                 alpha={s.error ? 1 : 0}
                 letterSpacing={spacingFor(errorFont())}
               >
@@ -2218,7 +2217,7 @@ export default function Login(props) {
                 fontSize={23.374}
                 lineHeight={33}
                 y={((rows().formError || 0) + 2.15) + themeDy(23.374, errorFont())}
-                color="#ef4444"
+                color={colors().error}
                 alpha={s.error ? 1 : 0}
                 letterSpacing={spacingFor(errorFont())}
               >
@@ -2238,7 +2237,7 @@ export default function Login(props) {
                 fontSize={20.035}
                 lineHeight={33}
                 y={382.5 + themeDy(20.035, regular)}
-                color="#ffffff80"
+                color={theme().os(0.5)}
                 letterSpacing={spacingFor(regular)}
               >
                 {T.plexQrCaption}
@@ -2253,7 +2252,7 @@ export default function Login(props) {
           x={960}
           y={(cardTop() + card().h + 26.71 + 1.84) + themeDy(20.035, regular)}
           mountX={0.5}
-          color="#ffffff66"
+          color={theme().os(0.4)}
           alpha={s.step === 'servers' ? 1 : 0}
           letterSpacing={spacingFor(regular)}
         >
@@ -2264,7 +2263,7 @@ export default function Login(props) {
       <view alpha={showUsers()}>
         <view x={96.84} y={63.4} width={296} height={66.78} src="resources/logo-and-text.webp" />
         <view alpha={serverName() ? 1 : 0}>
-          <view x={1823.16 - serverTextW() - 43.41} y={81.77} width={30.05} height={30.05} src="icons/acc_dnsOutlined.webp" color="#ffffffa6" />
+          <view x={1823.16 - serverTextW() - 43.41} y={81.77} width={30.05} height={30.05} src="icons/acc_dnsOutlined.webp" color={theme().os(0.65)} />
           <text
             fontFamily={fontFor(serverName())}
             fontSize={25.044}
@@ -2272,7 +2271,7 @@ export default function Login(props) {
             x={1823.16}
             y={82.59 + themeDy(25.044, fontFor(serverName()))}
             mountX={1}
-            color="#ffffffa6"
+            color={theme().os(0.65)}
             letterSpacing={spacingFor(fontFor(serverName()))}
           >
             {serverName() || ' '}
@@ -2285,7 +2284,7 @@ export default function Login(props) {
           x={960}
           y={(uLay().titleY + 3.07) + themeDy(33.391, medium)}
           mountX={0.5}
-          color="#ffffffb3"
+          color={theme().os(0.7)}
           letterSpacing={spacingFor(medium)}
         >
           {T.whosWatching}
@@ -2294,21 +2293,21 @@ export default function Login(props) {
           ref={(n) => (carousel = n)}
           y={uLay().carouselY}
           items={carouselItems()}
-          colors={COLORS}
+          colors={colors()}
           lineH={33}
           reach={USERS_REACH}
           onCarouselIndex={setHero}
           onCarouselActivate={onCarouselActivate}
         />
         <view alpha={s.status && !s.dialog ? 1 : 0} x={960 - userStatusW() / 2} y={uLay().statusY} width={userStatusW()} height={77.07}>
-          <view width={userStatusW()} height={77.07} borderRadius={20.03} color="#00a4dc2e" border={STATUS_BORDER} />
+          <view width={userStatusW()} height={77.07} borderRadius={20.03} color={theme().accentA(0.18)} border={{ width: 2, color: hex(theme().accentA(0.4)) }} />
           <text
             fontFamily={statusFont()}
             fontSize={21.704}
             lineHeight={33}
             x={28.71}
             y={24.02 + themeDy(21.704, statusFont())}
-            color="#00a4dc"
+            color={theme().accent}
             letterSpacing={spacingFor(statusFont())}
           >
             {s.status || ' '}
@@ -2321,7 +2320,7 @@ export default function Login(props) {
           lineHeight={33}
           x={96.84}
           y={(uLay().disclaimerY + 1.84) + themeDy(20.035, regular)}
-          color="#ffffffb3"
+          color={theme().os(0.7)}
           alpha={uLay().disclaimer ? 1 : 0}
           letterSpacing={spacingFor(regular)}
         >
@@ -2334,20 +2333,20 @@ export default function Login(props) {
           lineHeight={33}
           x={96.84}
           y={(uLay().errorY + 2.15) + themeDy(23.374, errorFont())}
-          color="#ef4444"
+          color={colors().error}
           alpha={s.error ? 1 : 0}
           letterSpacing={spacingFor(errorFont())}
         >
           {s.error || ' '}
         </text>
-        <PillRow ref={(n) => (pills = n)} y={943.13} pills={USER_PILLS} colors={COLORS} onPill={onPill} />
+        <PillRow ref={(n) => (pills = n)} y={943.13} pills={USER_PILLS} colors={colors()} onPill={onPill} />
       </view>
 
       <view alpha={dlg().indexOf('add:') === 0 ? 1 : 0} width={1920} height={1080} color="#05071099">
         <view x={525.9} y={panel().y} width={868.2} height={panel().h} borderRadius={40.07} color={NONE} shadow={PANEL_SHADOW} />
-        <view x={525.9} y={panel().y} width={868.2} height={panel().h} borderRadius={40.07} color="#1d2130f0">
-          <view width={868.2} height={panel().h * 0.35} borderRadius={[40.07, 40.07, 0, 0]} colorTop="#ffffff14" colorBottom="#ffffff00" />
-          <view width={868.2} height={panel().h} borderRadius={40.07} color={NONE} border={{ width: 1, color: hex('#ffffff33') }} />
+        <view x={525.9} y={panel().y} width={868.2} height={panel().h} borderRadius={40.07} color={colors().panel}>
+          <view width={868.2} height={panel().h * 0.35} borderRadius={[40.07, 40.07, 0, 0]} colorTop={theme().os(0.08)} colorBottom="#ffffff00" />
+          <view width={868.2} height={panel().h} borderRadius={40.07} color={NONE} border={{ width: 1, color: hex(theme().os(0.2)) }} />
           <view x={39.4} y={39.4}>
             <view alpha={dlg() === 'add:choose' ? 1 : 0}>
               <text
@@ -2356,7 +2355,7 @@ export default function Login(props) {
                 lineHeight={47.75}
                 letterSpacing={-0.334 + spacingFor(bold)}
                 y={10.05 + themeDy(36.73, bold)}
-                color="#fffffff5"
+                color={theme().os(0.96)}
               >
                 {T.addServer}
               </text>
@@ -2365,7 +2364,7 @@ export default function Login(props) {
                 fontSize={23.374}
                 lineHeight={32.72}
                 y={63.25 + themeDy(23.374, regular)}
-                color="#ffffff9e"
+                color={theme().os(0.62)}
                 letterSpacing={spacingFor(regular)}
               >
                 {T.chooseHow}
@@ -2384,7 +2383,7 @@ export default function Login(props) {
                 letterSpacing={-0.334 + spacingFor(bold)}
                 x={86.8}
                 y={10.05 + themeDy(36.73, bold)}
-                color="#fffffff5"
+                color={theme().os(0.96)}
               >
                 {T.connectToServer}
               </text>
@@ -2395,7 +2394,7 @@ export default function Login(props) {
                 x={86.8}
                 y={63.25 + themeDy(23.374, regular)}
                 maxWidth={615.8}
-                color="#ffffff9e"
+                color={theme().os(0.62)}
                 alpha={s.keyboardOpen ? 0 : 1}
                 letterSpacing={spacingFor(regular)}
               >
@@ -2408,7 +2407,7 @@ export default function Login(props) {
                 lineHeight={33}
                 letterSpacing={0.5 + spacingFor(medium)}
                 y={(addr().label + 1.84) + themeDy(20.035, medium)}
-                color="#ffffff99"
+                color={theme().os(0.6)}
               >
                 {T.serverAddress}
               </text>
@@ -2437,7 +2436,7 @@ export default function Login(props) {
                 lineHeight={28.05}
                 y={(addr().hint + 1.84) + themeDy(20.035, regular)}
                 maxWidth={789.4}
-                color="#ffffff80"
+                color={theme().os(0.5)}
                 alpha={s.keyboardOpen ? 0 : 1}
                 letterSpacing={spacingFor(regular)}
               >
@@ -2495,12 +2494,12 @@ export default function Login(props) {
                 letterSpacing={-0.334 + spacingFor(bold)}
                 x={63.45}
                 y={12.72 + themeDy(36.73, bold)}
-                color="#fffffff5"
+                color={theme().os(0.96)}
               >
                 {T.serverFound}
               </text>
               <view y={77.8} width={789.4} height={found().cardH}>
-                <view width={789.4} height={found().cardH} borderRadius={30.05} color="#ffffff0a" border={{ width: 1, color: hex('#ffffff17') }} />
+                <view width={789.4} height={found().cardH} borderRadius={30.05} color={theme().os(0.04)} border={{ width: 1, color: hex(theme().os(0.09)) }} />
                 <view x={26.04} y={(found().cardH - 93.49) / 2} width={93.49} height={93.49} borderRadius={26.71} color={foundTile().bg}>
                   <view x={21.7} y={21.7} width={50.09} height={50.09} src={foundIcon()} color={foundTile().fg} />
                 </view>
@@ -2512,7 +2511,7 @@ export default function Login(props) {
                     lineHeight={35.23}
                     maxWidth={621.5}
                     maxLines={2}
-                    color="#fffffff5"
+                    color={theme().os(0.96)}
                     letterSpacing={spacingFor(fontFor((foundServer() && foundServer().name) || '', 'bold'))}
                   >
                     {(foundServer() && foundServer().name) || ' '}
@@ -2521,14 +2520,14 @@ export default function Login(props) {
                     <Index each={foundChips()}>
                       {(c) => (
                         <view x={c().x} width={c().w} height={40.04}>
-                          <view width={c().w} height={40.04} borderRadius={20.03} color="#ffffff12" />
+                          <view width={c().w} height={40.04} borderRadius={20.03} color={theme().os(0.07)} />
                           <text
                             fontFamily={medium}
                             fontSize={20.035}
                             lineHeight={26.7}
                             x={16.7}
                             y={8.52 + themeDy(20.035, medium)}
-                            color="#ffffffd9"
+                            color={theme().os(0.85)}
                             letterSpacing={spacingFor(medium)}
                           >
                             {c().label || ' '}
@@ -2544,7 +2543,7 @@ export default function Login(props) {
                     y={(found().addressY + 1.99) + themeDy(21.704, fontFor((foundServer() && foundServer().url) || ''))}
                     maxWidth={621.5}
                     maxLines={1}
-                    color="#ffffff8c"
+                    color={theme().os(0.55)}
                     letterSpacing={spacingFor(fontFor((foundServer() && foundServer().url) || ''))}
                   >
                     {(foundServer() && foundServer().url) || ' '}
@@ -2557,7 +2556,7 @@ export default function Login(props) {
                 lineHeight={32.72}
                 y={(found().note + 2.15) + themeDy(23.374, regular)}
                 maxWidth={789.4}
-                color="#ffffff9e"
+                color={theme().os(0.62)}
                 letterSpacing={spacingFor(regular)}
               >
                 {T.continueNote}

@@ -5,16 +5,14 @@ import { getServerUrl } from '../../../services/jellyfinApi.js'
 import { getImageUrl } from '../../../utils/helpers.js'
 import { formatPlaybackDuration } from '../../../utils/playbackTimeLabels.js'
 import { fontFor, uiFont } from '../../text.js'
-import { theme, glowShadow, shadowColor } from '../../theme.js'
+import { glowShadow, rgba, shadowColor, theme } from '../../theme.js'
 import { hex } from '../../color.js'
 import { BOX, CHAPTER, chapterCards, rowScroll, rowWidth } from './modalLayouts.js'
 import { tx } from '../../fx.js'
 
 const ROW_H = CHAPTER.TOP + CHAPTER.H + CHAPTER.BOTTOM
 const BOX_H = 1 + BOX.LIST_Y + ROW_H + BOX.FOOT_GAP + BOX.FOOT_H + BOX.PAD + 1
-const GLOW = glowShadow({ color: '#00a4dc80', x: 0, y: 6, blur: 20, spread: 0 }).shadow
 const SHADOW = { color: shadowColor('#000000cc'), x: 0, y: 15, blur: 50, spread: 0 }
-const PANEL_EDGE = { width: 1, color: hex('#ffffff29') }
 const COVER = { resizeMode: { type: 'cover' } }
 const FADE = { duration: 200, easing: 'ease' }
 // Cards further than this past either edge of the row aren't built.
@@ -72,8 +70,8 @@ export default function ChapterModal(props) {
       ...c,
       time: formatPlaybackDuration(c.start),
       nameFont: fontFor(c.name, 'bold'),
-      bg: c.current ? '#00a4dc40' : '#ffffff14',
-      border: { width: 1, color: hex(c.current ? '#00a4dc99' : '#ffffff26') },
+      bg: c.current ? theme().accentA(0.25) : theme().os(0.08),
+      border: { width: 1, color: hex(c.current ? theme().accentA(0.6) : theme().os(0.15)) },
     }))
     setCards(list)
     const current = list.find((c) => c.current)
@@ -114,11 +112,11 @@ export default function ChapterModal(props) {
         height={459}
       >
         <view width={1502} height={459} borderRadius={20} color="#00000000" shadow={SHADOW} />
-        <view width={1502} height={459} borderRadius={20} color="#171717f0" border={PANEL_EDGE} />
-        <text fontFamily={titleFont()} fontSize={30} x={37} y={33.92} maxWidth={1428} lineHeight={33} color="#ffffffff">
+        <view width={1502} height={459} borderRadius={20} color={rgba(theme().surface, 0.94)} border={{ width: 1, color: hex(theme().chipBorder.color) }} />
+        <text fontFamily={titleFont()} fontSize={30} x={37} y={33.92} maxWidth={1428} lineHeight={33} color={theme().onSurface}>
           {title() || ' '}
         </text>
-        <view x={1} y={82} width={1500} height={1} color="#ffffff14" />
+        <view x={1} y={82} width={1500} height={1} color={theme().os(0.08)} />
         <view x={1} y={101} width={1500} height={256} clipping>
           <view x={-scroll()} width={Math.max(1500, contentW())} height={256}>
             <For each={shown()}>
@@ -126,10 +124,10 @@ export default function ChapterModal(props) {
                 const focused = () => isCur(c.i)
                 return (
                   <view x={c.x} y={12} width={280} height={228} transition={{ scale: FADE }} scale={focused() ? 1.05 : 1}>
-                    <view width={280} height={228} borderRadius={10} color="#00000000" shadow={GLOW} alpha={focused() ? 1 : 0} />
-                    <view width={280} height={228} borderRadius={10} color="#161616ff" alpha={focused() ? 1 : 0} />
+                    <view width={280} height={228} borderRadius={10} color="#00000000" shadow={glowShadow({ color: theme().accentA(0.5), x: 0, y: 6, blur: 20, spread: 0 }).shadow} alpha={focused() ? 1 : 0} />
+                    <view width={280} height={228} borderRadius={10} color={rgba(theme().surface, 1)} alpha={focused() ? 1 : 0} />
                     <view width={280} height={228} borderRadius={10} color={c.bg} border={c.border} />
-                    <view x={1} y={1} width={278} height={158} borderRadius={[9, 9, 0, 0]} color="#ffffff0f" />
+                    <view x={1} y={1} width={278} height={158} borderRadius={[9, 9, 0, 0]} color={theme().os(0.06)} />
                     <view
                       alpha={c.image ? 1 : 0}
                       x={1}
@@ -140,9 +138,9 @@ export default function ChapterModal(props) {
                       src={c.image}
                       textureOptions={COVER}
                     />
-                    <view alpha={c.image ? 0 : 1} x={120} y={60} width={40} height={40} src="icons/video_library.webp" color="#ffffff40" />
-                    <LoopMarquee x={13} y={171} text={c.name} font={c.nameFont} weight="bold" size={20} lh={24} ink="#ffffffff" width={254} active={focused()} />
-                    <text fontFamily={timeFont} fontSize={17} x={13} y={196} color="#00a4dcff">
+                    <view alpha={c.image ? 0 : 1} x={120} y={60} width={40} height={40} src="icons/video_library.webp" color={theme().os(0.25)} />
+                    <LoopMarquee x={13} y={171} text={c.name} font={c.nameFont} weight="bold" size={20} lh={24} ink={theme().onSurface} width={254} active={focused()} />
+                    <text fontFamily={timeFont} fontSize={17} x={13} y={196} color={theme().accent}>
                       {c.time}
                     </text>
                     <view
@@ -160,7 +158,7 @@ export default function ChapterModal(props) {
             </For>
           </view>
         </view>
-        <text fontFamily={footFont()} fontSize={18} x={751} y={383.45} mountX={0.5} color="#ffffff6b">
+        <text fontFamily={footFont()} fontSize={18} x={751} y={383.45} mountX={0.5} color={theme().os(0.42)}>
           {footer() || ' '}
         </text>
       </view>

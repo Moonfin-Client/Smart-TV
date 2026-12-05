@@ -17,7 +17,6 @@ const FOCUS_ITEM_MS = 50
 const MARGIN = 450
 const COVER = { resizeMode: { type: 'cover' } }
 const CONTAIN = { resizeMode: { type: 'contain' } }
-const RING = { width: 3, color: hex('#ffffffff') }
 const titleFont = () => uiFont('bold')
 
 function TileCard(props) {
@@ -37,7 +36,7 @@ function TileCard(props) {
           {c().name}
         </text>
       </Show>
-      <view width={c().w} height={c().h} borderRadius={8} color="#00000000" border={RING} alpha={props.focused ? 1 : 0} />
+      <view width={c().w} height={c().h} borderRadius={8} color="#00000000" border={{ width: 3, color: hex(theme().focus) }} alpha={props.focused ? 1 : 0} />
     </view>
   )
 }

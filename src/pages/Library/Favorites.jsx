@@ -16,7 +16,7 @@ import { fontsReady, textWidth } from '../../ui/components/library/measure.js'
 import { goHome } from '../../ui/components/library/goHome.js'
 import { unifiedMode } from '../../ui/components/library/multiServer.js'
 import { fontFor, uiFont } from '../../ui/text.js'
-import { theme } from '../../ui/theme.js'
+import { rgba, theme, themeColorKey } from '../../ui/theme.js'
 import { legacy } from '../../ui/tier.js'
 import { reactive } from '../../state/reactive.js'
 import { getStore } from '../../state/store.js'
@@ -419,6 +419,7 @@ export default function Favorites(props) {
     const x0 = 960 - (tw + 16 + cw) / 2
     const ms = focusMs(200)
     const down = { down: 'out' }
+    const t = theme()
     const controls = [
       roundButton('home', 'lib_home_plain', 48, 81, ms, { next: down }),
       roundButton('sort', 'lib_sort_az', 120, 81, ms, { next: down }),
@@ -432,15 +433,14 @@ export default function Favorites(props) {
         const active = my.letter === l
         controls.push({
           id: 'L-' + l, group: 'toolbar', kind: 'letter', letter: l, x: x + (i ? 2 : 0), y: 88, w, h: 38, r: 6, ms: focusMs(150), zoom: 1.1,
-          base: active ? '#00a4dc' : '', fill: '#ffffff26', ring: true, ringBorder: { w: 1, color: colorNum('#00a4dc') },
+          base: active ? t.accent : '', fill: t.os(0.15), ring: true, ringBorder: { w: 1, color: colorNum(t.focus) },
           label: l, lfont: uiFont('bold'), lsize: 17, lx: 12, ly: 9, lh: 21, lmax: w,
-          labelOff: active ? '#ffffff' : '#ffffff8c', labelOn: '#ffffff', next: down,
+          labelOff: active ? t.onAccent : t.os(0.55), labelOn: active ? t.onAccent : t.onSurface, next: down,
         })
         x += w + (i ? 2 : 0)
       })
     } else {
       const tabs = visibleTabs(my.byKey)
-      const t = theme()
       let w = 4
       tabs.forEach((tab) => {
         const label = `${$L(tab.label)}: ${my.counts[tab.key] || 0}`
@@ -459,8 +459,8 @@ export default function Favorites(props) {
     }
     batch(() => {
       st.texts = [
-        { k: 'title', text: title, size: 42, font: uiFont('bold'), color: '#ffffff', spacing: -0.5, x: x0, y: 28 },
-        { k: 'count', text: count, size: 18, font: uiFont(), color: '#ffffff80', x: x0 + tw + 16, y: 36 },
+        { k: 'title', text: title, size: 42, font: uiFont('bold'), color: t.onSurface, spacing: -0.5, x: x0, y: 28 },
+        { k: 'count', text: count, size: 18, font: uiFont(), color: t.os(0.5), x: x0 + tw + 16, y: 36 },
       ]
       st.controls = controls
       st.boxes = bx
@@ -605,6 +605,8 @@ export default function Favorites(props) {
     )
   }
   let unsub = null
+  // The header and its controls hold the theme's colors, so a theme change lays them out again.
+  createEffect(on(createMemo(themeColorKey), () => st.controls.length && chrome(), { defer: true }))
   onMount(async () => {
     unsub = userDataSync.subscribe(() => show())
     const stored = await Promise.all(['favorites_sortKey', 'favorites_imageSize', 'favorites_imageType', 'favorites_gridDirection', 'favorites_viewStyle']
@@ -650,10 +652,11 @@ export default function Favorites(props) {
         return true
       }}
     >
-      <view width={1920} height={1080} colorTl="#101010" colorTr="#161616" colorBl="#171717" colorBr="#171717" />
+      {/* The page runs from the theme's background at the top left to its surface, as on Library. */}
+      <view width={1920} height={1080} colorTl={theme().background} colorTr={theme().surface} colorBl={theme().surface} colorBr={theme().surface} />
       <view>
         <Show when={st.home}>
-          <BackdropLayer url={st.backdrop} blur={backdropBlur()} overlayOpacity={0.85} />
+          <BackdropLayer url={st.backdrop} blur={backdropBlur()} overlayOpacity={0.85} scrim={theme().isLight ? rgba(theme().page, 0.85) : undefined} />
         </Show>
       </view>
       <view>
@@ -719,7 +722,7 @@ export default function Favorites(props) {
       </view>
       <view>
         <Show when={st.emptyText}>
-          <text fontFamily={plainFont} fontSize={24} x={960} y={st.gridTop + st.viewH / 2 - 14} mountX={0.5} color="#ffffff80">
+          <text fontFamily={plainFont} fontSize={24} x={960} y={st.gridTop + st.viewH / 2 - 14} mountX={0.5} color={theme().os(0.5)}>
             {st.emptyText}
           </text>
         </Show>

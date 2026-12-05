@@ -10,6 +10,9 @@ import { SEERR_PILL } from '../modern/meta.js'
 const GAP = 10
 const DOT = '·'
 const NO_BORDER = '#00000000'
+// The theme's ink at alpha `a` (onBackground or onSurface, as Core picks per line), or white without tokens.
+const ob = (t, a, white) => (t && t.ob ? t.ob(a) : white)
+const os = (t, a, white) => (t && t.os ? t.os(a) : white)
 
 const text = (out, k, x, y, str, size, weight, color, extra) => {
   out.texts.push({ k, x: Math.round(x * 100) / 100, y: y + cssShift(size), text: str, size, font: fontFor(str, weight), color, lh: 0, maxw: 0, maxlines: 0, ls: 0, rich: false, ...extra })
@@ -17,8 +20,8 @@ const text = (out, k, x, y, str, size, weight, color, extra) => {
 
 // The facts line: 21px pieces with a dim dot between neighbors, a clock for the runtime, a status
 // or upcoming date as a 17px pill, and Seerr's pills, which sit outside the dotted run.
-const metaRow = (out, pieces, seerrPills, x0, y0, maxW) => {
-  const color = '#ffffffbf'
+const metaRow = (out, pieces, seerrPills, x0, y0, maxW, t) => {
+  const color = ob(t, 0.75, '#ffffffbf')
   const dotW = 8 + textWidth(DOT, 21) + 8
   const items = pieces.map((p, i) => {
     const prev = pieces[i - 1]
@@ -61,7 +64,7 @@ const metaRow = (out, pieces, seerrPills, x0, y0, maxW) => {
       let ix = x0 + it.x
       const iy = y + (lh - it.h) / 2
       if (it.lead) {
-        text(out, `${k}d`, ix + 8, y + (lh - 33) / 2, DOT, 21, 'regular', '#ffffff66', { lh: 33 })
+        text(out, `${k}d`, ix + 8, y + (lh - 33) / 2, DOT, 21, 'regular', ob(t, 0.4, '#ffffff66'), { lh: 33 })
         ix += it.lead
       }
       const p = it.p
@@ -69,13 +72,14 @@ const metaRow = (out, pieces, seerrPills, x0, y0, maxW) => {
         // The runtime draws as the clock alone, without its text.
         out.imgs.push({ k: `${k}i`, x: ix, y: iy + 7.5, w: 18, h: 18, src: 'icons/d/schedule.webp', color })
       } else if (p.kind === 'status' || p.kind === 'upcoming') {
-        out.rects.push({ k: `${k}r`, x: ix, y: iy, w: it.w, h: 37, r: 4, color: p.kind === 'upcoming' ? '#00a4dcff' : p.ended ? '#b71c1cff' : '#2e7d32ff' })
+        out.rects.push({ k: `${k}r`, x: ix, y: iy, w: it.w, h: 37, r: 4, color: p.kind === 'upcoming' ? (t && t.accent) || '#00a4dcff' : p.ended ? '#b71c1cff' : '#2e7d32ff' })
+        const ink = (p.kind === 'upcoming' && t && t.onAccent) || '#ffffffff'
         let tx = ix + 8
         if (p.kind === 'upcoming') {
-          out.imgs.push({ k: `${k}i`, x: tx, y: iy + 10.5, w: 16, h: 16, src: 'icons/d/calendar.webp', color: '#ffffffff' })
+          out.imgs.push({ k: `${k}i`, x: tx, y: iy + 10.5, w: 16, h: 16, src: 'icons/d/calendar.webp', color: ink })
           tx += 22
         }
-        text(out, k, tx, iy + 2, p.text, 17, 'bold', '#ffffffff', { lh: 33 })
+        text(out, k, tx, iy + 2, p.text, 17, 'bold', ink, { lh: 33 })
       } else if (p.kind === 'seerr') {
         let px = ix
         seerrPills.forEach((pill, j) => {
@@ -108,8 +112,8 @@ const techRow = (out, size, chips, x0, y0, maxW, t) => {
       const k = `t${y}-${i}`
       if (it.kind === 'size') text(out, k, x0 + it.x, iy, it.text, 19, 'bold', t && t.os ? t.os(0.75) : '#ffffffbf', { lh: 33 })
       else {
-        out.rects.push({ k: `${k}r`, x: x0 + it.x, y: iy, w: it.w, h: 41, r: 4, color: '#00000001', bw: 1, bc: '#ffffff4d' })
-        text(out, k, x0 + it.x + 9, iy + 4, it.text, 17, 'regular', '#ffffffd9', { lh: 33 })
+        out.rects.push({ k: `${k}r`, x: x0 + it.x, y: iy, w: it.w, h: 41, r: 4, color: '#00000001', bw: 1, bc: t && t.edgeGlow ? t.accentA(0.7) : t && t.os ? t.os(0.3) : '#ffffff4d' })
+        text(out, k, x0 + it.x + 9, iy + 4, it.text, 17, 'regular', t && t.os ? t.onSurface : '#ffffffd9', { lh: 33 })
       }
     })
     y += lh
@@ -140,6 +144,8 @@ export const layoutSpotlightHero = (d, t) => {
   const out = { rects: [], imgs: [], texts: [] }
   const x0 = d.x0
   const W = d.W
+  // A film's name stays white over the backdrop (or a light theme's ink on its light fade), in the accent for an accent-titles theme (Core's Spotlight).
+  const title = t && t.accentTitles ? t.accent : t && t.isLight ? t.onBackground : '#ffffffff'
   let y = d.y0
   let first = true
   const at = () => {
@@ -179,12 +185,12 @@ export const layoutSpotlightHero = (d, t) => {
           if (d.version) versionBadge(out, d.version, x0 + d.logo.w + 14, top + 72 - d.logo.h, d.logo.h, t)
         }
       } else if (d.seriesLabel) {
-        text(out, 'series', x0, top + 39, d.seriesLabel, 22, 'regular', '#ffffffb3', { lh: 33, ls: 1, maxw: W, maxlines: 1 })
+        text(out, 'series', x0, top + 39, d.seriesLabel, 22, 'regular', os(t, 0.7, '#ffffffb3'), { lh: 33, ls: 1, maxw: W, maxlines: 1 })
         if (d.version) versionBadge(out, d.version, x0 + Math.min(W, textWidth(d.seriesLabel, 22) + d.seriesLabel.length) + 14, top + 39, 33, t)
       }
       y = top + 72
       const ty = at()
-      text(out, 'title', x0, ty, d.title, 52, 'bold', '#ffffffff', { lh: 59.8, maxw: W, maxlines: 1 })
+      text(out, 'title', x0, ty, d.title, 52, 'bold', title, { lh: 59.8, maxw: W, maxlines: 1 })
       if (!d.logo && !d.seriesLabel && d.version) versionBadge(out, d.version, x0 + Math.min(W, textWidth(d.title, 52, 'bold')) + 14, ty, 59.8, t)
       y = ty + 59.8
     } else if (d.logo) {
@@ -196,20 +202,20 @@ export const layoutSpotlightHero = (d, t) => {
       }
     } else {
       const top = at()
-      text(out, 'title', x0, top, d.title, 52, 'bold', '#ffffffff', { lh: 59.8, maxw: W, maxlines: 1 })
+      text(out, 'title', x0, top, d.title, 52, 'bold', title, { lh: 59.8, maxw: W, maxlines: 1 })
       if (d.version) versionBadge(out, d.version, x0 + Math.min(W, textWidth(d.title, 52, 'bold')) + 14, top, 59.8, t)
       y = top + 59.8
     }
     if (d.originalSubtitle) {
       const oy = y + 4
-      text(out, 'origTitle', x0, oy, d.originalSubtitle, 22, 'medium', '#ffffffb8', { lh: 28, maxw: W, maxlines: 1 })
+      text(out, 'origTitle', x0, oy, d.originalSubtitle, 22, 'medium', ob(t, 0.72, '#ffffffb8'), { lh: 28, maxw: W, maxlines: 1 })
       y = oy + 28
     }
   }
 
   if (d.meta.length) {
     const top = at()
-    y = top + metaRow(out, d.meta, d.seerrPills, x0, top, W)
+    y = top + metaRow(out, d.meta, d.seerrPills, x0, top, W, t)
   }
   // The incomplete line takes an 8px gap in place of the column's 10px.
   if (!d.person && d.incomplete) {

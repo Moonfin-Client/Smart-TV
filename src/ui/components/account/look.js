@@ -5,7 +5,8 @@
 import { resolveThemeById } from '../../../theme/themeRegistry.js'
 import { contrastRatio, inkOn, MIN_BUTTON_CONTRAST } from '../../../theme/themeSpec.js'
 import { applyOledMode } from '../../../utils/oledMode.js'
-import { activeThemeId, lc } from '../../theme.js'
+import { hex } from '../../color.js'
+import { activeThemeId, lc, rgba, theme } from '../../theme.js'
 import * as settings from '../../../state/settings.js'
 import { tier } from '../../tier.js'
 import { faceDy, textWidth as baseTextWidth } from '../../text.js'
@@ -33,9 +34,22 @@ export const switcherColors = () => {
   return { accent: lc(c.accent), base: base.slice(0, 7), badgeInk }
 }
 
-// The sign-in screens aren't themed.
-const LOGIN_ACCENT = '#00a4dc'
-export const loginColors = () => ({ accent: LOGIN_ACCENT, base: '#ffffff', badgeInk: '#04131a' })
+// The Moonfin theme keeps the sign-in screens' own navy and dark inks, as in Core. Other themes draw them in their colors.
+export const loginColors = () => {
+  const t = theme()
+  const own = t.id === 'moonfin'
+  return {
+    // Six digits, since the sign-in controls add their own alpha.
+    accent: t.accent.slice(0, 7),
+    base: t.onSurface.slice(0, 7),
+    badgeInk: own ? '#04131a' : t.onAccent.slice(0, 7),
+    page: own ? [0x0a0a0aff, 0x1a1a2eff, 0x16213eff] : [t.page, t.variantOnPage, t.surfaceOnPage].map(hex),
+    card: own ? '#111528cc' : rgba(t.surface, 0.8),
+    cardBorder: own ? { width: 1, color: hex('#ffffff33') } : { width: t.cardBorder.w, color: hex(t.cardBorder.color) },
+    panel: own ? '#1d2130f0' : rgba(t.surface, 0.94),
+    error: own ? '#ef4444' : t.status.requested,
+  }
+}
 
 // One line's width from ui/text.js, an estimate until textReady() resolves.
 export const textWidth = (str, size, weight = 'regular', spacing = 0) =>

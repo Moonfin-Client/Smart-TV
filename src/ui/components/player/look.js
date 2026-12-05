@@ -11,7 +11,6 @@ export const ACCENT = '#00a4dc'
 export const COMPACT_PILL_H = 23.5
 
 export const white = (a) => `#ffffff${alphaHex(a)}`
-export const accent = (a) => `${ACCENT}${alphaHex(a)}`
 
 // The Focus Color setting's value as #rrggbbaa, else the default accent. The setting stores #AARRGGBB.
 export const focusColor = (value) => {

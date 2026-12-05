@@ -1,7 +1,7 @@
 import { createComputed, createMemo, createSignal, on, untrack } from 'solid-js'
 import { fontFor, cssShift, normalLine, normalShift } from '../../text.js'
 import { hex } from '../../color.js'
-import { shadowColor } from '../../theme.js'
+import { rgba, shadowColor, theme } from '../../theme.js'
 import { Icons, Rects, Texts, appear } from './draw.jsx'
 import { holdGuard } from './holdGuard.js'
 import { tx } from '../../fx.js'
@@ -18,15 +18,15 @@ import { tx } from '../../fx.js'
 // OK opened it (Advanced Playback) and is still down.
 const LOOK = {
   track: {
-    scrim: '#000000f2', w: 662, bg: '#181818f0', border: '#ffffff29', r: 20, padTop: 30, padBottom: 30,
+    scrim: '#000000f2', w: 662, bgA: 0.94, r: 20, padTop: 30, padBottom: 30,
     titleSize: 30, titleX: 36, titleRule: true, listTop: 24, listBottom: 32, rowX: 0, rowW: 660, gap: 0,
   },
   sort: {
-    scrim: '#00000099', w: 610, bg: '#121418f7', border: '#ffffff1f', r: 20, padTop: 24, padBottom: 24,
+    scrim: '#00000099', w: 610, bgA: 0.97, r: 20, padTop: 24, padBottom: 24,
     titleSize: 28, titleX: 32, titleRule: false, listTop: 20, listBottom: 0, rowX: 24, rowW: 560, gap: 0, x: 680, y: 130,
   },
   panel: {
-    scrim: '#000000b3', w: 570, bg: '#12141afa', border: '#ffffff26', r: 20, padTop: 28, padBottom: 28,
+    scrim: '#000000b3', w: 570, bgA: 0.98, r: 20, padTop: 28, padBottom: 28,
     titleSize: 26, titleX: 32, titleRule: false, listTop: 16, listBottom: 0, rowX: 24, rowW: 520, gap: 4, maxH: 922,
   },
 }
@@ -133,17 +133,17 @@ export default function OptionSheet(props) {
   )
 
   const marks = createMemo(() =>
-    laid().rows.map((r) => ({ k: r.k, x: r.x + 36, y: r.markY, w: 30, h: 30, src: `icons/d/${r.mark}.webp`, color: r.selected ? t().accent : '#ffffff8c' })),
+    laid().rows.map((r) => ({ k: r.k, x: r.x + 36, y: r.markY, w: 30, h: 30, src: `icons/d/${r.mark}.webp`, color: r.selected ? t().accent : theme().os(0.55) })),
   )
   const labels = createMemo(() =>
     laid().rows.map((r) => ({ k: r.k, x: r.x + 84, y: r.labelY, t: r.label, font: r.labelFont, size: 24, lh: 1, maxw: r.textW, lines: 1, color: t().onBackground })),
   )
   const details = createMemo(() =>
-    laid().rows.map((r) => ({ k: r.k, x: r.x + 84, y: r.detailY, t: r.detail, font: r.detailFont, size: 20, lh: 1, maxw: r.textW, lines: 1, color: '#ffffffb3' })),
+    laid().rows.map((r) => ({ k: r.k, x: r.x + 84, y: r.detailY, t: r.detail, font: r.detailFont, size: 20, lh: 1, maxw: r.textW, lines: 1, color: theme().os(0.7) })),
   )
   const rules = createMemo(() => laid().rules.map((ru) => ({ k: ru.k, x: ru.x, y: ru.y, w: ru.w, h: 1, color: t().os(0.08) })))
   const heads = createMemo(() =>
-    laid().heads.map((hd) => ({ k: hd.k, x: hd.x, y: hd.y, t: hd.text, font: 'roboto-bold', size: 14, lh: 33, ls: 0.8, color: '#ffffff8c' })),
+    laid().heads.map((hd) => ({ k: hd.k, x: hd.x, y: hd.y, t: hd.text, font: 'roboto-bold', size: 14, lh: 33, ls: 0.8, color: theme().os(0.55) })),
   )
 
   return (
@@ -192,7 +192,7 @@ export default function OptionSheet(props) {
           color="#00000000"
           shadow={{ color: shadowColor('#000000cc'), x: 0, y: 15, blur: 50, spread: 0 }}
         />
-        <view width={look().w} height={laid().h} borderRadius={look().r} color={look().bg} border={{ width: 1, color: hex(look().border) }} />
+        <view width={look().w} height={laid().h} borderRadius={look().r} color={rgba(theme().surface, look().bgA)} border={{ width: 1, color: hex(theme().chipBorder.color) }} />
         <view width={look().w} height={laid().h} clipping>
           <view y={-scroll()} width={look().w} height={laid().full}>
             <text fontFamily={laid().titleFont} fontSize={look().titleSize} x={look().titleX + 1} y={laid().titleY} lineHeight={33} color={t().onBackground}>

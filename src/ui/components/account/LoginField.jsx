@@ -5,6 +5,7 @@ import { hex } from '../../color.js'
 import { drawn } from '../shell/sprite.js'
 import { spacingFor, textWidth, themeDy } from './look.js'
 import { FIELD_LOOKS as LOOKS } from './loginLayout.js'
+import { rgba, theme } from '../../theme.js'
 
 // A text field. `look` is login (the sign-in fields), address (Add Server, with a globe and
 // rounder corners) or pin (the PIN gate, big dots, no focus change). The PIN's letter spacing only
@@ -34,7 +35,7 @@ export default function LoginField(props) {
   const lit = () => l().focusable && !!props.focused
   const border = () => (lit() ? 4 : 1)
   const h = () => 2 * border() + 2 * l().padY + l().lh
-  const a = () => props.accent || '#00a4dc'
+  const a = () => props.accent || theme().accent.slice(0, 7)
   const shown = () => {
     const v = String(props.value || '')
     return props.secret ? v.replace(/[\s\S]/g, '•') : v
@@ -44,7 +45,7 @@ export default function LoginField(props) {
   const textW = createMemo(() => textWidth(shown(), l().size, 'regular', l().spacing))
   // A line longer than the field scrolls so its end stays in view.
   const textLeft = () => -Math.max(0, textW() + 4 - room())
-  const ink = () => (lit() ? '#000000' : '#ffffff')
+  const ink = () => (lit() ? theme().page : theme().onSurface)
   // The caret goes after the typed text's width, not the dots'.
   const caretX = () => textLeft() + textWidth(String(props.value || ''), l().size, 'regular', l().caretSpacing || l().spacing)
   const caretOn = () => (props.editing && shown() ? blink() : 0)
@@ -76,8 +77,8 @@ export default function LoginField(props) {
       height={h()}
       alpha={props.alpha == null ? 1 : props.alpha}
     >
-      <view width={w()} height={h()} borderRadius={l().r} color={lit() ? '#ffffff' : '#ffffff14'} />
-      <view width={w()} height={h()} borderRadius={l().r} color={NONE} border={{ width: 1, color: hex(l().rest) }} alpha={lit() ? 0 : 1} />
+      <view width={w()} height={h()} borderRadius={l().r} color={lit() ? theme().onSurface : theme().os(0.08)} />
+      <view width={w()} height={h()} borderRadius={l().r} color={NONE} border={{ width: 1, color: hex(theme().os(l().rest)) }} alpha={lit() ? 0 : 1} />
       <view width={w()} height={h()} borderRadius={l().r} color={NONE} border={{ width: 4, color: hex(a()) }} alpha={lit() ? 1 : 0} />
       <view
         x={28.38}
@@ -94,7 +95,7 @@ export default function LoginField(props) {
           fontFamily={placeholderFont}
           fontSize={l().size}
           lineHeight={l().lh}
-          color={lit() ? '#00000080' : '#ffffff80'}
+          color={lit() ? rgba(theme().page, 0.5) : theme().os(0.5)}
           alpha={!shown() && !props.editing ? 1 : 0}
           letterSpacing={spacingFor(placeholderFont)}
         >

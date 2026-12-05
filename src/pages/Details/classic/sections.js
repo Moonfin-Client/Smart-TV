@@ -19,6 +19,7 @@ import { clip } from './layout.js'
 import { splitAdditionalParts } from '../extraCategories.js'
 import { markerPills } from '../../../ui/components/player/animePills.js'
 import { markerForEpisode } from '../../../services/animeMarkersApi.js'
+import { theme } from '../../../ui/theme.js'
 
 const EPISODE_THUMB = { maxWidth: 400, quality: 80 }
 const CHAPTER_THUMB = { maxWidth: 400, quality: 90 }
@@ -216,25 +217,25 @@ const seerrRows = (sr) => {
       lines.forEach((line, li) => {
         if (li) {
           ly += 10
-          blocks.push({ k: `rule${li}`, x: 21, y: ly, w: 1100, h: 1, r: 0, color: '#ffffff1a', bw: 0, bc: '#00000000' })
+          blocks.push({ k: `rule${li}`, x: 21, y: ly, w: 1100, h: 1, r: 0, color: theme().os(0.1), bw: 0, bc: '#00000000' })
           ly += 11
         }
         line.forEach((f, ci) => {
           const x = 21 + ci * 378
-          if (ci) blocks.push({ k: `sep${li}-${ci}`, x: x - 17, y: ly + 18, w: 1, h: 32, r: 0, color: '#ffffff1a', bw: 0, bc: '#00000000' })
-          t(`fl${li}-${ci}`, x, ly, f.label, 14, 'medium', '#ffffff99')
-          t(`fv${li}-${ci}`, x, ly + 36, f.value, 16, 'bold', '#ffffffff')
+          if (ci) blocks.push({ k: `sep${li}-${ci}`, x: x - 17, y: ly + 18, w: 1, h: 32, r: 0, color: theme().os(0.1), bw: 0, bc: '#00000000' })
+          t(`fl${li}-${ci}`, x, ly, f.label, 14, 'medium', theme().os(0.6))
+          t(`fv${li}-${ci}`, x, ly + 36, f.value, 16, 'bold', theme().onSurface)
         })
         ly += 69
       })
       factsH = ly + 15
-      blocks.unshift({ k: 'facts', x: 0, y: 0, w: 1142, h: factsH, r: 10, color: '#ffffff0f', bw: 1, bc: '#ffffff1f' })
+      blocks.unshift({ k: 'facts', x: 0, y: 0, w: 1142, h: factsH, r: 10, color: theme().os(0.06), bw: 1, bc: theme().os(0.12) })
       y = factsH
     }
     if (sr.pieces.streaming) {
       if (y) y += 36
       const top = y
-      t('streamLabel', 21, top + 15, $L('Streaming on'), 14, 'medium', '#ffffff99')
+      t('streamLabel', 21, top + 15, $L('Streaming on'), 14, 'medium', theme().os(0.6))
       let px = 21
       let py = top + 15 + 33 + 10
       let rowH = 0
@@ -246,12 +247,12 @@ const seerrRows = (sr) => {
         }
         imgs.push({ k: `sl${i}`, x: px + 14, y: py, w: 64, h: 64, src: seerrApi.getImageUrl(p.logoPath, 'w92'), r: 12 })
         const names = wrapLines(p.name || '', 14, 'bold', 92)
-        names.forEach((n, j) => t(`sn${i}-${j}`, px + (92 - textWidth(n, 14, 'bold')) / 2, py + 70 + j * 16.8, n, 14, 'bold', '#ffffffff', 16.8))
+        names.forEach((n, j) => t(`sn${i}-${j}`, px + (92 - textWidth(n, 14, 'bold')) / 2, py + 70 + j * 16.8, n, 14, 'bold', theme().onSurface, 16.8))
         rowH = Math.max(rowH, 70 + names.length * 16.8)
         px += 92 + 20
       })
       const h = py + rowH + 10 + 15 - top
-      blocks.push({ k: 'streaming', x: 0, y: top, w: 1142, h, r: 10, color: '#ffffff0f', bw: 1, bc: '#ffffff1f' })
+      blocks.push({ k: 'streaming', x: 0, y: top, w: 1142, h, r: 10, color: theme().os(0.06), bw: 1, bc: theme().os(0.12) })
       y = top + h
     }
     // Streaming can't take focus, so it shares the facts row and comes into view with it.

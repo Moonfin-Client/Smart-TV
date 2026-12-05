@@ -32,11 +32,11 @@ export const wrapRow = (items, centerX) => {
 }
 
 // The field looks LoginField draws: corner radius, padding, text size and line height, the
-// address globe's room, and the resting border.
+// address globe's room, and the resting border's alpha over the theme's text color.
 export const FIELD_LOOKS = {
-  login: { r: 20.03, padX: 26.71, padY: 26.71, size: 26.71, lh: 33, icon: 0, spacing: 0, focusable: true, rest: '#ffffff1a' },
-  address: { r: 26.71, padX: 26.71, padY: 26.71, size: 26.71, lh: 33, icon: 70.12, spacing: 0, focusable: true, rest: '#ffffff1f' },
-  pin: { r: 24, padX: 24, padY: 21.6, size: 48, lh: 57, icon: 0, spacing: 0, caretSpacing: 9.6, focusable: false, rest: '#ffffff33' },
+  login: { r: 20.03, padX: 26.71, padY: 26.71, size: 26.71, lh: 33, icon: 0, spacing: 0, focusable: true, rest: 0.1 },
+  address: { r: 26.71, padX: 26.71, padY: 26.71, size: 26.71, lh: 33, icon: 70.12, spacing: 0, focusable: true, rest: 0.12 },
+  pin: { r: 24, padX: 24, padY: 21.6, size: 48, lh: 57, icon: 0, spacing: 0, caretSpacing: 9.6, focusable: false, rest: 0.2 },
 }
 
 // Focus thickens the border from 1 to 4 px, which makes the field 6 px taller.

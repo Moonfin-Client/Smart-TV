@@ -6,7 +6,7 @@ import { keyed } from '../library/pageKit.js'
 import { drawn } from '../shell/sprite.js'
 import { fontFor, uiFont } from '../../text.js'
 import { hex } from '../../color.js'
-import { navOnLeft } from '../../theme.js'
+import { navOnLeft, theme } from '../../theme.js'
 import { reactive } from '../../../state/reactive.js'
 import * as settings from '../../../state/settings.js'
 import { router } from '../../../app/router.js'
@@ -56,7 +56,7 @@ const Lane = (props) => {
   const cards = keyed(() => props.cards, (c) => c.k)
   return (
     <view>
-      <text fontFamily={r().titleFont} fontSize={33.39} x={props.x} y={r().titleY} letterSpacing={0.42} color="#ffffff" alpha={r().on ? 1 : 0}>
+      <text fontFamily={r().titleFont} fontSize={33.39} x={props.x} y={r().titleY} letterSpacing={0.42} color={theme().onSurface} alpha={r().on ? 1 : 0}>
         {r().title}
       </text>
       <view x={props.x} y={r().cardsY} width={1920 - props.x} height={r().ch} clipping alpha={r().on ? 1 : 0}>
@@ -67,11 +67,11 @@ const Lane = (props) => {
                 const c = cards.item(k)
                 return (
                   <view x={c().x} width={c().w} height={c().h}>
-                    <view width={c().w} height={c().ah} borderRadius={16.7} color="#ffffff0f">
-                      <view x={c().w / 2 - 20} y={c().ah / 2 - 20} width={40} height={40} src={c().icon} color="#ffffff4d" />
+                    <view width={c().w} height={c().ah} borderRadius={16.7} color={theme().os(0.06)}>
+                      <view x={c().w / 2 - 20} y={c().ah / 2 - 20} width={40} height={40} src={c().icon} color={theme().os(0.3)} />
                       <view width={c().w} height={c().ah} borderRadius={16.7} src={c().src} textureOptions={COVER} alpha={c().src ? 1 : 0} />
                     </view>
-                    <text fontFamily={c().titleFont} fontSize={23.37} y={c().titleTy} letterSpacing={0.42} color="#ffffff">
+                    <text fontFamily={c().titleFont} fontSize={23.37} y={c().titleTy} letterSpacing={0.42} color={theme().onSurface}>
                       {c().title}
                     </text>
                     <text fontFamily={c().lineFont} fontSize={20.03} y={c().lineTy} letterSpacing={0.42} color={c().color}>
@@ -245,20 +245,20 @@ export default function CalCountdown(props) {
     blocks.push({ k: 'kicker', text: kicker, size: kSize, lh: kSize * LH, lines: 1, weight: 'bold', ls: KICKER_LS, color: counting ? look.color(e, now) : argb(READY_COLOR), mt: 0 })
     const tSize = dp(40)
     const title = fitLines(e.title, tSize, 'bold', INFO_W, 2)
-    blocks.push({ k: 'title', text: title, font: fontFor(e.title, 'bold'), size: tSize, lh: tSize * 1.1, lines: title.split('\n').length, weight: 'bold', ls: LS, color: '#ffffff', mt: dp(6), shrink: true })
+    blocks.push({ k: 'title', text: title, font: fontFor(e.title, 'bold'), size: tSize, lh: tSize * 1.1, lines: title.split('\n').length, weight: 'bold', ls: LS, color: theme().onSurface, mt: dp(6), shrink: true })
     if (subtitle) {
       const size = dp(18)
-      blocks.push({ k: 'sub', text: fitLine(subtitle, size, 'regular', INFO_W), size, lh: size * LH, lines: 1, weight: 'regular', ls: LS, color: '#ffffffcc', mt: dp(6), shrink: true })
+      blocks.push({ k: 'sub', text: fitLine(subtitle, size, 'regular', INFO_W), size, lh: size * LH, lines: 1, weight: 'regular', ls: LS, color: theme().os(0.8), mt: dp(6), shrink: true })
     }
     if (counting) {
       const size = dp(12)
-      blocks.push({ k: 'label', text: $L('Starts in'), size, lh: size * LH, lines: 1, weight: 'bold', ls: LS, color: '#ffffff99', mt: dp(16), ui: true })
+      blocks.push({ k: 'label', text: $L('Starts in'), size, lh: size * LH, lines: 1, weight: 'bold', ls: LS, color: theme().os(0.6), mt: dp(16), ui: true })
       blocks.push({ k: 'cells', h: dp(8) * 2 + dp(26) * LH + dp(12) * LH, mt: dp(6) })
     }
     if (overview) {
       const size = dp(15)
       const ov = fitLines(overview, size, 'regular', INFO_W, 3)
-      blocks.push({ k: 'overview', text: ov, size, lh: size * 1.35, lines: ov.split('\n').length, weight: 'regular', ls: LS, color: '#ffffffbf', mt: dp(14), shrink: true })
+      blocks.push({ k: 'overview', text: ov, size, lh: size * 1.35, lines: ov.split('\n').length, weight: 'regular', ls: LS, color: theme().os(0.75), mt: dp(14), shrink: true })
     }
     const pills = flowPills(list, { maxW: INFO_W })
     const pillsH = pills.reduce((m, p) => Math.max(m, p.y + p.h), 0)
@@ -588,9 +588,9 @@ export default function CalCountdown(props) {
       <view y={-st.scrollY} width={1920} height={st.contentH} alpha={st.shown ? 1 : 0}>
         <view x={st.pl} y={st.pt} width={st.heroW} height={701.2}>
           <view width={st.heroW} height={701.2} borderRadius={30.05} color={st.heroBg} />
-          <view x={st.art.x} y={st.art.y} width={st.art.w} height={st.art.h} color="#ffffff0f" clipping>
+          <view x={st.art.x} y={st.art.y} width={st.art.w} height={st.art.h} color={theme().os(0.06)} clipping>
             {/* The fallback icon is centered on the art's top edge, so the clipping cuts its upper half. */}
-            <view x={st.art.w / 2 - 20} y={-20} width={40} height={40} src={st.art.icon} color="#ffffff4d" />
+            <view x={st.art.w / 2 - 20} y={-20} width={40} height={40} src={st.art.icon} color={theme().os(0.3)} />
             <view width={st.art.w} height={st.art.h} src={st.art.src} textureOptions={COVER} alpha={st.art.src ? 1 : 0} />
           </view>
           <view>
@@ -621,11 +621,11 @@ export default function CalCountdown(props) {
                 {(k) => {
                   const c = cells.item(k)
                   return (
-                    <view x={c().x} y={c().y} width={c().w} height={c().h} borderRadius={16.7} color="#ffffff1a">
-                      <text fontFamily={c().font} fontSize={c().vs} x={c().w / 2} y={c().vy} mountX={0.5} letterSpacing={c().ls} color="#ffffff">
+                    <view x={c().x} y={c().y} width={c().w} height={c().h} borderRadius={16.7} color={theme().os(0.1)}>
+                      <text fontFamily={c().font} fontSize={c().vs} x={c().w / 2} y={c().vy} mountX={0.5} letterSpacing={c().ls} color={theme().onSurface}>
                         {c().value}
                       </text>
-                      <text fontFamily={c().uFont} fontSize={c().us} x={c().w / 2} y={c().uy} mountX={0.5} letterSpacing={c().ls} color="#ffffff99">
+                      <text fontFamily={c().uFont} fontSize={c().us} x={c().w / 2} y={c().uy} mountX={0.5} letterSpacing={c().ls} color={theme().os(0.6)}>
                         {c().unit}
                       </text>
                     </view>
@@ -654,7 +654,7 @@ export default function CalCountdown(props) {
         <Show when={st.message}>
           {(m) => (
             <view x={m().x} y={m().y}>
-              <text fontFamily={m().titleFont} fontSize={m().titleSize} y={m().titleY} letterSpacing={m().ls} color="#ffffff">
+              <text fontFamily={m().titleFont} fontSize={m().titleSize} y={m().titleY} letterSpacing={m().ls} color={theme().onSurface}>
                 {m().title}
               </text>
               <CalPill x={m().full.x} y={m().full.y} p={m().full} focused={st.zone === 'full' && has()} ring={st.ring} fill={st.fill} ink={st.ink} />

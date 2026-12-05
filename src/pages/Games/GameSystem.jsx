@@ -31,9 +31,6 @@ const GRID_VIEW = 754
 // The focused game's block, which the Show Media Details setting takes out of the column.
 const INFO_H = 152
 const BACKDROP_KINDS = ['snap', 'title', 'boxart']
-const ACCENT = '#00a4dc'
-const RING = { width: 3, color: hex('#ffffff') }
-const LETTER_RING = { width: 1, color: hex(ACCENT) }
 
 const gridGeometry = (gridAspect, viewH = GRID_VIEW) => {
   const cell = boxArtCell(gridAspect)
@@ -81,8 +78,8 @@ export default function GameSystem(props) {
   const backdrops = () => !settings.get('hideBackdropsInLibraries')
   // Accent titles set the names in the accent and the details under them in accentSecondary, the
   // theme's text glow lights the names, and an edge-glow theme draws the back glyph in accentSecondary.
-  const titleInk = () => (theme().accentTitles ? theme().accent : '#ffffff')
-  const subInk = () => (theme().accentTitles ? theme().accentSecondary : '#ffffffb3')
+  const titleInk = () => (theme().accentTitles ? theme().accent : theme().onSurface)
+  const subInk = () => (theme().accentTitles ? theme().accentSecondary : theme().os(0.7))
   const titleGlow = () => theme().titleGlow || undefined
   const viewH = () => (showDetails() ? GRID_VIEW : GRID_VIEW + INFO_H)
 
@@ -98,7 +95,7 @@ export default function GameSystem(props) {
       const w = textWidth(label, 22, bold ? 'bold' : 'medium') + 20
       const at = x
       x += w + 2
-      return { label, x: at, w, focused, font: uiFont(bold ? 'bold' : 'medium'), color: bold ? ACCENT : '#ffffffd9' }
+      return { label, x: at, w, focused, font: uiFont(bold ? 'bold' : 'medium'), color: bold ? theme().accent : theme().os(0.85) }
     })
   })
   const visible = createMemo(() => {
@@ -310,7 +307,7 @@ export default function GameSystem(props) {
       ref={root}
       width={1920}
       height={1080}
-      color="#101010"
+      color={theme().page}
       forwardFocus={() => {
         if (st.typing && !my.native && kb) {
           kb.setFocus()
@@ -351,12 +348,12 @@ export default function GameSystem(props) {
       >
         {title}
       </text>
-      <view x={1270} y={12} width={580} height={66} borderRadius={33} color="#1e1e28b8" />
-      <view x={1270} y={12} width={580} height={66} borderRadius={33} color="#00000000" border={RING} alpha={st.focused && st.zone === 'search' ? 1 : 0} />
+      <view x={1270} y={12} width={580} height={66} borderRadius={33} color={theme().darkFill('#1e1e28b8', theme().surface)} />
+      <view x={1270} y={12} width={580} height={66} borderRadius={33} color="#00000000" border={{ width: 3, color: hex(theme().focus) }} alpha={st.focused && st.zone === 'search' ? 1 : 0} />
       <view x={1290} y={31} width={28} height={28} src="icons/game_search.webp" />
       {/* An input clips what doesn't fit rather than cutting it with an ellipsis. */}
       <view x={1331} y={12} width={496} height={66} clipping>
-        <text y={18} fontFamily={st.query ? fontFor(st.query) : uiFont()} fontSize={25} lineHeight={33} color={st.query ? '#ffffff' : '#ffffff9e'}>
+        <text y={18} fontFamily={st.query ? fontFor(st.query) : uiFont()} fontSize={25} lineHeight={33} color={st.query ? theme().onSurface : theme().os(0.62)}>
           {queryText()}
         </text>
       </view>
@@ -389,19 +386,19 @@ export default function GameSystem(props) {
             )}
           </For>
         </view>
-        <text x={70} y={161} fontFamily={fontFor(st.overview)} fontSize={19} lineHeight={23.75} maxWidth={1780} maxLines={2} color="#ffffffa6">
+        <text x={70} y={161} fontFamily={fontFor(st.overview)} fontSize={19} lineHeight={23.75} maxWidth={1780} maxLines={2} color={theme().os(0.65)}>
           {st.overview}
         </text>
       </view>
 
       <view y={showDetails() ? 0 : -INFO_H} width={1920} height={1080}>
-        <view x={70} y={248} width={44} height={44} borderRadius={9} color="#ffffff" alpha={backOn() ? 1 : 0} />
-        <view x={77.5} y={255.5} width={29} height={29} src="icons/game_back.webp" color={backOn() ? '#101010' : theme().edgeGlow ? theme().accentSecondary : '#ffffff80'} />
+        <view x={70} y={248} width={44} height={44} borderRadius={9} color={theme().onSurface} alpha={backOn() ? 1 : 0} />
+        <view x={77.5} y={255.5} width={29} height={29} src="icons/game_back.webp" color={backOn() ? theme().page : theme().edgeGlow ? theme().accentSecondary : theme().os(0.5)} />
         <view>
           <Index each={letters()}>
             {(lt) => (
               <view x={lt().x} y={248} width={lt().w} height={44}>
-                <view width={lt().w} height={44} borderRadius={6} color="#00000000" border={LETTER_RING} alpha={lt().focused ? 1 : 0} />
+                <view width={lt().w} height={44} borderRadius={6} color="#00000000" border={{ width: 1, color: hex(theme().focus) }} alpha={lt().focused ? 1 : 0} />
                 <text x={lt().w / 2} y={23} mountX={0.5} mountY={0.5} fontFamily={lt().font} fontSize={22} color={lt().color}>
                   {lt().label}
                 </text>
@@ -416,7 +413,7 @@ export default function GameSystem(props) {
         </view>
       </view>
       <Spinner x={928} y={showDetails() ? 661 : 585} size={64} alpha={st.loading ? 1 : 0} />
-      <text x={960} y={showDetails() ? 693 : 617} mountX={0.5} mountY={0.5} fontFamily={uiFont()} fontSize={28} color="#ffffff80">
+      <text x={960} y={showDetails() ? 693 : 617} mountX={0.5} mountY={0.5} fontFamily={uiFont()} fontSize={28} color={theme().os(0.5)}>
         {emptyText()}
       </text>
 

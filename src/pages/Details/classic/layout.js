@@ -11,6 +11,7 @@ import { drawAnimePills } from '../detailMarks.js'
 import { PILL_H } from '../../../ui/components/player/animePills.js'
 import { scrimFor } from '../../../utils/scrimImage.js'
 import { rgbTriplet } from '../../../ui/themeColor.js'
+import { theme } from '../../../ui/theme.js'
 
 export const PAD_TOP = 116
 export const PAD_BOTTOM = 58
@@ -261,8 +262,8 @@ const infoColumn = (out, d, x0, top, w, t) => {
       const cx = x0 + (sameLine && items.placed.length ? items.w : 0)
       const cy = at + (sameLine ? 0 : textBox) + 9
       chips.placed.forEach((c, i) => {
-        rect(out, { k: `chip${i}`, x: cx + c.x, y: cy + c.y, w: c.w, h: 43, r: 6, color: '#00000001', bw: 1, bc: '#ffffff4d' })
-        text(out, `chipT${i}`, cx + c.x + 13, cy + c.y + 5, c.label, 16, 'bold', '#ffffffcc')
+        rect(out, { k: `chip${i}`, x: cx + c.x, y: cy + c.y, w: c.w, h: 43, r: 6, color: '#00000001', bw: 1, bc: theme().os(0.3) })
+        text(out, `chipT${i}`, cx + c.x + 13, cy + c.y + 5, c.label, 16, 'bold', theme().os(0.8))
       })
     }
   }
@@ -321,7 +322,7 @@ export const poster = (out, d, x, y, w, h, t, round = 12) => {
   const r = t.isPixel ? 0 : round
   rect(out, { k: 'posterBg', x, y, w, h, r, color: d.posterBg || t.os(0.05), shadow: d.posterShadow || { color: '#00000080', x: 0, y: 8, blur: 32, spread: 0 } })
   if (d.posterUrl) img(out, { k: 'poster', x, y, w, h, r, src: d.posterUrl })
-  else img(out, { k: 'posterPh', x: x + (w - 64) / 2, y: y + (h - 64) / 2, w: 64, h: 64, src: d.posterIcon || 'icons/d/movieOutlined.webp', color: '#ffffff26' })
+  else img(out, { k: 'posterPh', x: x + (w - 64) / 2, y: y + (h - 64) / 2, w: 64, h: 64, src: d.posterIcon || 'icons/d/movieOutlined.webp', color: theme().os(0.15) })
   const ud = d.item.UserData || {}
   if (ud.IsFavorite) badgeDot(out, 'posterFav', x + 8, y + 8, 30, t.recordingActive, 'icons/cls_heart.webp', 16, t.onBadge)
   if (ud.Played) badgeDot(out, 'posterWatched', x + w - 8 - 30, y + 8, 30, t.badgeWatched, 'icons/cls_check_compact.webp', 16, t.onBadge)
@@ -408,14 +409,14 @@ export const metadataCells = (item, showsCrew, showsStudios) => {
 }
 
 export const layoutMetadata = (out, cells, left, contentW, top) => {
-  rect(out, { k: 'metaBox', x: left, y: top, w: contentW, h: 100, r: 12, color: '#ffffff08', bw: 1, bc: '#ffffff0f' })
+  rect(out, { k: 'metaBox', x: left, y: top, w: contentW, h: 100, r: 12, color: theme().os(0.03), bw: 1, bc: theme().os(0.06) })
   const cw = (contentW - 2) / cells.length
   cells.forEach((c, i) => {
     const x = left + 1 + i * cw
-    if (i < cells.length - 1) rect(out, { k: `metaSep${i}`, x: Math.round(x + cw - 1), y: top + 1, w: 1, h: 98, color: '#ffffff26' })
-    text(out, `metaL${i}`, x + 20, top + 15, String(c.label).toUpperCase(), 15, 'bold', '#ffffff66', { ls: 0.5 })
+    if (i < cells.length - 1) rect(out, { k: `metaSep${i}`, x: Math.round(x + cw - 1), y: top + 1, w: 1, h: 98, color: theme().os(0.15) })
+    text(out, `metaL${i}`, x + 20, top + 15, String(c.label).toUpperCase(), 15, 'bold', theme().os(0.4), { ls: 0.5 })
     const vw = cw - 40 - (i < cells.length - 1 ? 1 : 0)
-    text(out, `metaV${i}`, x + 20, top + 52, clip(c.value, 19, 'regular', vw), 19, 'regular', '#ffffffd9', { maxw: vw + 20 })
+    text(out, `metaV${i}`, x + 20, top + 52, clip(c.value, 19, 'regular', vw), 19, 'regular', theme().os(0.85), { maxw: vw + 20 })
   })
   return 100
 }

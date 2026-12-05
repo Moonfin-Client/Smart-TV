@@ -5,6 +5,7 @@ import { lineY } from '../books/bookGrid.js'
 import { uiFont, fontFor, textWidth } from '../../text.js'
 import { hex } from '../../color.js'
 import { contentWidth } from './musicGrid.js'
+import { theme } from '../../theme.js'
 
 export { cardSide, gridRows, rowIndexOf, gridMove, keepInView, contentWidth } from './musicGrid.js'
 
@@ -46,7 +47,7 @@ function Pill(props) {
   }
   const ink = () => {
     if (props.focused) return look().buttonInk
-    return p().primary ? look().onAccent : '#ffffffff'
+    return p().primary ? look().onAccent : theme().onSurface
   }
   return (
     <view x={props.x || 0} y={props.y || 0} width={p().w} height={55}>

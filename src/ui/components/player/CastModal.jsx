@@ -5,7 +5,7 @@ import { getApiForItem } from '../../../services/connectionPool.js'
 import { mergeEpisodePeople, resolveParentCast } from '../../../utils/episodeCast.js'
 import { getImageUrl } from '../../../utils/helpers.js'
 import { fontFor, uiFont } from '../../text.js'
-import { theme, shadowColor } from '../../theme.js'
+import { rgba, shadowColor, theme } from '../../theme.js'
 import { hex } from '../../color.js'
 import { BOX, CAST, castCards, rowScroll, rowWidth } from './modalLayouts.js'
 import { tx } from '../../fx.js'
@@ -13,8 +13,6 @@ import { tx } from '../../fx.js'
 // The status row: one 33px line with 21 above and below.
 const STATUS_H = 75
 const SHADOW = { color: shadowColor('#000000cc'), x: 0, y: 15, blur: 50, spread: 0 }
-const PANEL_EDGE = { width: 1, color: hex('#ffffff29') }
-const RING = { width: 3, color: hex('#ffffff') }
 const COVER = { resizeMode: { type: 'cover' } }
 const FADE = { duration: 200, easing: 'ease' }
 
@@ -162,11 +160,11 @@ export default function CastModal(props) {
         height={boxH()}
       >
         <view width={662} height={boxH()} borderRadius={20} color="#00000000" shadow={SHADOW} />
-        <view width={662} height={boxH()} borderRadius={20} color="#171717f0" border={PANEL_EDGE} />
-        <text fontFamily={titleFont()} fontSize={30} x={37} y={33.92} maxWidth={588} lineHeight={33} color="#ffffffff">
+        <view width={662} height={boxH()} borderRadius={20} color={rgba(theme().surface, 0.94)} border={{ width: 1, color: hex(theme().chipBorder.color) }} />
+        <text fontFamily={titleFont()} fontSize={30} x={37} y={33.92} maxWidth={588} lineHeight={33} color={theme().onSurface}>
           {title() || ' '}
         </text>
-        <view x={1} y={82} width={660} height={1} color="#ffffff14" />
+        <view x={1} y={82} width={660} height={1} color={theme().os(0.08)} />
         <view
           alpha={status() ? 1 : 0}
           x={1}
@@ -176,7 +174,7 @@ export default function CastModal(props) {
           transition={{ color: { duration: 300, easing: 'ease' } }}
           color={cur() === 0 ? statusFill() : '#00000000'}
         >
-          <text fontFamily={statusFont()} fontSize={24} x={36} y={25.44} maxWidth={588} maxLines={1} color="#ffffffff">
+          <text fontFamily={statusFont()} fontSize={24} x={36} y={25.44} maxWidth={588} maxLines={1} color={theme().onSurface}>
             {status() || ' '}
           </text>
         </view>
@@ -187,12 +185,12 @@ export default function CastModal(props) {
                 const focused = () => isCur(c.i)
                 return (
                   <view x={c.x} y={8} width={160} height={rowH() - 20} pivotX={0.5} pivotY={0} transition={{ scale: FADE }} scale={focused() ? 1.06 : 1}>
-                    <view x={7} width={146} height={146} borderRadius={73} color="#ffffff1a" />
+                    <view x={7} width={146} height={146} borderRadius={73} color={theme().os(0.1)} />
                     <view alpha={c.image ? 1 : 0} x={10} y={3} width={140} height={140} borderRadius={70} src={c.image} textureOptions={COVER} />
-                    <text alpha={c.image ? 0 : 1} fontFamily={c.nameFont} fontSize={48} x={80} y={46.9} mountX={0.5} color="#ffffff66">
+                    <text alpha={c.image ? 0 : 1} fontFamily={c.nameFont} fontSize={48} x={80} y={46.9} mountX={0.5} color={theme().os(0.4)}>
                       {c.letter}
                     </text>
-                    <view x={7} width={146} height={146} borderRadius={73} color="#00000000" border={RING} transition={{ alpha: FADE }} alpha={focused() ? 1 : 0} />
+                    <view x={7} width={146} height={146} borderRadius={73} color="#00000000" border={{ width: 3, color: hex(theme().focus) }} transition={{ alpha: FADE }} alpha={focused() ? 1 : 0} />
                     <text
                       fontFamily={c.nameFont}
                       fontSize={17}
@@ -202,7 +200,7 @@ export default function CastModal(props) {
                       maxLines={2}
                       contain="width"
                       textAlign="center"
-                      color="#ffffffff"
+                      color={theme().onSurface}
                     >
                       {c.name}
                     </text>
@@ -215,7 +213,7 @@ export default function CastModal(props) {
                       maxLines={1}
                       contain="width"
                       textAlign="center"
-                      color="#ffffff8a"
+                      color={theme().os(0.54)}
                     >
                       {c.role}
                     </text>
@@ -225,7 +223,7 @@ export default function CastModal(props) {
             </For>
           </view>
         </view>
-        <text fontFamily={footFont()} fontSize={18} x={331} y={boxH() - 75.05} mountX={0.5} color="#ffffff6b">
+        <text fontFamily={footFont()} fontSize={18} x={331} y={boxH() - 75.05} mountX={0.5} color={theme().os(0.42)}>
           {footer() || ' '}
         </text>
       </view>

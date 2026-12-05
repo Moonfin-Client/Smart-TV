@@ -4,14 +4,13 @@ import { hex } from '../../color.js'
 import { keyed } from '../library/pageKit.js'
 import { uiFont } from '../../text.js'
 import { tx } from '../../fx.js'
+import { theme } from '../../theme.js'
 
 // One channel's row in the guide, purely visual. The page owns focus and passes the focused cell's
 // key ('ch' for the channel cell). The cell parts come as flat lists from flattenCells, each list in
 // its own container so the layers keep their order.
 const NO_CELL = { x: 0, w: 0, a: 0 }
 const CONTAIN = { resizeMode: { type: 'contain' } }
-const CH_EDGE = { width: 1.5, color: hex('#00a4dcb3') }
-const CELL_EDGE = { width: 3, color: hex('#00a4dc') }
 const BAR_R = [4, 0, 0, 4]
 const byK = (it) => it.k
 
@@ -59,13 +58,13 @@ export default function GuideRow(props) {
 
   return (
     <view y={props.y || 0} width={1850} height={87}>
-      <view x={9} width={278} height={87} borderRadius={14.5} color="#353940f0" alpha={onCh() ? 0 : 1} />
-      <view x={9} width={278} height={87} borderRadius={14.5} color="#00a4dc29" border={CH_EDGE} alpha={onCh() ? 1 : 0} />
+      <view x={9} width={278} height={87} borderRadius={14.5} color={theme().darkFill('#353940f0', theme().surfaceVariant)} alpha={onCh() ? 0 : 1} />
+      <view x={9} width={278} height={87} borderRadius={14.5} color={theme().accentA(0.16)} border={{ width: 1.5, color: hex(theme().focus) }} alpha={onCh() ? 1 : 0} />
       <view>
         <For each={logo.keys()}>{(k) => <view x={22} y={1} width={91} height={85} src={k} textureOptions={CONTAIN} />}</For>
       </view>
       <view>
-        <For each={ch().fallback}>{() => <view x={56} y={32} width={23} height={23} src="icons/guide_tv.webp" color="#ffffff80" />}</For>
+        <For each={ch().fallback}>{() => <view x={56} y={32} width={23} height={23} src="icons/guide_tv.webp" color={theme().os(0.5)} />}</For>
       </view>
       <view>
         <For each={fav.keys()}>
@@ -80,8 +79,8 @@ export default function GuideRow(props) {
           {(k) => {
             const n = num.item(k)
             return (
-              <view x={n().x} y={8.5} width={n().w} height={33} borderRadius={10} color={onCh() ? '#00a4dc' : '#ffffff1f'}>
-                <text fontFamily={uiFont('bold')} fontSize={19} x={9} y={n().ty} lineHeight={33} color={onCh() ? '#062430' : '#ffffffd9'}>
+              <view x={n().x} y={8.5} width={n().w} height={33} borderRadius={10} color={onCh() ? theme().accent : theme().os(0.12)}>
+                <text fontFamily={uiFont('bold')} fontSize={19} x={9} y={n().ty} lineHeight={33} color={onCh() ? (theme().id === 'moonfin' ? '#062430' : theme().onAccent) : theme().os(0.85)}>
                   {n().text}
                 </text>
               </view>
@@ -97,12 +96,12 @@ export default function GuideRow(props) {
         lineHeight={33}
         maxWidth={152}
         maxLines={1}
-        color="#ffffff"
+        color={theme().onSurface}
         alpha={onCh() && ch().nameOver > 0 && props.mqOn ? 0 : 1}
       >
         {ch().name}
       </text>
-      <view x={296} width={1} height={87} color="#8ec8f054" />
+      <view x={296} width={1} height={87} color={theme().chipBorder.color} />
 
       <view x={297} y={3} width={1553} height={81}>
         <view>
@@ -117,7 +116,7 @@ export default function GuideRow(props) {
             }}
           </For>
         </view>
-        <view x={focusCell().x} width={focusCell().w} height={81} borderRadius={9} color="#1c2c3c" border={CELL_EDGE} alpha={focusCell().a} />
+        <view x={focusCell().x} width={focusCell().w} height={81} borderRadius={9} color={theme().darkFill('#1c2c3c', theme().surfaceVariant)} border={{ width: 3, color: hex(theme().focus) }} alpha={focusCell().a} />
         <view>
           <For each={bars.keys()}>
             {(k) => {
@@ -138,7 +137,7 @@ export default function GuideRow(props) {
           <For each={markers.keys()}>
             {(k) => {
               const m = markers.item(k)
-              return <view x={m().x} y={11} width={21} height={21} src="icons/continues_from.webp" color="#ffffffb3" alpha={m().a} />
+              return <view x={m().x} y={11} width={21} height={21} src="icons/continues_from.webp" color={theme().os(0.7)} alpha={m().a} />
             }}
           </For>
         </view>
@@ -177,7 +176,7 @@ export default function GuideRow(props) {
                   lineHeight={23.4}
                   maxWidth={e().w}
                   maxLines={1}
-                  color="#ffffff8c"
+                  color={theme().os(0.55)}
                   alpha={hidden(e()) ? 0 : e().a}
                 >
                   {e().text}
@@ -207,8 +206,8 @@ export default function GuideRow(props) {
             {(k) => {
               const p = progress.item(k)
               return (
-                <view x={p().x} y={75} width={p().w} height={6} color="#404040" alpha={p().a}>
-                  <view width={p().fill} height={6} color="#00a4dc" />
+                <view x={p().x} y={75} width={p().w} height={6} color={theme().rangeTrack} alpha={p().a}>
+                  <view width={p().fill} height={6} color={theme().rangeProgress} />
                 </view>
               )
             }}

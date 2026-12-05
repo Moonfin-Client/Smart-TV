@@ -147,9 +147,9 @@ export default function Games(props) {
       onBack={handle(goHome)}
     >
       <view alpha={!st.loading && !st.message ? 1 : 0}>
-        <view x={70} y={29} width={44} height={44} borderRadius={9} color="#ffffff" alpha={backOn() ? 1 : 0} />
-        <view x={77.5} y={36.5} width={29} height={29} src="icons/game_back.webp" color={backOn() ? '#101010' : '#ffffff80'} />
-        <text x={134} y={36.5} fontFamily={fontFor(st.title)} fontSize={32} lineHeight={33} color="#ffffff">
+        <view x={70} y={29} width={44} height={44} borderRadius={9} color={theme().onSurface} alpha={backOn() ? 1 : 0} />
+        <view x={77.5} y={36.5} width={29} height={29} src="icons/game_back.webp" color={backOn() ? theme().page : theme().os(0.5)} />
+        <text x={134} y={36.5} fontFamily={fontFor(st.title)} fontSize={32} lineHeight={33} color={theme().onSurface}>
           {st.title}
         </text>
         <view y={85} width={1920} height={VIEW_H} clipping>
@@ -168,7 +168,7 @@ export default function Games(props) {
         maxWidth={1152}
         contain="width"
         textAlign="center"
-        color="#cfd6e0"
+        color={theme().os(0.8)}
       >
         {st.message}
       </text>

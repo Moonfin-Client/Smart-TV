@@ -13,6 +13,7 @@ import { ratingsRow } from '../modern/hero.js'
 import { PAD_BOTTOM, PAD_TOP, badgeDot, collapse, img, layoutButtons, list, poster, rect, text } from './layout.js'
 import { classicActions } from './actions.js'
 import { compactAnimePills, mediaRowFor, scrollRowFor, thumbEntries } from './sections.js'
+import { theme } from '../../../ui/theme.js'
 
 const VIEW_H = 1080
 const BULLET = '•'
@@ -75,7 +76,7 @@ export const paintSeason = (comp, d) => {
   const bottom = sideHeader(out, d, t, (o, x0, top, w) => {
     let y = top
     if (it.SeriesName) {
-      text(o, 'series', x0, y, it.SeriesName, 22, 'medium', '#ffffff99')
+      text(o, 'series', x0, y, it.SeriesName, 22, 'medium', theme().os(0.6))
       y += 33
     }
     const lines = wrapLines(it.Name || '', 48, 'bold', w)
@@ -332,8 +333,8 @@ export const paintPlaylist = (comp, d) => {
     const active = Boolean(extra.active)
     pills.push({
       id, x: px, y, w: pw, h: 37, r: 20, label: shown, font: pillFont, size: 16, tx: 19, ty: 3,
-      bg: active ? t.accentA(0.22) : '#ffffff14', bgOn: t.accent, bd: active ? t.accent : '#ffffff1f', bdOn: t.accent,
-      ink: active ? '#ffffffff' : '#ffffffd9', inkOn: '#ffffffff', scaleOn: 1.04, badge: extra.badge || '', bw: badgeW, bx: pw - 19 - badgeW,
+      bg: active ? t.accentA(0.22) : theme().os(0.08), bgOn: t.accent, bd: active ? t.accent : theme().os(0.12), bdOn: t.accent,
+      ink: active ? theme().onSurface : theme().os(0.85), inkOn: theme().onSurface, scaleOn: 1.04, badge: extra.badge || '', bw: badgeW, bx: pw - 19 - badgeW,
       badgeFill: t.accent, badgeFillOn: '#ffffffff', badgeInkOn: t.accent,
     })
     px += pw + 12
@@ -360,8 +361,8 @@ export const paintPlaylist = (comp, d) => {
     const icon = filtered ? '\u2298' : '\ud83c\udfb5'
     const mid = d.left + d.contentW / 2
     // The glyph comes from a fallback face, so it gets a taller line to keep its top.
-    text(out, 'emptyIcon', mid - textWidth(icon, 48) / 2, y + 44, icon, 48, 'regular', '#ffffff59', { lh: 72 })
-    text(out, 'empty', mid - textWidth(msg, 20) / 2, y + 120, msg, 20, 'regular', '#ffffffa6')
+    text(out, 'emptyIcon', mid - textWidth(icon, 48) / 2, y + 44, icon, 48, 'regular', theme().os(0.35), { lh: 72 })
+    text(out, 'empty', mid - textWidth(msg, 20) / 2, y + 120, msg, 20, 'regular', theme().os(0.65))
     if (filtered) {
       const label = $L('Clear Filters')
       const w = 2 + 48 + textWidth(label, 16, 'bold')
@@ -383,7 +384,7 @@ export const paintPlaylist = (comp, d) => {
       cells: [{
         k: `t${i}`, kind: 'track', idx: 0, x: 0, w: d.contentW, h, cardH: h, item: tr, num: String(i + 1), thumb, name: tr.Name || '', nameFont: fontFor(tr.Name || '', 'medium'),
         sub: sub.join('\n'), subFont: fontFor(sub.join(' ')), infoX: thumb ? 140 : 68, infoW: d.contentW - (thumb ? 140 : 68) - 16 - (ordered ? 28 : 0) - 66,
-        dur, durX: d.contentW - 16 - (ordered ? 28 : 0), ordered, upInk: i === 0 ? '#ffffff26' : '#ffffff80', downInk: i === tracks.length - 1 ? '#ffffff26' : '#ffffff80',
+        dur, durX: d.contentW - 16 - (ordered ? 28 : 0), ordered, upInk: i === 0 ? theme().os(0.15) : theme().os(0.5), downInk: i === tracks.length - 1 ? theme().os(0.15) : theme().os(0.5),
       }],
     })
     y += h

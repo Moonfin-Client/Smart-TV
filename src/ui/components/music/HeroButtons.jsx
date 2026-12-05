@@ -2,6 +2,7 @@ import { For, Show, createSelector } from 'solid-js'
 import { lineY } from '../books/bookGrid.js'
 import { uiFont, textWidth } from '../../text.js'
 import { hex } from '../../color.js'
+import { theme } from '../../theme.js'
 
 const H = 52
 const GAP = 10
@@ -29,7 +30,7 @@ function Pill(props) {
   const ink = () => {
     if (props.focused) return look().buttonInk
     if (b().on) return look().accent
-    return b().primary ? look().onAccent : '#ffffffff'
+    return b().primary ? look().onAccent : theme().onSurface
   }
   return (
     <view x={b().x} width={b().w} height={H}>

@@ -401,14 +401,14 @@ export default function MediaRow(props) {
             </view>
             <view width={spanW()} height={spanH()}>
               <Show when={sa()}>
-                <view x={sa().x + extra()} width={sa().w} height={sa().h} borderRadius={20} color="#ffffff14" border={{ width: 3, color: saOn() ? 0xffffffff : 0xffffff00 }}>
+                <view x={sa().x + extra()} width={sa().w} height={sa().h} borderRadius={20} color={L().os08} border={{ width: 3, color: saOn() ? hex(L().focus) : 0 }}>
                   <view
                     x={(sa().w - 53.4) / 2}
                     y={(sa().h - 53.4 - 13.4 - 26) / 2}
                     width={53.4}
                     height={53.4}
                     src={sa().icon}
-                    color={saOn() ? '#ffffffff' : '#ffffff99'}
+                    color={saOn() ? L().onSurface : L().secondaryInk}
                   />
                   <text
                     x={0}
@@ -420,7 +420,7 @@ export default function MediaRow(props) {
                     maxWidth={sa().w}
                     contain="width"
                     textAlign="center"
-                    color={saOn() ? '#ffffffff' : '#ffffff99'}
+                    color={saOn() ? L().onSurface : L().secondaryInk}
                   >
                     {seeAllText}
                   </text>

@@ -72,7 +72,8 @@ const classicTokens = () => {
     onButtonNormal: t.onButtonNormal,
     recordingActive: t.recordingActive,
     badgeUnplayed: t.badgeUnplayed,
-    scrim: t.scrim,
+    // A light theme's ink needs a light page under it.
+    scrim: t.isLight ? t.page : t.scrim,
     accentSecondary: t.accentSecondary,
     accentTitles: t.accentTitles,
     edgeGlow: t.edgeGlow,
@@ -568,7 +569,7 @@ export default function Classic(props) {
         return true
       }}
     >
-      <view alpha={painted() ? 1 : 0} width={1920} height={1080} color="#0a0a0aff" />
+      <view alpha={painted() ? 1 : 0} width={1920} height={1080} color={theme().page} />
       <view
         alpha={backdrop() ? 1 : 0}
         width={1920}

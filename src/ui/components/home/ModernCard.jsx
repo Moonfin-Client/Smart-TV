@@ -2,10 +2,11 @@ import { For, Index, Show, createEffect, createMemo, createSignal, on, onCleanup
 import IncompleteBadge from './IncompleteBadge.jsx'
 import LabelSet from './LabelSet.jsx'
 import SeerrBanner from './SeerrBanner.jsx'
-import { BADGE_SHADOW, DOT_SHADOW, MISSING_SHADOW, SEERR_COLORS, SEERR_ICONS, serverBadgeW, useMarks } from './ClassicCard.jsx'
+import { BADGE_SHADOW, DOT_SHADOW, MISSING_SHADOW, SEERR_ICONS, seerrDotLook, serverBadgeW, useMarks } from './ClassicCard.jsx'
 import { labelSets } from './cardMarks.js'
 import { cssShift, uiFont } from '../../text.js'
 import { hex } from '../../color.js'
+import { theme } from '../../theme.js'
 import { tx } from '../../fx.js'
 
 // One card of a Modern or Carousel row: the poster at rest, and while focused the wide art grown to
@@ -88,13 +89,13 @@ export default function ModernCard(props) {
               maxLines={4}
               contain="width"
               textAlign="center"
-              color="#ffffff80"
+              color={theme().os(0.5)}
             >
               {c().name}
             </text>
           </Show>
           <Show when={c().placeholder === 'person'}>
-            <view x={props.w * 0.31} y={c().h * 0.31} width={props.w * 0.38} height={props.w * 0.38} src="icons/person.webp" color="#ffffff73" />
+            <view x={props.w * 0.31} y={c().h * 0.31} width={props.w * 0.38} height={props.w * 0.38} src="icons/person.webp" color={theme().os(0.38)} />
           </Show>
         </Show>
         {/* The wide art comes in over the poster's place but under it, and the poster fades away once it opens. */}
@@ -258,8 +259,8 @@ export default function ModernCard(props) {
           width={33}
           height={33}
           borderRadius={16.5}
-          color={dot() === 'partial' ? '#22c55eff' : '#ffffffff'}
-          border={{ width: 2.5, color: hex(SEERR_COLORS[dot()] || '#ffffffff') }}
+          color={seerrDotLook(dot()).fill}
+          border={{ width: 2.5, color: hex(seerrDotLook(dot()).ring) }}
           shadow={DOT_SHADOW}
           transition={tx(slide())}
         >
@@ -269,7 +270,7 @@ export default function ModernCard(props) {
             width={23.8}
             height={23.8}
             src={'icons/' + (SEERR_ICONS[dot()] || 'checkRounded') + '.webp'}
-            color={dot() === 'partial' ? '#ffffffff' : SEERR_COLORS[dot()] || '#ffffffff'}
+            color={seerrDotLook(dot()).ink}
           />
         </view>
       </Show>

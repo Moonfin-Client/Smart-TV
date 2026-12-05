@@ -11,7 +11,7 @@ import Episodes from '../minimalist/Episodes.jsx'
 import SeerrStatusDownloads, { downloadsLayout } from '../../../ui/components/seerr/SeerrStatusDownloads.jsx'
 import { wrapLines } from '../../../ui/components/details/measure.js'
 import { cssShift, fontFor, themeSpacing } from '../../../ui/text.js'
-import { navOnLeft, sideNavRoom, theme } from '../../../ui/theme.js'
+import { navOnLeft, rgba, sideNavRoom, theme } from '../../../ui/theme.js'
 import { highMs } from '../../../ui/tier.js'
 import { focusNav } from '../../../app/focus.js'
 import { focusScroll } from '../../../ui/components/nav/focusScroll.js'
@@ -162,7 +162,7 @@ export default function Stage(props) {
         m.soft = ''
         setBackdrop(blurred || (shown ? v.backdropUrl : ''))
       }
-      setScrim(theme().scrimA(stageScrimAlpha(blur)))
+      setScrim(theme().isLight ? rgba(theme().page, 0.8) : theme().scrimA(stageScrimAlpha(blur)))
       setZoom(s.cardFocusZoom !== false)
       const row = actionRow(v.actionInput, { omitTrackButtons: true, buttonCap: STAGE_BUTTON_CAP, overflowAsMenu: true, longLabels: true })
       m.behind = row.behind
@@ -202,6 +202,8 @@ export default function Stage(props) {
       const it = v.item
       const s = v.settings
       const t = v.tokens
+      // The theme's onBackground at alpha `a`, as Core's Stage writes its title block, or white without tokens.
+      const ink = (a, white) => (t && t.ob ? t.ob(a) : white)
       const L = stageLeft(sideNavRoom(s))
       const bx = L + POSTER_W + BESIDE_GAP
       const bw = 1920 - PAD_END - bx
@@ -248,26 +250,26 @@ export default function Stage(props) {
         y += logo.h * k
       } else if (!logo) {
         const lines = wrapLines(formatInlineTitle(name, origTitle, s.detailOriginalTitleMode), 63, 'bold', bw).slice(0, 2)
-        lines.forEach((ln, i) => txt(out, `title${i}`, bx, y + i * 69.3, ln, 63, 'bold', '#ffffffff', { lh: 69.3 }))
+        lines.forEach((ln, i) => txt(out, `title${i}`, bx, y + i * 69.3, ln, 63, 'bold', ink(1, '#ffffffff'), { lh: 69.3 }))
         y += lines.length * 69.3
       }
       if (origSub) {
         y += 6
-        txt(out, 'origTitle', bx, y, origSub, 24, 'medium', '#ffffffb8', { lh: 30, maxw: bw, maxlines: 1 })
+        txt(out, 'origTitle', bx, y, origSub, 24, 'medium', ink(0.72, '#ffffffb8'), { lh: 30, maxw: bw, maxlines: 1 })
         y += 30
       }
       const subtitle = stageSubtitle(it)
       if (subtitle) {
         y += 13
         const lines = wrapLines(subtitle, 43, 'bold', bw).slice(0, 2)
-        lines.forEach((ln, i) => txt(out, `sub${i}`, bx, y + i * 47.3, ln, 43, 'bold', '#ffffffff', { lh: 47.3 }))
+        lines.forEach((ln, i) => txt(out, `sub${i}`, bx, y + i * 47.3, ln, 43, 'bold', ink(1, '#ffffffff'), { lh: 47.3 }))
         y += lines.length * 47.3
       }
       y += 17
       y += stageMetaLine(out, stagePieces(v), bx, y, bw, t)
       if (v.techChips.length) {
         y += 10
-        y += stageTechLine(out, v.techChips, bx, y, bw)
+        y += stageTechLine(out, v.techChips, bx, y, bw, t)
       }
       if (v.incomplete) {
         y += 8
@@ -284,7 +286,7 @@ export default function Stage(props) {
         lines.forEach((ln, i) => {
           const face = fontFor(ln, 'regular')
           const font = /^roboto/.test(face) ? 'roboto-web' : face
-          out.texts.push({ k: `tag${i}`, x: bx, y: y + i * 40.5 + cssShift(27), text: `[i]${ln.replace(/\[/g, '(')}[/i]`, rich: true, size: 27, font, color: '#ffffffd1', lh: 40.5 })
+          out.texts.push({ k: `tag${i}`, x: bx, y: y + i * 40.5 + cssShift(27), text: `[i]${ln.replace(/\[/g, '(')}[/i]`, rich: true, size: 27, font, color: ink(0.82, '#ffffffd1'), lh: 40.5 })
         })
         y += lines.length * 40.5
       }
@@ -626,7 +628,7 @@ export default function Stage(props) {
         return false
       }}
     >
-      <view width={1920} height={1080} color="#0b0d10ff" />
+      <view width={1920} height={1080} color={theme().page} />
       <view alpha={backdrop() ? 1 : 0} width={1920} height={1080} src={backdrop() || undefined} textureOptions={{ resizeMode: { type: 'cover' } }} />
       <view width={1920} height={1080} color={scrim()} />
       <view

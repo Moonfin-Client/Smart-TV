@@ -15,7 +15,7 @@ import { fitText } from '../library/measure.js'
 import { Kept } from '../library/pageKit.js'
 import { uiFont, fontFor, textWidth } from '../../text.js'
 import { hex } from '../../color.js'
-import { shadowColor } from '../../theme.js'
+import { rgba, shadowColor, theme } from '../../theme.js'
 import { reactive } from '../../../state/reactive.js'
 import { api } from '../../../services/jellyfinApi.js'
 import { serverBlurredUrl } from '../../../utils/serverBlur.js'
@@ -399,7 +399,7 @@ export default function ImmersiveMusic(props) {
       }}
       width={1920}
       height={1080}
-      color="#0a0a0aff"
+      color={theme().page}
       onFocusChanged={(has) => (st.active = has)}
       onLeft={() => {
         const z = st.zone
@@ -493,15 +493,15 @@ export default function ImmersiveMusic(props) {
             {(src) => (
               <view width={1920} height={topH()} clipping>
                 <view x={-57.6} y={-0.03 * topH()} width={2035.2} height={topH() * 1.06} src={src} textureOptions={COVER} />
-                <view width={1920} height={topH() * 0.65} colorTop="#0a0a0a59" colorBottom="#0a0a0ab3" />
-                <view y={topH() * 0.65} width={1920} height={topH() * 0.35 + 1} colorTop="#0a0a0ab3" colorBottom="#0a0a0aff" />
+                <view width={1920} height={topH() * 0.65} colorTop={rgba(theme().page, 0.35)} colorBottom={rgba(theme().page, 0.7)} />
+                <view y={topH() * 0.65} width={1920} height={topH() * 0.35 + 1} colorTop={rgba(theme().page, 0.7)} colorBottom={theme().page} />
               </view>
             )}
           </Show>
         </view>
 
         <RoundButton x={48} icon="icons/nav_home.webp" look={look()} focused={at('header') && st.hcur === 0} />
-        <text fontFamily={uiFont('bold')} fontSize={24} x={124} y={31 + 4.3} color="#ffffffff">
+        <text fontFamily={uiFont('bold')} fontSize={24} x={124} y={31 + 4.3} color={theme().onSurface}>
           {libNameShown()}
         </text>
         <view x={tabsX()} y={16} width={tabBarWidth(TABS, highlight())} height={63} clipping>
@@ -513,7 +513,7 @@ export default function ImmersiveMusic(props) {
         <view width={1920} height={topH()} alpha={hero() ? 1 : 0}>
           <view x={48} y={heroBox().artY} width={300} height={300}>
             <view width={300} height={300} borderRadius={16} color={NONE} shadow={ART_SHADOW} />
-            <view width={300} height={300} borderRadius={16} color="#ffffff14" />
+            <view width={300} height={300} borderRadius={16} color={theme().os(0.08)} />
             <Show when={artUrl()} keyed>
               {(src) => <view width={300} height={300} borderRadius={16} src={src} textureOptions={COVER} />}
             </Show>
@@ -530,13 +530,13 @@ export default function ImmersiveMusic(props) {
             maxWidth={infoW()}
             x={388}
             y={heroBox().titleY}
-            color="#ffffffff"
+            color={theme().onSurface}
           >
             {clampText(heroTitle(), 52, 'bold', infoW(), 2)}
           </text>
           <view>
             <Show when={heroMeta()}>
-              <text fontFamily={fontFor(heroMeta())} fontSize={16} x={388} y={heroBox().metaY} maxWidth={infoW()} maxLines={1} color="#ffffffcc">
+              <text fontFamily={fontFor(heroMeta())} fontSize={16} x={388} y={heroBox().metaY} maxWidth={infoW()} maxLines={1} color={theme().os(0.8)}>
                 {heroMeta()}
               </text>
             </Show>
@@ -546,7 +546,7 @@ export default function ImmersiveMusic(props) {
         <view width={1920} height={Math.max(1080, contentH())}>
           <Show when={hero() && shownTracks().length}>
             <view x={1392} y={heroBox().tracksY} width={480} height={heroBox().tracksH} borderRadius={16} color="#0000006b">
-              <text fontFamily={uiFont('bold')} fontSize={16} letterSpacing={1} x={20} y={16 + 6} color="#ffffffb3">
+              <text fontFamily={uiFont('bold')} fontSize={16} letterSpacing={1} x={20} y={16 + 6} color={theme().os(0.7)}>
                 {$L('FROM THIS ALBUM')}
               </text>
               <MusicTrackList x={12} y={55} rows={albumRows()} focus={at('tracks') ? st.tcur : -1} w={456} look={look()} />

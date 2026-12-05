@@ -642,7 +642,7 @@ export default function Frost(props) {
       width={1920}
       height={1080}
       alpha={painted() ? 1 : 0}
-      color="#0b0d10ff"
+      color={theme().page}
       onFocusChanged={setFocused}
       onUp={() => step('up')}
       onDown={() => step('down')}

@@ -1,4 +1,5 @@
 import $L from '../../services/i18n.js'
+import { hex } from '../../ui/color.js'
 import { For, Show, batch, createEffect, createMemo, createSignal, on, onCleanup, onMount } from 'solid-js'
 import Spinner from '../../ui/components/Spinner.jsx'
 import SeerrPill, { pillWidth } from '../../ui/components/seerr/SeerrPill.jsx'
@@ -201,7 +202,12 @@ const tileCards = (config, items, sizes) => {
 
 // The discover scrim, dark at the top, clearing a quarter of the way down, dark again from six
 // tenths. It's laid on the backdrop and the page fill themselves.
-const SCRIM = { angle: Math.PI * 2, ...cssStops([0x000000cc, 0x00000054, 0x000000de, 0x000000de], [0, 0.25, 0.6, 1]) }
+// In the theme's scrim color, or a light theme's page, which its dark ink reads on.
+const scrim = () => {
+  const t = theme()
+  const rgb = (t.isLight ? t.page : t.scrim).slice(0, 7)
+  return { angle: Math.PI * 2, ...cssStops(['cc', '54', 'de', 'de'].map((a) => hex(rgb + a)), [0, 0.25, 0.6, 1]) }
+}
 const COVER = { resizeMode: { type: 'cover' } }
 
 // The pill count stays for a minute across visits, so coming back doesn't refetch it.
@@ -385,16 +391,16 @@ export default function Discover(props) {
     let x = 0
     let star = -1
     if (year) {
-      meta.push({ k: 'y', text: year, x, color: '#ffffffb3' })
+      meta.push({ k: 'y', text: year, x, color: theme().os(0.7) })
       x += textWidth(year, 23) + 20
     }
     if (rating > 0) {
       const text = rating.toFixed(1)
       star = x
-      meta.push({ k: 'r', text, x: x + 34, color: '#ffffffb3' })
+      meta.push({ k: 'r', text, x: x + 34, color: theme().os(0.7) })
       x += 34 + textWidth(text, 23) + 20
     }
-    meta.push({ k: 't', text: type === 'tv' ? $L('Series') : $L('Movie'), x, color: '#ffffff8a' })
+    meta.push({ k: 't', text: type === 'tv' ? $L('Series') : $L('Movie'), x, color: theme().os(0.54) })
     return { title, titleFont: fontFor(title, 'bold'), overview: item.overview || '', overviewFont: fontFor(item.overview || ''), meta, star }
   })
 
@@ -601,8 +607,8 @@ export default function Discover(props) {
       ref={root}
       width={1920}
       height={1080}
-      color="#101010ff"
-      linearGradient={SCRIM}
+      color={theme().page}
+      linearGradient={scrim()}
       forwardFocus={() => {
         const el = zoneNode()
         if (!el) return false
@@ -668,7 +674,7 @@ export default function Discover(props) {
     >
       <view width={1920} height={1080}>
         <Show when={backdropSrc()}>
-          <view width={1920} height={1080} src={backdropSrc()} textureOptions={COVER} linearGradient={SCRIM} />
+          <view width={1920} height={1080} src={backdropSrc()} textureOptions={COVER} linearGradient={scrim()} />
         </Show>
       </view>
 
@@ -684,7 +690,7 @@ export default function Discover(props) {
                 lineHeight={53}
                 maxWidth={1840 - L().infoLeft}
                 maxLines={1}
-                color="#ffffffff"
+                color={theme().onSurface}
               >
                 {nf().title}
               </text>
@@ -696,7 +702,7 @@ export default function Discover(props) {
                 lineHeight={28}
                 maxWidth={1840 - L().infoLeft}
                 maxLines={3}
-                color="#ffffffcc"
+                color={theme().os(0.8)}
               >
                 {nf().overview}
               </text>
@@ -781,10 +787,10 @@ export default function Discover(props) {
         <Show when={notice()}>
           {(n) => (
             <view>
-              <text x={960} y={532 - 41 + cssShift(24)} mountX={0.5} fontFamily={noticeFont} fontSize={24} lineHeight={33} color="#888888ff">
+              <text x={960} y={532 - 41 + cssShift(24)} mountX={0.5} fontFamily={noticeFont} fontSize={24} lineHeight={33} color={theme().os(0.7)}>
                 {n().a}
               </text>
-              <text x={960} y={532 + 8 + cssShift(24)} mountX={0.5} fontFamily={noticeFont} fontSize={24} lineHeight={33} color="#888888ff">
+              <text x={960} y={532 + 8 + cssShift(24)} mountX={0.5} fontFamily={noticeFont} fontSize={24} lineHeight={33} color={theme().os(0.7)}>
                 {n().b}
               </text>
             </view>

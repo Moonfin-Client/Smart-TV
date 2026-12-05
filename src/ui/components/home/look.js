@@ -6,6 +6,7 @@ import { homeRowSpacing } from './modernCardLayout.js'
 import { cssStops } from '../account/gradient.js'
 import { hex } from '../../color.js'
 import { over } from './barMath.js'
+import { rowPartyColors } from '../party/partyColors.js'
 
 // An opaque color seen through a translucent one laid over it ('#rrggbbaa').
 const overScrim = (base, top) => over(base, top, top.length > 7 ? parseInt(top.slice(7, 9), 16) / 255 : 1)
@@ -64,6 +65,8 @@ export const homeLook = (s) => {
     fav: t.recordingActive,
     onBadge: t.onBadge,
     surface: t.surface,
+    os08: t.os(0.08),
+    secondaryInk: t.os(0.6),
     onSurface: t.onSurface,
     title: t.accentTitles ? t.accent : t.onSurface,
     secondary: t.accentTitles ? t.accentSecondary : t.os(0.6),
@@ -80,6 +83,8 @@ export const homeLook = (s) => {
     scrim: t.scrim,
     // The page color under the scrim, as one opaque color.
     holeCorner: overScrim(t.background.slice(0, 7), t.scrim),
+    // The Watch Parties row's cards, chips and ring.
+    party: rowPartyColors(t),
   }
 }
 

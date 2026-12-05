@@ -1,9 +1,9 @@
 import { Show } from 'solid-js'
 import { hex } from '../../color.js'
 import { tx } from '../../fx.js'
+import { theme } from '../../theme.js'
 
-// `opts.glow` is Neon Pulse's focus glow around the card.
-const RING = { width: 3, color: hex('#ffffff') }
+// `opts.glow` is Neon Pulse's focus glow around the card, `opts.ring` its pink ring.
 const COVER = { resizeMode: { type: 'cover' } }
 
 export default function GenreTile(props) {
@@ -21,7 +21,7 @@ export default function GenreTile(props) {
       <view>
         <Show
           when={c().image}
-          fallback={<view width={o().cardW} height={o().cardH} colorTl="#1a1a2e" colorTr="#151520" colorBl="#151520" colorBr="#151520" />}
+          fallback={<view width={o().cardW} height={o().cardH} colorTl={theme().darkFill('#1a1a2e', theme().surfaceVariant)} colorTr={theme().darkFill('#151520', theme().surface)} colorBl={theme().darkFill('#151520', theme().surface)} colorBr={theme().darkFill('#151520', theme().surface)} />}
         >
           <view width={o().cardW} height={o().cardH} src={c().image} textureOptions={COVER} />
         </Show>
@@ -32,7 +32,7 @@ export default function GenreTile(props) {
         height={o().cardH}
         borderRadius={12}
         color="#00000000"
-        border={o().ring || RING}
+        border={o().ring || { width: 3, color: hex(theme().focus) }}
         alpha={props.focused ? 1 : 0}
         transition={tx({ alpha: { duration: o().ms || 0 } })}
       />
