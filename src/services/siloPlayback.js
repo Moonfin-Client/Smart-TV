@@ -33,24 +33,24 @@ const TRAITS = {
 // Tizen's AVPlay fails on HEVC copied into fMP4 HLS on several firmwares (2018 and 2019 sets above all), and its Jellyfin
 // profile sends H.264 and HEVC as TS for that reason, so Silo's HLS copies are asked for in MPEG-TS there too.
 // webOS (the element's audioTracks) and Tizen (AVPlay) put any audio track of the original file on themselves, so a
-// non-default track still direct plays; without the claim Silo remuxes for it, and on webOS an AV1 file that can't go
+// non-default track still direct plays. Without the claim Silo remuxes for it, and on webOS an AV1 file that can't go
 // in HLS is then transcoded. The Fire TV WebView has no audioTracks, and the Xbox has them only through the console
-// player, so its capabilities say (SelectsAnyAudioTrack).
+// player, which its capabilities report.
 const PLATFORM_TRAITS = {
 	webos: {playsProgressive: false, playsHlsNatively: true, selectsAnyAudioTrack: true},
 	tizen: {wantsMpegtsHlsCopies: true, selectsAnyAudioTrack: true}
 };
 
 // Tizen before 6 can't play HEVC in fMP4 HLS, which is the only way Silo packages an HEVC encode.
-export const siloTraitsFor = (platform, capabilities, selectsAnyAudioTrack) => ({
+export const siloTraitsFor = (platform, capabilities) => ({
 	...TRAITS,
 	...PLATFORM_TRAITS[platform],
 	...(platform === 'tizen' && capabilities?.tizenVersion < 6 ? {playsHevcFmp4Hls: false} : null),
-	...(typeof selectsAnyAudioTrack === 'boolean' ? {selectsAnyAudioTrack} : null)
+	...(typeof capabilities?.selectsAnyAudioTrack === 'boolean' ? {selectsAnyAudioTrack: capabilities.selectsAnyAudioTrack} : null)
 });
 
-// Only Tizen's traits depend on the TV, and Tizen keeps its capabilities after the first read.
-const READS_CAPABILITIES = ['tizen'];
+// Only Tizen's and the Xbox's traits depend on the TV, and both keep their capabilities after the first read.
+const READS_CAPABILITIES = ['tizen', 'xbox'];
 
 export const siloNewUuid = () => {
 	const bytes = [];
@@ -713,7 +713,7 @@ export const createSiloPlayback = ({call, getBaseUrl, getUserId, getAccessToken,
 		const subtitle = siloSubtitleCombinedIndex(file.source, body.SubtitleStreamIndex) ??
 			await storedCombinedIndex(file.source, file.fileId, body.SubtitleStreamIndex);
 		const startBody = ({installationId, features}) => {
-			const caps = siloCapabilitiesFromDeviceProfile(body.DeviceProfile || {}, siloTraitsFor(platform, device, body.SelectsAnyAudioTrack), features, file.source?.Container);
+			const caps = siloCapabilitiesFromDeviceProfile(body.DeviceProfile || {}, siloTraitsFor(platform, device), features, file.source?.Container);
 			// The player's fallback starts a new session with direct play off, after the original file failed to play
 			// here, and a setting can have it off for every title. The TV can also refuse the asked track from the
 			// file. Without this Silo plans the original file anyway.
@@ -911,7 +911,8 @@ export const createSiloPlayback = ({call, getBaseUrl, getUserId, getAccessToken,
 		await freshenStreamAuth();
 		const noted = session.playingAudioStreamIndex;
 		const info = playingTracks(session, asPlaybackInfo(session, body.SubtitleStreamIndex));
-		// A track the player switched to itself while Silo answered is still the one on. Otherwise a reanchor that stays on the same original file plays the track the player asked with, which it sets again.
+		// A track the player switched to itself while Silo answered is still the one on. Otherwise a reanchor that stays
+		// on the same original file plays the track the player asked with, which it sets again.
 		const sameFile = next.delivery === 'original_http' && String(next.effective_media_file_id) === fileId;
 		if (sameFile && direct && noted !== playing) session.playingAudioStreamIndex = noted;
 		else if (operation === 'seek_reanchor' && sameFile && body.AudioStreamIndex != null) session.playingAudioStreamIndex = body.AudioStreamIndex;

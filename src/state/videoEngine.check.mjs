@@ -300,7 +300,7 @@ globalThis.__platform = 'tizen'
 }
 
 // Tizen: a mustApply pick AVPlay hasn't paired by its 5 s deadline has the server send it, without guessing at AVPlay's
-// own numbering; any other pick keeps the old guess.
+// own numbering. Any other pick keeps the old guess.
 for (const mustApply of [true, false]) {
   // Three file tracks against AVPlay's two: the pick (stream 3) can't be paired, but AVPlay lists an index 3 of its own.
   const av = makeAvplay({ tracks: [{ type: 'VIDEO', index: 0 }, { type: 'AUDIO', index: 1 }, { type: 'AUDIO', index: 3 }], current: [{ type: 'AUDIO', index: 1 }] })

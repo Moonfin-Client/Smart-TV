@@ -997,12 +997,10 @@ const siloPlaybackResult = async ({
 			MaxStreamingBitrate: maxBitrate,
 			MediaSourceId: options.mediaSourceId,
 			// The original file failed here, or direct play is off for the whole item, and Silo is told so. Only
-			// these count: an audio change is not a failure, and Silo moves off the file itself when the track
+			// these count: an audio change isn't a failure, and Silo moves off the file itself when the track
 			// asked for needs it.
 			DirectPlayFailed: !allowDirectPlay || options.directPlayFailed === true,
-			AudioNotNative: options.audioNotNative === true,
-			// Whether the player puts any track of the file on itself, where that depends on more than the platform.
-			SelectsAnyAudioTrack: capabilities?.selectsAnyAudioTrack
+			AudioNotNative: options.audioNotNative === true
 		}, options.item);
 	} catch (err) {
 		heardEndedOnServer(err, generation);
@@ -1669,7 +1667,7 @@ export const updateCurrentSession = (updates) => {
 			try {
 				getApiForItem(currentSessionItem()).noteAudioPlaying?.(currentSession.playSessionId, updates.audioStreamIndex);
 			} catch (e) {
-				console.warn('[playback] Silo could not note the playing audio:', e.message);
+				console.warn('[playback] Silo couldn't note the playing audio:', e.message);
 			}
 		}
 	}

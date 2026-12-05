@@ -39,7 +39,7 @@ const plan = (delivery, audio, n) => ({
 })
 
 // Starts the title on a plan (direct play unless told), lets `before` act on the playing session, then sends each ask
-// in turn and returns the replans Silo was sent. A reanchor keeps the route; anything else answers with a remux.
+// in turn and returns the replans Silo was sent. A reanchor keeps the route, and anything else answers with a remux.
 const replansFor = async (bodies, { delivery = 'original_http', before, during } = {}) => {
   const replans = []
   let current = delivery
@@ -144,8 +144,8 @@ assert.equal(remux.operation, 'track_change')
 assert.deepEqual(remux.selected_tracks.audio, SPANISH)
 
 // webOS and Tizen put any track of the original file on themselves, so Silo is told so and can direct play a
-// non-default track picked before playback; a platform that can't still gets the file only on its default track.
-const startDelivery = async (platform, extra = {}) => {
+// non-default track picked before playback. A platform that can't still gets the file only on its default track.
+const startDelivery = async (platform, extra = {}, device) => {
   let start
   const call = async (path, opts = {}) => {
     if (path.endsWith('/playback/capabilities')) return { state: 'available', allowed: true, protocol_versions: [3], installation_id: 'install', features: ['playback_plan_v3'] }
@@ -157,19 +157,20 @@ const startDelivery = async (platform, extra = {}) => {
   }
   const silo = createSiloPlayback({
     call, getBaseUrl: () => 'http://silo', getUserId: () => 'profile', getAccessToken: () => 'token',
-    getDeviceInfo: () => ({ appVersion: '1.0.0' }), platform, getItem: async () => item, onPlaying: () => {},
+    getDeviceInfo: () => ({ appVersion: '1.0.0' }), getCapabilities: async () => device, platform, getItem: async () => item, onPlaying: () => {},
   })
   await silo.getPlaybackInfo(ITEM, { MediaSourceId: '235', AudioStreamIndex: spanish, ...extra }, item)
   assert.equal(start.audio_track_index, 1)
   return start.client_playback_context.deliveries.original_http
 }
-const startClaims = async (platform, extra) => (await startDelivery(platform, extra)).validated_claims
+const startClaims = async (platform, device) => (await startDelivery(platform, {}, device)).validated_claims
 assert.ok((await startClaims('webos')).includes('client_selected_audio_track_v1'))
 assert.ok((await startClaims('tizen')).includes('client_selected_audio_track_v1'))
+assert.ok((await startClaims('tizen', { tizenVersion: 5 })).includes('client_selected_audio_track_v1'))
 assert.ok(!(await startClaims('vega')).includes('client_selected_audio_track_v1'))
 // The Xbox switches tracks only through the console player, which its capabilities report.
-assert.ok((await startClaims('xbox', { SelectsAnyAudioTrack: true })).includes('client_selected_audio_track_v1'))
-assert.ok(!(await startClaims('xbox', { SelectsAnyAudioTrack: false })).includes('client_selected_audio_track_v1'))
+assert.ok((await startClaims('xbox', { selectsAnyAudioTrack: true })).includes('client_selected_audio_track_v1'))
+assert.ok(!(await startClaims('xbox', { selectsAnyAudioTrack: false })).includes('client_selected_audio_track_v1'))
 assert.ok(!(await startClaims('xbox')).includes('client_selected_audio_track_v1'))
 
 // A new session starts without the original file where direct play is off for the title, or it failed here.
