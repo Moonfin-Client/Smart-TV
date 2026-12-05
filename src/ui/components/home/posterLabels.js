@@ -89,7 +89,8 @@ const labelBox = (badge, scale, maxW, env) => {
   const lead = icon ? iconS + gap : flag ? flagW + gap : 0
   const contentH = Math.max(hasText ? font * LINE_HEIGHT : 0, icon ? iconS : 0, flag ? flagH : 0)
   const textW = hasText ? env.measure(badge.label, font) + 0.8 * badge.label.length : 0
-  const w = Math.min(maxW, lead + textW + 2 * padH + 2 * bw)
+  const natural = lead + textW + 2 * padH + 2 * bw
+  const w = Math.min(maxW, natural)
   const h = contentH + 2 * padV + 2 * bw
   const inX = bw + padH
   const inY = bw + padV
@@ -113,7 +114,9 @@ const labelBox = (badge, scale, maxW, env) => {
     font,
     textX: inX + lead,
     textY: inY + (contentH - font * LINE_HEIGHT) / 2 + env.shift(font),
-    textMax: Math.max(0, w - lead - 2 * padH - 2 * bw),
+    // The renderer lays text out a bit wider than the measure, so only a capped box limits it. 0 means
+    // no limit.
+    textMax: w < natural ? Math.max(0, w - lead - 2 * padH - 2 * bw) : 0,
   }
 }
 

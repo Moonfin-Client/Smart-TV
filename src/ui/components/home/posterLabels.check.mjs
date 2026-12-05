@@ -55,6 +55,9 @@ near(flagOnly.w, (at(16) * 4) / 3)
 // A long label stops 16px short of the art's width.
 const long = posterLabelBoxes([badge({ label: 'A very long label indeed for a card' })], { w: 120, h: 180 }, env).left[0]
 assert.equal(long.w, 104)
+// Only a capped label limits its text.
+assert.equal(box.textMax, 0)
+near(long.textMax, 104 - 2 * at(6))
 
 // The nodes: a pill per label, its icon or flag, and its text.
 const nodes = labelNodes(posterLabelBoxes([badge({ icon: 'hdr_on' }), badge({ label: '', icon: 'flag-de' })], { w: 300, h: 450 }, env).left, env)
