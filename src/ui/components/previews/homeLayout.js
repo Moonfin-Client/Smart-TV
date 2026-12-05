@@ -224,7 +224,8 @@ export const rowsColumn = ({ s, t, items, rows, modern, focusFirst = false, caro
   }
   if (rows) {
     rows.forEach((row, index) => {
-      if (index > 0) y += gapOf(row.modern)
+      // The space under a row is that row's own, as Home counts it.
+      if (index > 0) y += gapOf(rows[index - 1].modern)
       const rowCtx = row.modern === modern ? ctx : baseCtx(s, t, row.modern, colW, screenW, ratingsH, lines)
       y += homeRow(out, 'r' + index, { real: true, title: row.title, items: row.items, shape: row.shape, staticCards: row.staticCards, carousel: row.carousel, details: row.details, withFocus: focusFirst && index === 0 }, x0, y, rowCtx)
     })
