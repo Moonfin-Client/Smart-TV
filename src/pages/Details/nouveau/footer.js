@@ -4,7 +4,7 @@
 import $L from '../../../services/i18n.js'
 import * as seerrApi from '../../../services/seerrApi.js'
 import { buildMediaFacts } from '../../../utils/seerrMediaFacts.js'
-import { transcodeReasonLabel } from '../../../utils/directPlayReasons.js'
+import { directPlayReasonLabel, transcodeReasonLabel } from '../../../utils/directPlayReasons.js'
 import { fontFor } from '../../../ui/text.js'
 import { textWidth, wrapLines } from '../../../ui/components/details/measure.js'
 import { fileName, fileSizeLine, trackRows, videoLines } from './nouveauFooterFields'
@@ -155,9 +155,9 @@ export const layoutFooter = (d, x0, y0, width) => {
       o.rects.push({ k: 'dot', x: x0 - 0.5, y: y + 13, w: 7, h: 7, r: 3.5, color: direct ? theme().status.available : theme().status.error })
       text(o, 'direct', x0 + 14, y, $L('Direct Play'), 14, 'bold', theme().os(0.6), { lh: 33 })
       y += 33
-      const reasons = direct ? [] : play.result.transcodeReasons || []
+      const reasons = (direct ? play.result.directPlayReasons : play.result.transcodeReasons) || []
       if (reasons.length) {
-        const lines = wrapLines(reasons.map(transcodeReasonLabel).join(' · '), 14, 'regular', width - 14)
+        const lines = wrapLines(reasons.map(direct ? directPlayReasonLabel : transcodeReasonLabel).join(' · '), 14, 'regular', width - 14)
         y += 5
         lines.forEach((ln, i) => text(o, `reason${i}`, x0 + 14, y + i * 18.9, ln, 14, 'regular', theme().os(0.4), { lh: 18.9 }))
         y += lines.length * 18.9
