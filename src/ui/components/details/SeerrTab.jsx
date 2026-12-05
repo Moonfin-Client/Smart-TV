@@ -5,6 +5,7 @@ import { classicCard } from '../home/cards.js'
 import { homeLook } from '../home/look.js'
 import * as settings from '../../../state/settings.js'
 import { captionHeight } from '../../../pages/Details/modern/caption.js'
+import { gridColumns } from '../../../pages/Details/modern/grid.js'
 import { cssShift, fontFor } from '../../text.js'
 import { hex } from '../../color.js'
 import { textWidth, wrapLines } from './measure.js'
@@ -131,7 +132,9 @@ export const seerrTabLayout = (tab) => {
       box.h = py + rowH + 10 + 15 - top
       y = top + box.h
     }
-    const perRow = Math.max(1, Math.floor((width + GAP_X) / (CARD.w + GAP_X)))
+    // The cards shrink a little when that fits one more of them across the row.
+    const { cols: perRow, w: cardW, scale } = gridColumns(width, CARD.w, GAP_X)
+    const cardH = Math.round(CARD.h * scale)
     let idx = 0
     const grid = (title, cards) => {
       if (!cards || !cards.length) return
@@ -142,9 +145,9 @@ export const seerrTabLayout = (tab) => {
         if (start) y += GAP_Y
         const line = cards.slice(start, start + perRow)
         // A row is as tall as its tallest card with its caption.
-        const h = Math.max(...line.map((c) => CARD.h + captionHeight(c)))
+        const h = Math.max(...line.map((c) => cardH + captionHeight(c)))
         line.forEach((c, col) => {
-          const cell = { k: `c${idx}`, id: `c${idx}`, kind: 'card', row, x: col * (CARD.w + GAP_X), y, w: CARD.w, h, idx, raw: c }
+          const cell = { k: `c${idx}`, id: `c${idx}`, kind: 'card', row, col, x: col * (cardW + GAP_X), y, w: cardW, h, cardH, scale, idx, raw: c }
           out.cells.push(cell)
           out.focusables.push(cell)
           idx++
@@ -188,7 +191,7 @@ export default function SeerrTab(props) {
 
   const notify = () => {
     const f = laid().focusables[cur()]
-    if (f && props.onCellFocus) props.onCellFocus({ y: f.y, h: f.h, kind: f.kind === 'card' ? 'card' : 'info', cardH: CARD.h, idx: cur() })
+    if (f && props.onCellFocus) props.onCellFocus({ y: f.y, h: f.h, kind: f.kind === 'card' ? 'card' : 'info', cardH: f.cardH || CARD.h, idx: cur() })
   }
   const step = (dRow, dCol) => {
     const list = laid().focusables
@@ -196,7 +199,7 @@ export default function SeerrTab(props) {
     if (!f) return false
     let target = null
     if (dCol) {
-      target = list.find((x) => x.row === f.row && x.kind === 'card' && x.x === f.x + dCol * (CARD.w + GAP_X)) || null
+      target = list.find((x) => x.row === f.row && x.kind === 'card' && x.col === f.col + dCol) || null
     } else {
       list
         .filter((x) => x.row === f.row + dRow)
@@ -328,7 +331,7 @@ export default function SeerrTab(props) {
         <For each={cells.keys()}>
           {(k) => {
             const c = () => cells.at(k)
-            const model = createMemo(() => classicCard(c().raw, c().idx, { s: cardSettings(), cardType: 'portrait', imageType: 'poster', plain: true }))
+            const model = createMemo(() => classicCard(c().raw, c().idx, { s: cardSettings(), cardType: 'portrait', imageType: 'poster', plain: true, scale: c().scale || 1 }))
             return (
               <view x={c().x} y={c().y}>
                 <ClassicCard card={model()} focused={isCard(c().id)} look={look()} />

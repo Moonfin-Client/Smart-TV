@@ -385,6 +385,7 @@ export default function SectionModal(props) {
                     h={at(k).cardH}
                     focused={isFocus(at(k).i)}
                     look="media"
+                    scale={at(k).scale}
                     cardType={at(k).cardType}
                     seerrSeason={at(k).marker || null}
                   />
