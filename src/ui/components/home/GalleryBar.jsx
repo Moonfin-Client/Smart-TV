@@ -303,6 +303,7 @@ export default function GalleryBar(props) {
       },
     ),
   )
+  createEffect(on(() => settings.get('mediaBarHideWatched'), () => loadReleases(bar), { defer: true }))
   createEffect(on(holding, restart, { defer: true }))
   onMount(() => {
     // The pills are measured on a canvas in the same faces, once they have loaded.
@@ -495,6 +496,9 @@ export default function GalleryBar(props) {
                 kind={rel().kind}
                 season={rel().season}
                 episode={rel().episode}
+                firstEpisode={rel().firstEpisode}
+                episodeCount={rel().episodeCount}
+                seasonCount={rel().seasonCount}
                 tagline={rel().tagline}
                 onSize={setLabelH}
               />

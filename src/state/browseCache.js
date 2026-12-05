@@ -28,7 +28,7 @@ export const featuredConfigKey = (s = {}) =>
     s.mediaBarNewReleaseDays == null ? null : s.mediaBarNewReleaseDays,
     s.mediaBarNewMovieDays == null ? null : s.mediaBarNewMovieDays,
     s.recentlyReleasedSeriesType == null ? null : s.recentlyReleasedSeriesType,
-    s.hideWatchedInRecentRows === true,
+    s.mediaBarHideWatched === true,
     s.mediaBarLibraryIds || [],
     s.mediaBarCollectionIds || [],
     s.excludedGenres || [],

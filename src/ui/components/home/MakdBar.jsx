@@ -396,6 +396,7 @@ export default function MakdBar(props) {
       },
     ),
   )
+  createEffect(on(() => settings.get('mediaBarHideWatched'), () => loadReleases(bar), { defer: true }))
   onMount(() => {
     facesReady(ARCHIVO).then(() => setFontsIn(fontsIn() + 1))
   })
@@ -511,6 +512,9 @@ export default function MakdBar(props) {
             kind={rel().kind}
             season={rel().season}
             episode={rel().episode}
+            firstEpisode={rel().firstEpisode}
+            episodeCount={rel().episodeCount}
+            seasonCount={rel().seasonCount}
             tagline={rel().tagline}
             onSize={setReleaseH}
           />

@@ -124,6 +124,7 @@ assert.equal(rowConfigKey({ recentlyReleasedSeriesType: 'series' }), 'per-librar
 assert.equal(featuredConfigKey({ featuredItemCount: 20 }), JSON.stringify([false, false, 'random', 'default', null, 20, null, null, null, false, [], [], [], [], false, false]))
 assert.notEqual(featuredConfigKey({ mediaBarSortOrder: 'dateAddedDesc' }), featuredConfigKey({}))
 assert.notEqual(featuredConfigKey({ mediaBarFollowedFirst: true }), featuredConfigKey({}))
+assert.notEqual(featuredConfigKey({ mediaBarHideWatched: true }), featuredConfigKey({}))
 assert.ok(!hasDynamicRowConfig({ homeRows: [{ id: 'resume', enabled: true }] }))
 assert.ok(hasDynamicRowConfig({ displayGenresRows: true }))
 assert.ok(hasDynamicRowConfig({ homeRows: [{ id: 'sinceyouwatched1', enabled: true }] }))

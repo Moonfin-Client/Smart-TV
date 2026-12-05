@@ -38,7 +38,7 @@ export const featuredKey = () => {
   return JSON.stringify([
     s.featuredBarStyle, s.useMoonfinPlugin === true, s.mediaBarSourceType || 'random', s.mediaBarSortOrder || 'default',
     s.featuredContentType, s.featuredItemCount,
-    s.mediaBarNewReleaseDays, s.mediaBarNewMovieDays, s.recentlyReleasedSeriesType, s.hideWatchedInRecentRows === true,
+    s.mediaBarNewReleaseDays, s.mediaBarNewMovieDays, s.recentlyReleasedSeriesType, s.mediaBarHideWatched === true,
     s.mediaBarLibraryIds || [], s.mediaBarCollectionIds || [], s.excludedGenres || [], s.mediaBarExternalLists || [],
     isKidsMode(s), s.syncProfile, s.hideHomeMediaDescription, s.mediaBarOverlayColor, s.mediaBarOverlayOpacity,
     s.mediaBarFollowedFirst === true,
@@ -183,17 +183,26 @@ export const readDatedSources = async (sourceIds, fetchSource, isUsable) => {
 }
 
 // The plugin's media bar cards leave out the provider ids, season count and dates, so one call fills them in.
-const withBarFields = async (items) => {
+const withBarFields = async (items, extraFields = '') => {
   const res = await api.getItems({
     Ids: items.map((item) => item.Id).join(','),
-    Fields: 'ProviderIds,ChildCount,DateCreated,DateLastMediaAdded,PremiereDate',
+    Fields: 'ProviderIds,ChildCount,DateCreated,DateLastMediaAdded,PremiereDate' + extraFields,
     EnableImages: false,
   }).catch(() => null)
   const byId = {}
   itemsOf(res).forEach((item) => (byId[item.Id] = item))
   return items.map((item) => {
-    const { ProviderIds, ChildCount, DateCreated, DateLastMediaAdded, PremiereDate } = byId[item.Id] || {}
-    return { ProviderIds, ChildCount, DateCreated, DateLastMediaAdded, PremiereDate, ...item }
+    const { ProviderIds, ChildCount, DateCreated, DateLastMediaAdded, PremiereDate, RecursiveItemCount, UserData } = byId[item.Id] || {}
+    return {
+      ProviderIds,
+      ChildCount,
+      DateCreated,
+      DateLastMediaAdded,
+      PremiereDate,
+      ...item,
+      ...(RecursiveItemCount !== undefined ? { RecursiveItemCount } : {}),
+      ...(UserData !== undefined ? { UserData } : {}),
+    }
   })
 }
 
@@ -242,14 +251,14 @@ const readDatedSource = async (sourceType, parentId, { contentType, days, movieD
 
   if (sourceType === 'newReleases') {
     const [series, movies] = await Promise.all([
-      contentType === 'movies' ? [] : recentEpisodes(api, parentId, days, 300).then((episodes) => seriesOf(seriesIdsOf(episodes), episodes)),
+      contentType === 'movies' ? [] : recentEpisodes(api, parentId, days, 300, hideWatched).then((episodes) => seriesOf(seriesIdsOf(episodes), episodes)),
       contentType === 'tv' ? [] : released('Movie', POOL_SIZE, { sinceDays: movieDays, unplayed: hideWatched }),
     ])
-    return mergeByReleaseDate(series, movies.filter((movie) => newMovieOf(movie, now, movieDays)))
+    return unwatched(mergeByReleaseDate(series, movies.filter((movie) => newMovieOf(movie, now, movieDays))))
   }
   if (sourceType === 'recentlyReleased') {
     const childType = contentType !== 'movies' && { season: 'Season', episode: 'Episode' }[seriesType]
-    if (!childType) return unwatched(await released(INCLUDE_TYPES[contentType] || 'Movie,Series', POOL_SIZE))
+    if (!childType) return unwatched(await released(INCLUDE_TYPES[contentType] || 'Movie,Series', POOL_SIZE, { unplayed: hideWatched }))
     const latestSeries = async () => {
       let children = await released(childType, POOL_SIZE * 4, { unplayed: hideWatched })
       if (!children.length) return released('Series', POOL_SIZE, { unplayed: hideWatched })
@@ -265,7 +274,7 @@ const readDatedSource = async (sourceType, parentId, { contentType, days, movieD
   }
   // Jellyfin answers a Series filter here with nothing, so TV is read the way the Home row reads it.
   const tv = contentType !== 'movies'
-  const latest = itemsOf(await api.getLatestItems({ ParentId: parentId, IncludeItemTypes: tv ? null : 'Movie', Limit: POOL_SIZE, Fields: fields }))
+  const latest = itemsOf(await api.getLatestItems({ ParentId: parentId, IncludeItemTypes: tv ? null : 'Movie', Limit: hideWatched ? POOL_SIZE * 4 : POOL_SIZE, Fields: fields }))
   return unwatched(tv ? swapInSeries(latest, await seriesOf(seriesIdsOf(latest), latest), contentType) : latest)
 }
 
@@ -348,15 +357,18 @@ export const loadFeaturedItems = async () => {
   const hasSourceFilter = sourceIds.length > 0
   const externalIds = s.useMoonfinPlugin && !isKidsMode(s) ? s.mediaBarExternalLists || [] : []
   const followed = s.mediaBarFollowedFirst === true
+  const hideWatched = s.mediaBarHideWatched === true
+  const needsCounts = followed || hideWatched || s.mediaBarNewReleaseBanner !== false
   // The server only says how much of a series was watched when asked for its episode count.
-  const fields = followed ? FIELDS + ',RecursiveItemCount' : FIELDS
+  const fields = needsCounts ? FIELDS + ',RecursiveItemCount' : FIELDS
 
   const isUsable = (item) =>
     item.Type !== 'BoxSet' &&
     !!(item.BackdropImageTags && item.BackdropImageTags.length) &&
     matchesContentType(item, s.featuredContentType) &&
     withoutExcludedGenres([item], s.excludedGenres).length > 0 &&
-    withoutBlockedItems([item]).length > 0
+    withoutBlockedItems([item]).length > 0 &&
+    (!hideWatched || !isWatchedForRecentRow(item))
   const pickFrom = (pool) => followedFirst(shuffle(pool.filter(isUsable)), followed).slice(0, count)
 
   let items = []
@@ -367,7 +379,10 @@ export const loadFeaturedItems = async () => {
   if (!items.length && s.useMoonfinPlugin && !dated) {
     // The plugin answers from the synced picks of the profile this TV syncs with.
     const res = await seerrApi.getMoonfinMediaBar(getServerUrl(), getApiKey(), activeSyncProfile(s.syncProfile)).catch(() => null)
-    if (res && res.Items && res.Items.length) items = await withBarFields(res.Items)
+    if (res && res.Items && res.Items.length) {
+      const enriched = await withBarFields(res.Items, needsCounts ? ',RecursiveItemCount' : '')
+      items = hideWatched ? enriched.filter((item) => item.UserData && !isWatchedForRecentRow(item)) : enriched
+    }
   }
 
   if (!items.length && dated) {
@@ -377,7 +392,7 @@ export const loadFeaturedItems = async () => {
       movieDays: s.mediaBarNewMovieDays,
       seriesType: s.recentlyReleasedSeriesType,
       count,
-      hideWatched: s.hideWatchedInRecentRows === true,
+      hideWatched,
       fields,
     }
     const readSource = async (parentId) => ({ Items: await readDatedSource(sourceType, parentId, options) })
@@ -387,15 +402,18 @@ export const loadFeaturedItems = async () => {
   // A dated source with nothing in its window shows random titles instead.
   if (!items.length) {
     if (hasSourceFilter) {
-      const readSource = (id) => (collectionIds.indexOf(id) >= 0 ? api.getCollectionItems(id, 50) : api.getRandomItems(s.featuredContentType, count * 2, id, null, fields))
+      const collectionLimit = hideWatched ? 100 : 50
+      const randomLimit = hideWatched ? count * 4 : count * 2
+      const readSource = (id) => (collectionIds.indexOf(id) >= 0 ? api.getCollectionItems(id, collectionLimit, null, 'Ascending', fields, hideWatched) : api.getRandomItems(s.featuredContentType, randomLimit, id, null, fields, hideWatched))
       items = pickFrom(await readFeaturedSources(sourceIds, readSource, isUsable, count))
     } else {
-      items = itemsOf(await api.getRandomItems(s.featuredContentType, count, null, null, fields))
+      const randomLimit = hideWatched ? count * 4 : count
+      items = pickFrom(itemsOf(await api.getRandomItems(s.featuredContentType, randomLimit, null, null, fields, hideWatched)))
     }
   }
 
   if (externalIds.length && hasSourceFilter) items = await withExternalSlides(items, externalIds, s, dated)
 
-  const kept = items.filter((item) => item.Type !== 'BoxSet' && matchesContentType(item, s.featuredContentType))
+  const kept = items.filter((item) => item.Type !== 'BoxSet' && matchesContentType(item, s.featuredContentType) && (!hideWatched || item._external || !isWatchedForRecentRow(item)))
   return followedFirst(sortFeaturedItems(withoutExcludedGenres(kept, s.excludedGenres), s.mediaBarSortOrder), followed)
 }
