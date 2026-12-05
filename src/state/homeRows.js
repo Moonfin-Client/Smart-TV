@@ -93,7 +93,7 @@ const expandPlaylistsToItems = async (playlists, limit, usePlaylistOrder, sortBy
     try {
       const result = usePlaylistOrder
         ? await api.getPlaylistItems(playlist.Id, limit)
-        : await api.getItems({ ParentId: playlist.Id, SortBy: sortBy, SortOrder: sortOrder, Limit: limit, Fields: HOME_ROW_ITEM_FIELDS })
+        : await api.getItems({ ParentId: playlist.Id, SortBy: sortBy, SortOrder: sortOrder, CollapseBoxSetItems: false, Limit: limit, Fields: HOME_ROW_ITEM_FIELDS })
       const items = itemsOf(result)
       return items.length ? items : [playlist]
     } catch (e) {
@@ -633,7 +633,7 @@ const readPicked = async (ctx, section, limit) => {
   const readPlaylist = (size) =>
     isPlaylistOrder(s.playlistsRowSortBy)
       ? api.getPlaylistItems(section.itemId, size)
-      : api.getItems({ ...query, Limit: size, ParentId: section.itemId, SortBy: sortBy, SortOrder: resolveSortOrder(sortBy, s.playlistsRowSortOrder) })
+      : api.getItems({ ...query, Limit: size, ParentId: section.itemId, CollapseBoxSetItems: false, SortBy: sortBy, SortOrder: resolveSortOrder(sortBy, s.playlistsRowSortOrder) })
   if (s.playlistsRowShowEpisodes) return (await readPlaylist(limit)) || { Items: [] }
   // A series' episodes fold into one card, so a head of cards can take a longer read.
   return readFoldedHead(async (size) => itemsOf(await readPlaylist(size)), collapseLatestTvItems, limit)
