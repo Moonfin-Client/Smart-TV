@@ -3557,5 +3557,6 @@
     "{name} also has this in My Recordings. Canceling stops it for everyone.": "{name} tämä näkyy myös kohdassa Omat tallenteet. Peruuttaminen keskeyttää sen kaikille.",
     "{first} and {second} also have this in My Recordings. Canceling stops it for everyone.": "{first} ja {second} Tämä näkyy myös kohdassa Omat tallenteet. Peruuttaminen keskeyttää sen kaikille.",
     "{count} other users also have this in My Recordings. Canceling stops it for everyone.": "{count} Myös muilla käyttäjillä on tämä kohdassa Omat tallenteet” Peruuttaminen lopettaa sen kaikille.",
-    "{count} other users also have this in My Recordings. Deleting removes it for everyone.": "{count} Myös muilla käyttäjillä on tämä kohde Omat tallenteet kohdassa. Poistaminen poistaa sen kaikilta."
+    "{count} other users also have this in My Recordings. Deleting removes it for everyone.": "{count} Myös muilla käyttäjillä on tämä kohde Omat tallenteet kohdassa. Poistaminen poistaa sen kaikilta.",
+    "All libraries": "Kaikki kirjastot"
 }
