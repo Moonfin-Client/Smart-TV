@@ -1667,7 +1667,7 @@ export const updateCurrentSession = (updates) => {
 			try {
 				getApiForItem(currentSessionItem()).noteAudioPlaying?.(currentSession.playSessionId, updates.audioStreamIndex);
 			} catch (e) {
-				console.warn('[playback] Silo couldn't note the playing audio:', e.message);
+				console.warn('[playback] Silo couldn\'t note the playing audio:', e.message);
 			}
 		}
 	}
