@@ -3314,5 +3314,6 @@
     "{first} and {second} are recording this": "{first} y {second} están grabando esto",
     "{name} also has this in My Recordings. Deleting removes it for everyone.": "{name} también tiene esto en Mis grabaciones. Eliminarlo lo borra para todos.",
     "{first} and {second} also have this in My Recordings. Deleting removes it for everyone.": "{first} y {second} también tienen esto en Mis grabaciones. Eliminarlo lo borra para todos.",
-    "Watch from the start": "Ver desde el principio"
+    "Watch from the start": "Ver desde el principio",
+    "All libraries": "Todas las bibliotecas"
 }
