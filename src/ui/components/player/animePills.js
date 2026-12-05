@@ -28,7 +28,8 @@ const AUDIO = {
 // The default size: 15px at 600 with 0.2 letter spacing, 2 by 11 padding and a 1px border, 28.5 tall.
 export const PILL_H = 28.5
 
-// The pills for a marker, as { key, label, w, text, fill, border }.
+// The pills for a marker, as { key, label, w, text, fill, border, color }. `color` is the tone's
+// solid color, for a card that draws the pill as one of its poster labels.
 export const markerPills = (marker, audio, compact, large) => {
   const list = []
   const kind = marker && marker.kind ? KIND[marker.kind] : null
@@ -41,7 +42,7 @@ export const markerPills = (marker, audio, compact, large) => {
     const w = compact ? textWidth(p.label, 13, 'bold') + 0.2 * p.label.length + 20
       : large ? textWidth(p.label, 19, 'bold') + 0.2 * p.label.length + 30
         : textWidth(p.label, 15, 'bold') + 0.2 * p.label.length + 24
-    return { key: p.key, label: p.label, w, text, fill, border }
+    return { key: p.key, label: p.label, w, text, fill, border, color: border.slice(0, 7) }
   })
 }
 

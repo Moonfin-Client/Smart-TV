@@ -38,6 +38,12 @@ near(many.right[0].y, 450 - 26 - box.h)
 near(many.right[1].y, 450 - 26 - box.h - 6 - box.h)
 near(many.right[0].x, 300 - 8 - box.w)
 
+// The app's own label (the anime pill) heads the stack without taking one of the admin's places.
+const withOwn = posterLabelBoxes([badge({ own: true }), badge(), badge(), badge()], { w: 300, h: 450 }, env)
+assert.equal(withOwn.left.length, 3)
+assert.equal(withOwn.left[0].own, true)
+near(withOwn.left[2].y, 8 + 2 * (box.h + 6))
+
 // Nothing to draw: no text and an icon the app doesn't know.
 assert.equal(posterLabelBoxes([badge({ label: ' ', icon: 'nope' })], { w: 300, h: 450 }, env), null)
 // An icon alone sits in a squarer pill, and a flag alone is its own 4:3 shape.
