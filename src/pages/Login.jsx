@@ -1013,7 +1013,8 @@ export default function Login(props) {
       // From Select Server another account is still signed in; push its pending settings first, as the account menu does.
       try {
         await flushSettingsPush()
-        if (await auth.switchUser(s.server.serverId, user.id)) {
+        // A switch that throws is a failed one, so sign-in takes over.
+        if (await auth.switchUser(s.server.serverId, user.id).catch(() => false)) {
           await finishLogin()
           return
         }
