@@ -848,7 +848,7 @@ export const createSiloPlayback = ({call, getBaseUrl, getUserId, getAccessToken,
 			const audio = session.source && body.AudioStreamIndex != null ? siloTrackForStreamIndex(session.source, body.AudioStreamIndex) : null;
 			if (audio && audio.kind === 'audio') tracks.audio = {id: `file:${fileId}:audio:${audio.ordinal}`, index: audio.ordinal};
 		}
-		// A failure keeps the subtitle the viewer has; only a track change can turn it off.
+		// A failure keeps the subtitle the viewer has, and only a track change can turn it off.
 		if (trackChange || failure) {
 			if (body.SubtitleStreamIndex === -1) {
 				if (trackChange) delete tracks.subtitle;

@@ -53,7 +53,7 @@ const replansFor = async (bodies, { delivery = 'original_http', before, during }
       replans.push(opts.body)
       if (during && replans.length === 1) during(silo, 'session')
       if (opts.body.operation !== 'seek_reanchor') current = 'server_remux_hls'
-      return { outcome: 'playable', session_id: 'session', playback_plan: plan(current, opts.body.selected_tracks.audio, replans.length + 1) }
+      return { outcome: 'playable', session_id: 'session', playback_plan: { ...plan(current, opts.body.selected_tracks.audio, replans.length + 1), selected_tracks: opts.body.selected_tracks } }
     }
     throw new Error(`unexpected call ${path}`)
   }
@@ -201,10 +201,13 @@ assert.equal(afterFailure.operation, 'track_change')
 assert.equal(original(afterFailure).enabled, false)
 
 // A failure keeps the subtitle the viewer has, but can't turn one off.
-const withSubtitle = await replanFor({ DirectPlayFailed: true, PlaybackFailed: true, SubtitleStreamIndex: subtitle })
+const [withSubtitle, offInFailure] = await replansFor([
+  { DirectPlayFailed: true, PlaybackFailed: true, SubtitleStreamIndex: subtitle },
+  { DirectPlayFailed: true, PlaybackFailed: true, SubtitleStreamIndex: -1 },
+])
 assert.equal(withSubtitle.operation, 'failure_recovery')
 assert.deepEqual(withSubtitle.selected_tracks.subtitle, { id: 'file:235:subtitle:0', index: 0 })
-const offInFailure = await replanFor({ DirectPlayFailed: true, PlaybackFailed: true, SubtitleStreamIndex: -1 })
-assert.equal(offInFailure.selected_tracks.subtitle, undefined)
+assert.equal(offInFailure.operation, 'failure_recovery')
+assert.deepEqual(offInFailure.selected_tracks.subtitle, { id: 'file:235:subtitle:0', index: 0 })
 
 console.log('ok siloAudioReplan')

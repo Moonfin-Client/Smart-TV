@@ -841,11 +841,11 @@ export default function Player(props) {
     const silo = !!(info.mediaSource && info.mediaSource.SiloDelivery)
     const moved = silo && was && info.mediaSourceId && info.mediaSourceId !== was
     let movedSub = null
-    // Subtitles off stays off; a subtitle that was on follows the one Silo planned on the new file.
+    // Subtitles off stays off, and a subtitle that was on follows the one Silo planned on the new file.
     if (moved && (my.subIndex >= 0 || my.burnIn != null)) {
       movedSub = info.defaultSubtitleStreamIndex >= 0 ? info.defaultSubtitleStreamIndex : -1
       const stream = (info.subtitleStreams || []).find((x) => x.index === movedSub)
-      // Silo burns the planned subtitle into the new stream itself; any other one is drawn here again below.
+      // Silo burns the planned subtitle into the new stream itself, and any other one is drawn here again below.
       my.burnIn = stream && stream.isBurnIn ? movedSub : null
       my.subIndex = movedSub
       my.nativeSub = false
@@ -877,8 +877,8 @@ export default function Player(props) {
     if (movedSub != null && my.subIndex === movedSub) selectSubtitle(movedSub, true).catch((e) => console.error('[player] subtitle after version change', e))
     reportStartAt(Math.floor(at * TICKS))
   }
-  // The subtitle a reopen asks for: a burned-in one, and on Silo also one drawn here, since Silo's stream only
-  // lists the subtitle it was asked for.
+  // The subtitle a reopen asks for: a burned-in one, and on Silo also one drawn here, since Silo's new stream can
+  // leave out a subtitle it wasn't asked for.
   function keptSubtitle() {
     if (my.burnIn != null) return my.burnIn
     const silo = !!(my.info && my.info.mediaSource && my.info.mediaSource.SiloDelivery)
@@ -1688,10 +1688,11 @@ export default function Player(props) {
   }
   async function loadCues(stream, quiet) {
     const index = stream.index
-    // Cleared drawing (Silo burning the same track in) keeps the index, so a fetch it dropped is told by its gen.
+    // A newer load or a cleared drawing drops this fetch, even when the index stays the same.
     const gen = ++my.cueGen
     const data = await trackFetch(playback.fetchSubtitleData(stream))
-    if (my.subIndex !== index || gen !== my.cueGen) return
+    // A burned-in track isn't drawn here as well, even when a stopped ASS load falls back to cues.
+    if (my.subIndex !== index || gen !== my.cueGen || my.burnIn === index) return
     my.cues = data && data.TrackEvents ? data.TrackEvents.slice().sort((a, b) => a.StartPositionTicks - b.StartPositionTicks) : null
     if (!my.cues && !quiet) toast($L('Subtitles could not be loaded'))
   }
