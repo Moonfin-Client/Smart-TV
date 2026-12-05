@@ -115,7 +115,7 @@ export default function Home(props) {
   let slots = []
   let ctx = null
   let gen = 0
-  // Each load() run; only the latest one ends loading.
+  // Counts load() runs, and only the latest one ends loading.
   let loadRun = 0
   let rowsKey
   let barKey
@@ -251,25 +251,24 @@ export default function Home(props) {
     }
   }
   // Only the latest draw publishes, so one started under older settings can't land over a newer one.
+  // drawKey holds the settings the latest draw is for.
   let barDraw = 0
-  // The settings key of the latest draw.
   let drawKey = null
-  // `force` draws even when the bar already holds a set for these settings (a redraw). The fallback
-  // stays under `fallbackKey`, the settings it was drawn for, so a failed draw is tried again later.
-  const fetchFreshFeatured = async (fallback = null, force = false, fallbackKey = null) => {
+  // `force` draws even when the bar already holds a set for these settings (a redraw).
+  const fetchFreshFeatured = async (fallback = null, force = false) => {
     const key = cache.featuredConfigKey(settings.all())
     const mem = cache.memoryCache
     // The bar already holds a set for these settings, and a new random draw would only reshuffle it.
-    // A draw still out for other settings is dropped; one for these settings (a redraw) still lands.
+    // A draw still out for other settings is dropped, and one for these settings (a redraw) still lands.
     if (!force && mem.featuredItems && mem.featuredItems.length && mem.featuredConfigKey === key) {
       if (drawKey !== key) ++barDraw
       return null
     }
     const mine = ++barDraw
     drawKey = key
-    const publishBar = (items, itemsKey = key) => {
+    const publishBar = (items) => {
       mem.featuredItems = items
-      mem.featuredConfigKey = itemsKey
+      mem.featuredConfigKey = key
       showBar(items)
     }
     let items = []
@@ -283,8 +282,9 @@ export default function Home(props) {
       publishBar(items)
       return items
     }
+    // The fallback is already cached under the settings it was drawn for, so a later draw tries again.
     if (fallback && fallback.length) {
-      publishBar(fallback, fallbackKey)
+      showBar(fallback)
       return fallback
     }
     showBar([])
@@ -296,20 +296,14 @@ export default function Home(props) {
       cache.memoryCache.featuredItems = remembered
       cache.memoryCache.featuredConfigKey = rememberedKey
       showBar(remembered)
-      fetchFreshFeatured(remembered, false, rememberedKey)
+      fetchFreshFeatured(remembered)
       return
     }
-    await fetchFreshFeatured(remembered, false, rememberedKey)
+    await fetchFreshFeatured(remembered)
   }
-  const loadBar = () => {
+  const loadBar = (featured = [cache.memoryCache.featuredItems, cache.memoryCache.featuredConfigKey]) => {
     barKey = featuredKey()
-    if (!barEnabled()) {
-      showBar([])
-      barPending = Promise.resolve()
-    } else {
-      barPending = primeFeatured(cache.memoryCache.featuredItems, cache.memoryCache.featuredConfigKey)
-    }
-    return barPending
+    barPending = barEnabled() ? primeFeatured(featured[0], featured[1]) : (showBar([]), Promise.resolve())
   }
   // A new random set, drawn while the current one stays up and kept if the draw fails.
   let drawing = false
@@ -317,7 +311,7 @@ export default function Home(props) {
     if (drawing || !barEnabled()) return
     drawing = true
     // The current set stays in the cache meanwhile, so a draw that overlaps this one keeps it too.
-    barPending = fetchFreshFeatured(cache.memoryCache.featuredItems, true, cache.memoryCache.featuredConfigKey)
+    barPending = fetchFreshFeatured(cache.memoryCache.featuredItems, true)
     try {
       await barPending
     } finally {
@@ -465,8 +459,7 @@ export default function Home(props) {
     const startBar = (featured) => {
       if (started) return
       started = true
-      barKey = featuredKey()
-      barPending = barEnabled() ? primeFeatured(featured[0], featured[1]) : (showBar([]), Promise.resolve())
+      loadBar(featured)
     }
     try {
       const got = await loadRows(startBar)
