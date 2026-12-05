@@ -61,9 +61,7 @@ export const drawAnimePills = (out, k, marker, audio, x, y, size = 'normal') => 
   const h = z.font * 1.5 + z.padY * 2 + 2
   let px = x
   pills.forEach((p, i) => {
-    // A pill that follows the poster labels takes their shape too.
-    const r = p.shape === 'pill' ? h / 2 : p.shape === 'square' ? 0 : z.r
-    out.rects.push({ k: `${k}r${i}`, x: px, y, w: p.w, h, r, color: p.fill, bw: 1, bc: p.border, shadow: null })
+    out.rects.push({ k: `${k}r${i}`, x: px, y, w: p.w, h, r: z.r, color: p.fill, bw: 1, bc: p.border, shadow: null })
     out.texts.push({
       k: `${k}t${i}`, x: px + 1 + z.padX, y: y + 1 + z.padY + (z.font * 1.5 - 33) / 2 + cssShift(z.font), text: p.label, size: z.font,
       font: fontFor(p.label, 'bold'), color: p.text, lh: 33, maxw: 0, maxlines: 1, ls: 0.2, ellipsis: false, align: 'left',

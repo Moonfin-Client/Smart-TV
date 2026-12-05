@@ -90,10 +90,12 @@ export const watchMarks = (card, changed) => {
   const labelsId = card && card.labelsId
   const itemId = raw && raw.Id
   const anime = card && card.anime
-  let seen = { badges: labelsId ? posterBadgesFor(labelsId) : NONE, incomplete: !!incompleteRecordingFor(itemId), anime: null }
+  // The look is watched too, so an anime pill drawn before it arrived picks it up on a card with no
+  // labels of its own.
+  let seen = { badges: labelsId ? posterBadgesFor(labelsId) : NONE, incomplete: !!incompleteRecordingFor(itemId), anime: null, look: posterLabelLook() }
   const check = () => {
-    const now = { badges: labelsId ? posterBadgesFor(labelsId) : NONE, incomplete: !!incompleteRecordingFor(itemId), anime: seen.anime }
-    if (now.badges === seen.badges && now.incomplete === seen.incomplete) return
+    const now = { badges: labelsId ? posterBadgesFor(labelsId) : NONE, incomplete: !!incompleteRecordingFor(itemId), anime: seen.anime, look: posterLabelLook() }
+    if (now.badges === seen.badges && now.incomplete === seen.incomplete && now.look === seen.look) return
     seen = now
     changed()
   }
@@ -120,27 +122,14 @@ export const watchMarks = (card, changed) => {
   }
 }
 
-// The anime pill as one of the card's poster labels: its first pill, 
-// solid in its tone, at the top left corner. The card's anime marker is the pill's 
-// `marker` and its audio is the pill's `audio`.
-// It wears the admin's default label look (`look`, solid when the server doesn't send one), so
-// it matches the poster labels beside it.
-export const animeLabel = (anime, look = posterLabelLook()) => {
+const OUTLINED = { style: 'outline', opacity: 100, size: 'medium', shape: 'rounded' }
+
+// The marker's first pill in the admin's label look, so it matches the labels beside it.
+const animeLabel = (anime) => {
   const p = anime ? markerPills(anime.marker, anime.audio, true)[0] : null
   if (!p) return null
-  const l = look || {}
-  return {
-    label: p.label,
-    color: p.color,
-    textColor: '',
-    style: l.style || 'solid',
-    opacity: Number.isFinite(l.opacity) ? l.opacity : 100,
-    size: l.size || 'medium',
-    corner: 'topLeft',
-    shape: l.shape || 'rounded',
-    icon: '',
-    own: true,
-  }
+  const look = posterLabelLook()
+  return { ...(look || OUTLINED), label: p.label, color: p.color, textColor: look ? '' : p.text, corner: 'topLeft', icon: '', own: true }
 }
 
 // The label sets a card draws over art `w` by `h`: [{ k, right, nodes }], left corners and right

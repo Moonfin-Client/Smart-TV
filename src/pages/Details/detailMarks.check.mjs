@@ -8,12 +8,10 @@ const STUBS = {
   'services/incompleteRecordings': stub('export const incompleteRecordingFor = () => null'),
   'services/animeMarkersApi': stub("export const animeLabelStyle = () => 'full'; export const areAnimeMarkersEnabled = () => true; export const audioForItem = () => null; export const fetchItemMarkers = async () => ({}); export const fetchSeriesMarkers = async () => null; export const markerForEpisode = () => null"),
   'utils/clock': stub("export const formatShowingTime = () => 'Thu 8:00 PM'"),
-  // The admin's label look, set by the checks below; none until then.
-  'services/posterBadgesApi': stub('export const posterLabelLook = () => globalThis.labelLook ?? null'),
 }
 registerHooks({
   resolve(spec, ctx, next) {
-    const m = /\/(ui\/text|services\/incompleteRecordings|services\/animeMarkersApi|services\/posterBadgesApi|utils\/clock)(\.js)?$/.exec(spec)
+    const m = /\/(ui\/text|services\/incompleteRecordings|services\/animeMarkersApi|utils\/clock)(\.js)?$/.exec(spec)
     if (m) return { url: STUBS[m[1]], shortCircuit: true }
     if (spec.startsWith('.') && !/\.m?js$/.test(spec)) spec += '.js'
     return next(spec, ctx)
@@ -36,19 +34,5 @@ assert.equal(row.h, 36.5)
 assert.equal(out.rects[1].x, 100 + out.rects[0].w + 8)
 assert.equal(drawAnimePills({ rects: [], texts: [] }, 'b', null, null, 0, 0).h, 0)
 assert.equal(drawAnimePills({ rects: [], texts: [] }, 'c', { kind: 'Mixed' }, null, 0, 0, 'compact').h, 13 * 1.5 + 2 + 2)
-
-// Without a label look the pills keep their own rounding; with one they take its shape.
-const plain = { rects: [], texts: [] }
-drawAnimePills(plain, 'd', { kind: 'Filler' }, null, 0, 0, 'large')
-globalThis.labelLook = { style: 'dark', opacity: 100, size: 'medium', shape: 'pill' }
-const pill = { rects: [], texts: [] }
-drawAnimePills(pill, 'e', { kind: 'Filler' }, null, 0, 0, 'large')
-assert.equal(pill.rects[0].r, pill.rects[0].h / 2)
-assert.notEqual(plain.rects[0].r, pill.rects[0].r)
-globalThis.labelLook = { ...globalThis.labelLook, shape: 'square' }
-const square = { rects: [], texts: [] }
-drawAnimePills(square, 'f', { kind: 'Filler' }, null, 0, 0, 'large')
-assert.equal(square.rects[0].r, 0)
-delete globalThis.labelLook
 
 console.log('detailMarks ok')

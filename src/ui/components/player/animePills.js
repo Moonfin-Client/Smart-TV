@@ -1,8 +1,6 @@
 // The Filler, Canon, Recap and Subbed/Dubbed pills the Moonfin plugin's anime markers give an episode.
 import $L from '../../../services/i18n.js'
 import { animeLabelStyle, areAnimeMarkersEnabled, fetchSeriesMarkers, markerForEpisode } from '../../../services/animeMarkersApi.js'
-import { posterLabelLook } from '../../../services/posterBadgesApi.js'
-import { labelColors } from '../home/posterLabels.js'
 import { textWidth } from './look.js'
 
 // Each tone's text, fill and border.
@@ -30,12 +28,9 @@ const AUDIO = {
 // The default size: 15px at 600 with 0.2 letter spacing, 2 by 11 padding and a 1px border, 28.5 tall.
 export const PILL_H = 28.5
 
-// The pills for a marker, as { key, label, w, text, fill, border, color, shape }. `color` is the
-// tone's solid colour, which a card draws the pill in as one of its poster labels. Once the server
-// has sent the admin's default label look, the pills beside an episode's info take its colours and
-// `shape` too, so they match the labels; until then they keep their own outlined look.
+// The pills for a marker, as { key, label, w, text, fill, border, color }. `color` is the tone's
+// solid color, for a card that draws the pill as one of its poster labels.
 export const markerPills = (marker, audio, compact, large) => {
-  const look = posterLabelLook()
   const list = []
   const kind = marker && marker.kind ? KIND[marker.kind] : null
   if (kind) list.push({ key: 'kind', label: $L(kind[0]), tone: kind[1] })
@@ -47,12 +42,7 @@ export const markerPills = (marker, audio, compact, large) => {
     const w = compact ? textWidth(p.label, 13, 'bold') + 0.2 * p.label.length + 20
       : large ? textWidth(p.label, 19, 'bold') + 0.2 * p.label.length + 30
         : textWidth(p.label, 15, 'bold') + 0.2 * p.label.length + 24
-    const color = border.slice(0, 7)
-    if (look) {
-      const c = labelColors({ color, style: look.style, opacity: look.opacity, textColor: '' })
-      return { key: p.key, label: p.label, w, text: c.text, fill: c.fill, border: c.border ? c.border.color : '#00000000', color, shape: look.shape }
-    }
-    return { key: p.key, label: p.label, w, text, fill, border, color, shape: '' }
+    return { key: p.key, label: p.label, w, text, fill, border, color: border.slice(0, 7) }
   })
 }
 
