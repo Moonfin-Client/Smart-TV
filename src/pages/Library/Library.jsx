@@ -24,7 +24,7 @@ import { isInside } from '../../app/PageStack.jsx'
 import { activeElement } from '@solidtv/solid'
 import { api, createApiForServer, getServerType, getServerUrl } from '../../services/jellyfinApi.js'
 import * as connectionPool from '../../services/connectionPool.js'
-import { detailsData } from '../../state/libraryRoutes.js'
+import { detailsData, findLibrary } from '../../state/libraryRoutes.js'
 import {
   PreferredCopies, copyKey, foldCopies, indexCopies, joinIndexedCopies, mergeFacetValues, mergedLibraryName, mergedLibraryType,
   mergedSearchText, mergedSortComparator, serverCountOf, titleMatchKeys,
@@ -160,7 +160,7 @@ export default function Library(props) {
 
   const setup = async () => {
     const libId = props.libraryId || props.id
-    const known = libId && libId !== 'all' ? (store.libraries || []).find((l) => l.Id === libId) : null
+    const known = libId && libId !== 'all' ? findLibrary(store.libraries, libId, props.library) : null
     // A library from another server (a genre or studio browsed there, or one the nav lists) reads through that server.
     const src = props.library || known
     my.api = src && src._serverUrl && src._serverAccessToken

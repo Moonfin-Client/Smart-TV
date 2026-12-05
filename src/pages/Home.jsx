@@ -765,7 +765,7 @@ export default function Home(props) {
       router.to(path, data)
     } else if (row.isLatestRow && row.library) {
       store.navSection = row.library.Id
-      router.to(routeForLibrary(row.library))
+      router.to(routeForLibrary(row.library), { library: row.library })
     } else if (row.seeAllCalendar) {
       router.to('/calendar/month')
     }
@@ -795,7 +795,7 @@ export default function Home(props) {
     if (it.isRecordingsShortcut) router.to('/recordings')
     else if (it.isLibraryTile) {
       store.navSection = it.Id
-      router.to(routeForLibrary(it))
+      router.to(routeForLibrary(it), { library: it })
     } else if (isExternalItem(it)) openSeerr(it)
     else if (rowKey === 'studios') {
       if (it.Name) router.to('/library/all', { studioName: it.Name })

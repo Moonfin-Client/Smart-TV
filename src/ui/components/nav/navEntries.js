@@ -123,7 +123,7 @@ export const openEntry = (nav, entry) => {
   const app = shellApp()
   if (entry.library) {
     nav.$store.navSection = entry.library.Id
-    nav.$router.to(routeForLibrary(entry.library))
+    nav.$router.to(routeForLibrary(entry.library), { library: entry.library })
     return
   }
   if (entry.action === 'account') {
