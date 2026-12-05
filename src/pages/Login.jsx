@@ -1010,7 +1010,8 @@ export default function Login(props) {
         s.status = $L('Signing in...')
       })
       const turn = opened
-      const ok = await auth.switchUser(s.server.serverId, user.id)
+      // A switch that throws is a failed one, so the screen unlocks and sign-in takes over.
+      const ok = await auth.switchUser(s.server.serverId, user.id).catch(() => false)
       batch(() => {
         s.isConnecting = false
         s.status = ''
