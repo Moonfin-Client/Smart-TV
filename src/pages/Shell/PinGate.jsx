@@ -8,7 +8,7 @@ import { OverNav } from '../../ui/layers.jsx'
 import { fontFor, normalLine, normalShift, textReady, uiFont } from '../../ui/text.js'
 import { hex } from '../../ui/color.js'
 import { shadowColor, theme } from '../../ui/theme.js'
-import { afterPin, forgotPin, submitPin } from '../../state/shell/gate.js'
+import { afterPin, forgotPin, leavePin, submitPin } from '../../state/shell/gate.js'
 import { getStore } from '../../state/store.js'
 import { getApiKey } from '../../services/jellyfinApi.js'
 import { rememberSignInPin, signInPinRemembered } from '../../services/serverPinApi.js'
@@ -122,6 +122,11 @@ export default function PinGate(props) {
     if (outcome.signIn) router.to('/login', {}, { inHistory: false })
     else setMessage(outcome.error || '')
   }
+  const leave = async () => {
+    if (busy) return
+    busy = true
+    busy = await leavePin(router).catch(() => false)
+  }
   const onKeyboardClose = (submitted) => {
     batch(() => {
       setKeyboardOpen(false)
@@ -224,7 +229,11 @@ export default function PinGate(props) {
         else forgot()
         return true
       }}
-      onBack={() => true}
+      onBack={() => {
+        if (wake()) return true
+        leave()
+        return true
+      }}
     >
       <view ref={own} width={1} height={1} />
       <Keyboard

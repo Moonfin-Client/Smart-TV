@@ -1,7 +1,7 @@
 // Everything between a sign-in and Home: the account's sign-in PIN, then the first-run setup
 // wizard. Startup, sign-in and every switch of account go through enterApp.
 import { getApiKey } from '../../services/jellyfinApi.js'
-import { getActiveServer } from '../../services/multiServerManager.js'
+import { getActiveServer, setServerWithoutUser } from '../../services/multiServerManager.js'
 import {
   PIN_ACCEPTED, isSignInPinEnabled, markPinForgotten, refreshSignInPin, resetForgottenPin, signInPinChanges,
   signInPinFor, signInPinMessage, takeForgottenPin, takeProvedSignIn, verifySignInPin,
@@ -10,7 +10,7 @@ import { signInPinStillUnlocked } from '../../services/serverPinApi.js'
 import { deferThisLaunch, shouldRun } from '../../utils/setupWizardGate.js'
 import * as settings from '../settings.js'
 import { getStore } from '../store.js'
-import { leaveSession } from '../auth.js'
+import { forgetPrevious, leaveSession, readUser, returnToPrevious } from '../auth.js'
 import { afterSignIn, settingsRead } from '../session.js'
 import { shellApp } from './shellState.js'
 
@@ -76,17 +76,36 @@ const wizardDue = async () => {
   return due()
 }
 
+// A locked Silo profile answers nothing before its PIN, so its session starts after it.
+let startAfterPin = false
+// The Silo account just signed in to, until a pick of its profiles is through.
+let pickingAccount = null
+
+const startAccount = async () => {
+  startAfterPin = false
+  await afterSignIn()
+  // The last account's pages go once Home shows for this one.
+  if (shellApp()) shellApp().freshStart()
+}
+
 export const afterPin = async (router) => {
+  pickingAccount = null
+  forgetPrevious()
+  if (startAfterPin) {
+    if (!store().user || !store().user.Policy) await readUser().catch((e) => console.warn('[gate] the unlocked profile was not read', e))
+    await startAccount().catch((e) => console.warn('[gate] the account did not start', e))
+  }
   if (await wizardDue()) router.to('/setup', {}, { inHistory: false })
   else router.to('/home')
 }
 
-export const enterApp = async (router) => {
-  // The PIN check runs alongside the libraries' read.
+export const enterApp = async (router, picking = null) => {
+  pickingAccount = picking
+  // The PIN check runs alongside the libraries' read, except for a Silo profile with a PIN.
   const pinCheck = checkPin()
-  await afterSignIn()
-  // The last account's pages go once Home shows for this one.
-  if (shellApp()) shellApp().freshStart()
+  const active = await getActiveServer().catch(() => null)
+  startAfterPin = !!active && active.serverType === 'silo' && active.siloHasPin
+  if (!startAfterPin) await startAccount()
   const pin = await pinCheck
   if (pin.gate) router.to('/pin', { error: pin.error || '' }, { inHistory: false })
   else await afterPin(router)
@@ -98,6 +117,23 @@ export const submitPin = async (entered) => {
   const result = await verifySignInPin(before, entered, account())
   if (result.record !== before) savePin(result.record)
   return result.outcome === PIN_ACCEPTED ? null : signInPinMessage(result)
+}
+
+// Back from a Silo profile's PIN, as closing Core's PIN dialog: the account from before stays the one
+// signed in, or the household shows with nobody signed in. Answers whether it left.
+export const leavePin = async (router) => {
+  if (store().serverType !== 'silo') return false
+  const picking = pickingAccount
+  if (await returnToPrevious()) {
+    router.to('/', { resume: true }, { inHistory: false })
+    return true
+  }
+  // A profile of the household just signed in to isn't the one in use until its PIN, after a restart either.
+  const active = picking ? await getActiveServer().catch(() => null) : null
+  if (active) await setServerWithoutUser(active.serverId).catch((e) => console.warn('[gate] the picked profile stayed active', e))
+  leaveSession()
+  router.to('/login', { household: true, picking }, { inHistory: false })
+  return true
 }
 
 // Right after signing in with the password or Quick Connect the PIN just clears. Otherwise the

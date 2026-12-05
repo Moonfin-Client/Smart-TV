@@ -1,4 +1,4 @@
-// Self-check for auth.js's Sign Out with the saved servers in memory and the server APIs stubbed:
+// Self-check for auth.js's Silo sign-in and Sign Out with the saved servers in memory and the server APIs stubbed:
 //   node --conditions=browser src/state/auth.check.mjs
 // Signing out of any profile of a Silo account takes the account's other profiles with it and ends
 // the login on Silo once, while other accounts and servers stay saved. Sign Out All Users ends every
@@ -28,6 +28,7 @@ const STUBS = {
     export const getUserId = () => auth.userId
     export const getApiKey = () => auth.token
     export const reportCapabilities = () => {}
+    export const initDeviceId = async () => {}
     export const createApiForServer = (url, token, userId, type) => ({
       logout: async () => { logouts.push({ url, token, userId, type, loaded: globalThis.__sessionsLoaded === true, signedInAs: globalThis.__store?.userId }); await globalThis.__logoutGate },
     })
@@ -117,6 +118,88 @@ for (const who of ['main', 'kid']) {
     assert.notEqual(globalThis.__store.userId, 'kid')
   })
 }
+
+const profile = (id, pin = false) => ({ Id: id, Name: id, SiloHasPin: pin })
+const household = (...profiles) => ({ User: profiles[0], AccessToken: 'tok-a', SiloAccountId: 'acct-a', SiloUsers: profiles })
+const clear = () => {
+  for (const k of Object.keys(globalThis.__storage)) delete globalThis.__storage[k]
+  Object.assign(globalThis.__store, { authenticated: false, userId: '', user: null })
+  globalThis.__auth.userId = null
+}
+const silo = { serverType: 'silo' }
+
+for (const [what, result] of [
+  ['several profiles', household(profile('main'), profile('kid'))],
+  ['one profile with a PIN', household(profile('main', true))],
+]) {
+  await test(`A Silo sign-in with ${what} saves the household and signs nobody in`, async () => {
+    clear()
+    const done = await auth.finishSignIn(SILO, result, silo)
+    assert.equal(globalThis.__store.authenticated, false)
+    assert.equal(globalThis.__auth.userId, null)
+    const saved = (await msm.getAllServersArray()).map((e) => [e.userId, e.siloAccountId, e.siloHasPin]).sort()
+    assert.deepEqual(saved, result.SiloUsers.map((p) => [p.Id, 'acct-a', p.SiloHasPin]).sort())
+    assert.equal(await msm.getActiveServer(), null)
+    assert.equal(await msm.getActiveServerId(), done.pickOnServer)
+    assert.equal(await auth.restore(), false, 'a restart signs nobody in either')
+  })
+}
+
+await test('A Silo sign-in with one unlocked profile goes straight in', async () => {
+  clear()
+  const done = await auth.finishSignIn(SILO, household(profile('main')), silo)
+  assert.equal(done.pickOnServer, undefined)
+  assert.equal(globalThis.__store.userId, 'main')
+  assert.equal((await msm.getActiveServer()).userId, 'main')
+})
+
+await test('Adding a Silo household leaves the signed-in user active until the pick', async () => {
+  const ids = await seed()
+  await signInAs(ids.jf, 'jf')
+  const done = await auth.finishSignIn(SILO, household(profile('main'), profile('kid'), profile('new', true)), silo)
+  assert.equal(done.pickOnServer, ids.silo)
+  assert.deepEqual(await savedUsers(), ['jf', 'kid', 'main', 'new', 'other'])
+  assert.equal(globalThis.__store.userId, 'jf')
+  assert.equal(globalThis.__auth.userId, 'jf')
+  assert.equal((await msm.getActiveServer()).userId, 'jf')
+})
+
+await test('Back from a locked profile returns to the account from before, once', async () => {
+  const ids = await seed()
+  await signInAs(ids.jf, 'jf')
+  await signInAs(ids.silo, 'kid')
+  assert.equal(await auth.returnToPrevious(), true)
+  assert.equal(globalThis.__store.userId, 'jf')
+  assert.equal(await auth.returnToPrevious(), false)
+})
+
+await test('When the account from before no longer signs in, the household being left stays the one in use', async () => {
+  const ids = await seed()
+  await signInAs(ids.jf, 'jf')
+  await signInAs(ids.silo, 'kid')
+  const { api } = await import('../services/jellyfinApi.js')
+  const read = api.getUserConfiguration
+  const tried = []
+  api.getUserConfiguration = async () => {
+    tried.push(globalThis.__auth.userId)
+    throw new Error('down')
+  }
+  try {
+    assert.equal(await auth.returnToPrevious(), false)
+    assert.deepEqual(tried, ['jf'])
+  } finally {
+    api.getUserConfiguration = read
+  }
+  assert.equal((await msm.getActiveServer()).userId, 'kid')
+})
+
+await test('Giving up a sign-in on another server puts the api back on the signed-in one', async () => {
+  const ids = await seed()
+  await signInAs(ids.jf, 'jf')
+  Object.assign(globalThis.__auth, { url: SILO, type: 'silo' })
+  auth.resumeServer()
+  assert.deepEqual([globalThis.__auth.url, globalThis.__auth.type], [JELLYFIN, 'jellyfin'])
+})
 
 await test('Sign Out moves to the next user without waiting for the Silo logout, so a server out of reach doesn\'t hold it up', async () => {
   const ids = await seed()
