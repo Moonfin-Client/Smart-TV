@@ -11,10 +11,9 @@ import { keyed } from '../library/pageKit.js'
 import { tx } from '../../fx.js'
 
 // Every subtitle style setting, SDR or (with HDR on screen and subtitleHdrSeparate on) its HDR twin,
-// with a scroller and sliders. Focus and values draw in the default blue whatever the theme. Up and
-// Down walk the rows and the footer, Left and Right move a slider, Enter cycles a value. It writes
-// the settings itself and calls applySubtitleStyle() and closePanel() on its holder. The holder
-// mounts it and calls open(isHdr).
+// with a scroller and sliders. Up and Down walk the rows and the footer, Left and Right move a
+// slider, Enter cycles a value. It writes the settings itself and calls applySubtitleStyle() and
+// closePanel() on its holder. The holder mounts it and calls open(isHdr).
 const TRACK_X = 67
 const TRACK_W = 546
 const SHADOW = { color: shadowColor('#000000cc'), x: 0, y: 15, blur: 50, spread: 0 }

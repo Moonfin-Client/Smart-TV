@@ -1,5 +1,5 @@
 import $L from '../../services/i18n.js'
-import { For, Show, batch, createEffect, on, onMount } from 'solid-js'
+import { For, Show, batch, createEffect, createMemo, on, onMount } from 'solid-js'
 import Grid from '../../ui/components/Grid.jsx'
 import Spinner from '../../ui/components/Spinner.jsx'
 import Chrome from '../../ui/components/library/Chrome.jsx'
@@ -13,7 +13,7 @@ import { fontsReady, textWidth } from '../../ui/components/library/measure.js'
 import { goHome } from '../../ui/components/library/goHome.js'
 import { unifiedMode } from '../../ui/components/library/multiServer.js'
 import { displayFont, displaySpacing, fontFor, hasDisplayFace, uiFont } from '../../ui/text.js'
-import { shadowColor, theme } from '../../ui/theme.js'
+import { shadowColor, theme, themeColorKey } from '../../ui/theme.js'
 import { hex } from '../../ui/color.js'
 import { reactive } from '../../state/reactive.js'
 import { getStore } from '../../state/store.js'
@@ -337,7 +337,7 @@ export default function Genres(props) {
   )
 
   // The header and its controls hold the theme's colors, so a theme change lays them out again.
-  createEffect(on(theme, () => st.controls.length && (header(), layout()), { defer: true }))
+  createEffect(on(createMemo(themeColorKey), () => st.controls.length && (header(), layout()), { defer: true }))
   onMount(async () => {
     my.sort = (await getFromStorage('genres_sortOrder')) || 'name-asc'
     my.size = (await getFromStorage('genres_cardSize')) || 'medium'

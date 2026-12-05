@@ -73,12 +73,13 @@ const metaRow = (out, pieces, seerrPills, x0, y0, maxW, t) => {
         out.imgs.push({ k: `${k}i`, x: ix, y: iy + 7.5, w: 18, h: 18, src: 'icons/d/schedule.webp', color })
       } else if (p.kind === 'status' || p.kind === 'upcoming') {
         out.rects.push({ k: `${k}r`, x: ix, y: iy, w: it.w, h: 37, r: 4, color: p.kind === 'upcoming' ? (t && t.accent) || '#00a4dcff' : p.ended ? '#b71c1cff' : '#2e7d32ff' })
+        const ink = (p.kind === 'upcoming' && t && t.onAccent) || '#ffffffff'
         let tx = ix + 8
         if (p.kind === 'upcoming') {
-          out.imgs.push({ k: `${k}i`, x: tx, y: iy + 10.5, w: 16, h: 16, src: 'icons/d/calendar.webp', color: '#ffffffff' })
+          out.imgs.push({ k: `${k}i`, x: tx, y: iy + 10.5, w: 16, h: 16, src: 'icons/d/calendar.webp', color: ink })
           tx += 22
         }
-        text(out, k, tx, iy + 2, p.text, 17, 'bold', '#ffffffff', { lh: 33 })
+        text(out, k, tx, iy + 2, p.text, 17, 'bold', ink, { lh: 33 })
       } else if (p.kind === 'seerr') {
         let px = ix
         seerrPills.forEach((pill, j) => {

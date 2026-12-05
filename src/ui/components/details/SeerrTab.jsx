@@ -53,7 +53,7 @@ export const seerrTabLayout = (tab) => {
       next()
       out.focusables.push({ id: 'chips', kind: 'chips', row: row++, x: 0, y, w: width, h: 53 })
       out.blocks.push({ k: 'chips', x: 0, y, w: width, h: 53, r: 26.5, color: '#374151ff', bw: 0, bc: NONE, chip: true })
-      text('chips', 20, y + 10, $L('Genres and Tags'), 14, 'regular', theme().onSurface)
+      text('chips', 20, y + 10, $L('Genres and Tags'), 14, 'regular', '#ffffffff')
       y += 53
     }
     if (sr.pieces.collection && d.collection) {
@@ -63,10 +63,10 @@ export const seerrTabLayout = (tab) => {
       out.blocks.push({ k: 'banner', x: 0, y, w: 1162, h: 83, r: 12, color: rgba(theme().surface, 1), bw: 3, bc: theme().os(0.12) })
       // The art and its scrim draw under the icons, in a pair of their own.
       out.scrim = { x: 3, y: y + 3, src: c.backdropPath ? seerrApi.getImageUrl(c.backdropPath, 'w780') : '' }
-      out.imgs.push({ k: 'bannerIcon', x: 31, y: y + 27.5, w: 28, h: 28, src: 'icons/d/watchlist.webp', r: 0, fit: 'contain', color: theme().onSurface })
+      out.imgs.push({ k: 'bannerIcon', x: 31, y: y + 27.5, w: 28, h: 28, src: 'icons/d/watchlist.webp', r: 0, fit: 'contain', color: '#ffffffff' })
       const cta = $L('View Collection')
       const ctaW = textWidth(cta, 20, 'bold')
-      text('bannerText', 75, y + 25, $L('Part of {name}').replace('{name}', c.name || ''), 24, 'bold', theme().onSurface)
+      text('bannerText', 75, y + 25, $L('Part of {name}').replace('{name}', c.name || ''), 24, 'bold', '#ffffffff')
       text('bannerCta', 1162 - 31 - 24 - ctaW, y + 25, cta, 20, 'bold', ACCENT)
       out.imgs.push({ k: 'bannerChevron', x: 1162 - 31 - 24, y: y + 29.5, w: 24, h: 24, src: 'icons/d/chevronRight.webp', r: 0, fit: 'contain', color: ACCENT })
       y += 83

@@ -197,7 +197,7 @@ export default function Dialog(props) {
                   height={54}
                   borderRadius={16}
                   color={on() ? theme().accent : theme().os(0.1)}
-                  border={{ width: 1, color: hex(on() ? theme().focus : NONE) }}
+                  border={{ width: 1, color: hex(on() ? theme().focusOnAccent : NONE) }}
                 >
                   <text
                     fontFamily={uiFont('bold')}

@@ -29,7 +29,7 @@ export default function SeerrTile(props) {
       <Show when={t().kind === 'shortcut'}>
         <view width={props.w} height={props.h}>
           <view width={props.w} height={props.h} borderRadius={13} colorTop="#00000000" colorBottom="#000000ba" />
-          <view x={13} y={props.h - 13 - 28.5} width={27} height={27} src={'icons/' + t().icon + '.webp'} color={theme().onSurface} />
+          <view x={13} y={props.h - 13 - 28.5} width={27} height={27} src={'icons/' + t().icon + '.webp'} color="#ffffffff" />
           <text
             x={50}
             y={props.h - 13 - 30}

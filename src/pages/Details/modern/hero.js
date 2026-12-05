@@ -91,12 +91,13 @@ const metaRow = (out, pieces, x0, y0, maxW, t) => {
         text(out, k, ix + 26, iy, p.text, 20, 'regular', color, { lh: 33 })
       } else if (p.kind === 'status' || p.kind === 'upcoming') {
         out.rects.push({ k: `${k}r`, x: ix, y: iy, w: it.w, h: 39, r: 12, color: p.kind === 'upcoming' ? t.accent : p.ended ? '#b71c1cff' : '#2e7d32ff' })
+        const ink = p.kind === 'upcoming' ? t.onAccent : '#ffffffff'
         let tx = ix + 12
         if (p.kind === 'upcoming') {
-          out.imgs.push({ k: `${k}i`, x: tx, y: iy + 10.5, w: 18, h: 18, src: 'icons/d/calendar.webp', color: '#ffffffff' })
+          out.imgs.push({ k: `${k}i`, x: tx, y: iy + 10.5, w: 18, h: 18, src: 'icons/d/calendar.webp', color: ink })
           tx += 24
         }
-        text(out, k, tx, iy + 3, p.text, 16, 'bold', '#ffffffff', { lh: 33 })
+        text(out, k, tx, iy + 3, p.text, 16, 'bold', ink, { lh: 33 })
       } else if (p.kind === 'seerr') {
         let px = ix + (it.x > 0 ? 12 : 0)
         p.pills.forEach((pill, j) => {

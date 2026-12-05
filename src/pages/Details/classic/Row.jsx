@@ -212,7 +212,7 @@ export default function ClassicRow(props) {
         <view width={224} height={332} borderRadius={sq(12)} color="#00000000" shadow={SEASON_SHADOW} transition={FADE} alpha={p.on ? 1 : 0} />
         <view width={224} height={332} borderRadius={sq(12)} color={theme().os(0.05)} />
         <view alpha={c().img ? 0 : 1} x={3} y={3} width={218} height={326} borderRadius={sq(9)} color="#323232cc">
-          <text letterSpacing={sp()} x={12} y={148} fontFamily={c().nameFont} fontSize={17} lineHeight={33} maxWidth={194} contain="width" textAlign="center" color={theme().os(0.7)}>
+          <text letterSpacing={sp()} x={12} y={148} fontFamily={c().nameFont} fontSize={17} lineHeight={33} maxWidth={194} contain="width" textAlign="center" color="#ffffffb3">
             {c().name}
           </text>
         </view>
@@ -414,7 +414,7 @@ export default function ClassicRow(props) {
     return (
       <view x={c().x} width={c().w} height={53} pivot={0.5} transition={GROW} scale={p.on ? 1.05 : 1}>
         <view width={c().w} height={53} borderRadius={26.5} color={p.on ? '#4b5563ff' : '#374151ff'} />
-        <text letterSpacing={sp()} x={20} y={11.5} fontFamily={c().labelFont} fontSize={14} lineHeight={33} color={theme().onSurface}>
+        <text letterSpacing={sp()} x={20} y={11.5} fontFamily={c().labelFont} fontSize={14} lineHeight={33} color="#ffffffff">
           {c().label}
         </text>
       </view>
@@ -428,8 +428,8 @@ export default function ClassicRow(props) {
         <view width={1162} height={83} borderRadius={12} color={rgba(theme().surface, 1)} />
         <view alpha={c().art ? 1 : 0} x={3} y={3} width={1156} height={77} borderRadius={9} src={c().art || undefined} textureOptions={COVER} />
         <view x={3} y={3} width={1156} height={77} borderRadius={9} colorLeft="#000000d1" colorRight="#0000008c" />
-        <view x={31} y={27.5} width={28} height={28} src="icons/d/watchlist.webp" color={theme().onSurface} />
-        <text letterSpacing={sp()} x={75} y={27} fontFamily={c().labelFont} fontSize={24} lineHeight={33} maxWidth={868} maxLines={1} color={theme().onSurface}>
+        <view x={31} y={27.5} width={28} height={28} src="icons/d/watchlist.webp" color="#ffffffff" />
+        <text letterSpacing={sp()} x={75} y={27} fontFamily={c().labelFont} fontSize={24} lineHeight={33} maxWidth={868} maxLines={1} color="#ffffffff">
           {c().label}
         </text>
         <text letterSpacing={sp()} x={c().ctaX} y={27} fontFamily={bold()} fontSize={20} lineHeight={33} color={theme().accent}>

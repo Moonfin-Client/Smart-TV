@@ -12,7 +12,7 @@ export const cardMetrics = (large, wide) => (large
 const COVER = { resizeMode: { type: 'cover' } }
 const TITLE_SHADOW = { color: '#000000eb', x: 0, y: 2, blur: 8 }
 const BADGE_SHADOW = { color: shadowColor('#00000099'), x: 0, y: 1.5, blur: 4, spread: 0 }
-// The current episode's ring keeps this blue on every theme.
+// The watched badge's colors when the page passes no tokens.
 const DEFAULT_TOKENS = { badgeWatched: '#00a4dce6', onBadge: '#ffffffff' }
 
 export default function EpisodeCard(props) {
@@ -76,7 +76,7 @@ export default function EpisodeCard(props) {
         color="#00000001"
         border={{ width: m().ring, color: hex(theme().accentA(0.7)) }}
       />
-      <view alpha={props.focused ? 1 : 0} width={props.w} height={props.ih} borderRadius={m().r} color="#00000001" border={{ width: m().ring, color: hex(theme().focus) }} />
+      <view alpha={props.focused ? 1 : 0} width={props.w} height={props.ih} borderRadius={m().r} color="#00000001" border={{ width: m().ring, color: hex(theme().focusOnAccent) }} />
       <text
         y={props.ih + m().titleTop + c().titleShift}
         fontFamily={c().titleFont}

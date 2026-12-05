@@ -9,7 +9,6 @@ import { hex } from '../../color.js'
 import { shadowColor, theme } from '../../theme.js'
 import { perfTier } from '../../tier.js'
 
-// The player keeps the default blue accent whatever the theme.
 const NONE = '#00000000'
 const COVER = { resizeMode: { type: 'cover' } }
 
@@ -353,7 +352,7 @@ function DockButton(props) {
       <view x={21} y={21} width={42} height={42} src={'icons/' + b().icon + '.webp'} color={b().active ? theme().accent : theme().onSurface} alpha={b().disabled ? 0.3 : 1} />
       <view>
         <Show when={props.focused}>
-          <view x={42 - tipW() / 2} y={-63} width={tipW()} height={51} borderRadius={12} color="#000000c7" border={{ width: 2, color: hex(theme().os(0.45)) }}>
+          <view x={42 - tipW() / 2} y={-63} width={tipW()} height={51} borderRadius={12} color="#000000c7" border={{ width: 2, color: hex('#ffffff73') }}>
             <text fontFamily={uiFont('bold')} fontSize={18} x={17} y={2 + 8 + 5.9} color="#ffffffff">
               {b().label}
             </text>

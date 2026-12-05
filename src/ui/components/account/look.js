@@ -34,7 +34,6 @@ export const switcherColors = () => {
   return { accent: lc(c.accent), base: base.slice(0, 7), badgeInk }
 }
 
-// The sign-in screens aren't themed.
 // The Moonfin theme keeps the sign-in screens' own navy and dark inks, as in Core. Other themes draw them in their colors.
 export const loginColors = () => {
   const t = theme()

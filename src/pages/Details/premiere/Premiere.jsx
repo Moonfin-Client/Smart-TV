@@ -515,7 +515,7 @@ export default function Premiere(props) {
             borderRadius={26.5}
             color="#4b5563ff"
           >
-            <text x={20} y={10 + cssShift(14)} fontFamily={fontFor(CHIP_LABEL(), 'regular')} fontSize={14} lineHeight={33} color={theme().onSurface}>
+            <text x={20} y={10 + cssShift(14)} fontFamily={fontFor(CHIP_LABEL(), 'regular')} fontSize={14} lineHeight={33} color="#ffffffff">
               {CHIP_LABEL()}
             </text>
           </view>

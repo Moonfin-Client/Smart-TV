@@ -1,5 +1,5 @@
 import $L from '../../services/i18n.js'
-import { For, batch, createEffect, on, onCleanup, onMount } from 'solid-js'
+import { For, batch, createEffect, createMemo, on, onCleanup, onMount } from 'solid-js'
 import GuideRow from '../../ui/components/livetv/GuideRow.jsx'
 import GuidePopup from '../../ui/components/livetv/GuidePopup.jsx'
 import Spinner from '../../ui/components/Spinner.jsx'
@@ -33,7 +33,7 @@ import {
   claimRecording, freshOtherOwners, lookupOwners, ownersSupported, programOwners,
 } from '../../services/recordingOwners.js'
 import { sameId } from '../Player/liveRecording.js'
-import { rgba, theme } from '../../ui/theme.js'
+import { rgba, theme, themeColorKey } from '../../ui/theme.js'
 
 // The program guide: filter chips, the hero that previews the focused program, the window bar, and
 // the grid of channels and their programs, with liveTvGuideStore holding the data. Only the rows near
@@ -1089,7 +1089,7 @@ export default function LiveTV(props) {
   createEffect(on(active, (on) => on && enter(), { defer: true }))
   // The rows, chips and hero hold the theme's colors, so a theme change builds them again.
   createEffect(
-    on(theme, () => {
+    on(createMemo(themeColorKey), () => {
       if (!my.store) return
       my.heroKey = null
       refresh()

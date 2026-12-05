@@ -33,7 +33,6 @@ const iconFor = (lib) => {
 
 const SIZE = 180
 const GAP = 24
-// The oldest engines, which lack backdrop-filter, get the opaque fallback tint.
 // Core's grid button: the Focus Color with ink that reads on it when focused, the theme's button color at rest.
 const fill = (on) => (on ? theme().focus : theme().buttonNormal)
 const ink = (on) => (on ? theme().onFocus : theme().onButtonNormal)
@@ -122,7 +121,7 @@ export default function LibraryButtonRow(props) {
                     maxLines={1}
                     contain="width"
                     textAlign="center"
-                    color={theme().onSurface}
+                    color={ink(on())}
                   >
                     {b.name}
                   </text>

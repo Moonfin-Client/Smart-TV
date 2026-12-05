@@ -1,5 +1,5 @@
 import $L from '../../services/i18n.js'
-import { For, Show, batch, createEffect, on, onCleanup, onMount } from 'solid-js'
+import { For, Show, batch, createEffect, createMemo, on, onCleanup, onMount } from 'solid-js'
 import Grid from '../../ui/components/Grid.jsx'
 import Spinner from '../../ui/components/Spinner.jsx'
 import Chrome from '../../ui/components/library/Chrome.jsx'
@@ -10,7 +10,7 @@ import { focusMs, slideMs } from '../../ui/components/library/motion.js'
 import { fitText, fontsReady, textWidth } from '../../ui/components/library/measure.js'
 import { colorNum } from '../../ui/components/library/libraryChrome.js'
 import { fontFor, uiFont } from '../../ui/text.js'
-import { theme } from '../../ui/theme.js'
+import { theme, themeColorKey } from '../../ui/theme.js'
 import { reactive } from '../../state/reactive.js'
 import { router } from '../../app/router.js'
 import { focusNav } from '../../app/focus.js'
@@ -303,7 +303,7 @@ export default function GenreBrowse(props) {
   )
 
   // The header and its controls hold the theme's colors, so a theme change lays them out again.
-  createEffect(on(theme, () => st.controls.length && show(), { defer: true }))
+  createEffect(on(createMemo(themeColorKey), () => st.controls.length && show(), { defer: true }))
   onMount(async () => {
     await fontsReady()
     my.genreObj = props.genre || null

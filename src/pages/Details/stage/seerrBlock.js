@@ -37,7 +37,7 @@ export const seerrBlock = (sr, { title = true, w = 1142, sectionTitle = false } 
     const w = 20 + textWidth(label, 14) + 20
     chip = { x: 0, y, w, h: 53 }
     out.rects.push({ k: 'chip', x: 0, y, w, h: 53, r: 26.5, color: '#374151ff' })
-    text('chipText', 20, y + 10, label, 14, 'regular', theme().onSurface)
+    text('chipText', 20, y + 10, label, 14, 'regular', '#ffffffff')
     y += 53
   }
   if (pieces.facts) {

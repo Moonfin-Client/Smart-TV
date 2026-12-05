@@ -35,7 +35,6 @@ const SCOPE_H = 70
 const SHELF_HEAD = 28 + 56 + 6
 const SHELF_PAD = [8, 33, 8, 48]
 const SCROLL_PAD = 16
-// Classic keeps this accent on every theme.
 const CLEAR = '#00000000'
 const COVER = { resizeMode: { type: 'cover' } }
 const COVER_SHADOW = { color: shadowColor('#00000080'), x: 0, y: 17, blur: 40, spread: 0 }
@@ -74,7 +73,7 @@ function ChipRow(props) {
             <view x={48 + i() * (card().w + 20)} width={250} height={73} pivot={0.5} transition={{ scale: { duration: 150 } }} scale={lit() ? 1.04 : 1}>
               <view width={250} height={73} borderRadius={36.5} color={props.look.os08} />
               <view x={-4} y={-4} width={258} height={81} borderRadius={40.5} color={CLEAR} border={{ width: 4, color: hex(theme().focus) }} alpha={lit() ? 1 : 0} />
-              <text fontFamily={card().labelFont} fontSize={22} x={125} mountX={0.5} y={25} color="#ffffff">
+              <text fontFamily={card().labelFont} fontSize={22} x={125} mountX={0.5} y={25} color={props.look.onSurface}>
                 {card().label}
               </text>
             </view>

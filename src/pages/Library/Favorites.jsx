@@ -16,7 +16,7 @@ import { fontsReady, textWidth } from '../../ui/components/library/measure.js'
 import { goHome } from '../../ui/components/library/goHome.js'
 import { unifiedMode } from '../../ui/components/library/multiServer.js'
 import { fontFor, uiFont } from '../../ui/text.js'
-import { rgba, theme } from '../../ui/theme.js'
+import { rgba, theme, themeColorKey } from '../../ui/theme.js'
 import { legacy } from '../../ui/tier.js'
 import { reactive } from '../../state/reactive.js'
 import { getStore } from '../../state/store.js'
@@ -606,7 +606,7 @@ export default function Favorites(props) {
   }
   let unsub = null
   // The header and its controls hold the theme's colors, so a theme change lays them out again.
-  createEffect(on(theme, () => st.controls.length && chrome(), { defer: true }))
+  createEffect(on(createMemo(themeColorKey), () => st.controls.length && chrome(), { defer: true }))
   onMount(async () => {
     unsub = userDataSync.subscribe(() => show())
     const stored = await Promise.all(['favorites_sortKey', 'favorites_imageSize', 'favorites_imageType', 'favorites_gridDirection', 'favorites_viewStyle']

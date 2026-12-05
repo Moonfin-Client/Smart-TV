@@ -153,9 +153,10 @@ export default function PinGate(props) {
     kb.open({ value: pin(), purpose: 'numeric', password: true, maxLength: 4 })
     kb.setFocus()
   }
+  const moonfin = () => theme().id === 'moonfin'
   const button = (id, label, x, w, rest) => (
     <view x={x()} width={w()} height={lay().bh}>
-      <view width={w()} height={lay().bh} borderRadius={12} color={focusId() === id ? theme().accent : rest} border={{ width: 1, color: hex(theme().os(0.2)) }} />
+      <view width={w()} height={lay().bh} borderRadius={12} color={focusId() === id ? (moonfin() ? '#4783fff2' : theme().accent) : rest} border={{ width: 1, color: hex(theme().os(0.2)) }} />
       <text
         fontFamily={titleFont}
         fontSize={26.4}
@@ -175,7 +176,6 @@ export default function PinGate(props) {
       width={1920}
       height={1080}
       color={theme().background}
-      radialGradient={theme().id === 'moonfin' ? WASH : undefined}
       forwardFocus={() => {
         focusZone()
         return true
@@ -224,6 +224,7 @@ export default function PinGate(props) {
       }}
       onBack={() => true}
     >
+      <view width={1920} height={1080} color={theme().background} radialGradient={WASH} alpha={moonfin() ? 1 : 0} />
       <view ref={own} width={1} height={1} />
       <Keyboard
         ref={(n) => (kb = n)}
@@ -238,7 +239,7 @@ export default function PinGate(props) {
       <OverNav>
         <view x={607} y={cardY()} width={706} height={cardH()}>
           <view width={706} height={cardH()} borderRadius={20} color={NONE} shadow={CARD_SHADOW} />
-          <view width={706} height={cardH()} borderRadius={20} color={rgba(theme().surface, 0.9)} border={{ width: 1, color: hex(theme().os(0.16)) }} />
+          <view width={706} height={cardH()} borderRadius={20} color={moonfin() ? '#070e1ee6' : rgba(theme().surface, 0.9)} border={{ width: 1, color: hex(theme().os(0.16)) }} />
           <text
             fontFamily={titleFont}
             fontSize={48}
@@ -317,7 +318,7 @@ export default function PinGate(props) {
             </text>
           </view>
           <view y={lay().buttonsY} alpha={keyboardOpen() ? 0 : 1}>
-            {button('unlock', UNLOCK, () => lay().unlockX, () => lay().unlockW, theme().accentA(0.7))}
+            {button('unlock', UNLOCK, () => lay().unlockX, () => lay().unlockW, moonfin() ? '#2b6ae5e6' : theme().accentA(0.7))}
             {button('forgot', FORGOT, () => lay().forgotX, () => lay().forgotW, theme().os(0.08))}
           </view>
         </view>

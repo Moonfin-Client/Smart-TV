@@ -605,7 +605,7 @@ export default function ImmersiveMusic(props) {
                 <view x={gt.x} y={92} width={GENRE_W} height={96}>
                   <view x={-3} y={-3} width={GENRE_W + 6} height={102} borderRadius={17} color={NONE} border={{ width: 3, color: hex(look().focus) }} alpha={genreSel(gt.i) ? 1 : 0} />
                   <view width={GENRE_W} height={96} borderRadius={14} color={gt.color} />
-                  <text fontFamily={gt.font} fontSize={18} x={12} y={lineY(96 - 12 - 33, 33, 18)} color={theme().onSurface}>
+                  <text fontFamily={gt.font} fontSize={18} x={12} y={lineY(96 - 12 - 33, 33, 18)} color="#ffffffff">
                     {gt.label}
                   </text>
                 </view>

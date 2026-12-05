@@ -37,7 +37,7 @@ export default function ClearDataDialog(props) {
   const t = () => theme()
   // The low and mid tiers draw the theme's surface nearly solid instead of the frosted glass.
   const fill = () => (withAlpha(t().surface, perfTier() === 'high' ? 0.85 : 0.97))
-  // Both colors stay fixed whatever the theme.
+  // Danger stays red whatever the theme.
   const danger = () => (safe ? lit() : '#c62828ff')
   const lit = () => t().accent
   const box = createMemo(() => {

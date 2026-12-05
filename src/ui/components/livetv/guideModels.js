@@ -53,7 +53,7 @@ export const chipModels = (filters, selected) => {
     const chip = {
       k: f.key, key: f.key, i, x, w, label, on,
       font: uiFont(weight), color: on ? (theme().id === 'moonfin' ? '#10242e' : theme().onAccent) : theme().os(0.85), bg: on ? theme().accent : fade(theme().surface, 0.55),
-      border: on ? '#00000000' : theme().os(0.12), ring: theme().focus,
+      border: on ? '#00000000' : theme().os(0.12), ring: on ? theme().focusOnAccent : theme().focus,
       ty: 22 + normalShift(20) - 12,
     }
     x += w + 6

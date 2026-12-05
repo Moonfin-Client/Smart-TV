@@ -33,8 +33,6 @@ const GONE = {
   lh: 33, maxw: 0, maxlines: 1, align: 'left', model: { type: 'poster' }, cardW: 0, cardH: 0, credit: '', creditY: 0, photo: '', name: '', role: '',
   nameLines: 1, logo: '', thumb: '', time: '', timeW: 0, initial: '', avatar: '', author: '', meta: '', preview: '', index: '', title: '', runtime: '', label: '',
 }
-// The Seerr facts box, the section toggles and the header action keep a white focus ring in every
-// theme.
 const FADE = { duration: 150 }
 const SCROLL = { y: { duration: 250, easing: 'ease-out' } }
 const COVER = { resizeMode: { type: 'cover' } }
@@ -101,8 +99,8 @@ export default function SectionModal(props) {
   const focused = () => laid().cells[focusIdx()]
   const ring = () => {
     const c = focused()
-    if (!c || ['person', 'studio', 'chapter', 'facts'].indexOf(c.kind) < 0) return { show: false, x: 0, y: 0, w: 0, h: 0, white: false }
-    return { show: true, x: c.x, y: c.y, w: c.w, h: c.h, white: c.kind === 'facts' }
+    if (!c || ['person', 'studio', 'chapter', 'facts'].indexOf(c.kind) < 0) return { show: false, x: 0, y: 0, w: 0, h: 0 }
+    return { show: true, x: c.x, y: c.y, w: c.w, h: c.h }
   }
   const trackMark = () => {
     const c = focused()
@@ -497,7 +495,7 @@ export default function SectionModal(props) {
               {(k) => (
                 <view x={at(k).x} y={at(k).y} width={at(k).w} height={53} pivot={0.5} transition={{ scale: FADE }} scale={isFocus(at(k).i) ? 1.05 : 1}>
                   <view width={at(k).w} height={53} borderRadius={26.5} color={isFocus(at(k).i) ? '#4b5563ff' : '#374151ff'} />
-                  <text x={20} y={11.5} fontFamily={regular()} fontSize={14} lineHeight={33} color={theme().onSurface}>
+                  <text x={20} y={11.5} fontFamily={regular()} fontSize={14} lineHeight={33} color="#ffffffff">
                     {at(k).label}
                   </text>
                 </view>
@@ -512,7 +510,7 @@ export default function SectionModal(props) {
             height={ring().h}
             borderRadius={10}
             color="#00000001"
-            border={{ width: 1, color: ring().white ? hex(theme().focus) : hex(t().focus) }}
+            border={{ width: 1, color: hex(t().focus) }}
           />
           <view>
             <For each={texts.keys()}>

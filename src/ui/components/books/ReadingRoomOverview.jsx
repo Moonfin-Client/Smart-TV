@@ -43,7 +43,6 @@ const CARD_W = 267
 const SECTION = 53 + 73 + 13
 const SERIF = 'literata-web'
 const SCROLL_PAD = 16
-// Reading Room keeps these on every theme.
 const CLEAR = '#00000000'
 const COVER = { resizeMode: { type: 'cover' } }
 const focusRing = (w) => ({ width: w, color: hex(theme().focus) })
@@ -668,10 +667,10 @@ export default function ReadingRoomOverview(props) {
                         border={focusRing(3)}
                         alpha={focusKind() === 'genres' && !seeAll() && isCol(gt().i) ? 1 : 0}
                       />
-                      <text fontFamily={SERIF} fontSize={32} x={33} y={gt().count ? 47 : 66} color={theme().onSurface}>
+                      <text fontFamily={SERIF} fontSize={32} x={33} y={gt().count ? 47 : 66} color="#ffffff">
                         {gt().name}
                       </text>
-                      <text fontFamily={textFont} fontSize={22} x={33} y={96} color={theme().os(0.68)}>
+                      <text fontFamily={textFont} fontSize={22} x={33} y={96} color="#ffffffad">
                         {gt().count}
                       </text>
                     </view>

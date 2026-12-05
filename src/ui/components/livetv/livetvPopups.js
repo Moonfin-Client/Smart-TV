@@ -11,8 +11,7 @@ import { theme } from '../../theme.js'
 
 const SORT_LABELS = { number: 'Channel Number', name: 'Name', favoritesFirst: 'Favorites First' }
 
-// The button colors stay fixed under every theme, but the faces follow the theme's font, so these
-// are read when a popup opens.
+// The theme's accent and font, read when a popup opens.
 export const BTN = () => ({ color: theme().accent, focusBg: theme().accentA(0.25), font: uiFont('medium') })
 const DANGER = () => ({ color: '#e0685c', focusBg: '#e0685c40', font: uiFont('medium') })
 // Recordings' own danger red.

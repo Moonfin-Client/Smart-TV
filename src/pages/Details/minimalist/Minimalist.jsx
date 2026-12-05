@@ -2,7 +2,7 @@ import { createSignal } from 'solid-js'
 import { activeElement } from '@solidtv/solid'
 import ActionButtons from '../../../ui/components/details/ActionButtons.jsx'
 import { cssShift, fontFor, themeSpacing } from '../../../ui/text.js'
-import { navOnLeft, sideNavRoom, theme } from '../../../ui/theme.js'
+import { navOnLeft, rgba, sideNavRoom, theme } from '../../../ui/theme.js'
 import { focusNav } from '../../../app/focus.js'
 import { isKidsMode } from '../../../utils/kidsMode.js'
 import { actionRow } from '../modern/actions.js'
@@ -76,7 +76,7 @@ export default function Minimalist(props) {
     const left = minimalistLeft(sideNavRoom(s))
 
     setBackdrop(s.detailsBackdropEnabled !== false && v.backdropUrl ? v.backdropUrl : '')
-    setScrim(theme().scrimA(minimalistScrimAlpha(s.backdropBlurDetail)))
+    setScrim(theme().isLight ? rgba(theme().page, 0.8) : theme().scrimA(minimalistScrimAlpha(s.backdropBlurDetail)))
 
     const groups = collectionGroups(it, v.collectionItems || [])
     m.groups = groups

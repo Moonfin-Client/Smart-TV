@@ -78,7 +78,7 @@ export default function LoginField(props) {
       alpha={props.alpha == null ? 1 : props.alpha}
     >
       <view width={w()} height={h()} borderRadius={l().r} color={lit() ? theme().onSurface : theme().os(0.08)} />
-      <view width={w()} height={h()} borderRadius={l().r} color={NONE} border={{ width: 1, color: hex(l().rest) }} alpha={lit() ? 0 : 1} />
+      <view width={w()} height={h()} borderRadius={l().r} color={NONE} border={{ width: 1, color: hex(theme().os(l().rest)) }} alpha={lit() ? 0 : 1} />
       <view width={w()} height={h()} borderRadius={l().r} color={NONE} border={{ width: 4, color: hex(a()) }} alpha={lit() ? 1 : 0} />
       <view
         x={28.38}

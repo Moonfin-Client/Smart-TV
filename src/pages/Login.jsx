@@ -1694,7 +1694,7 @@ export default function Login(props) {
     <view
       width={1920}
       height={1080}
-      color={theme().onSurface}
+      color="#ffffffff"
       linearGradient={pageWash()}
       forwardFocus={() => {
         applyFocus()

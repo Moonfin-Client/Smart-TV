@@ -1,11 +1,11 @@
 import $L from '../../services/i18n.js'
-import { For, Show, batch, createEffect, createSelector, on, onCleanup, onMount } from 'solid-js'
+import { For, Show, batch, createEffect, createMemo, createSelector, on, onCleanup, onMount } from 'solid-js'
 import GuidePopup from '../../ui/components/livetv/GuidePopup.jsx'
 import Spinner from '../../ui/components/Spinner.jsx'
 import IncompleteBadge from '../../ui/components/home/IncompleteBadge.jsx'
 import { keyed } from '../../ui/components/library/pageKit.js'
 import { cssShift, displayFont, displaySpacing, fontFor, hasDisplayFace, normalShift, textWidth, uiFont } from '../../ui/text.js'
-import { theme } from '../../ui/theme.js'
+import { theme, themeColorKey } from '../../ui/theme.js'
 import { hex } from '../../ui/color.js'
 import { reactive } from '../../state/reactive.js'
 import { getStore, toast } from '../../state/store.js'
@@ -596,7 +596,7 @@ export default function Recordings(props) {
     if (root && active()) root.setFocus()
   })
   createEffect(on(active, (on) => on && enter(), { defer: true }))
-  createEffect(on(theme, () => !st.loading && build(), { defer: true }))
+  createEffect(on(createMemo(themeColorKey), () => !st.loading && build(), { defer: true }))
   onCleanup(() => {
     if (offIncomplete) offIncomplete()
     if (offOwners) offOwners()
@@ -726,7 +726,7 @@ export default function Recordings(props) {
                                     {(o) => (
                                       <view x={o.x} width={60} height={60}>
                                         <view width={60} height={60} borderRadius={30} color={o.plus ? '#000000cc' : o.color} />
-                                        <text fontFamily={fontFor(o.plus || o.initial, 'bold')} fontSize={24} x={30} y={13.5 + cssShift(24)} mountX={0.5} lineHeight={33} color={theme().onSurface}>
+                                        <text fontFamily={fontFor(o.plus || o.initial, 'bold')} fontSize={24} x={30} y={13.5 + cssShift(24)} mountX={0.5} lineHeight={33} color="#ffffff">
                                           {o.plus || o.initial}
                                         </text>
                                         <view width={60} height={60} borderRadius={30} src={o.url || ''} textureOptions={COVER} alpha={o.url ? 1 : 0} />

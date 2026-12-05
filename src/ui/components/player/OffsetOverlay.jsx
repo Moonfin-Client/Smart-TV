@@ -8,9 +8,9 @@ import { keyed } from '../library/pageKit.js'
 import { tx } from '../../fx.js'
 
 // The subtitle offset strip at the top of the player: minus, the offset and plus, the cue timeline
-// when the track has lines, and Reset. Focus stays the default blue whatever the theme. Props
-// `offset` and `timeline` (buildSubtitleTimeline's answer or null). It calls
-// onOffsetChange(seconds) and closePanel() on its holder, which mounts it and calls open().
+// when the track has lines, and Reset. Props `offset` and `timeline` (buildSubtitleTimeline's answer
+// or null). It calls onOffsetChange(seconds) and closePanel() on its holder, which mounts it and
+// calls open().
 const MINUS = '−'
 const SHADOW = { color: shadowColor('#000000cc'), x: 0, y: 15, blur: 50, spread: 0 }
 const PLAYHEAD_SHADOW = { color: shadowColor('#000000e6'), x: 0, y: 0, blur: 8, spread: 0 }
@@ -66,7 +66,7 @@ export default function OffsetOverlay(props) {
           key: b.key,
           x: (b.left / 100) * 898,
           w: (b.width / 100) * 898,
-          color: b.isActive ? theme().accentA(0.85) : theme().os(0.22),
+          color: b.isActive ? theme().accentA(0.55) : theme().os(0.22),
           text: b.text,
           font: fontFor(b.text),
         }))

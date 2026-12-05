@@ -71,7 +71,7 @@ export default function SocialBlock(props) {
         <Show when={is('social.retry')}>
           <view transition={fx('scale', 150)} x={m().bx} y={8} width={m().w} height={63} pivot={0.5} scale={lit(m().sid) ? 1.05 : 1}>
             <view width={m().w} height={63} borderRadius={28} color={theme().accent} />
-            <text fontFamily={regular()} fontSize={24} lineHeight={33} x={m().w / 2} mountX={0.5} y={17.04} color="#000000ff">
+            <text fontFamily={regular()} fontSize={24} lineHeight={33} x={m().w / 2} mountX={0.5} y={17.04} color={theme().id === 'moonfin' ? '#000000ff' : theme().onAccent}>
               {m().label || ' '}
             </text>
           </view>
@@ -98,7 +98,7 @@ export default function SocialBlock(props) {
       ))}
 
       {each(chips, (c) => (
-        <view x={c().x} y={c().y} width={c().w} height={49} borderRadius={22} color="#141414ff">
+        <view x={c().x} y={c().y} width={c().w} height={49} borderRadius={22} color={theme().darkFill('#141414ff', theme().os(0.08))}>
           <view x={14} y={11.5} width={26} height={26} src={'icons/ach/' + c().icon + '.webp'} color={theme().accent} />
           <text fontFamily={rowFont(c().label || '')} fontSize={22} lineHeight={33} x={50} y={9.87} color={theme().onSurface}>
             {c().label || ' '}

@@ -155,7 +155,6 @@ export default function RatingsRow(props) {
     if (!it) return []
     const s = s_()
     const t = t_()
-    const compact = props.compact && !props.inline
     const out = []
     const mine = isRatingSourceEnabled(s, 'personal') ? personalRatingOf(it.UserData) : null
     if (mine !== null) {
