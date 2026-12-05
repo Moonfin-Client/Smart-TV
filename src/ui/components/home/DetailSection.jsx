@@ -116,7 +116,7 @@ export default function DetailSection(props) {
       if (needsBackdrop || !it.ProviderIds) {
         const id = (reading = it.Id)
         api
-          .getItemForDetail(it.Id)
+          .getItemForDetail(it.Id, { subtitles: false })
           .then((full) => {
             if (reading === id && full) show(full)
           })

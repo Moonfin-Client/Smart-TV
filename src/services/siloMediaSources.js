@@ -72,17 +72,26 @@ export const siloStreamIndexForTrack = (source, kind, ordinal) => {
 	return entry && typeof entry.Index === 'number' ? entry.Index : null;
 };
 
+// Key under which a version carries the subtitles Silo keeps beside its file (GET /api/v2/subtitles/{file_id}), which
+// its own subtitle_tracks leave out.
+export const SILO_STORED_SUBTITLES_KEY = '_siloStoredSubtitles';
+
+// Set on the stream of a subtitle Silo keeps beside the file.
+export const isSiloStoredStream = (stream) => stream?._siloStored === true;
+
+// The stream index after the file's own, where the subtitles Silo keeps beside it are numbered.
 export const siloNextStreamIndex = (source) => (source?.MediaStreams || [])
-	.reduce((max, s) => (typeof s.Index === 'number' && s.Index > max ? s.Index : max), -1) + 1;
+	.reduce((max, s) => (typeof s.Index === 'number' && !isSiloStoredStream(s) && s.Index > max ? s.Index : max), -1) + 1;
 
 const IMAGE_SUBTITLE_CODECS = ['hdmv_pgs_subtitle', 'pgssub', 'pgs', 'dvd_subtitle', 'dvdsub', 'vobsub', 'dvb_subtitle', 'dvbsub', 'xsub'];
 const SUBTITLE_CODEC_LABELS = {hdmv_pgs_subtitle: 'PGSSUB', dvd_subtitle: 'DVDSUB', dvb_subtitle: 'DVBSUB'};
 const subtitleCodecLabel = (codec) => (codec ? SUBTITLE_CODEC_LABELS[codec] || codec.toUpperCase() : null);
 
-// A subtitle Silo found or downloaded since the file was read, added after the file's own tracks.
+// A subtitle Silo keeps beside the file (found or downloaded by its subtitle search), added after the file's own tracks.
 export const siloAddedSubtitleStream = ({index, codec, language, label, forced = false, hearingImpaired = false}) => ({
 	Type: 'Subtitle',
 	Index: index,
+	_siloStored: true,
 	...(codec ? {Codec: codec} : null),
 	...(language ? {Language: language} : null),
 	...(label ? {Title: label} : null),
@@ -307,6 +316,19 @@ const siloVersionToMediaSource = (version, itemId) => {
 		add(subtitleStream(s, index), 'subtitle', i, subtitleIndex[i]);
 	});
 	streams.sort((a, b) => a.Index - b.Index);
+	const firstStored = siloNextStreamIndex({MediaStreams: streams});
+	maps(version[SILO_STORED_SUBTITLES_KEY]).forEach((s, i) => {
+		const release = text(s.release_name) || '';
+		const provider = text(s.provider) || '';
+		streams.push(siloAddedSubtitleStream({
+			index: firstStored + i,
+			codec: text(s.format),
+			language: text(s.language),
+			// As the playback plan labels it.
+			label: release || provider ? `${release} (${provider})` : null,
+			hearingImpaired: s.hearing_impaired === true
+		}));
+	});
 	const duration = num(version.duration) != null ? version.duration : version.duration_seconds;
 	return {
 		Id: fileId,

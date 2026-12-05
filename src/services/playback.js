@@ -1321,7 +1321,8 @@ export const reanchorAt = (positionTicks) => (currentSession
 	? getPlaybackInfo(currentSession.itemId, {...currentSession, item: currentSessionItem(), startPositionTicks: positionTicks})
 	: null);
 
-export const changeSubtitleStream = async (streamIndex) => {
+// `positionTicks` is where the new stream starts, for Silo, which replans the session there.
+export const changeSubtitleStream = async (streamIndex, positionTicks) => {
 	if (!currentSession) return null;
 
 	// A transcode stays a transcode, so a subtitle switch doesn't try direct play again.
@@ -1331,6 +1332,7 @@ export const changeSubtitleStream = async (streamIndex) => {
 		...currentSession,
 		item: currentSessionItem(),
 		subtitleStreamIndex: streamIndex,
+		...(positionTicks != null && {startPositionTicks: positionTicks}),
 		...(forceTranscode && {
 			enableDirectPlay: false,
 			enableDirectStream: false,

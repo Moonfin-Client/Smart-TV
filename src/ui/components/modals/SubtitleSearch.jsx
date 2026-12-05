@@ -38,7 +38,7 @@ export default function SubtitleSearch(props) {
   const api = props.api || defaultApi
   const variant = () => props.variant || 'details'
 
-  searchRemoteSubtitlesIn(api, props.itemId, props.languages && props.languages.length ? props.languages : ['eng'])
+  searchRemoteSubtitlesIn(api, props.itemId, props.languages && props.languages.length ? props.languages : ['eng'], props.mediaSourceId)
     .then((found) => {
       if (!alive) return
       setResults(mapRemoteSubtitleOptions(found))
