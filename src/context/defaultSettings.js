@@ -164,6 +164,8 @@ export const defaultSettings = {
 	showHomeBackdrop: true,
 	homeBackdropStyle: 'fullScreen',
 	detailsBackdropEnabled: true,
+	detailsBackdropShuffle: true,
+	detailsBackdropIntervalMs: 15000,
 	backdropBlurHome: 10,
 	backdropBlurDetail: 10,
 	// Marks the blurs as 0 to 25. Settings saved without it hold 3.1's 0 to 40 (see loadSettings).
