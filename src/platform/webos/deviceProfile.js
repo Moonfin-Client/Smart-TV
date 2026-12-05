@@ -774,15 +774,16 @@ export const getJellyfinDeviceProfile = async (options = {}) => {
 			]
 		},
 		{
-			// The FLAC decoder handles up to 7.1 and downmixes for the output, so multichannel
-			// doesn't need a transcode
+			// Multichannel FLAC plays only its front left and right channels, so the centre (dialogue),
+			// LFE and surrounds are silent. The server converts a FLAC track with more than 2 channels
+			// to another codec, such as AAC 5.1.
 			Type: 'VideoAudio',
 			Codec: 'flac',
 			Conditions: [
 				{
 					Condition: 'LessThanEqual',
 					Property: 'AudioChannels',
-					Value: '8',
+					Value: '2',
 					IsRequired: false
 				}
 			]
