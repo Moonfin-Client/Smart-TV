@@ -249,11 +249,14 @@ export default function Genres(props) {
   const layout = () => {
     const [minW, minH] = ITEM_SIZES[my.size] || ITEM_SIZES.medium
     const g = virtualGridLayout(GRID_W, minW, minH, 20)
+    const cardH = CARD_HEIGHTS[my.size] || 140
+    // Cards are 20px narrower than their column and drawn at a fixed height, so a row is the card plus
+    // the same 40px gap that separates the columns.
     batch(() => {
       st.cols = g.columns
       st.tileW = g.stepX
-      st.tileH = g.stepY
-      st.opts = { cardW: g.itemWidth - 20, cardH: CARD_HEIGHTS[my.size] || 140, ms: focusMs(250), slide: slideMs(200), countFont: uiFont(), ...tileLook() }
+      st.tileH = cardH + 40
+      st.opts = { cardW: g.itemWidth - 20, cardH, ms: focusMs(250), slide: slideMs(200), countFont: uiFont(), ...tileLook() }
     })
   }
   const focusZone = () => {
