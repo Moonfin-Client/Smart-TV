@@ -37,6 +37,7 @@ import {
 import { forgottenPinUsername, noteProvedSignIn } from '../utils/signInPin.js'
 import * as auth from '../state/auth.js'
 import * as settings from '../state/settings.js'
+import { flushSettingsPush } from '../state/settingsSync.js'
 import { getStore } from '../state/store.js'
 import { reactive } from '../state/reactive.js'
 import { enterApp } from '../state/shell/gate.js'
@@ -968,23 +969,27 @@ export default function Login(props) {
     }
   }
   const handleUserSelect = async (user) => {
-    if (!s.server) return
+    if (!s.server || s.isConnecting) return
     const always = settings.get('alwaysAuthenticate') === true
     // An account with a token resumes, unless the viewer asked to be challenged every time or
-    // is here to add an account.
-    if (user.hasToken && !always && !isAdding() && s.server.serverId) {
+    // is here to add an account. Select Server (addServer) also lists the saved accounts, which resume.
+    if (user.hasToken && !always && props.mode !== 'addUser' && s.server.serverId) {
       batch(() => {
         s.isConnecting = true
         s.status = $L('Signing in...')
       })
-      const ok = await auth.switchUser(s.server.serverId, user.id)
-      batch(() => {
-        s.isConnecting = false
-        s.status = ''
-      })
-      if (ok) {
-        await finishLogin()
-        return
+      // From Select Server another account is still signed in; push its pending settings first, as the account menu does.
+      try {
+        await flushSettingsPush()
+        if (await auth.switchUser(s.server.serverId, user.id)) {
+          await finishLogin()
+          return
+        }
+      } finally {
+        batch(() => {
+          s.isConnecting = false
+          s.status = ''
+        })
       }
       goToSignIn(s.server, user)
       return
@@ -1569,6 +1574,7 @@ export default function Login(props) {
     if (user) handleUserSelect(user)
   }
   const onPill = (id) => {
+    if (s.isConnecting) return
     if (id === 'add-user-btn') {
       if (s.server) goToSignIn(s.server, null)
     } else if (id === 'select-server-btn') goToServers()
@@ -1640,6 +1646,8 @@ export default function Login(props) {
       return true
     }
     if (st === 'users') {
+      // A resume under way finishes before the server can be left.
+      if (s.isConnecting) return true
       goToServers()
       return true
     }
