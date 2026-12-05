@@ -3556,5 +3556,6 @@
     "{name} also has this in My Recordings. Canceling stops it for everyone.": "{name} també té això a «Els meus enregistraments». Si ho cancel·les, s'aturarà per a tothom.",
     "{first} and {second} also have this in My Recordings. Canceling stops it for everyone.": "{first} i {second} també tenen això a «Els meus enregistraments». Si ho cancel·les, s'aturarà per a tothom.",
     "{count} other users also have this in My Recordings. Canceling stops it for everyone.": "{count} usuaris més també tenen això a «Els meus enregistraments». Si ho cancel·les, s'aturarà per a tothom.",
-    "{count} other users also have this in My Recordings. Deleting removes it for everyone.": "{count} usuaris més també tenen això a «Els meus enregistraments». Si ho suprimeixes, s'eliminarà per a tothom."
+    "{count} other users also have this in My Recordings. Deleting removes it for everyone.": "{count} usuaris més també tenen això a «Els meus enregistraments». Si ho suprimeixes, s'eliminarà per a tothom.",
+    "All libraries": "Totes les biblioteques"
 }
