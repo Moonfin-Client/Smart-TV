@@ -25,11 +25,12 @@ const profile = (ranges, condition = 'EqualsAny') => ({
   TranscodingProfiles: [{ Type: 'Video', Protocol: 'hls', Container: 'ts', VideoCodec: 'h264,hevc', AudioCodec: 'aac,ac3' }],
   CodecProfiles: [{ Type: 'Video', Codec: 'hevc', Conditions: [{ Condition: condition, Property: 'VideoRangeType', Value: ranges, IsRequired: false }] }],
 })
-const claims = (p, platform) => siloCapabilitiesFromDeviceProfile(p, siloTraitsFor(platform)).deliveries.original_http.validated_claims
+const claims = (p, platform) => siloCapabilitiesFromDeviceProfile(p, siloTraitsFor(platform), [], 'mp4').deliveries.original_http.validated_claims
 
 for (const platform of ['webos', 'tizen']) {
   assert.ok(claims(profile(HDR10_NO_DV), platform).includes(CLAIM), `${platform} without Dolby Vision claims the base layer`)
-  assert.ok(!claims(profile('SDR'), platform).includes(CLAIM), `${platform} SDR panel doesn't`)
+  // A profile without the HDR10 base (Tizen on an SDR panel; webOS 4+ lists HDR10 on every set).
+  assert.ok(!claims(profile('SDR'), platform).includes(CLAIM), `${platform} SDR-only profile doesn't`)
   // A profile that rules the HDR10 base layer out.
   assert.ok(!claims(profile('DOVIWithHDR10', 'NotEquals'), platform).includes(CLAIM), `${platform} ruled out`)
 }
@@ -40,10 +41,12 @@ const webos25 = { ...webos24, DirectPlayProfiles: [{ ...webos24.DirectPlayProfil
 assert.ok(!mkvCaps(webos24, 'webos', 'mkv').includes(CLAIM), 'webOS 24 MKV')
 assert.ok(!mkvCaps(webos24, 'webos', 'matroska,webm').includes(CLAIM), 'webOS 24 Matroska')
 assert.ok(mkvCaps(webos24, 'webos', 'mp4').includes(CLAIM), 'webOS 24 MP4')
+assert.ok(!mkvCaps(webos24, 'webos', null).includes(CLAIM), 'webOS 24, container unknown')
+assert.ok(mkvCaps(webos25, 'webos', null).includes(CLAIM), 'webOS 25, container unknown')
 assert.ok(mkvCaps(webos25, 'webos', 'mkv').includes(CLAIM), 'webOS 25 MKV')
 assert.ok(mkvCaps(webos24, 'tizen', 'mkv').includes(CLAIM), 'Tizen MKV')
-// A TV with Dolby Vision lists it too; Silo then keeps the Dolby Vision and ignores the claim.
-assert.ok(claims(profile(`${HDR10_NO_DV}|DOVI`), 'webos').includes(CLAIM))
+// A TV with Dolby Vision doesn't, so Silo never takes the base layer over a remux that keeps the Dolby Vision.
+for (const platform of ['webos', 'tizen']) assert.ok(!claims(profile(`${HDR10_NO_DV}|DOVI`), platform).includes(CLAIM), `${platform} with Dolby Vision`)
 // Only webOS and Tizen claim it.
 for (const platform of ['vega', 'xbox']) assert.ok(!claims(profile(HDR10_NO_DV), platform).includes(CLAIM), platform)
 // No HEVC, no claim.

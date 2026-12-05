@@ -254,6 +254,11 @@ const SHORT_LABELS = () => ({
 // One server reason as a short phrase, or the reason itself for anything a server adds later.
 export const transcodeReasonLabel = (reason) => SHORT_LABELS()[reason] || reason;
 
+// What a direct play leaves out. Silo lists only one: the file's Dolby Vision, shown through its HDR10 base layer.
+export const directPlayReasonLabel = (reason) => reason === 'VideoRangeTypeNotSupported'
+	? $L('Plays without its Dolby Vision on this display (as HDR10).')
+	: transcodeReasonLabel(reason);
+
 const mbps = (bitrate) => `${(bitrate / 1000000).toFixed(1)} Mbps`;
 
 // The sentence for one reason, and the hint when a setting on this set would change it.

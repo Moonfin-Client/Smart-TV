@@ -223,9 +223,9 @@ const channelLimits = (codecProfiles, containers, byCodecSupported, caps = []) =
 
 const HLS_VIDEO_CODECS = ['h264', 'hevc'];
 
-// The source container, when known, narrows the original file's container-scoped caps to the file being played.
 const SILO_CLAIM_DV8_BASE_LAYER = 'client_dv8_base_layer_fallback_v1';
 
+// The source container, when known, narrows the original file's container-scoped caps to the file being played.
 export const siloCapabilitiesFromDeviceProfile = (deviceProfile = {}, traits = TRAITS, serverFeatures = [], sourceContainer = null) => {
 	const directPlay = profiles(deviceProfile.DirectPlayProfiles);
 	const codecProfiles = profiles(deviceProfile.CodecProfiles);
@@ -241,12 +241,16 @@ export const siloCapabilitiesFromDeviceProfile = (deviceProfile = {}, traits = T
 	const hdr = hdrDetails(codecProfiles, videoCodecs);
 	const videoDecode = videoDecodeEntries(codecProfiles, videoCodecs);
 	const anyHdr = hdr.hdr10 || hdr.hlg || hdr.hdr10_plus || hdr.dolby_vision_profiles.length > 0;
-	// Silo itself checks the file is profile 8 with a base layer the TV shows (HDR10 or HLG) and that the TV has no
-	// Dolby Vision; the profile has to let the HDR10 base through.
-	const isMkv = (c) => c === 'mkv' || c === 'matroska';
-	const mkvWithoutDolbyVision = traits.needsDvh1ForMkvDolbyVision && csv(sourceContainer).some(isMkv) &&
+	// Only a TV without Dolby Vision claims the base layer: Silo would otherwise take it over a remux that keeps the
+	// Dolby Vision whenever the original file can't carry it. The profile has to let the HDR10 base through, and Silo
+	// checks the file is profile 8 with a base layer the TV shows. Where MKV needs dvh1 for Dolby Vision, a file of
+	// unknown container counts as MKV.
+	const isMkv = (c) => containerKey(c) === 'mkv';
+	const mkvWithoutDolbyVision = traits.needsDvh1ForMkvDolbyVision &&
+		(!csv(sourceContainer).length || csv(sourceContainer).some(isMkv)) &&
 		!videoDirect.some((p) => csv(p.Container).some(isMkv) && csv(p.VideoCodec).includes('dvh1'));
-	const dolbyVision8BaseLayer = traits.playsDolbyVision8BaseLayer && !mkvWithoutDolbyVision && videoCodecs.includes('hevc') &&
+	const dolbyVision8BaseLayer = traits.playsDolbyVision8BaseLayer && !hdr.dolby_vision_profiles.includes(8) &&
+		!mkvWithoutDolbyVision && videoCodecs.includes('hevc') &&
 		['DOVI_WITH_HDR10', 'DOVI_WITH_HDR10_PLUS'].every((range) => allowsRange(codecProfiles, 'hevc', range));
 	const resolution = maxResolution(codecProfiles);
 	const serverHas = (feature) => Array.isArray(serverFeatures) && serverFeatures.includes(feature);
@@ -525,14 +529,9 @@ const WARNING_REASONS = {
 	bandwidth_cap_applied: 'ContainerBitrateExceedsLimit'
 };
 
-// The original file played without its Dolby Vision: profile 7 as its HDR10 base layer, or profile 8's base layer on
-// a TV without Dolby Vision. Profile 7 played as 8.1 keeps Dolby Vision and stays a clean direct play.
-const ORIGINAL_DECISION_REASONS = ['client_dv7_to_hdr10', 'client_dv8_base_layer'];
-
 const siloTranscodeReasons = (plan) => {
-	if (plan?.delivery === 'original_http') {
-		return ORIGINAL_DECISION_REASONS.includes(plan.decision_reason) ? [DECISION_REASONS[plan.decision_reason]] : [];
-	}
+	// The original file shown through its profile 8 base layer, without the Dolby Vision.
+	if (plan?.delivery === 'original_http') return plan.decision_reason === 'client_dv8_base_layer' ? [DECISION_REASONS.client_dv8_base_layer] : [];
 	const reasons = [];
 	const add = (reason) => {
 		if (reason && !reasons.includes(reason)) reasons.push(reason);
@@ -570,11 +569,10 @@ const siloPlanToMediaSource = ({plan, source, baseUrl, accessToken, requestedSub
 		...(playMethod !== 'DirectPlay' ? {
 			TranscodingUrl: url,
 			TranscodingSubProtocol: hls ? 'hls' : 'http',
-			TranscodingContainer: hls ? 'ts' : container,
-			TranscodeReasons: reasons
+			TranscodingContainer: hls ? 'ts' : container
 		} : null),
 		// A direct play that leaves the file's Dolby Vision out says so.
-		...(playMethod === 'DirectPlay' && reasons.length ? {TranscodeReasons: reasons} : null),
+		...(playMethod !== 'DirectPlay' || reasons.length ? {TranscodeReasons: reasons} : null),
 		...(selectedAudio != null ? {DefaultAudioStreamIndex: selectedAudio} : null),
 		DefaultSubtitleStreamIndex: selected != null ? selected : (source?.DefaultSubtitleStreamIndex != null ? source.DefaultSubtitleStreamIndex : -1),
 		...(typeof bitrate === 'number' && bitrate > 0 ? {Bitrate: Math.round(bitrate * 1000)} : null),
@@ -805,7 +803,6 @@ export const createSiloPlayback = ({call, getBaseUrl, getUserId, getAccessToken,
 			planAttemptId: siloNewUuid(),
 			attemptedPlanKeys: [],
 			offOriginal: false,
-			noBaseLayerClaim: false,
 			recoveries: 0,
 			bandwidthCapKbps: sent.bandwidth_cap_kbps || null
 		};
@@ -869,8 +866,6 @@ export const createSiloPlayback = ({call, getBaseUrl, getUserId, getAccessToken,
 				if (session.attemptedPlanKeys.length > 16) session.attemptedPlanKeys.shift();
 			}
 			session.recoveries++;
-			// A failed original file can be a Dolby Vision base layer the TV did not show after all, so the claim goes.
-			session.noBaseLayerClaim = true;
 		}
 		const fileId = String(plan.effective_media_file_id);
 		const tracks = selectedTracks(plan);
@@ -894,7 +889,8 @@ export const createSiloPlayback = ({call, getBaseUrl, getUserId, getAccessToken,
 		if (body.AudioNotNative === true && body.AudioStreamIndex != null) session.offOriginal = true;
 		const deliveries = first.client_playback_context?.deliveries;
 		const original = deliveries?.original_http;
-		const context = original && (session.offOriginal || session.noBaseLayerClaim)
+		// A failed original file can be a Dolby Vision base layer the TV did not show after all, so the claim goes.
+		const context = original && (session.offOriginal || session.recoveries > 0)
 			? {...first.client_playback_context, deliveries: {...deliveries, original_http: {
 				...original,
 				...(session.offOriginal ? {enabled: false} : null),
