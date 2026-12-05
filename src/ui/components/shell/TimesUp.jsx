@@ -1,63 +1,55 @@
 import $L from '../../../services/i18n.js'
-import { createMemo, createSignal, onMount } from 'solid-js'
+import { Show, createMemo, createSignal, onCleanup, onMount } from 'solid-js'
 import { theme, shadowColor } from '../../theme.js'
 import { hex } from '../../color.js'
 import { cssShadow } from '../account/gradient.js'
-import { faceDy, normalLine, textReady, textWidth, themeSpacing, uiFont } from '../../text.js'
+import { faceDy, fontFor, normalLine, textReady, textWidth, themeSpacing, uiFont } from '../../text.js'
 import { shell } from '../../../state/shell/shellState.js'
+import { describeBackIn, describeNextAccess } from '../../../state/shell/access.js'
+import { getStore } from '../../../state/store.js'
+import { navUser } from '../nav/navKit.js'
 
 // Shown when the account is outside the hours its server allows. It covers the whole app, and App
 // swallows Back and the arrows while it shows, so Switch User is the only way on. Enter calls
 // onTimesUpSwitch() on the holder.
 
-// The page under it is four layers of the theme background, so a see-through one ends up almost
-// solid over the browser's white.
-const pageColor = (bg) => {
-  const a = parseInt(bg.slice(7, 9) || 'ff', 16) / 255
-  const left = Math.pow(1 - a, 4)
-  return [1, 3, 5].map((i) => parseInt(bg.slice(i, i + 2), 16) * (1 - left) + 255 * left)
-}
-
-// radial-gradient(circle at top, rgba(56, 74, 110, 0.45), rgba(2, 8, 20, 0.97)) over that page,
-// blended the CSS way (premultiplied) and baked small, which the renderer stretches back smoothly.
-const backdrops = {}
-const backdropUrl = (bg) => {
-  if (backdrops[bg] !== undefined) return backdrops[bg]
-  let url = ''
-  try {
-    const base = pageColor(bg)
-    const from = [56, 74, 110, 0.45]
-    const to = [2, 8, 20, 0.97]
-    const c = document.createElement('canvas')
-    c.width = 480
-    c.height = 270
-    const ctx = c.getContext('2d')
-    const g = ctx.createRadialGradient(240, 0, 0, 240, 0, Math.sqrt(240 * 240 + 270 * 270))
-    for (let i = 0; i <= 16; i++) {
-      const t = i / 16
-      const a = from[3] + (to[3] - from[3]) * t
-      const ch = (k) => Math.round(from[k] * from[3] + (to[k] * to[3] - from[k] * from[3]) * t + base[k] * (1 - a))
-      g.addColorStop(t, `rgb(${ch(0)}, ${ch(1)}, ${ch(2)})`)
-    }
-    ctx.fillStyle = g
-    ctx.fillRect(0, 0, 480, 270)
-    url = c.toDataURL('image/png')
-  } catch (e) {
-    url = ''
-  }
-  backdrops[bg] = url
-  return url
-}
+// The app underneath shows through, dimmed by the theme background, as Core does on a TV.
+const dim = (bg) => bg.slice(0, 7) + 'db'
 
 const CARD_W = 706
 // 20.4px of padding and a 1px border around Chrome's normal line for 26.4px text.
 const BTN_H = 20.4 * 2 + 2 + normalLine(26.4)
+// The avatar and the gap under it, above the title.
+const AVATAR = 96
+const TOP = AVATAR + 24
+const LINE = 10 + 33
 
 export default function TimesUp(props) {
   const [focused, setFocused] = createSignal(false)
   const [fontsIn, setFontsIn] = createSignal(false)
   onMount(() => textReady().then(() => setFontsIn(true)))
+  // The countdown goes down a minute at a time, and "tomorrow" turns into "today" at midnight, so
+  // the lines are worked out again as each minute starts. The screen can stay up all night.
+  const [minute, setMinute] = createSignal(0)
+  let tick
+  const nextTick = () => {
+    tick = setTimeout(() => {
+      setMinute(minute() + 1)
+      nextTick()
+    }, 60000 - (Date.now() % 60000))
+  }
+  nextTick()
+  onCleanup(() => clearTimeout(tick))
+  const user = navUser(getStore())
   const label = $L('Switch User')
+  const message = () => {
+    const name = getStore().user && getStore().user.Name
+    return name ? $L("{name}'s account isn't available right now.").replace('{name}', () => name) : $L("This account isn't available right now.")
+  }
+  const lines = createMemo(() => {
+    minute()
+    return { backIn: describeBackIn(shell.nextAccess), resumes: describeNextAccess(shell.nextAccess) }
+  })
   // It's drawn in the app's face, so a theme's face moves each line by how it sits.
   const face = createMemo(() => {
     theme()
@@ -70,10 +62,14 @@ export default function TimesUp(props) {
   })
   const box = createMemo(() => {
     fontsIn()
-    const btnY = 1 + 40 + 33 + 14 + 33 + (shell.nextAccess ? 10 + 33 : 0) + 30
+    // A long name can wrap the message onto a second line, and it stops there.
+    const wrap = textWidth(message(), 31.2) > 640 ? 33 : 0
+    const backInY = 133.5 + TOP + wrap
+    const resumesY = backInY + (lines().backIn ? LINE : 0)
+    const btnY = 1 + 40 + TOP + 33 + 14 + 33 + wrap + (lines().backIn ? LINE : 0) + (lines().resumes ? LINE : 0) + 30
     const h = btnY + BTN_H + 40 + 1
     const btnW = Math.max(220, textWidth(label, 26.4, 'bold') + 74)
-    return { y: (1080 - h) / 2, h, btnY, btnW, btnX: (CARD_W - btnW) / 2 }
+    return { y: (1080 - h) / 2, h, backInY, resumesY, btnY, btnW, btnX: (CARD_W - btnW) / 2 }
   })
   const shadow = () => cssShadow(CARD_W, box().h, 20, { x: 0, y: 24, blur: 50, spread: 0, color: shadowColor('#00000073') })
   const centered = { maxWidth: 640, contain: 'width', textAlign: 'center', lineHeight: 33, color: '#ffffffff' }
@@ -89,7 +85,7 @@ export default function TimesUp(props) {
         return true
       }}
     >
-      <view width={1920} height={1080} src={backdropUrl(theme().background)} />
+      <view width={1920} height={1080} color={dim(theme().background)} />
       <view x={607} y={box().y}>
         <view
           x={shadow().x}
@@ -101,14 +97,44 @@ export default function TimesUp(props) {
           shadow={shadow().shadow}
         />
         <view width={CARD_W} height={box().h} borderRadius={20} color="#070e1ee6" border={{ width: 1, color: hex('#ffffff29') }} />
-        <text {...centered} fontFamily={face().title} fontSize={57.6} x={33} y={46.5 + face().dy[0]} letterSpacing={face().spacing}>
+        <view x={(CARD_W - AVATAR) / 2} y={41} width={AVATAR} height={AVATAR} borderRadius={AVATAR / 2} color={theme().accent} alpha={user.avatar() ? 0 : 1}>
+          <text
+            fontFamily={fontFor(user.initial(), 'bold')}
+            fontSize={44}
+            x={AVATAR / 2}
+            y={(AVATAR - 44) / 2 + faceDy(44, true)}
+            mountX={0.5}
+            lineHeight={1}
+            letterSpacing={face().spacing}
+            color={theme().onAccent}
+          >
+            {user.initial()}
+          </text>
+        </view>
+        <view>
+          <Show when={user.avatar()}>
+            <view
+              x={(CARD_W - AVATAR) / 2}
+              y={41}
+              width={AVATAR}
+              height={AVATAR}
+              borderRadius={AVATAR / 2}
+              src={user.avatar()}
+              textureOptions={{ resizeMode: { type: 'cover' } }}
+            />
+          </Show>
+        </view>
+        <text {...centered} fontFamily={face().title} fontSize={57.6} x={33} y={46.5 + TOP + face().dy[0]} letterSpacing={face().spacing}>
           {$L("Time's up")}
         </text>
-        <text {...centered} fontFamily={face().body} fontSize={31.2} x={33} y={91 + face().dy[1]} letterSpacing={face().spacing} color="#ffffffc2">
-          {$L("This account isn't available right now.")}
+        <text {...centered} maxLines={2} fontFamily={fontFor(message())} fontSize={31.2} x={33} y={91 + TOP + face().dy[1]} letterSpacing={face().spacing} color="#ffffffc2">
+          {message()}
         </text>
-        <text {...centered} fontFamily={face().body} fontSize={27.6} x={33} y={133.5 + face().dy[2]} letterSpacing={face().spacing} color="#ffffffc2">
-          {shell.nextAccess || ' '}
+        <text {...centered} fontFamily={uiFont('bold')} fontSize={27.6} x={33} y={box().backInY + face().dy[2]} letterSpacing={face().spacing} color={theme().accent}>
+          {lines().backIn || ' '}
+        </text>
+        <text {...centered} fontFamily={face().body} fontSize={27.6} x={33} y={box().resumesY + face().dy[2]} letterSpacing={face().spacing} color="#ffffffc2">
+          {lines().resumes || ' '}
         </text>
         <view
           x={box().btnX}

@@ -3,10 +3,12 @@
 // a Moonfin plugin that answers Moonfin/AccessWindow, the plugin works the schedule out on the
 // server's clock and says how long until it closes or opens, and that alone decides and times the
 // checks. Without one, the schedule is checked at each moment it could change, when the app comes
-// back and when the server starts refusing requests. Administrators are exempt, as on the server.
+// back and when the server starts refusing requests, and no time to come back is named: the server
+// judges the schedule on its own clock, which can be in another time zone, and only the plugin says
+// which. Administrators are exempt, as on the server.
 import $L from '../../services/i18n.js'
 import * as jellyfinApi from '../../services/jellyfinApi.js'
-import { isAllowed, nextAccessStart, nextBoundary, readSchedules, readWindow } from '../../utils/accessSchedule.js'
+import { isAllowed, nextBoundary, readSchedules, readWindow } from '../../utils/accessSchedule.js'
 import { formatClockTime, formatDayLabel, shiftedNow } from '../../utils/clock.js'
 import { sameDay } from '../../utils/calendarEntries.js'
 import * as settings from '../settings.js'
@@ -22,14 +24,23 @@ let stopWatching = null
 
 const now = () => shiftedNow(settings.get('timeOffsetHours'))
 
-// When the user can use the server again, in words, or '' when no entry opens soon.
-const describeNextAccess = (next, at, clockDisplay) => {
+// When the user can use the server again, in words, or '' when no time is known.
+export const describeNextAccess = (next) => {
   if (!next) return ''
-  const time = formatClockTime(next, clockDisplay)
+  const at = now()
+  const time = formatClockTime(next, settings.get('clockDisplay'))
   if (sameDay(next, at)) return $L('You can use it again today at {time}.').replace('{time}', time)
   const tomorrow = new Date(at.getFullYear(), at.getMonth(), at.getDate() + 1)
   if (sameDay(next, tomorrow)) return $L('You can use it again tomorrow at {time}.').replace('{time}', time)
   return $L('You can use it again on {day} at {time}.').replace('{day}', formatDayLabel(next)).replace('{time}', time)
+}
+
+// The minutes left, rounded up, when the opening is less than an hour away, else ''.
+export const describeBackIn = (next) => {
+  if (!next) return ''
+  const minutes = Math.ceil((next.getTime() - now().getTime()) / 60000)
+  if (minutes < 1 || minutes >= 60) return ''
+  return minutes === 1 ? $L('Back in 1 minute') : $L('Back in {minutes} minutes').replace('{minutes}', minutes)
 }
 
 export const stopAccess = () => {
@@ -37,7 +48,7 @@ export const stopAccess = () => {
   stopWatching = null
   check = null
   shell.timesUp = false
-  shell.nextAccess = ''
+  shell.nextAccess = null
 }
 
 export const recheckAccess = () => {
@@ -63,11 +74,11 @@ export const watchAccess = (userId) => {
     timer = setTimeout(run, ms)
   }
 
-  const apply = (allowed, at, next) => {
+  const apply = (allowed, next) => {
     const was = blocked
     blocked = !allowed
     if (!blocked && !was) return
-    shell.nextAccess = blocked ? describeNextAccess(next, at, settings.get('clockDisplay')) : ''
+    shell.nextAccess = blocked ? next : null
     shell.timesUp = blocked
     if (!blocked) jellyfinApi.clearAccessDenied()
     if (blocked && !was && shellApp()) shellApp().onTimesUp()
@@ -78,7 +89,7 @@ export const watchAccess = (userId) => {
     // The opening is named on this device's clock to the nearest minute, since a schedule opens on a
     // minute and a clock a moment behind the server's would otherwise name the minute before.
     const opens = answer.untilOpenMs === null ? null : new Date(Math.round((at.getTime() + answer.untilOpenMs) / 60000) * 60000)
-    apply(answer.allowed, at, opens)
+    apply(answer.allowed, opens)
     // Allowed with nothing to close is a user with no schedule, or one open all week.
     let wait = !blocked && answer.untilCloseMs === null ? IDLE_WAIT_MS : MAX_WAIT_MS
     const remaining = blocked ? answer.untilOpenMs : answer.untilCloseMs
@@ -127,7 +138,7 @@ export const watchAccess = (userId) => {
     exempt = isExempt
     schedules = fresh
     const at = now()
-    apply(exempt || (refused === null ? isAllowed(schedules, at) : !refused), at, nextAccessStart(schedules, at))
+    apply(exempt || (refused === null ? isAllowed(schedules, at) : !refused), null)
     if (exempt) return
     const boundary = nextBoundary(schedules, at)
     let wait = blocked ? BLOCKED_RECHECK_MS : schedules.length > 0 ? MAX_WAIT_MS : IDLE_WAIT_MS
