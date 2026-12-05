@@ -19,9 +19,9 @@ registerHooks({
 })
 const { labelSets, watchMarks } = await import('./cardMarks.js')
 
-const card = { labelsTop: 8, labelsTopRight: 8, labelsBottom: 8 }
+const card = { labelsId: 'a', labelsTop: 8, labelsTopRight: 8, labelsBottom: 8 }
 const anime = { marker: { kind: 'Filler' }, audio: null }
-const drawn = () => labelSets([], card, 300, 450, false, () => {}, { anime })[0].nodes
+const drawn = (on = card) => labelSets([], on, 300, 450, false, () => {}, { anime })[0].nodes
 
 // Without the admin's look the pill stays outlined in its tone, with its own text color.
 let pill = drawn()
@@ -35,6 +35,11 @@ pill = drawn()
 assert.equal(pill.pills[0].bw, 0)
 assert.equal(pill.pills[0].r, pill.pills[0].h / 2)
 assert.equal(pill.texts[0].ink, '#ff8a00ff')
+
+// A row without labels, or a user who turned them off, keeps the outline.
+pill = drawn({ ...card, labelsId: '' })
+assert.equal(pill.pills[0].bc, '#ff8a00ff')
+assert.equal(pill.texts[0].ink, '#ffc48aff')
 
 // A look that arrives while the card has no labels still redraws it, once.
 delete globalThis.look

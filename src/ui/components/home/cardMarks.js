@@ -124,11 +124,11 @@ export const watchMarks = (card, changed) => {
 
 const OUTLINED = { style: 'outline', opacity: 100, size: 'medium', shape: 'rounded' }
 
-// The marker's first pill in the admin's label look, so it matches the labels beside it.
-const animeLabel = (anime) => {
+// The marker's first pill, in the admin's label look on a card that shows labels so it matches them.
+const animeLabel = (anime, labelled) => {
   const p = anime ? markerPills(anime.marker, anime.audio, true)[0] : null
   if (!p) return null
-  const look = posterLabelLook()
+  const look = labelled ? posterLabelLook() : null
   return { ...(look || OUTLINED), label: p.label, color: p.color, textColor: look ? '' : p.text, corner: 'topLeft', icon: '', own: true }
 }
 
@@ -137,7 +137,7 @@ const animeLabel = (anime) => {
 // labelsBottom). `anime` is the card's anime marker, drawn as the first top left label. Episode
 // stills pass their own `scale` and `inset`.
 export const labelSets = (badges, card, w, h, incomplete, onArt, { scale = 0.85, inset = 8, anime = null } = {}) => {
-  const own = animeLabel(anime)
+  const own = animeLabel(anime, card.labelsId)
   if (own) badges = [own, ...(badges || NONE)]
   if (!badges || !badges.length) return NONE
   const art = env(onArt)
