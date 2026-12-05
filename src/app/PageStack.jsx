@@ -8,6 +8,7 @@ import { useLocation, useNavigate } from '@solidjs/router'
 import { activeElement, createComponent } from '@solidtv/solid'
 import { current, entries, router, setMirror } from './router.js'
 import { setActivePage } from '../state/pages.js'
+import { focusNavEntry } from './focus.js'
 import { shellApp } from '../state/shell/shellState.js'
 
 const PageContext = createContext(null)
@@ -52,8 +53,13 @@ const PageView = (props) => {
     on(active, (on, was) => {
       if (!on) return
       setActivePage(page)
-      // A page opened fresh focuses itself once it has drawn (onMount below).
-      if (was === false && !overlayOpen()) focus()
+      // A page opened fresh focuses itself once it has drawn (onMount below). An overlay opened from
+      // the nav that sent the viewer on from this page hands focus back to the nav on the way back.
+      if (was === false && !overlayOpen()) {
+        const navKey = entry.navEntry
+        entry.navEntry = null
+        if (!navKey || !focusNavEntry(navKey)) focus()
+      }
     }),
   )
   onMount(() => {

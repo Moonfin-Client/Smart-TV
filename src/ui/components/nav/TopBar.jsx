@@ -8,6 +8,7 @@ import { getStore } from '../../../state/store.js'
 import { router } from '../../../app/router.js'
 import { audio } from '../../../state/audioPlayer.js'
 import { navVisibility, navEntries, openEntry, badgeText } from './navEntries.js'
+import { takeNavEntry } from '../../../app/focus.js'
 import { navClock, friendsTicker, fontsReady, sameFields, userOpacity } from './navKit.js'
 import { navBack } from './navBack.js'
 import { focusScroll } from './focusScroll.js'
@@ -180,8 +181,10 @@ export default function TopBar(props) {
   }
   const onFocusChanged = (has) => {
     if (has) {
-      // The bar always enters on Home.
-      setCur(1)
+      // The bar enters on Home, or on the entry App asked for (Surprise me, after its dialog closes).
+      const want = takeNavEntry()
+      const i = want ? items().findIndex((x) => x.key === want) : -1
+      setCur(i > 0 ? i : 1)
       setOpen(true)
       keepInView()
     } else {

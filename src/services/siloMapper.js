@@ -616,7 +616,13 @@ const parentArtwork = (seriesId, images) => {
 };
 
 const seriesFields = (id, type, item, images, series) => {
-	if (type === 'series') return typeof item.season_count === 'number' ? {ChildCount: int(item.season_count)} : {};
+	if (type === 'series') {
+		const out = typeof item.season_count === 'number' ? {ChildCount: int(item.season_count)} : {};
+		// The episodes, from the viewer's own counts, which is how a started show is told apart.
+		const state = item.user_state || {};
+		if (typeof state.watched_count === 'number' && typeof state.unplayed_count === 'number') out.RecursiveItemCount = int(state.watched_count + state.unplayed_count);
+		return out;
+	}
 	if (type !== 'season' && type !== 'episode') return {};
 	const seriesId = siloIdOf(item.series_id) || series?.id || null;
 	const seriesName = text(item.series_title) || series?.name || null;
@@ -665,7 +671,9 @@ const userData = (type, item) => {
 	};
 	const pct = playedPercentage(positionSeconds, duration);
 	if (pct != null) out.PlayedPercentage = pct;
-	if (type.isFolder && typeof data.unplayed_count === 'number') out.UnplayedItemCount = int(data.unplayed_count);
+	// A list item keeps its counts in user_state, a detail in user_data.
+	const unplayed = typeof data.unplayed_count === 'number' ? data.unplayed_count : state.unplayed_count;
+	if (type.isFolder && typeof unplayed === 'number') out.UnplayedItemCount = int(unplayed);
 	if (lastPlayed) out.LastPlayedDate = lastPlayed;
 	if (typeof item.user_rating === 'number' && item.user_rating > 0) out.Rating = item.user_rating;
 	return out;

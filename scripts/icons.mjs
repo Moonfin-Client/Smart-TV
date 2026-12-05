@@ -241,8 +241,8 @@ for (const name of WANTED) {
   const image = execFileSync('magick', ['-background', 'none', '-density', '384', 'svg:-', '-resize', '64x64', '-define', 'webp:lossless=true', '-define', 'webp:exact=true', '-define', 'webp:method=6', 'webp:-'], { input: svg })
   writeFileSync(new URL(`${name}.webp`, out), image)
 }
-// The nav's own glyphs, as nav_<name>, plus Seerr's layered mark
-// and the Watch Parties group, each drawn whole with its own viewBox.
+// The nav's own glyphs, as nav_<name>, plus Seerr's layered mark, the Watch Parties group
+// and the Surprise me gift, each drawn whole with its own viewBox.
 const navSvgs = {}
 for (const [name, d] of Object.entries(NAV)) {
   navSvgs[`nav_${name.replace(/[A-Z]/g, (ch) => '_' + ch.toLowerCase())}`] = `<svg viewBox="0 0 24 24"><path d="${d}"/></svg>`
@@ -267,6 +267,7 @@ Object.assign(navSvgs, {
 })
 navSvgs.nav_seerr = SEERR_SVG
 navSvgs.nav_syncplay = `<svg viewBox="0 -960 960 960"><path d="${DETAIL.group}"/></svg>`
+navSvgs.nav_featured_seasonal_and_gifts = `<svg viewBox="0 -960 960 960"><path d="${MATERIAL_SYMBOLS.featured_seasonal_and_gifts}"/></svg>`
 // The player's Still Watching dialog draws an outlined eye.
 navSvgs.player_still_watching = '<svg viewBox="0 0 24 24"><path fill="none" stroke="#ffffff" stroke-width="1.8" d="M12 5c-5 0-9 4.5-9 7s4 7 9 7 9-4.5 9-7-4-7-9-7z"/><circle cx="12" cy="12" r="2.8" fill="none" stroke="#ffffff" stroke-width="1.8"/></svg>'
 for (const [name, svg] of Object.entries(navSvgs)) {
