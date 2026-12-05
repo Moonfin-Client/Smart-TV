@@ -3425,5 +3425,6 @@
     "{name} also has this in My Recordings. Canceling stops it for everyone.": "{name} hat dies ebenfalls in „Meine Aufnahmen“. Wenn du abbrichst, wird die Aufnahme für alle gestoppt.",
     "{first} and {second} also have this in My Recordings. Canceling stops it for everyone.": "{first} und {second} haben dies ebenfalls in „Meine Aufnahmen“. Wenn du abbrichst, wird die Aufnahme für alle gestoppt.",
     "{count} other users also have this in My Recordings. Canceling stops it for everyone.": "{count} weitere Personen haben dies ebenfalls in „Meine Aufnahmen“. Wenn du abbrichst, wird die Aufnahme für alle gestoppt.",
-    "{count} other users also have this in My Recordings. Deleting removes it for everyone.": "{count} weitere Personen haben dies ebenfalls in „Meine Aufnahmen“. Wenn du löschst, wird die Aufnahme für alle entfernt."
+    "{count} other users also have this in My Recordings. Deleting removes it for everyone.": "{count} weitere Personen haben dies ebenfalls in „Meine Aufnahmen“. Wenn du löschst, wird die Aufnahme für alle entfernt.",
+    "All libraries": "Alle Bibliotheken"
 }
