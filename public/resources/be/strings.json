@@ -1031,5 +1031,8 @@
     "Date Added (Oldest First)": "Дата дадання (спачатку старыя)",
     "Go to Album": "Перайдзіце ў альбом",
     "Go to Artist": "Перайсці да Выканаўца",
-    "This theme couldn't be loaded.": "Не ўдалося загрузіць гэтую тэму."
+    "This theme couldn't be loaded.": "Не ўдалося загрузіць гэтую тэму.",
+    "Syncing playback to {groupName}": "Сінхранізацыя прайгравання з {groupName}",
+    "SyncPlay Group": "SyncPlay Група",
+    "Options": "Параметры"
 }
