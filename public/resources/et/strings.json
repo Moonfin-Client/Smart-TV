@@ -1045,5 +1045,8 @@
     "Date Added (Oldest First)": "Lisamiskuupäev (vanimad enne)",
     "Go to Album": "Minge albumisse",
     "Go to Artist": "Mine Artist",
-    "This theme couldn't be loaded.": "Seda teemat ei õnnestunud laadida."
+    "This theme couldn't be loaded.": "Seda teemat ei õnnestunud laadida.",
+    "Syncing playback to {groupName}": "Taasesituse sünkroonimine {groupName}",
+    "SyncPlay Group": "SyncPlay grupp",
+    "Options": "Valikud"
 }
