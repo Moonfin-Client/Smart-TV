@@ -1031,5 +1031,8 @@
     "Date Added (Oldest First)": "Aldondato (plej malnovaj unue)",
     "Go to Album": "Iru al Albumo",
     "Go to Artist": "Iru al Artisto",
-    "This theme couldn't be loaded.": "Ĉi tiu temo ne povis esti ŝargita."
+    "This theme couldn't be loaded.": "Ĉi tiu temo ne povis esti ŝargita.",
+    "Syncing playback to {groupName}": "Sinkronigante reproduktadon al {groupName}",
+    "SyncPlay Group": "SyncPlay Grupo",
+    "Options": "Opcioj"
 }
