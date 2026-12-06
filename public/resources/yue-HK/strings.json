@@ -810,5 +810,7 @@
     "Unavailable": "不可用",
     "Recently Released Episodes": "Recently Released Episodes",
     "Go to Album": "前往相簿",
-    "Go to Artist": "前往藝術家"
+    "Go to Artist": "前往藝術家",
+    "Syncing playback to {groupName}": "Syncing playback to {groupName}",
+    "SyncPlay Group": "SyncPlay 組"
 }
