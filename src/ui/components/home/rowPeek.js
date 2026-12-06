@@ -30,10 +30,11 @@ export const rowImageType = (row, settings) => rowOverride(row, settings) || set
 
 const WATCHING_ROWS = ['resume', 'nextup', 'continue-nextup'];
 
-// Continue Watching and Next Up stay wide under the default image type, and only a Poster
-// set on the row itself turns their cards into posters, as Core does.
+// Continue Watching and Next Up draw posters under a Poster image type, set on the row or on All rows,
+// as Core does: a wide card would stretch the series poster an episode shows there.
 export const rowCardType = (row, settings) => (
-	WATCHING_ROWS.indexOf(row.id) >= 0 && rowOverride(row, settings) === 'poster' ? 'portrait' : row.type
+	WATCHING_ROWS.indexOf(row.id) >= 0 && settings.homeRowsStyle === 'v1' && rowImageType(row, settings) === 'poster'
+		? 'portrait' : row.type
 );
 
 // The shape a classic card asks for. Any artwork other than a poster draws wide.
