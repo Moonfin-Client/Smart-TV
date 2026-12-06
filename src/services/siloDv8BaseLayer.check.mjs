@@ -110,7 +110,7 @@ assert.ok(original(sent[1]).validated_claims.includes(CLAIM), 'a seek keeps the 
 const fallback = await again({ DirectPlayFailed: true })
 assert.equal(sent[2].operation, 'failure_recovery')
 assert.ok(!original(sent[2]).validated_claims.includes(CLAIM), 'a failed original file drops the claim')
-assert.notEqual(original(sent[2]).enabled, false, 'the original file stays on offer for other reasons')
+assert.equal(original(sent[2]).enabled, false, 'and the original file is off for the rest of the session')
 assert.ok(original(sent[2]).validated_claims.includes('client_selected_audio_track_v1'), 'other claims stay')
 assert.equal(fallback.MediaSources[0].SupportsDirectPlay, false)
 assert.deepEqual(fallback.MediaSources[0].TranscodeReasons, ['VideoRangeTypeNotSupported'])
