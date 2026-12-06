@@ -335,11 +335,13 @@ export default function SeerrIssueThread(props) {
                   </text>
                 </view>
               </view>
-              <Show when={m().sharedWithTracker}>
-                <text x={43} y={m().composeY + 64} fontFamily={metaFont} fontSize={18} lineHeight={26} maxWidth={1014} maxLines={1} color="#ffffff8c">
-                  {trackerNote}
-                </text>
-              </Show>
+              <view>
+                <Show when={m().sharedWithTracker}>
+                  <text x={43} y={m().composeY + 64} fontFamily={metaFont} fontSize={18} lineHeight={26} maxWidth={1014} maxLines={1} color="#ffffff8c">
+                    {trackerNote}
+                  </text>
+                </Show>
+              </view>
             </Show>
           </view>
           <view>

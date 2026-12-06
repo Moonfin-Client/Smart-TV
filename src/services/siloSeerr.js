@@ -744,7 +744,8 @@ export const createSiloSeerr = ({call, library = null, baseUrl = '', random = Ma
 	};
 
 	// Silo answers 404 where it has no issues feature and 409 capability_disabled while an admin has it off. Both
-	// read as not allowed. The last answer is kept for the Issues tab, which reads it with every first page.
+	// read as not allowed. The last answer is kept for the Issues tab, which reads it with every first page. Any other
+	// failure forgets it, so the Discover shortcut hides along with the tab.
 	let issueState = null;
 	const ISSUES_OFF = {available: false, allowed: false, categories: [], commentsSupported: false, sharedWithTracker: false};
 	const issueStatus = async ({refresh = true} = {}) => {
@@ -753,8 +754,8 @@ export const createSiloSeerr = ({call, library = null, baseUrl = '', random = Ma
 		try {
 			answer = await get('/issues/status');
 		} catch (err) {
-			if (err.status !== 404 && err.status !== 409) throw err;
-			issueState = ISSUES_OFF;
+			issueState = err.status === 404 || err.status === 409 ? ISSUES_OFF : null;
+			if (!issueState) throw err;
 			return issueState;
 		}
 		const categories = list(answer.categories).filter((c) => typeof c === 'string');
@@ -924,8 +925,6 @@ export const createSiloSeerr = ({call, library = null, baseUrl = '', random = Ma
 			// Older Silos refuse the field, so it's only sent when the viewer was told.
 			body: {body: message, ...(!queue && trackerShared[key] ? {tracker_disclosure_shown: true} : null)}
 		});
-		// Silo has the comment by now, so a failed read doesn't turn it into a failure (and a retry into a duplicate).
-		return readIssue(key).catch(() => null);
 	};
 	const setIssueStatus = async (key, status) => {
 		const path = await issuePath(key);
