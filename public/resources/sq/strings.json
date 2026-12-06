@@ -1030,5 +1030,8 @@
     "Date Added (Oldest First)": "Data e shtimit (Më të vjetrat në fillim)",
     "Go to Album": "Shkoni te Albumi",
     "Go to Artist": "Shkoni te Artisti",
-    "This theme couldn't be loaded.": "Kjo temë nuk u ngarkua dot."
+    "This theme couldn't be loaded.": "Kjo temë nuk u ngarkua dot.",
+    "Syncing playback to {groupName}": "Po sinkronizohet luajtja me {groupName}",
+    "SyncPlay Group": "Grupi SyncPlay",
+    "Options": "Opsionet"
 }
