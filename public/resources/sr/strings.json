@@ -1743,5 +1743,8 @@
     "Date Added (Oldest First)": "Датум додавања (од најстаријег)",
     "Go to Album": "Иди на албум",
     "Go to Artist": "Иди на извођача",
-    "This theme couldn't be loaded.": "Учитавање ове теме није успело."
+    "This theme couldn't be loaded.": "Учитавање ове теме није успело.",
+    "Syncing playback to {groupName}": "Синхронизује се репродукција са групом {groupName}",
+    "SyncPlay Group": "Група за синхронизовану репродукцију",
+    "Options": "Опције"
 }
