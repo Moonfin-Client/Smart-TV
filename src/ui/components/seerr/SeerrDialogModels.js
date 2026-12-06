@@ -133,7 +133,8 @@ const SILO_CATEGORY_LABELS = {
   version: () => $L('Wrong version or edition'),
 }
 // Silo's docs say a category the client doesn't know reads as Other.
-export const siloCategoryLabel = (category) => (SILO_CATEGORY_LABELS[category] || (() => $L('Other')))()
+export const siloCategoryLabel = (category) =>
+  (Object.prototype.hasOwnProperty.call(SILO_CATEGORY_LABELS, category) ? SILO_CATEGORY_LABELS[category] : () => $L('Other'))()
 
 export const siloReportSheet = ({ g }) => {
   const text = g.message.trim()

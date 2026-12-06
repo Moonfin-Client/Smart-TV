@@ -13,6 +13,7 @@ import {
 } from '../../../utils/seerrStatus.js'
 import { requestDownloadFor, requestNotFoundYet, requestQueueView } from '../../../utils/seerrArrQueue.js'
 import { tileActions, issueActions } from '../../../pages/Seerr/requestActions.js'
+import { siloCategoryLabel } from './SeerrDialogModels.js'
 
 // The grid: a 232 wide minimum tile and 24 between, spread over the 1692 wide list.
 export const GRID = (() => {
@@ -27,8 +28,11 @@ export const GRID = (() => {
 export const tileHeight = (split) => Math.round(((232 - 16) * 1.5 + 142 + (split ? 22 : 0) + 16) * GRID.scale)
 
 // A status's hue from the theme: its status colors, and the accent for approved.
+// Silo's dismissed issues are closed without a fix, so they get a gray that reads on every theme.
+const MUTED = '#8e8e93ff'
 const hueOf = (color) => {
   const t = theme()
+  if (color === 'muted') return MUTED
   return color === 'approved' || !t.status[color] ? t.accent : t.status[color]
 }
 // A theme '#rrggbbaa' color with its own alpha scaled by a.
@@ -170,16 +174,30 @@ export const issueScope = (issue) => {
   return `${$L('Season')} ${issue.problemSeason}`
 }
 
+// Silo names six categories where Seerr has four types.
+export const issueTypeLabel = (issue) => (issue.siloScope ? siloCategoryLabel(issue.category) : getIssueTypeLabel(issue.issueType))
+
+// Who reported it. Silo's admin queue gathers every account's report of one problem into one issue.
+export const reportedByLabel = (issue) => {
+  const name = issue.createdBy && issue.createdBy.displayName
+  if (!name) return ''
+  const others = issue.siloScope === 'issue' && issue.reportCount > 1 ? issue.reportCount - 1 : 0
+  return others
+    ? $L('Reported by {name} and {count} more').replace('{name}', name).replace('{count}', others)
+    : $L('Reported by {name}').replace('{name}', name)
+}
+
 export const issueRow = (issue, index, viewer) => {
   const media = issue.media || {}
   const scope = issueScope(issue)
-  const replies = Math.max(((issue.comments && issue.comments.length) || 1) - 1, 0)
-  const meta = `${getIssueTypeLabel(issue.issueType)}${scope ? ` · ${scope}` : ''}${replies > 0 ? ` · ${replies} ${$L('comments')}` : ''}`
+  // On Silo the thread mixes reporters' own words in with replies, so they aren't counted as comments.
+  const replies = issue.siloScope ? 0 : Math.max(((issue.comments && issue.comments.length) || 1) - 1, 0)
+  const meta = `${issueTypeLabel(issue)}${scope ? ` · ${scope}` : ''}${replies > 0 ? ` · ${replies} ${$L('comments')}` : ''}`
   const info = getIssueStatusInfo(issue)
   const acts = issueActions(issue, viewer)
-  const by = issue.createdBy && issue.createdBy.displayName
-    ? $L('Reported by {name}').replace('{name}', issue.createdBy.displayName)
-    : requestDate(issue.createdAt)
+  // Silo's admin list names no reporters, only how many reported it (the thread names them).
+  const reports = issue.siloScope === 'issue' && issue.reportCount > 1 ? $L('{count} reports').replace('{count}', issue.reportCount) : ''
+  const by = reportedByLabel(issue) || reports || requestDate(issue.createdAt)
   const toggleLabel = acts.toggle === 'resolve' ? $L('Resolve') : $L('Reopen')
   const toggleHue = acts.toggle === 'resolve' ? theme().status.available : theme().status.pending
   const toggleW = Math.round(textWidth(toggleLabel, 22.8, 'bold') + 50)
@@ -233,7 +251,9 @@ export const threadComments = (issue) => {
   let y = 0
   return comments.map((c, i) => {
     const first = i === 0
-    const author = (c.user && c.user.displayName) || (issue.createdBy && issue.createdBy.displayName) || $L('Unknown')
+    // A comment that names no author is the reporter's. On Silo one whose author has no name (the tracker) stays unknown.
+    const unnamed = issue.siloScope && c.user && !c.user.displayName
+    const author = unnamed ? $L('Unknown') : (c.user && c.user.displayName) || (issue.createdBy && issue.createdBy.displayName) || $L('Unknown')
     const date = c.createdAt ? localeDate(new Date(c.createdAt)) : ''
     const textX = first ? 25 : 20
     const bodyW = 1014 - textX - 20

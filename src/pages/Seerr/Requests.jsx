@@ -110,8 +110,8 @@ export default function Requests(props) {
   const t = () => theme()
   const tabs = createMemo(() => {
     const list = [{ id: 'requests', label: $L('Requests'), count: counts().pending }]
-    // Silo's requests have no issues.
-    if (getServerType() !== 'silo') list.push({ id: 'issues', label: $L('Issues'), count: counts().open })
+    // Silo's issues show once its status says they're on.
+    if (getServerType() !== 'silo' || seerrApi.canViewIssues(perms())) list.push({ id: 'issues', label: $L('Issues'), count: counts().open })
     return list
   })
   const tabsH = () => (tabs().some((tab) => tab.count > 0) ? 64 : 59)
@@ -564,10 +564,7 @@ export default function Requests(props) {
     if (updated.deleted) {
       setIssues(issues().filter((i) => i.id !== updated.id))
       setCur_(Math.min(cur(), Math.max(0, issues().length - 1)))
-      setCounts({ ...counts(), open: Math.max(counts().open - 1, 0) })
-      return
-    }
-    setIssues(issues().map((i) => (i.id === updated.id ? { ...i, ...updated } : i)))
+    } else setIssues(issues().map((i) => (i.id === updated.id ? { ...i, ...updated } : i)))
     if (perms() != null) loadCounts()
   }
   const toggleIssue = async (issue) => {

@@ -48,7 +48,7 @@ export const MOVIE_STUDIOS = [
 	{id: 41077, name: 'A24', logo: '1ZXsGaFPgrgS6ZZGS37AqD5uU12.png'}
 ];
 
-// Silo's requests have no issues, and aren't Seerr.
+// Silo isn't Seerr, and its issues show only while they're on.
 const onSilo = () => getServerType() === 'silo';
 export const seerrBrowseTitle = () => (onSilo() ? $L('Browse') : $L('Seerr Browse'));
 
@@ -153,7 +153,7 @@ const SEERR_SHORTCUTS = [
 	{key: 'issues', name: () => $L('Issues')}
 ];
 
-export const seerrShortcuts = () => (onSilo() ? SEERR_SHORTCUTS.filter((shortcut) => shortcut.key !== 'issues') : SEERR_SHORTCUTS);
+export const seerrShortcuts = () => (onSilo() && !seerrApi.siloIssuesShown() ? SEERR_SHORTCUTS.filter((shortcut) => shortcut.key !== 'issues') : SEERR_SHORTCUTS);
 
 // A tile is a fraction of the screen, so it asks for a still cut to its own size.
 // The full size one is kept alongside, since focusing a tile is what paints the
