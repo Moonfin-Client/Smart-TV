@@ -1,9 +1,9 @@
 // Each Home row's type (Carousel, Modern or Classic), details and image type, as Core's
 // home_rows.dart keeps them. The setting homeRowTypes is { all: { type, details, imageType },
 // rows: { [row id]: { type, details, imageType } } }, and a row with no type follows All rows. It
-// syncs as JSON under the same name, see encodeRowTypes. The old single style, Info Overlay and My
-// Media switches and image types are worked out from it for older apps, and until it's first saved
-// they are what it's read from.
+// syncs as Core's JSON under the same name, see encodeRowTypes. The old single style, Info Overlay
+// and My Media switches and image types are worked out from it for older apps, and until it's first
+// saved they are what it's read from.
 import { imageTypeRowId } from '../ui/components/home/rowPeek.js'
 
 const KINDS = ['carousel', 'modern', 'classic']
@@ -39,12 +39,13 @@ export const readRowTypes = (value) => {
   return { all: { ...all, details: all.details !== false }, rows }
 }
 
-// The synced JSON: 'all' and each row under the server's name for it, a row that follows All rows
-// with an empty type, and details and image type left out when unset.
+// The synced JSON: 'all' and each row under Core's stable id for it, a row that follows All rows
+// with an empty type, and details and image type left out when unset. A built-in row's id is
+// 'builtin:' and the server's name for it, and a plugin row's id already has its own ':' parts.
 export const encodeRowTypes = (rt, idToServer = (id) => id) => {
   const json = { all: rt.all }
   Object.keys(rt.rows).forEach((id) => {
-    json[idToServer(id)] = { ...rt.rows[id], type: rt.rows[id].type || '' }
+    json[id.indexOf(':') >= 0 ? id : 'builtin:' + idToServer(id)] = { ...rt.rows[id], type: rt.rows[id].type || '' }
   })
   return JSON.stringify(json)
 }
@@ -61,7 +62,7 @@ export const decodeRowTypes = (text, idFromServer = (id) => id) => {
   if (!json || typeof json !== 'object' || Array.isArray(json)) return undefined
   const rows = {}
   Object.keys(json).forEach((key) => {
-    if (key !== 'all') rows[idFromServer(key)] = json[key]
+    if (key !== 'all') rows[idFromServer(key.replace(/^builtin:/, ''))] = json[key]
   })
   return readRowTypes({ all: json.all, rows }) || undefined
 }
@@ -256,4 +257,12 @@ export const everyRowShowsBand = (s) => {
   const rt = rowTypesOf(s)
   const on = (s.homeRows || []).filter((r) => r.enabled)
   return on.length ? on.every((r) => showsBand(rt, r.id)) : rt.all.type === 'classic' && rt.all.details
+}
+
+// Whether a row on Home gets its padding from the slider All rows don't use: a Classic row on a
+// Modern or Carousel Home, or the other way round. A Classic My Media row keeps Modern spacing.
+export const mixesSpacing = (s) => {
+  const rt = rowTypesOf(s)
+  const classic = rt.all.type === 'classic'
+  return (s.homeRows || []).some((r) => r.enabled && (rowSettings(s, rt, r.id).homeRowsStyle === 'v1') !== classic)
 }

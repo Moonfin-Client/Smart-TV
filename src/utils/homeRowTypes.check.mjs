@@ -1,7 +1,7 @@
 // Self-check for homeRowTypes.js: node --conditions=browser src/utils/homeRowTypes.check.mjs
 import assert from 'node:assert/strict'
 import {
-  anyRowIs, decodeRowTypes, detailsFor, everyRowShowsBand, encodeRowTypes, followsAll, imageTypeFor, kindFor, legacyFields, readRowTypes, rowSettings,
+  anyRowIs, decodeRowTypes, detailsFor, everyRowShowsBand, encodeRowTypes, followsAll, imageTypeFor, kindFor, legacyFields, mixesSpacing, readRowTypes, rowSettings,
   rowTypeId, rowTypesOf, showsBand, withAll, withAllType, withRow, withRowType, withRowTypesPatch, withServerFields,
 } from './homeRowTypes.js'
 import { rowBox } from '../ui/components/home/rowLayout.js'
@@ -82,18 +82,24 @@ assert.equal(followsAll(classic, 'latest-media'), true)
 assert.equal(imageTypeFor(classic, 'latest-media'), 'thumb')
 assert.equal(imageTypeFor(classic, 'collections'), 'poster')
 
-// The synced JSON, under the server's row names, as Core writes it.
+// The synced JSON, under Core's stable ids for the rows, as Core writes it.
 const toServer = (id) => ({ 'latest-media': 'latestmedia', 'library-tiles': 'smalllibrarytiles' })[id] || id
 const fromServer = (id) => ({ latestmedia: 'latest-media', smalllibrarytiles: 'library-tiles' })[id] || id
 const mixed = withRow(withRow(withAll(classic, { type: 'carousel', details: true }), 'nextup', { type: 'classic', details: false, imageType: 'thumb' }), 'resume', { imageType: 'thumb' })
 const json = encodeRowTypes(mixed, toServer)
 assert.deepEqual(JSON.parse(json), {
   all: { type: 'carousel', details: true },
-  latestmedia: { type: '', imageType: 'thumb' },
-  nextup: { type: 'classic', details: false, imageType: 'thumb' },
-  resume: { type: '', imageType: 'thumb' },
+  'builtin:latestmedia': { type: '', imageType: 'thumb' },
+  'builtin:nextup': { type: 'classic', details: false, imageType: 'thumb' },
+  'builtin:resume': { type: '', imageType: 'thumb' },
 })
 assert.deepEqual(decodeRowTypes(json, fromServer), mixed)
+// A plugin row's id goes back as it came.
+const plugin = 'pluginDynamic:seerr:s1:trending:movie'
+assert.deepEqual(JSON.parse(encodeRowTypes(decodeRowTypes(`{"all":{"type":"modern"},"${plugin}":{"type":"classic"}}`))), {
+  all: { type: 'modern', details: true },
+  [plugin]: { type: 'classic' },
+})
 // Unreadable values are ignored, and unknown types and image types read as unset.
 assert.equal(decodeRowTypes('not json'), undefined)
 assert.equal(decodeRowTypes('{"nextup":{"type":"classic"}}'), undefined)
@@ -173,5 +179,14 @@ assert.equal(everyRowShowsBand(oneOff), false)
 const offDisabled = { ...bandAll, homeRowTypes: withRow(withAll(allClassic, { type: 'classic', details: true }), 'nextup', { type: 'modern' }) }
 assert.equal(everyRowShowsBand(offDisabled), true)
 assert.equal(everyRowShowsBand({ ...bandAll, homeRows: [] }), true)
+
+// The other padding slider shows while an enabled row takes its padding from it. A Classic My Media
+// row on a Modern Home keeps Modern spacing.
+const onHome = [{ id: 'library-tiles', enabled: true }, { id: 'resume', enabled: true }, { id: 'nextup', enabled: false }]
+const modernHome = { all: { type: 'modern', details: true }, rows: { 'library-tiles': { type: 'classic' }, nextup: { type: 'classic' } } }
+assert.equal(mixesSpacing({ homeRows: onHome, homeRowTypes: modernHome }), false)
+assert.equal(mixesSpacing({ homeRows: onHome, homeRowTypes: withRowType(modernHome, 'resume', 'classic') }), true)
+assert.equal(mixesSpacing({ homeRows: onHome, homeRowTypes: { all: { type: 'classic', details: false }, rows: { resume: { type: 'carousel' } } } }), true)
+assert.equal(mixesSpacing({ homeRows: onHome, homeRowTypes: { all: { type: 'classic', details: false }, rows: {} } }), false)
 
 console.log('homeRowTypes ok')

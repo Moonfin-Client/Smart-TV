@@ -123,7 +123,7 @@ import {
 import {overlaySwatchColor} from '../../theme/overlayColors.js';
 import {getKeyboardStyleOptions} from '../../ui/components/account/keyboardStyles.js';
 import {MAX_SUBTITLE_DOWNLOAD_LANGUAGES} from '../../ui/components/modals/remoteSubtitleUtils.js';
-import {anyRowIs, everyRowShowsBand, rowTypesOf} from '../../utils/homeRowTypes.js';
+import {anyRowIs, everyRowShowsBand, mixesSpacing, rowTypesOf} from '../../utils/homeRowTypes.js';
 
 // Every settings screen as data. Settings.jsx draws it and the search index reads it, so a
 // row only has to be written once.
@@ -535,8 +535,8 @@ export const SETTINGS_SCHEMA = [
 					{kind: KIND.NAV, id: 'mediaBar', label: () => $L('Media Bar'), desc: () => $L('Featured content, appearance'), icon: 'featured_play_list', action: (ctx) => ctx.actions.openScreen('appearance', 'mediaBar', 'setting-mediaBar')},
 					{kind: KIND.SECTION, id: 'looks', label: () => $L('Looks')},
 					{kind: KIND.OPTION, key: 'modernCardTransitionSpeed', label: () => $L('Modern Cards Transition Speed'), desc: () => $L('Adjusts animation speed when expanding focused modern cards'), options: getModernCardTransitionSpeedOptions, fallback: () => $L('Off'), icon: 'auto_awesome_motion_outlined', when: (ctx) => anyRowIs(rowTypesOf(ctx.settings), (kind) => kind !== 'classic')},
-					{kind: KIND.SLIDER, key: 'classicHomeRowsPadding', label: () => $L('Row Padding'), desc: () => $L('Customize padding between home rows'), min: 10, max: 130, step: 20, format: pixels, icon: 'unfold_more', when: (ctx) => ctx.settings.homeRowsStyle === 'v1' && !ctx.settings.fullScreenRows && !everyRowShowsBand(ctx.settings)},
-					{kind: KIND.SLIDER, key: 'modernHomeRowsPadding', label: () => $L('Row Padding'), desc: () => $L('Customize padding between home rows'), min: 360, max: 560, step: 20, format: pixels, icon: 'unfold_more', when: (ctx) => ctx.settings.homeRowsStyle !== 'v1' && !ctx.settings.fullScreenRows},
+					{kind: KIND.SLIDER, key: 'modernHomeRowsPadding', label: (ctx) => (ctx.settings.homeRowsStyle !== 'v1' ? $L('Row Padding') : $L('Modern Row Padding')), desc: () => $L('Customize padding between home rows'), min: 360, max: 560, step: 20, format: pixels, icon: 'unfold_more', when: (ctx) => !ctx.settings.fullScreenRows && (ctx.settings.homeRowsStyle !== 'v1' || mixesSpacing(ctx.settings))},
+					{kind: KIND.SLIDER, key: 'classicHomeRowsPadding', label: (ctx) => (ctx.settings.homeRowsStyle === 'v1' ? $L('Row Padding') : $L('Classic Row Padding')), desc: () => $L('Customize padding between home rows'), min: 10, max: 130, step: 20, format: pixels, icon: 'unfold_more', when: (ctx) => !ctx.settings.fullScreenRows && (ctx.settings.homeRowsStyle === 'v1' ? !everyRowShowsBand(ctx.settings) : mixesSpacing(ctx.settings))},
 					{kind: KIND.TOGGLE, key: 'fullScreenRows', label: () => $L('Expanded Rows'), desc: () => $L('Limit home rows to 1 row per screen'), icon: 'image_aspect_ratio'},
 					{kind: KIND.OPTION, key: 'homeRowsPosterSize', label: () => $L('Card Size'), options: getPosterSizeOptions, fallback: () => $L('Default'), icon: 'photo_size_select_large'},
 					{kind: KIND.TOGGLE, key: 'useSeriesThumbnails', label: () => $L('Display Series Thumbnails'), desc: () => $L('For TV series, use the main series artwork instead of the episode thumbnail.'), icon: 'image_aspect_ratio'},

@@ -111,4 +111,6 @@ export const partyRowOf = (rooms, look, labels) => ({
   rooms,
   cards: [],
   box: { titleY: 0, subtitleY: 0, scrollerY: 49, cardsY: 69, laneH: 262, panelY: 0, h: 49 + 262 + (typeof look.spacing === 'number' ? look.spacing : 30), top: 0 },
+  // Home's details band stays up on it while All rows show it.
+  band: look.style === 'classic' && look.details,
 })

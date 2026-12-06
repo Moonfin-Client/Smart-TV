@@ -140,7 +140,8 @@ export default function Home(props) {
       return looks[k] || (looks[k] = homeLook(st))
     }
   })
-  const [focusedKey, setFocusedKey] = createSignal(null)
+  // The rows' node as a signal too, so the band follows the row they're on.
+  const [rowsList, setRowsList] = createSignal(null)
   const partyRow = createMemo(() => (partyRooms().length && partiesEnabled() ? partyRowOf(partyRooms(), look(), store.serverType === 'jellyfin') : null))
   const shaped = createMemo(() => {
     const rt = rowTypes()
@@ -176,10 +177,10 @@ export default function Home(props) {
   // while one of them has focus, or the first row before any has, or All rows before rows load.
   const hasBand = () => (shaped().length ? shaped().some((r) => r.band) : rowTypes().all.type === 'classic' && rowTypes().all.details)
   const bandRow = () => {
-    const list = shaped()
-    if (!list.length) return hasBand()
-    const row = list.find((r) => r.key === focusedKey()) || list[0]
-    return !!row.band
+    const all = shaped()
+    if (!all.length) return hasBand()
+    const node = rowsList()
+    return !!((node && all[node.cur()]) || all[0]).band
   }
   const band = createMemo(
     () => {
@@ -776,7 +777,6 @@ export default function Home(props) {
 
   const onRowFocus = (card, rowKey, index, rowIndex) => {
     setMode('rows')
-    setFocusedKey(rowKey)
     loadNear(rowIndex)
     // Classic rows with the info area hand the title to it, and every other row goes straight to the backdrop.
     clearTimeout(backTimer)
@@ -950,7 +950,7 @@ export default function Home(props) {
       <view>
         <Show when={showRows()}>
           <HomeRows
-            ref={(n) => (list = n)}
+            ref={(n) => setRowsList((list = n))}
             rows={shaped()}
             look={look()}
             band={band()}

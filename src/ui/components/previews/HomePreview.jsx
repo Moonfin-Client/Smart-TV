@@ -194,7 +194,7 @@ export default function HomePreview(props) {
     const base = { s: props.s, t: t(), items: list(), colW: column().w, screenW: screenW(), ratingsH, lines }
     if (k === 'peek') {
       const row = p().row || {}
-      return peekRow({ ...base, row: { ...row, items: row.items && row.items.length ? row.items : null }, modern: props.s.homeRowsStyle !== 'v1' })
+      return peekRow({ ...base, row: { ...row, items: row.items && row.items.length ? row.items : null }, modern: row.modern ?? props.s.homeRowsStyle !== 'v1' })
     }
     return rowsColumn({ ...base, rows: rows(), modern: modern(), focusFirst: focusFirst(), carousel: k === 'rows' ? p().carousel : undefined })
   })
