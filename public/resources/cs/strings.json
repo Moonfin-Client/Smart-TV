@@ -1045,5 +1045,8 @@
     "Date Added (Oldest First)": "Datum přidání (od nejstarších)",
     "Go to Album": "Přejděte do alba",
     "Go to Artist": "Přejděte na Umělce",
-    "This theme couldn't be loaded.": "Tento motiv se nepodařilo načíst."
+    "This theme couldn't be loaded.": "Tento motiv se nepodařilo načíst.",
+    "Syncing playback to {groupName}": "Synchronizace přehrávání s {groupName}",
+    "SyncPlay Group": "Skupina SyncPlay",
+    "Options": "Možnosti"
 }
