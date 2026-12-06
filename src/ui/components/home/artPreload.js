@@ -10,9 +10,18 @@ export const preloadUrls = (cards, cur, dir, panelOf) => {
   for (const i of [cur + step, cur - step]) {
     const c = cards[i]
     if (!c) continue
-    for (const url of [c.wide !== c.rest ? c.wide : '', panelOf ? panelOf(c.raw) : '']) {
-      if (url && own.indexOf(url) < 0 && urls.indexOf(url) < 0) urls.push(url)
+    for (const url of focusArt(c, panelOf)) {
+      if (own.indexOf(url) < 0 && urls.indexOf(url) < 0) urls.push(url)
     }
   }
+  return urls
+}
+
+// The art a card shows once focused, for its neighbors in a row and for Home's rows above and below.
+export const focusArt = (c, panelOf) => {
+  if (!c) return []
+  const urls = c.wide !== c.rest && c.wide ? [c.wide] : []
+  const panel = panelOf ? panelOf(c.raw) : ''
+  if (panel && urls.indexOf(panel) < 0) urls.push(panel)
   return urls
 }

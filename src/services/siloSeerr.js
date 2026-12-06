@@ -725,6 +725,38 @@ export const createSiloSeerr = ({call, library = null, baseUrl = '', random = Ma
 		});
 	};
 
+	// Silo answers 404 where it has no issues feature and 409 capability_disabled while an admin has it off. Both
+	// read as not allowed.
+	const issueStatus = async () => {
+		let answer;
+		try {
+			answer = await get('/issues/status');
+		} catch (err) {
+			if (err.status === 404 || err.status === 409) return {allowed: false};
+			throw err;
+		}
+		const categories = list(answer.categories).filter((c) => typeof c === 'string');
+		return {
+			allowed: answer.state === 'available' && answer.allowed === true && categories.length > 0,
+			categories,
+			sharedWithTracker: answer.shared_with_tracker === true
+		};
+	};
+
+	/** Reports a problem with a library title. `submissionId` stays the same across retries of one report. */
+	const reportIssue = ({submissionId, kind, contentId, category, description}) => {
+		const text = String(description || '').trim();
+		return call('/api/v2/issues', {
+			method: 'POST',
+			body: {
+				submission_id: submissionId,
+				target: {kind, content_id: String(contentId)},
+				category,
+				...(text ? {description: text} : {})
+			}
+		});
+	};
+
 	/** Answers one Seerr API path (`/discover/trending?page=2`) the way Seerr would, from Silo. */
 	const request = async (endpoint, {method = 'GET', body} = {}) => {
 		const [rawPath, rawQuery = ''] = String(endpoint).replace(/^\/+/, '').split('?');
@@ -798,5 +830,5 @@ export const createSiloSeerr = ({call, library = null, baseUrl = '', random = Ma
 		return {};
 	};
 
-	return {request, status, calendar};
+	return {request, status, calendar, issueStatus, reportIssue};
 };

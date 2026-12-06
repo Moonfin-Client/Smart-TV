@@ -4,7 +4,7 @@ import ModernCard from './ModernCard.jsx'
 import ClassicCard from './ClassicCard.jsx'
 import CarouselPanel, { panelBackdrop } from './CarouselPanel.jsx'
 import RatingsRow from './RatingsRow.jsx'
-import { preloadUrls } from './artPreload.js'
+import { focusArt, preloadUrls } from './artPreload.js'
 import { laneWindow } from './rowLayout.js'
 import { isMdblistEnabled } from '../../../services/mdblistApi.js'
 import { nearRowEnd } from '../../../utils/rowPaging.js'
@@ -30,7 +30,7 @@ import { getRenderer } from '@solidtv/solid'
 // rowKey, index) on Enter, onRowSeeAll(row), onRowLoadMore(rowKey) near the end, onRowGrow(rowKey,
 // h) as a grown Modern card's text outgrows the row, onRowCur(rowKey, index) on every move, and
 // onCardPreview(rowKey, card, rect) as focus settles (card null when it leaves). Its node has
-// focusIndex(i) and cur().
+// focusIndex(i), cur() and landingArt().
 
 // How long a card waits for its wide art before it opens anyway.
 const ART_WAIT_MS = 300
@@ -301,6 +301,8 @@ export default function MediaRow(props) {
           batch(() => (setCur(to), setLanding(to)))
         }
         n.cur = cur
+        // The art the remembered card shows once focused, so Home can load it before focus lands here.
+        n.landingArt = () => (classic() ? [] : focusArt(cards()[cur()], carousel() ? panelBackdrop : null))
         if (props.ref) props.ref(n)
       }}
       x={props.x || 0}

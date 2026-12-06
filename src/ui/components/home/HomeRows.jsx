@@ -142,6 +142,22 @@ export default function HomeRows(props) {
     else setTimeout(() => focusRow(), 0)
   }
 
+  // Loads ahead the art of the card focus would land on in the rows above and below, or in the row it
+  // returns to from the bar or the navbar. It runs after the rows render, so a row the move just built
+  // has its node.
+  const [landing, setLanding] = createSignal([])
+  createEffect(() => {
+    keys()
+    const at = focused() ? [focusableFrom(cur() - 1, -1), focusableFrom(cur() + 1, 1)] : [focusableFrom(cur(), 1)]
+    const urls = []
+    for (const i of at) {
+      const node = i >= 0 ? nodes[rows()[i].key] : null
+      if (!node || !node.landingArt) continue
+      for (const url of node.landingArt()) if (urls.indexOf(url) < 0) urls.push(url)
+    }
+    setLanding(urls)
+  })
+
   // A row landing above the focused one moves the rows under focus, so focus follows the row at its index.
   createEffect(
     on(
@@ -219,6 +235,10 @@ export default function HomeRows(props) {
         return true
       }}
     >
+      {/* Past the right edge, inside the renderer's preload margin wherever the band sits. */}
+      <view x={1940} width={1} height={1}>
+        <For each={landing()}>{(url) => <view width={1} height={1} src={url} />}</For>
+      </view>
       {/* Sized to its rows: an unsized view takes its parent's size and, once scrolled past it, counts as off screen. */}
       <view
         y={-scrollY()}

@@ -1037,6 +1037,18 @@ export const createIssue = async ({issueType, message, mediaId, problemSeason = 
 	});
 };
 
+// Silo's own issue reporting. Null when the server isn't Silo, so the Seerr side decides.
+export const siloIssueStatus = async () => {
+	const silo = await siloSeerrReady();
+	return silo ? silo.issueStatus() : null;
+};
+
+export const reportSiloIssue = async (report) => {
+	const silo = await siloSeerrReady();
+	if (!silo) throw new Error('Not a Silo server');
+	return silo.reportIssue(report);
+};
+
 export const commentOnIssue = async (issueId, message) => {
 	return request(`/issue/${issueId}/comment`, {
 		method: 'POST',
@@ -1083,6 +1095,8 @@ export const getImageUrl = (path, size = 'w500') => {
 
 export default {
 	setMoonfinConfig,
+	siloIssueStatus,
+	reportSiloIssue,
 	getMoonfinStatus,
 	moonfinLogin,
 	moonfinLogout,
