@@ -24,15 +24,21 @@ const setup = (routes) => {
 }
 
 const statusFor = (answer) => setup({ 'GET /api/v2/issues/status': answer }).seerr.issueStatus()
-const on = { state: 'available', allowed: true, categories: ['video', 'audio', 'subtitles', 'metadata', 'version', 'other'], shared_with_tracker: true }
-assert.deepEqual(await statusFor(on), { allowed: true, categories: on.categories, sharedWithTracker: true })
+const on = { state: 'available', allowed: true, categories: ['video', 'audio', 'subtitles', 'metadata', 'version', 'other'], comments_supported: true, shared_with_tracker: true }
+assert.deepEqual(await statusFor(on), { available: true, allowed: true, categories: on.categories, commentsSupported: true, sharedWithTracker: true })
 
 // Off, not allowed, no categories, no feature (404) or turned off (409): not allowed.
 for (const answer of [{ ...on, state: 'disabled' }, { ...on, allowed: false }, { ...on, categories: [] }, refused(404), refused(409, 'capability_disabled')]) {
   assert.equal((await statusFor(answer)).allowed, false, JSON.stringify(answer))
 }
-// Anything else is the caller's to handle.
-await assert.rejects(statusFor(refused(500)), (e) => e.status === 500)
+// Anything else is the caller's to handle, and forgets the last answer so the Discover shortcut hides with the tab.
+const routes = { 'GET /api/v2/issues/status': on }
+const flaky = setup(routes).seerr
+await flaky.issueStatus()
+assert.equal(flaky.issuesShown(), true)
+routes['GET /api/v2/issues/status'] = refused(500)
+await assert.rejects(flaky.issueStatus(), (e) => e.status === 500)
+assert.equal(flaky.issuesShown(), false)
 
 // The report names the title by its library id, trims the text and leaves an empty one out.
 const s = setup({ 'POST /api/v2/issues': { id: '9' } })

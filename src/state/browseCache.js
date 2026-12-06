@@ -300,8 +300,8 @@ export const loadBrowseCache = async (serverUrl, userId) => {
 
 // Asks Home to refresh. Details marking a title watched, playback ending and a change to the
 // libraries send it. detail.featured marks a refresh that changes what the bar may hold,
-// detail.libraries a change to the libraries themselves, which has to show straight away, and
-// detail.newMediaBar Home pressed while Home shows.
+// detail.libraries a change to the libraries themselves, which has to show straight away,
+// detail.newMediaBar Home pressed while Home shows, and detail.played the player closing.
 const refreshListeners = []
 export const onBrowseRefresh = (fn) => {
   refreshListeners.push(fn)

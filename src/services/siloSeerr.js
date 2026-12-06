@@ -22,6 +22,15 @@ const PERM_MANAGE_REQUESTS = 16;
 const PERM_REQUEST = 32;
 const PERM_REQUEST_MOVIE = 262144;
 const PERM_REQUEST_TV = 524288;
+const PERM_MANAGE_ISSUES = 1048576;
+const PERM_VIEW_ISSUES = 2097152;
+
+const ISSUE_OPEN = 1;
+const ISSUE_RESOLVED = 2;
+const ISSUE_VIDEO = 1;
+const ISSUE_AUDIO = 2;
+const ISSUE_SUBTITLES = 3;
+const ISSUE_OTHER = 4;
 
 // Silo's six built-in rows are the app's own trending, popular and upcoming rows.
 const BUILT_IN_ROWS = ['trending_movies', 'trending_series', 'popular_movies', 'popular_series', 'upcoming_movies', 'on_air_series'];
@@ -206,11 +215,17 @@ export const createSiloSeerr = ({call, library = null, baseUrl = '', random = Ma
 	// Silo records requests against the account, while the app's user is a profile, so the account is the requests user.
 	const currentUser = async () => {
 		const manage = await isAdmin();
-		const account = await get('/account/me');
+		const [account, issues] = await Promise.all([
+			get('/account/me'),
+			issueStatus().catch(() => ISSUES_OFF)
+		]);
 		me = intOf(account.id) || 0;
 		myName = account.username == null ? null : String(account.username);
 		let permissions = PERM_REQUEST | PERM_REQUEST_MOVIE | PERM_REQUEST_TV;
 		if (manage) permissions |= PERM_MANAGE_REQUESTS;
+		// The Issues tab follows the list's rule: the admin's queue whenever issues are on, a viewer's reports while
+		// allowed. Reporting stays Silo's own (the details page asks issueStatus), so Seerr's create bit is never given.
+		if (issues.available && (manage || issues.allowed)) permissions |= PERM_VIEW_ISSUES | (manage ? PERM_MANAGE_ISSUES : 0);
 		return {id: me, displayName: account.username, permissions};
 	};
 
@@ -575,21 +590,24 @@ export const createSiloSeerr = ({call, library = null, baseUrl = '', random = Ma
 		};
 	};
 
-	// Reads Silo's cursor pages until `count` requests are in hand or there are no more. Seerr pages by offset, Silo by
+	// Reads Silo's cursor pages until `count` items are in hand or there are no more. Seerr pages by offset, Silo by
 	// cursor, and the lists are short enough to read from the start.
-	const readRequests = async (path, query, count, keep) => {
+	const readPages = async (path, query, count, map, keep) => {
 		const out = [];
+		const seen = new Set();
 		let cursor = null;
 		let more = true;
 		while (more && out.length < count) {
 			// eslint-disable-next-line no-await-in-loop
 			const body = await get(path, {...query, limit: 50, cursor});
 			const items = list(body.items);
-			items.filter(Boolean).map(mapRequest).filter(keep).forEach((r) => out.push(r));
+			items.filter(Boolean).map(map).filter(keep).forEach((r) => out.push(r));
 			cursor = body.page?.next_cursor || null;
-			more = Boolean(cursor) && items.length > 0;
+			// A cursor Silo already gave would read the same page forever.
+			more = Boolean(cursor) && items.length > 0 && !seen.has(cursor);
+			if (cursor) seen.add(cursor);
 		}
-		return {requests: out, more};
+		return {found: out, more};
 	};
 
 	const requests = async (params) => {
@@ -600,9 +618,9 @@ export const createSiloSeerr = ({call, library = null, baseUrl = '', random = Ma
 		const manage = await isAdmin();
 		await readRemoveFailed();
 		const keep = (r) => matches(r, filter);
-		const {requests: found, more} = !manage || (by != null && by === me)
-			? await readRequests('/requests/mine', {}, skip + take, keep)
-			: await readRequests('/admin/requests', {view: adminView(filter), requested_by_user_id: by == null ? null : String(by)}, skip + take, keep);
+		const {found, more} = !manage || (by != null && by === me)
+			? await readPages('/requests/mine', {}, skip + take, mapRequest, keep)
+			: await readPages('/admin/requests', {view: adminView(filter), requested_by_user_id: by == null ? null : String(by)}, skip + take, mapRequest, keep);
 		const results = found.slice(skip, skip + take);
 		await addRequesterNames(results);
 		const known = found.length + (more ? 1 : 0);
@@ -726,21 +744,212 @@ export const createSiloSeerr = ({call, library = null, baseUrl = '', random = Ma
 	};
 
 	// Silo answers 404 where it has no issues feature and 409 capability_disabled while an admin has it off. Both
-	// read as not allowed.
-	const issueStatus = async () => {
+	// read as not allowed. The last answer is kept for the Issues tab, which reads it with every first page. Any other
+	// failure forgets it, so the Discover shortcut hides along with the tab.
+	let issueState = null;
+	const ISSUES_OFF = {available: false, allowed: false, categories: [], commentsSupported: false, sharedWithTracker: false};
+	const issueStatus = async ({refresh = true} = {}) => {
+		if (issueState && !refresh) return issueState;
 		let answer;
 		try {
 			answer = await get('/issues/status');
 		} catch (err) {
-			if (err.status === 404 || err.status === 409) return {allowed: false};
-			throw err;
+			issueState = err.status === 404 || err.status === 409 ? ISSUES_OFF : null;
+			if (!issueState) throw err;
+			return issueState;
 		}
 		const categories = list(answer.categories).filter((c) => typeof c === 'string');
-		return {
-			allowed: answer.state === 'available' && answer.allowed === true && categories.length > 0,
+		const available = answer.state === 'available';
+		issueState = {
+			available,
+			allowed: available && answer.allowed === true && categories.length > 0,
 			categories,
+			commentsSupported: answer.comments_supported === true,
 			sharedWithTracker: answer.shared_with_tracker === true
 		};
+		return issueState;
+	};
+
+	// Silo's issues in Seerr's shape. A viewer sees the reports they made (/issues), and Silo's admin sees the queue
+	// (/admin/issues), where one issue gathers every account's report of the same problem. Silo's ids are text, so they
+	// go through the same table as request ids. An admin's changes name the issue's etag, kept from its last read.
+	const issueEtags = {};
+	// The library title whose poster an issue shows (the series' for a season or episode), until its picture is known.
+	const posterIds = {};
+	// Silo's pictures are signed addresses learned when a title is read, so the titles on a page are read once together.
+	const addIssuePosters = async (shown) => {
+		const missing = shown.filter((i) => !i.media.posterPath && posterIds[i.id]);
+		if (!missing.length || !library) return;
+		const ids = missing.map((i) => posterIds[i.id]).filter((id, n, all) => all.indexOf(id) === n);
+		let items = [];
+		try {
+			items = list((await library().getItems({Ids: ids.join(',')}))?.Items);
+		} catch {
+			// The issues still list, without posters.
+		}
+		const urls = {};
+		items.forEach((it) => {
+			const url = it?.Id && siloImageUrl(baseUrl, it.Id, 'Primary', {tag: it.ImageTags?.Primary});
+			if (url) urls[it.Id] = url;
+		});
+		missing.forEach((i) => {
+			const url = urls[posterIds[i.id]];
+			if (url) {
+				i.media.posterPath = url;
+				delete posterIds[i.id];
+			}
+		});
+	};
+	const trackerShared = {};
+	const issueTypeOf = (category) => (
+		category === 'video' ? ISSUE_VIDEO : category === 'audio' ? ISSUE_AUDIO : category === 'subtitles' ? ISSUE_SUBTITLES : ISSUE_OTHER
+	);
+	const positive = (n) => (typeof n === 'number' && n > 0 ? Math.trunc(n) : 0);
+	const meAsAuthor = () => ({id: me, displayName: myName || undefined});
+	// Admins, the tracker and Silo itself write as names without an account id here. An unnamed one stays unnamed.
+	const author = (name) => (name ? {id: stableId(String(name)), displayName: String(name)} : {id: null});
+	const activityComment = (a) => {
+		const body = a?.body == null ? '' : String(a.body);
+		if (!body) return null;
+		return {user: a.author === 'you' ? meAsAuthor() : author(a.author_name), message: body, createdAt: a.created_at};
+	};
+	const mapIssue = (r, queue) => {
+		const id = intId(String(r.id));
+		if (queue && typeof r.etag === 'string' && r.etag) issueEtags[id] = r.etag;
+		const shared = !queue && r.comments_shared_with_tracker === true;
+		if (shared) trackerShared[id] = true;
+		else delete trackerShared[id];
+		const target = r.target && typeof r.target === 'object' ? r.target : {};
+		const kind = target.kind;
+		const type = kind === 'movie' ? 'movie' : 'tv';
+		const contentId = target.content_id == null ? null : String(target.content_id);
+		const posterId = kind === 'season' || kind === 'episode' ? (target.series_id == null ? contentId : String(target.series_id)) : contentId;
+		const poster = posterId ? siloImageUrl(baseUrl, posterId, 'Primary') : null;
+		const activity = list(r.activity).filter(Boolean);
+		const reports = list(r.reports).filter(Boolean);
+		let comments;
+		if (queue) {
+			comments = reports.filter((rep) => rep.description).map((rep) => ({
+				user: author(rep.reporter_name), message: String(rep.description), createdAt: rep.created_at
+			})).concat(activity.map(activityComment).filter(Boolean));
+			comments.sort((a, b) => String(a.createdAt || '').localeCompare(String(b.createdAt || '')));
+		} else {
+			comments = (r.description ? [{user: meAsAuthor(), message: String(r.description), createdAt: r.created_at}] : [])
+				.concat(activity.map(activityComment).filter(Boolean));
+		}
+		const first = reports[0];
+		const media = {id: 0, mediaType: type, jellyfinMediaId: contentId};
+		if (target.title != null) media[type === 'tv' ? 'name' : 'title'] = String(target.title);
+		if (poster) media.posterPath = poster;
+		else if (posterId) posterIds[id] = posterId;
+		return {
+			id,
+			issueType: issueTypeOf(r.category),
+			category: r.category,
+			status: r.status === 'open' ? ISSUE_OPEN : ISSUE_RESOLVED,
+			dismissed: r.status === 'dismissed',
+			problemSeason: positive(target.season_number),
+			problemEpisode: positive(target.episode_number),
+			media,
+			createdBy: !queue ? meAsAuthor() : first ? {id: intOf(first.user_id) ?? 0, displayName: first.reporter_name || undefined} : null,
+			comments: comments.map((c, i) => ({id: i + 1, ...c})),
+			createdAt: r.created_at,
+			updatedAt: r.updated_at,
+			siloScope: queue ? 'issue' : 'report',
+			// Silo only lets a report be withdrawn once the viewer can't open its title anymore.
+			receipt: !queue && r.receipt === true,
+			reportCount: positive(r.report_count),
+			commentsClosed: !queue && issueState?.commentsSupported !== true,
+			commentsSharedWithTracker: shared
+		};
+	};
+	const issuePath = async (key) => `${await isAdmin() ? '/api/v2/admin/issues' : '/api/v2/issues'}/${requestId(key)}`;
+	const readIssue = async (key) => {
+		const queue = await isAdmin();
+		if (!queue) await issueStatus({refresh: false});
+		return mapIssue(await call(await issuePath(key)) || {}, queue);
+	};
+	const issues = async (params) => {
+		const take = intOf(params.get('take')) ?? 20;
+		const skip = intOf(params.get('skip')) ?? 0;
+		const filter = params.get('filter');
+		// A status that can't be read fails the list like any other read, so it doesn't pass for an empty one.
+		const state = await issueStatus({refresh: skip === 0});
+		const queue = await isAdmin();
+		let found = [];
+		let more = false;
+		if (state.available && (queue || state.allowed)) {
+			try {
+				({found, more} = await readPages(queue ? '/admin/issues' : '/issues', filter === 'open' ? {status: 'open'} : {}, skip + take,
+					(r) => mapIssue(r, queue), (i) => filter !== 'resolved' || i.status !== ISSUE_OPEN));
+			} catch (err) {
+				if (err.status !== 409) throw err;
+				issueState = ISSUES_OFF;
+			}
+		}
+		const known = found.length + (more ? 1 : 0);
+		const results = found.slice(skip, skip + take);
+		await addIssuePosters(results);
+		return {
+			pageInfo: {pages: take > 0 ? Math.ceil(known / take) : 1, pageSize: take, results: known, page: pageOf(take, skip)},
+			results
+		};
+	};
+	// The badge counts what's open for the admin. A viewer's own reports have no count.
+	const issueCount = async () => {
+		if (!await isAdmin()) return {};
+		const counts = await get('/admin/issues/counts');
+		const open = intOf(counts.open) || 0;
+		const closed = (intOf(counts.resolved) || 0) + (intOf(counts.dismissed) || 0);
+		return {total: open + closed, open, closed};
+	};
+	// An admin's status change and delete name the etag the issue was read with. Silo answers 412 when it changed since.
+	// Silo raises the etag with every comment, reply and joined report, so a 412 reads the issue again and tries once
+	// more with the new one.
+	const guarded = async (key, send) => {
+		if (!issueEtags[key]) await readIssue(key);
+		try {
+			return await send(issueEtags[key] ? {'If-Match': issueEtags[key]} : {});
+		} catch (err) {
+			if (err.status !== 412) throw err;
+			delete issueEtags[key];
+			await readIssue(key);
+			return send(issueEtags[key] ? {'If-Match': issueEtags[key]} : {});
+		}
+	};
+	const commentOnIssue = async (key, message) => {
+		const queue = await isAdmin();
+		const path = await issuePath(key);
+		await call(`${path}/${queue ? 'replies' : 'comments'}`, {
+			method: 'POST',
+			// Older Silos refuse the field, so it's only sent when the viewer was told.
+			body: {body: message, ...(!queue && trackerShared[key] ? {tracker_disclosure_shown: true} : null)}
+		});
+	};
+	const setIssueStatus = async (key, status) => {
+		const path = await issuePath(key);
+		if (!await isAdmin()) {
+			const answer = await call(`${path}/${status === 'open' ? 'reopen' : 'resolve'}`, {method: 'POST', body: {}});
+			return answer && typeof answer === 'object' && answer.id != null ? mapIssue(answer, false) : readIssue(key);
+		}
+		try {
+			await guarded(key, (headers) => call(path, {method: 'PATCH', headers, body: {status}}));
+		} catch (err) {
+			// If it changed again between the two tries, the thread shows it as it is now.
+			if (err.status !== 412) throw err;
+		}
+		return readIssue(key);
+	};
+	const deleteIssue = async (key) => {
+		const path = await issuePath(key);
+		try {
+			if (await isAdmin()) await guarded(key, (headers) => call(path, {method: 'DELETE', headers}));
+			else await call(path, {method: 'DELETE'});
+		} catch (err) {
+			if (err.status !== 404) throw err;
+		}
+		delete issueEtags[key];
+		return {};
 	};
 
 	/** Reports a problem with a library title. `submissionId` stays the same across retries of one report. */
@@ -822,7 +1031,18 @@ export const createSiloSeerr = ({call, library = null, baseUrl = '', random = Ma
 			if (id == null) return {};
 			return parts[2] === 'combined_credits' ? personCredits(id) : person(id);
 		}
-		if (parts[0] === 'issue') return parts[1] === 'count' ? {} : EMPTY_LIST;
+		if (parts[0] === 'issue') {
+			if (parts[1] === 'count') return issueCount();
+			// Reports go through Silo's own reporting (reportIssue), never Seerr's create.
+			if (verb === 'POST' && !parts[1]) throw new Error('Silo issues are reported through reportIssue');
+			if (!parts[1]) return issues(params);
+			const id = intOf(parts[1]);
+			if (id == null) return {};
+			if (verb === 'DELETE') return deleteIssue(id);
+			if (verb === 'POST' && parts[2] === 'comment') return commentOnIssue(id, body?.message == null ? '' : String(body.message));
+			if (verb === 'POST' && (parts[2] === 'resolved' || parts[2] === 'open')) return setIssueStatus(id, parts[2]);
+			return readIssue(id);
+		}
 		if (parts[0] === 'media') return {results: []};
 		if (parts[0] === 'languages' || parts[0] === 'service' || parts[0] === 'blacklist') return parts[0] === 'blacklist' ? EMPTY_LIST : [];
 		if (parts[0] === 'settings') return parts[1] === 'radarr' || parts[1] === 'sonarr' ? [] : {};
@@ -830,5 +1050,9 @@ export const createSiloSeerr = ({call, library = null, baseUrl = '', random = Ma
 		return {};
 	};
 
-	return {request, status, calendar, issueStatus, reportIssue};
+	// Whether the last status read found Silo's issues on, for the screens that list them without waiting on a read.
+	// The list's own rule: the admin's queue, or a viewer allowed to report.
+	const issuesShown = () => Boolean(issueState && issueState.available && (issueState.allowed || admin === true));
+
+	return {request, status, calendar, issueStatus, reportIssue, issuesShown};
 };

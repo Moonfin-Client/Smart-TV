@@ -3364,5 +3364,11 @@
     "Issues are turned off on this server.": "Issues are turned off on this server.",
     "You can't report more issues right now. Try again later.": "You can't report more issues right now. Try again later.",
     "You have too many open issues. You can report more once some are resolved.": "You have too many open issues. You can report more once some are resolved.",
-    "Couldn't report this issue. Try again.": "Couldn't report this issue. Try again."
+    "Couldn't report this issue. Try again.": "Couldn't report this issue. Try again.",
+    "Dismissed": "Dismissed",
+    "Reported by {name} and {count} more": "Reported by {name} and {count} more",
+    "Comments also go to the issue tracker your server's admins use.": "Comments also go to the issue tracker your server's admins use.",
+    "Withdraw Report": "Withdraw Report",
+    "{count} reports": "{count} reports",
+    "Reply to everyone who reported this": "Reply to everyone who reported this"
 }
