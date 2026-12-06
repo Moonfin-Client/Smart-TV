@@ -1,0 +1,45 @@
+// Silo's own issue reporting: the status gate and the report body.
+//   node --conditions=browser src/services/siloSeerrIssues.check.mjs
+import assert from 'node:assert/strict'
+import { registerHooks } from 'node:module'
+
+registerHooks({
+  resolve(spec, ctx, next) {
+    if (spec.startsWith('.') && !/\.m?js$/.test(spec)) spec += '.js'
+    return next(spec, ctx)
+  },
+})
+const { createSiloSeerr } = await import('./siloSeerr.js')
+
+const refused = (status, code) => Object.assign(new Error('no'), { status, code })
+const setup = (routes) => {
+  const calls = []
+  const call = async (path, options = {}) => {
+    calls.push({ path, ...options })
+    const answer = routes[`${options.method || 'GET'} ${path}`]
+    if (answer instanceof Error) throw answer
+    return answer
+  }
+  return { seerr: createSiloSeerr({ call, baseUrl: 'http://silo/' }), calls }
+}
+
+const statusFor = (answer) => setup({ 'GET /api/v2/issues/status': answer }).seerr.issueStatus()
+const on = { state: 'available', allowed: true, categories: ['video', 'audio', 'subtitles', 'metadata', 'version', 'other'], shared_with_tracker: true }
+assert.deepEqual(await statusFor(on), { allowed: true, categories: on.categories, sharedWithTracker: true })
+
+// Off, not allowed, no categories, no feature (404) or turned off (409): not allowed.
+for (const answer of [{ ...on, state: 'disabled' }, { ...on, allowed: false }, { ...on, categories: [] }, refused(404), refused(409, 'capability_disabled')]) {
+  assert.equal((await statusFor(answer)).allowed, false, JSON.stringify(answer))
+}
+// Anything else is the caller's to handle.
+await assert.rejects(statusFor(refused(500)), (e) => e.status === 500)
+
+// The report names the title by its library id, trims the text and leaves an empty one out.
+const s = setup({ 'POST /api/v2/issues': { id: '9' } })
+await s.seerr.reportIssue({ submissionId: 'abc-12345', kind: 'episode', contentId: 'ep-1', category: 'audio', description: '  out of sync  ' })
+await s.seerr.reportIssue({ submissionId: 'abc-67890', kind: 'movie', contentId: 42, category: 'video', description: '   ' })
+assert.deepEqual(s.calls.map((c) => [c.path, c.method, c.body]), [
+  ['/api/v2/issues', 'POST', { submission_id: 'abc-12345', target: { kind: 'episode', content_id: 'ep-1' }, category: 'audio', description: 'out of sync' }],
+  ['/api/v2/issues', 'POST', { submission_id: 'abc-67890', target: { kind: 'movie', content_id: '42' }, category: 'video' }],
+])
+console.log('siloSeerrIssues: ok')
