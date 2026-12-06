@@ -39,8 +39,8 @@ export const setMoonfinConfig = (serverUrl, token) => {
 let siloSeerr = null;
 const siloSeerrNow = () => {
 	if (!isSiloLogin(jellyfinServerUrl, jellyfinAccessToken)) return null;
-	// Per user too: whether the account is Silo's admin is kept, and picks the issue routes. (Not per token: a token
-	// refresh would drop the ids an open screen holds.)
+	// Rebuilt per user too, since it keeps whether the account is Silo's admin, which picks the issue routes. Not per
+	// token, because a token refresh would drop the ids an open screen holds.
 	if (siloSeerr?.server !== jellyfinServerUrl || siloSeerr.user !== getUserId()) {
 		// Silo's request routes name the acting profile, read at call time since it can switch.
 		const silo = () => createApiForServer(jellyfinServerUrl, jellyfinAccessToken, getUserId(), 'silo');

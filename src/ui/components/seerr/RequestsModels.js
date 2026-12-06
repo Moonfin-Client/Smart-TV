@@ -28,7 +28,7 @@ export const GRID = (() => {
 export const tileHeight = (split) => Math.round(((232 - 16) * 1.5 + 142 + (split ? 22 : 0) + 16) * GRID.scale)
 
 // A status's hue from the theme: its status colors, and the accent for approved.
-// Silo's dismissed issues: closed without a fix, in a gray that reads on every theme.
+// Silo's dismissed issues are closed without a fix, so they get a gray that reads on every theme.
 const MUTED = '#8e8e93ff'
 const hueOf = (color) => {
   const t = theme()

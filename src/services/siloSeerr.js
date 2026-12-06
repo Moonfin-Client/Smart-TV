@@ -217,15 +217,14 @@ export const createSiloSeerr = ({call, library = null, baseUrl = '', random = Ma
 		const manage = await isAdmin();
 		const [account, issues] = await Promise.all([
 			get('/account/me'),
-			issueStatus({refresh: true}).catch(() => ({available: false, allowed: false}))
+			issueStatus().catch(() => ISSUES_OFF)
 		]);
 		me = intOf(account.id) || 0;
 		myName = account.username == null ? null : String(account.username);
 		let permissions = PERM_REQUEST | PERM_REQUEST_MOVIE | PERM_REQUEST_TV;
 		if (manage) permissions |= PERM_MANAGE_REQUESTS;
-		// Silo's issues show on the Issues tab, where its admin manages them all. Reporting stays Silo's own (the details
-		// page asks issueStatus), so the create bit Seerr's Report Issue reads is never given.
-		// The same rule the list reads by: the admin's queue whenever issues are on, a viewer's reports while allowed.
+		// The Issues tab follows the list's rule: the admin's queue whenever issues are on, a viewer's reports while
+		// allowed. Reporting stays Silo's own (the details page asks issueStatus), so Seerr's create bit is never given.
 		if (issues.available && (manage || issues.allowed)) permissions |= PERM_VIEW_ISSUES | (manage ? PERM_MANAGE_ISSUES : 0);
 		return {id: me, displayName: account.username, permissions};
 	};
@@ -591,7 +590,7 @@ export const createSiloSeerr = ({call, library = null, baseUrl = '', random = Ma
 		};
 	};
 
-	// Reads Silo's cursor pages until `count` requests are in hand or there are no more. Seerr pages by offset, Silo by
+	// Reads Silo's cursor pages until `count` items are in hand or there are no more. Seerr pages by offset, Silo by
 	// cursor, and the lists are short enough to read from the start.
 	const readPages = async (path, query, count, map, keep) => {
 		const out = [];
@@ -610,10 +609,6 @@ export const createSiloSeerr = ({call, library = null, baseUrl = '', random = Ma
 		}
 		return {found: out, more};
 	};
-	const readRequests = async (path, query, count, keep) => {
-		const {found, more} = await readPages(path, query, count, mapRequest, keep);
-		return {requests: found, more};
-	};
 
 	const requests = async (params) => {
 		const take = intOf(params.get('take')) ?? 20;
@@ -623,9 +618,9 @@ export const createSiloSeerr = ({call, library = null, baseUrl = '', random = Ma
 		const manage = await isAdmin();
 		await readRemoveFailed();
 		const keep = (r) => matches(r, filter);
-		const {requests: found, more} = !manage || (by != null && by === me)
-			? await readRequests('/requests/mine', {}, skip + take, keep)
-			: await readRequests('/admin/requests', {view: adminView(filter), requested_by_user_id: by == null ? null : String(by)}, skip + take, keep);
+		const {found, more} = !manage || (by != null && by === me)
+			? await readPages('/requests/mine', {}, skip + take, mapRequest, keep)
+			: await readPages('/admin/requests', {view: adminView(filter), requested_by_user_id: by == null ? null : String(by)}, skip + take, mapRequest, keep);
 		const results = found.slice(skip, skip + take);
 		await addRequesterNames(results);
 		const known = found.length + (more ? 1 : 0);
@@ -774,7 +769,7 @@ export const createSiloSeerr = ({call, library = null, baseUrl = '', random = Ma
 		return issueState;
 	};
 
-	// Silo's issues in Seerr's shape. A viewer sees the reports they made (/issues); Silo's admin sees the queue
+	// Silo's issues in Seerr's shape. A viewer sees the reports they made (/issues), and Silo's admin sees the queue
 	// (/admin/issues), where one issue gathers every account's report of the same problem. Silo's ids are text, so they
 	// go through the same table as request ids. An admin's changes name the issue's etag, kept from its last read.
 	const issueEtags = {};
@@ -860,7 +855,7 @@ export const createSiloSeerr = ({call, library = null, baseUrl = '', random = Ma
 			createdAt: r.created_at,
 			updatedAt: r.updated_at,
 			siloScope: queue ? 'issue' : 'report',
-			// A report on a title the viewer can't open anymore: Silo only lets it be withdrawn.
+			// Silo only lets a report be withdrawn once the viewer can't open its title anymore.
 			receipt: !queue && r.receipt === true,
 			reportCount: positive(r.report_count),
 			commentsClosed: !queue && issueState?.commentsSupported !== true,
@@ -907,7 +902,7 @@ export const createSiloSeerr = ({call, library = null, baseUrl = '', random = Ma
 		const closed = (intOf(counts.resolved) || 0) + (intOf(counts.dismissed) || 0);
 		return {total: open + closed, open, closed};
 	};
-	// An admin's status change and delete name the etag the issue was read with; Silo answers 412 when it changed since.
+	// An admin's status change and delete name the etag the issue was read with. Silo answers 412 when it changed since.
 	// Silo raises the etag with every comment, reply and joined report, so a 412 reads the issue again and tries once
 	// more with the new one.
 	const guarded = async (key, send) => {
@@ -939,9 +934,9 @@ export const createSiloSeerr = ({call, library = null, baseUrl = '', random = Ma
 			return answer && typeof answer === 'object' && answer.id != null ? mapIssue(answer, false) : readIssue(key);
 		}
 		try {
-			await guarded(key, (headers) => call(path, {method: 'PATCH', headers, body: {status: status === 'open' ? 'open' : 'resolved'}}));
+			await guarded(key, (headers) => call(path, {method: 'PATCH', headers, body: {status}}));
 		} catch (err) {
-			// Changed again between the two tries: the thread shows it as it is now.
+			// If it changed again between the two tries, the thread shows it as it is now.
 			if (err.status !== 412) throw err;
 		}
 		return readIssue(key);

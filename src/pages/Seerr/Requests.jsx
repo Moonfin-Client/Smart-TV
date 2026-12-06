@@ -562,13 +562,9 @@ export default function Requests(props) {
   }
   const onThreadChanged = (updated) => {
     if (updated.deleted) {
-      const gone = issues().find((i) => i.id === updated.id)
       setIssues(issues().filter((i) => i.id !== updated.id))
       setCur_(Math.min(cur(), Math.max(0, issues().length - 1)))
-      if (gone && gone.status === ISSUE_STATUS.OPEN) setCounts({ ...counts(), open: Math.max(counts().open - 1, 0) })
-      return
-    }
-    setIssues(issues().map((i) => (i.id === updated.id ? { ...i, ...updated } : i)))
+    } else setIssues(issues().map((i) => (i.id === updated.id ? { ...i, ...updated } : i)))
     if (perms() != null) loadCounts()
   }
   const toggleIssue = async (issue) => {
