@@ -1077,5 +1077,8 @@
     "Date Added (Oldest First)": "జోడించిన తేదీ (పాతవి ముందుగా)",
     "Go to Album": "ఆల్బమ్‌కి వెళ్లండి",
     "Go to Artist": "ఆర్టిస్ట్‌కి వెళ్లండి",
-    "This theme couldn't be loaded.": "ఈ థీమ్‌ను లోడ్ చేయడం సాధ్యపడలేదు."
+    "This theme couldn't be loaded.": "ఈ థీమ్‌ను లోడ్ చేయడం సాధ్యపడలేదు.",
+    "Syncing playback to {groupName}": "{groupName}కి ప్లేబ్యాక్‌ను సింక్ చేస్తోంది",
+    "SyncPlay Group": "SyncPlay గ్రూప్",
+    "Options": "ఎంపికలు"
 }
