@@ -1574,5 +1574,8 @@
     "Date Added (Oldest First)": "Date Added (Oldest First)",
     "Go to Album": "Go to Album",
     "Go to Artist": "Go to Artist",
-    "This theme couldn't be loaded.": "This theme couldn't be loaded."
+    "This theme couldn't be loaded.": "This theme couldn't be loaded.",
+    "Syncing playback to {groupName}": "Syncing playback to {groupName}",
+    "SyncPlay Group": "SyncPlay Group",
+    "Options": "Options"
 }
