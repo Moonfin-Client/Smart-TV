@@ -1031,5 +1031,8 @@
     "Date Added (Oldest First)": "Pievienošanas datums (vecākie vispirms)",
     "Go to Album": "Dodieties uz albumu",
     "Go to Artist": "Dodieties uz Mākslinieks",
-    "This theme couldn't be loaded.": "Šo tēmu neizdevās ielādēt."
+    "This theme couldn't be loaded.": "Šo tēmu neizdevās ielādēt.",
+    "Syncing playback to {groupName}": "Notiek atskaņošanas sinhronizēšana ar {groupName}",
+    "SyncPlay Group": "SyncPlay grupa",
+    "Options": "Opcijas"
 }
