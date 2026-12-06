@@ -1030,5 +1030,8 @@
     "Date Added (Oldest First)": "追加日 (古い順)",
     "Go to Album": "アルバムに移動",
     "Go to Artist": "アーティストに移動",
-    "This theme couldn't be loaded.": "このテーマを読み込めませんでした。"
+    "This theme couldn't be loaded.": "このテーマを読み込めませんでした。",
+    "Syncing playback to {groupName}": "{groupName} と再生を同期しています",
+    "SyncPlay Group": "SyncPlay グループ",
+    "Options": "オプション"
 }
