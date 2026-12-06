@@ -498,7 +498,8 @@ const extractSubtitleStreams = (mediaSource, itemId = null, creds = null, assBur
 				inBand,
 				inBandText,
 				deliveryUrl: deliveryUrl,
-				deliveryMethod: s.DeliveryMethod
+				deliveryMethod: s.DeliveryMethod,
+				syncKey: s.SiloSyncKey || null
 			};
 		});
 };
@@ -1146,7 +1147,8 @@ export const fetchSubtitleData = async (subtitleStream) => {
 	if (servesSidecars(serverCredentials)) {
 		if (!subtitleStream.deliveryUrl) return null;
 		try {
-			const response = await corsFreeFetch(subtitleStream.deliveryUrl);
+			// Silo rewrites a track's cue times when it's synced to the audio, so a cached copy isn't trusted.
+			const response = await corsFreeFetch(subtitleStream.deliveryUrl, {cache: 'no-cache'});
 			if (!response.ok) throw new Error(`Failed to fetch subtitles: ${response.status}`);
 			return {TrackEvents: parseSubtitleText(await response.text())};
 		} catch (err) {
