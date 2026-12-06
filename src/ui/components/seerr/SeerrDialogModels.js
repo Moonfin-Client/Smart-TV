@@ -135,6 +135,12 @@ const SILO_CATEGORY_LABELS = {
 // Silo's docs say a category the client doesn't know reads as Other.
 export const siloCategoryLabel = (category) => (SILO_CATEGORY_LABELS[category] || (() => $L('Other')))()
 
+// Whether Silo passes a report in this category on to the issue tracker its admins use.
+const sharedWithTracker = (silo, category) => {
+  const only = silo.trackerCategories || []
+  return silo.sharedWithTracker === true && (!only.length || only.indexOf(category) >= 0)
+}
+
 export const siloReportSheet = ({ g }) => {
   const text = g.message.trim()
   const required = g.category === 'other'
@@ -157,7 +163,7 @@ export const siloReportSheet = ({ g }) => {
     submitting: g.submitting,
     hint,
     hintIsError: Boolean(g.error || tooLong),
-    notice: g.silo.sharedWithTracker
+    notice: sharedWithTracker(g.silo, g.category)
       ? $L("Only you and the admins can see your report in Silo. It's also sent, with your name, to the issue tracker the admins use.")
       : $L('Only you and the admins can see your report.'),
   }
@@ -192,7 +198,9 @@ export const siloReportError = (err) => {
       ? $L("You can't report more issues right now. Try again later.")
       : $L('You have too many open issues. You can report more once some are resolved.')
   }
-  return $L("Couldn't report this issue. Try again.")
+  // Anything else Silo refused (a duplicate open issue, a bad field) says why in its own words.
+  const said = status && err.problem && typeof err.message === 'string' ? err.message.trim() : ''
+  return said || $L("Couldn't report this issue. Try again.")
 }
 
 export const requestedByLabel = (request) => {

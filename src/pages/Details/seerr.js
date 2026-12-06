@@ -5,7 +5,7 @@
 // ui/components/seerr/SeerrStatusDownloads.jsx (withDownloads, pollSeerr).
 import $L from '../../services/i18n.js'
 import * as seerrApi from '../../services/seerrApi.js'
-import { api } from '../../services/jellyfinApi.js'
+import { api, getServerType } from '../../services/jellyfinApi.js'
 import { checkSeerr } from '../../state/seerr.js'
 import { MEDIA_STATUS, REQUEST_STATUS } from '../../utils/seerrStatus.js'
 import { getStatusPills, isSeasonRerequestable, seasonMarkerStatus } from '../../utils/seerrBadges.js'
@@ -60,13 +60,14 @@ export const siloIssueKind = (item) => (item && item.Id && !isSeerrOnlyItem(item
 // On Silo, Report Issue goes to Silo's own issues and doesn't need Seerr to know the title. Undefined off Silo (the
 // Seerr side decides), null when Silo doesn't take reports for this title or viewer.
 const loadSiloIssues = async (item) => {
+  if (getServerType() !== 'silo') return undefined
   const kind = siloIssueKind(item)
   if (!kind) return undefined
   await Promise.resolve(checkSeerr()).catch(() => null)
   const status = await seerrApi.siloIssueStatus().catch(() => ({ allowed: false }))
   if (!status) return undefined
   if (!status.allowed) return null
-  return { kind, contentId: item.Id, categories: status.categories, sharedWithTracker: status.sharedWithTracker }
+  return { kind, contentId: item.Id, categories: status.categories, sharedWithTracker: status.sharedWithTracker, trackerCategories: status.trackerCategories || [] }
 }
 
 // `showsSection` is the viewer's detail sections setting.

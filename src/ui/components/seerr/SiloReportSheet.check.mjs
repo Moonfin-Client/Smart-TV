@@ -44,6 +44,10 @@ assert.equal(s.hint, 'Nope')
 assert.equal(s.hintIsError, true)
 
 assert.match(siloReportSheet({ g: { silo: { ...silo, sharedWithTracker: true }, category: 'video', message: '', submitting: false, error: null } }).notice, /issue tracker/)
+// Silo can pass only some categories on to the tracker.
+const some = { ...silo, sharedWithTracker: true, trackerCategories: ['video'] }
+assert.match(siloReportSheet({ g: { silo: some, category: 'video', message: '', submitting: false, error: null } }).notice, /issue tracker/)
+assert.equal(siloReportSheet({ g: { silo: some, category: 'metadata', message: '', submitting: false, error: null } }).notice, 'Only you and the admins can see your report.')
 assert.equal(siloCategoryLabel('version'), 'Wrong version or edition')
 
 const err = (status, extra = {}) => Object.assign(new Error('x'), { status, ...extra })
@@ -53,6 +57,8 @@ assert.equal(siloReportError(err(429, { retryAfter: '60' })), "You can't report 
 assert.equal(siloReportError(err(429)), 'You have too many open issues. You can report more once some are resolved.')
 assert.equal(siloReportError(err(409)), "Couldn't report this issue. Try again.")
 assert.equal(siloReportError(new Error('offline')), "Couldn't report this issue. Try again.")
+// Other refusals show what Silo said.
+assert.equal(siloReportError(err(409, { problem: {}, message: 'Another open issue covers this title.' })), 'Another open issue covers this title.')
 
 // Submission ids are v4 UUIDs, also where crypto.randomUUID is missing.
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/

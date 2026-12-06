@@ -740,7 +740,9 @@ export const createSiloSeerr = ({call, library = null, baseUrl = '', random = Ma
 			allowed: answer.state === 'available' && answer.allowed === true && categories.length > 0,
 			categories,
 			commentsSupported: answer.comments_supported === true,
-			sharedWithTracker: answer.shared_with_tracker === true
+			sharedWithTracker: answer.shared_with_tracker === true,
+			// The categories Silo passes on to the tracker; none listed means all of them.
+			trackerCategories: list(answer.tracker_categories).filter((c) => typeof c === 'string')
 		};
 	};
 

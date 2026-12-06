@@ -544,6 +544,8 @@ export default function SeerrSheets(props) {
       return render()
     }
     if (g.kind === 'report') {
+      // A Silo report being sent keeps its text and category, so a lost answer retries the same report.
+      if (g.silo && g.submitting) return
       if (f === 'submit') return submitReport()
       if (f === 'message') return editMessage(false)
       if (f === 'season' || f === 'episode') return openPicker(f)
