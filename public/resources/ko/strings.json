@@ -1915,5 +1915,8 @@
     "Go to Album": "앨범으로 이동",
     "Go to Artist": "아티스트로 이동",
     "This theme couldn't be loaded.": "이 테마를 불러올 수 없습니다.",
-    "All libraries": "모든 라이브러리"
+    "All libraries": "모든 라이브러리",
+    "Syncing playback to {groupName}": "{groupName}에 재생을 동기화하는 중",
+    "SyncPlay Group": "SyncPlay 그룹",
+    "Options": "옵션"
 }
