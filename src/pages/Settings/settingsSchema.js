@@ -244,6 +244,8 @@ const whenCertificateChoice = (ctx) => ctx.isWebOS || ctx.isVega || ctx.isXbox;
 // Samsung sets decode AC3 and E-AC3 themselves, so these two toggles only do anything on webOS
 const whenWebOSPassthrough = (ctx) => whenPassthrough(ctx) && ctx.isWebOS;
 const whenWatchParties = (ctx) => ctx.settings.syncplayEnabled !== false;
+// Plex has one backdrop per item, so a details page there has none to move through.
+const whenBackdropCycling = (ctx) => ctx.settings.detailsBackdropEnabled !== false && ctx.serverType !== 'plex';
 // The drift correction rows are for SyncPlay groups and Moonbase's rooms. Silo's own rooms correct drift themselves.
 const whenDriftCorrection = (ctx) => whenWatchParties(ctx) && ctx.serverType !== 'silo';
 const whenSyncCorrection = (ctx) => whenDriftCorrection(ctx) && ctx.settings.syncPlayAdvancedCorrectionEnabled !== false;
@@ -775,7 +777,7 @@ export const SETTINGS_SCHEMA = [
 					{kind: KIND.OPTION, key: 'detailScreenStyle', label: () => $L('Details Screen Style'), desc: () => $L('How a movie or show looks when you open it.'), options: getDetailScreenStyleOptions, fallback: () => $L('Modern'), icon: 'movie_outlined'},
 					{kind: KIND.OPTION, key: 'personalRatingStyle', label: () => $L('Personal Rating Style'), options: getPersonalRatingStyleOptions, fallback: () => $L('Like / dislike'), icon: 'rate_review'},
 					{kind: KIND.TOGGLE, key: 'detailsBackdropEnabled', label: () => $L('Details Screen Backdrop'), icon: 'photo'},
-					{kind: KIND.TOGGLE, key: 'detailsBackdropShuffle', label: () => $L('Shuffle Backdrops'), desc: () => $L('Display backdrops in server or randomized order'), icon: 'shuffle', when: (ctx) => ctx.settings.detailsBackdropEnabled !== false && ctx.serverType !== 'plex'},
+					{kind: KIND.TOGGLE, key: 'detailsBackdropShuffle', label: () => $L('Shuffle Backdrops'), desc: () => $L('Display backdrops in server or randomized order'), icon: 'shuffle', when: whenBackdropCycling},
 					{
 						kind: KIND.OPTION,
 						key: 'detailsBackdropIntervalMs',
@@ -788,7 +790,7 @@ export const SETTINGS_SCHEMA = [
 						],
 						fallback: () => $L('15 seconds'),
 						icon: 'timer',
-						when: (ctx) => ctx.settings.detailsBackdropEnabled !== false && ctx.serverType !== 'plex'
+						when: whenBackdropCycling
 					},
 					{
 						kind: KIND.OPTION,

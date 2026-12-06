@@ -1,78 +1,102 @@
+// Details backdrop cycling: the backdrops a page shows, their order and timing, and a Silo series' backdrops
+// learned from an episode.   node --conditions=browser src/pages/Details/detailsBackdropCycle.check.mjs
 import assert from 'node:assert/strict'
 import { registerHooks } from 'node:module'
 
-const stub = (src) => `data:text/javascript,${encodeURIComponent(src)}`
-const STUBS = {
-  helpers: stub('export const getImageUrl = (srv, id, type, opts = {}) => `${srv}/Items/${id}/Images/${type}?maxWidth=${opts.maxWidth || 1920}&tag=${opts.tag || ""}`'),
-}
 registerHooks({
   resolve(spec, ctx, next) {
-    const m = /\/(utils\/helpers)(\.js)?$/.exec(spec)
-    if (m) return { url: STUBS.helpers, shortCircuit: true }
-    if (spec.startsWith('.') && !/\.m?js$/.test(spec)) spec += '.js'
+    if (spec.startsWith('.') && !/\.(m?js|json)$/.test(spec)) spec += '.js'
     return next(spec, ctx)
   },
+  load(url, ctx, next) {
+    return next(url, url.endsWith('.json') ? { ...ctx, importAttributes: { type: 'json' } } : ctx)
+  },
 })
+const { backdropIntervalMs, createBackdropCycler, detailBackdropUrls, glassBackdropUrl } = await import('./detailsBackdropCycle.js')
+const { siloItemToBaseItem } = await import('../../services/siloMapper.js')
+const { registerSiloImage, registerSiloServer, siloImageTagFor } = await import('../../utils/siloUrls.js')
 
-const {
-  DEFAULT_DETAILS_BACKDROP_INTERVAL_MS,
-  buildBackdropCycleOrder,
-  createBackdropCycler,
-  getDetailBackdropUrls,
-  normalizeBackdropIntervalMs,
-  toGlassBackdropUrl,
-} = await import('./detailsBackdropCycle.js')
+assert.equal(backdropIntervalMs(5000), 5000)
+assert.equal(backdropIntervalMs('30000'), 30000)
+assert.equal(backdropIntervalMs(999), 15000)
+assert.equal(backdropIntervalMs(undefined), 15000)
 
-assert.equal(normalizeBackdropIntervalMs(5000), 5000)
-assert.equal(normalizeBackdropIntervalMs('30000'), 30000)
-assert.equal(normalizeBackdropIntervalMs(999), DEFAULT_DETAILS_BACKDROP_INTERVAL_MS)
-
-// Own backdrops & parent fallback
-const ownUrls = getDetailBackdropUrls('http://jf', { Id: 'm1', BackdropImageTags: ['t0', 't1'] })
-assert.deepEqual(ownUrls, [
-  'http://jf/Items/m1/Images/Backdrop?maxWidth=1920&tag=t0',
-  'http://jf/Items/m1/Images/Backdrop/1?maxWidth=1920&tag=t1',
+// The item's own backdrops, else its parent's, each with its tag. The first is the address the page always used.
+assert.deepEqual(detailBackdropUrls('http://jf', { Id: 'm', BackdropImageTags: ['t0', 't1'] }), [
+  'http://jf/Items/m/Images/Backdrop?maxWidth=1920&quality=90&tag=t0',
+  'http://jf/Items/m/Images/Backdrop/1?maxWidth=1920&quality=90&tag=t1',
 ])
-const parentUrls = getDetailBackdropUrls('http://jf', { Id: 'e1', ParentBackdropItemId: 's1', ParentBackdropImageTags: ['p0', 'p1'] })
-assert.deepEqual(parentUrls, [
-  'http://jf/Items/s1/Images/Backdrop?maxWidth=1920&tag=p0',
-  'http://jf/Items/s1/Images/Backdrop/1?maxWidth=1920&tag=p1',
+assert.deepEqual(detailBackdropUrls('http://jf', { Id: 'e', BackdropImageTags: [], ParentBackdropItemId: 's', ParentBackdropImageTags: ['p0', 'p1'] }), [
+  'http://jf/Items/s/Images/Backdrop?maxWidth=1920&quality=90&tag=p0',
+  'http://jf/Items/s/Images/Backdrop/1?maxWidth=1920&quality=90&tag=p1',
 ])
-
-// Glass URL preserves item ID, Backdrop/N index, and tag while resizing to 640px + blur=3
+assert.deepEqual(detailBackdropUrls('http://jf', { Id: 'x' }), [])
 assert.equal(
-  toGlassBackdropUrl('http://jf/Items/m1/Images/Backdrop/1?maxWidth=1920&quality=90&tag=t1'),
-  'http://jf/Items/m1/Images/Backdrop/1?maxWidth=640&quality=90&tag=t1&blur=3',
+  glassBackdropUrl('http://jf/Items/m/Images/Backdrop/1?maxWidth=1920&quality=90&tag=t1'),
+  'http://jf/Items/m/Images/Backdrop/1?maxWidth=640&quality=90&tag=t1&blur=3',
 )
 
-// Server order vs Fisher-Yates with boundary non-repeat
-const src = ['a', 'b', 'c']
-assert.deepEqual(buildBackdropCycleOrder(src, false), ['a', 'b', 'c'])
-const shuffled = buildBackdropCycleOrder(src, true, 'c', () => 0)
-assert.notEqual(shuffled[0], 'c')
-assert.deepEqual(shuffled.slice().sort(), ['a', 'b', 'c'])
+// The cycler, on a timer the check moves by hand.
+let ticks = null
+let intervalMs = null
+globalThis.setInterval = (fn, ms) => ((ticks = fn), (intervalMs = ms), 1)
+globalThis.clearInterval = () => (ticks = null)
+let hidden = false
+let changes = 0
+const cycler = createBackdropCycler(() => changes++, () => hidden)
+const urls = ['a', 'b', 'c', 'd']
 
-// Cycler advances, pauses/resumes without resetting order, and stops cleanly
-let tickFn = null
-let starts = 0
-let cleared = 0
-const seen = []
-const cycler = createBackdropCycler((url) => seen.push(url), {
-  setIntervalFn: (fn) => { starts++; tickFn = fn; return starts },
-  clearIntervalFn: () => { cleared++; tickFn = null },
-})
-const first = cycler.sync(['a', 'b', 'c'], { enabled: true, shuffle: false, intervalMs: 5000 })
-assert.equal(first, 'a')
-assert.equal(starts, 1)
-tickFn()
-assert.deepEqual(seen, ['b'])
-cycler.pause()
-assert.equal(cleared, 1)
-assert.equal(tickFn, null)
-cycler.resume()
-assert.equal(starts, 2)
-assert.ok(tickFn)
-tickFn()
-assert.deepEqual(seen, ['b', 'c'])
+// In the server's order, round and round.
+assert.equal(cycler.sync(urls, false, 5000), 'a')
+assert.equal(intervalMs, 5000)
+const shown = []
+for (let i = 0; i < 6; i++) {
+  ticks()
+  shown.push(cycler.sync(urls, false, 5000))
+}
+assert.deepEqual(shown, ['b', 'c', 'd', 'a', 'b', 'c'])
+assert.equal(changes, 6)
+
+// Out of sight, nothing moves.
+hidden = true
+ticks()
+assert.equal(cycler.sync(urls, false, 5000), 'c')
+assert.equal(changes, 6)
+hidden = false
+
+// Shuffled, the first stays first, every round shows each once, and a round never starts on the one just shown.
+for (let run = 0; run < 50; run++) {
+  assert.equal(cycler.sync(urls, true, 15000 + run), 'a')
+  const seen = ['a']
+  for (let i = 1; i < 40; i++) {
+    ticks()
+    seen.push(cycler.sync(urls, true, 15000 + run))
+  }
+  for (let i = 1; i < seen.length; i++) assert.notEqual(seen[i], seen[i - 1])
+  for (let i = 0; i < seen.length; i += 4) assert.deepEqual(seen.slice(i, i + 4).sort(), urls)
+}
+
+// One backdrop, or none, starts no timer.
+assert.equal(cycler.sync(['a'], true, 15000), 'a')
+assert.equal(ticks, null)
+assert.equal(cycler.sync([], true, 15000), '')
+assert.equal(cycler.sync(urls, false, 5000), 'a')
 cycler.stop()
-assert.equal(cleared, 2)
+assert.equal(ticks, null)
+
+// A Silo episode carries its series' backdrops, which fill the series' empty slots, so its page shows them all.
+const silo = 'http://silo'
+registerSiloServer(silo)
+const images = {
+  register: (itemId, type, url, index = 0) => registerSiloImage(silo, itemId, type, url, index),
+  tagFor: (itemId, type, index = 0) => siloImageTagFor(silo, itemId, type, index),
+}
+images.register('show', 'Backdrop', '/art/own.jpg', 0)
+const episode = siloItemToBaseItem(
+  { id: 'ep', content_id: 'ep', type: 'episode', title: 'Pilot', series_id: 'show', backdrop_urls: ['/art/b0.jpg', '/art/b1.jpg', '/art/b2.jpg'] },
+  { images, type: 'episode' },
+)
+assert.deepEqual(episode.BackdropImageTags, [])
+assert.deepEqual(detailBackdropUrls(silo, episode), ['http://silo/art/own.jpg', 'http://silo/art/b1.jpg', 'http://silo/art/b2.jpg'])
+
+console.log('detailsBackdropCycle ok')

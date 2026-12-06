@@ -46,7 +46,7 @@ import { router } from '../../app/router.js'
 import { focusNav } from '../../app/focus.js'
 import { usePage } from '../../app/PageStack.jsx'
 import { COLLECTION_ITEM_TYPES, IDENTIFIABLE_TYPES, getMediaBadges, hidesMediaDescription, splitCastAndCrew } from './detailsMedia.js'
-import { createBackdropCycler, getDetailBackdropUrls, toGlassBackdropUrl } from './detailsBackdropCycle.js'
+import { backdropIntervalMs, createBackdropCycler, detailBackdropUrls, glassBackdropUrl } from './detailsBackdropCycle.js'
 import { shuffled } from '../../utils/shuffled.js'
 import { orderItemsByIds } from './collectionPlaylist.js'
 import { collectionTitles, mergeCollectionWithMissing } from './seerrMissingCollectionItems.js'
@@ -118,10 +118,6 @@ const SCROLL = { y: { duration: 260, easing: 'ease-out' } }
 // of their own do, so it covers the longest page. A layer shorter than the page stops drawing once it
 // scrolls off.
 const PAGE_H = 100000
-
-// The tag of the backdrop getBackdropId picks. With it the server lets the TV keep the picture
-// (max-age a year), where without it every open fetched the 1920 picture again.
-const backdropTag = (it) => ((it.BackdropImageTags && it.BackdropImageTags.length ? it.BackdropImageTags : it.ParentBackdropImageTags) || [])[0]
 
 // hero.js marks the tagline's italics with [i] tags, and this renderer takes a font style instead.
 const plain = (tx) => (tx.rich ? String(tx.text).replace(/^\[i\]/, '').replace(/\[\/i\]$/, '') : tx.text)
@@ -449,7 +445,7 @@ export default function Details(props) {
     return out
   }
 
-  const backdropCycler = createBackdropCycler(() => paintSoon())
+  const backdropCycler = createBackdropCycler(() => paintSoon(), () => outOfSight())
 
   // The backdrop and its scrim. Modern's blur setting only sets how dark the scrim is.
   const backLayers = (it, s) => {
@@ -457,17 +453,10 @@ export default function Details(props) {
     const blur = Number(s.backdropBlurDetail != null ? s.backdropBlurDetail : 20)
     const opacity = Math.min(1, blur / 25)
     const scale = 0.3 + 0.7 * opacity
-    const enabled = s.detailsBackdropEnabled !== false && !isPerson
-    const urls = enabled ? getDetailBackdropUrls(m.srv, it) : []
-    const shouldCycle = enabled && !props.quickLook && s.detailScreenStyle !== 'v9' && s.detailScreenStyle !== 'v8'
-    const cycled = backdropCycler.sync(urls, {
-      enabled: shouldCycle,
-      shuffle: s.detailsBackdropShuffle !== false,
-      intervalMs: s.detailsBackdropIntervalMs,
-      isPaused: (page && !page.active()) || appHidden(),
-    })
-    const backId = getBackdropId(it)
-    let back = cycled || (enabled && backId ? getImageUrl(m.srv, backId, 'Backdrop', { maxWidth: 1920, quality: 90, tag: backdropTag(it) }) : '')
+    const urls = s.detailsBackdropEnabled !== false && !isPerson ? detailBackdropUrls(m.srv, it) : []
+    // Frost and Quick Look's drawer keep the first backdrop.
+    const still = props.quickLook || styleOf(it) === 'v9'
+    let back = backdropCycler.sync(still ? urls.slice(0, 1) : urls, s.detailsBackdropShuffle !== false, backdropIntervalMs(s.detailsBackdropIntervalMs))
     if (it._externalBackdropUrl && s.detailsBackdropEnabled !== false) back = it._externalBackdropUrl
     const t = theme()
     const shade = t.scrimA(opacity * (isPerson ? 0.4 : 0.8))
@@ -791,6 +780,8 @@ export default function Details(props) {
   }
 
   const isActive = () => (page ? page.active() : true)
+  // Behind another page, or the app behind another app.
+  const outOfSight = () => appHidden() || !isActive() || (page && getActivePage() !== page)
   const themeOwner = {}
   const cellsRef = () => {
     const kind = untrack(tc).kind
@@ -1055,7 +1046,7 @@ export default function Details(props) {
     const type = getServerType()
     const backId = getBackdropId(it)
     if (!back || it._externalBackdropUrl || !backId || (type !== 'jellyfin' && type !== 'emby')) return null
-    return { src: toGlassBackdropUrl(back), shade, scrim: scrimUrl }
+    return { src: glassBackdropUrl(back), shade, scrim: scrimUrl }
   }
   // A playlist's page has no nav.
   const showNav = () => {
@@ -1098,7 +1089,7 @@ export default function Details(props) {
     const gen = m.gen
     seerrPoll = setTimeout(async () => {
       if (gen !== m.gen) return
-      if (appHidden() || !isActive() || (page && getActivePage() !== page)) return armSeerrPoll()
+      if (outOfSight()) return armSeerrPoll()
       const next = await pollSeerr(m.seerr)
       if (gen !== m.gen) return
       if (next === 'reload') return onSeerrRefresh()
@@ -1456,16 +1447,8 @@ export default function Details(props) {
       }),
     )
   }
-  const syncCyclePause = () => {
-    const hidden = (page && !page.active()) || appHidden()
-    if (hidden) backdropCycler.pause()
-    else backdropCycler.resume()
-  }
-  createEffect(syncCyclePause)
-  if (typeof document !== 'undefined') document.addEventListener('visibilitychange', syncCyclePause)
   onCleanup(() => {
     releaseThemeMusic(themeOwner)
-    if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', syncCyclePause)
     if (m.item && m.item.Type === 'Playlist') store.navVisible = true
     m.gen++
     clearTimeout(settleTimer)
