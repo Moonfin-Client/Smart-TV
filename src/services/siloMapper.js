@@ -546,8 +546,8 @@ export const siloExtrasOf = (item, trailers, ownerId) => (Array.isArray(item?.ex
 const imageFields = (id, type, item, images) => {
 	const isEpisode = type === 'episode';
 	const seriesId = siloIdOf(item.series_id);
-	const registerIfMissing = (itemId, imageType, url) => {
-		if (!images.tagFor(itemId, imageType)) images.register(itemId, imageType, url);
+	const registerIfMissing = (itemId, imageType, url, index = 0) => {
+		if (!images.tagFor(itemId, imageType, index)) images.register(itemId, imageType, url, index);
 	};
 	let primaryUrl;
 	if (isEpisode) {
@@ -565,7 +565,7 @@ const imageFields = (id, type, item, images) => {
 	let backdrops = strings(item.backdrop_urls);
 	if (!backdrops.length && text(item.backdrop_url)) backdrops = [text(item.backdrop_url)];
 	if (isEpisode && item.backdrop_is_episode_still !== true) {
-		if (seriesId && backdrops.length) registerIfMissing(seriesId, 'Backdrop', backdrops[0]);
+		if (seriesId) backdrops.forEach((url, i) => registerIfMissing(seriesId, 'Backdrop', url, i));
 		backdrops = [];
 	}
 	// An episode card names its series' backdrop on its own, which is never the episode still.

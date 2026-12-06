@@ -19,7 +19,7 @@ import { api } from '../../../services/jellyfinApi.js'
 import { all } from '../../../state/settings.js'
 import { checkSeerr } from '../../../state/seerr.js'
 import { formatDetailReleaseDate } from '../../../utils/dateFormat.js'
-import { getBackdropId, getImageUrl } from '../../../utils/helpers.js'
+import { detailBackdropUrls } from '../detailsBackdropCycle.js'
 import { scrimFor, scrimSrc } from '../../../utils/scrimImage.js'
 import { splitFilmography } from '../../../utils/personCredits.js'
 import { formatPlaybackEndsAt } from '../../../utils/playbackTimeLabels.js'
@@ -349,10 +349,9 @@ export default function Nouveau(props) {
     // The backdrop under a flat wash and the baked scrim, both as strong as the blur setting says.
     const blur = Number(s.backdropBlurDetail != null ? s.backdropBlurDetail : 20)
     const factor = Math.min(1, Math.max(0, blur / 25))
-    const backId = getBackdropId(it)
-    const backdropUrl =
-      it._externalBackdropUrl || (backId ? getImageUrl(d.server, backId, 'Backdrop', { maxWidth: 1920, quality: 90 }) : null)
-    setBackdrop(s.detailsBackdropEnabled !== false && backdropUrl ? backdropUrl : '')
+    // Cards with no art of their own take the first backdrop, which holds still while the page's backdrops change.
+    const backdropUrl = it._externalBackdropUrl || detailBackdropUrls(d.server, it)[0] || null
+    setBackdrop(s.detailsBackdropEnabled !== false && backdropUrl ? d.backdropUrl || backdropUrl : '')
     const th = theme()
     setWash(th.scrimA(factor * (isPerson ? 0.4 : 0.8)))
     setScrim(scrimSrc(SCRIM(`${th.scrimRgb}|${th.pageRgb}`), 0.3 + 0.7 * factor))

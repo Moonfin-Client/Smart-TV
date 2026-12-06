@@ -5,6 +5,7 @@ import $L from '../../../services/i18n.js'
 import { castPhotoUrl } from '../detailsMedia.js'
 import { spotlightItemImageUrl } from '../spotlight/spotlightImages.js'
 import { nouveauCardImageUrl } from '../nouveau/nouveauCardImage.js'
+import { detailBackdropUrls } from '../detailsBackdropCycle.js'
 import { seerrBadgeStyle, statusDot } from '../../../ui/components/seerr/look.js'
 import * as seerrApi from '../../../services/seerrApi.js'
 import { MEDIA_STATUS } from '../../../utils/seerrStatus.js'
@@ -47,9 +48,11 @@ export const rowStops = (v) => {
     })
   }
   if ((v.extras || []).length) {
+    // An extra with no art of its own takes the first backdrop, which holds still while the page's backdrops change.
+    const still = v.backdropUrl && (v.item._externalBackdropUrl || detailBackdropUrls(server, v.item)[0])
     rows.push({
       id: 'stage-extras', title: $L('Extras'), kind: 'extra', ...EXTRAS_ROOM,
-      entries: v.extras.map((x, i) => ({ k: `${x.Id || i}`, raw: x, title: x.Name || '', placeholder: x.Name || '', img: nouveauCardImageUrl(server, x, { fallbackUrl: v.backdropUrl }) || '' })),
+      entries: v.extras.map((x, i) => ({ k: `${x.Id || i}`, raw: x, title: x.Name || '', placeholder: x.Name || '', img: nouveauCardImageUrl(server, x, { fallbackUrl: still }) || '' })),
     })
   }
   ;(v.collectionSections || []).forEach((section, index) => {
