@@ -1047,5 +1047,8 @@
     "Date Added (Oldest First)": "Ημερομηνία προσθήκης (παλαιότερα πρώτα)",
     "Go to Album": "Μετάβαση στο Άλμπουμ",
     "Go to Artist": "Μεταβείτε στον Καλλιτέχνη",
-    "This theme couldn't be loaded.": "Δεν ήταν δυνατή η φόρτωση αυτού του θέματος."
+    "This theme couldn't be loaded.": "Δεν ήταν δυνατή η φόρτωση αυτού του θέματος.",
+    "Syncing playback to {groupName}": "Συγχρονισμός αναπαραγωγής με {groupName}",
+    "SyncPlay Group": "SyncPlay Ομάδα",
+    "Options": "Επιλογές"
 }
