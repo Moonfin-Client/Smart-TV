@@ -5,7 +5,7 @@ import { stubUnloadable } from '../../../scripts/stubUnloadable.mjs'
 import { describe, expect, jest, run, test } from '../../../scripts/jestLike.mjs'
 
 stubUnloadable()
-const { createSubtitleSync, progressText, outcomeText } = await import('./subtitleSync.js')
+const { createSubtitleSync, progressText, outcomeText, errorText } = await import('./subtitleSync.js')
 
 const timing = (offsetMs = 0) => ({ offsetMs, scale: 1 })
 const job = (status, extra) => ({ id: 'j', status, phase: null, progress: null, failure: null, result: null, ...extra })
@@ -169,6 +169,12 @@ describe('lines', () => {
     expect(outcomeText('failed', job('failed', { failure: 'subtitle_changed' }))).toBe('The subtitles changed while they were being synced. Try again.')
     expect(outcomeText('failed', job('failed', { failure: 'other' }))).toBe("The subtitles couldn't be synced.")
     expect(outcomeText('synced', job('synced', { result: timing(1250) }))).toBe('Synced (+1.3s)')
+  })
+  test('an error says whether the account, the server or the connection is why', () => {
+    expect(errorText({ status: 403 })).toBe("This account can't sync subtitles.")
+    expect(errorText({ status: 503 })).toBe("The server can't sync subtitles right now. Try again later.")
+    expect(errorText(new Error('offline'))).toBe("Couldn't reach the server's subtitle sync.")
+    expect(errorText(null, true)).toBe('The server is still syncing. The new timing shows the next time the subtitles load.')
   })
 })
 

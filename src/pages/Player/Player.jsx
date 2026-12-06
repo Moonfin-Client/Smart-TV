@@ -1976,13 +1976,12 @@ export default function Player(props) {
     const server = apiOf(my.item)
     if (!st || !st.syncKey || typeof server.siloSubtitleSyncStatus !== 'function') return
     const before = !!syncTarget()
-    server.siloSubtitleSyncStatus().then(
-      (status) => {
-        my.syncStatus = status
-        if (!gone && s.panel === 'subs' && refs.track && !!syncTarget() !== before) refs.track.refresh({ rows: subtitleRows() })
-      },
-      () => {}
-    )
+    // A status Silo couldn't give (busy, or sync off) hides the row rather than keeping an earlier yes.
+    const apply = (status) => {
+      my.syncStatus = status
+      if (!gone && s.panel === 'subs' && refs.track && !!syncTarget() !== before) refs.track.refresh({ rows: subtitleRows() })
+    }
+    server.siloSubtitleSyncStatus().then(apply, () => apply(null))
   }
   // One follower per server, file and track, kept while it follows a sync so the sync goes on after its panel
   // closes. Any other is made again on opening, which reads the track's timing and job afresh.
@@ -2025,7 +2024,9 @@ export default function Player(props) {
     }
   }
   function openSyncPanel() {
-    const sync = syncFor(syncTarget())
+    const target = syncTarget()
+    if (!target) return closePanel()
+    const sync = syncFor(target)
     my.syncShown = sync
     refs.track.open({ title: $L('Sync to audio'), ...syncView(sync) })
   }
@@ -2036,12 +2037,27 @@ export default function Player(props) {
     if (gone || !ms || String(ms.Id) !== target.fileId) return
     const st = (my.info.subtitleStreams || []).find((x) => x.syncKey === target.key)
     if (!st || st.index !== my.subIndex) return
-    // A new plan where it is, as a track change to the same track wouldn't make Silo burn it in again.
-    if (my.burnIn === st.index) {
-      if ((await reloadHere()) === false && !gone) toast($L('Could not switch subtitles'))
-      return
+    try {
+      // A new plan where it is, as a track change to the same track wouldn't make Silo burn it in again. A paused
+      // video stays paused, and a track Silo now serves as a file is drawn here instead.
+      if (my.burnIn === st.index) {
+        const paused = engine.isPaused()
+        // reloadHere answers null when something else took over meanwhile.
+        const ok = await reloadHere()
+        if (ok === false && !gone) toast($L('Could not switch subtitles'))
+        if (!ok || gone) return
+        if (paused) engine.pause()
+        const now = (my.info.subtitleStreams || []).find((x) => x.index === st.index)
+        if (my.burnIn === st.index && now && !now.isBurnIn) {
+          my.burnIn = null
+          if (my.subIndex === st.index) await selectSubtitle(st.index, true)
+        }
+        return
+      }
+      await selectSubtitle(st.index, true)
+    } catch (e) {
+      if (!playback.isEndedOnServer(e) && !gone) toast($L('Could not switch subtitles'))
     }
-    await selectSubtitle(st.index, true)
   }
   function subtitleRow(st, i) {
     return {
