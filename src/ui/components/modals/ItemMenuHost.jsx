@@ -12,13 +12,16 @@ import { detailTokens } from '../../../pages/Details/modern/tokens.js'
 // (isContinueWatchingOrNextUp, playImmediately), and focus goes back to the card when it closes.
 // Details opens its own, which can also take a title out of the collection or playlist on screen.
 let host = null
+let back = null
 
 // Whether the menu opened: false when the item offers nothing, so the hold can act as a press.
 export const openItemMenu = (item, options) => (host && item ? host(item, options || {}) : false)
 
+// Whether the menu, or a dialog it opened, is on screen.
+export const itemMenuOpen = () => back !== null
+
 export default function ItemMenuHost() {
   let modals = null
-  let back = null
   const tokens = createMemo(() => detailTokens())
   const open = (it) => {
     const kind = { Person: 'person', MusicAlbum: 'album', MusicArtist: 'artist' }[it.Type] || 'details'

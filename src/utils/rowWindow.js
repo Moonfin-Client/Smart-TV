@@ -16,3 +16,15 @@ export const expandedCardCount = (currentCount, focusedIndex, itemCount) => {
 	if (focusedIndex < current - CARD_WINDOW_EDGE) return current;
 	return Math.min(total, current + CARD_WINDOW_STEP);
 };
+
+export const firstCardToDraw = (cards, focused, scrolled, width) => {
+	let i = 0;
+	while (i < focused && i < cards.length && cards[i].x + width(cards[i]) <= scrolled) i++;
+	return Math.max(0, i - 1);
+};
+
+export const cardsStartingBefore = (cards, edge) => {
+	let n = 0;
+	while (n < cards.length && cards[n].x < edge) n++;
+	return n;
+};
