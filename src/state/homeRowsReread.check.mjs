@@ -28,17 +28,17 @@ assert.equal(reads, 1)
 forgetSharedReads(ctx)
 assert.deepEqual(ids(await readHomeSection({ id: 'resume' }, ctx)), [['ep2']])
 assert.equal(reads, 2)
-// The last card finished: the read worked and the row is empty.
+// The last card finished, so the read worked and the row is empty.
 answer = { Items: [], TotalRecordCount: 0 }
 forgetSharedReads(ctx)
 assert.deepEqual(await readHomeSection({ id: 'resume' }, ctx), [])
-// A failed read fails the section, so Home keeps the row it has; the first load shows it as empty.
+// A failed reread fails the section, so Home keeps the row it has. A load shows no row.
 answer = new Error('offline')
 forgetSharedReads(ctx)
 assert.equal(await readHomeSection({ id: 'resume' }, ctx), null)
 forgetSharedReads(ctx)
 assert.deepEqual(await loadHomeSection({ id: 'resume' }, ctx), [])
-// Continue Watching read fine and came back empty while Next Up failed: only the sections built on
+// Continue Watching read fine and came back empty while Next Up failed, so only the sections built on
 // Next Up fail.
 api.getResumeItems = async () => ({ Items: [], TotalRecordCount: 0 })
 api.getNextUp = async () => {
@@ -61,4 +61,13 @@ assert.deepEqual(await readHomeSection({ id: 'resume' }, ctx), [])
 rejectOld(new Error('late'))
 assert.equal(await pending, null)
 assert.deepEqual(await readHomeSection({ id: 'resume' }, ctx), [])
+// The first load shows whatever came back, so Next Up still lists while Continue Watching is down.
+api.getResumeItems = async () => {
+  throw new Error('offline')
+}
+api.getNextUp = async () => ({ Items: [{ Id: 'ep4' }], TotalRecordCount: 1 })
+api.getItems = async () => ({ Items: [] })
+const firstLoad = { ...ctx, resume: null, nextUp: null, reread: false }
+assert.deepEqual(ids(await loadHomeSection({ id: 'nextup' }, firstLoad)), [['ep4']])
+assert.deepEqual(ids(await loadHomeSection({ id: 'continue-nextup' }, firstLoad)), [['ep4']])
 console.log('homeRowsReread ok')
