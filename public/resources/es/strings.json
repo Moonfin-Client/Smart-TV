@@ -2442,5 +2442,8 @@
     "{count} achievements unlocked": "{count} logros desbloqueados",
     "{name} joined": "{name} se unió",
     "{name} left": "{name} se fue",
-    "{name} paused": "{name} pausado"
+    "{name} paused": "{name} pausado",
+    "Syncing playback to {groupName}": "Sincronizando la reproducción con {groupName}",
+    "SyncPlay Group": "SyncPlay Grupo",
+    "Options": "Opciones"
 }
