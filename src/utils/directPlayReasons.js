@@ -236,6 +236,7 @@ const resolveDirectPlayFailureDetails = ({
 const SHORT_LABELS = () => ({
 	ContainerNotSupported: $L('Container format is not supported by the player.'),
 	VideoCodecNotSupported: $L('Video codec is not supported.'),
+	VideoRangeTypeNotSupported: $L('Video dynamic range (e.g. Dolby Vision / HDR) is not supported by this display.'),
 	AudioCodecNotSupported: $L('Audio codec is not supported.'),
 	SubtitleCodecNotSupported: $L('Subtitle format is not supported (requires burning).'),
 	AudioProfileNotSupported: $L('Audio profile is not supported.'),
@@ -252,6 +253,11 @@ const SHORT_LABELS = () => ({
 
 // One server reason as a short phrase, or the reason itself for anything a server adds later.
 export const transcodeReasonLabel = (reason) => SHORT_LABELS()[reason] || reason;
+
+// What a direct play leaves out. Silo lists only one: the file's Dolby Vision, shown through its HDR10 base layer.
+export const directPlayReasonLabel = (reason) => reason === 'VideoRangeTypeNotSupported'
+	? $L('Plays without its Dolby Vision on this display (as HDR10).')
+	: transcodeReasonLabel(reason);
 
 const mbps = (bitrate) => `${(bitrate / 1000000).toFixed(1)} Mbps`;
 

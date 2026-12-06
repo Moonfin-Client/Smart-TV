@@ -53,6 +53,8 @@ export const fetchDetailPlaybackInfo = async (api, {
 		// Only some servers say why they would transcode, so nothing here means no reason was
 		// given rather than that there is no reason.
 		transcodeReasons: transcodeReasonsOf(source, result),
+		// What a direct play leaves out, which only Silo lists (Dolby Vision the TV doesn't show).
+		directPlayReasons: source.SupportsDirectPlay === true && Array.isArray(source.TranscodeReasons) ? source.TranscodeReasons : [],
 		source,
 		deviceProfile,
 		maxStreamingBitrate
