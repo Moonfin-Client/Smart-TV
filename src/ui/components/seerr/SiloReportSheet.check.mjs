@@ -1,4 +1,5 @@
-// Silo's Report Issue form: node src/ui/components/seerr/SiloReportSheet.check.mjs
+// Silo's Report Issue form.
+//   node --conditions=browser src/ui/components/seerr/SiloReportSheet.check.mjs
 import assert from 'node:assert/strict'
 import { registerHooks } from 'node:module'
 
@@ -32,7 +33,7 @@ assert.equal(sheet({ category: 'other', message: 'Wrong film' }).canSend, true)
 assert.equal(sheet({ submitting: true }).canSend, false)
 
 // The cap counts characters: an emoji is one, not two UTF-16 units.
-assert.equal(sheet({ message: '😀'.repeat(SILO_ISSUE_MAX) }).canSend, true)
+assert.equal(sheet({ message: '\u{1F600}'.repeat(SILO_ISSUE_MAX) }).canSend, true)
 s = sheet({ message: 'x'.repeat(SILO_ISSUE_MAX + 1) })
 assert.equal(s.canSend, false)
 assert.equal(s.hint, 'Keep it under 2000 characters.')
@@ -43,11 +44,7 @@ s = sheet({ error: 'Nope' })
 assert.equal(s.hint, 'Nope')
 assert.equal(s.hintIsError, true)
 
-assert.match(siloReportSheet({ g: { silo: { ...silo, sharedWithTracker: true }, category: 'video', message: '', submitting: false, error: null } }).notice, /issue tracker/)
-// Silo can pass only some categories on to the tracker.
-const some = { ...silo, sharedWithTracker: true, trackerCategories: ['video'] }
-assert.match(siloReportSheet({ g: { silo: some, category: 'video', message: '', submitting: false, error: null } }).notice, /issue tracker/)
-assert.equal(siloReportSheet({ g: { silo: some, category: 'metadata', message: '', submitting: false, error: null } }).notice, 'Only you and the admins can see your report.')
+assert.match(sheet({ silo: { ...silo, sharedWithTracker: true } }).notice, /issue tracker/)
 assert.equal(siloCategoryLabel('version'), 'Wrong version or edition')
 
 const err = (status, extra = {}) => Object.assign(new Error('x'), { status, ...extra })

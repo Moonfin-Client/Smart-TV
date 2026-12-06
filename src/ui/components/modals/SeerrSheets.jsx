@@ -563,8 +563,9 @@ export default function SeerrSheets(props) {
 
   const id = props.action
   // Silo's report needs nothing from Seerr.
-  S.viewer = id === 'seerrReportIssue' && overlay.siloIssues ? Promise.resolve(null) : loadViewer()
-  if (id === 'seerrReportIssue' && overlay.siloIssues) openSiloReport()
+  const siloReport = id === 'seerrReportIssue' && overlay.siloIssues
+  S.viewer = siloReport ? Promise.resolve(null) : loadViewer()
+  if (siloReport) openSiloReport()
   else if (!S.details) later(done)
   else if (id === 'seerrRequest' || id === 'seerrRequest4k') openRequest(id === 'seerrRequest4k')
   else if (id === 'seerrRequestSeason') openRequest(false, props.season > 0 ? props.season : null)

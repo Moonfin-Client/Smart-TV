@@ -725,8 +725,8 @@ export const createSiloSeerr = ({call, library = null, baseUrl = '', random = Ma
 		});
 	};
 
-	// Silo's own issue reporting, which on Silo takes the place of Seerr's Report Issue. Silo answers 404 where it has
-	// no issues feature and 409 capability_disabled while an admin has it off; both read as not allowed.
+	// Silo answers 404 where it has no issues feature and 409 capability_disabled while an admin has it off. Both
+	// read as not allowed.
 	const issueStatus = async () => {
 		let answer;
 		try {
@@ -739,10 +739,7 @@ export const createSiloSeerr = ({call, library = null, baseUrl = '', random = Ma
 		return {
 			allowed: answer.state === 'available' && answer.allowed === true && categories.length > 0,
 			categories,
-			commentsSupported: answer.comments_supported === true,
-			sharedWithTracker: answer.shared_with_tracker === true,
-			// The categories Silo passes on to the tracker; none listed means all of them.
-			trackerCategories: list(answer.tracker_categories).filter((c) => typeof c === 'string')
+			sharedWithTracker: answer.shared_with_tracker === true
 		};
 	};
 

@@ -55,7 +55,7 @@ const resolveTarget = async (item) => {
 const SILO_ISSUE_KINDS = { Movie: 'movie', Series: 'series', Season: 'season', Episode: 'episode' }
 
 // What Silo's issue reporting files a library title under, or null for anything it can't take.
-export const siloIssueKind = (item) => (item && item.Id && !isSeerrOnlyItem(item) && SILO_ISSUE_KINDS[item.Type]) || null
+const siloIssueKind = (item) => (item && item.Id && !isSeerrOnlyItem(item) && SILO_ISSUE_KINDS[item.Type]) || null
 
 // On Silo, Report Issue goes to Silo's own issues and doesn't need Seerr to know the title. Undefined off Silo (the
 // Seerr side decides), null when Silo doesn't take reports for this title or viewer. Seerr's own report flow never
@@ -69,7 +69,7 @@ const loadSiloIssues = async (item) => {
   const status = await seerrApi.siloIssueStatus().catch(() => ({ allowed: false }))
   if (!status) return undefined
   if (!status.allowed) return null
-  return { kind, contentId: item.Id, categories: status.categories, sharedWithTracker: status.sharedWithTracker, trackerCategories: status.trackerCategories || [] }
+  return { kind, contentId: item.Id, categories: status.categories, sharedWithTracker: status.sharedWithTracker }
 }
 
 // `showsSection` is the viewer's detail sections setting.

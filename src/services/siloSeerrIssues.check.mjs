@@ -18,23 +18,21 @@ const setup = (routes) => {
     calls.push({ path, ...options })
     const answer = routes[`${options.method || 'GET'} ${path}`]
     if (answer instanceof Error) throw answer
-    return typeof answer === 'function' ? answer(options) : answer
+    return answer
   }
   return { seerr: createSiloSeerr({ call, baseUrl: 'http://silo/' }), calls }
 }
 
-const on = { state: 'available', allowed: true, categories: ['video', 'audio', 'subtitles', 'metadata', 'version', 'other'], comments_supported: true, shared_with_tracker: true }
-let { seerr } = setup({ 'GET /api/v2/issues/status': on })
-assert.deepEqual(await seerr.issueStatus(), { allowed: true, categories: on.categories, commentsSupported: true, sharedWithTracker: true, trackerCategories: [] })
+const statusFor = (answer) => setup({ 'GET /api/v2/issues/status': answer }).seerr.issueStatus()
+const on = { state: 'available', allowed: true, categories: ['video', 'audio', 'subtitles', 'metadata', 'version', 'other'], shared_with_tracker: true }
+assert.deepEqual(await statusFor(on), { allowed: true, categories: on.categories, sharedWithTracker: true })
 
 // Off, not allowed, no categories, no feature (404) or turned off (409): not allowed.
 for (const answer of [{ ...on, state: 'disabled' }, { ...on, allowed: false }, { ...on, categories: [] }, refused(404), refused(409, 'capability_disabled')]) {
-  ;({ seerr } = setup({ 'GET /api/v2/issues/status': answer }))
-  assert.equal((await seerr.issueStatus()).allowed, false, JSON.stringify(answer))
+  assert.equal((await statusFor(answer)).allowed, false, JSON.stringify(answer))
 }
 // Anything else is the caller's to handle.
-;({ seerr } = setup({ 'GET /api/v2/issues/status': refused(500) }))
-await assert.rejects(seerr.issueStatus(), (e) => e.status === 500)
+await assert.rejects(statusFor(refused(500)), (e) => e.status === 500)
 
 // The report names the title by its library id, trims the text and leaves an empty one out.
 const s = setup({ 'POST /api/v2/issues': { id: '9' } })
