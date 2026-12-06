@@ -193,9 +193,16 @@ export const rowsColumn = ({ s, t, items, rows, modern, focusFirst = false, caro
   const ctx = baseCtx(s, t, modern, colW, screenW, ratingsH, lines)
   const carousel = modern && (carouselStyle !== undefined && carouselStyle !== null ? carouselStyle : s.homeRowsStyle === 'carousel')
   const rowSettings = { ...s, homeRowsStyle: modern ? 'v2' : 'v1' }
+  // There are only two answers, and copying every setting for each row took a fifth of opening
+  // Settings on webOS 3.
+  const gaps = {}
   const gapOf = (rowModern) => {
-    const spacing = homeRowSpacing({ ...s, homeRowsStyle: rowModern ? 'v2' : 'v1' })
-    return spacing === null ? 540 : spacing / 2
+    const style = rowModern ? 'v2' : 'v1'
+    if (gaps[style] === undefined) {
+      const spacing = homeRowSpacing({ ...s, homeRowsStyle: style })
+      gaps[style] = spacing === null ? 540 : spacing / 2
+    }
+    return gaps[style]
   }
   // A sample row takes the shape Home gives the row it stands for.
   const sampleShape = (row, cardType) => classicShape(rowCardType({ ...row, type: cardType }, rowSettings), rowImageType(row, rowSettings))

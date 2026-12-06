@@ -1,6 +1,6 @@
 // Jellyfin image URLs for cards and backdrops, sized for the 1920x1080 stage. Images are
 // served without auth, so the renderer can load them straight from the server.
-import { getImageUrl, getBackdropId } from '../utils/helpers.js'
+import { getImageUrl, getBackdropId, jpegFormat } from '../utils/helpers.js'
 import { getServerUrl } from '../services/jellyfinApi.js'
 import { isSiloServer, siloImageUrl } from '../utils/siloUrls.js'
 
@@ -9,13 +9,13 @@ const server = () => getServerUrl()
 export const posterUrl = (item, maxHeight = 360) => {
   if (!item) return ''
   if (item.ImageTags && item.ImageTags.Primary) {
-    return getImageUrl(server(), item.Id, 'Primary', { maxHeight, quality: 80, tag: item.ImageTags.Primary })
+    return getImageUrl(server(), item.Id, 'Primary', { maxHeight, quality: 80, tag: item.ImageTags.Primary, format: jpegFormat('Primary', item.Type) })
   }
   if (item.SeriesId && item.SeriesPrimaryImageTag) {
-    return getImageUrl(server(), item.SeriesId, 'Primary', { maxHeight, quality: 80, tag: item.SeriesPrimaryImageTag })
+    return getImageUrl(server(), item.SeriesId, 'Primary', { maxHeight, quality: 80, tag: item.SeriesPrimaryImageTag, format: jpegFormat('Primary', 'Series') })
   }
   if (item.AlbumId && item.AlbumPrimaryImageTag) {
-    return getImageUrl(server(), item.AlbumId, 'Primary', { maxHeight, quality: 80, tag: item.AlbumPrimaryImageTag })
+    return getImageUrl(server(), item.AlbumId, 'Primary', { maxHeight, quality: 80, tag: item.AlbumPrimaryImageTag, format: jpegFormat('Primary', 'MusicAlbum') })
   }
   return ''
 }

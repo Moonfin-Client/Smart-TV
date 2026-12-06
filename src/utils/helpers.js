@@ -1,6 +1,7 @@
 import {buildQueryString} from './urlCompat';
 import {isPlexServer, plexImageUrl} from './plexUrls';
 import {isSiloServer, siloImageUrl} from './siloUrls';
+import {legacy} from '../ui/tier';
 
 export const formatDuration = (ticks) => {
 	if (!ticks) return '';
@@ -13,6 +14,22 @@ export const formatDuration = (ticks) => {
 	return `${minutes}m`;
 };
 
+// Legacy engines decode every picture on the main thread, and WebP there takes over twice as long as
+// JPEG. The server sends WebP to any browser that takes it, so they ask for JPEG wherever a picture
+// has no transparency: landscape art always, and Primary only for items whose Primary is a photo or
+// cover art, since a channel's or studio's can be a logo.
+const OPAQUE_TYPES = {Backdrop: true, Thumb: true, Banner: true, Screenshot: true, Chapter: true};
+const OPAQUE_PRIMARY = {
+	Movie: true, Series: true, Season: true, Episode: true, BoxSet: true, Video: true, MusicVideo: true, Trailer: true,
+	MusicAlbum: true, Audio: true, Program: true, Recording: true, Person: true, Book: true, AudioBook: true,
+};
+export const jpegFormat = (imageType, itemType) => {
+	if (!legacy) return undefined;
+	// The type may carry an index, as in Backdrop/1.
+	const type = String(imageType).split('/')[0];
+	return OPAQUE_TYPES[type] || (type === 'Primary' && OPAQUE_PRIMARY[itemType]) ? 'Jpg' : undefined;
+};
+
 export const getImageUrl = (serverUrl, itemId, imageType = 'Primary', options = {}) => {
 	if (serverUrl && isPlexServer(serverUrl)) return plexImageUrl(serverUrl, itemId, imageType, options);
 	if (isSiloServer(serverUrl)) return siloImageUrl(serverUrl, itemId, imageType, options);
@@ -22,6 +39,8 @@ export const getImageUrl = (serverUrl, itemId, imageType = 'Primary', options = 
 	if (options.maxHeight) params.maxHeight = options.maxHeight;
 	if (options.quality) params.quality = options.quality;
 	if (options.tag) params.tag = options.tag;
+	const format = options.format || jpegFormat(imageType);
+	if (format) params.format = format;
 	const queryString = buildQueryString(params);
 	return `${serverUrl}/Items/${itemId}/Images/${imageType}${queryString ? '?' + queryString : ''}`;
 };

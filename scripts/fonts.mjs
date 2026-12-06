@@ -30,6 +30,21 @@ const hasAll = (json, chars) => {
   return true
 }
 
+// Stores the kerning as the table the renderer looks pairs up in, by second glyph then first, and
+// drops the whitespace, so webOS 3 parses the atlas faster.
+const compact = (json) => {
+  const text = readFileSync(json, 'utf8')
+  const data = JSON.parse(text)
+  if (data.kernings) {
+    const table = {}
+    for (const k of data.kernings) if (k) (table[k.second] ||= {})[k.first] = k.amount
+    delete data.kernings
+    data.kerningTable = table
+  }
+  const out = JSON.stringify(data)
+  if (out !== text) writeFileSync(json, out)
+}
+
 const gaps = {}
 for (const f of readdirSync(dir).filter((n) => n.endsWith('.ttf'))) {
   const base = f.replace(/\.ttf$/, '')
@@ -42,13 +57,17 @@ for (const f of readdirSync(dir).filter((n) => n.endsWith('.ttf'))) {
   if (lacks) gaps[base] = lacks
   writeFileSync(cfg, JSON.stringify({ charset, textureSize: 1024 }))
   const json = join(dir, `${base}.msdf.json`)
-  if (!force && mtime(json) > mtime(join(dir, f)) && hasAll(json, charset)) continue
+  if (!force && mtime(json) > mtime(join(dir, f)) && hasAll(json, charset)) {
+    compact(json)
+    continue
+  }
   const tmp = mkdtempSync(join(tmpdir(), 'msdf-'))
   setGeneratePaths(dir, tmp, cfg)
   const info = await genFont(f, 'msdf')
   if (!info) throw new Error(`MSDF generation failed for ${f}`)
   await adjustFont(info)
   copyFileSync(info.jsonPath, json)
+  compact(json)
   execFileSync('magick', [info.pngPath, '-define', 'webp:lossless=true', '-define', 'webp:exact=true', '-define', 'webp:method=6', join(dir, `${base}.msdf.webp`)])
   rmSync(tmp, { recursive: true, force: true })
   console.log(`atlas for ${base}`)

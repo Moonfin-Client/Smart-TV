@@ -10,12 +10,13 @@ export const FONTS = [
   { family: 'roboto-medium-web', type: 'web', file: 'fonts/Roboto-Medium.ttf' },
   { family: 'roboto-bold-web', type: 'web', file: 'fonts/Roboto-Bold.ttf' },
   // The MakD media bar's faces, Archivo Narrow cut from its variable font. They're the ArchivoNarrow
-  // theme font too, and load at launch since MakD sets text in them under every theme.
-  { family: 'archivo-narrow', type: 'msdf', file: 'fonts/ArchivoNarrow-Regular.ttf' },
-  { family: 'archivo-narrow-medium', type: 'msdf', file: 'fonts/ArchivoNarrow-Medium.ttf' },
-  { family: 'archivo-narrow-semibold', type: 'msdf', file: 'fonts/ArchivoNarrow-SemiBold.ttf' },
-  { family: 'archivo-narrow-bold', type: 'msdf', file: 'fonts/ArchivoNarrow-Bold.ttf' },
-  { family: 'noto-sans', type: 'msdf', file: 'fonts/NotoSans-Regular.ttf' },
+  // theme font too. `lazy` ones load when text first uses them, since these five took about 0.8 s of a
+  // webOS 3 launch that draws none of them.
+  { family: 'archivo-narrow', type: 'msdf', file: 'fonts/ArchivoNarrow-Regular.ttf', lazy: true },
+  { family: 'archivo-narrow-medium', type: 'msdf', file: 'fonts/ArchivoNarrow-Medium.ttf', lazy: true },
+  { family: 'archivo-narrow-semibold', type: 'msdf', file: 'fonts/ArchivoNarrow-SemiBold.ttf', lazy: true },
+  { family: 'archivo-narrow-bold', type: 'msdf', file: 'fonts/ArchivoNarrow-Bold.ttf', lazy: true },
+  { family: 'noto-sans', type: 'msdf', file: 'fonts/NotoSans-Regular.ttf', lazy: true },
   { family: 'archivo-narrow-web', type: 'web', file: 'fonts/ArchivoNarrow-Regular.ttf' },
   { family: 'archivo-narrow-medium-web', type: 'web', file: 'fonts/ArchivoNarrow-Medium.ttf' },
   { family: 'archivo-narrow-semibold-web', type: 'web', file: 'fonts/ArchivoNarrow-SemiBold.ttf' },
@@ -51,6 +52,12 @@ const themeAtlas = (f) => f.type === 'msdf' && !!f.font
 
 // What launch loads. The theme atlases are 10 MB of the 27 MB of textures the atlases take, so each
 // waits until the active theme sets text in its font (themeFonts).
-export const rendererFonts = (webos) => FONTS.filter((f) => !themeAtlas(f) && (!f.webos || webos)).map(forRenderer)
+export const rendererFonts = (webos) => FONTS.filter((f) => !themeAtlas(f) && !f.lazy && (!f.webos || webos)).map(forRenderer)
+
+// Finds a family's atlas, for the renderer to load when text first uses it.
+export const fontOnDemand = (family) => {
+  const f = FONTS.find((x) => x.type === 'msdf' && x.family === family)
+  return f ? forRenderer(f) : null
+}
 
 export const themeFonts = (name) => FONTS.filter((f) => themeAtlas(f) && f.font === name).map(forRenderer)

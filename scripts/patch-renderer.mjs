@@ -1061,6 +1061,14 @@ patch(
   `    const kernings = buildKerningTable(fontData.kernings);
     /* moonfin: kerning list let go */ fontData.kernings = null;`
 )
+// scripts/fonts.mjs stores the kerning as that table already, which webOS 3 parses in a third of the
+// time the list of pairs took.
+patch(
+  sdfHandler,
+  '/* moonfin: kerning comes as a table */',
+  `    const kernings = buildKerningTable(fontData.kernings);`,
+  `    const kernings = /* moonfin: kerning comes as a table */ fontData.kerningTable !== undefined ? fontData.kerningTable : buildKerningTable(fontData.kernings);`
+)
 
 // The renderer uploads decoded images oldest first, and only one a frame while anything animates,
 // so on Home the row cards waiting in the preload margin went up ahead of the media bar's backdrop
@@ -1347,6 +1355,52 @@ patch(
 };`
 )
 
+// A text shadow was painted into one shared canvas and read back with getImageData, which stalled
+// webOS 3 for 30 to 45 ms a shadow. Each shadow now paints its own canvas when its texture loads,
+// and the canvas is uploaded directly in 1 to 4 ms, then emptied. A texture freed for memory paints
+// again when it reloads.
+patch(
+  text,
+  '/* moonfin: a shadow paints its own canvas */',
+  `            const canvas = shadowCanvas || (shadowCanvas = stage.platform.createCanvas());`,
+  `            /* moonfin: a shadow paints its own canvas */ const paint = () => {
+            const canvas = stage.platform.createCanvas();`
+)
+patch(
+  text,
+  '/* moonfin: a shadow paints when it loads */',
+  `            const texture = stage.txManager.createTexture('ImageTexture', {
+                premultiplyAlpha: true,
+                src: ctx.getImageData(0, 0, w, h),`,
+  `            return canvas;
+            };
+            const texture = stage.txManager.createTexture('ImageTexture', {
+                premultiplyAlpha: true,
+                /* moonfin: a shadow paints when it loads */ src: paint,`
+)
+patch(
+  core + 'textures/Texture.js',
+  '/* moonfin: an uploaded canvas lets its pixels go */',
+  `        data.removeAttribute('src');
+    }
+};`,
+  `        data.removeAttribute('src');
+    }
+    /* moonfin: an uploaded canvas lets its pixels go */
+    else if (typeof HTMLCanvasElement !== 'undefined' && data instanceof HTMLCanvasElement) {
+        data.width = 0;
+        data.height = 0;
+    }
+};`
+)
+patch(
+  core + 'renderers/webgl/WebGlCtxTexture.js',
+  '/* moonfin: a canvas goes up as it is */',
+  `            isHTMLImageElement(tdata) === true) {`,
+  `            isHTMLImageElement(tdata) === true ||
+            /* moonfin: a canvas goes up as it is */ (typeof HTMLCanvasElement !== 'undefined' && tdata instanceof HTMLCanvasElement)) {`
+)
+
 // A removed tree's nodes kept their children and parents, so anything still holding one of them held
 // the whole page it was on. Chrome 38's V8 keeps the first closure each JSX props shape had (in its
 // map transitions), and through it the scope that made it, so Settings' first instance stayed alive
@@ -1502,6 +1556,139 @@ patch(
   `    return /\\.(svg)(\\?.*)?$/.test(url);`,
   `    /* moonfin: svg by path segment */
     return /(\\.svg|\\/svg)(\\?.*)?$/.test(url);`
+)
+
+// Each render burst ended with a gl.getError() probe for running out of GPU memory, and getError
+// waits for the GPU to finish everything queued, about 26 ms after every key press on webOS 3. GL
+// errors stay set until they're read, so probing every 5 s at most still catches them.
+patch(
+  core + 'platforms/web/WebPlatform.js',
+  '/* moonfin: the memory probe waits between reads */',
+  `                    if (stage.renderer.checkForOutOfMemory() === true) {
+                        stage.txMemManager.handleOutOfMemory();
+                    }`,
+  `                    /* moonfin: the memory probe waits between reads */
+                    if (currentTime - lastMemoryProbe >= 5000) {
+                        lastMemoryProbe = currentTime;
+                        if (stage.renderer.checkForOutOfMemory() === true) {
+                            stage.txMemManager.handleOutOfMemory();
+                        }
+                    }`
+)
+patch(
+  core + 'platforms/web/WebPlatform.js',
+  'let lastMemoryProbe',
+  `        let scheduled = false;`,
+  `        let scheduled = false;
+        let lastMemoryProbe = -Infinity;`
+)
+
+// Every shader node built a getter and setter closure per prop with Object.defineProperty, which is
+// slow on V8 3.28 and took 243 ms of opening Settings on webOS 3. The accessors only differ by key,
+// so each shader type now defines them once on a shared prototype that finds its node through
+// moonfinShaderNode.
+patch(
+  core + 'renderers/CoreShaderNode.js',
+  '/* moonfin: shader props share their accessors */',
+  `    defineProps(props) {
+        const definedProps = {};
+        for (const key in props) {
+            const propConfig = this.shaderType.props[key];
+            const isAdvancedProp = isAdvancedShaderProp(propConfig);
+            Object.defineProperty(definedProps, key, {
+                get: () => {
+                    return this.resolvedProps[key];
+                },
+                set: (value) => {
+                    // this.resolvedProps![key as keyof Props] = value;
+                    if (isAdvancedProp === true && propConfig.resolve !== undefined) {
+                        this.resolvedProps[key] = propConfig.resolve(value, this.resolvedProps);
+                    }
+                    else if (isAdvancedProp === true && propConfig.set !== undefined) {
+                        propConfig.set(value, this.resolvedProps);
+                    }
+                    else {
+                        this.resolvedProps[key] = value;
+                    }
+                    this._valueKeyDirty = true;
+                    if (this.update !== undefined && this.node !== null) {
+                        this.node.setUpdateType(UpdateType.RecalcUniforms);
+                    }
+                    else {
+                        this.stage.requestRender();
+                    }
+                },
+            });
+        }
+        this.definedProps = definedProps;
+    }`,
+  `    /* moonfin: shader props share their accessors */
+    defineProps(props) {
+        const type = this.shaderType;
+        let proto = type.moonfinPropsProto;
+        if (proto === undefined) {
+            proto = {};
+            for (const key in type.props)
+                defineShaderProp(proto, key, type.props[key]);
+            type.moonfinPropsProto = proto;
+        }
+        const definedProps = Object.create(proto);
+        definedProps.moonfinShaderNode = this;
+        for (const key in props) {
+            if (!(key in proto))
+                defineShaderProp(definedProps, key, type.props[key]);
+        }
+        this.definedProps = definedProps;
+    }`
+)
+patch(
+  core + 'renderers/CoreShaderNode.js',
+  'const defineShaderProp',
+  `export class CoreShaderNode {`,
+  `const defineShaderProp = (target, key, propConfig) => {
+    const isAdvancedProp = isAdvancedShaderProp(propConfig);
+    Object.defineProperty(target, key, {
+        get() {
+            return this.moonfinShaderNode.resolvedProps[key];
+        },
+        set(value) {
+            const node = this.moonfinShaderNode;
+            if (isAdvancedProp === true && propConfig.resolve !== undefined) {
+                node.resolvedProps[key] = propConfig.resolve(value, node.resolvedProps);
+            }
+            else if (isAdvancedProp === true && propConfig.set !== undefined) {
+                propConfig.set(value, node.resolvedProps);
+            }
+            else {
+                node.resolvedProps[key] = value;
+            }
+            node._valueKeyDirty = true;
+            if (node.update !== undefined && node.node !== null) {
+                node.node.setUpdateType(UpdateType.RecalcUniforms);
+            }
+            else {
+                node.stage.requestRender();
+            }
+        },
+    });
+};
+export class CoreShaderNode {`
+)
+
+// A text whose font isn't loaded or loading falls back to the canvas engine for good, so a font
+// launch skipped starts loading the moment text asks for it. Loading registers the font before it
+// returns, so that same text takes SDF and waits for the atlas.
+patch(
+  core + 'Stage.js',
+  '/* moonfin: fonts load on demand */',
+  `        // First check SDF
+        if (this.fontHandlers['sdf']?.canRenderFont(trProps) === true) {`,
+  `        /* moonfin: fonts load on demand */
+        if (this.loadFontOnDemand !== undefined && this.fontHandlers['sdf']?.canRenderFont(trProps) !== true) {
+            this.loadFontOnDemand(trProps.fontFamily);
+        }
+        // First check SDF
+        if (this.fontHandlers['sdf']?.canRenderFont(trProps) === true) {`
 )
 
 if (failed) process.exit(1)

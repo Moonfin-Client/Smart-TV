@@ -21,7 +21,7 @@ registerHooks({
 const settings = await import('../state/settings.js')
 const { theme, navSurfaceFill, navSurfacePanel } = await import('../ui/theme.js')
 const text = await import('../ui/text.js')
-const { FONTS, rendererFonts, themeFonts } = await import('../ui/fonts.js')
+const { FONTS, fontOnDemand, rendererFonts, themeFonts } = await import('../ui/fonts.js')
 const { builtInFocusColor, registerStoreTheme, resolveThemeById } = await import('./themeRegistry.js')
 const { parseThemeSpec } = await import('./themeSpec.js')
 const { homeLook } = await import('../ui/components/home/look.js')
@@ -192,7 +192,7 @@ const tinted = use('tinted_scrim')
 assert.equal(tinted.scrimA(0.5), '#10203080')
 assert.equal(tinted.scrimRgb, '16, 32, 48')
 
-// Fonts: ArchivoNarrow works as fontFamily or bodyFontFamily, and its atlases already load at launch.
+// Fonts: ArchivoNarrow works as fontFamily or bodyFontFamily, and its atlases load when text first asks.
 community('archivo', { fontFamily: 'ArchivoNarrow' })
 use('archivo')
 assert.equal(text.uiFont('regular'), 'archivo-narrow')
@@ -208,7 +208,11 @@ assert.deepEqual(text.faceMetrics('archivo-narrow-medium-web'), { asc: 1.035, de
 assert.equal(text.cssShift(24, 'archivo-narrow-bold'), 0)
 assert.deepEqual(themeFonts('ArchivoNarrow'), [])
 const launched = rendererFonts(false).map((f) => f.fontFamily)
-for (const face of ['archivo-narrow', 'archivo-narrow-medium', 'archivo-narrow-bold']) assert.ok(launched.includes(face), face)
+for (const face of ['archivo-narrow', 'archivo-narrow-medium', 'archivo-narrow-bold']) {
+  assert.ok(!launched.includes(face), face)
+  assert.equal(fontOnDemand(face).fontFamily, face)
+}
+assert.equal(fontOnDemand('archivo-narrow-web'), null)
 for (const face of ['archivo-narrow-web', 'archivo-narrow-medium-web', 'archivo-narrow-bold-web']) assert.ok(FONTS.some((f) => f.family === face), face)
 community('archivo_body', { fontFamily: 'NeonPulseDisplay', bodyFontFamily: 'ArchivoNarrow' })
 use('archivo_body')

@@ -12,6 +12,8 @@ registerHooks({
     return next(url, url.endsWith('.json') ? { ...ctx, importAttributes: { type: 'json' } } : ctx)
   },
 })
+// URLs as a modern engine builds them. utils/jpegFormat.check.mjs covers the legacy ones.
+globalThis.createImageBitmap = () => {}
 const { backdropIntervalMs, createBackdropCycler, detailBackdropUrls, glassBackdropUrl } = await import('./detailsBackdropCycle.js')
 const { siloItemToBaseItem } = await import('../../services/siloMapper.js')
 const { registerSiloImage, registerSiloServer, siloImageTagFor } = await import('../../utils/siloUrls.js')

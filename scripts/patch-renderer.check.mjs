@@ -70,4 +70,54 @@ box.w = 1526
 assert.equal(filled.h, 1990)
 assert.equal(filled.w, 1526)
 assert.equal(flexed.h, 50)
+
+// Shader props share one set of accessors per shader type, and each node still reads and writes its
+// own values, through a prop's resolve or set where it has one.
+const { CoreShaderNode } = await import(join(root, 'node_modules/@solidtv/renderer/dist/src/core/renderers/CoreShaderNode.js'))
+let renders = 0
+const shaderType = { props: { radius: { default: 0, resolve: (v) => v * 2 }, color: 0, spread: { default: 1, set: (v, p) => { p.spread = v + 1 } } } }
+const stage = { requestRender: () => renders++ }
+const a = new CoreShaderNode('k', shaderType, stage, { radius: 0, color: 0, spread: 1 })
+const b = new CoreShaderNode('k', shaderType, stage, { radius: 4, color: 9, spread: 1, extra: 3 })
+a.props.radius = 5
+a.props.color = 7
+a.props.spread = 2
+assert.deepEqual([a.resolvedProps.radius, a.resolvedProps.color, a.resolvedProps.spread], [10, 7, 3])
+assert.deepEqual([b.props.radius, b.props.color, b.props.extra], [4, 9, 3])
+assert.equal(Object.getPrototypeOf(a.props), Object.getPrototypeOf(b.props))
+assert.equal(renders, 3)
+let flagged = 0
+b.update = () => {}
+b.node = { setUpdateType: () => flagged++ }
+b.props.extra = 8
+assert.equal(b.resolvedProps.extra, 8)
+assert.equal(flagged, 1)
+
+// Text in a font launch skipped asks for its atlas and takes SDF. A font with no atlas takes canvas.
+const { Stage } = await import(join(root, 'node_modules/@solidtv/renderer/dist/src/core/Stage.js'))
+const registered = {}
+const asked = []
+const fakeStage = {
+  fontHandlers: { sdf: { canRenderFont: (p) => registered[p.fontFamily] === true } },
+  textRenderers: { sdf: 'sdf', canvas: 'canvas' },
+  hasCanvasEngine: true,
+  loadFontOnDemand: (family) => {
+    asked.push(family)
+    if (family === 'lazy') registered[family] = true
+  },
+}
+assert.equal(Stage.prototype.resolveTextRenderer.call(fakeStage, { fontFamily: 'lazy' }), 'sdf')
+assert.equal(Stage.prototype.resolveTextRenderer.call(fakeStage, { fontFamily: 'lazy' }), 'sdf')
+assert.equal(Stage.prototype.resolveTextRenderer.call(fakeStage, { fontFamily: 'lazy-web' }), 'canvas')
+assert.deepEqual(asked, ['lazy', 'lazy-web'])
+
+// Every atlas stores its kerning as the renderer's table, with Roboto's "AV" kerned.
+const { readdirSync, readFileSync } = await import('node:fs')
+const fonts = join(here, '../public/fonts')
+for (const f of readdirSync(fonts).filter((n) => n.endsWith('.msdf.json'))) {
+  const data = JSON.parse(readFileSync(join(fonts, f), 'utf8'))
+  assert.equal(data.kernings, undefined, f)
+  assert.equal(typeof data.kerningTable, 'object', f)
+}
+assert.ok(JSON.parse(readFileSync(join(fonts, 'Roboto-Regular.msdf.json'), 'utf8')).kerningTable[86][65] < 0)
 console.log('patch-renderer ok')
