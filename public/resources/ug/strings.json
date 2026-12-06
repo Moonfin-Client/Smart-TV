@@ -1030,5 +1030,8 @@
     "Date Added (Oldest First)": "قوشۇلغان چېسلا (كونىسى ئالدىدا)",
     "Go to Album": "ئالبۇمغا بېرىڭ",
     "Go to Artist": "سەنئەتكارغا بېرىڭ",
-    "This theme couldn't be loaded.": "بۇ تېمىنى يۈكلىگىلى بولمىدى."
+    "This theme couldn't be loaded.": "بۇ تېمىنى يۈكلىگىلى بولمىدى.",
+    "Syncing playback to {groupName}": "قويۇش {groupName} بىلەن ماسقەدەملىنىۋاتىدۇ",
+    "SyncPlay Group": "SyncPlay گۇرۇپپىسى",
+    "Options": "تاللانمىلار"
 }
