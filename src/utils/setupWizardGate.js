@@ -21,12 +21,10 @@ const SETUP_QUESTION_STEPS = [
 	{step: 'detailStyle', settingKey: 'detailScreenStyle'}
 ];
 
-// The style setting for the bar at each navbar position. The style step follows the navbar
-// question and asks about the bar picked there.
 export const NAVBAR_STYLE_KEYS = {top: 'topNavbarStyle', left: 'sidebarStyle'};
 
 export const SETUP_QUESTION_KEYS = SETUP_QUESTION_STEPS.map((entry) => entry.settingKey)
-	.concat(Object.keys(NAVBAR_STYLE_KEYS).map((position) => NAVBAR_STYLE_KEYS[position]));
+	.concat(Object.values(NAVBAR_STYLE_KEYS));
 
 // The settings store rewrites its whole blob on every save, so key presence
 // alone can't say whether a person ever chose a value. The settings code
@@ -84,8 +82,6 @@ export const remainingSteps = () => {
 export const answeredNavbarStyles = () => (rerunning ? [] : Object.keys(NAVBAR_STYLE_KEYS)
 	.filter((position) => answeredKeys[NAVBAR_STYLE_KEYS[position]]));
 
-// [steps] as the user sees them with the navbar at [position]. The style step drops out when
-// that bar's style is in [answeredStyles].
 export const visibleSteps = (steps, position, answeredStyles) => steps.filter((step) => (
 	step !== 'navbarStyle' || answeredStyles.indexOf(position) < 0
 ));

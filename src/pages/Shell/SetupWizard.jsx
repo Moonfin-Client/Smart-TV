@@ -80,9 +80,8 @@ export default function SetupWizard() {
     return held != null ? held : settings.get(key)
   }
   const position = () => (selectedFor('navbarPosition') === 'left' ? 'left' : 'top')
-  // The style step comes and goes with the navbar answer, which the user changes on the navbar
-  // step before it. A settings pull only lands mid-wizard on a rerun, and a rerun always shows
-  // the step, so s.cur stays put.
+  // The style step comes and goes with the bar picked on the step before it. A rerun always shows it, so a
+  // settings pull during one leaves s.cur where it was.
   const steps = createMemo(() => visibleSteps(s.steps, position(), s.answeredStyles))
   const step = () => (s.ready ? steps()[s.cur] : '')
   const info = () => STEP_INFO[step() === 'navbarStyle' ? NAVBAR_STYLE_KEYS[position()] : step()] || null
@@ -342,8 +341,6 @@ export default function SetupWizard() {
   }
   // Theme is written straight away rather than held back with the rest, so the wizard restyles around you.
   const pickOption = (value) => {
-    // A settings pull can swap the bar under the style step, leaving focus on the other bar's option.
-    if (!options().some((o) => o.value === value)) return
     if (info().settingKey) pick(info().settingKey, value)
     else settings.update({ visualTheme: value, customThemeId: value, focusBorderColor: builtInFocusColor(value) })
   }
@@ -424,8 +421,7 @@ export default function SetupWizard() {
     if (step() === 'navbarStyle') return { kind: 'navbar', position: position() }
     return wizardPick(step(), shown().value, selectedFor('featuredBarStyle') || 'moonfin')
   })
-  // The row style tried with the row types saving it would write, so the preview shows their Details, and the bar
-  // style tried on the bar.
+  // The row style tried with the row types saving it would write, so the preview shows their Details.
   const stageTried = createMemo(() => {
     if (!shown()) return null
     if (step() === 'homeRows') return withRowTypesPatch(settings.all(), { homeRowsStyle: shown().value })
