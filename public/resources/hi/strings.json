@@ -1030,5 +1030,8 @@
     "Date Added (Oldest First)": "जोड़ने की तिथि (सबसे पुराना पहले)",
     "Go to Album": "एल्बम पर जाएँ",
     "Go to Artist": "कलाकार के पास जाएँ",
-    "This theme couldn't be loaded.": "यह थीम लोड नहीं हो सकी।"
+    "This theme couldn't be loaded.": "यह थीम लोड नहीं हो सकी।",
+    "Syncing playback to {groupName}": "{groupName} के साथ प्लेबैक सिंक हो रहा है",
+    "SyncPlay Group": "SyncPlay समूह",
+    "Options": "विकल्प"
 }
