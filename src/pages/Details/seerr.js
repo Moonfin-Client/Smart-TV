@@ -5,7 +5,7 @@
 // ui/components/seerr/SeerrStatusDownloads.jsx (withDownloads, pollSeerr).
 import $L from '../../services/i18n.js'
 import * as seerrApi from '../../services/seerrApi.js'
-import { api, getServerType } from '../../services/jellyfinApi.js'
+import { api, getServerType, getServerUrl } from '../../services/jellyfinApi.js'
 import { checkSeerr } from '../../state/seerr.js'
 import { MEDIA_STATUS, REQUEST_STATUS } from '../../utils/seerrStatus.js'
 import { getStatusPills, isSeasonRerequestable, seasonMarkerStatus } from '../../utils/seerrBadges.js'
@@ -58,11 +58,13 @@ const SILO_ISSUE_KINDS = { Movie: 'movie', Series: 'series', Season: 'season', E
 export const siloIssueKind = (item) => (item && item.Id && !isSeerrOnlyItem(item) && SILO_ISSUE_KINDS[item.Type]) || null
 
 // On Silo, Report Issue goes to Silo's own issues and doesn't need Seerr to know the title. Undefined off Silo (the
-// Seerr side decides), null when Silo doesn't take reports for this title or viewer.
+// Seerr side decides), null when Silo doesn't take reports for this title or viewer. Seerr's own report flow never
+// runs on Silo, and another server's item would be filed against the active Silo, so both get no Report Issue.
 const loadSiloIssues = async (item) => {
   if (getServerType() !== 'silo') return undefined
-  const kind = siloIssueKind(item)
-  if (!kind) return undefined
+  const foreign = item && item._serverUrl && item._serverUrl !== getServerUrl()
+  const kind = !foreign && siloIssueKind(item)
+  if (!kind) return null
   await Promise.resolve(checkSeerr()).catch(() => null)
   const status = await seerrApi.siloIssueStatus().catch(() => ({ allowed: false }))
   if (!status) return undefined
