@@ -1030,5 +1030,8 @@
     "Date Added (Oldest First)": "Қосылған күні (алдымен ескілері)",
     "Go to Album": "Альбомға өтіңіз",
     "Go to Artist": "Суретшіге өтіңіз",
-    "This theme couldn't be loaded.": "Бұл тақырыпты жүктеу мүмкін болмады."
+    "This theme couldn't be loaded.": "Бұл тақырыпты жүктеу мүмкін болмады.",
+    "Syncing playback to {groupName}": "Ойнату {groupName} тобымен синхрондалуда",
+    "SyncPlay Group": "SyncPlay тобы",
+    "Options": "Параметрлер"
 }
