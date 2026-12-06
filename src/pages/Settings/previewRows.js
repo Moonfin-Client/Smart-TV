@@ -124,7 +124,6 @@ export const SCENE_BY_KEY = {
 	detailShowTechnicalDetails: 'details',
 	detailShowFullDate: 'details',
 	detailOriginalTitleMode: 'details',
-	hideDetailsMediaDescription: 'details',
 	mediaDescriptionVisibility: 'details',
 	hideDetailsMediaDescriptionMovie: 'details',
 	hideDetailsMediaDescriptionShow: 'details',

@@ -370,7 +370,7 @@ export const profileToLocal = (serverProfile) => {
       local[localKey] = converted
     }
   }
-  // Legacy single-toggle profiles carry over to the granular Movie and Episode keys until set.
+  // The old single switch stands in for the movie and episode switches until those are set.
   if (typeof local.hideDetailsMediaDescription === 'boolean') {
     if (local.hideDetailsMediaDescriptionMovie === undefined) local.hideDetailsMediaDescriptionMovie = local.hideDetailsMediaDescription
     if (local.hideDetailsMediaDescriptionEpisode === undefined) local.hideDetailsMediaDescriptionEpisode = local.hideDetailsMediaDescription

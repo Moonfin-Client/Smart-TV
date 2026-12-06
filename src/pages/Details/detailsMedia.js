@@ -4,6 +4,8 @@
 import $L from '../../services/i18n.js';
 
 import {getImageUrl, videoResolutionLabel} from '../../utils/helpers';
+import {isKidsMode} from '../../utils/kidsMode';
+import {isSeerrOnlyItem} from '../../utils/seerrTarget';
 import {videoRangeBadges} from '../../utils/videoRange';
 
 // Caps that match the mobile clients, so a title forced down on one device looks the
@@ -31,6 +33,8 @@ const DESCRIPTION_SWITCHES = {
 };
 
 export const hidesMediaDescription = (item, settings) => {
+	// A Seerr title isn't in the library yet, so its summary stays to help decide on a request.
+	if (isSeerrOnlyItem(item) && !isKidsMode(settings)) return false;
 	const own = settings?.[DESCRIPTION_SWITCHES[item?.Type]];
 	if (typeof own === 'boolean') return own;
 	return settings?.hideDetailsMediaDescription === true && (item?.Type === 'Movie' || item?.Type === 'Episode');

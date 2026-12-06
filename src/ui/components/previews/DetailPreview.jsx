@@ -70,7 +70,7 @@ export default function DetailPreview(props) {
   const [fontsIn, setFontsIn] = createSignal(0)
   const shown = createMemo(() => {
     const list = props.items || []
-    return list.map((it) => (hidesMediaDescription({ Type: it.type || it.Type || 'Movie' }, props.s) ? { ...it, overview: '' } : it))
+    return list.map((it) => (hidesMediaDescription({ Type: it.type }, props.s) ? { ...it, overview: '' } : it))
   })
   const live = () => shown().length > 0
   const item = () => shown()[0] || null
