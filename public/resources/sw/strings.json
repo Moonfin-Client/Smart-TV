@@ -1030,5 +1030,8 @@
     "Date Added (Oldest First)": "Tarehe ya Kuongezwa (Za Zamani Kwanza)",
     "Go to Album": "Nenda kwa Albamu",
     "Go to Artist": "Nenda kwa Msanii",
-    "This theme couldn't be loaded.": "Mandhari hii haikuweza kupakiwa."
+    "This theme couldn't be loaded.": "Mandhari hii haikuweza kupakiwa.",
+    "Syncing playback to {groupName}": "Inasawazisha uchezaji na {groupName}",
+    "SyncPlay Group": "SyncPlay Kikundi",
+    "Options": "Chaguo"
 }
