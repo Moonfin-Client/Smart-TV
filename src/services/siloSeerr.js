@@ -215,15 +215,18 @@ export const createSiloSeerr = ({call, library = null, baseUrl = '', random = Ma
 	// Silo records requests against the account, while the app's user is a profile, so the account is the requests user.
 	const currentUser = async () => {
 		const manage = await isAdmin();
-		const account = await get('/account/me');
+		const [account, issues] = await Promise.all([
+			get('/account/me'),
+			issueStatus({refresh: true}).catch(() => ({available: false, allowed: false}))
+		]);
 		me = intOf(account.id) || 0;
 		myName = account.username == null ? null : String(account.username);
 		let permissions = PERM_REQUEST | PERM_REQUEST_MOVIE | PERM_REQUEST_TV;
 		if (manage) permissions |= PERM_MANAGE_REQUESTS;
 		// Silo's issues show on the Issues tab, where its admin manages them all. Reporting stays Silo's own (the details
 		// page asks issueStatus), so the create bit Seerr's Report Issue reads is never given.
-		const issues = await issueStatus({refresh: true}).catch(() => ({allowed: false}));
-		if (issues.available) permissions |= PERM_VIEW_ISSUES | (manage ? PERM_MANAGE_ISSUES : 0);
+		// The same rule the list reads by: the admin's queue whenever issues are on, a viewer's reports while allowed.
+		if (issues.available && (manage || issues.allowed)) permissions |= PERM_VIEW_ISSUES | (manage ? PERM_MANAGE_ISSUES : 0);
 		return {id: me, displayName: account.username, permissions};
 	};
 
@@ -854,6 +857,8 @@ export const createSiloSeerr = ({call, library = null, baseUrl = '', random = Ma
 			createdAt: r.created_at,
 			updatedAt: r.updated_at,
 			siloScope: queue ? 'issue' : 'report',
+			// A report on a title the viewer can't open anymore: Silo only lets it be withdrawn.
+			receipt: !queue && r.receipt === true,
 			reportCount: positive(r.report_count),
 			commentsClosed: !queue && issueState?.commentsSupported !== true,
 			commentsSharedWithTracker: shared
@@ -900,9 +905,18 @@ export const createSiloSeerr = ({call, library = null, baseUrl = '', random = Ma
 		return {total: open + closed, open, closed};
 	};
 	// An admin's status change and delete name the etag the issue was read with; Silo answers 412 when it changed since.
+	// Silo raises the etag with every comment, reply and joined report, so a 412 reads the issue again and tries once
+	// more with the new one.
 	const guarded = async (key, send) => {
 		if (!issueEtags[key]) await readIssue(key);
-		return send(issueEtags[key] ? {'If-Match': issueEtags[key]} : {});
+		try {
+			return await send(issueEtags[key] ? {'If-Match': issueEtags[key]} : {});
+		} catch (err) {
+			if (err.status !== 412) throw err;
+			delete issueEtags[key];
+			await readIssue(key);
+			return send(issueEtags[key] ? {'If-Match': issueEtags[key]} : {});
+		}
 	};
 	const commentOnIssue = async (key, message) => {
 		const queue = await isAdmin();
@@ -923,7 +937,7 @@ export const createSiloSeerr = ({call, library = null, baseUrl = '', random = Ma
 		try {
 			await guarded(key, (headers) => call(path, {method: 'PATCH', headers, body: {status: status === 'open' ? 'open' : 'resolved'}}));
 		} catch (err) {
-			// Changed since it was read: the thread shows it as it is now.
+			// Changed again between the two tries: the thread shows it as it is now.
 			if (err.status !== 412) throw err;
 		}
 		return readIssue(key);
@@ -1021,6 +1035,8 @@ export const createSiloSeerr = ({call, library = null, baseUrl = '', random = Ma
 		}
 		if (parts[0] === 'issue') {
 			if (parts[1] === 'count') return issueCount();
+			// Reports go through Silo's own reporting (reportIssue), never Seerr's create.
+			if (verb === 'POST' && !parts[1]) throw new Error('Silo issues are reported through reportIssue');
 			if (!parts[1]) return issues(params);
 			const id = intOf(parts[1]);
 			if (id == null) return {};

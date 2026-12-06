@@ -21,6 +21,7 @@ export const tileActions = (request, { canManage, me }) => {
 // the whole queue.
 export const issueActions = (issue, { canManageIssues, me }) => {
   if (issue.siloScope) {
+    if (issue.receipt) return { canAct: false, canDelete: true, toggle: null }
     return { canAct: true, canDelete: true, toggle: issue.status === ISSUE_STATUS.OPEN ? 'resolve' : 'reopen' }
   }
   const creator = me != null && !!issue.createdBy && issue.createdBy.id != null && issue.createdBy.id === me

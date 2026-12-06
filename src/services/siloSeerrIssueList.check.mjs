@@ -101,12 +101,15 @@ const queued = {
   ],
   activity: [{ kind: 'comment', author: 'admin', author_name: 'Admin Ann', body: 'Looking', created_at: '2026-12-01T12:00:00Z' }],
 }
+// Silo's admin list carries no reports or activity; the issue's own read does.
+const { reports: _r, activity: _a, ...listed } = queued
 let patches = 0
+let deletes = 0
 ;({ seerr, calls } = setup({
   'GET /api/v2/admin/requests/capabilities': {},
   'GET /api/v2/account/me': { id: '1', username: 'admin' },
   'GET /api/v2/issues/status': status({ allowed: false }),
-  'GET /api/v2/admin/issues': { items: [queued] },
+  'GET /api/v2/admin/issues': { items: [listed] },
   'GET /api/v2/admin/issues/counts': { open: 4, resolved: 2, dismissed: 1 },
   'GET /api/v2/admin/issues/9': () => ({ ...queued, etag: patches ? 'v2' : 'v1' }),
   'POST /api/v2/admin/issues/9/replies': {},
@@ -114,7 +117,11 @@ let patches = 0
     patches++
     throw refused(412)
   },
-  'DELETE /api/v2/admin/issues/9': null,
+  'DELETE /api/v2/admin/issues/9': (o) => {
+    // A comment since the last read made the etag stale once.
+    if (++deletes === 1 && o.headers['If-Match'] === 'v1') throw refused(412)
+    return null
+  },
 }))
 const admin = await seerr.request('/auth/me')
 assert.equal(admin.permissions & (1048576 | 2097152), 1048576 | 2097152, 'manage and view issues')
@@ -125,21 +132,39 @@ it = page.results[0]
 assert.equal(calls.find((c) => c.path === '/api/v2/admin/issues').query.status, 'open')
 assert.equal(it.siloScope, 'issue')
 assert.equal(it.reportCount, 3)
-assert.deepEqual(it.createdBy, { id: 7, displayName: 'viewer' })
-assert.deepEqual(it.comments.map((c) => c.message), ['Out of sync', 'Looking'], 'reports and replies by time, empty reports left out')
+assert.equal(it.createdBy, null, 'the list names no reporter')
+const thread = await seerr.request(`/issue/${it.id}`)
+assert.deepEqual(thread.createdBy, { id: 7, displayName: 'viewer' })
+assert.deepEqual(thread.comments.map((c) => c.message), ['Out of sync', 'Looking'], 'reports and replies by time, empty reports left out')
 assert.equal(it.commentsClosed, false)
 // The poster lookup asked the library for the title (siloImageUrl answers once the item read recorded its address,
 // which this stub doesn't, so only the ask is checked).
 assert.deepEqual(calls.filter((c) => c.path === 'library').map((c) => c.ids), ['m-1'])
 await seerr.request(`/issue/${it.id}/comment`, { method: 'POST', body: { message: 'On it' } })
 assert.deepEqual(calls.find((c) => c.path === '/api/v2/admin/issues/9/replies').body, { body: 'On it' })
-// A stale etag (412) answers with the issue as it is now instead of failing.
+// A stale etag (412) is read again and tried once more; still refused, it answers with the issue as it is now.
 const after = await seerr.request(`/issue/${it.id}/resolved`, { method: 'POST' })
-const patch = calls.find((c) => c.method === 'PATCH')
-assert.deepEqual([patch.body, patch.headers], [{ status: 'resolved' }, { 'If-Match': 'v1' }])
+const tries = calls.filter((c) => c.method === 'PATCH')
+assert.deepEqual(tries.map((c) => [c.body.status, c.headers['If-Match']]), [['resolved', 'v1'], ['resolved', 'v2']])
 assert.equal(after.id, it.id)
 await seerr.request(`/issue/${it.id}`, { method: 'DELETE' })
-assert.deepEqual(calls.find((c) => c.method === 'DELETE').headers, { 'If-Match': 'v2' }, 'the etag from the last read')
+assert.deepEqual(calls.filter((c) => c.method === 'DELETE').map((c) => c.headers['If-Match']), ['v2'], 'the etag from the last read')
+// Seerr's create never reaches the list on Silo.
+await assert.rejects(seerr.request('/issue', { method: 'POST', body: { message: 'x' } }))
+
+// A viewer Silo doesn't allow to report gets no tab, and a report on a title that's gone can only be withdrawn.
+;({ seerr } = setup({
+  'GET /api/v2/admin/requests/capabilities': refused(403),
+  'GET /api/v2/account/me': { id: '7' },
+  'GET /api/v2/issues/status': status({ allowed: false }),
+}))
+assert.equal((await seerr.request('/auth/me')).permissions & 2097152, 0)
+;({ seerr } = setup({
+  'GET /api/v2/admin/requests/capabilities': refused(403),
+  'GET /api/v2/issues/status': status(),
+  'GET /api/v2/issues': { items: [{ ...report('5', 'open'), receipt: true, target: { kind: 'movie', content_id: '' } }] },
+}))
+assert.equal((await seerr.request('/issue?take=20&skip=0')).results[0].receipt, true)
 
 // Issues off: no bits, no shortcut, and a list that answers 409 reads as empty.
 ;({ seerr } = setup({

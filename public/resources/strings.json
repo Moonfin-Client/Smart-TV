@@ -3368,5 +3368,7 @@
     "Dismissed": "Dismissed",
     "Reported by {name} and {count} more": "Reported by {name} and {count} more",
     "Add a comment (also sent to the issue tracker)": "Add a comment (also sent to the issue tracker)",
-    "Withdraw Report": "Withdraw Report"
+    "Withdraw Report": "Withdraw Report",
+    "{count} reports": "{count} reports",
+    "Reply to everyone who reported this": "Reply to everyone who reported this"
 }

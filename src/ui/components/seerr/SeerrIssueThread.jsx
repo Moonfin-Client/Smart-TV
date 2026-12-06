@@ -36,7 +36,8 @@ export default function SeerrIssueThread(props) {
   const closeLabel = $L('Close')
   const sendLabel = $L('Send')
   // Silo can pass a viewer's comments on to the issue tracker its admins use, so the field says so.
-  const placeholder = () => (model().sharedWithTracker ? $L('Add a comment (also sent to the issue tracker)') : $L('Add a comment'))
+  // Silo's admin replies to everyone who reported it.
+  const placeholder = () => (model().sharedWithTracker ? $L('Add a comment (also sent to the issue tracker)') : model().repliesToAll ? $L('Reply to everyone who reported this') : $L('Add a comment'))
   let root
   let kb
   let alive = true
@@ -85,6 +86,7 @@ export default function SeerrIssueThread(props) {
       canAct: acts.canAct,
       canComment,
       sharedWithTracker: issue.commentsSharedWithTracker === true,
+      repliesToAll: issue.siloScope === 'issue',
       canDelete: acts.canDelete,
       composeY,
       actionsY: canComment ? composeY + 54 + 22 : composeY,

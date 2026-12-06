@@ -195,7 +195,9 @@ export const issueRow = (issue, index, viewer) => {
   const meta = `${issueTypeLabel(issue)}${scope ? ` · ${scope}` : ''}${replies > 0 ? ` · ${replies} ${$L('comments')}` : ''}`
   const info = getIssueStatusInfo(issue)
   const acts = issueActions(issue, viewer)
-  const by = reportedByLabel(issue) || requestDate(issue.createdAt)
+  // Silo's admin list names no reporters, only how many reported it (the thread names them).
+  const reports = issue.siloScope === 'issue' && issue.reportCount > 1 ? $L('{count} reports').replace('{count}', issue.reportCount) : ''
+  const by = reportedByLabel(issue) || reports || requestDate(issue.createdAt)
   const toggleLabel = acts.toggle === 'resolve' ? $L('Resolve') : $L('Reopen')
   const toggleHue = acts.toggle === 'resolve' ? theme().status.available : theme().status.pending
   const toggleW = Math.round(textWidth(toggleLabel, 22.8, 'bold') + 50)
