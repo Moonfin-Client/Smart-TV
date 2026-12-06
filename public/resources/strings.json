@@ -882,7 +882,7 @@
     "Only a server admin can install it. Send them this link.": "Only a server admin can install it. Send them this link.",
     "Only blocks itself": "Only blocks itself",
     "Only loads subtitles explicitly tagged with the forced metadata flag.": "Only loads subtitles explicitly tagged with the forced metadata flag.",
-    "Only shows while you're in a SyncPlay group": "Only shows while you're in a SyncPlay group",
+    "Shows in a SyncPlay group, or where you can pick for a Watch Party": "Shows in a SyncPlay group, or where you can pick for a Watch Party",
     "Only the host can control playback.": "Only the host can control playback.",
     "Only the host controls playback now": "Only the host controls playback now",
     "Only the sections the current Details screen style can show are listed. Hiding one hides it in every style that has it.": "Only the sections the current Details screen style can show are listed. Hiding one hides it in every style that has it.",
@@ -3332,5 +3332,8 @@
     "Episode Pages": "Episode Pages",
     "Hide descriptions on episode detail pages, season episode lists, and player drawer": "Hide descriptions on episode detail pages, season episode lists, and player drawer",
     "Collection Pages": "Collection Pages",
-    "Hide descriptions on collection and box set pages": "Hide descriptions on collection and box set pages"
+    "Hide descriptions on collection and box set pages": "Hide descriptions on collection and box set pages",
+    "Syncing playback to {groupName}": "Syncing playback to {groupName}",
+    "SyncPlay Group": "SyncPlay Group",
+    "Unable to pick this for the Watch Party": "Unable to pick this for the Watch Party"
 }

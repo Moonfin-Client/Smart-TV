@@ -28,6 +28,14 @@ assert.deepEqual(ids(row), ['play', 'audio', 'subtitles', 'trailer', 'watched', 
 row = actionRow({ ...base, settings: { detailButtonOrderTv: ['trailer', 'audio'], hiddenDetailButtonsTv: ['favorite'] } })
 assert.deepEqual(ids(row), ['play', 'trailer', 'watched', 'personalRating', 'playlist', 'collection', 'audio', 'subtitles'])
 assert.ok(ids(row).indexOf('favorite') < 0)
+
+// Watch with group comes after Trailer, but never on a book, photo or person.
+row = actionRow({ ...base, settings: {}, inSyncPlayGroup: true })
+assert.deepEqual(ids(row), ['play', 'audio', 'subtitles', 'trailer', 'watchWithGroup', 'watched', 'favorite', 'personalRating', 'playlist', 'collection'])
+for (const Type of ['Book', 'Photo', 'Person']) {
+  row = actionRow({ ...base, settings: {}, inSyncPlayGroup: true, item: { ...movie, Type } })
+  assert.ok(ids(row).indexOf('watchWithGroup') < 0, Type)
+}
 // A position on the item turns Play into Resume and Restart.
 row = actionRow({ ...base, item: { ...movie, UserData: { PlaybackPositionTicks: 5 } }, resumeTimeText: '1m', settings: {} })
 assert.deepEqual(ids(row).slice(0, 2), ['resume', 'play'])
