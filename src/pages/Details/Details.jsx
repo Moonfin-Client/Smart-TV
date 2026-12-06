@@ -39,7 +39,7 @@ import { getActivePage } from '../../state/pages.js'
 import { getStore, toast } from '../../state/store.js'
 import * as party from '../../state/watchParty.js'
 import { shellApp } from '../../state/shell/shellState.js'
-import { browseRefresh } from '../../state/browseCache.js'
+import { browseRefresh, onBrowseRefresh } from '../../state/browseCache.js'
 import { playThemeMusic, releaseThemeMusic } from '../../state/themeMusic.js'
 import { sideNavRoom, navOnLeft, theme } from '../../ui/theme.js'
 import { router } from '../../app/router.js'
@@ -1252,6 +1252,26 @@ export default function Details(props) {
     if (nextUp) patch.nextUp = nextUp.Items || []
     ctx.set(patch)
   }
+  // Playback that ended while this page sat under the player moved its resume point and watched
+  // mark, and for a show its episodes and next up. The server's UserDataChanged doesn't always
+  // come, so the page reads them again once it's on top.
+  let afterPlayback = false
+  const catchUpAfterPlayback = async () => {
+    afterPlayback = false
+    const it = m.item
+    const gen = m.gen
+    if (!it || !it.Id || !m.api || props.mediatype) return
+    reloadEpisodes(it)
+    // An episode's page lists its season, which autoplay may have moved through.
+    const seasonId = it.Type === 'Episode' && it.SeriesId && m.lists.episodes && m.lists.episodes.length && (it.SeasonId || it.ParentId)
+    const [fresh, eps] = await Promise.all([
+      m.api.getItem(it.Id).catch(() => null),
+      seasonId ? m.api.getEpisodes(it.SeriesId, seasonId).catch(() => null) : null,
+    ])
+    if (gen !== m.gen) return
+    // synced() lays the new user data over the item and its lists and paints them.
+    userDataSync.recordFromServer([...(fresh && fresh.Id === it.Id ? [fresh] : []), ...((eps && eps.Items) || [])])
+  }
   const open = (it) => {
     const kind = { Person: 'person', MusicAlbum: 'album', MusicArtist: 'artist' }[it.Type] || 'details'
     // What this page lists lives on its server.
@@ -1426,10 +1446,17 @@ export default function Details(props) {
     const unsub = userDataSync.subscribe(synced)
     const unsubIncomplete = onIncompleteRecordings(() => m.item && paint())
     const unsubOwners = onRecordingOwners(() => m.item && canClaimItem(m.item, m.srv) !== m.claimable && paint())
+    // The player closes as the page under it comes back on top, in either order.
+    const offPlayed = onBrowseRefresh((detail) => {
+      if (!detail.played) return
+      afterPlayback = true
+      setTimeout(() => afterPlayback && isActive() && catchUpAfterPlayback(), 0)
+    })
     onCleanup(() => {
       unsub()
       unsubIncomplete()
       unsubOwners()
+      offPlayed()
     })
     createEffect(on(() => props.id, start))
   })
@@ -1445,6 +1472,7 @@ export default function Details(props) {
         if (!on) return releaseThemeMusic(themeOwner)
         store.navSection = ''
         showNav()
+        if (afterPlayback) catchUpAfterPlayback()
         if (m.item && !props.quickLook) playThemeMusic(themeOwner, m.item, props.server)
       }),
     )
