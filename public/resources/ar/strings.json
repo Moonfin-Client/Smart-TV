@@ -1065,5 +1065,8 @@
     "Date Added (Oldest First)": "تاريخ الإضافة (الأقدم أولاً)",
     "Go to Album": "اذهب إلى الألبوم",
     "Go to Artist": "اذهب إلى الفنان",
-    "This theme couldn't be loaded.": "تعذّر تحميل هذه السمة."
+    "This theme couldn't be loaded.": "تعذّر تحميل هذه السمة.",
+    "Syncing playback to {groupName}": "جارٍ مزامنة التشغيل مع {groupName}",
+    "SyncPlay Group": "SyncPlay المجموعة",
+    "Options": "الخيارات"
 }
