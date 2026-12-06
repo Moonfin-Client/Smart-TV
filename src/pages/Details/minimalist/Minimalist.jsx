@@ -242,102 +242,104 @@ export default function Minimalist(props) {
           failed: () => onLogoError(),
         }}
       />
-      <view alpha={logo().show ? 1 : 0} x={logo().x} y={logo().y} width={logo().w} height={logo().h} src={logo().src || undefined} />
-      <text
-        alpha={title().show ? 1 : 0}
-        x={title().x}
-        y={title().y}
-        fontFamily={title().font}
-        fontSize={56}
-        lineHeight={58.8}
-        letterSpacing={themeSpacing()}
-        maxWidth={760}
-        maxLines={2}
-        color={theme().onSurface}
-        textShadow={SHADOW}
-      >
-        {title().text}
-      </text>
-      <text
-        alpha={episodeName().show ? 1 : 0}
-        x={episodeName().x}
-        y={episodeName().y}
-        fontFamily={episodeName().font}
-        fontSize={34}
-        lineHeight={35.7}
-        letterSpacing={themeSpacing()}
-        maxWidth={760}
-        maxLines={2}
-        color={theme().onSurface}
-        textShadow={SHADOW}
-      >
-        {episodeName().text}
-      </text>
-      <text
-        alpha={originalSubtitle().show ? 1 : 0}
-        x={originalSubtitle().x}
-        y={originalSubtitle().y}
-        fontFamily={originalSubtitle().font}
-        fontSize={22}
-        lineHeight={28}
-        letterSpacing={themeSpacing()}
-        maxWidth={760}
-        maxLines={1}
-        color={theme().os(0.78)}
-        textShadow={SHADOW}
-      >
-        {originalSubtitle().text}
-      </text>
-      <text
-        alpha={incomplete().show ? 1 : 0}
-        x={incomplete().x}
-        y={incomplete().y}
-        fontFamily={incomplete().font}
-        fontSize={20}
-        lineHeight={33}
-        letterSpacing={themeSpacing()}
-        maxWidth={760}
-        maxLines={1}
-        color="#e0a33cff"
-      >
-        {incomplete().text}
-      </text>
-      <view
-        alpha={still().show ? 1 : 0}
-        x={still().x}
-        y={still().y}
-        width={still().w}
-        height={still().h}
-        borderRadius={18}
-        src={still().src || undefined}
-        textureOptions={COVER}
-      />
-      <ActionButtons
-        ref={(n) => (actions = n)}
-        x={act().x}
-        y={act().y}
-        w={760}
-        buttons={act().buttons}
-        held={act().held}
-        tokens={tokens()}
-        onAction={onAction}
-        onActionLong={(id) => page.onActionLong(id)}
-        onActionFocus={() => (m.zone = 'actions')}
-        onActionsEdge={(dir) => dir === 'left' && navOnLeft() && focusNav()}
-      />
-      <Episodes
-        ref={(n) => (episodes = n)}
-        x={ep().x}
-        y={ep().y}
-        alpha={ep().show ? 1 : 0}
-        tokens={tokens()}
-        onEpisodesEdge={(dir) => dir === 'up' && focusZone('actions')}
-        onEpisodesFocus={() => (m.zone = 'episodes')}
-        onEpisodesResize={repaint}
-        onSeasonShown={page.pickSeason}
-        onEpisodeSelect={(e) => page.onCellSelect({ kind: 'episode', item: e })}
-        onEpisodeLong={(e) => page.onCellLong({ kind: 'episode', item: e })}
-      />
+      <view alpha={props.held ? 0 : 1}>
+        <view alpha={logo().show ? 1 : 0} x={logo().x} y={logo().y} width={logo().w} height={logo().h} src={logo().src || undefined} />
+        <text
+          alpha={title().show ? 1 : 0}
+          x={title().x}
+          y={title().y}
+          fontFamily={title().font}
+          fontSize={56}
+          lineHeight={58.8}
+          letterSpacing={themeSpacing()}
+          maxWidth={760}
+          maxLines={2}
+          color={theme().onSurface}
+          textShadow={SHADOW}
+        >
+          {title().text}
+        </text>
+        <text
+          alpha={episodeName().show ? 1 : 0}
+          x={episodeName().x}
+          y={episodeName().y}
+          fontFamily={episodeName().font}
+          fontSize={34}
+          lineHeight={35.7}
+          letterSpacing={themeSpacing()}
+          maxWidth={760}
+          maxLines={2}
+          color={theme().onSurface}
+          textShadow={SHADOW}
+        >
+          {episodeName().text}
+        </text>
+        <text
+          alpha={originalSubtitle().show ? 1 : 0}
+          x={originalSubtitle().x}
+          y={originalSubtitle().y}
+          fontFamily={originalSubtitle().font}
+          fontSize={22}
+          lineHeight={28}
+          letterSpacing={themeSpacing()}
+          maxWidth={760}
+          maxLines={1}
+          color={theme().os(0.78)}
+          textShadow={SHADOW}
+        >
+          {originalSubtitle().text}
+        </text>
+        <text
+          alpha={incomplete().show ? 1 : 0}
+          x={incomplete().x}
+          y={incomplete().y}
+          fontFamily={incomplete().font}
+          fontSize={20}
+          lineHeight={33}
+          letterSpacing={themeSpacing()}
+          maxWidth={760}
+          maxLines={1}
+          color="#e0a33cff"
+        >
+          {incomplete().text}
+        </text>
+        <view
+          alpha={still().show ? 1 : 0}
+          x={still().x}
+          y={still().y}
+          width={still().w}
+          height={still().h}
+          borderRadius={18}
+          src={still().src || undefined}
+          textureOptions={COVER}
+        />
+        <ActionButtons
+          ref={(n) => (actions = n)}
+          x={act().x}
+          y={act().y}
+          w={760}
+          buttons={act().buttons}
+          held={act().held}
+          tokens={tokens()}
+          onAction={onAction}
+          onActionLong={(id) => page.onActionLong(id)}
+          onActionFocus={() => (m.zone = 'actions')}
+          onActionsEdge={(dir) => dir === 'left' && navOnLeft() && focusNav()}
+        />
+        <Episodes
+          ref={(n) => (episodes = n)}
+          x={ep().x}
+          y={ep().y}
+          alpha={ep().show ? 1 : 0}
+          tokens={tokens()}
+          onEpisodesEdge={(dir) => dir === 'up' && focusZone('actions')}
+          onEpisodesFocus={() => (m.zone = 'episodes')}
+          onEpisodesResize={repaint}
+          onSeasonShown={page.pickSeason}
+          onEpisodeSelect={(e) => page.onCellSelect({ kind: 'episode', item: e })}
+          onEpisodeLong={(e) => page.onCellLong({ kind: 'episode', item: e })}
+        />
+      </view>
       <SectionModal ref={(n) => (sheet = n)} tokens={tokens()} onModalAction={onModalAction} onModalClose={() => closeSheet()} />
     </view>
   )

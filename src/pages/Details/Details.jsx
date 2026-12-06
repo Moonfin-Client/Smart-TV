@@ -16,7 +16,7 @@ import { hex } from '../../ui/color.js'
 import { textWidth, whenReady, wrapLines } from '../../ui/components/details/measure.js'
 import { getServerType, getServerUrl, getApiKey } from '../../services/jellyfinApi.js'
 import * as userDataSync from '../../services/userDataSync.js'
-import { loadParentalControls, withoutBlockedItems } from '../../services/parentalControls.js'
+import { withoutBlockedItems } from '../../services/parentalControls.js'
 import { startServerShuffle } from '../../services/serverShuffle.js'
 import { buildDisplayRatings, fetchEpisodeRatings, fetchRatings, getContentType, getTmdbId, isMdblistEnabled, isRatingSourceEnabled } from '../../services/mdblistApi.js'
 import { searchesForTrailer } from '../../services/youtubeTrailer.js'
@@ -255,15 +255,14 @@ export default function Details(props) {
     const s = settings()
     const pre = early && early.id === props.id ? early.rec : null
     early = null
-    // The card draws first, with nothing on it to focus or press until the record replaces it.
-    if (pre && !props.autoPlay) await loadParentalControls()
-    const card = pre && !props.autoPlay ? cardToShow(props.card, props.id) : null
+    // The card's backdrop draws first. The rest stays hidden until the record lands, since the
+    // record adds lines a card lacks and the text would move.
+    const card = pre && !props.autoPlay ? await cardToShow(props.card, props.id) : null
     if (card) {
       await whenReady()
       if (!ctx.alive()) return
       m.card = card
       batch(() => {
-        setLoading(false)
         setSkeleton([])
         paint()
       })
@@ -1773,12 +1772,13 @@ export default function Details(props) {
                 styled = h
                 // start() picks the style inside an effect, so the style mounts after start() drew
                 // Modern's placeholders, and its own replace them here.
-                if (untrack(loading) && !m.item && h && h.skeletonBoxes) setSkeleton(h.skeletonBoxes())
-                else if (m.item || m.card) paintSoon()
+                if (m.item || m.card) paintSoon()
+                else if (untrack(loading) && h && h.skeletonBoxes) setSkeleton(h.skeletonBoxes())
               }}
               page={dt}
               tokens={tokens()}
               quickLook={Boolean(props.quickLook)}
+              held={loading()}
             />
           )}
         </Show>

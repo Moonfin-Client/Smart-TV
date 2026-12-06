@@ -432,7 +432,7 @@ export default function Spotlight(props) {
       <view width={1920} height={1080} color={shade()} />
       <view alpha={scrim() ? 1 : 0} width={1920} height={1080} src={scrim() || undefined} />
 
-      <view y={-pscroll()} width={1920} height={contentH()} alpha={painted() ? 1 : 0}>
+      <view y={-pscroll()} width={1920} height={contentH()} alpha={painted() && !props.held ? 1 : 0}>
         <Draw list={hero()} />
         <Overview
           ref={(n) => (overview = n)}

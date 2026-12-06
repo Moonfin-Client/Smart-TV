@@ -4,7 +4,7 @@
 import $L from '../../services/i18n.js'
 import { api, getServerType, getServerUrl } from '../../services/jellyfinApi.js'
 import { isBlocked as isContentBlocked, isBlockedNow, observeItem } from '../../services/blockedContentGate.js'
-import { getActiveParentalFilter, withoutBlockedItems } from '../../services/parentalControls.js'
+import { getActiveParentalFilter, loadParentalControls, withoutBlockedItems } from '../../services/parentalControls.js'
 import { canScoreSeedLocally, getOnlineRecommendations, getRecommendations, mergeRecommendations } from '../../services/homeRecommendations.js'
 import { fetchTmdbSeasonRatings, isRatingSourceAllowed, resolveSeriesTmdbId } from '../../services/mdblistApi.js'
 import { getItemAudioPref, getSeriesAudioPref, syncSeriesTrackChoices } from '../../services/subtitlePrefs.js'
@@ -61,11 +61,12 @@ export const fetchItem = async (id, server) => {
   return withProbedSources(withServer(server, await (api.getItemForDetail ? api.getItemForDetail(id) : api.getItem(id))))
 }
 
-// The card the page draws while the record loads, or null. While any rating is blocked only a card
-// with a rating of its own is drawn, since an unrated one may be blocked by its series or by the
-// full record.
-export const cardToShow = (card, id) => {
+// The card whose backdrop the page draws while the record loads, or null. While any rating is blocked
+// only a card with a rating of its own is drawn, since an unrated one may be blocked by its series or
+// by the full record.
+export const cardToShow = async (card, id) => {
   if (!card || card.Id !== id) return null
+  await loadParentalControls()
   if (getActiveParentalFilter().isActive && !String(card.OfficialRating || '').trim()) return null
   return isBlockedNow(card) ? null : card
 }

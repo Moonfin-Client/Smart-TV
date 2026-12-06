@@ -658,7 +658,7 @@ export default function Frost(props) {
       <view alpha={envSoft() ? 1 : 0} width={1920} height={1080} src={envSoft() || undefined} textureOptions={{ resizeMode: { type: 'cover' } }} shader={softBlur()} />
       <view width={1920} height={1080} color={dim()} />
       <view alpha={vignette() ? 1 : 0} width={1920} height={1080} src={vignette() || undefined} />
-      <view x={stg().x} y={stg().y} width={stg().w} height={stg().h} scale={stg().k} pivot={0}>
+      <view x={stg().x} y={stg().y} width={stg().w} height={stg().h} scale={stg().k} pivot={0} alpha={props.held ? 0 : 1}>
         <view x={36} y={18} width={win().w} height={win().h} borderRadius={66} color={look().glass} />
         {/* The window's content, art and rim scroll together inside its clip when a focused stop
             needs bringing into view. */}

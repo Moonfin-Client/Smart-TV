@@ -2,9 +2,10 @@
 // Classic, v3 Spotlight, v4 Nouveau, v5 Minimalist, v6 Stage, v7 Premiere, v8 Quick Look, v9 Frost),
 // and DetailModals. Modern (v2) draws in Details.jsx itself, and a value with no entry here falls
 // back to it.
-// A style gets `page` (the page's handle), `tokens` and `quickLook`, and hands back
+// A style gets `page` (the page's handle), `tokens`, `quickLook` and `held`, and hands back
 // { paint(bag), setFocus(), skeletonBoxes() } through `ref`. paint() runs on every load step, and
-// the style draws its own backdrop from bag.backdropUrl.
+// the style draws its own backdrop from bag.backdropUrl. While `held` (only the card is drawn),
+// everything but the backdrop stays hidden.
 import Spotlight from './spotlight/Spotlight.jsx'
 import Frost from './frost/Frost.jsx'
 import Nouveau from './nouveau/Nouveau.jsx'

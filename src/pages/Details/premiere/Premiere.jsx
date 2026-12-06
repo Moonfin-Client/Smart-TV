@@ -435,114 +435,116 @@ export default function Premiere(props) {
       <view transition={SMOOTH_SCROLL ? SCROLL : undefined} y={-scroll()} width={1920} height={trackH()}>
         <view alpha={backdrop() ? 1 : 0} width={1920} height={1080} src={backdrop() || undefined} textureOptions={BACKDROP_FIT} />
         <view alpha={scrim() ? 1 : 0} width={1920} height={1080} src={scrim() || undefined} />
-        <view width={1920} height={trackH()}>
-          <For each={frames.keys()}>
-            {(k) => (
-              <view
-                x={frames.at(k).x}
-                y={frames.at(k).y}
-                width={frames.at(k).w}
-                height={frames.at(k).h}
-                borderRadius={23.4}
-                color={frames.at(k).whole ? theme().os(0.07) : '#00000000'}
-                border={{ width: FRAME, color: frames.at(k).whole ? WHOLE_RING : RING }}
-                alpha={has() && zone() === k ? 1 : 0}
-              />
-            )}
-          </For>
-        </view>
-        <Draw list={hero()} w={1920} h={1080} />
-        <SeerrStatusDownloads x={dl().x} y={dl().y} bars={dl().bars} />
-        <StyledActions
-          ref={(n) => (actions = n)}
-          variant="centered"
-          x={act().x}
-          y={act().y}
-          w={act().w}
-          buttons={act().buttons}
-          held={act().held}
-          tokens={tokens()}
-          onAction={onAction}
-          onActionLong={(id) => page.onActionLong(id)}
-          onActionFocus={() => {}}
-          onActionsEdge={(dir) => (vertical(dir) ? move(ACTIONS, dir) : sideways(dir))}
-        />
-        <StageChips
-          ref={(n) => (chipsRef = n)}
-          x={chips().x}
-          y={chips().y}
-          alpha={chips().show ? 1 : 0}
-          tokens={tokens()}
-          onChip={(id) => page.runAction(id)}
-          onChipsEdge={(dir) => (vertical(dir) ? move(TRACKS_ID, dir) : sideways(dir))}
-        />
-        <StageFacts
-          ref={(n) => (factsRef = n)}
-          x={facts().x}
-          y={facts().y}
-          alpha={facts().show ? 1 : 0}
-          tokens={tokens()}
-          onFactsEdge={(dir) => (vertical(dir) ? move(FACTS_ID, dir) : sideways(dir))}
-          onFactsPerson={(person) => router.to(`/person/${person.Id}`)}
-          onFactsStudio={(name) => router.to('/library/all', { studioName: name })}
-        />
-        <Episodes
-          ref={(n) => (episodes = n)}
-          large
-          cardW={cardW()}
-          bleedRight={30}
-          x={ep().x}
-          y={ep().y}
-          alpha={ep().show ? 1 : 0}
-          tokens={tokens()}
-          onEpisodesEdge={(dir) => vertical(dir) && move(EPISODES_ID, dir)}
-          onEpisodeSelect={(e) => page.onCellSelect({ kind: 'episode', item: e })}
-          onEpisodeLong={(e) => page.onCellLong({ item: e, kind: 'card' })}
-          onEpisodesFocus={() => {}}
-          onSeasonShown={page.pickSeason}
-          onEpisodesResize={layout}
-        />
-        <view x={seerrPos().x} y={seerrPos().y} width={seerrPos().w} height={seerrPos().h} alpha={seerrPos().show ? 1 : 0}>
-          <Draw list={seerrList()} w={seerrPos().w} h={seerrPos().h} />
-          <view
-            alpha={seerrOn() && seerrPart() === 'chip' && chipRing().show ? 1 : 0}
-            x={chipRing().x}
-            y={chipRing().y}
-            width={chipRing().w}
-            height={53}
-            pivot={0.5}
-            scale={1.05}
-            borderRadius={26.5}
-            color="#4b5563ff"
-          >
-            <text x={20} y={10 + cssShift(14)} fontFamily={fontFor(CHIP_LABEL(), 'regular')} fontSize={14} lineHeight={33} color="#ffffffff">
-              {CHIP_LABEL()}
-            </text>
+        <view alpha={props.held ? 0 : 1} width={1920} height={trackH()}>
+          <view width={1920} height={trackH()}>
+            <For each={frames.keys()}>
+              {(k) => (
+                <view
+                  x={frames.at(k).x}
+                  y={frames.at(k).y}
+                  width={frames.at(k).w}
+                  height={frames.at(k).h}
+                  borderRadius={23.4}
+                  color={frames.at(k).whole ? theme().os(0.07) : '#00000000'}
+                  border={{ width: FRAME, color: frames.at(k).whole ? WHOLE_RING : RING }}
+                  alpha={has() && zone() === k ? 1 : 0}
+                />
+              )}
+            </For>
           </view>
-          <view
-            alpha={seerrOn() && seerrPart() === 'facts' ? 1 : 0}
-            x={factsRing().x}
-            y={factsRing().y}
-            width={factsRing().w}
-            height={factsRing().h}
-            borderRadius={10}
-            color="#00000000"
-            border={{ width: 1, color: WHOLE_RING }}
-          />
-        </view>
-        {SLOTS.map((i) => (
-          <StageRail
-            ref={(n) => (rails[i] = n)}
-            x={slots()[i].x}
-            y={slots()[i].y}
+          <Draw list={hero()} w={1920} h={1080} />
+          <SeerrStatusDownloads x={dl().x} y={dl().y} bars={dl().bars} />
+          <StyledActions
+            ref={(n) => (actions = n)}
+            variant="centered"
+            x={act().x}
+            y={act().y}
+            w={act().w}
+            buttons={act().buttons}
+            held={act().held}
             tokens={tokens()}
-            onRailEdge={(id, dir) => vertical(dir) && move(id, dir)}
-            onRailSelect={onRailSelect}
-            onRailLong={onRailLong}
-            onRailFocus={() => {}}
-            onRailNearEnd={onRailNearEnd}
+            onAction={onAction}
+            onActionLong={(id) => page.onActionLong(id)}
+            onActionFocus={() => {}}
+            onActionsEdge={(dir) => (vertical(dir) ? move(ACTIONS, dir) : sideways(dir))}
           />
-        ))}
+          <StageChips
+            ref={(n) => (chipsRef = n)}
+            x={chips().x}
+            y={chips().y}
+            alpha={chips().show ? 1 : 0}
+            tokens={tokens()}
+            onChip={(id) => page.runAction(id)}
+            onChipsEdge={(dir) => (vertical(dir) ? move(TRACKS_ID, dir) : sideways(dir))}
+          />
+          <StageFacts
+            ref={(n) => (factsRef = n)}
+            x={facts().x}
+            y={facts().y}
+            alpha={facts().show ? 1 : 0}
+            tokens={tokens()}
+            onFactsEdge={(dir) => (vertical(dir) ? move(FACTS_ID, dir) : sideways(dir))}
+            onFactsPerson={(person) => router.to(`/person/${person.Id}`)}
+            onFactsStudio={(name) => router.to('/library/all', { studioName: name })}
+          />
+          <Episodes
+            ref={(n) => (episodes = n)}
+            large
+            cardW={cardW()}
+            bleedRight={30}
+            x={ep().x}
+            y={ep().y}
+            alpha={ep().show ? 1 : 0}
+            tokens={tokens()}
+            onEpisodesEdge={(dir) => vertical(dir) && move(EPISODES_ID, dir)}
+            onEpisodeSelect={(e) => page.onCellSelect({ kind: 'episode', item: e })}
+            onEpisodeLong={(e) => page.onCellLong({ item: e, kind: 'card' })}
+            onEpisodesFocus={() => {}}
+            onSeasonShown={page.pickSeason}
+            onEpisodesResize={layout}
+          />
+          <view x={seerrPos().x} y={seerrPos().y} width={seerrPos().w} height={seerrPos().h} alpha={seerrPos().show ? 1 : 0}>
+            <Draw list={seerrList()} w={seerrPos().w} h={seerrPos().h} />
+            <view
+              alpha={seerrOn() && seerrPart() === 'chip' && chipRing().show ? 1 : 0}
+              x={chipRing().x}
+              y={chipRing().y}
+              width={chipRing().w}
+              height={53}
+              pivot={0.5}
+              scale={1.05}
+              borderRadius={26.5}
+              color="#4b5563ff"
+            >
+              <text x={20} y={10 + cssShift(14)} fontFamily={fontFor(CHIP_LABEL(), 'regular')} fontSize={14} lineHeight={33} color="#ffffffff">
+                {CHIP_LABEL()}
+              </text>
+            </view>
+            <view
+              alpha={seerrOn() && seerrPart() === 'facts' ? 1 : 0}
+              x={factsRing().x}
+              y={factsRing().y}
+              width={factsRing().w}
+              height={factsRing().h}
+              borderRadius={10}
+              color="#00000000"
+              border={{ width: 1, color: WHOLE_RING }}
+            />
+          </view>
+          {SLOTS.map((i) => (
+            <StageRail
+              ref={(n) => (rails[i] = n)}
+              x={slots()[i].x}
+              y={slots()[i].y}
+              tokens={tokens()}
+              onRailEdge={(id, dir) => vertical(dir) && move(id, dir)}
+              onRailSelect={onRailSelect}
+              onRailLong={onRailLong}
+              onRailFocus={() => {}}
+              onRailNearEnd={onRailNearEnd}
+            />
+          ))}
+        </view>
       </view>
     </view>
   )

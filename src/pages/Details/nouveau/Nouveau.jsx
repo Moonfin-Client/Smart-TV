@@ -828,7 +828,7 @@ export default function Nouveau(props) {
       <view width={1920} height={1080} color={wash()} />
       <view alpha={scrim() ? 1 : 0} width={1920} height={1080} src={scrim() || undefined} />
 
-      <view transition={jump() || !SMOOTH_SCROLL ? undefined : SCROLL} y={-scroll()} width={1920} height={contentH()}>
+      <view transition={jump() || !SMOOTH_SCROLL ? undefined : SCROLL} y={-scroll()} alpha={props.held ? 0 : 1} width={1920} height={contentH()}>
         <Draw list={hero()} />
 
         <view alpha={ov().show ? 1 : 0} x={ov().x} y={ov().y} width={590} height={ov().h}>

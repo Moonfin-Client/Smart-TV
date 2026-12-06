@@ -581,7 +581,7 @@ export default function Classic(props) {
       <view alpha={scrim() ? 1 : 0} width={1920} height={1080} src={scrim() || undefined} />
       <view alpha={randomBg() ? 0.4 : 0} width={1920} height={1080} src={randomBg() || undefined} textureOptions={{ resizeMode: { type: 'cover' } }} />
 
-      <view transition={SCROLL} y={-scroll()} alpha={painted() ? 1 : 0} width={1920} height={contentH()}>
+      <view transition={SCROLL} y={-scroll()} alpha={painted() && !props.held ? 1 : 0} width={1920} height={contentH()}>
         <view width={1920} height={contentH()}>
           <For each={shadows.keys()}>
             {(k) => (
