@@ -265,10 +265,15 @@ export default function Player(props) {
     list: [props.id].concat(Array.isArray(props.queue) ? props.queue.filter((q) => q && q !== props.id) : []),
     // Cinema Mode's trailers lead the queue Details hands over.
     prerolls: Number(props.prerolls) || 0,
-    // The version and tracks Details picked are the feature's, which Cinema Mode's trailers can lead.
+    // Details' picks belong to the feature, which can come after Cinema Mode's trailers.
     featureId: Array.isArray(props.queue) && Number(props.prerolls) > 0 ? props.queue[Number(props.prerolls)] : props.id,
-    featurePicks: {},
-    // The version playing came from Details (or the room), so Silo keeps it when the player starts it again.
+    featurePicks: {
+      audioStreamIndex: pick(props.audioStreamIndex),
+      subtitleStreamIndex: pick(props.subtitleStreamIndex),
+      mediaSourceId: props.mediaSourceId || undefined,
+      pinVersion: props.pinVersion === true,
+    },
+    // Whether the version playing was picked on Details or by the room, so Silo keeps it when the player starts it again.
     pinVersion: false,
     // Details' advanced play: a bitrate, and transcoding whatever the file.
     quality: pick(props.forceBitrate),
@@ -416,8 +421,8 @@ export default function Player(props) {
     }
   })
 
-  // Details' picks for the feature: all of them the first time it starts, then only its version, so coming back
-  // to it keeps the version but not tracks Details chose before the viewer switched in the player.
+  // Details' picks for the feature. After its first start only the version is kept, so coming back to it doesn't
+  // undo a track the viewer switched to in the player.
   function featureStart(id) {
     if (id !== my.featureId) return {}
     const picks = my.featurePicks
@@ -2010,7 +2015,6 @@ export default function Player(props) {
     const info = await apiOf(item).getPlaybackInfo(item.Id, {
       StartTimeTicks: Math.floor(my.pos * TICKS),
       MediaSourceId: sourceId,
-      PinVersion: my.pinVersion,
       AudioStreamIndex: my.audioIndex,
       SubtitleStreamIndex: my.subIndex,
       MaxStreamingBitrate: my.quality || settings.get('maxBitrate'),
@@ -3007,18 +3011,11 @@ export default function Player(props) {
     // A route without a start position starts where the item was left.
     const given = props.startPositionTicks != null && props.startPositionTicks !== ''
     const ticks = props.resume === false ? 0 : given ? Number(props.startPositionTicks) || 0 : null
-    const routePicks = {
-      audioStreamIndex: pick(props.audioStreamIndex),
-      subtitleStreamIndex: pick(props.subtitleStreamIndex),
-      mediaSourceId: props.mediaSourceId || undefined,
-      pinVersion: props.pinVersion === true,
-    }
-    my.featurePicks = routePicks
     // A group plays the feature, not Cinema Mode's trailers, which would go to everyone.
-    if (party.isInGroup() && my.prerolls > 0 && my.list.includes(my.featureId)) {
-      my.listPos = my.list.indexOf(my.featureId)
+    if (party.isInGroup() && my.prerolls > 0 && my.list[my.prerolls]) {
+      my.listPos = my.prerolls
       my.prerolls = 0
-      await start(my.list[my.listPos], 0, featureStart(my.featureId))
+      await start(my.list[my.listPos], 0, featureStart(my.list[my.listPos]))
       if (!gone) focusDefault()
       return
     }

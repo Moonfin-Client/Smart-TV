@@ -1028,6 +1028,7 @@ export default function Details(props) {
         m.tracks = { version: i, audio: Math.max(0, def), subtitle: m.tracks.subtitle }
         m.chosen = { audio: false, subtitle: false }
       }
+      m.chosen.version = true
     } else if (kind === 'audio') {
       m.tracks = { ...m.tracks, audio: i }
       m.chosen.audio = true
@@ -1258,7 +1259,8 @@ export default function Details(props) {
     router.to(`/player/${target.Id}`, { startPositionTicks: ticks, resume: !!resume, ...(extra || {}), ...detailsData(props.server) })
   }
   // The version and the tracks picked here, in the player's shape. A track only goes along once
-  // it was picked here, so the player's language settings decide until then.
+  // it was picked here, so the player's language settings decide until then. Silo only keeps to the
+  // version once it was picked, so it can still play another when this TV can't play the default.
   const streamPicks = () => {
     const it = m.item
     const supports = it.MediaType === 'Video' && it.MediaSources && it.MediaSources.length && it.MediaSources[0].Type !== 'Placeholder'
@@ -1266,8 +1268,7 @@ export default function Details(props) {
     const ms = it.MediaSources[m.tracks.version] || it.MediaSources[0]
     const audios = (ms.MediaStreams || []).filter((x) => x.Type === 'Audio')
     const subs = (ms.MediaStreams || []).filter((x) => x.Type === 'Subtitle')
-    // The version shown here is the one that plays, as on Jellyfin and Emby, so Silo isn't free to play another.
-    const out = { mediaSourceId: ms.Id, pinVersion: true }
+    const out = { mediaSourceId: ms.Id, pinVersion: m.chosen.version === true }
     if (m.chosen.audio && audios[m.tracks.audio]) out.audioStreamIndex = audios[m.tracks.audio].Index
     if (m.chosen.subtitle) out.subtitleStreamIndex = m.tracks.subtitle >= 0 && subs[m.tracks.subtitle] ? subs[m.tracks.subtitle].Index : -1
     return out

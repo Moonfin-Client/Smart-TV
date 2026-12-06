@@ -1056,7 +1056,7 @@ const siloPlaybackResult = async ({
 		audioStreamIndex: selectedAudio,
 		subtitleStreamIndex: movedFile ? mediaSource.DefaultSubtitleStreamIndex ?? -1 : requestedSubtitleStreamIndex,
 		maxBitrate: options.maxBitrate,
-		// A reconnect, a seek Silo replans or a track switch asks again with the session, and keeps the version.
+		// A seek Silo replans and an audio or subtitle switch ask again with the session, so they keep the version.
 		pinVersion: options.pinVersion === true,
 		allowDirectPlay,
 		allowDirectStream,
