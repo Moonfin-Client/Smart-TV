@@ -265,6 +265,16 @@ export default function Player(props) {
     list: [props.id].concat(Array.isArray(props.queue) ? props.queue.filter((q) => q && q !== props.id) : []),
     // Cinema Mode's trailers lead the queue Details hands over.
     prerolls: Number(props.prerolls) || 0,
+    // Details' picks belong to the feature, which can come after Cinema Mode's trailers.
+    featureId: Array.isArray(props.queue) && Number(props.prerolls) > 0 ? props.queue[Number(props.prerolls)] : props.id,
+    featurePicks: {
+      audioStreamIndex: pick(props.audioStreamIndex),
+      subtitleStreamIndex: pick(props.subtitleStreamIndex),
+      mediaSourceId: props.mediaSourceId || undefined,
+      pinVersion: props.pinVersion === true,
+    },
+    // Whether the version playing was picked on Details or by the room, so Silo keeps it when the player starts it again.
+    pinVersion: false,
     // Details' advanced play: a bitrate, and transcoding whatever the file.
     quality: pick(props.forceBitrate),
     forceTranscode: props.forceTranscode === true,
@@ -411,13 +421,22 @@ export default function Player(props) {
     }
   })
 
-  // picks are the tracks and version Details chose, for the first item only. startTicks null starts where
+  // Details' picks for the feature. After its first start only the version is kept, so coming back to it doesn't
+  // undo a track the viewer switched to in the player.
+  function featureStart(id) {
+    if (id !== my.featureId) return {}
+    const picks = my.featurePicks
+    my.featurePicks = { mediaSourceId: picks.mediaSourceId, pinVersion: picks.pinVersion }
+    return picks
+  }
+  // picks are the tracks and version Details chose, for the feature only. startTicks null starts where
   // the item was left, unless the route said not to resume.
   async function start(itemId, startTicks, picks = {}) {
     // playback.js holds one session, so music playing behind has to report its stop first.
     stopAudio()
     const mine = ++my.startGen
     my.audioAsk = null
+    my.pinVersion = !!picks.pinVersion
     s.error = ''
     s.buffering = true
     s.loading = true
@@ -502,6 +521,7 @@ export default function Player(props) {
         audioStreamIndex: picks.audioStreamIndex,
         subtitleStreamIndex: picks.subtitleStreamIndex,
         mediaSourceId: picks.mediaSourceId,
+        pinVersion: picks.pinVersion,
         stereoUpmixEnabled: st.stereoUpmixEnabled,
       }
       let info = await playback.getPlaybackInfo(itemId, opts)
@@ -894,6 +914,7 @@ export default function Player(props) {
         startPositionTicks: Math.floor(at * TICKS),
         maxBitrate: my.quality || settings.get('maxBitrate') || 0,
         mediaSourceId: my.info && my.info.mediaSourceId,
+        pinVersion: my.pinVersion,
         audioStreamIndex: my.audioIndex != null ? my.audioIndex : undefined,
         subtitleStreamIndex: keptSubtitle(),
         item: my.item,
@@ -2074,7 +2095,7 @@ export default function Player(props) {
     }
     my.cues = null
     s.cue = ''
-    await start(ep.Id, (ep.UserData && ep.UserData.PlaybackPositionTicks) || 0)
+    await start(ep.Id, (ep.UserData && ep.UserData.PlaybackPositionTicks) || 0, featureStart(ep.Id))
     showOsd()
   }
   const infoSections = (hostAudioOutput, transcodingInfo) =>
@@ -2146,6 +2167,7 @@ export default function Player(props) {
       audioStreamIndex: my.audioIndex,
       subtitleStreamIndex: my.subIndex,
       mediaSourceId: my.info && my.info.mediaSourceId,
+      pinVersion: my.pinVersion,
     })
     showOsd()
   }
@@ -2473,7 +2495,7 @@ export default function Player(props) {
     if (my.list.length > 1) my.listPos += step
     my.cues = null
     s.cue = ''
-    await start(item.Id, 0)
+    await start(item.Id, 0, featureStart(item.Id))
     if (s.osd) showOsd()
     else focusDefault()
     // A server's shuffle (Silo's) hands out one item ahead: the one starting now was it, so the server picks the next.
@@ -2642,6 +2664,7 @@ export default function Player(props) {
       enableTranscoding: true,
       ...(h264 ? { deviceProfile: await getH264FallbackProfile() } : null),
       mediaSourceId: my.info && my.info.mediaSourceId,
+      pinVersion: my.pinVersion,
       audioStreamIndex: my.audioIndex != null ? my.audioIndex : undefined,
       subtitleStreamIndex: keptSubtitle(),
       item: my.item,
@@ -2992,15 +3015,11 @@ export default function Player(props) {
     if (party.isInGroup() && my.prerolls > 0 && my.list[my.prerolls]) {
       my.listPos = my.prerolls
       my.prerolls = 0
-      await start(my.list[my.listPos], 0)
+      await start(my.list[my.listPos], 0, featureStart(my.list[my.listPos]))
       if (!gone) focusDefault()
       return
     }
-    await start(props.id, ticks == null || party.isInGroup() ? ticks : applyResumeRewind(ticks, settings.all()), {
-      audioStreamIndex: pick(props.audioStreamIndex),
-      subtitleStreamIndex: pick(props.subtitleStreamIndex),
-      mediaSourceId: props.mediaSourceId || undefined,
-    })
+    await start(props.id, ticks == null || party.isInGroup() ? ticks : applyResumeRewind(ticks, settings.all()), featureStart(props.id))
     // The controls stay away until a key asks for them.
     if (!gone) focusDefault()
   })
