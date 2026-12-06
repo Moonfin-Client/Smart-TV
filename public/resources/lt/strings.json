@@ -1428,5 +1428,10 @@
     "Show Surprise Me Button": "Rodyti mygtuką „Nustebink mane“",
     "Show the Surprise me button in the navigation bar": "Rodyti mygtuką „Nustebink mane“ naršymo juostoje",
     "Surprise Me": "Nustebink mane",
-    "Surprise me": "Nustebink mane"
+    "Surprise me": "Nustebink mane",
+    "Episode Pages": "Epizodų puslapiai",
+    "Hide descriptions on episode detail pages, season episode lists, and player drawer": "Slėpti aprašus epizodų išsamios informacijos puslapiuose, sezono epizodų sąrašuose ir leistuvo šoniniame skydelyje",
+    "Syncing playback to {groupName}": "Sinchronizuojamas atkūrimas su {groupName}",
+    "SyncPlay Group": "„SyncPlay“ grupė",
+    "Options": "Parinktys"
 }
