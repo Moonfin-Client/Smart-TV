@@ -1030,5 +1030,8 @@
     "Date Added (Oldest First)": "Data de engadido (máis antigas primeiro)",
     "Go to Album": "Ir ao álbum",
     "Go to Artist": "Ir a Artista",
-    "This theme couldn't be loaded.": "Non foi posible cargar este tema."
+    "This theme couldn't be loaded.": "Non foi posible cargar este tema.",
+    "Syncing playback to {groupName}": "Sincronizando a reprodución con {groupName}",
+    "SyncPlay Group": "Grupo SyncPlay",
+    "Options": "Opcións"
 }
