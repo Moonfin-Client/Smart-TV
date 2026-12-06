@@ -226,7 +226,9 @@ export const classicCard = (it, i, { s, cardType, imageType, hideProgress, hideC
   // A Home poster row has no episode poster to show, so it takes the series poster, as Core does.
   // Rows off Home keep the episode still.
   const seriesArt = s.useSeriesThumbnails || (!plain && type === 'poster' && cardType === 'portrait')
-  const epArt = it.Type === 'Episode' && !isBanner ? episodeArtwork(it, serverUrl, type, seriesArt) : null
+  // A row that stays wide under Poster (Favorite Episodes) takes the series' wide art, not a stretched poster.
+  const epType = type === 'poster' && cardType === 'landscape' ? 'thumb' : type
+  const epArt = it.Type === 'Episode' && !isBanner ? episodeArtwork(it, serverUrl, epType, seriesArt) : null
   const wideArt = epArt ? epArt.wide : !!(rowArt || seerrWide)
   const landscape = !isBanner && (programRatio ? programRatio > 1 : cardType === 'landscape' || (cardType === 'portrait' && wideArt))
   const circle = cardType === 'circle' && !programRatio

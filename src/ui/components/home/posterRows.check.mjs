@@ -17,6 +17,7 @@ assert.equal(rowCardType({ id: 'resume', type: 'landscape' }, { ...classic, home
 assert.equal(rowCardType({ id: 'nextup', type: 'landscape' }, { ...classic, homeRowImageTypes: { nextup: 'poster' } }), 'portrait')
 assert.equal(rowCardType(continueRow, { ...classic, homeRowImageTypes: { nextup: 'poster' } }), 'portrait')
 assert.equal(rowCardType(continueRow, classic), 'portrait')
+assert.equal(rowCardType(continueRow, { ...classic, homeRowsImageType: undefined }), 'portrait')
 assert.equal(rowCardType({ id: 'resume', type: 'landscape' }, classic), 'portrait')
 // The rows stay wide under another image type, on All rows or the row, or in Modern rows.
 assert.equal(rowCardType(continueRow, { ...classic, homeRowsImageType: 'thumb' }), 'landscape')
@@ -30,6 +31,7 @@ assert.equal(rowCardType({ id: 'latest-movies', isLatestRow: true, type: 'portra
 // The media bar's peek shows half of a poster card: 69 + 360 / 2.
 const peek = { ...classic, mediaBarRowPeek: true, featuredBarStyle: 'fullscreen' }
 assert.equal(rowPeekHeight({ ...peek, homeRowImageTypes: { resume: 'poster' } }, { id: 'resume', type: 'landscape' }), 249)
+assert.equal(rowPeekHeight(peek, { id: 'resume', type: 'landscape' }), 249)
 assert.equal(rowPeekHeight({ ...peek, homeRowsImageType: 'thumb' }, { id: 'resume', type: 'landscape' }), 177)
 
 const movie = { _serverUrl: 'http://server', Id: 'm1', Type: 'Movie', Name: 'Film', ImageTags: { Primary: 'p' } }
@@ -55,6 +57,10 @@ const seriesThumbs = { ...classic, useSeriesThumbnails: true }
 const resumeEpisode = shapeRow({ id: 'resume', key: 'resume', type: 'landscape', items: [episode] }, look, seriesThumbs).cards[0]
 assert.ok(resumeEpisode.h > resumeEpisode.w, `episode card is ${resumeEpisode.w}x${resumeEpisode.h}`)
 assert.match(resumeEpisode.image, /\/Items\/s1\/Images\/Primary/)
+// A row that stays wide under Poster shows the series' wide art there instead of stretching its poster.
+const favEpisode = shapeRow({ id: 'favoriteEpisodes', key: 'favoriteEpisodes', type: 'landscape', items: [{ ...episode, ParentBackdropItemId: 's1', ParentBackdropImageTags: ['bd'] }] }, look, seriesThumbs).cards[0]
+assert.ok(favEpisode.w > favEpisode.h, `favorite episode card is ${favEpisode.w}x${favEpisode.h}`)
+assert.match(favEpisode.image, /\/Items\/s1\/Images\/Backdrop/)
 // A wide card and a poster card off Home keep the episode still.
 assert.match(image(episode, { cardType: 'landscape', imageType: 'thumb' }), /\/Items\/e1\/Images\/Primary/)
 assert.match(image(episode, { plain: true }), /\/Items\/e1\/Images\/Primary/)

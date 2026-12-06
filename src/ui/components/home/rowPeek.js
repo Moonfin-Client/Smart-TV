@@ -26,7 +26,8 @@ const rowOverride = (row, settings) => {
 	return key === 'continue-nextup' ? (overrides.resume || overrides.nextup) : overrides[key];
 };
 
-export const rowImageType = (row, settings) => rowOverride(row, settings) || settings.homeRowsImageType;
+// A profile synced from Core without an All rows image type has Core's default, Poster.
+export const rowImageType = (row, settings) => rowOverride(row, settings) || settings.homeRowsImageType || 'poster';
 
 const WATCHING_ROWS = ['resume', 'nextup', 'continue-nextup'];
 
