@@ -22,7 +22,10 @@ const switches = { ...old, hideDetailsMediaDescriptionMovie: false, hideDetailsM
 assert.equal(hides('Movie', switches), false, 'a movie switch that\'s set wins over the old one')
 assert.equal(hides('Series', switches) && hides('BoxSet', switches), true, 'shows and collections follow their own switches')
 assert.equal(hides('Person', switches) || hides(undefined, switches), false, 'other pages keep their text')
+assert.equal(hidesMediaDescription({ Type: 'Series', _seerrMediaId: 1 }, switches), false, 'a Seerr title keeps its text')
 
 const kids = kidsModeSettings({ kidsModeEnabled: true, ...switches })
 assert.equal(['Movie', 'Series', 'Season', 'Episode', 'BoxSet'].every((type) => hides(type, kids)), true, 'Kids Mode hides it on every video page')
+assert.equal(hidesMediaDescription({ Type: 'Movie', _seerrImdbId: 'tt1' }, kids), true, 'Seerr ones too')
+assert.equal(hides('Person', kids) || hides('MusicAlbum', kids), false, 'but nothing else')
 console.log('description ok')

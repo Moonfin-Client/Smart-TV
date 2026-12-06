@@ -44,6 +44,10 @@ export const loadSettings = async () => {
     settings = migrateBlurs(settings)
     persist()
   }
+  if (stored && stored.hideDetailsMediaDescription === true) {
+    if (stored.hideDetailsMediaDescriptionMovie === undefined) settings.hideDetailsMediaDescriptionMovie = true
+    if (stored.hideDetailsMediaDescriptionEpisode === undefined) settings.hideDetailsMediaDescriptionEpisode = true
+  }
   mirrorTruehd()
   // Anything computed from the defaults before this ran computes again.
   bump()

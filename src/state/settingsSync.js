@@ -370,6 +370,11 @@ export const profileToLocal = (serverProfile) => {
       local[localKey] = converted
     }
   }
+  // The old single switch stands in for the movie and episode switches until those are set.
+  if (typeof local.hideDetailsMediaDescription === 'boolean') {
+    if (local.hideDetailsMediaDescriptionMovie === undefined) local.hideDetailsMediaDescriptionMovie = local.hideDetailsMediaDescription
+    if (local.hideDetailsMediaDescriptionEpisode === undefined) local.hideDetailsMediaDescriptionEpisode = local.hideDetailsMediaDescription
+  }
   // Continue Watching syncs on its own server key, while this app keeps it with the other rows.
   const continueWatching = rowImageTypeFromServer(serverProfile.homeImageTypeContinueWatching)
   if (continueWatching) local.homeRowImageTypes = { ...local.homeRowImageTypes, resume: continueWatching }
@@ -414,7 +419,7 @@ const DEVICE_SYNC_PROFILE = 'tv'
 export const activeSyncProfile = (syncProfile) => (SYNC_PROFILES.includes(syncProfile) ? syncProfile : DEVICE_SYNC_PROFILE)
 
 // The active profile wins, then global, then the admin defaults.
-const resolveFromEnvelope = (envelope, adminDefaults, profile) => {
+export const resolveFromEnvelope = (envelope, adminDefaults, profile) => {
   const active = activeSyncProfile(profile)
   const sources =
     active === 'global'
