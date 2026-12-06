@@ -10,7 +10,7 @@ import { arrServiceName } from '../../../utils/seerrArrQueue.js'
 import { focusScrollFor } from '../../../pages/Seerr/browseGrid.js'
 import { openNativeInput, usesNativeKeyboard } from '../account/nativeInput.js'
 import { coreAlert, manageDialog, matchDialog, moveFocus, pickerDialog, reportDialog, requestDialog } from '../seerr/SeerrDialogLayout.js'
-import { matchState, needsSeriesMatch, resolveAdvanced, requestSheet, requestedByLabel, reportSheet } from '../seerr/SeerrDialogModels.js'
+import { matchState, needsSeriesMatch, newSubmissionId, resolveAdvanced, requestSheet, requestedByLabel, reportSheet, siloReportError, siloReportSheet } from '../seerr/SeerrDialogModels.js'
 import { Glows, Icons, Imgs, Rects, Texts, oneLine } from './draw.jsx'
 
 // The Seerr popups on a details page: the request sheet with its Sonarr match step, 4K switch, seasons and advanced server picks, Cancel Request's
@@ -269,6 +269,15 @@ export default function SeerrSheets(props) {
     render()
   }
 
+  // On Silo the report goes to Silo's own issues, about the open title, on the first category Silo offers.
+  const openSiloReport = () => {
+    const silo = overlay.siloIssues
+    S.dialog = {
+      kind: 'report', silo, focus: `type:${silo.categories[0]}`, category: silo.categories[0], message: '',
+      submitting: false, editing: false, error: null, submissionId: newSubmissionId(),
+    }
+    render()
+  }
   // Report Issue opens on a season or episode's own number when it came from one.
   const openReport = () => {
     const d = S.details
@@ -285,6 +294,7 @@ export default function SeerrSheets(props) {
   }
   const reportState = () => {
     const g = S.dialog
+    if (g.silo) return siloReportSheet({ g })
     const d = S.details
     const episodeCount = g.season > 0 ? ((d.seasons || []).find((s) => s.seasonNumber === g.season) || {}).episodeCount || 0 : 0
     return reportSheet({
@@ -292,8 +302,37 @@ export default function SeerrSheets(props) {
       types: ISSUE_TYPES.map((type) => ({ id: `type:${type}`, label: getIssueTypeLabel(type), selected: g.issueType === type })),
     })
   }
+  const submitSiloReport = async () => {
+    const g = S.dialog
+    if (!reportState().canSend) return
+    g.submitting = true
+    g.error = null
+    render()
+    try {
+      await seerrApi.reportSiloIssue({
+        submissionId: g.submissionId, kind: g.silo.kind, contentId: g.silo.contentId, category: g.category, description: g.message,
+      })
+      toast($L('Issue reported'))
+      if (alive) done()
+      return
+    } catch (e) {
+      console.error('Silo issue report failed:', e && e.status, e && e.message)
+      // Turned off since the page loaded: the reload takes the button away.
+      if (e && e.status === 409 && e.code === 'capability_disabled') {
+        toast(siloReportError(e))
+        if (props.onSeerrRefresh) props.onSeerrRefresh()
+        if (alive) done()
+        return
+      }
+      if (!alive || S.dialog !== g) return
+      g.error = siloReportError(e)
+    }
+    g.submitting = false
+    render()
+  }
   const submitReport = async () => {
     const g = S.dialog
+    if (g.silo) return submitSiloReport()
     const text = g.message.trim()
     if (!text || g.submitting) return
     g.submitting = true
@@ -339,7 +378,14 @@ export default function SeerrSheets(props) {
   }
   const onKeyboardChange = (text) => {
     if (!S.dialog || S.dialog.kind !== 'report') return
-    S.dialog.message = String(text || '')
+    const g = S.dialog
+    const next = String(text || '')
+    // Silo: changed text is a new report (a retry of the same one keeps its id), and Silo's last answer no longer applies.
+    if (g.silo && next !== g.message) {
+      g.submissionId = newSubmissionId()
+      g.error = null
+    }
+    g.message = next
     render()
   }
   const onKeyboardClose = () => {
@@ -501,14 +547,23 @@ export default function SeerrSheets(props) {
       if (f === 'submit') return submitReport()
       if (f === 'message') return editMessage(false)
       if (f === 'season' || f === 'episode') return openPicker(f)
-      if (f.indexOf('type:') === 0) g.issueType = Number(f.slice(5))
+      if (f.indexOf('type:') === 0) {
+        if (!g.silo) g.issueType = Number(f.slice(5))
+        else if (g.category !== f.slice(5)) {
+          g.category = f.slice(5)
+          g.submissionId = newSubmissionId()
+          g.error = null
+        }
+      }
       return render()
     }
   }
 
-  S.viewer = loadViewer()
   const id = props.action
-  if (!S.details) later(done)
+  // Silo's report needs nothing from Seerr.
+  S.viewer = id === 'seerrReportIssue' && overlay.siloIssues ? Promise.resolve(null) : loadViewer()
+  if (id === 'seerrReportIssue' && overlay.siloIssues) openSiloReport()
+  else if (!S.details) later(done)
   else if (id === 'seerrRequest' || id === 'seerrRequest4k') openRequest(id === 'seerrRequest4k')
   else if (id === 'seerrRequestSeason') openRequest(false, props.season > 0 ? props.season : null)
   else if (id === 'seerrSwapRelease') openSwap()
