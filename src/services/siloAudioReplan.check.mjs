@@ -1,6 +1,7 @@
 // What a replan of a Silo title tells Silo about audio. The track the player plays is the plan's, or on the original
 // file one the player switched to itself: asking for another is a track change, asking with that one again only
-// moves the timeline, and only a failed original file (or the TV refusing the plan's own track) is a failure.
+// moves the timeline, and only a failed stream (or the TV refusing the plan's own track) is a failure. Also what a
+// start and a failure tell Silo about direct play and the subtitle.
 //   node --conditions=browser src/services/siloAudioReplan.check.mjs
 import assert from 'node:assert/strict'
 import { registerHooks } from 'node:module'
@@ -20,10 +21,12 @@ const version = {
   file_id: '235', container: 'mkv', codec_video: 'h264', codec_audio: 'aac', duration: 120,
   video_tracks: [{ codec: 'h264', width: 1280, height: 720 }],
   audio_tracks: [audioTrack('en', true), audioTrack('es', false)],
+  subtitle_tracks: [{ language: 'en', codec: 'subrip', default: false }],
 }
 const item = { Id: ITEM, MediaSources: siloItemMediaSources({ type: 'movie', versions: [version] }, ITEM) }
 const source = item.MediaSources[0]
 const [english, spanish] = source.MediaStreams.filter((s) => s.Type === 'Audio').map((s) => s.Index)
+const subtitle = source.MediaStreams.find((s) => s.Type === 'Subtitle').Index
 
 const plan = (delivery, audio, n) => ({
   protocol_version: 3,
@@ -50,7 +53,7 @@ const replansFor = async (bodies, { delivery = 'original_http', before, during }
       replans.push(opts.body)
       if (during && replans.length === 1) during(silo, 'session')
       if (opts.body.operation !== 'seek_reanchor') current = 'server_remux_hls'
-      return { outcome: 'playable', session_id: 'session', playback_plan: plan(current, opts.body.selected_tracks.audio, replans.length + 1) }
+      return { outcome: 'playable', session_id: 'session', playback_plan: { ...plan(current, opts.body.selected_tracks.audio, replans.length + 1), selected_tracks: opts.body.selected_tracks } }
     }
     throw new Error(`unexpected call ${path}`)
   }
@@ -178,5 +181,33 @@ assert.equal((await startDelivery('webos', { DirectPlayFailed: true })).enabled,
 assert.equal((await startDelivery('webos', { DirectPlayFailed: false })).enabled, true)
 // Or the TV can't play the asked track from the file.
 assert.equal((await startDelivery('tizen', { AudioNotNative: true })).enabled, false)
+
+const original = (body) => body.client_playback_context.deliveries.original_http
+
+// A remux that fails is a failure too, and its plan isn't tried again.
+const remuxFailed = await replanFor({ DirectPlayFailed: true, PlaybackFailed: true }, { delivery: 'server_remux_hls' })
+assert.equal(remuxFailed.operation, 'failure_recovery')
+assert.deepEqual(remuxFailed.failure, { classification: 'playback_error' })
+assert.deepEqual(remuxFailed.attempted_plan_keys, ['v3:1'])
+// With direct play off for the item, a seek on a remux only moves the timeline.
+const transcodeSeek = await replanFor({ DirectPlayFailed: true }, { delivery: 'server_remux_hls' })
+assert.equal(transcodeSeek.operation, 'seek_reanchor')
+
+// Once the original file failed, later replans don't offer it again.
+const [beforeFailure, directFailed, afterFailure] = await replansFor([{}, { DirectPlayFailed: true, PlaybackFailed: true }, { AudioStreamIndex: spanish }])
+assert.equal(original(beforeFailure).enabled, true)
+assert.equal(original(directFailed).enabled, false)
+assert.equal(afterFailure.operation, 'track_change')
+assert.equal(original(afterFailure).enabled, false)
+
+// A failure keeps the subtitle the viewer has, but can't turn one off.
+const [withSubtitle, offInFailure] = await replansFor([
+  { DirectPlayFailed: true, PlaybackFailed: true, SubtitleStreamIndex: subtitle },
+  { DirectPlayFailed: true, PlaybackFailed: true, SubtitleStreamIndex: -1 },
+])
+assert.equal(withSubtitle.operation, 'failure_recovery')
+assert.deepEqual(withSubtitle.selected_tracks.subtitle, { id: 'file:235:subtitle:0', index: 0 })
+assert.equal(offInFailure.operation, 'failure_recovery')
+assert.deepEqual(offInFailure.selected_tracks.subtitle, { id: 'file:235:subtitle:0', index: 0 })
 
 console.log('ok siloAudioReplan')

@@ -1000,6 +1000,9 @@ const siloPlaybackResult = async ({
 			// these count: an audio change isn't a failure, and Silo moves off the file itself when the track
 			// asked for needs it.
 			DirectPlayFailed: !allowDirectPlay || options.directPlayFailed === true,
+			// The stream itself failed, whatever its delivery: a remux or transcode that errors is replaced too. A
+			// refusal of the direct routes (Tizen's fallback) follows a playback error as well.
+			PlaybackFailed: options.directPlayFailed === true || options.directRefused === true,
 			AudioNotNative: options.audioNotNative === true
 		}, options.item);
 	} catch (err) {
@@ -1029,7 +1032,7 @@ const siloPlaybackResult = async ({
 	const subtitleStreams = extractSubtitleStreams(mediaSource, itemId, creds, storedSettings.assDirectPlay === false, url, playMethod,
 		storedSettings.enablePgsRendering === false);
 	// On another file than the one asked for (another version), an index from the old one names another track, so the
-	// plan's own track is the one playing.
+	// plan's own tracks are the ones playing.
 	const movedFile = options.mediaSourceId != null && String(mediaSource.Id) !== String(options.mediaSourceId);
 	// A track the player switched to itself while Silo answered is still the one on, when the original file goes on.
 	const switched = askedFrom && currentSession === askedFrom && askedFrom.audioStreamIndex !== audioBefore &&
@@ -1050,7 +1053,7 @@ const siloPlaybackResult = async ({
 		startPositionTicks: options.startPositionTicks || 0,
 		capabilities,
 		audioStreamIndex: selectedAudio,
-		subtitleStreamIndex: requestedSubtitleStreamIndex,
+		subtitleStreamIndex: movedFile ? mediaSource.DefaultSubtitleStreamIndex ?? -1 : requestedSubtitleStreamIndex,
 		maxBitrate: options.maxBitrate,
 		allowDirectPlay,
 		allowDirectStream,

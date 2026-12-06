@@ -261,6 +261,7 @@ export default function Player(props) {
     subDelay: 0,
     listPos: 0,
     fetchToken: 0,
+    cueGen: 0,
     list: [props.id].concat(Array.isArray(props.queue) ? props.queue.filter((q) => q && q !== props.id) : []),
     // Cinema Mode's trailers lead the queue Details hands over.
     prerolls: Number(props.prerolls) || 0,
@@ -506,11 +507,19 @@ export default function Player(props) {
       let info = await playback.getPlaybackInfo(itemId, opts)
       if (mine !== my.startGen || gone) return
       // Silo can start another version than the one asked for (a lower quality picked in the player), whose stream
-      // indexes are its own, so an audio index from the other file gives way to the track Silo planned on this one.
-      if (picks.audioStreamIndex != null && picks.mediaSourceId != null && info.mediaSource && info.mediaSource.SiloDelivery &&
-          String(info.mediaSourceId) !== String(picks.mediaSourceId)) {
-        picks = { ...picks, audioStreamIndex: info.selectedAudioStreamIndex, mediaSourceId: info.mediaSourceId }
+      // indexes are its own, so an audio or subtitle index from the other file gives way to the track Silo planned
+      // on this one.
+      if ((picks.audioStreamIndex != null || picks.subtitleStreamIndex != null) && picks.mediaSourceId != null &&
+          info.mediaSource && info.mediaSource.SiloDelivery && String(info.mediaSourceId) !== String(picks.mediaSourceId)) {
+        picks = {
+          ...picks,
+          mediaSourceId: info.mediaSourceId,
+          ...(picks.audioStreamIndex != null ? { audioStreamIndex: info.selectedAudioStreamIndex } : null),
+          // Subtitles off stays off.
+          ...(picks.subtitleStreamIndex >= 0 ? { subtitleStreamIndex: info.defaultSubtitleStreamIndex ?? -1 } : null),
+        }
         opts.audioStreamIndex = picks.audioStreamIndex
+        opts.subtitleStreamIndex = picks.subtitleStreamIndex
         opts.mediaSourceId = info.mediaSourceId
       }
       // The remembered audio, then the language preferences, then the server's and the file's default.
@@ -826,16 +835,36 @@ export default function Player(props) {
   // Every reload of the same item gets a new PlaySessionId, so a new start report.
   async function restart(info, at, tracks) {
     // Silo can move to another version of the title, whose stream indexes are its own, so the player takes the
-    // audio the server planned on that file instead of an index from the last one.
+    // audio and subtitle the server planned on that file instead of indexes from the last one.
     const was = my.info && my.info.mediaSourceId
     const audio = info.defaultAudioStreamIndex
     const silo = !!(info.mediaSource && info.mediaSource.SiloDelivery)
-    if (silo && was && info.mediaSourceId && info.mediaSourceId !== was && audio != null) {
+    const moved = silo && was && info.mediaSourceId && info.mediaSourceId !== was
+    let movedSub = null
+    // Subtitles off stays off, and a subtitle that was on follows the one Silo planned on the new file.
+    if (moved && (my.subIndex >= 0 || my.burnIn != null)) {
+      movedSub = info.defaultSubtitleStreamIndex >= 0 ? info.defaultSubtitleStreamIndex : -1
+      const stream = (info.subtitleStreams || []).find((x) => x.index === movedSub)
+      // Silo burns the planned subtitle into the new stream itself, and any other one is drawn here again below.
+      my.burnIn = stream && stream.isBurnIn ? movedSub : null
+      my.subIndex = movedSub
+      my.nativeSub = false
+    } else if (silo && my.burnIn == null && my.subIndex >= 0) {
+      // A reopen asks Silo for the subtitle drawn here, and a transcode can burn it in: then only the picture shows it.
+      const stream = (info.subtitleStreams || []).find((x) => x.index === my.subIndex)
+      if (stream && stream.isBurnIn) {
+        clearSubtitleDrawing()
+        my.burnIn = my.subIndex
+      }
+    }
+    if (moved) {
+      if (info.audioStreams) s.audioCount = info.audioStreams.length
+      if (info.subtitleStreams) s.subCount = info.subtitleStreams.length
+    }
+    if (moved && audio != null) {
       my.audioIndex = audio
       playback.updateCurrentSession({ audioStreamIndex: audio })
       if (tracks && tracks.audio) tracks = { ...tracks, audio: { ...tracks.audio, streamIndex: audio, audioStreams: info.audioStreams || [] } }
-      if (info.audioStreams) s.audioCount = info.audioStreams.length
-      if (info.subtitleStreams) s.subCount = info.subtitleStreams.length
     }
     my.info = { ...my.info, ...info }
     my.isHdr = isHdrOutput(info.mediaSource, info.playMethod === playback.PlayMethod.Transcode)
@@ -843,7 +872,17 @@ export default function Player(props) {
     s.buffering = true
     await openInfo(info, at, tracks || keptTracks(info))
     if (gone) return
+    // The new file's subtitle loads alongside, so the start report doesn't wait for it. A subtitle picked while
+    // the new stream opened wins over the planned one.
+    if (movedSub != null && my.subIndex === movedSub) selectSubtitle(movedSub, true).catch((e) => console.error('[player] subtitle after version change', e))
     reportStartAt(Math.floor(at * TICKS))
+  }
+  // The subtitle a reopen asks for: a burned-in one, and on Silo also one drawn here, since Silo's new stream can
+  // leave out a subtitle it wasn't asked for.
+  function keptSubtitle() {
+    if (my.burnIn != null) return my.burnIn
+    const silo = !!(my.info && my.info.mediaSource && my.info.mediaSource.SiloDelivery)
+    return silo && my.subIndex >= 0 ? my.subIndex : undefined
   }
   // The same item opened again where it is, as it was. Resolves false when it couldn't, and null when something
   // else took over meanwhile.
@@ -856,7 +895,7 @@ export default function Player(props) {
         maxBitrate: my.quality || settings.get('maxBitrate') || 0,
         mediaSourceId: my.info && my.info.mediaSourceId,
         audioStreamIndex: my.audioIndex != null ? my.audioIndex : undefined,
-        subtitleStreamIndex: my.burnIn != null ? my.burnIn : undefined,
+        subtitleStreamIndex: keptSubtitle(),
         item: my.item,
         stereoUpmixEnabled: settings.get('stereoUpmixEnabled'),
       })
@@ -1649,8 +1688,11 @@ export default function Player(props) {
   }
   async function loadCues(stream, quiet) {
     const index = stream.index
+    // A newer load or a cleared drawing drops this fetch, even when the index stays the same.
+    const gen = ++my.cueGen
     const data = await trackFetch(playback.fetchSubtitleData(stream))
-    if (my.subIndex !== index) return
+    // A burned-in track isn't drawn here as well, even when a stopped ASS load falls back to cues.
+    if (my.subIndex !== index || gen !== my.cueGen || my.burnIn === index) return
     my.cues = data && data.TrackEvents ? data.TrackEvents.slice().sort((a, b) => a.StartPositionTicks - b.StartPositionTicks) : null
     if (!my.cues && !quiet) toast($L('Subtitles could not be loaded'))
   }
@@ -1685,6 +1727,7 @@ export default function Player(props) {
   // Whatever draws the primary track stops: the cues, libass and libpgs, the file reader, and the host's or AVPlay's own.
   function clearSubtitleDrawing() {
     my.cues = null
+    my.cueGen++
     s.cue = ''
     clearSubtitleFetch()
     bitmapSubs.stop()
@@ -2600,7 +2643,7 @@ export default function Player(props) {
       ...(h264 ? { deviceProfile: await getH264FallbackProfile() } : null),
       mediaSourceId: my.info && my.info.mediaSourceId,
       audioStreamIndex: my.audioIndex != null ? my.audioIndex : undefined,
-      subtitleStreamIndex: my.burnIn != null ? my.burnIn : undefined,
+      subtitleStreamIndex: keptSubtitle(),
       item: my.item,
       isLiveTV: s.isLive,
       stereoUpmixEnabled: st.stereoUpmixEnabled,
