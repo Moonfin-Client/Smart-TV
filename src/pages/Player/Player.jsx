@@ -1866,7 +1866,7 @@ export default function Player(props) {
     stopSleepTicker()
     s.panel = kind
     const track = refs.track
-    const cancelRows = [{ divider: true }, { id: 'cancel', label: $L('Cancel'), dimmed: true }]
+    const cancelRows = cancelRowList()
     if (kind === 'audio') {
       track.open({
         title: $L('Audio Track'),
@@ -1881,8 +1881,8 @@ export default function Player(props) {
       })
     } else if (kind === 'subs') {
       // Right from a track jumps to Appearance and Left to Offset.
-      track.open({ title: $L('Subtitle Track'), rows: subtitleRows(cancelRows) })
-      refreshSyncStatus(cancelRows)
+      track.open({ title: $L('Subtitle Track'), rows: subtitleRows() })
+      refreshSyncStatus()
     } else if (kind === 'subSlot') {
       track.open({
         title: $L('Subtitles'),
@@ -1948,7 +1948,10 @@ export default function Player(props) {
     cancel(my.osdTimer)
     focusDefault()
   }
-  function subtitleRows(cancelRows) {
+  function cancelRowList() {
+    return [{ divider: true }, { id: 'cancel', label: $L('Cancel'), dimmed: true }]
+  }
+  function subtitleRows() {
     const jump = { left: 'offset', right: 'appearance' }
     const streams = sortSubtitleStreams(my.info.subtitleStreams || [], settings.get('preferExternalSubtitles') === true)
     return [{ id: -1, label: $L('None'), selected: my.subIndex === -1, ...jump }].concat(
@@ -1957,7 +1960,7 @@ export default function Player(props) {
       syncTarget() ? [{ id: 'sync', label: $L('Sync to audio') }] : [],
       [{ id: 'appearance', label: $L('Appearance') }],
       s.itemId ? [{ id: 'download', label: $L('Download subtitles...'), detail: $L('Search using OpenSubtitles') }] : [],
-      cancelRows
+      cancelRowList()
     )
   }
   // Silo syncs a downloaded or sidecar track to the audio when the profile may. The file's own tracks have no key.
@@ -1968,7 +1971,7 @@ export default function Player(props) {
     return { fileId: String(ms.Id), key: st.syncKey }
   }
   // The picker opens with the status known before, and gains or loses its Sync row once Silo answers.
-  function refreshSyncStatus(cancelRows) {
+  function refreshSyncStatus() {
     const st = ((my.info && my.info.subtitleStreams) || []).find((x) => x.index === my.subIndex)
     const server = apiOf(my.item)
     if (!st || !st.syncKey || typeof server.siloSubtitleSyncStatus !== 'function') return
@@ -1976,17 +1979,17 @@ export default function Player(props) {
     server.siloSubtitleSyncStatus().then(
       (status) => {
         my.syncStatus = status
-        if (!gone && s.panel === 'subs' && refs.track && !!syncTarget() !== before) refs.track.refresh({ rows: subtitleRows(cancelRows) })
+        if (!gone && s.panel === 'subs' && refs.track && !!syncTarget() !== before) refs.track.refresh({ rows: subtitleRows() })
       },
       () => {}
     )
   }
-  // One follower per file and track, kept while the player is open so a sync goes on after its panel closes.
-  // One that couldn't read the track is made again.
+  // One follower per server, file and track, kept while it follows a sync so the sync goes on after its panel
+  // closes. Any other is made again on opening, which reads the track's timing and job afresh.
   function syncFor(target) {
-    const id = `${target.fileId}|${target.key}`
+    const id = `${(my.item && my.item._serverUrl) || ''}|${target.fileId}|${target.key}`
     const kept = my.syncs.get(id)
-    if (kept && !(kept.error && !kept.inProgress())) return kept
+    if (kept && kept.inProgress()) return kept
     if (kept) kept.dispose()
     const itemId = my.item && my.item.Id
     const shown = () => s.panel === 'subSync' && my.syncShown === sync
@@ -2022,9 +2025,7 @@ export default function Player(props) {
     }
   }
   function openSyncPanel() {
-    const target = syncTarget()
-    if (!target) return closePanel()
-    const sync = syncFor(target)
+    const sync = syncFor(syncTarget())
     my.syncShown = sync
     refs.track.open({ title: $L('Sync to audio'), ...syncView(sync) })
   }
@@ -2035,12 +2036,12 @@ export default function Player(props) {
     if (gone || !ms || String(ms.Id) !== target.fileId) return
     const st = (my.info.subtitleStreams || []).find((x) => x.syncKey === target.key)
     if (!st || st.index !== my.subIndex) return
-    try {
-      if (my.burnIn === st.index) await reloadWithSubtitle(st.index)
-      else await selectSubtitle(st.index, true)
-    } catch (e) {
-      if (!playback.isEndedOnServer(e) && !gone) toast($L('Could not switch subtitles'))
+    // A new plan where it is, as a track change to the same track wouldn't make Silo burn it in again.
+    if (my.burnIn === st.index) {
+      if ((await reloadHere()) === false && !gone) toast($L('Could not switch subtitles'))
+      return
     }
+    await selectSubtitle(st.index, true)
   }
   function subtitleRow(st, i) {
     return {
@@ -2062,7 +2063,13 @@ export default function Player(props) {
     if (id === 'cancel') return closePanel()
     if (kind === 'subs' && (id === 'offset' || id === 'sync' || id === 'appearance' || id === 'download')) my.lostFocus = true
     if (kind === 'subs' && id === 'offset') return openPanel('subOffset')
-    if (kind === 'subs' && id === 'sync') return openPanel('subSync')
+    // The row can outlive what it was for (the track changed, or Silo stopped allowing it), and then the picker
+    // only loses it.
+    if (kind === 'subs' && id === 'sync') {
+      if (syncTarget()) return openPanel('subSync')
+      my.lostFocus = false
+      return refs.track.refresh({ rows: subtitleRows() })
+    }
     if (kind === 'subSync') {
       if (my.syncShown && id === 'syncRun') my.syncShown.sync()
       else if (my.syncShown && id === 'syncReset') my.syncShown.reset()

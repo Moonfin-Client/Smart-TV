@@ -52,7 +52,8 @@ export const createSiloSubtitleSync = ({call, scope}) => {
 	const read = async (fileId, key) => stateOf(await call(syncPath(fileId, key), {raw: true}));
 
 	return {
-		// 404 and 503 are a Silo without sync, kept like an answer. Any other failure is asked again next time.
+		// 404 is a Silo without sync, kept like an answer. A 503 (sync off, or the server busy) and any other failure
+		// are asked again next time.
 		siloSubtitleSyncStatus: () => statuses.get(scope(), async () => {
 			try {
 				const answer = await call('/api/v2/subtitles/sync/status');
@@ -62,11 +63,10 @@ export const createSiloSubtitleSync = ({call, scope}) => {
 					external: answer.external === true
 				} : OFF;
 			} catch (err) {
-				if (err?.status === 404 || err?.status === 503) return OFF;
+				if (err?.status === 404) return OFF;
 				throw err;
 			}
 		}),
-		forgetSiloSubtitleSyncStatus: () => statuses.forget(),
 		getSiloSubtitleSync: read,
 		// Silo answers 202 with the job, or the one already running for the track.
 		startSiloSubtitleSync: async (fileId, key) => stateOf(await call(syncPath(fileId, key), {method: 'POST', raw: true})),

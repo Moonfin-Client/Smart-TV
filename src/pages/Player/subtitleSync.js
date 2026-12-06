@@ -233,5 +233,6 @@ export const outcomeText = (outcome, job, timing) => {
 export const errorText = (err, stillRunning) => {
   if (stillRunning) return $L('The server is still syncing. The new timing shows the next time the subtitles load.')
   if (err && err.status === 403) return $L("This account can't sync subtitles.")
+  if (err && err.status === 503) return $L("The server can't sync subtitles right now. Try again later.")
   return $L("Couldn't reach the server's subtitle sync.")
 }

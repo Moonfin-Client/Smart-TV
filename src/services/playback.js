@@ -1147,8 +1147,7 @@ export const fetchSubtitleData = async (subtitleStream) => {
 	if (servesSidecars(serverCredentials)) {
 		if (!subtitleStream.deliveryUrl) return null;
 		try {
-			// Silo rewrites a track's cue times when it's synced to the audio, so a cached copy isn't trusted.
-			const response = await corsFreeFetch(subtitleStream.deliveryUrl, {cache: 'no-cache'});
+			const response = await corsFreeFetch(subtitleStream.deliveryUrl);
 			if (!response.ok) throw new Error(`Failed to fetch subtitles: ${response.status}`);
 			return {TrackEvents: parseSubtitleText(await response.text())};
 		} catch (err) {

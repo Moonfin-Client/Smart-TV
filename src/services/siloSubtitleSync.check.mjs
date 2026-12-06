@@ -35,16 +35,19 @@ describe('status', () => {
     await api.siloSubtitleSyncStatus()
     expect(call.mock.calls.length).toBe(2)
   })
-  test('404 and 503 are a Silo without sync, and other failures are asked again', async () => {
-    let next = failure(503)
-    const { api, call } = setup(async () => {
+  test('404 is a Silo without sync and is kept; a 503 or other failure is asked again', async () => {
+    let next = failure(404)
+    const { api, call, as } = setup(async () => {
       throw next
     })
     expect((await api.siloSubtitleSyncStatus()).allowed).toBe(false)
-    api.forgetSiloSubtitleSyncStatus()
-    next = failure(500)
-    expect(await rejected(api.siloSubtitleSyncStatus())).toBe(true)
-    expect(await rejected(api.siloSubtitleSyncStatus())).toBe(true)
+    expect((await api.siloSubtitleSyncStatus()).allowed).toBe(false)
+    expect(call.mock.calls.length).toBe(1)
+    as('p2')
+    for (const status of [503, 500]) {
+      next = failure(status)
+      expect(await rejected(api.siloSubtitleSyncStatus())).toBe(true)
+    }
     expect(call.mock.calls.length).toBe(3)
   })
   test('a sidecar key needs `external`, and only an available, allowed sync counts', () => {
