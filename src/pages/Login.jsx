@@ -628,7 +628,9 @@ export default function Login(props) {
     if (gone || turn !== opened) return
     pickingAccount = result.SiloAccountId
     provedHere = true
-    await openServer(s.uniqueServers.find((e) => e.serverId === result.pickOnServer))
+    const saved = s.uniqueServers.find((e) => e.serverId === result.pickOnServer)
+    if (saved) await openServer(saved)
+    else goToServers()
   }
   const finishLogin = async () => {
     stopQuickConnect()
@@ -800,12 +802,9 @@ export default function Login(props) {
     // A Silo login whose profile was never picked left a server without a user.
     const activeId = active ? active.serverId : await multiServerManager.getActiveServerId().catch(() => null)
     const known = activeId ? s.uniqueServers.find((e) => e.serverId === activeId) : null
-    if (props.household && known) {
-      openServer(known)
-      return
-    }
-    // Forgot PIN lands on that account's sign-in, since only its password clears the PIN.
-    const forgottenName = known ? forgottenPinUsername(known.url) : null
+    // Forgot PIN lands on that account's sign-in, since only its password clears the PIN. Back from a PIN
+    // shows the household instead.
+    const forgottenName = known && !props.household ? forgottenPinUsername(known.url) : null
     if (forgottenName) openServer(known, { forceSignIn: true, signInAs: { name: forgottenName, hasPassword: true } })
     else if (known) openServer(known)
     else goToServers()
@@ -1024,7 +1023,7 @@ export default function Login(props) {
           s.status = ''
         })
       }
-      // The proof was for this switch. Left behind, a later pick without a sign in would use it.
+      // The proof was for this switch. Left behind, a later pick without a sign-in would use it.
       takeProvedSignIn(s.server.url, user.id)
       goToSignIn(s.server, user)
       return
@@ -1076,8 +1075,7 @@ export default function Login(props) {
       busy = true
       s.isConnecting = true
       const result = await auth.completeQuickConnect(jellyfinApi.getServerUrl(), secret, { serverName: srv.name, serverType: srv.serverType, serverVersion: srv.version })
-      if (result) await afterLogin(result)
-      else s.isConnecting = false
+      await afterLogin(result)
     } catch (err) {
       console.error('Quick Connect poll error:', err)
       // A cancelled poll leaves the flag to the sign-in it gave way to.
@@ -1120,7 +1118,7 @@ export default function Login(props) {
     focusLater(credentialFocusTarget(s.signInUser))
   }
   const selectQuickConnect = () => {
-    if (s.showQuickConnect) return
+    if (s.showQuickConnect || s.isConnecting) return
     batch(() => {
       s.showQuickConnect = true
       s.error = ''
@@ -1610,9 +1608,7 @@ export default function Login(props) {
       focusLater('plex-username-input')
     } else if (id === 'plex-signin-btn') handlePlexPasswordSignIn()
   }
-  // While a profile switches in, the users screen waits for it.
   const onCarouselActivate = (item) => {
-    if (s.isConnecting) return
     const user = s.users.find((u) => String(u.id) === String(item.id))
     if (user) handleUserSelect(user)
   }
@@ -1631,10 +1627,9 @@ export default function Login(props) {
   // Back walks back through the screens, and from the first one leaves.
   const goBack = () => {
     const st = s.step
-    // The api keeps its server until a sign-in under way is done.
+    // Nothing is left while a sign-in, resume or address check is under way, so the api keeps its server.
     if (s.isConnecting) return true
     if (st === 'plex' || st === 'plex-servers') {
-      if (s.isConnecting) return true
       if (st === 'plex' && s.plexUsePassword) {
         batch(() => {
           s.plexUsePassword = false
@@ -1654,8 +1649,8 @@ export default function Login(props) {
     }
     if (s.dialog) {
       if (s.dialog.step === 'found') showAddressStep()
-      else if (s.dialog.step === 'address' && !s.isConnecting) showChooseStep()
-      else if (!s.isConnecting) closeDialog()
+      else if (s.dialog.step === 'address') showChooseStep()
+      else closeDialog()
       return true
     }
     if (st === 'embyconnect-servers') {
@@ -1691,8 +1686,6 @@ export default function Login(props) {
       return true
     }
     if (st === 'users') {
-      // A resume under way finishes before the server can be left.
-      if (s.isConnecting) return true
       goToServers()
       return true
     }

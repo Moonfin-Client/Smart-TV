@@ -171,7 +171,7 @@ const saveSiloHousehold = async (server, name, serverId, result, serverType, ser
 export const finishSignIn = async (server, result, options = {}) => {
   const { serverName, serverType = 'jellyfin', serverVersion = null } = options
   const name = serverNameFor(server, serverName)
-  // As in Core, a Silo account with one unlocked profile goes straight in. Any other household picks
+  // A Silo account with one unlocked profile goes straight in. Any other household picks a profile
   // first, and nobody new is signed in until then.
   const profiles = result.SiloUsers || []
   const picks = profiles.length > 1 || profiles.some((p) => p.SiloHasPin)
@@ -233,7 +233,7 @@ export const returnToPrevious = async () => {
   const ok = await switchUser(back.serverId, back.userId)
   // Back from that account's own PIN doesn't come here again.
   previous = null
-  // The household that shows instead is the one being left.
+  // If that account can't sign in, the locked profile stays the saved one, so its household is what shows.
   if (!ok && from) await multiServerManager.setActiveServer(from.serverId, from.userId)
   return ok
 }

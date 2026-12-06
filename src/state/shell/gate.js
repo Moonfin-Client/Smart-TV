@@ -119,8 +119,8 @@ export const submitPin = async (entered) => {
   return result.outcome === PIN_ACCEPTED ? null : signInPinMessage(result)
 }
 
-// Back from a Silo profile's PIN, as closing Core's PIN dialog: the account from before stays the one
-// signed in, or the household shows with nobody signed in. Answers whether it left.
+// Back from a Silo profile's PIN signs the account from before back in, or shows the household with nobody
+// signed in. Answers whether it left.
 export const leavePin = async (router) => {
   if (store().serverType !== 'silo') return false
   const picking = pickingAccount
@@ -128,7 +128,8 @@ export const leavePin = async (router) => {
     router.to('/', { resume: true }, { inHistory: false })
     return true
   }
-  // A profile of the household just signed in to isn't the one in use until its PIN, after a restart either.
+  // A profile of the household just signed in to isn't saved as the one in use until its PIN is entered, so a
+  // restart shows the household too.
   const active = picking ? await getActiveServer().catch(() => null) : null
   if (active) await setServerWithoutUser(active.serverId).catch((e) => console.warn('[gate] the picked profile stayed active', e))
   leaveSession()
