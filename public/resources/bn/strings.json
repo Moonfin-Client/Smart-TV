@@ -1031,5 +1031,8 @@
     "Date Added (Oldest First)": "যোগ করার তারিখ (পুরোনো আগে)",
     "Go to Album": "অ্যালবামে যান",
     "Go to Artist": "শিল্পীর কাছে যান",
-    "This theme couldn't be loaded.": "এই থিমটি লোড করা যায়নি।"
+    "This theme couldn't be loaded.": "এই থিমটি লোড করা যায়নি।",
+    "Syncing playback to {groupName}": "{groupName} এ প্লেব্যাক সিঙ্ক করা হচ্ছে",
+    "SyncPlay Group": "SyncPlay গ্রুপ",
+    "Options": "অপশন"
 }
