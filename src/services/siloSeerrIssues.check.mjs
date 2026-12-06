@@ -24,8 +24,8 @@ const setup = (routes) => {
 }
 
 const statusFor = (answer) => setup({ 'GET /api/v2/issues/status': answer }).seerr.issueStatus()
-const on = { state: 'available', allowed: true, categories: ['video', 'audio', 'subtitles', 'metadata', 'version', 'other'], shared_with_tracker: true }
-assert.deepEqual(await statusFor(on), { allowed: true, categories: on.categories, sharedWithTracker: true })
+const on = { state: 'available', allowed: true, categories: ['video', 'audio', 'subtitles', 'metadata', 'version', 'other'], comments_supported: true, shared_with_tracker: true }
+assert.deepEqual(await statusFor(on), { available: true, allowed: true, categories: on.categories, commentsSupported: true, sharedWithTracker: true })
 
 // Off, not allowed, no categories, no feature (404) or turned off (409): not allowed.
 for (const answer of [{ ...on, state: 'disabled' }, { ...on, allowed: false }, { ...on, categories: [] }, refused(404), refused(409, 'capability_disabled')]) {

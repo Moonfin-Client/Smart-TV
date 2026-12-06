@@ -86,6 +86,8 @@ export const getRequestStatusInfo = (req) => {
 };
 
 export const getIssueStatusInfo = (issue) => {
+	// Silo's admin can dismiss an issue: closed, but not fixed.
+	if (issue.dismissed) return {label: $L('Dismissed'), color: 'muted'};
 	return issue.status === ISSUE_STATUS.OPEN
 		? {label: $L('Open'), color: 'pending'}
 		: {label: $L('Resolved'), color: 'available'};

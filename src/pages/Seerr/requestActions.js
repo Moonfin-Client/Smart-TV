@@ -17,7 +17,12 @@ export const tileActions = (request, { canManage, me }) => {
 
 // An issue: a moderator or its reporter can resolve, reopen and comment, and its reporter can
 // delete it only while nobody has replied.
+// On Silo the list only holds what the viewer may act on: their own reports (withdrawn at any time) or, for the admin,
+// the whole queue.
 export const issueActions = (issue, { canManageIssues, me }) => {
+  if (issue.siloScope) {
+    return { canAct: true, canDelete: true, toggle: issue.status === ISSUE_STATUS.OPEN ? 'resolve' : 'reopen' }
+  }
   const creator = me != null && !!issue.createdBy && issue.createdBy.id != null && issue.createdBy.id === me
   const canAct = !!canManageIssues || creator
   return {

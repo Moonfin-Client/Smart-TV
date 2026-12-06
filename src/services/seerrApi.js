@@ -724,6 +724,11 @@ export const canManageIssues = (userPermissions) => {
 	return hasPermission(userPermissions, PERMISSIONS.MANAGE_ISSUES);
 };
 
+export const canViewIssues = (userPermissions) => {
+	return hasPermission(userPermissions, PERMISSIONS.VIEW_ISSUES) ||
+hasPermission(userPermissions, PERMISSIONS.MANAGE_ISSUES);
+};
+
 export const canCreateIssues = (userPermissions) => {
 	return hasPermission(userPermissions, PERMISSIONS.CREATE_ISSUES) ||
 hasPermission(userPermissions, PERMISSIONS.MANAGE_ISSUES);
@@ -1043,6 +1048,9 @@ export const siloIssueStatus = async () => {
 	return silo ? silo.issueStatus() : null;
 };
 
+// Whether Silo's issues are on, as last read (false off Silo or before the first read).
+export const siloIssuesShown = () => Boolean(siloSeerrNow()?.issuesShown());
+
 export const reportSiloIssue = async (report) => {
 	const silo = await siloSeerrReady();
 	if (!silo) throw new Error('Not a Silo server');
@@ -1096,6 +1104,8 @@ export const getImageUrl = (path, size = 'w500') => {
 export default {
 	setMoonfinConfig,
 	siloIssueStatus,
+	siloIssuesShown,
+	canViewIssues,
 	reportSiloIssue,
 	getMoonfinStatus,
 	moonfinLogin,

@@ -7,9 +7,9 @@ import { fontFor, uiFont } from '../../text.js'
 import { hex } from '../../color.js'
 import { theme } from '../../theme.js'
 import { textWidth } from './look.js'
-import { fade, issueScope, statusChip, threadComments } from './RequestsModels.js'
+import { fade, issueScope, issueTypeLabel, reportedByLabel, statusChip, threadComments } from './RequestsModels.js'
 import * as seerrApi from '../../../services/seerrApi.js'
-import { ISSUE_STATUS, getIssueStatusInfo, getIssueTypeLabel } from '../../../utils/seerrStatus.js'
+import { ISSUE_STATUS, getIssueStatusInfo } from '../../../utils/seerrStatus.js'
 import { issueActions } from '../../../pages/Seerr/requestActions.js'
 
 // An issue's report and replies over the requests screen, with a comment field and Send, Resolve
@@ -35,7 +35,8 @@ export default function SeerrIssueThread(props) {
   const inputFont = uiFont()
   const closeLabel = $L('Close')
   const sendLabel = $L('Send')
-  const placeholder = $L('Add a comment')
+  // Silo can pass a viewer's comments on to the issue tracker its admins use, so the field says so.
+  const placeholder = () => (model().sharedWithTracker ? $L('Add a comment (also sent to the issue tracker)') : $L('Add a comment'))
   let root
   let kb
   let alive = true
@@ -48,9 +49,10 @@ export default function SeerrIssueThread(props) {
     const title = (issue.media && (issue.media.title || issue.media.name)) || $L('Issue')
     const scope = issueScope(issue)
     const chip = statusChip(info.label, info.color)
-    const metas = [getIssueTypeLabel(issue.issueType)]
+    const metas = [issueTypeLabel(issue)]
     if (scope) metas.push(scope)
-    if (issue.createdBy && issue.createdBy.displayName) metas.push($L('Reported by {name}').replace('{name}', issue.createdBy.displayName))
+    const by = reportedByLabel(issue)
+    if (by) metas.push(by)
     let mx = chip.w + 16
     const meta = metas.map((text, i) => {
       const at = mx
@@ -60,12 +62,15 @@ export default function SeerrIssueThread(props) {
     const comments = threadComments(issue)
     const last = comments[comments.length - 1]
     // The list takes what's left of 84% of the screen and keeps its first 120px either way.
-    const fixed = 36 + 86 + 24 + (acts.canAct ? 22 + 54 : 0) + (acts.canAct || acts.canDelete ? 22 + 58 : 0) + 36 + 2
+    // Silo can have comments off, which leaves the actions without the field.
+    const canComment = acts.canAct && !issue.commentsClosed
+    const fixed = 36 + 86 + 24 + (canComment ? 22 + 54 : 0) + (acts.canAct || acts.canDelete ? 22 + 58 : 0) + 36 + 2
     const listH = Math.max(120, Math.min(last ? last.y + last.h : 0, Math.floor(1080 * 0.84) - fixed))
     const h = fixed + listH
     const composeY = 1 + 36 + 86 + 24 + listH + 22
     const open = issue.status === ISSUE_STATUS.OPEN
-    const deleteLabel = armed() ? $L('Press again to confirm') : $L('Delete Issue')
+    // A Silo viewer takes back their own report, while Silo's admin deletes the issue with every report in it.
+    const deleteLabel = armed() ? $L('Press again to confirm') : issue.siloScope === 'report' ? $L('Withdraw Report') : $L('Delete Issue')
     const deleteW = acts.canDelete ? Math.round(textWidth(deleteLabel, 21, 'bold') + 62) : 0
     const sendW = Math.round(textWidth(sendLabel, 20, 'bold') + 62)
     return {
@@ -78,9 +83,11 @@ export default function SeerrIssueThread(props) {
       h,
       top: Math.round((1080 - h) / 2),
       canAct: acts.canAct,
+      canComment,
+      sharedWithTracker: issue.commentsSharedWithTracker === true,
       canDelete: acts.canDelete,
       composeY,
-      actionsY: acts.canAct ? composeY + 54 + 22 : composeY,
+      actionsY: canComment ? composeY + 54 + 22 : composeY,
       sendW,
       inputW: 1014 - sendW - 14,
       toggleLabel: open ? $L('Resolve') : $L('Reopen'),
@@ -99,7 +106,7 @@ export default function SeerrIssueThread(props) {
   // gives way to it.
   const caretOn = () => zone() === 'input' || editing()
   const caretX = () => Math.min(model().inputW - 2, textWidth(comment(), 30))
-  const fieldText = () => comment() || (caretOn() ? '' : placeholder)
+  const fieldText = () => comment() || (caretOn() ? '' : placeholder())
   const canSend = () => !!comment().trim() && !busy()
 
   // The list's copy leaves comment authors out, so the full issue is read again.
@@ -116,7 +123,7 @@ export default function SeerrIssueThread(props) {
   const close = () => props.onThreadClose && props.onThreadClose()
   const stops = () => {
     const out = [['close']]
-    if (model().canAct) out.push(['input', 'send'])
+    if (model().canComment) out.push(['input', 'send'])
     const acts = []
     if (model().canAct) acts.push('toggle')
     if (model().canDelete) acts.push('delete')
@@ -308,7 +315,7 @@ export default function SeerrIssueThread(props) {
             </For>
           </view>
           <view>
-            <Show when={m().canAct}>
+            <Show when={m().canComment}>
               <view x={43} y={m().composeY} width={1014} height={54}>
                 <text y={13.5} fontFamily={inputFont} fontSize={30} lineHeight={33} maxWidth={m().inputW} maxLines={1} color={comment() ? '#e6e6e6ff' : '#e6e6e673'}>
                   {fieldText()}
