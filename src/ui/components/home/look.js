@@ -38,7 +38,8 @@ export const homeLook = (s) => {
     focusScale: t.cardFocusScale || 1.05,
     cardGlow: t.cardGlow,
     openMs,
-    overlay: style === 'classic' && s.homeRowOverlay !== false,
+    // A Modern row's ratings and overview under the focused card. Home sets it for each row.
+    details: s.homeRowOverlay !== false,
     spacing: homeRowSpacing(s),
     posterSize: s.homeRowsPosterSize,
     hideProgress: s.hideHomeWatchProgress === true,

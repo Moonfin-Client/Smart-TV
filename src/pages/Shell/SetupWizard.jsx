@@ -17,6 +17,7 @@ import { getAudioLanguageOptions, getSubtitleLanguageOptions, getSubtitleModeOpt
 import { router } from '../../app/router.js'
 import PreviewStage from '../../ui/components/settings/PreviewStage.jsx'
 import { wizardPick } from '../../ui/components/previews/scenePick.js'
+import { withRowTypesPatch } from '../../utils/homeRowTypes.js'
 
 // Answers are held and written as one batch at the end, except the theme, which restyles at once.
 // shortcut: there's no Moonbase install dialog, so its row shows but OK on it does nothing. Add the
@@ -405,6 +406,8 @@ export default function SetupWizard() {
   }
   const shownValue = () => `opt-${shown() ? shown().value : ''}`
   const stagePick = createMemo(() => (shown() ? wizardPick(step(), shown().value, selectedFor('featuredBarStyle') || 'moonfin') : null))
+  // The row style tried with the row types saving it would write, so the preview shows their Details.
+  const stageTried = createMemo(() => (step() === 'homeRows' && shown() ? withRowTypesPatch(settings.all(), { homeRowsStyle: shown().value }) : null))
   // Back never leaves on the first press. It moves to Skip, so leaving is two presses.
   const back = () => {
     if (s.picker) s.picker = null
@@ -779,7 +782,7 @@ export default function SetupWizard() {
         </view>
 
         <view x={784} y={160} width={1040} height={585} borderRadius={24} color={t().surface} />
-        <PreviewStage x={785} y={161} w={1038} h={583} pick={stagePick()} radius={23} behind={t().background} />
+        <PreviewStage x={785} y={161} w={1038} h={583} pick={stagePick()} tried={stageTried()} radius={23} behind={t().background} />
         <view x={784} y={160} width={1040} height={585} borderRadius={24} color={NONE} shadow={STAGE_SHADOW} />
         <view x={784} y={160} width={1040} height={585} borderRadius={24} color={NONE} border={{ width: 1, color: hex(t().os(0.2)) }} />
 

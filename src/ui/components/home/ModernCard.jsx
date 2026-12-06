@@ -67,7 +67,7 @@ export default function ModernCard(props) {
   // right edge. The section's 8px top margin collapses with its first child's, so the ratings' own
   // margin (inside rh) or the overview's 8px is the only gap above it.
   const sectionY = () => c().h + 8 + L().modernCardTitle * 1.2 + c().focusLines.length * 26
-  const extended = () => !props.carousel && props.open && c().overview && !L().hideOverview
+  const extended = () => !props.carousel && props.open && c().overview && !L().hideOverview && L().details
   const artIn = () => props.onArtIn && props.onArtIn(c().wide)
   const dot = () => c().seerrDot
 

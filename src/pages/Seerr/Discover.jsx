@@ -29,6 +29,7 @@ import { isSupportedSlider, loadDiscoverSliders, loadSliderPage } from '../../ut
 import * as settings from '../../state/settings.js'
 import { checkSeerr, seerrState } from '../../state/seerr.js'
 import { filterDiscoverItems, openSeerrItem, openSeerrShortcut, posterModel, seerrYear } from './seerrModels.js'
+import { rowSettings, rowTypesOf } from '../../utils/homeRowTypes.js'
 
 // The discover rows under a scrim, with the Search and Requests pills at the top right. The tile
 // rows (shortcuts, genres, studios, networks) are DiscoverRow, and the title rows follow the Home
@@ -245,7 +246,11 @@ export default function Discover(props) {
     clearTimeout(my.checkTimer)
   })
 
-  const s = () => settings.all()
+  // Discover's rows look like Home's All rows.
+  const s = createMemo(() => {
+    const all = settings.all()
+    return rowSettings(all, rowTypesOf(all), '')
+  })
   const t = () => theme()
   const sidebar = () => navOnLeft()
   const layout = () => (sidebar() ? SIDEBAR_LAYOUT : TOP_NAV_LAYOUT)
@@ -279,6 +284,7 @@ export default function Discover(props) {
       openW: m.expandedWidth,
       mdb: isMdblistEnabled(st),
       carousel: st.homeRowsStyle === 'carousel',
+      details: st.homeRowOverlay,
       panelShadow: perfTier() === 'high',
       hideOverview: st.hideHomeMediaDescription === true,
     }

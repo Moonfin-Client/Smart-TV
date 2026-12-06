@@ -17,7 +17,7 @@ import { theme } from '../../theme.js'
 // panel under them shows the row's current title.
 // row: { key, title, cards: [{ ...SeerrPosterCard model, x, wide, overview, overviewFont, raw }] }
 // look: { inset, titleSize, itemsBottom, openMs, focus, leftNav, posterW, posterH, openW, mdb,
-// carousel, panelShadow, hideOverview }
+// carousel, details, panelShadow, hideOverview }
 const GAP = 28
 const ART_WAIT_MS = 300
 const WARM_REACH = 2
@@ -75,8 +75,9 @@ export default function SeerrMediaRow(props) {
     if (!c) return 0
     return Math.max(L().openW, 1920 - PAD_RIGHT - (pad() + c.x - scroll()))
   }
-  const overview = () => (openAt() >= 0 && card() ? card().overview || '' : '')
-  const ratingsItem = createMemo(() => (openAt() >= 0 && card() ? card().raw : null))
+  // With details off an open card shows only its wide art.
+  const overview = () => (openAt() >= 0 && card() && L().details ? card().overview || '' : '')
+  const ratingsItem = createMemo(() => (openAt() >= 0 && card() && L().details ? card().raw : null))
   const textTop = () => L().posterH + 10 + 29 + 27 + 7
   // Where the overview's line box starts under the text's top: 7px down, or 3px under the ratings,
   // whose box draws 4px shorter than the row reports.

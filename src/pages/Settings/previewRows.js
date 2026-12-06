@@ -68,9 +68,9 @@ const ROW_OPTION_KEYS = [
 // own rows since the sample ones can't show them. The links stand in for the Rows, image type
 // and Seasonal Row screens.
 export const HOME_LOOK_KEYS = [
-	'homeRows', 'rowImageTypes', 'homeRowsImageType', 'seasonalRow', 'mergeContinueWatchingNextUp', 'mergeRecentRowsByType', 'hideWatchedInRecentRows',
+	'homeRows', 'homeRowTypes', 'seasonalRow', 'mergeContinueWatchingNextUp', 'mergeRecentRowsByType', 'hideWatchedInRecentRows',
 	'displayRewatchRow', 'watchedIndicatorBehavior', 'useSeriesThumbnails', 'cardFocusZoom', 'classicHomeRowsPadding',
-	'modernHomeRowsPadding', 'homeRowOverlay', 'showPosterLabels', 'modernCardsOnMyMediaRow',
+	'modernHomeRowsPadding', 'showPosterLabels',
 	'hideHomeWatchProgress', 'hideHomeUnwatchedCount'
 ];
 
@@ -161,7 +161,6 @@ let rowsBySpotlightId = null;
 // The screens built outside the schema report their rows as the link that opens them.
 const SCREEN_LINKS = [
 	[/^homerows?-/, 'setting-homeRows'],
-	[/^row-image-types?-/, 'setting-rowImageTypes'],
 	[/^seasonal-|^setting-seasonalRow(Enabled|AllYear)$/, 'setting-seasonalRow']
 ];
 
@@ -235,13 +234,16 @@ export const describeRow = (spotlightId, settings, schema = null) => {
 	const row = rowsBySpotlightId[link ? link[1] : spotlightId];
 	if (!row) return null;
 	const ctx = {...schema, settings};
-	// A row on the image type screen is named for the Home row it sets, under the screen's own name.
-	const rowId = (/^row-image-type-(.+)$/.exec(spotlightId) || [])[1] || null;
+	// A row on Rows or its own page is named for the Home row, under the screen's own name.
+	const rowId = (/^homerow-([^/]+)/.exec(spotlightId) || [])[1] || null;
 	const homeRow = rowId && (settings.homeRows || []).find((entry) => entry.id === rowId);
 	const resolved = row.kind === KIND.OPTION ? safeResolve(row.options, ctx, []) : [];
 	const options = Array.isArray(resolved) ? resolved : [];
-	// A link the preview draws stands in for the settings its screen edits.
-	const key = row.key || (SCENE_BY_KEY[row.id] ? row.id : null);
+	// A link the preview draws stands in for the settings its screen edits. The row type pickers
+	// and switches try the row types whole.
+	const key = /^homerows-(type|details|image)-all$|^homerow-[^/]+\/(type|details|image)$/.test(spotlightId)
+		? 'homeRowTypes'
+		: row.key || (SCENE_BY_KEY[row.id] ? row.id : null);
 	const title = homeRow ? homeRow.name : safeResolve(row.label, ctx, '');
 	// A picker that reads more than one setting marks the choice it shows in the list.
 	const current = row.value ? safeResolve(row.value, ctx, settings[row.key]) : settings[row.key];
