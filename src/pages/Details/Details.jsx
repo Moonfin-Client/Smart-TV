@@ -602,6 +602,7 @@ export default function Details(props) {
       .trim()
     const tagline = showsSection('tagline') && it.Taglines && it.Taglines[0]
     m.claimable = canClaimItem(it, m.srv)
+    const partyRoom = party.watchParty.state().room
     const actionInput = {
       item: it,
       settings: s,
@@ -613,9 +614,9 @@ export default function Details(props) {
       hasMultipleAudio: supportsSelection && audioStreams.length > 1,
       supportsMediaSourceSelection: supportsSelection,
       hasTrailer,
-      // Silo and Moonbase rooms go under the same Watch Parties switch as SyncPlay. A group or room lives on the
-      // active server, so an item opened from another server isn't offered to it.
-      inSyncPlayGroup: s.syncplayEnabled !== false && !!store.watchPartyActive && server === getServerUrl(),
+      // Silo and Moonbase rooms go under the same Watch Parties switch as SyncPlay, and only a room's host picks for it.
+      // A group or room lives on the active server, so an item opened from another server isn't offered to it.
+      inSyncPlayGroup: s.syncplayEnabled !== false && !!store.watchPartyActive && (!partyRoom || !!partyRoom.isHost) && server === getServerUrl(),
       showsPersonalRating: isRatableItemType(t) && getServerType() !== 'plex',
       ratingStyle,
       canAddToCollection: COLLECTION_ITEM_TYPES.indexOf(t) >= 0,
@@ -943,8 +944,8 @@ export default function Details(props) {
     if (it) open(it)
   }
 
-  // In a SyncPlay group this plays for the group (the player queues it there). Otherwise, and in a Silo or Moonbase
-  // room (which follows as a group too), it picks the title for the room, opening one when there's none; a room plays
+  // In a SyncPlay group, Play already queues the title for the group. A Silo or Moonbase room shows up as a group too,
+  // so with a room, or with neither, the title is picked for the room, opening one when there's none. A room plays
   // files, so a series or season stands for the episode Play would start.
   let picking = false
   const watchWithGroup = async () => {
@@ -966,7 +967,9 @@ export default function Details(props) {
         toast($L('No episodes found'))
         return
       }
-      const picked = await party.watchParty.pick(target)
+      // The room plays the version picked on this page when the title is the page's own and has more than one.
+      const version = target === it && (it.MediaSources || []).length > 1 ? streamPicks().mediaSourceId : null
+      const picked = await party.watchParty.pick(target, version)
       if (!picked) {
         toast(party.watchParty.state().error || $L('Unable to pick this for the Watch Party'))
         return
@@ -974,9 +977,6 @@ export default function Details(props) {
       toast(suggested ? $L('Added to the Watch Party vote') : $L('Picked for the Watch Party'))
       const app = shellApp()
       if (app && app.openParty) app.openParty()
-    } catch (err) {
-      console.warn('[Details] Watch with group failed', err)
-      toast($L('Unable to pick this for the Watch Party'))
     } finally {
       picking = false
     }

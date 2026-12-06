@@ -29,8 +29,7 @@ row = actionRow({ ...base, settings: { detailButtonOrderTv: ['trailer', 'audio']
 assert.deepEqual(ids(row), ['play', 'trailer', 'watched', 'personalRating', 'playlist', 'collection', 'audio', 'subtitles'])
 assert.ok(ids(row).indexOf('favorite') < 0)
 
-// Watch with group shows in a SyncPlay group or where a Watch Party pick can be made, after Trailer; never on a
-// book, photo or person.
+// Watch with group comes after Trailer, but never on a book, photo or person.
 row = actionRow({ ...base, settings: {}, inSyncPlayGroup: true })
 assert.deepEqual(ids(row), ['play', 'audio', 'subtitles', 'trailer', 'watchWithGroup', 'watched', 'favorite', 'personalRating', 'playlist', 'collection'])
 for (const Type of ['Book', 'Photo', 'Person']) {
