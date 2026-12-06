@@ -44,7 +44,7 @@ export const stopCarousel = (bar) => {
 
 const releaseCache = typeof WeakMap === 'function' ? new WeakMap() : null
 
-const NO_RELEASE = { kind: '', season: '', episode: '', firstEpisode: '', episodeCount: 1, seasonCount: '', tagline: '' }
+const NO_RELEASE = { kind: '', season: '', episode: '', tagline: '' }
 
 // A bar keeps its release labels off its reactive state, and relVer says when they changed.
 export const loadReleases = (bar) => {
@@ -62,22 +62,14 @@ export const loadReleases = (bar) => {
 export const releaseOf = (bar, id) => {
   const r = bar._releases && bar._releases[id]
   if (!r) return NO_RELEASE
-  return {
-    kind: r.kind || '',
-    season: r.season == null ? '' : r.season,
-    episode: r.episode == null ? '' : r.episode,
-    firstEpisode: r.firstEpisode == null ? '' : r.firstEpisode,
-    episodeCount: r.episodeCount == null ? 1 : r.episodeCount,
-    seasonCount: r.seasonCount == null ? '' : r.seasonCount,
-    tagline: r.tagline || '',
-  }
+  return { kind: r.kind || '', season: r.season == null ? '' : r.season, episode: r.episode == null ? '' : r.episode, tagline: r.tagline || '' }
 }
 
 // Loaded once per slide list and shared by whichever bar shows it.
 const releasesFor = (items) => {
   const s = settings.all()
   if (!s.mediaBarNewReleaseBanner || !items || !items.length) return Promise.resolve({})
-  const hideWatched = s.mediaBarHideWatched === true
+  const hideWatched = s.hideWatchedInRecentRows === true
   const key = [s.mediaBarNewReleaseDays, s.mediaBarNewMovieDays, s.mediaBarNewReleaseKinds, s.mediaBarNewMovieDetail, hideWatched].join('|')
   const hit = releaseCache && releaseCache.get(items)
   if (hit && hit.key === key) return hit.p
