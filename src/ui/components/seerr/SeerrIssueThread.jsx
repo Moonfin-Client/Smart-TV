@@ -183,10 +183,11 @@ export default function SeerrIssueThread(props) {
     setBusy(true)
     try {
       await seerrApi.commentOnIssue(issue.id, message)
-      const fresh = await seerrApi.getIssue(issue.id)
       if (!alive) return
+      // Posted: the text goes even if the re-read fails, so a retry can't post it twice.
       setComment('')
-      if (fresh) apply(fresh)
+      const fresh = await seerrApi.getIssue(issue.id).catch(() => null)
+      if (alive && fresh) apply(fresh)
     } catch (e) {
       console.warn('[SeerrIssueThread] Comment failed:', e && e.message)
     } finally {

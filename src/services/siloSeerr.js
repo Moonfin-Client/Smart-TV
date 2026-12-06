@@ -595,6 +595,7 @@ export const createSiloSeerr = ({call, library = null, baseUrl = '', random = Ma
 	// cursor, and the lists are short enough to read from the start.
 	const readPages = async (path, query, count, map, keep) => {
 		const out = [];
+		const seen = new Set();
 		let cursor = null;
 		let more = true;
 		while (more && out.length < count) {
@@ -603,7 +604,9 @@ export const createSiloSeerr = ({call, library = null, baseUrl = '', random = Ma
 			const items = list(body.items);
 			items.filter(Boolean).map(map).filter(keep).forEach((r) => out.push(r));
 			cursor = body.page?.next_cursor || null;
-			more = Boolean(cursor) && items.length > 0;
+			// A cursor Silo already gave would read the same page forever.
+			more = Boolean(cursor) && items.length > 0 && !seen.has(cursor);
+			if (cursor) seen.add(cursor);
 		}
 		return {found: out, more};
 	};
@@ -926,7 +929,8 @@ export const createSiloSeerr = ({call, library = null, baseUrl = '', random = Ma
 			// Older Silos refuse the field, so it's only sent when the viewer was told.
 			body: {body: message, ...(!queue && trackerShared[key] ? {tracker_disclosure_shown: true} : null)}
 		});
-		return readIssue(key);
+		// Silo has the comment by now, so a failed read doesn't turn it into a failure (and a retry into a duplicate).
+		return readIssue(key).catch(() => null);
 	};
 	const setIssueStatus = async (key, status) => {
 		const path = await issuePath(key);
@@ -1053,7 +1057,8 @@ export const createSiloSeerr = ({call, library = null, baseUrl = '', random = Ma
 	};
 
 	// Whether the last status read found Silo's issues on, for the screens that list them without waiting on a read.
-	const issuesShown = () => Boolean(issueState && issueState.available);
+	// The list's own rule: the admin's queue, or a viewer allowed to report.
+	const issuesShown = () => Boolean(issueState && issueState.available && (issueState.allowed || admin === true));
 
 	return {request, status, calendar, issueStatus, reportIssue, issuesShown};
 };
