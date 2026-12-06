@@ -1031,5 +1031,8 @@
     "Date Added (Oldest First)": "Datum bygevoeg (oudste eerste)",
     "Go to Album": "Gaan na Album",
     "Go to Artist": "Gaan na Kunstenaar",
-    "This theme couldn't be loaded.": "Hierdie tema kon nie gelaai word nie."
+    "This theme couldn't be loaded.": "Hierdie tema kon nie gelaai word nie.",
+    "Syncing playback to {groupName}": "Sinkroniseer tans terugspeel na {groupName}",
+    "SyncPlay Group": "SyncPlay Groep",
+    "Options": "Opsies"
 }
