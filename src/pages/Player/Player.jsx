@@ -2448,6 +2448,7 @@ export default function Player(props) {
   async function reResolveLive({ disableDirectPlay, forceTranscode }) {
     const wasDirect = playback.isDirectPlay()
     const mine = my.startGen
+    const left = () => gone || my.stopped || mine !== my.startGen
     await engine.stop()
     playback.stopProgressReporting()
     const stopReport = playback.reportStop(Math.floor(my.pos * TICKS)).catch(() => {})
@@ -2455,7 +2456,7 @@ export default function Player(props) {
     // take the server over 6 s, so this waits for it, and so does a viewer who leaves meanwhile.
     if (liveReleased()) await (my.liveStop = stopReport)
     else if (!wasDirect) await Promise.race([stopReport, new Promise((resolve) => setTimeout(resolve, 3000))])
-    if (gone || my.stopped || mine !== my.startGen) return
+    if (left()) return
     const directAllowed = !my.forceTranscode && !settings.get('preferTranscode')
     const info = await playback.getPlaybackInfo(s.itemId, {
       startPositionTicks: 0,
@@ -2468,6 +2469,12 @@ export default function Player(props) {
       isLiveTV: true,
       stereoUpmixEnabled: settings.get('stereoUpmixEnabled'),
     })
+    // The server opened a stream for a viewer who has since left, so it goes straight back.
+    if (left()) {
+      const current = playback.getCurrentSession()
+      if (info && current && current.playSessionId === info.playSessionId) await playback.reportStop(0).catch(() => {})
+      return
+    }
     if (!info || !info.url) throw new Error('No playable stream for the channel')
     await restart(info, 0, {})
   }
