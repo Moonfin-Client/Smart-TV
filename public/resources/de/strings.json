@@ -3545,5 +3545,16 @@
     "Issues are turned off on this server.": "Problemmeldungen sind auf diesem Server deaktiviert.",
     "You can't report more issues right now. Try again later.": "Du kannst gerade keine weiteren Probleme melden. Versuche es später erneut.",
     "You have too many open issues. You can report more once some are resolved.": "Du hast zu viele offene Meldungen. Du kannst weitere melden, sobald einige erledigt sind.",
-    "Couldn't report this issue. Try again.": "Das Problem konnte nicht gemeldet werden. Versuche es erneut."
+    "Couldn't report this issue. Try again.": "Das Problem konnte nicht gemeldet werden. Versuche es erneut.",
+    "{name}'s account isn't available right now.": "Das Konto von {name} ist gerade nicht verfügbar.",
+    "Rating Intervals": "Bewertungsschritte",
+    "Whole (1)": "Ganz (1)",
+    "Half (0.5)": "Halb (0,5)",
+    "Quarter (0.25)": "Viertel (0,25)",
+    "Quick Subtitle Toggle": "Untertitel per Tastendruck",
+    "Subtitle Toggle Notification": "Hinweis beim Umschalten der Untertitel",
+    "Show a brief notification when quick-toggling subtitles.": "Beim schnellen Umschalten der Untertitel kurz einen Hinweis anzeigen.",
+    "Subtitles: Off": "Untertitel: Aus",
+    "Subtitles: {track}": "Untertitel: {track}",
+    "No subtitles available": "Keine Untertitel verfügbar"
 }
