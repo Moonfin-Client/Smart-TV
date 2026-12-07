@@ -3393,5 +3393,9 @@
     "Comments also go to the issue tracker your server's admins use.": "Comments also go to the issue tracker your server's admins use.",
     "Withdraw Report": "Withdraw Report",
     "{count} reports": "{count} reports",
-    "Reply to everyone who reported this": "Reply to everyone who reported this"
+    "Reply to everyone who reported this": "Reply to everyone who reported this",
+    "Rating Intervals": "Rating Intervals",
+    "Whole (1)": "Whole (1)",
+    "Half (0.5)": "Half (0.5)",
+    "Quarter (0.25)": "Quarter (0.25)"
 }

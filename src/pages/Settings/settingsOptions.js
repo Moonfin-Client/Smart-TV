@@ -388,6 +388,15 @@ export const getPersonalRatingStyleOptions = () => [
 	{ value: 'numeric', label: $L('Numeric score out of 10') }
 ];
 
+export const getPersonalRatingIntervalOptions = (style) => {
+	const [whole, half, quarter] = style === 'stars' ? [6, 11, 21] : [11, 21, 41];
+	return [
+		{ value: whole, label: $L('Whole (1)') },
+		{ value: half, label: $L('Half (0.5)') },
+		{ value: quarter, label: $L('Quarter (0.25)') }
+	];
+};
+
 export const getHomeRowSortOptions = () => [
 	{ value: 'SortName', label: $L('Name') },
 	{ value: 'DateCreated', label: $L('Date Added') },

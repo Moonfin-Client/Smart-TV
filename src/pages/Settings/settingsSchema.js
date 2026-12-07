@@ -5,6 +5,7 @@ import {mediaPreviewMode, mediaPreviewSettings} from '../../utils/mediaPreviewMo
 import {homeBackdropStyle, homeBackdropSettings} from '../../utils/homeBackdropStyle.js';
 import {studioRowSortBy} from '../../utils/studioRowSort.js';
 import {ratingKey} from '../../utils/ratingSources.js';
+import {effectivePersonalRatingIntervals, fractionalRatings, normalizeRatingStyle} from '../../utils/personalRating.js';
 import {retrySubtitleFont, subtitleFontFailed} from '../../services/subtitleFonts.js';
 import {toggleHideWatched} from '../../utils/hideWatchedRecentRows.js';
 import {newReleaseKindsOf} from '../../utils/mediaBarNewRelease.js';
@@ -72,6 +73,7 @@ import {
 	getPassthroughModeOptions,
 	getPerformanceModeOptions,
 	getPersonalRatingStyleOptions,
+	getPersonalRatingIntervalOptions,
 	getPlaybackTimeDisplayOptions,
 	getPlaybackTimeSlotOptions,
 	getPosterSizeOptions,
@@ -775,7 +777,27 @@ export const SETTINGS_SCHEMA = [
 				rows: [
 					{kind: KIND.SECTION, id: 'detailsDisplay', label: () => $L('Display')},
 					{kind: KIND.OPTION, key: 'detailScreenStyle', label: () => $L('Details Screen Style'), desc: () => $L('How a movie or show looks when you open it.'), options: getDetailScreenStyleOptions, fallback: () => $L('Modern'), icon: 'movie_outlined'},
-					{kind: KIND.OPTION, key: 'personalRatingStyle', label: () => $L('Personal Rating Style'), options: getPersonalRatingStyleOptions, fallback: () => $L('Like / dislike'), icon: 'rate_review'},
+					{
+						kind: KIND.OPTION,
+						key: 'personalRatingStyle',
+						label: () => $L('Personal Rating Style'),
+						options: getPersonalRatingStyleOptions,
+						fallback: () => $L('Like / dislike'),
+						icon: 'rate_review',
+						// Switching style also saves the steps as a count the new style offers.
+						onSelect: (ctx, style) => ctx.actions.setSettings(style === 'thumbs'
+							? {personalRatingStyle: style}
+							: {personalRatingStyle: style, personalRatingIntervals: effectivePersonalRatingIntervals(style, ctx.settings.personalRatingIntervals)})
+					},
+					{
+						kind: KIND.OPTION,
+						key: 'personalRatingIntervals',
+						value: (ctx) => effectivePersonalRatingIntervals(ctx.settings.personalRatingStyle, ctx.settings.personalRatingIntervals),
+						label: () => $L('Rating Intervals'),
+						options: (ctx) => getPersonalRatingIntervalOptions(normalizeRatingStyle(ctx.settings.personalRatingStyle)),
+						icon: 'tune',
+						when: (ctx) => fractionalRatings(ctx.serverType) && normalizeRatingStyle(ctx.settings.personalRatingStyle) !== 'thumbs'
+					},
 					{kind: KIND.TOGGLE, key: 'detailsBackdropEnabled', label: () => $L('Details Screen Backdrop'), icon: 'photo'},
 					{kind: KIND.TOGGLE, key: 'detailsBackdropShuffle', label: () => $L('Shuffle Backdrops'), desc: () => $L('Display backdrops in server or randomized order'), icon: 'shuffle', when: whenBackdropCycling},
 					{
