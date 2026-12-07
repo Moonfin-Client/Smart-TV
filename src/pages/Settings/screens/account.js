@@ -31,7 +31,6 @@ import { BORDER_REST as REST, dp, lineCount, over, textWidth } from '../../../ui
 import { lc, previewTheme } from '../../../ui/theme.js'
 import { applyThemeLayout, hasLayoutSnapshot, layoutSnapshotsLoaded, loadLayoutSnapshots, restoreThemeLayout, themeLayoutChanges } from '../../../state/themeLayout.js'
 import { SETTINGS_SCHEMA, resolve } from '../settingsSchema.js'
-import { cssStops } from '../../../ui/components/account/gradient.js'
 import { COLUMN_W } from '../../../ui/components/settings/layoutRows.js'
 import { navEntry } from '../schemaEntries.js'
 
@@ -1183,7 +1182,7 @@ const themeCards = (list) => {
 // stops solid, so each is laid over the card first.
 const stripeShader = (four, under) => {
   const solid = (argb) => parseInt(over(lc(argb || '#FF000000'), under).slice(1, 7) + 'ff', 16) >>> 0
-  return { type: 'linearGradient', angle: ((90 + 180) * Math.PI) / 180, ...cssStops(four.map(solid), [0, 1 / 3, 2 / 3, 1]) }
+  return { type: 'linearGradient', angle: ((90 + 180) * Math.PI) / 180, colors: four.map(solid), stops: [0, 1 / 3, 2 / 3, 1] }
 }
 const themeStops = (theme) => [theme.colors.background, theme.colors.surface, theme.colors.accent, theme.colors.rangeProgress]
 // A Theme Store entry's swatch from index-v2.json, which a valid color in each slot needs.

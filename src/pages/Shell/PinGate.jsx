@@ -3,7 +3,7 @@ import { batch, createMemo, createSignal, onMount } from 'solid-js'
 import LoginField from '../../ui/components/account/LoginField.jsx'
 import Keyboard from '../../ui/components/Keyboard.jsx'
 import { usesNativeKeyboard } from '../../ui/components/account/nativeInput.js'
-import { cssStops, spacingFor, textWidth, themeDy, wrapLines } from '../../ui/components/account/look.js'
+import { spacingFor, textWidth, themeDy, wrapLines } from '../../ui/components/account/look.js'
 import { OverNav } from '../../ui/layers.jsx'
 import { fontFor, normalLine, normalShift, textReady, uiFont } from '../../ui/text.js'
 import { hex } from '../../ui/color.js'
@@ -20,7 +20,7 @@ import { router } from '../../app/router.js'
 const NONE = '#00000000'
 // Circle at the top, out to the farthest corner, over the theme's background as the page is.
 // Moonfin's own navy wash. Other themes show their background.
-const WASH = { ...cssStops([0x384a6e73, 0x020814f2], [0, 1]), w: 1445.4, h: 1445.4, pivot: [0.5, 0] }
+const WASH = { colors: [0x384a6e73, 0x020814f2], stops: [0, 1], w: 1445.4, h: 1445.4, pivot: [0.5, 0] }
 const CARD_SHADOW = { color: shadowColor('#00000073'), x: 0, y: 24, blur: 50, spread: 0 }
 
 export default function PinGate(props) {
