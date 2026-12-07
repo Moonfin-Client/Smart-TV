@@ -388,17 +388,14 @@ export const getPersonalRatingStyleOptions = () => [
 	{ value: 'numeric', label: $L('Numeric score out of 10') }
 ];
 
-export const getPersonalRatingStarsIntervalOptions = () => [
-	{ value: 6, label: $L('Whole stars (0–5)') },
-	{ value: 11, label: $L('Half stars (0.5 steps)') },
-	{ value: 21, label: $L('Quarter stars (0.25 steps)') }
-];
-
-export const getPersonalRatingNumericIntervalOptions = () => [
-	{ value: 11, label: $L('Whole numbers (0–10)') },
-	{ value: 21, label: $L('Half points (0.5 steps)') },
-	{ value: 41, label: $L('Quarter points (0.25 steps)') }
-];
+export const getPersonalRatingIntervalOptions = (style) => {
+	const [whole, half, quarter] = style === 'stars' ? [6, 11, 21] : [11, 21, 41];
+	return [
+		{ value: whole, label: $L('Whole (1)') },
+		{ value: half, label: $L('Half (0.5)') },
+		{ value: quarter, label: $L('Quarter (0.25)') }
+	];
+};
 
 export const getHomeRowSortOptions = () => [
 	{ value: 'SortName', label: $L('Name') },

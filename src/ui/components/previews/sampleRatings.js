@@ -22,7 +22,8 @@ export const SAMPLE_RATINGS = buildDisplayRatings(SAMPLE_SCORES, '').map((rating
   iconUrl: rating.source === 'tomatoes' ? (rating.score >= 60 ? 'rt-fallback-fresh.svg' : 'rt-fallback-rotten.svg') : `tile-${rating.source}.svg`,
 }))
 
-// The viewer's own score on the sample, which a liked thumb also reads from.
-export const SAMPLE_USER_DATA = { Rating: 8 }
+// The viewer's own score on the sample, which a liked thumb also reads from. It sits between steps,
+// so each Rating Intervals choice rounds it differently in the preview.
+export const SAMPLE_USER_DATA = { Rating: 8.65 }
 
 export const ratedSample = (item) => ({ Id: 'preview', Type: 'Movie', CommunityRating: item.communityRating, UserData: SAMPLE_USER_DATA })

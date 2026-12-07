@@ -33,9 +33,8 @@ import { saveAudioPref, saveSubtitlePref } from '../../../services/subtitlePrefs
 import { fromServerStream } from '../../../utils/seriesTrackPrefs.js'
 import { audioTrackDetail, isExternalSubtitleStream, numberedTrackName, subtitleTrackDetail } from '../../../utils/trackLabels.js'
 import {
-  DEFAULT_PERSONAL_RATING_INTERVALS, clearedRatingPatch, displayRatingLikes, effectivePersonalRatingIntervals,
-  formatPersonalRatingNumber, numericRatingPatch, personalRatingMaxDecimals, personalRatingOf, snapPersonalRatingToGrid,
-  starsFromRating, stepPersonalRatingDown, stepPersonalRatingUp, thumbRatingPatch,
+  clearedRatingPatch, displayRatingLikes, formatPersonalRatingNumber, numericRatingPatch,
+  personalRatingMaxDecimals, personalRatingOf, snapPersonalRatingToGrid, starsFromRating, stepPersonalRating, thumbRatingPatch,
 } from '../../../utils/personalRating.js'
 import { playedFilterOptions, playlistSortOptions, PLAYLIST_SORT_RANDOM, SORT_DIR_ASC, SORT_DIR_DESC } from '../../../utils/playlistSortFilter.js'
 import { getStore, toast } from '../../../state/store.js'
@@ -469,12 +468,10 @@ export default function DetailModals(props) {
   }
 
   // Rate: thumbs, stars or a score out of ten at the configured interval, all saved to the same score.
-  h.openRating = (item, style, intervals = DEFAULT_PERSONAL_RATING_INTERVALS) => {
+  h.openRating = (item, style, intervals) => {
     const ud = item.UserData || {}
-    const effective = effectivePersonalRatingIntervals(style, intervals)
-    const maxDecimals = personalRatingMaxDecimals(style, effective)
-    const initial = personalRatingOf(ud)
-    const draft = { v: initial == null ? 0 : snapPersonalRatingToGrid(initial, style, effective) }
+    const maxDecimals = personalRatingMaxDecimals(style, intervals)
+    const draft = { v: snapPersonalRatingToGrid(personalRatingOf(ud), style, intervals) }
     const spec = () => {
       const base = {
         kind: 'rating', title: $L('Rate'), style, likes: displayRatingLikes(ud), stars: starsFromRating(draft.v),
@@ -499,7 +496,7 @@ export default function DetailModals(props) {
     show('dialog', {
       dialog: spec(),
       onAdjust: (d) => {
-        draft.v = d > 0 ? stepPersonalRatingUp(draft.v, style, effective) : stepPersonalRatingDown(draft.v, style, effective)
+        draft.v = stepPersonalRating(draft.v, style, intervals, d > 0)
         setDialog({ ...spec(), initial: 'stars' })
       },
       onPick: (id) => {
@@ -507,7 +504,7 @@ export default function DetailModals(props) {
         if (id === 'like' || id === 'dislike') return save(thumbRatingPatch(id === 'like'), () => api.setRating(item.Id, id === 'like'))
         if (id === 'clear') return save(clearedRatingPatch(), () => api.clearRating(item.Id))
         if (id === 'down' || id === 'up') {
-          draft.v = id === 'up' ? stepPersonalRatingUp(draft.v, style, effective) : stepPersonalRatingDown(draft.v, style, effective)
+          draft.v = stepPersonalRating(draft.v, style, intervals, id === 'up')
           setDialog({ ...spec(), initial: id })
           return
         }
