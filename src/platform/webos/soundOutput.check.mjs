@@ -44,6 +44,9 @@ globalThis.__sound = { soundOutput: 'external_arc', digitalSoundOutput: 'passThr
 assert.equal(await receiver(), true)
 globalThis.__sound = { soundOutput: 'external_arc', digitalSoundOutput: 'pcm' }
 assert.equal(await receiver(), false)
+// A set that knows neither name can't say whether it bitstreams.
+globalThis.__sound = { soundOutput: 'external_arc' }
+assert.equal(await receiver(), false)
 // The TV speakers are no receiver.
 globalThis.__sound = { soundOutput: 'tv_speaker', soundOutputDigital: 'passThrough' }
 assert.equal(await receiver(), false)
