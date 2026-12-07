@@ -3462,5 +3462,16 @@
     "Issues are turned off on this server.": "Felrapportering är avstängd på den här servern.",
     "You can't report more issues right now. Try again later.": "Du kan inte rapportera fler problem just nu. Försök igen senare.",
     "You have too many open issues. You can report more once some are resolved.": "Du har för många öppna ärenden. Du kan rapportera fler problem när några av ärendena är lösta.",
-    "Couldn't report this issue. Try again.": "Det gick inte att rapportera problemet. Försök igen."
+    "Couldn't report this issue. Try again.": "Det gick inte att rapportera problemet. Försök igen.",
+    "{name}'s account isn't available right now.": "Kontot för {name} är tillfälligt otillgängligt.",
+    "Rating Intervals": "Betygsintervall",
+    "Whole (1)": "Hela poäng (1)",
+    "Half (0.5)": "Halva poäng (0,5)",
+    "Quarter (0.25)": "Kvartspoäng (0,25)",
+    "Quick Subtitle Toggle": "Snabbväxling av undertexter",
+    "Subtitle Toggle Notification": "Meddelande om att visa eller dölja undertexter",
+    "Show a brief notification when quick-toggling subtitles.": "Visa ett kort meddelande när undertexterna snabbt slås på eller av.",
+    "Subtitles: Off": "Undertexter: Avstängda",
+    "Subtitles: {track}": "Undertexter: {track}",
+    "No subtitles available": "Det finns inga undertexter tillgängliga"
 }
