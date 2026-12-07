@@ -336,21 +336,12 @@ export const logout = async () => {
     const household = saved.filter((e) => e !== self && multiServerManager.sameSiloHousehold(e, self))
     for (const entry of household) await multiServerManager.removeServer(entry.serverId, entry.userId)
     await multiServerManager.removeServer(active.serverId, active.userId, { keepServer: true })
+    // Ended before the next user signs in, since Jellyfin ends every session of this device with the token.
+    await endLoginIfLast(active).catch((e) =>
+      console.warn('[auth] Reading the saved servers to end the login failed:', e)
+    )
   }
-  // The saved token stays good until the login is ended on the server too. As in
-  // removeSavedServer, that starts once the app has moved off the account, even if the move fails,
-  // and Sign Out doesn't wait for it, so a server out of reach doesn't hold up the screen.
-  let loggedOut = Promise.resolve()
-  try {
-    await signInNextOrSignOut()
-  } finally {
-    if (active) {
-      loggedOut = endLoginIfLast(active).catch((e) =>
-        console.warn('[auth] Reading the saved servers to end the login failed:', e)
-      )
-    }
-  }
-  return { loggedOut }
+  await signInNextOrSignOut()
 }
 
 // After the signed-in user's entries are gone: the next saved user takes over, or nobody is signed in.
@@ -394,7 +385,7 @@ const serverLogins = (saved) => saved.filter((e, i) => ENDS_LOGIN.has(e.serverTy
 // server signs out like Sign Out does: playback stops and settings are pushed first, then the next
 // saved user takes over, or nobody. Resolves once that is done, with `wasActive` set when it was
 // that user's server. `loggedOut` settles when the server has been told, which an unreachable server can
-// hold up for a few seconds, so the screen needn't wait on it.
+// hold up for a few seconds. Only a switch to the next user waits on it, as in Sign Out.
 export const removeSavedServer = async (serverId) => {
   const active = store().authenticated ? await multiServerManager.getActiveServer() : null
   const wasActive = Boolean(active) && active.serverId === serverId
@@ -406,16 +397,12 @@ export const removeSavedServer = async (serverId) => {
   // Read after the push, which may have rotated the tokens.
   const saved = (await multiServerManager.getAllServersArray()).filter((e) => e.serverId === serverId)
   await multiServerManager.removeServer(serverId)
-  // The logins end once the app has moved off the account, and even if that move fails.
-  const endLogins = () => Promise.all(serverLogins(saved).map((e) => endLoginIfLast(e))).catch((e) =>
+  const loggedOut = Promise.all(serverLogins(saved).map((e) => endLoginIfLast(e))).catch((e) =>
     console.warn('[auth] Ending the logins of a removed server failed:', e)
   )
-  if (!wasActive) return { wasActive, loggedOut: endLogins() }
-  let loggedOut
-  try {
+  if (wasActive) {
+    await loggedOut
     await signInNextOrSignOut()
-  } finally {
-    loggedOut = endLogins()
   }
   return { wasActive, loggedOut }
 }

@@ -1343,14 +1343,7 @@ export const createApiForServer = (serverUrl, token, userId, serverTypeOverride 
 				method: 'POST'
 			}),
 
-		// Revokes this access token on the server. Signed out here whatever the server answers.
-		logout: async () => {
-			try {
-				await serverRequest('/Sessions/Logout', {method: 'POST', timeoutMs: LOGOUT_TIMEOUT_MS});
-			} catch (err) {
-				if (err.status !== 401) console.warn('[API] Sign-out failed on the server:', err);
-			}
-		},
+		logout: () => serverRequest('/Sessions/Logout', {method: 'POST', timeoutMs: LOGOUT_TIMEOUT_MS}),
 
 		reportPlaybackStart: (data) => serverRequest('/Sessions/Playing', {
 			method: 'POST',

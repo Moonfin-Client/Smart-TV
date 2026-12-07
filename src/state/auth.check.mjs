@@ -112,7 +112,7 @@ for (const who of ['main', 'kid']) {
   await test(`Sign Out on the ${who} profile removes the whole Silo account and ends its login once`, async () => {
     const ids = await seed()
     await signInAs(ids.silo, who)
-    await (await auth.logout()).loggedOut
+    await auth.logout()
     assert.deepEqual(await savedUsers(), ['jf', 'other'])
     assert.deepEqual(logouts.map((l) => [l.url, l.token, l.type]), [[SILO, 'tok-a', 'silo']])
     assert.equal(globalThis.__store.authenticated, true)
@@ -203,42 +203,41 @@ await test('Giving up a sign-in on another server puts the api back on the signe
   assert.deepEqual([globalThis.__auth.url, globalThis.__auth.type], [JELLYFIN, 'jellyfin'])
 })
 
-await test('Sign Out moves to the next user without waiting for the Silo logout, so a server out of reach doesn\'t hold it up', async () => {
+await test('Sign Out ends the login before the next user signs in', async () => {
   const ids = await seed()
   await signInAs(ids.silo, 'main')
   let release
   globalThis.__logoutGate = new Promise((resolve) => { release = resolve })
-  let loggedOut = Promise.resolve()
+  let done
   try {
-    // Sign Out is done while the server still hasn't answered the logout.
-    const done = await Promise.race([auth.logout(), new Promise((resolve) => setTimeout(resolve, 1000, null))])
-    assert.ok(done, 'Sign Out waited on the Silo logout')
-    loggedOut = done.loggedOut
-    assert.ok(!['main', 'kid'].includes(globalThis.__store.userId))
+    done = auth.logout()
     for (let i = 0; i < 50 && !logouts.length; i++) await new Promise((resolve) => setTimeout(resolve, 0))
     assert.equal(logouts.length, 1, 'the logout has started')
-    assert.ok(!['main', 'kid'].includes(logouts[0].signedInAs), `ended while signed in as ${logouts[0].signedInAs}`)
+    assert.equal(logouts[0].signedInAs, 'main')
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    assert.equal(globalThis.__store.userId, 'main', 'the next user waited on the logout')
   } finally {
     release()
-    await loggedOut
+    await done
     delete globalThis.__logoutGate
   }
+  assert.ok(!['main', 'kid'].includes(globalThis.__store.userId))
 })
 
 await test('Sign Out of a Jellyfin user ends its token on the server and leaves the Silo profiles and logins alone', async () => {
   const ids = await seed()
   await signInAs(ids.jf, 'jf')
-  await (await auth.logout()).loggedOut
+  await auth.logout()
   assert.deepEqual(await savedUsers(), ['kid', 'main', 'other'])
   assert.deepEqual(logouts.map((l) => [l.url, l.token, l.type]), [[JELLYFIN, 'tok-j', 'jellyfin']])
-  assert.notEqual(logouts[0].signedInAs, 'jf', 'ended after the app moved off the user')
+  assert.equal(logouts[0].signedInAs, 'jf', 'ended before the next user signed in')
 })
 
 await test('Sign Out of an Emby user ends its token on the server', async () => {
   await seed()
   const emby = await msm.addServer(EMBY, 'Emby', 'em', 'Em', 'tok-e', null, 'emby')
   await signInAs(emby.serverId, 'em')
-  await (await auth.logout()).loggedOut
+  await auth.logout()
   assert.deepEqual(logouts.map((l) => [l.url, l.token, l.type]), [[EMBY, 'tok-e', 'emby']])
 })
 
@@ -260,7 +259,7 @@ await test('A profile saved before its account, sharing only the token, still go
   const ids = await seed()
   await msm.addServer(SILO, 'Silo', 'teen', 'Teen', 'tok-a', null, 'silo')
   await signInAs(ids.silo, 'main')
-  await (await auth.logout()).loggedOut
+  await auth.logout()
   assert.deepEqual(await savedUsers(), ['jf', 'other'])
 })
 
@@ -329,6 +328,7 @@ await test('Removing the signed-in user\'s Silo server pushes settings first, th
   assert.equal(globalThis.__store.authenticated, true)
   assert.equal(globalThis.__store.userId, 'jf')
   assert.deepEqual(logouts.map((l) => l.token).sort(), ['tok-a', 'tok-b'])
+  assert.ok(logouts.every((l) => l.signedInAs === 'main'), 'ended before the next user signed in')
 })
 
 await test('Removing the only server while signed in to it signs out', async () => {
