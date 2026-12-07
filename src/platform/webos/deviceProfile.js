@@ -79,7 +79,9 @@ const querySoundSettings = async () => {
 	const [soundOutput, soundOutputDigital, digitalSoundOutput] = await Promise.all(
 		['soundOutput', 'soundOutputDigital', 'digitalSoundOutput'].map(querySoundSetting)
 	);
-	return {soundOutput, digitalSoundOutput: soundOutputDigital || digitalSoundOutput};
+	const digital = soundOutputDigital || digitalSoundOutput;
+	// A set that answers to neither name reads as no receiver, as the one request did before.
+	return digital ? {soundOutput, digitalSoundOutput: digital} : {};
 };
 
 // A playback request reads the sound path for the capabilities and again for the profile, and a set
