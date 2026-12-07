@@ -94,6 +94,13 @@ export const episodeArtwork = (item, serverUrl, imageType, useSeriesArt) => {
 	return preferred || still;
 };
 
+// An episode's art on a classic card. A card that stays wide under Poster (Favorite Episodes) takes the
+// series' wide art rather than a stretched poster, and the season poster when it has nothing else.
+export const classicEpisodeArtwork = (item, serverUrl, imageType, shape, useSeriesArt) => {
+	if (imageType !== 'poster' || shape !== 'landscape') return episodeArtwork(item, serverUrl, imageType, useSeriesArt);
+	return episodeArtwork(item, serverUrl, 'thumb', useSeriesArt) || episodeArtwork(item, serverUrl, imageType, useSeriesArt);
+};
+
 // The art a modern card shows, at rest or focused.
 export const modernCardImageUrl = (item, focused, {itemServerUrl, isStaticMyMedia, seerrWide, useSeriesThumbnails}) => {
 	if (!item) return null;

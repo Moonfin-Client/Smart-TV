@@ -13,7 +13,7 @@ import { homeRowsShown, loadHomeSection, planHomeRows } from '../../../state/hom
 import { getServerUrl, getUserId } from '../../../services/jellyfinApi.js'
 import { isRowEnabledBySetting } from '../../../utils/homeRowGates.js'
 import { showsWatchedCheck } from '../../../utils/playedState.js'
-import { episodeArtwork, modernCardImageUrl, requestedArtwork } from '../home/cardArtwork.js'
+import { classicEpisodeArtwork, modernCardImageUrl, requestedArtwork } from '../home/cardArtwork.js'
 import { isCarouselRow, isStaticLibraryCard } from '../home/modernCardLayout.js'
 import { classicShape, imageTypeRowId, rowCardType, rowImageType } from '../home/rowPeek.js'
 import { adaptItem } from './previewData.js'
@@ -144,7 +144,7 @@ const previewItem = (item, look) => {
   const art = (item.Type === 'Genre' && item._representative) || item
   // A poster row takes the series poster for an episode, as Home's cards do.
   const seriesArt = look.useSeriesThumbnails || (look.imageType === 'poster' && look.shape === 'portrait')
-  const episode = item.Type === 'Episode' && look.shape !== 'banner' ? episodeArtwork(item, itemServerUrl, look.imageType, seriesArt) : null
+  const episode = item.Type === 'Episode' && look.shape !== 'banner' ? classicEpisodeArtwork(item, itemServerUrl, look.imageType, look.shape, seriesArt) : null
   const wide = look.shape === 'landscape' ? requestedArtwork(art, 'thumb', itemServerUrl) || adapted.backdropUrl : null
   return {
     ...adapted,

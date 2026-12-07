@@ -61,6 +61,9 @@ assert.match(resumeEpisode.image, /\/Items\/s1\/Images\/Primary/)
 const favEpisode = shapeRow({ id: 'favoriteEpisodes', key: 'favoriteEpisodes', type: 'landscape', items: [{ ...episode, ParentBackdropItemId: 's1', ParentBackdropImageTags: ['bd'] }] }, look, seriesThumbs).cards[0]
 assert.ok(favEpisode.w > favEpisode.h, `favorite episode card is ${favEpisode.w}x${favEpisode.h}`)
 assert.match(favEpisode.image, /\/Items\/s1\/Images\/Backdrop/)
+// With no other art it still takes the season poster the server named.
+const seasonOnly = { ...noSeriesPoster, ImageTags: {}, ParentPrimaryImageItemId: 'season1', ParentPrimaryImageTag: 'st' }
+assert.match(image(seasonOnly, { cardType: 'landscape' }), /\/Items\/season1\/Images\/Primary/)
 // A wide card and a poster card off Home keep the episode still.
 assert.match(image(episode, { cardType: 'landscape', imageType: 'thumb' }), /\/Items\/e1\/Images\/Primary/)
 assert.match(image(episode, { plain: true }), /\/Items\/e1\/Images\/Primary/)
