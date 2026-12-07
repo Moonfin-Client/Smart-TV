@@ -87,6 +87,10 @@ const getSupportedAudioCodecs = (capabilities, container = '', passthroughOption
 		if (dtsOk && capabilities.dtshd) codecs.push('dts-hd', 'dtshd', 'dtsx');
 	}
 
+	// TrueHD is MKV only, as in the device profile
+	const truehdContainer = !container || ['mkv', 'matroska'].includes(container);
+	if (capabilities.truehd && passthroughAllowed && truehdContainer) codecs.push('truehd', 'mlp');
+
 	if (capabilities.opus) codecs.push('opus');
 	codecs.push('vorbis', 'wma', 'amr', 'amrnb', 'amrwb');
 
