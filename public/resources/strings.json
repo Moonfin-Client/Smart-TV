@@ -3397,5 +3397,12 @@
     "Rating Intervals": "Rating Intervals",
     "Whole (1)": "Whole (1)",
     "Half (0.5)": "Half (0.5)",
-    "Quarter (0.25)": "Quarter (0.25)"
+    "Quarter (0.25)": "Quarter (0.25)",
+    "Quick Subtitle Toggle": "Quick Subtitle Toggle",
+    "Press Up while controls are hidden or press the Subtitles remote button to toggle subtitles on and off. Use the player controls to pick a track.": "Press Up while controls are hidden or press the Subtitles remote button to toggle subtitles on and off. Use the player controls to pick a track.",
+    "Subtitle Toggle Notification": "Subtitle Toggle Notification",
+    "Show a brief notification when quick-toggling subtitles.": "Show a brief notification when quick-toggling subtitles.",
+    "Subtitles: Off": "Subtitles: Off",
+    "Subtitles: {track}": "Subtitles: {track}",
+    "No subtitles available": "No subtitles available"
 }
