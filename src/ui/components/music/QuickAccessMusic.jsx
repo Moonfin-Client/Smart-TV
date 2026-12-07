@@ -45,7 +45,6 @@ function RailItem(props) {
   return (
     <view x={12} y={it().y} width={224} height={it().h}>
       <view width={224} height={it().h} borderRadius={10} color={it().selected ? look().accent16 : NONE} />
-      <view width={224} height={it().h} onPointerOver={props.onPointerOver} onPointerClick={props.onPointerClick} />
       <view x={-3} y={-3} width={230} height={it().h + 6} borderRadius={13} color={NONE} border={{ width: 3, color: hex(look().focus) }} alpha={props.focused ? 1 : 0} />
       <view>
         <Show when={it().kind === 'item' && it().icon}>
@@ -69,6 +68,7 @@ function RailItem(props) {
       <text fontFamily={it().font} fontSize={it().size} x={it().textX} y={it().ty} maxWidth={224 - it().textX - 12} maxLines={1} color={it().ink}>
         {it().label}
       </text>
+      <view width={224} height={it().h} onPointerOver={props.onPointerOver} onPointerClick={props.onPointerClick} />
     </view>
   )
 }

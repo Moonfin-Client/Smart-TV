@@ -195,8 +195,7 @@ export default function Tabline(props) {
   }
   const onFocusChanged = (has) => {
     if (has) {
-      // The bar always enters on Home.
-      // (or on the item under the Magic Remote's cursor).
+      // The bar enters on Home, or on the item under the Magic Remote's cursor.
       setCur(pointIn >= 0 ? pointIn : 0)
       pointIn = -1
       setOpen(true)

@@ -175,7 +175,7 @@ export default function Mosaic(props) {
         <view width={840} height={1080} clipping>
           <view y={-scroll()} width={840} height={Math.max(1080, contentH())} transition={{ y: { duration: fx } }}>
             <view
-              ref={(n) => ((nodes.avatar = n), (n.onPointerOver = () => point('avatar')))}
+              ref={(n) => (nodes.avatar = n)}
               x={38}
               y={30.5}
               width={65}
@@ -184,7 +184,7 @@ export default function Mosaic(props) {
               color="#ffffffff"
               alpha={cur() === 'avatar' ? 1 : 0}
             />
-            <view x={42} y={34.5} width={57} height={57} borderRadius={28.5} color="#2b3440ff">
+            <view x={42} y={34.5} width={57} height={57} borderRadius={28.5} color="#2b3440ff" onPointerOver={() => point('avatar')}>
               <text
                 letterSpacing={themeSpacing()}
                 fontFamily={fontFor(initial(), 'bold')}
@@ -239,7 +239,16 @@ export default function Mosaic(props) {
             </text>
           </view>
           <view y={-scroll()} width={840} height={Math.max(1080, contentH())} transition={{ y: { duration: fx } }}>
-            <For each={tileKeys()}>{(k) => <MosaicTile ref={(n) => ((nodes[k] = n), (n.onPointerOver = () => point(k)))} tile={tile(k)} focused={cur() === k} fx={fx} />}</For>
+            <For each={tileKeys()}>
+              {(k) => (
+                <MosaicTile
+                  ref={(n) => ((nodes[k] = n), (n.onPointerOver = () => point(k)))}
+                  tile={tile(k)}
+                  focused={cur() === k}
+                  fx={fx}
+                />
+              )}
+            </For>
           </view>
         </view>
       </view>

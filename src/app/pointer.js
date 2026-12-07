@@ -4,16 +4,17 @@
 //
 // A control takes the pointer with these props:
 //   onPointerOver(node)   the cursor came onto it. Controls whose screen holds still move focus here.
-//   onPointerClick(node, p)  OK (or a mouse click) on it, p the stage point (localPoint() maps it). Returning true means it focused the control
-//                         and Enter should now press it. Without one, a click on a control with
-//                         onPointerOver is that control's Enter: hover has already focused it.
+//   onPointerClick(node, p)  OK (or a mouse click) on it, p the stage point (localPoint() maps it).
+//                         Returning true means it focused the control and Enter should now press it.
+//                         Without one, a click on a control with onPointerOver is that control's
+//                         Enter: hover has already focused it.
 //   pointerRing           draw the hover ring around it (PointerRing.jsx). Rows that slide under focus
 //                         use this instead of onPointerOver, since moving focus would slide the card
 //                         away from the cursor.
 //   pointerItems()        a list drawn in one batch, with no node per item: the items' boxes
 //                         [{ x, y, w, h, r? }] relative to the node. The node then takes
 //                         onPointerItem(item, i) on hover, onPointerItemClick(item, i) on a click
-//                         (true for Enter after it, as above; without one a click is Enter after
+//                         (true for Enter after it, as above. Without one a click is Enter after
 //                         the hover), and pointerItemRing (true or a radius) to ring the item.
 //   onPointerChildOver(i, child), onPointerChildClick(i, child)
 //                         on a node whose children are a list's items in order (a <For>): the
@@ -24,6 +25,8 @@
 import { createSignal } from 'solid-js'
 import { activeElement, rootNode } from '@solidtv/solid'
 import { wake } from '../state/shell/idle.js'
+import { frame, targetAt as hitAt } from './pointerHit.js'
+import { KEYS } from '../utils/keys.js'
 
 const STAGE_W = 1920
 // webOS can send OK as an Enter key as well as the click. The key acts, and a click this soon after
@@ -44,136 +47,16 @@ let enterAt = 0
 // Whether the Enter keydown in progress went to the pointer, so its keyup goes there too.
 let enterTaken = false
 
-const takes = (n) => !!(n.onPointerOver || n.onPointerClick || n.pointerRing || n.pointerItems)
-
-// Where a node draws on the stage: its corner and scale, with the scale of its parents (absX and
-// width leave those out).
-const frame = (l) => {
-  const g = l.globalTransform
-  return g ? { x: g.tx, y: g.ty, kx: g.ta || 1, ky: g.td || 1 } : { x: l.absX, y: l.absY, kx: 1, ky: 1 }
-}
-
-const inside = (l, x, y) => {
-  const f = frame(l)
-  return x >= f.x && y >= f.y && x < f.x + (l.width || 0) * f.kx && y < f.y + (l.height || 0) * f.ky
-}
-
-// Children in the order they draw: zIndex, then the order they were added.
-const drawOrder = (children) => {
-  let unsorted = false
-  for (let i = 1; i < children.length && !unsorted; i++) {
-    if (((children[i].lng && children[i].lng.zIndex) || 0) < ((children[i - 1].lng && children[i - 1].lng.zIndex) || 0)) unsorted = true
-  }
-  if (!unsorted) return children
-  return children
-    .map((c, i) => ({ c, i, z: (c.lng && c.lng.zIndex) || 0 }))
-    .sort((a, b) => a.z - b.z || a.i - b.i)
-    .map((e) => e.c)
-}
-
-const outline = (c) => c.color === 0 && !c.src && c.lng.text === undefined
-
-// The last node drawn at (x, y) that draws anything or takes the pointer.
-const topmost = (node, x, y, found) => {
-  const kids = node.children
-  if (!kids || !kids.length) return found
-  const list = drawOrder(kids)
-  for (let i = 0; i < list.length; i++) {
-    const c = list[i]
-    const l = c.lng
-    if (!c.rendered || !l || typeof l.absX !== 'number' || c.pointerSkip) continue
-    if (l.worldAlpha === 0) continue
-    if (l.clipping && !inside(l, x, y)) continue
-    // A hit area (a control with nothing inside it) counts where it is though it draws nothing. A
-    // wrapper counts through what its children draw, since a view without a size takes its parent's.
-    // A clear box that only draws a border or a shadow over the rest (a window's rim) doesn't count.
-    const area = takes(c) && !(c.children && c.children.length)
-    if ((area || (l.isRenderable && !outline(c))) && inside(l, x, y)) found = c
-    found = topmost(c, x, y, found)
-  }
-  return found
-}
-
-const within = (n, top) => {
-  for (let p = n; p; p = p.parent) if (p === top) return true
-  return false
-}
-
 const modalOf = () => {
   for (let p = activeElement(); p; p = p.parent) if (p.pointerModal) return p
   return null
 }
 
-// What takes the pointer at (x, y): { node, i, over, click, ring }. An item list the point misses
-// lets it go on to the parents.
-const targetOf = (n, x, y) => {
-  const l = n.lng
-  const f = frame(l)
-  if (n.pointerItems) {
-    const items = n.pointerItems() || []
-    const lx = (x - f.x) / f.kx
-    const ly = (y - f.y) / f.ky
-    for (let i = 0; i < items.length; i++) {
-      const it = items[i]
-      if (!it || lx < it.x || ly < it.y || lx >= it.x + it.w || ly >= it.y + it.h) continue
-      const r = n.pointerItemRing
-      return {
-        node: n,
-        i,
-        over: n.onPointerItem ? () => n.onPointerItem(it, i, n) : null,
-        click: n.onPointerItemClick ? () => n.onPointerItemClick(it, i, n, { x, y }) : null,
-        ring: r ? { x: f.x + it.x * f.kx, y: f.y + it.y * f.ky, w: it.w * f.kx, h: it.h * f.ky, radius: (r === true ? it.r || 0 : r) * f.kx } : null,
-      }
-    }
-    if (!(n.onPointerOver || n.onPointerClick || n.pointerRing)) return null
-  }
-  let ring = null
-  if (n.pointerRing) {
-    const first = n.children && n.children[0]
-    const radius = n.pointerRing !== true ? n.pointerRing : n.borderRadius || (first && first.borderRadius) || 0
-    ring = { x: f.x, y: f.y, w: (l.width || 0) * f.kx, h: (l.height || 0) * f.ky, radius: radius * f.kx }
-  }
-  return {
-    node: n,
-    i: -1,
-    over: n.onPointerOver ? () => n.onPointerOver(n) : null,
-    click: n.onPointerClick ? () => n.onPointerClick(n, { x, y }) : null,
-    ring,
-  }
-}
-
-const childTarget = (list, child, x, y) => {
-  const i = list.children.indexOf(child)
-  if (i < 0) return null
-  const l = child.lng
-  const f = frame(l)
-  const r = list.pointerChildRing
-  return {
-    node: list,
-    i,
-    over: list.onPointerChildOver ? () => list.onPointerChildOver(i, child) : null,
-    click: list.onPointerChildClick ? () => list.onPointerChildClick(i, child, { x, y }) : null,
-    ring: r && l.width ? { x: f.x, y: f.y, w: l.width * f.kx, h: (l.height || 0) * f.ky, radius: (r === true ? child.borderRadius || 0 : r) * f.kx } : null,
-  }
-}
-
-const listOf = (n) => n.parent && (n.parent.onPointerChildClick || n.parent.onPointerChildOver) ? n.parent : null
-
-const targetAt = (x, y) => {
-  let n = topmost(rootNode, x, y, null)
-  let t = null
-  for (; n && !t; n = n.parent) {
-    if (takes(n)) t = targetOf(n, x, y)
-    if (!t && listOf(n)) t = childTarget(n.parent, n, x, y)
-  }
-  if (!t) return null
-  const modal = modalOf()
-  return modal && !within(t.node, modal) ? null : t
-}
+const targetAt = (x, y) => hitAt(rootNode, x, y, modalOf)
 
 // Focuses a control from the pointer. A page that keeps its own focus state (a zone, a focus id) has
-// onPointerFocus(node) on a node above it, which focuses the control its own way and returns true;
-// otherwise the control takes focus as it is.
+// onPointerFocus(node) on a node above it, which focuses the control its own way and returns true.
+// Otherwise the control takes focus as it is.
 export const pointerFocus = (node) => {
   if (!node || node.states.has('$focus')) return
   for (let p = node.parent; p; p = p.parent) if (p.onPointerFocus && p.onPointerFocus(node) === true) return
@@ -250,6 +133,16 @@ const forgetCursor = () => {
   lastY = -1
 }
 
+// The remote sends moves faster than frames draw, so the screen is searched once a frame, at the latest spot.
+let moveFrame = 0
+const moved = () => {
+  moveFrame = 0
+  const p = cursorAt
+  if (!p) return
+  movers.forEach((fn) => fn(p))
+  hover(targetAt(p.x, p.y))
+}
+
 const onMove = (e) => {
   if (!onCanvas(e)) {
     if (cursorAt) {
@@ -262,10 +155,8 @@ const onMove = (e) => {
   lastX = e.clientX
   lastY = e.clientY
   wake()
-  const p = toStage(e)
-  cursorAt = p
-  movers.forEach((fn) => fn(p))
-  hover(targetAt(p.x, p.y))
+  cursorAt = toStage(e)
+  if (!moveFrame) moveFrame = requestAnimationFrame(moved)
 }
 
 const onClick = (e) => {
@@ -285,13 +176,13 @@ const onClick = (e) => {
   sendEnter()
 }
 
-// Ahead of the focus manager. OK with the cursor on a control is that control's press; any other key
-// is the d-pad taking over, so the hover goes.
 const swallow = (e) => {
   e.preventDefault()
   e.stopPropagation()
 }
 
+// Ahead of the focus manager. OK with the cursor on a control is that control's press. Any other key
+// is the d-pad taking over, so the hover goes.
 const onKey = (e) => {
   if (synthetic.has(e)) return
   const enter = e.keyCode === 13
@@ -306,8 +197,9 @@ const onKey = (e) => {
     return
   }
   if (!enter) {
-    // The d-pad hides the cursor; other keys (Back, media) leave it where it is.
-    if (e.keyCode >= 37 && e.keyCode <= 40) forgetCursor()
+    // The d-pad hides the cursor, and webOS sends a key of its own when it hides it. Other keys (Back,
+    // media) leave it where it is.
+    if ((e.keyCode >= 37 && e.keyCode <= 40) || e.keyCode === KEYS.POINTER_HIDE) forgetCursor()
     if (hovered) clear()
     return
   }
@@ -386,6 +278,8 @@ export const startPointer = () => {
     window.removeEventListener('keydown', onKey, true)
     window.removeEventListener('keyup', onKey, true)
     document.removeEventListener('cursorStateChange', onCursor)
+    cancelAnimationFrame(moveFrame)
+    moveFrame = 0
     forgetCursor()
     enterTaken = false
     clear()

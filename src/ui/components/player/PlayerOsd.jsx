@@ -379,19 +379,6 @@ export default function PlayerOsd(props) {
         >
           {slot('above', 2) || ' '}
         </text>
-        {/* The bar's reach for the Magic Remote's cursor, wider than the bar: hover focuses it and a
-            click seeks to where it lands (app/pointer.js). */}
-        <view
-          x={BAR.X}
-          y={lay().barY - 17}
-          width={BAR.W}
-          height={40}
-          onPointerOver={() => point('progress')}
-          onPointerClick={(n, p) => {
-            point('progress')
-            if (props.onSeekAt) props.onSeekAt(Math.max(0, Math.min(1, localPoint(n, p).x / BAR.W)))
-          }}
-        />
         <view x={24} y={lay().barY} width={1872} height={6} borderRadius={3} color={props.barColors ? props.barColors.track : t().rangeTrack}>
           <view height={6} borderRadius={3} width={1872 * (props.buffered || 0)} color={t().seekbarBuffered} />
           <view height={6} borderRadius={3} width={1872 * (props.progress || 0)} color={props.barColors ? props.barColors.fill : t().rangeProgress} />
@@ -436,6 +423,20 @@ export default function PlayerOsd(props) {
         >
           {slot('below', 2) || ' '}
         </text>
+        {/* The bar's reach for the Magic Remote's cursor, wider than the bar. It comes after the thumb, marks
+            and labels so they don't take the click. Hover focuses it and a click seeks to where it lands
+            (app/pointer.js). */}
+        <view
+          x={BAR.X}
+          y={lay().barY - 17}
+          width={BAR.W}
+          height={40}
+          onPointerOver={() => point('progress')}
+          onPointerClick={(n, p) => {
+            point('progress')
+            if (props.onSeekAt) props.onSeekAt(Math.max(0, Math.min(1, localPoint(n, p).x / BAR.W)))
+          }}
+        />
       </view>
 
       <view alpha={isLive() && props.live ? 1 : 0} width={1920} height={1080}>

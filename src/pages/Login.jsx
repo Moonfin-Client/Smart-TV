@@ -1993,7 +1993,8 @@ export default function Login(props) {
                 w={892.9}
                 value={s.username}
                 placeholder={T.username}
-                focused={isFocus('username-input')} onPointerOver={over('username-input')}
+                focused={isFocus('username-input')}
+                onPointerOver={over('username-input')}
                 editing={s.editing === 'username'}
                 alpha={rows().user >= 0 ? 1 : 0}
               />
@@ -2004,7 +2005,8 @@ export default function Login(props) {
                 value={s.password}
                 placeholder={passwordPlaceholder()}
                 secret
-                focused={isFocus('password-input')} onPointerOver={over('password-input')}
+                focused={isFocus('password-input')}
+                onPointerOver={over('password-input')}
                 editing={s.editing === 'password'}
                 alpha={rows().pass >= 0 ? 1 : 0}
               />
@@ -2083,7 +2085,8 @@ export default function Login(props) {
               w={892.9}
               value={s.username}
               placeholder={T.emailOrUser}
-              focused={isFocus('emby-username-input')} onPointerOver={over('emby-username-input')}
+              focused={isFocus('emby-username-input')}
+              onPointerOver={over('emby-username-input')}
               editing={s.editing === 'emby-username'}
             />
             <LoginField
@@ -2093,7 +2096,8 @@ export default function Login(props) {
               value={s.password}
               placeholder={T.password}
               secret
-              focused={isFocus('emby-password-input')} onPointerOver={over('emby-password-input')}
+              focused={isFocus('emby-password-input')}
+              onPointerOver={over('emby-password-input')}
               editing={s.editing === 'emby-password'}
             />
             <text
@@ -2233,7 +2237,8 @@ export default function Login(props) {
                 w={892.9}
                 value={s.username}
                 placeholder={T.emailOrUser}
-                focused={isFocus('plex-username-input')} onPointerOver={over('plex-username-input')}
+                focused={isFocus('plex-username-input')}
+                onPointerOver={over('plex-username-input')}
                 editing={s.editing === 'plex-username'}
               />
               <LoginField
@@ -2243,7 +2248,8 @@ export default function Login(props) {
                 value={s.password}
                 placeholder={T.password}
                 secret
-                focused={isFocus('plex-password-input')} onPointerOver={over('plex-password-input')}
+                focused={isFocus('plex-password-input')}
+                onPointerOver={over('plex-password-input')}
                 editing={s.editing === 'plex-password'}
               />
               <LoginField
@@ -2252,7 +2258,8 @@ export default function Login(props) {
                 w={892.9}
                 value={s.plexCode}
                 placeholder={T.verification}
-                focused={isFocus('plex-code-input')} onPointerOver={over('plex-code-input')}
+                focused={isFocus('plex-code-input')}
+                onPointerOver={over('plex-code-input')}
                 editing={s.editing === 'plex-code'}
                 alpha={s.plexNeedsCode ? 1 : 0}
               />
@@ -2464,7 +2471,8 @@ export default function Login(props) {
                 w={789.4}
                 value={s.addressValue}
                 placeholder="https://your-server.example.com"
-                focused={isFocus('add-address-input')} onPointerOver={over('add-address-input')}
+                focused={isFocus('add-address-input')}
+                onPointerOver={over('add-address-input')}
                 editing={s.editing === 'address'}
               />
               <LoginButton
@@ -2474,7 +2482,8 @@ export default function Login(props) {
                 label={T.connect}
                 busy={s.isConnecting}
                 disabled={s.isConnecting}
-                focused={isFocus('add-connect-btn')} onPointerOver={over('add-connect-btn')}
+                focused={isFocus('add-connect-btn')}
+                onPointerOver={over('add-connect-btn')}
               />
               <text
                 fontFamily={regular}
@@ -2613,7 +2622,8 @@ export default function Login(props) {
                 w={found().otherW}
                 y={found().actions}
                 label={T.otherAddress}
-                focused={isFocus('add-other-address-btn')} onPointerOver={over('add-other-address-btn')}
+                focused={isFocus('add-other-address-btn')}
+                onPointerOver={over('add-other-address-btn')}
               />
               <LoginButton
                 kind="primary"
@@ -2621,7 +2631,8 @@ export default function Login(props) {
                 w={found().continueW}
                 y={found().actions}
                 label={T.continue}
-                focused={isFocus('add-continue-btn')} onPointerOver={over('add-continue-btn')}
+                focused={isFocus('add-continue-btn')}
+                onPointerOver={over('add-continue-btn')}
               />
             </view>
           </view>

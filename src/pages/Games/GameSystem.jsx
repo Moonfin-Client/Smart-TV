@@ -357,7 +357,7 @@ export default function GameSystem(props) {
       >
         {title}
       </text>
-      <view x={1270} y={12} width={580} height={66} borderRadius={33} color={theme().darkFill('#1e1e28b8', theme().surface)} onPointerOver={() => point('search')} />
+      <view x={1270} y={12} width={580} height={66} borderRadius={33} color={theme().darkFill('#1e1e28b8', theme().surface)} />
       <view x={1270} y={12} width={580} height={66} borderRadius={33} color="#00000000" border={{ width: 3, color: hex(theme().focus) }} alpha={st.focused && st.zone === 'search' ? 1 : 0} />
       <view x={1290} y={31} width={28} height={28} src="icons/game_search.webp" />
       {/* An input clips what doesn't fit rather than cutting it with an ellipsis. */}
@@ -366,6 +366,7 @@ export default function GameSystem(props) {
           {queryText()}
         </text>
       </view>
+      <view x={1270} y={12} width={580} height={66} onPointerOver={() => point('search')} />
 
       <view alpha={showDetails() ? 1 : 0}>
         <text

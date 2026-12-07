@@ -207,10 +207,10 @@ export default function MergedCopyPicker(props) {
           </Index>
         </view>
         <view x={1} y={L().cancelDivider} width={732.61} height={1.67} color={theme().os(0.08)} />
-        <view y={L().cancelY} width={734} height={L().cancelH} onPointerOver={() => !onCancel() && setCur(L().rows.length)} />
         <text fontFamily={uiFont()} fontSize={26.71} x={41.07} y={L().cancelY + 23.37 + cssShift(dp(16))} lineHeight={31.25} color={theme().os(0.5)}>
           {$L('Cancel')}
         </text>
+        <view y={L().cancelY} width={734} height={L().cancelH} onPointerOver={() => !onCancel() && setCur(L().rows.length)} />
       </view>
     </view>
   )
