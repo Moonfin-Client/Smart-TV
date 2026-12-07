@@ -133,8 +133,8 @@ export const createSubtitleSync = ({
       my.loading = false
       changed()
       // A job already running (one Silo started itself, or another viewer's) is followed too, so its result
-      // reaches the player.
-      if (jobActive()) await follow()
+      // reaches the player, and says how it went if the panel is closed by then.
+      if (jobActive()) await run(follow)
     },
     sync: () => {
       if (!sync.canSync()) return Promise.resolve()

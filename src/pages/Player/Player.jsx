@@ -474,8 +474,9 @@ export default function Player(props) {
     disposeTextSource()
     s.itemId = itemId
     prepareSecondary(itemId)
-    // A new episode starting takes the browser and the cast list with it, whether it was picked there or not.
-    if (s.panel === 'episodes' || s.panel === 'cast') closePanel()
+    // A new episode starting takes the browser and the cast list with it, whether it was picked there or not, and
+    // a Sync to audio panel, whose track was the last item's.
+    if (s.panel === 'episodes' || s.panel === 'cast' || s.panel === 'subSync') closePanel()
     my.segments = null
     my.tp = null
     s.osdTp = null
@@ -911,9 +912,9 @@ export default function Player(props) {
     const silo = !!(my.info && my.info.mediaSource && my.info.mediaSource.SiloDelivery)
     return silo && my.subIndex >= 0 ? my.subIndex : undefined
   }
-  // The same item opened again where it is, as it was. Resolves false when it couldn't, and null when something
-  // else took over meanwhile.
-  async function reloadHere() {
+  // The same item opened again where it is, as it was, and held there when `paused`. Resolves false when it
+  // couldn't, and null when something else took over meanwhile.
+  async function reloadHere(paused = false) {
     const mine = my.startGen
     const at = my.pos
     try {
@@ -929,7 +930,7 @@ export default function Player(props) {
       })
       if (mine !== my.startGen || gone) return null
       if (!info || !info.url) return false
-      await restart(info, at)
+      await restart(info, at, paused ? { ...keptTracks(info), hold: true } : undefined)
       return true
     } catch (e) {
       if (playback.isEndedOnServer(e)) return null
@@ -1975,9 +1976,9 @@ export default function Player(props) {
     const st = ((my.info && my.info.subtitleStreams) || []).find((x) => x.index === my.subIndex)
     const server = apiOf(my.item)
     if (!st || !st.syncKey || typeof server.siloSubtitleSyncStatus !== 'function') return
-    const before = !!syncTarget()
     // A status Silo couldn't give (busy, or sync off) hides the row rather than keeping an earlier yes.
     const apply = (status) => {
+      const before = !!syncTarget()
       my.syncStatus = status
       if (!gone && s.panel === 'subs' && refs.track && !!syncTarget() !== before) refs.track.refresh({ rows: subtitleRows() })
     }
@@ -2043,10 +2044,9 @@ export default function Player(props) {
       if (my.burnIn === st.index) {
         const paused = engine.isPaused()
         // reloadHere answers null when something else took over meanwhile.
-        const ok = await reloadHere()
+        const ok = await reloadHere(paused)
         if (ok === false && !gone) toast($L('Could not switch subtitles'))
         if (!ok || gone) return
-        if (paused) engine.pause()
         const now = (my.info.subtitleStreams || []).find((x) => x.index === st.index)
         if (my.burnIn === st.index && now && !now.isBurnIn) {
           my.burnIn = null

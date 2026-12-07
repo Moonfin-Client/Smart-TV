@@ -77,8 +77,8 @@ describe('a sync', () => {
     await sync.load()
     expect(sync.outcome).toBe('synced')
     expect(onApplied.mock.calls.length).toBe(1)
-    // Nobody pressed Sync, so nothing is told.
-    expect(onDone.mock.calls.length).toBe(0)
+    // Seen running in the panel, so its end is told too.
+    expect(onDone.mock.calls.length).toBe(1)
   })
   test('one dropped poll is passed over, three in a row give up and Sync comes back', async () => {
     const lost = new Error('offline')
