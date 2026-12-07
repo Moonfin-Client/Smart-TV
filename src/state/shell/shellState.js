@@ -5,7 +5,7 @@ import { appState } from '../reactive.js'
 export const shell = appState.plugin({
   saver: false,
   timesUp: false,
-  nextAccess: '',
+  nextAccess: null,
   messages: 0,
   unread: 0,
   // NoConnection, the banner ('connected', 'reconnecting' or 'disconnected') and an update on offer.
