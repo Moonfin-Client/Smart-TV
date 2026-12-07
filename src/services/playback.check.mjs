@@ -1,7 +1,7 @@
 // Self-check for how playback.js names and releases a live stream, with the server APIs stubbed:
 //   node --conditions=browser src/services/playback.check.mjs
-// Jellyfin counts viewers, so each open is released once: by the stop when the start named the stream,
-// and by a close when it didn't. Emby always gets the close.
+// Jellyfin and Emby count viewers, so each open is released once: by the stop when the start named the
+// stream, and by a close when it didn't.
 import assert from 'node:assert/strict'
 import { registerHooks } from 'node:module'
 import { fileURLToPath } from 'node:url'
@@ -125,15 +125,16 @@ console.warn = warn
 state.failStop = false
 assert.deepEqual(taken(), [['start', 'a'], ['stop', 'a']])
 
-// Emby is never told the stream and still gets the close.
+// Emby is told the stream the same way.
 state.type = 'emby'
 await open()
 await playback.reportStart(0)
 await playback.reportProgress(1)
 await playback.reportStop(1)
-assert.deepEqual(taken(), [['start', null], ['progress', null], ['stop', null], ['close', 'a']])
+assert.deepEqual(taken(), [['start', 'a'], ['progress', 'a'], ['stop', 'a']])
 
 // A channel's own server decides, whichever one is signed in.
+state.type = 'plex'
 const item = { Id: 'channel', Type: 'TvChannel', _serverUrl: 'http://other', _serverAccessToken: 't', _serverUserId: 'u', _serverType: 'jellyfin' }
 await open('a', { item })
 await playback.reportStart(0)

@@ -28,7 +28,7 @@ export const PlayMethod = {
 
 const isPlexCreds = (creds) => (creds?.serverType || jellyfinApi.getServerType()) === 'plex';
 const isSiloCreds = (creds) => (creds?.serverType || jellyfinApi.getServerType()) === 'silo';
-const isJellyfinCreds = (creds) => (creds?.serverType || jellyfinApi.getServerType()) === 'jellyfin';
+const reportsLiveStream = (creds) => ['jellyfin', 'emby'].includes(creds?.serverType || jellyfinApi.getServerType());
 // Plex and Silo hand subtitles out as files at their own addresses, which are parsed here.
 const servesSidecars = (creds) => isPlexCreds(creds) || isSiloCreds(creds);
 
@@ -155,9 +155,10 @@ const closeLiveStreamOnce = async (session) => {
 	}
 };
 
-// Jellyfin lets go of the stream a session last reported when the app's socket closes, which covers an
-// app that's killed. Each report replaces the one before, so they all name it. Once the start has, the
-// stop is what releases it, and a close as well would count out another viewer.
+// Jellyfin lets go of the stream a session last reported when the app's socket closes, and Emby once
+// the session goes quiet, which covers an app that's killed. Each report replaces the one before, so
+// they all name it. Once the start has, the stop is what releases it, and a close as well would count
+// out another viewer.
 const reportedLiveStream = (session) => (session.liveStreamReported && !session.liveStreamClosed
 	? {LiveStreamId: session.liveStreamId}
 	: null);
@@ -1450,7 +1451,7 @@ export const reportStart = async (positionTicks = 0) => {
 	if (!currentSession) return;
 	// Once playback starts again, a stop at the same position is a new one.
 	delete currentSession.lastStopBeaconKey;
-	if (currentSession.liveStreamId && isJellyfinCreds(currentSession.serverCredentials)) currentSession.liveStreamReported = true;
+	if (currentSession.liveStreamId && reportsLiveStream(currentSession.serverCredentials)) currentSession.liveStreamReported = true;
 
 	try {
 		await apiForSession(currentSession).reportPlaybackStart({

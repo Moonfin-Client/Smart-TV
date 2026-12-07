@@ -2935,7 +2935,9 @@ export default function Player(props) {
   const offs = [
     serverSocket.onConnectionChange((open) => {
       const session = playback.getCurrentSession()
-      if (socketOpen && !open && session && session.liveStreamReported) my.droppedSession = session.playSessionId
+      // Emby keeps the stream until the session goes quiet, so only Jellyfin's is gone with the socket.
+      if (socketOpen && !open && session && session.liveStreamReported &&
+        (session.serverCredentials?.serverType || getServerType()) === 'jellyfin') my.droppedSession = session.playSessionId
       socketOpen = open
     }),
     engine.on('time', (t) => {
