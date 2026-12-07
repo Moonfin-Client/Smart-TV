@@ -54,6 +54,7 @@ import { studioLogoIndex, studioCardsFor } from './studioLogos.js'
 import { compareFeatures, seasonWithExtras } from './extraCategories.js'
 import {
   apiFor,
+  cardToShow,
   chooseCollectionSort,
   emptyLists,
   initialTracks,
@@ -162,7 +163,7 @@ export default function Details(props) {
   // the player, so Back lands here. It plays once per page.
   let autoPlay = Boolean(props.autoPlay)
   // The record is asked for before the page builds, which takes a TV a few hundred ms of its own.
-  let early = props.mediatype ? null : { id: props.id, rec: loadRecord(props.id, null, props.server) }
+  let early = props.mediatype ? null : { id: props.id, rec: loadRecord(props.id, props.card, props.server) }
   const modal = (name, ...args) => (modals && modals[name] ? modals[name](...args) : undefined)
   const settings = () => kidsModeSettings(all())
 
@@ -193,6 +194,7 @@ export default function Details(props) {
     const gen = ++m.gen
     const alive = () => gen === m.gen
     m.item = null
+    m.card = null
     m.prerolls = null
     m.pickedSeason = null
     m.seasonExtras = {}
@@ -253,6 +255,18 @@ export default function Details(props) {
     const s = settings()
     const pre = early && early.id === props.id ? early.rec : null
     early = null
+    // The card's backdrop draws first. The rest stays hidden until the record lands, since the
+    // record adds lines a card lacks and the text would move.
+    const card = pre && !props.autoPlay ? await cardToShow(props.card, props.id) : null
+    if (card) {
+      await whenReady()
+      if (!ctx.alive()) return
+      m.card = card
+      batch(() => {
+        setSkeleton([])
+        paint()
+      })
+    }
     const rec = props.mediatype ? await loadSeerrOnlyRecord(props.mediatype, props.id) : await (pre || loadRecord(props.id, null, props.server))
     if (!ctx.alive()) return
     if (!rec || rec.blocked) {
@@ -261,6 +275,12 @@ export default function Details(props) {
         setBlocked(!!rec)
         setLoading(false)
         setSkeleton([])
+        // A card drawn while the record loaded comes down behind the lock.
+        if (rec) {
+          m.card = null
+          setBackdrop('')
+          setScrim('')
+        }
       })
       return
     }
@@ -476,7 +496,7 @@ export default function Details(props) {
     if (paintTimer === null) paintTimer = setTimeout(paint, 0)
   }
   const paintNow = () => {
-    const it = m.item
+    const it = m.item || m.card
     if (!it) return
     const s = settings()
     const t = it.Type
@@ -705,7 +725,8 @@ export default function Details(props) {
       seasonMarker: (season) => (s.showSeerrAvailabilityBadges !== false ? (m.seerr.seasonMarkers || NO_SEASONS).get(season.IndexNumber) : null),
       bookSeriesItem: m.bookSeries, books: m.bookSeries ? m.bookSeries.Members : [], animeSeries: anime && anime.series,
     }
-    const tabs = tabsFor(tabData)
+    // Tabs wait for the record, since a card may carry studios, chapters or media sources of its own.
+    const tabs = m.item ? tabsFor(tabData) : []
     const expanded = s.detailExpandedTabs !== false
     const forceFirst = t === 'MusicAlbum' || t === 'Playlist'
     const valid = m.activeTab && tabs.some((x) => x.id === m.activeTab) ? m.activeTab : null
@@ -788,6 +809,7 @@ export default function Details(props) {
     return kind === 'details' ? 'fileinfo' : kind === 'seerr' ? 'seerrtab' : 'cells'
   }
   const focusZone = (z) => {
+    if (!m.item) return
     setZone(z)
     if (untrack(style) !== 'v2') {
       if (styled && styled.setFocus) styled.setFocus()
@@ -1516,7 +1538,7 @@ export default function Details(props) {
         return upFromTop()
       }}
       onDown={() => {
-        if (!v2()) return true
+        if (!v2() || !m.item) return true
         const z = zone()
         if (z === 'overview') {
           focusZone('actions')
@@ -1741,7 +1763,7 @@ export default function Details(props) {
         </view>
       </view>
 
-      <view>
+      <view alpha={blocked() ? 0 : 1}>
         <Show when={!v2() && STYLES[style()]} keyed>
           {(Style) => (
             <Dynamic
@@ -1750,12 +1772,13 @@ export default function Details(props) {
                 styled = h
                 // start() picks the style inside an effect, so the style mounts after start() drew
                 // Modern's placeholders, and its own replace them here.
-                if (untrack(loading) && !m.item && h && h.skeletonBoxes) setSkeleton(h.skeletonBoxes())
-                else if (m.item) paintSoon()
+                if (m.item || m.card) paintSoon()
+                else if (untrack(loading) && h && h.skeletonBoxes) setSkeleton(h.skeletonBoxes())
               }}
               page={dt}
               tokens={tokens()}
               quickLook={Boolean(props.quickLook)}
+              held={loading()}
             />
           )}
         </Show>

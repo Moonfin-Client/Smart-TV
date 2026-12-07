@@ -641,7 +641,7 @@ export default function Stage(props) {
           failed: () => onLogoError(),
         }}
       />
-      <view transition={SCROLL} y={-scroll()} width={1920} height={PAGE_H}>
+      <view transition={SCROLL} y={-scroll()} alpha={props.held ? 0 : 1} width={1920} height={PAGE_H}>
         <Draw list={art()} w={1920} h={PAGE_H} />
         <Draw list={hero()} w={1920} h={PAGE_H} />
         <StyledActions
