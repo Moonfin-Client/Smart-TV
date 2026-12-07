@@ -3687,5 +3687,16 @@
     "Comments also go to the issue tracker your server's admins use.": "Els comentaris també s'envien al gestor d'incidències que fan servir els administradors del teu servidor.",
     "Withdraw Report": "Retira l'informe",
     "{count} reports": "{count} informes",
-    "Reply to everyone who reported this": "Respon a tothom que ho ha informat"
+    "Reply to everyone who reported this": "Respon a tothom que ho ha informat",
+    "{name}'s account isn't available right now.": "El compte de {name} no està disponible ara mateix.",
+    "Rating Intervals": "Intervals de valoració",
+    "Whole (1)": "Enter (1)",
+    "Half (0.5)": "Mig (0,5)",
+    "Quarter (0.25)": "Quart (0,25)",
+    "Quick Subtitle Toggle": "Commutació ràpida de subtítols",
+    "Subtitle Toggle Notification": "Notificació de commutació de subtítols",
+    "Show a brief notification when quick-toggling subtitles.": "Mostra una notificació breu en commutar ràpidament els subtítols.",
+    "Subtitles: Off": "Subtítols: desactivats",
+    "Subtitles: {track}": "Subtítols: {track}",
+    "No subtitles available": "No hi ha subtítols disponibles"
 }
