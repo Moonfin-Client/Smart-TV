@@ -3677,5 +3677,16 @@
     "Issues are turned off on this server.": "Tällä palvelimella ongelmat on poistettu käytöstä.",
     "You can't report more issues right now. Try again later.": "Et voi ilmoittaa lisää ongelmia juuri nyt. Yritä myöhemmin uudelleen.",
     "You have too many open issues. You can report more once some are resolved.": "Sinulla on liian monta avointa ongelmaa. Voit ilmoittaa lisää, kun osa niistä on ratkaistu.",
-    "Couldn't report this issue. Try again.": "Tätä ongelmaa ei voitu ilmoittaa. Yritä uudelleen."
+    "Couldn't report this issue. Try again.": "Tätä ongelmaa ei voitu ilmoittaa. Yritä uudelleen.",
+    "Shows in a SyncPlay group, or where you can pick for a Watch Party": "SyncPlay ryhmän ohjelmat tai ohjelmat, joista voit valita Watch Party katselua varten",
+    "Plays without its Dolby Vision on this display (as HDR10).": "Toistetaan tällä näytöllä ilman Dolby Visionia (HDR10-muodossa).",
+    "Unable to pick this for the Watch Party": "Tätä ei voitu valita katselujuhliin",
+    "Turn rows on or off, change their order and pick how each one looks": "Ota rivit käyttöön tai poista ne käytöstä, muuta niiden järjestystä ja valitse kunkin rivin ulkoasu",
+    "Keep it under {max} characters.": "Pidä merkkimäärä alle {max} merkkiä.",
+    "Dismissed": "Hylätty",
+    "Reported by {name} and {count} more": "Raportoinut{name} ja {count} muuta",
+    "Comments also go to the issue tracker your server's admins use.": "Kommentit lähetetään myös ongelmanseurantajärjestelmään, jota palvelimesi järjestelmänvalvojat käyttävät.",
+    "Withdraw Report": "Peruuta Raportti",
+    "{count} reports": "{count} raporttia",
+    "Reply to everyone who reported this": "Vastaa kaikille, jotka ilmoittivat tästä"
 }
