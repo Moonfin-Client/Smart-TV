@@ -2610,5 +2610,9 @@
     "Options": "Параметры",
     "Backdrop Duration": "Длительность показа фона",
     "Display backdrops in server or randomized order": "Показывать фоновые изображения в случайном порядке или в порядке сервера",
-    "Shuffle Backdrops": "Перемешивать фоны"
+    "Shuffle Backdrops": "Перемешивать фоны",
+    "Rating Intervals": "Шаг оценки",
+    "Whole (1)": "Целые (1)",
+    "Half (0.5)": "Половины (0.5)",
+    "Quarter (0.25)": "Четверти (0.25)"
 }
