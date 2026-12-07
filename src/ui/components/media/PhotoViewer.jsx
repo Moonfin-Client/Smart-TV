@@ -1,10 +1,11 @@
 import $L from '../../../services/i18n.js'
-import { batch, onCleanup } from 'solid-js'
+import { batch, createEffect, onCleanup } from 'solid-js'
 import { getImageUrl } from '../../../utils/helpers.js'
 import { localeDate } from '../../../utils/dateFormat.js'
 import { getServerUrl } from '../../../services/jellyfinApi.js'
 import { get as setting } from '../../../state/settings.js'
 import { reactive } from '../../../state/reactive.js'
+import { shell } from '../../../state/shell/shellState.js'
 import { colors } from '../../theme.js'
 import { hex } from '../../color.js'
 import { faceDy, fontFor } from '../../text.js'
@@ -359,6 +360,7 @@ export default function PhotoViewer(props) {
   }
 
   const offHidden = onHidden(() => st.running && setRunning(false))
+  createEffect(() => shell.timesUp && st.running && setRunning(false))
   onCleanup(() => {
     offHidden()
     stopTimers()

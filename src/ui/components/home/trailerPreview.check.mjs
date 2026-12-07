@@ -2,9 +2,9 @@
 import assert from 'node:assert/strict'
 import { coverRect, createTrailerPreview, mayPlay } from './trailerPreview.js'
 
-const open = { enabled: true, homeReady: true, focused: true, item: {}, saver: false, music: false, hidden: false }
+const open = { enabled: true, homeReady: true, focused: true, item: {}, saver: false, timesUp: false, music: false, hidden: false }
 assert.equal(mayPlay(open), true)
-for (const [key, value] of [['enabled', false], ['homeReady', false], ['focused', false], ['item', null], ['saver', true], ['music', true], ['hidden', true]]) {
+for (const [key, value] of [['enabled', false], ['homeReady', false], ['focused', false], ['item', null], ['saver', true], ['timesUp', true], ['music', true], ['hidden', true]]) {
   assert.equal(mayPlay({ ...open, [key]: value }), false, `${key} ${value} keeps it off`)
 }
 

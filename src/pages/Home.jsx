@@ -704,7 +704,7 @@ export default function Home(props) {
     const st = settings.all()
     const allowed = mediaPreviewAllowedOnDevice({ platform, legacyTizen: isLegacyTizen(), webosVersion, performanceMode: st.performanceMode })
     const visible = untrack(active) && !cache.appHidden()
-    preview.setEnabled(mediaPreviewMode(st) !== 'off' && allowed && visible && untrack(mode) === 'rows' && !shell.saver)
+    preview.setEnabled(mediaPreviewMode(st) !== 'off' && allowed && visible && untrack(mode) === 'rows' && !shell.saver && !shell.timesUp)
     preview.setAudioEnabled(st.previewAudioEnabled !== false)
   }
   if (platform === 'webos') {
@@ -751,7 +751,7 @@ export default function Home(props) {
   )
   createEffect(
     on(
-      () => shell.saver,
+      [() => shell.saver, () => shell.timesUp],
       () => {
         syncTrailer()
         syncPreview()

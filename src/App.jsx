@@ -28,6 +28,7 @@ import { focusActivePage } from './state/pages.js'
 import { Details, WatchParty } from './routes.js'
 import { achievements, clearUnlocks, onAchievementsChange, shownIncomingMessage, syncAchievements } from './state/achievements.js'
 import * as audioPlayer from './state/audioPlayer.js'
+import { stopThemeMusic } from './state/themeMusic.js'
 import * as auth from './state/auth.js'
 import * as settings from './state/settings.js'
 import { getStore, toast } from './state/store.js'
@@ -221,8 +222,10 @@ const Shell = (props) => {
     },
     onTimesUp() {
       if (audioPlayer.audio.active) audioPlayer.stop()
+      stopThemeMusic()
       setOverlay('')
-      if (routePath().indexOf('/player') === 0) router.to('/home')
+      // A trailer, a game or a book plays in its own page, and only leaving the page stops it.
+      if (/^\/(player|trailer|games\/play|read|nowplaying)(\/|$)/.test(routePath())) router.to('/home')
     },
     // The account stays saved, so it can be picked again once its hours are back.
     onTimesUpSwitch() {
