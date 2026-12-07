@@ -2523,5 +2523,16 @@
     "How much time do you have?": "Ne kadar vaktiniz var?",
     "We'll only pick movies that fit.": "Yalnızca uygun filmleri seçeceğiz.",
     "Seen it before?": "Daha önce izlediniz mi?",
-    "Stick to new ones, or go back to an old favorite.": "Yeni bir şey seçin ya da eski bir favoriye dönün."
+    "Stick to new ones, or go back to an old favorite.": "Yeni bir şey seçin ya da eski bir favoriye dönün.",
+    "{name}'s account isn't available right now.": "{name} kullanıcısının hesabı şu anda kullanılamıyor.",
+    "Rating Intervals": "Puanlama Aralıkları",
+    "Whole (1)": "Tam (1)",
+    "Half (0.5)": "Yarım (0,5)",
+    "Quarter (0.25)": "Çeyrek (0,25)",
+    "Quick Subtitle Toggle": "Hızlı Altyazı Aç/Kapat",
+    "Subtitle Toggle Notification": "Altyazı Aç/Kapat Bildirimi",
+    "Show a brief notification when quick-toggling subtitles.": "Altyazılar hızlıca açılıp kapatılırken kısa bir bildirim göster.",
+    "Subtitles: Off": "Altyazı: Kapalı",
+    "Subtitles: {track}": "Altyazı: {track}",
+    "No subtitles available": "Kullanılabilir altyazı yok"
 }
