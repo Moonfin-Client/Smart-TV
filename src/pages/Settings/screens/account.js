@@ -94,7 +94,7 @@ const toggleMoonbase = async (page) => {
     return
   }
   if (!getServerUrl() || !getApiKey()) {
-    st.status = $L('Not connected to a Jellyfin server')
+    st.status = $L('Not connected to a server')
     page.refresh()
     return
   }
