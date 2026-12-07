@@ -485,6 +485,11 @@ const siloPlanStreams = ({plan, source, baseUrl, accessToken, requestedStreamInd
 	const original = plan?.delivery === 'original_http';
 	inventory.forEach((entry) => {
 		const index = typeof entry.combined_index === 'number' ? byCombined[entry.combined_index] : null;
+		// Silo syncs a downloaded or sidecar track to the audio, however it's delivered (burned in too).
+		if (index != null && typeof entry.sync_key === 'string' && entry.sync_key) {
+			const keyed = streams.find((s) => s.Type === 'Subtitle' && s.Index === index);
+			if (keyed) keyed.SiloSyncKey = entry.sync_key;
+		}
 		if (typeof entry.url !== 'string' || !entry.url || index == null || entry.delivery !== 'sidecar') return;
 		// A remux carries only the subtitle it was made with, so the file's other tracks wait for a replan.
 		if (!original && entry.source === 'embedded' && index !== selected && index !== requestedStreamIndex) return;

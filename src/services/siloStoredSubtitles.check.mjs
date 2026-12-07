@@ -26,8 +26,11 @@ const stored = [
   { id: 11, format: 'srt', language: 'en', release_name: 'Rel', provider: 'opensubtitles', hearing_impaired: true },
   { id: 12, format: 'srt', language: 'de' },
 ]
+// A test can have Silo burn the downloaded ones in.
+let delivery = 'sidecar'
 const inventory = (n) => stored.slice(0, n).map((s, i) => ({
-  source: 'downloaded', combined_index: 2 + i, codec: 'srt', language: s.language, delivery: 'sidecar', url: `/stream/s/subtitles/${2 + i}.vtt`,
+  source: 'downloaded', combined_index: 2 + i, codec: 'srt', language: s.language, delivery, sync_key: `stored-${s.id}`,
+  ...(delivery === 'sidecar' ? { url: `/stream/s/subtitles/${2 + i}.vtt` } : null),
 }))
 const plan = (n, subtitle) => ({
   plan_id: 'p', plan_attempt_key: 'k', session_id: 's', delivery: 'original_http', effective_media_file_id: 5,
@@ -120,6 +123,16 @@ describe('playing', () => {
     await ask({})
     await ask({ SubtitleStreamIndex: 9 })
     expect(sent[1].selected_tracks.subtitle).toBe(undefined)
+  })
+  test('one Silo syncs to the audio keeps its key, served as a sidecar or burned in', async () => {
+    const keys = (info) => subtitlesOf(info).map((s) => s.SiloSyncKey || null)
+    expect(keys(await setup(stored, 2).ask({}))).toEqual([null, null, 'stored-11', 'stored-12'])
+    delivery = 'burn_in'
+    try {
+      expect(keys(await setup(stored, 2).ask({}))).toEqual([null, null, 'stored-11', 'stored-12'])
+    } finally {
+      delivery = 'sidecar'
+    }
   })
   test('the plan\'s inventory replaces the listed ones', async () => {
     const { ask } = setup(stored, 1, stored)

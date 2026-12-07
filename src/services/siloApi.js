@@ -8,6 +8,7 @@ import {
 } from './siloSession';
 import {createSiloAdminItems} from './siloAdminItems';
 import {createSiloRemoteSubtitles} from './siloRemoteSubtitles';
+import {createSiloSubtitleSync} from './siloSubtitleSync';
 import {createSiloEvents, noteSiloPlaybackEnded} from './siloEvents';
 import {findSiloMoonbase} from './siloMoonbase';
 import {createSiloItems} from './siloItems';
@@ -309,10 +310,13 @@ export const createSiloApi = ({getBaseUrl, getToken, getUserId, getDeviceInfo, p
 		forget: () => items.forget()
 	});
 
+	const subtitleSync = createSiloSubtitleSync({call, scope: () => `${base()}|${getUserId() || ''}`});
+
 	return {
 		...items,
 		...adminItems,
 		...remoteSubtitles,
+		...subtitleSync,
 		siloEvents: events,
 		getMediaSegments: extras.getMediaSegments,
 		getTrickplayManifest: extras.getTrickplayManifest,

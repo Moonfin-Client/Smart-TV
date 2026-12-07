@@ -8,7 +8,12 @@ export const httpRequest = async ({id, url, method, headers, body, timeoutMs}: H
 	const timer = setTimeout(() => abort.abort(), timeoutMs);
 	try {
 		const response = await fetch(url, {method, headers, body: body ?? undefined, signal: abort.signal});
-		return {id, status: response.status, body: await response.text()};
+		// Names in lower case, as the page looks them up (Silo's ETag for a change made with If-Match).
+		const answerHeaders: Record<string, string> = {};
+		response.headers.forEach((value, name) => {
+			answerHeaders[name.toLowerCase()] = value;
+		});
+		return {id, status: response.status, headers: answerHeaders, body: await response.text()};
 	} catch (e) {
 		return {id, status: 0, body: ''};
 	} finally {

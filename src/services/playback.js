@@ -509,7 +509,8 @@ const extractSubtitleStreams = (mediaSource, itemId = null, creds = null, assBur
 				inBand,
 				inBandText,
 				deliveryUrl: deliveryUrl,
-				deliveryMethod: s.DeliveryMethod
+				deliveryMethod: s.DeliveryMethod,
+				syncKey: s.SiloSyncKey || null
 			};
 		});
 };

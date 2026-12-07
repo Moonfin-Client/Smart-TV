@@ -8,11 +8,12 @@ import { keyed } from '../library/pageKit.js'
 import { tx } from '../../fx.js'
 
 // One of the player's track pickers (the subtitle slot, the second track, the sleep timer). Rows are
-// { id, label, detail, selected, dimmed, left, right } or { divider: true }, footers are lines of
+// { id, label, detail, selected, dimmed, disabled, left, right } or { divider: true }, footers are lines of
 // text under the list. The holder mounts it, calls open({ title, rows, footers, details, still }),
 // focuses it, and hears onTrackRow(id). Back is left to the holder. setFooters(footers) changes the
-// lines under the list while it stays put. A dimmed row such as Cancel still draws in the theme's
-// name color.
+// lines under the list while it stays put, and refresh({ rows, details, footers }) any of them, focus
+// staying on the same row. A dimmed row such as Cancel still draws in the theme's
+// name color; a disabled one is faded, and the holder ignores it.
 // shortcut: a name wider than the dialog is cut off and doesn't scroll while focused. Add a marquee
 // if testers miss the long names.
 const SHADOW = { color: shadowColor('#000000cc'), x: 0, y: 15, blur: 50, spread: 0 }
@@ -64,16 +65,16 @@ export default function TrackModal(props) {
   // Focus starts on the chosen row (or one marked start), else the first, and the modal fades and
   // slides in unless it's `still`, the same dialog changing its content. Details are lines of
   // { text, note } under the title.
+  const styleDetails = (lines) =>
+    (lines || []).map((d) => {
+      const font = d.note ? italic(fontFor(d.text)) : fontFor(d.text)
+      return { ...d, text: d.note ? `${d.text} ` : d.text, font, ty: /-web|@/.test(font) ? 32 : 31, color: white(d.note ? 0.55 : 0.7) }
+    })
   const open = ({ title: heading, rows: list, footers: foot, details: lines, still }) => {
     setTitle(heading)
     setRows(list)
     setFootersSig(foot || [])
-    setDetails(
-      (lines || []).map((d) => {
-        const font = d.note ? italic(fontFor(d.text)) : fontFor(d.text)
-        return { ...d, text: d.note ? `${d.text} ` : d.text, font, ty: /-web|@/.test(font) ? 32 : 31, color: white(d.note ? 0.55 : 0.7) }
-      }),
-    )
+    setDetails(styleDetails(lines))
     setTitleFont(fontFor(heading, 'bold'))
     const placedRows = placed().rows
     const sel = placedRows.find((r) => (r.start || r.selected) && !r.divider) || placedRows.find((r) => !r.divider)
@@ -84,6 +85,18 @@ export default function TrackModal(props) {
     setOn(false)
     clearTimeout(timer)
     timer = setTimeout(() => setOn(true), 16)
+  }
+  // The same dialog with new rows or lines, focus staying on the row with the same id.
+  const refresh = ({ rows: list, footers: foot, details: lines }) => {
+    const was = placed().rows[cur()]
+    if (list) setRows(list)
+    if (foot) setFootersSig(foot)
+    if (lines) setDetails(styleDetails(lines))
+    const now = placed().rows
+    const same = was ? now.find((r) => !r.divider && r.id === was.id) : null
+    const first = now.find((r) => !r.divider)
+    setCur(same ? same.i : first ? first.i : 0)
+    reveal()
   }
   // A row can name the row Left or Right lands on.
   const jump = (side) => {
@@ -112,6 +125,7 @@ export default function TrackModal(props) {
       ref={(n) => {
         n.open = open
         n.setFooters = (f) => setFootersSig(f)
+        n.refresh = refresh
         if (props.ref) props.ref(n)
       }}
       width={1920}
@@ -169,7 +183,7 @@ export default function TrackModal(props) {
                     >
                       <view alpha={row().divider ? 0 : 1} x={36} y={(row().h - 30) / 2} width={30} height={30} src={row().icon} color={row().iconColor} />
                       <text
-                        alpha={row().divider ? 0 : 1}
+                        alpha={row().divider ? 0 : row().disabled ? 0.4 : 1}
                         fontFamily={row().labelFont}
                         fontSize={24}
                         x={84}
