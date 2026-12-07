@@ -287,36 +287,41 @@ export const leaveSession = () => {
   setSignedOut()
 }
 
-// Ends a Silo login on the server, which retires its refresh token. The stored sessions are read
-// first, since a start on another server type never needed them. Sign-out doesn't wait more than a
-// few seconds on a server it can't reach (a refresh before the logout can take longer).
-const endSiloLogin = async (entry) => {
+// Server types whose logins can be ended on the server. Plex has no sign-out there.
+const ENDS_LOGIN = new Set(['silo', 'jellyfin', 'emby'])
+
+// Ends a login on the server: Jellyfin and Emby revoke the access token, Silo retires its refresh
+// token too. Silo's stored sessions are read first, since a start on another server type never
+// needed them. Sign-out doesn't wait more than a few seconds on a server it can't reach (a Silo
+// refresh before the logout can take longer).
+const endLogin = async (entry) => {
   let timer
   const ending = (async () => {
-    await loadSiloSessions()
-    await jellyfinApi.createApiForServer(entry.url, entry.accessToken, entry.userId, 'silo').logout()
+    if (entry.serverType === 'silo') await loadSiloSessions()
+    await jellyfinApi.createApiForServer(entry.url, entry.accessToken, entry.userId, entry.serverType).logout()
   })()
   try {
-    await Promise.race([ending, new Promise((resolve) => { timer = setTimeout(resolve, SILO_LOGOUT_WAIT_MS) })])
+    await Promise.race([ending, new Promise((resolve) => { timer = setTimeout(resolve, LOGOUT_WAIT_MS) })])
   } catch (e) {
-    console.warn('[auth] Ending the Silo login failed:', e)
+    console.warn('[auth] Ending the login on the server failed:', e)
   } finally {
     clearTimeout(timer)
   }
 }
-const SILO_LOGOUT_WAIT_MS = 5000
+const LOGOUT_WAIT_MS = 5000
 
-// A Silo login is the account's, shared by its household profiles, so it ends only with the last
-// of them saved here. `entry` may be from before a refresh moved the kept entries to a new token,
-// so each is matched by the session its token belongs to, current or earlier.
-export const endSiloLoginIfLast = async (entry) => {
-  if (entry?.serverType !== 'silo' || !entry.accessToken) return
-  await loadSiloSessions()
+// A login ends only with the last saved entry using it. A Jellyfin or Emby token is per user. A
+// Silo login is the account's, shared by its household profiles, and `entry` may be from before a
+// refresh moved the kept entries to a new token, so each is matched by the session its token
+// belongs to, current or earlier.
+export const endLoginIfLast = async (entry) => {
+  if (!ENDS_LOGIN.has(entry?.serverType) || !entry.accessToken) return
+  if (entry.serverType === 'silo') await loadSiloSessions()
   const saved = await multiServerManager.getAllServersArray()
-  const session = siloSessionFor(entry.url, entry.accessToken)
-  const shared = saved.some((other) => other.serverType === 'silo' && (other.accessToken === entry.accessToken ||
-    (Boolean(session) && siloSessionFor(other.url, other.accessToken) === session)))
-  if (!shared) await endSiloLogin(entry)
+  const session = entry.serverType === 'silo' ? siloSessionFor(entry.url, entry.accessToken) : null
+  const shared = saved.some((other) => other.accessToken === entry.accessToken ||
+    (Boolean(session) && other.serverType === 'silo' && siloSessionFor(other.url, other.accessToken) === session))
+  if (!shared) await endLogin(entry)
 }
 
 export const logout = async () => {
@@ -331,21 +336,12 @@ export const logout = async () => {
     const household = saved.filter((e) => e !== self && multiServerManager.sameSiloHousehold(e, self))
     for (const entry of household) await multiServerManager.removeServer(entry.serverId, entry.userId)
     await multiServerManager.removeServer(active.serverId, active.userId, { keepServer: true })
+    // Ended before the next user signs in, since Jellyfin ends every session of this device with the token.
+    await endLoginIfLast(active).catch((e) =>
+      console.warn('[auth] Reading the saved servers to end the login failed:', e)
+    )
   }
-  // Silo's refresh token stays good until the login is ended on the server too. As in
-  // removeSavedServer, that starts once the app has moved off the account, even if the move fails,
-  // and Sign Out doesn't wait for it, so a server out of reach doesn't hold up the screen.
-  let loggedOut = Promise.resolve()
-  try {
-    await signInNextOrSignOut()
-  } finally {
-    if (active) {
-      loggedOut = endSiloLoginIfLast(active).catch((e) =>
-        console.warn('[auth] Reading the saved servers to end the Silo login failed:', e)
-      )
-    }
-  }
-  return { loggedOut }
+  await signInNextOrSignOut()
 }
 
 // After the signed-in user's entries are gone: the next saved user takes over, or nobody is signed in.
@@ -361,8 +357,8 @@ const signInNextOrSignOut = async () => {
   setSignedOut()
 }
 
-// Every saved server goes, including ones kept after their last user signed out, and every Silo
-// login with them. Then Sign Out finds nobody left and signs out. A second call while one runs
+// Every saved server goes, including ones kept after their last user signed out, and every login
+// with them. Then Sign Out finds nobody left and signs out. A second call while one runs
 // waits on that one.
 let signingOutAll = null
 export const signOutAll = () => {
@@ -376,20 +372,20 @@ const runSignOutAll = async () => {
   const saved = await multiServerManager.getAllServersArray().catch(() => [])
   const unique = await multiServerManager.getUniqueServers().catch(() => [])
   for (const server of unique) await multiServerManager.removeServer(server.serverId)
-  await Promise.all(siloLogins(saved).map(endSiloLogin))
+  await Promise.all(serverLogins(saved).map(endLogin))
   await logout()
 }
 
-// One saved entry per distinct Silo login.
-const siloLogins = (saved) => saved.filter((e, i) => e.serverType === 'silo' && e.accessToken &&
-  saved.findIndex((o) => o.serverType === 'silo' && o.accessToken === e.accessToken) === i)
+// One saved entry per distinct login that can be ended on its server.
+const serverLogins = (saved) => saved.filter((e, i) => ENDS_LOGIN.has(e.serverType) && e.accessToken &&
+  saved.findIndex((o) => ENDS_LOGIN.has(o.serverType) && o.accessToken === e.accessToken) === i)
 
 // Remove Server on the sign-in screen: the server goes with every user saved on it, and each of
-// their Silo logins ends unless another saved entry still uses it. Removing the signed-in user's
+// their logins ends unless another saved entry still uses it. Removing the signed-in user's
 // server signs out like Sign Out does: playback stops and settings are pushed first, then the next
 // saved user takes over, or nobody. Resolves once that is done, with `wasActive` set when it was
-// that user's server. `loggedOut` settles when Silo has been told, which an unreachable server can
-// hold up for a few seconds, so the screen needn't wait on it.
+// that user's server. `loggedOut` settles when the server has been told, which an unreachable server can
+// hold up for a few seconds. Only a switch to the next user waits on it, as in Sign Out.
 export const removeSavedServer = async (serverId) => {
   const active = store().authenticated ? await multiServerManager.getActiveServer() : null
   const wasActive = Boolean(active) && active.serverId === serverId
@@ -401,16 +397,12 @@ export const removeSavedServer = async (serverId) => {
   // Read after the push, which may have rotated the tokens.
   const saved = (await multiServerManager.getAllServersArray()).filter((e) => e.serverId === serverId)
   await multiServerManager.removeServer(serverId)
-  // The logins end once the app has moved off the account, and even if that move fails.
-  const endLogins = () => Promise.all(siloLogins(saved).map((e) => endSiloLoginIfLast(e))).catch((e) =>
-    console.warn('[auth] Ending the Silo logins of a removed server failed:', e)
+  const loggedOut = Promise.all(serverLogins(saved).map((e) => endLoginIfLast(e))).catch((e) =>
+    console.warn('[auth] Ending the logins of a removed server failed:', e)
   )
-  if (!wasActive) return { wasActive, loggedOut: endLogins() }
-  let loggedOut
-  try {
+  if (wasActive) {
+    await loggedOut
     await signInNextOrSignOut()
-  } finally {
-    loggedOut = endLogins()
   }
   return { wasActive, loggedOut }
 }
