@@ -24,7 +24,7 @@ import { isInside } from '../../app/PageStack.jsx'
 import { activeElement } from '@solidtv/solid'
 import { api, createApiForServer, getServerType, getServerUrl } from '../../services/jellyfinApi.js'
 import * as connectionPool from '../../services/connectionPool.js'
-import { detailsData } from '../../state/libraryRoutes.js'
+import { detailsData, findLibrary } from '../../state/libraryRoutes.js'
 import {
   PreferredCopies, copyKey, foldCopies, indexCopies, joinIndexedCopies, mergeFacetValues, mergedLibraryName, mergedLibraryType,
   mergedSearchText, mergedSortComparator, serverCountOf, titleMatchKeys,
@@ -160,7 +160,7 @@ export default function Library(props) {
 
   const setup = async () => {
     const libId = props.libraryId || props.id
-    const known = libId && libId !== 'all' ? (store.libraries || []).find((l) => l.Id === libId) : null
+    const known = libId && libId !== 'all' ? findLibrary(store.libraries, libId, props.library) : null
     // A library from another server (a genre or studio browsed there, or one the nav lists) reads through that server.
     const src = props.library || known
     my.api = src && src._serverUrl && src._serverAccessToken
@@ -699,8 +699,9 @@ export default function Library(props) {
     const f = my.f
     let list = userDataSync.applyAll(my.held && !my.items.length ? my.held : my.items)
     const q = foldForSearch(my.query.trim())
-    // A merged card also answers to each copy's title and the original title they share.
-    if (q) list = list.filter((it) => foldForSearch(my.merged ? mergedSearchText(it) : `${it.SortName || it.Name || ''} ${it.OriginalTitle || ''}`).indexOf(q) >= 0)
+    // A card answers to its name as well as its sort name, which Jellyfin romanizes for Korean
+    // and Chinese titles. A merged card also answers to each copy's title and the original title they share.
+    if (q) list = list.filter((it) => foldForSearch(my.merged ? mergedSearchText(it) : `${it.Name || ''}\n${it.SortName || ''}\n${it.OriginalTitle || ''}`).indexOf(q) >= 0)
     if (f.isPlaylist && my.playlistTypes.length < PLAYLIST_CATEGORIES.length) {
       list = list.filter((it) => it.Type !== 'Playlist' || my.playlistTypes.indexOf(playlistCategory(it, my.categories)) >= 0)
     }
@@ -851,7 +852,7 @@ export default function Library(props) {
       st.tileOpts = {
         cellW: m.tileW, cellH: m.tileH, padX: m.padX, padY: m.padY, cardW: m.cardW, cardH: m.cardH, posterH: m.posterH,
         showText: f.showText, ms: focusMs(200), slide: slideMs(200), artBg: t.os(0.05), mutedIcon: t.os(0.3),
-        favY: 8, boldFont: uiFont('bold'), watchedBg: t.badgeWatched, onBadge: t.onBadge, textShadow: true,
+        favY: 8, boldFont: uiFont('bold'), watchedBg: t.badgeWatched, onBadge: t.onBadge,
         // The names under the cards, and a card still loading, in the theme's foreground.
         titleColor: t.onSurface, subColor: t.accentTitles ? t.accentSecondary : t.os(0.6), loadingBg: t.os(0.07),
         // An edge-glow theme glows the focused card in its accent.
@@ -1088,7 +1089,7 @@ export default function Library(props) {
     }
     else if (it.Type === 'Photo' || it.Type === 'PhotoAlbum') router.to(`/photos/${it.Type === 'PhotoAlbum' ? it.Id : it.ParentId}`)
     // A title from another server's library opens there.
-    else router.to(`/details/${it.Id}`, detailsData(it._serverUrl ? it : my.lib))
+    else router.to(`/details/${it.Id}`, { ...detailsData(it._serverUrl ? it : my.lib), card: it })
   }
   // Holding OK on a card opens its long press menu, and a short press opens the card as it lets go.
   const gridCard = () => (grid && grid.current()) || null

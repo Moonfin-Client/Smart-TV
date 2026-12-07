@@ -44,6 +44,8 @@ const flow = (items, maxW, gapX, center) => {
 }
 
 const BULLET = '•'
+// The theme's onBackground at alpha `a`, which Core's Stage writes its facts in, or white without tokens.
+const ink = (t, a, white) => (t && t.ob ? t.ob(a) : white)
 
 // Stage's facts: no episode number, genres split by bullets, the file size trailing, a bullet
 // before every piece but the first, the parental rating on a tinted badge.
@@ -91,7 +93,7 @@ export const stageMetaLine = (out, pieces, x0, y0, maxW, t, { center = false, k 
       let x = x0 + ln.shift + it.x
       const iy = y + (ln.h - it.h) / 2
       if (it.lead) {
-        txt(out, `${key}d`, x + 10, y + (ln.h - 32) / 2, BULLET, 20, 'regular', '#ffffff99', { lh: 32, ls, shadow: META_SHADOW })
+        txt(out, `${key}d`, x + 10, y + (ln.h - 32) / 2, BULLET, 20, 'regular', ink(t, 0.6, '#ffffff99'), { lh: 32, ls, shadow: META_SHADOW })
         x += it.lead
       }
       const p = it.p
@@ -112,9 +114,9 @@ export const stageMetaLine = (out, pieces, x0, y0, maxW, t, { center = false, k 
           out.imgs.push({ k: `${key}i`, x: tx, y: by + 6.6, w: 18, h: 18, src: 'icons/d/calendar.webp', color: '#ffffffff' })
           tx += 24
         }
-        txt(out, key, tx, by + 3, p.text, 18, p.rating ? 'medium' : 'bold', '#ffffffff', { lh: 25.2, ls, shadow: p.rating ? META_SHADOW : null })
+        txt(out, key, tx, by + 3, p.text, 18, p.rating ? 'medium' : 'bold', p.rating ? ink(t, 1, '#ffffffff') : '#ffffffff', { lh: 25.2, ls, shadow: p.rating ? META_SHADOW : null })
       } else {
-        txt(out, key, x, y + (ln.h - 32) / 2, p.text, 20, 'bold', '#ffffffff', { lh: 32, ls, shadow: META_SHADOW })
+        txt(out, key, x, y + (ln.h - 32) / 2, p.text, 20, 'bold', ink(t, 1, '#ffffffff'), { lh: 32, ls, shadow: META_SHADOW })
       }
     })
     y += ln.h
@@ -123,15 +125,15 @@ export const stageMetaLine = (out, pieces, x0, y0, maxW, t, { center = false, k 
 }
 
 // The codec chips: 18px on a 1px outline, 10px apart and 7px between lines. Returns its height.
-export const stageTechLine = (out, chips, x0, y0, maxW, { center = false, k = 'c', ls = 0 } = {}) => {
+export const stageTechLine = (out, chips, x0, y0, maxW, t, { center = false, k = 'c', ls = 0 } = {}) => {
   if (!chips.length) return 0
   const items = chips.map((label) => ({ label, lead: 0, w: 26 + spacedW(label, 18, 'bold', ls), h: 35.2 }))
   let y = y0
   flow(items, maxW, 10, center).forEach((ln, li) => {
     ln.items.forEach((it, ii) => {
       const x = x0 + ln.shift + it.x
-      out.rects.push({ k: `${k}${li}-${ii}r`, x, y, w: it.w, h: 35.2, r: 7, color: '#00000001', bw: 1, bc: '#ffffff4d' })
-      txt(out, `${k}${li}-${ii}`, x + 13, y + 5, it.label, 18, 'bold', '#ffffffff', { lh: 25.2, ls })
+      out.rects.push({ k: `${k}${li}-${ii}r`, x, y, w: it.w, h: 35.2, r: 7, color: '#00000001', bw: 1, bc: ink(t, 0.3, '#ffffff4d') })
+      txt(out, `${k}${li}-${ii}`, x + 13, y + 5, it.label, 18, 'bold', ink(t, 1, '#ffffffff'), { lh: 25.2, ls })
     })
     y += 35.2 + 7
   })

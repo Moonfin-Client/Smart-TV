@@ -10,7 +10,6 @@ import StillLabels from '../details/StillLabels.jsx'
 // focus color, and glows for a glow focus effect, so a card without art grows but draws no ring.
 // The page lays the cell out once in `opts`: cellW and cellH, padX and padY, the card's width and
 // art height, and the text below it.
-const CARD_TEXT_SHADOW = { color: '#0000008a', x: 0, y: 0, blur: 4 }
 const BADGE_SHADOW = { color: shadowColor('#00000099'), x: 0, y: 1, blur: 4, spread: 0 }
 const SERVER_SHADOW = { color: shadowColor('#00000080'), x: 0, y: 1, blur: 3, spread: 0 }
 const WHITE_EDGE = { width: 1, color: hex('#ffffff') }
@@ -137,7 +136,6 @@ export default function LibraryTile(props) {
               maxWidth={o().cardW + 6}
               maxLines={1}
               color={o().titleColor || '#ffffff'}
-              textShadow={o().textShadow ? CARD_TEXT_SHADOW : undefined}
             >
               {c().title || ''}
             </text>
@@ -150,7 +148,6 @@ export default function LibraryTile(props) {
                 maxWidth={o().cardW + 6}
                 maxLines={1}
                 color={o().subColor || '#ffffff99'}
-                textShadow={o().textShadow ? CARD_TEXT_SHADOW : undefined}
               >
                 {c().subtitle}
               </text>

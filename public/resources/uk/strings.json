@@ -1028,5 +1028,8 @@
     "Unavailable": "Недоступний",
     "Recently Released Episodes": "Нещодавно випущені епізоди",
     "Date Added (Newest First)": "Дата додавання (спочатку нові)",
-    "Date Added (Oldest First)": "Дата додавання (спочатку старі)"
+    "Date Added (Oldest First)": "Дата додавання (спочатку старі)",
+    "Go to Album": "Перейдіть до альбому",
+    "Go to Artist": "Перейдіть до Виконавця",
+    "This theme couldn't be loaded.": "Не вдалося завантажити цю тему."
 }

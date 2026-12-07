@@ -4,7 +4,7 @@ import ModernCard from './ModernCard.jsx'
 import ClassicCard from './ClassicCard.jsx'
 import CarouselPanel, { panelBackdrop } from './CarouselPanel.jsx'
 import RatingsRow from './RatingsRow.jsx'
-import { preloadUrls } from './artPreload.js'
+import { focusArt, preloadUrls } from './artPreload.js'
 import { laneWindow } from './rowLayout.js'
 import { isMdblistEnabled } from '../../../services/mdblistApi.js'
 import { nearRowEnd } from '../../../utils/rowPaging.js'
@@ -31,7 +31,7 @@ import { pointerFocus } from '../../../app/pointer.js'
 // rowKey, index) on Enter, onRowSeeAll(row), onRowLoadMore(rowKey) near the end, onRowGrow(rowKey,
 // h) as a grown Modern card's text outgrows the row, onRowCur(rowKey, index) on every move, and
 // onCardPreview(rowKey, card, rect) as focus settles (card null when it leaves). Its node has
-// focusIndex(i) and cur().
+// focusIndex(i), cur() and landingArt().
 
 // How long a card waits for its wide art before it opens anyway.
 const ART_WAIT_MS = 300
@@ -139,16 +139,16 @@ export default function MediaRow(props) {
   }
   // A grown Modern card's text runs below the room the row keeps for captions, so the row grows with
   // it. The section under the lines is 8px down and 150px tall, since its ratings and three lines of
-  // overview reach 66.5 + 81px at most and never outgrow that floor.
+  // overview reach 66.5 + 81px at most and never outgrow that floor. With details off it has none.
   const grow = createMemo(() => {
     const c = card()
     if (!c || carousel() || classic() || !focused() || !open() || !c.expands) return 0
-    return Math.max(0, 8 + L().modernCardTitle * 1.2 + c.focusLines.length * 26 + 158 - 89)
+    return Math.max(0, 8 + L().modernCardTitle * 1.2 + c.focusLines.length * 26 + (L().details ? 158 : 0) - 89)
   })
   // A grown Modern card's ratings, drawn once for the row under whichever card is open.
   const ratingsItem = createMemo(() => {
     const c = card()
-    return c && !carousel() && !classic() && focused() && open() && c.expands ? c.raw : null
+    return c && !carousel() && !classic() && L().details && focused() && open() && c.expands ? c.raw : null
   })
   createEffect(on(ratingsItem, (it) => !it && setRatingsH(0), { defer: true }))
   // The compact ratings row's 8px top margin collapses into the section's, so it starts where the section does.
@@ -313,6 +313,8 @@ export default function MediaRow(props) {
           batch(() => (setCur(to), setLanding(to)))
         }
         n.cur = cur
+        // The art the remembered card shows once focused, so Home can load it before focus lands here.
+        n.landingArt = () => (classic() ? [] : focusArt(cards()[cur()], carousel() ? panelBackdrop : null))
         if (props.ref) props.ref(n)
       }}
       x={props.x || 0}
@@ -420,8 +422,8 @@ export default function MediaRow(props) {
                   width={sa().w}
                   height={sa().h}
                   borderRadius={20}
-                  color="#ffffff14"
-                  border={{ width: 3, color: saOn() ? 0xffffffff : 0xffffff00 }}
+                  color={L().os08}
+                  border={{ width: 3, color: saOn() ? hex(L().focus) : 0 }}
                   pointerRing
                   onPointerClick={pick(cards().length)}
                 >
@@ -431,7 +433,7 @@ export default function MediaRow(props) {
                     width={53.4}
                     height={53.4}
                     src={sa().icon}
-                    color={saOn() ? '#ffffffff' : '#ffffff99'}
+                    color={saOn() ? L().onSurface : L().secondaryInk}
                   />
                   <text
                     x={0}
@@ -443,7 +445,7 @@ export default function MediaRow(props) {
                     maxWidth={sa().w}
                     contain="width"
                     textAlign="center"
-                    color={saOn() ? '#ffffffff' : '#ffffff99'}
+                    color={saOn() ? L().onSurface : L().secondaryInk}
                   >
                     {seeAllText}
                   </text>

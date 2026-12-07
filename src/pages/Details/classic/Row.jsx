@@ -4,7 +4,7 @@ import StillLabels from '../../../ui/components/details/StillLabels.jsx'
 import { byKey } from '../../../ui/components/details/keyed.js'
 import { cssShift, displayFont, fontFor, uiFont } from '../../../ui/text.js'
 import { hex } from '../../../ui/color.js'
-import { glowShadow } from '../../../ui/theme.js'
+import { glowShadow, rgba, theme } from '../../../ui/theme.js'
 import { holdPress } from '../../../utils/longPress.js'
 import { rowScroll } from './scroll.js'
 import { tx } from '../../../ui/fx.js'
@@ -167,7 +167,7 @@ export default function ClassicRow(props) {
     return (
       <view x={c().x} width={145} height={216} pivot={0.5} transition={GROW} scale={p.on ? 1.05 : 1}>
         <view alpha={edgeOn() ? 1 : 0} x={6} width={133} height={133} borderRadius={66.5} color="#00000000" shadow={edge().glow} />
-        <view x={6} width={133} height={133} borderRadius={66.5} color="#ffffff0d" />
+        <view x={6} width={133} height={133} borderRadius={66.5} color={theme().os(0.05)} />
         <text letterSpacing={sp()}
           alpha={c().photo ? 0 : 1}
           x={6}
@@ -178,7 +178,7 @@ export default function ClassicRow(props) {
           maxWidth={133}
           contain="width"
           textAlign="center"
-          color="#ffffff4d"
+          color={theme().os(0.3)}
         >
           {c().initial}
         </text>
@@ -199,7 +199,7 @@ export default function ClassicRow(props) {
         >
           {c().name}
         </text>
-        <text letterSpacing={sp()} x={c().roleX} y={184.5} fontFamily={c().roleFont} fontSize={16} lineHeight={33} maxWidth={145} maxLines={1} color={sub('#ffffff99')}>
+        <text letterSpacing={sp()} x={c().roleX} y={184.5} fontFamily={c().roleFont} fontSize={16} lineHeight={33} maxWidth={145} maxLines={1} color={sub(theme().os(0.6))}>
           {c().role}
         </text>
       </view>
@@ -212,7 +212,7 @@ export default function ClassicRow(props) {
     return (
       <view x={c().x} width={224} height={375} pivot={0.5} transition={GROW} scale={p.on ? 1.05 : 1}>
         <view width={224} height={332} borderRadius={sq(12)} color="#00000000" shadow={SEASON_SHADOW} transition={FADE} alpha={p.on ? 1 : 0} />
-        <view width={224} height={332} borderRadius={sq(12)} color="#ffffff0d" />
+        <view width={224} height={332} borderRadius={sq(12)} color={theme().os(0.05)} />
         <view alpha={c().img ? 0 : 1} x={3} y={3} width={218} height={326} borderRadius={sq(9)} color="#323232cc">
           <text letterSpacing={sp()} x={12} y={148} fontFamily={c().nameFont} fontSize={17} lineHeight={33} maxWidth={194} contain="width" textAlign="center" color="#ffffffb3">
             {c().name}
@@ -271,7 +271,7 @@ export default function ClassicRow(props) {
     return (
       <>
         <view x={1} y={1} width={p.w} height={p.h} borderRadius={p.r} color={t().surface} />
-        <view alpha={c().thumb ? 0 : 1} x={(p.w + 2 - 40) / 2} y={(p.h - 40) / 2 + (p.dy == null ? 1 : p.dy)} width={40} height={40} src="icons/episode_placeholder.webp" color="#ffffff26" />
+        <view alpha={c().thumb ? 0 : 1} x={(p.w + 2 - 40) / 2} y={(p.h - 40) / 2 + (p.dy == null ? 1 : p.dy)} width={40} height={40} src="icons/episode_placeholder.webp" color={theme().os(0.15)} />
         <view alpha={c().thumb ? 1 : 0} x={1} y={1} width={p.w} height={p.h} borderRadius={p.r} src={c().thumb || undefined} textureOptions={COVER} />
         <view alpha={c().progress > 0 ? 1 : 0} x={1} y={p.h - 2} width={p.w} height={3} color="#00000080">
           <view width={p.w * (c().progress || 0)} height={3} color={t().accent} />
@@ -296,17 +296,17 @@ export default function ClassicRow(props) {
         <Mark show={c().played} x={265} fill={t().badgeWatched} icon="icons/cls_check_compact.webp" />
         <Mark show={c().fav} x={9} fill={t().recordingActive} ring icon="icons/cls_heart.webp" />
         <StillLabels x={1} y={1} w={300} h={169} item={c().item} top={c().fav ? 42 : 8} topRight={c().played ? 42 : 8} />
-        <text letterSpacing={sp()} x={13} y={181.5} fontFamily={bold()} fontSize={15} lineHeight={33} color="#ffffff80">
+        <text letterSpacing={sp()} x={13} y={181.5} fontFamily={bold()} fontSize={15} lineHeight={33} color={theme().os(0.5)}>
           {c().num}
         </text>
-        <text letterSpacing={sp()} x={21 + c().numW} y={181.5} fontFamily={c().nameFont} fontSize={17} lineHeight={33} maxWidth={c().nameW || 1} maxLines={1} color="#ffffffe6">
+        <text letterSpacing={sp()} x={21 + c().numW} y={181.5} fontFamily={c().nameFont} fontSize={17} lineHeight={33} maxWidth={c().nameW || 1} maxLines={1} color={theme().os(0.9)}>
           {c().name}
         </text>
-        <text letterSpacing={sp()} x={1 + c().runX} y={181.5} fontFamily={regular()} fontSize={14} lineHeight={33} color="#ffffff66">
+        <text letterSpacing={sp()} x={1 + c().runX} y={181.5} fontFamily={regular()} fontSize={14} lineHeight={33} color={theme().os(0.4)}>
           {c().runtime}
         </text>
         <view alpha={c().rating ? 1 : 0} x={1 + c().rateX} y={190} width={14} height={14} src="icons/ratings/tmdb.webp" />
-        <text letterSpacing={sp()} x={18 + c().rateX} y={181.5} fontFamily={regular()} fontSize={14} lineHeight={33} color="#ffffffb3">
+        <text letterSpacing={sp()} x={18 + c().rateX} y={181.5} fontFamily={regular()} fontSize={14} lineHeight={33} color={theme().os(0.7)}>
           {c().rating}
         </text>
         <view
@@ -334,13 +334,13 @@ export default function ClassicRow(props) {
           width={40}
           height={40}
           src={c().chapterKind === 'extra' ? 'icons/cls_extra.webp' : 'icons/cls_chapter.webp'}
-          color="#ffffff26"
+          color={theme().os(0.15)}
         />
         <view alpha={c().thumb ? 1 : 0} x={1} y={1} width={280} height={158} borderRadius={sq(7)} src={c().thumb || undefined} textureOptions={COVER} />
-        <text letterSpacing={sp()} x={13} y={170.5} fontFamily={c().nameFont} fontSize={16} lineHeight={33} maxWidth={c().nameW || 1} maxLines={1} color="#ffffffe6">
+        <text letterSpacing={sp()} x={13} y={170.5} fontFamily={c().nameFont} fontSize={16} lineHeight={33} maxWidth={c().nameW || 1} maxLines={1} color={theme().os(0.9)}>
           {c().name}
         </text>
-        <text letterSpacing={sp()} x={269} y={170.5} mountX={1} fontFamily={regular()} fontSize={14} lineHeight={33} color="#ffffff66">
+        <text letterSpacing={sp()} x={269} y={170.5} mountX={1} fontFamily={regular()} fontSize={14} lineHeight={33} color={theme().os(0.4)}>
           {c().time}
         </text>
         <view width={282} height={213} borderRadius={sq(8)} color="#00000001" border={{ width: 1, color: hex(t().focusA(0.5)) }} alpha={p.on ? 1 : 0} />
@@ -361,10 +361,10 @@ export default function ClassicRow(props) {
     const c = () => p.c
     return (
       <view x={c().x} width={520} height={250}>
-        <view width={520} height={250} borderRadius={16} color={p.on ? '#34343cd1' : '#24242ab8'} />
+        <view width={520} height={250} borderRadius={16} color={theme().os(p.on ? 0.12 : 0.06)} />
         <view width={520} height={250} borderRadius={16} color="#00000001" border={{ width: 3, color: hex(t().focus) }} alpha={p.on ? 1 : 0} />
-        <view x={27} y={31} width={56} height={56} borderRadius={28} color="#ffffff29">
-          <text letterSpacing={sp()} y={13.5} fontFamily={bold()} fontSize={26} lineHeight={34} maxWidth={56} contain="width" textAlign="center" color="#ffffffff">
+        <view x={27} y={31} width={56} height={56} borderRadius={28} color={theme().accentA(0.35)}>
+          <text letterSpacing={sp()} y={13.5} fontFamily={bold()} fontSize={26} lineHeight={34} maxWidth={56} contain="width" textAlign="center" color={theme().onSurface}>
             {c().initial}
           </text>
           <view alpha={c().avatar ? 1 : 0} width={56} height={56} borderRadius={28} src={c().avatar || undefined} textureOptions={COVER} />
@@ -377,14 +377,14 @@ export default function ClassicRow(props) {
           lineHeight={33}
           maxWidth={394}
           maxLines={1}
-          color="#ffffffff"
+          color={theme().onSurface}
         >
           {c().author}
         </text>
-        <text letterSpacing={sp()} x={99} y={61.5} fontFamily={regular()} fontSize={18} lineHeight={33} color="#ffffffa8">
+        <text letterSpacing={sp()} x={99} y={61.5} fontFamily={regular()} fontSize={18} lineHeight={33} color={theme().os(0.66)}>
           {c().meta}
         </text>
-        <text letterSpacing={sp()} x={27} y={111} fontFamily={c().previewFont} fontSize={20} lineHeight={28} maxWidth={466} maxLines={4} color="#ffffffd1">
+        <text letterSpacing={sp()} x={27} y={111} fontFamily={c().previewFont} fontSize={20} lineHeight={28} maxWidth={466} maxLines={4} color={theme().os(0.82)}>
           {c().preview}
         </text>
       </view>
@@ -398,13 +398,13 @@ export default function ClassicRow(props) {
         <view width={c().w} height={171} borderRadius={sq(8)} color={t().os(0.06)} />
         <Still c={c()} w={300} h={169} r={sq(7)} />
         <StillLabels x={1} y={1} w={300} h={169} item={c().item} />
-        <text letterSpacing={sp()} x={321} y={c().nameY + 1.5} fontFamily={c().nameFont} fontSize={18} lineHeight={33} maxWidth={c().textW || 1} maxLines={1} color="#fffffff2">
+        <text letterSpacing={sp()} x={321} y={c().nameY + 1.5} fontFamily={c().nameFont} fontSize={18} lineHeight={33} maxWidth={c().textW || 1} maxLines={1} color={theme().os(0.95)}>
           {c().name}
         </text>
-        <text letterSpacing={sp()} x={321} y={c().ovY + 1.5} fontFamily={c().overviewFont} fontSize={18} lineHeight={24.3} maxWidth={c().textW || 1} maxLines={3} color="#ffffff8c">
+        <text letterSpacing={sp()} x={321} y={c().ovY + 1.5} fontFamily={c().overviewFont} fontSize={18} lineHeight={24.3} maxWidth={c().textW || 1} maxLines={3} color={theme().os(0.55)}>
           {c().overview}
         </text>
-        <view x={c().w - 61} y={65.5} width={40} height={40} src="icons/cls_play_circle.webp" color="#ffffff66" />
+        <view x={c().w - 61} y={65.5} width={40} height={40} src="icons/cls_play_circle.webp" color={theme().os(0.4)} />
         <view width={c().w} height={171} borderRadius={sq(8)} color="#00000001" border={{ width: 1, color: hex(t().focus) }} alpha={p.on ? 1 : 0} />
       </view>
     )
@@ -427,18 +427,18 @@ export default function ClassicRow(props) {
     const c = () => p.c
     return (
       <view x={c().x} width={1162} height={83} pivot={0.5} transition={GROW} scale={p.on ? 1.01 : 1}>
-        <view width={1162} height={83} borderRadius={12} color="#181818ff" />
+        <view width={1162} height={83} borderRadius={12} color={rgba(theme().surface, 1)} />
         <view alpha={c().art ? 1 : 0} x={3} y={3} width={1156} height={77} borderRadius={9} src={c().art || undefined} textureOptions={COVER} />
         <view x={3} y={3} width={1156} height={77} borderRadius={9} colorLeft="#000000d1" colorRight="#0000008c" />
         <view x={31} y={27.5} width={28} height={28} src="icons/d/watchlist.webp" color="#ffffffff" />
         <text letterSpacing={sp()} x={75} y={27} fontFamily={c().labelFont} fontSize={24} lineHeight={33} maxWidth={868} maxLines={1} color="#ffffffff">
           {c().label}
         </text>
-        <text letterSpacing={sp()} x={c().ctaX} y={27} fontFamily={bold()} fontSize={20} lineHeight={33} color="#00a4dcff">
+        <text letterSpacing={sp()} x={c().ctaX} y={27} fontFamily={bold()} fontSize={20} lineHeight={33} color={theme().accent}>
           {c().cta}
         </text>
-        <view x={1107} y={29.5} width={24} height={24} src="icons/d/chevronRight.webp" color="#00a4dcff" />
-        <view width={1162} height={83} borderRadius={12} color="#00000001" border={{ width: 3, color: hex(p.on ? '#ffffffff' : '#ffffff1f') }} />
+        <view x={1107} y={29.5} width={24} height={24} src="icons/d/chevronRight.webp" color={theme().accent} />
+        <view width={1162} height={83} borderRadius={12} color="#00000001" border={{ width: 3, color: hex(p.on ? theme().onSurface : theme().os(0.12)) }} />
       </view>
     )
   }
@@ -453,14 +453,14 @@ export default function ClassicRow(props) {
         <Mark show={c().played} x={305} fill={t().badgeWatched} icon="icons/cls_check.webp" />
         <Mark show={c().fav} x={9} fill={t().recordingActive} ring icon="icons/cls_heart.webp" />
         <StillLabels x={1} y={1} w={340} h={c().thumbH} item={c().item} top={c().fav ? 42 : 8} topRight={c().played ? 42 : 8} />
-        <text x={361} y={2.5} fontFamily={bold()} fontSize={16} lineHeight={33} letterSpacing={0.5} color="#ffffff80">
+        <text x={361} y={2.5} fontFamily={bold()} fontSize={16} lineHeight={33} letterSpacing={0.5} color={theme().os(0.5)}>
           {c().num}
         </text>
-        <text letterSpacing={sp()} x={c().runX} y={2.5} fontFamily={regular()} fontSize={16} lineHeight={33} color={sub('#ffffff66')}>
+        <text letterSpacing={sp()} x={c().runX} y={2.5} fontFamily={regular()} fontSize={16} lineHeight={33} color={sub(theme().os(0.4))}>
           {c().runtime}
         </text>
         <view alpha={c().rating ? 1 : 0} x={c().rateX} y={10} width={14} height={14} src="icons/ratings/tmdb.webp" />
-        <text letterSpacing={sp()} x={c().rateX + 17} y={2.5} fontFamily={regular()} fontSize={14} lineHeight={33} color={sub('#ffffffb3')}>
+        <text letterSpacing={sp()} x={c().rateX + 17} y={2.5} fontFamily={regular()} fontSize={14} lineHeight={33} color={sub(theme().os(0.7))}>
           {c().rating}
         </text>
         <text
@@ -477,7 +477,7 @@ export default function ClassicRow(props) {
         >
           {c().name}
         </text>
-        <text letterSpacing={sp()} x={361} y={78} fontFamily={c().overviewFont} fontSize={20} lineHeight={30} maxWidth={c().textW || 1} maxLines={3} color={sub('#ffffff8c')}>
+        <text letterSpacing={sp()} x={361} y={78} fontFamily={c().overviewFont} fontSize={20} lineHeight={30} maxWidth={c().textW || 1} maxLines={3} color={sub(theme().os(0.55))}>
           {c().overview}
         </text>
         <view width={c().w} height={c().h} borderRadius={sq(12)} color="#00000001" border={{ width: 1, color: edge().line }} alpha={edgeOn() && !p.on ? 1 : 0} />
@@ -490,7 +490,7 @@ export default function ClassicRow(props) {
     const c = () => p.c
     return (
       <view x={c().x} width={c().w} height={c().h}>
-        <view width={c().w} height={c().h} borderRadius={8} color="#ffffff1f" alpha={p.on ? 1 : 0} />
+        <view width={c().w} height={c().h} borderRadius={8} color={theme().os(0.12)} alpha={p.on ? 1 : 0} />
         <view width={c().w} height={c().h} borderRadius={8} color="#00000001" border={{ width: 2, color: hex(t().focusA(0.6)) }} alpha={p.on ? 1 : 0} />
         <text letterSpacing={sp()}
           x={16}
@@ -501,7 +501,7 @@ export default function ClassicRow(props) {
           maxWidth={36}
           contain="width"
           textAlign="center"
-          color="#ffffff80"
+          color={theme().os(0.5)}
         >
           {c().num}
         </text>
@@ -509,10 +509,10 @@ export default function ClassicRow(props) {
         <text letterSpacing={sp()} x={c().infoX} y={14} fontFamily={c().nameFont} fontSize={24} lineHeight={33} maxWidth={c().infoW || 1} maxLines={1} color={t().onSurface}>
           {c().name}
         </text>
-        <text letterSpacing={sp()} x={c().infoX} y={49.5} fontFamily={c().subFont} fontSize={18} lineHeight={35} maxWidth={c().infoW || 1} color="#ffffff80">
+        <text letterSpacing={sp()} x={c().infoX} y={49.5} fontFamily={c().subFont} fontSize={18} lineHeight={35} maxWidth={c().infoW || 1} color={theme().os(0.5)}>
           {c().sub}
         </text>
-        <text letterSpacing={sp()} x={c().durX} y={(c().h - 33) / 2 + 2} mountX={1} fontFamily={regular()} fontSize={20} lineHeight={33} color="#ffffff80">
+        <text letterSpacing={sp()} x={c().durX} y={(c().h - 33) / 2 + 2} mountX={1} fontFamily={regular()} fontSize={20} lineHeight={33} color={theme().os(0.5)}>
           {c().dur}
         </text>
         <text letterSpacing={sp()} alpha={c().ordered ? 1 : 0} x={c().w - 32} y={c().h / 2 - 18} fontFamily={fontFor('▲')} fontSize={16} lineHeight={16} color={c().upInk}>

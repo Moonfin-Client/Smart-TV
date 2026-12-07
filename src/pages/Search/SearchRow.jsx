@@ -4,6 +4,7 @@ import GameCard from '../../ui/components/games/GameCard.jsx'
 import { keyed } from '../../ui/components/library/pageKit.js'
 import { initialCardCount, expandedCardCount } from '../../utils/rowWindow.js'
 import { pointerFocus } from '../../app/pointer.js'
+import { theme } from '../../ui/theme.js'
 
 // One row of Search's All tab, with a scroller that keeps the focused card 50px inside either edge.
 // It owns Left, Right and Enter, and tells the page onRowFocus(rowIndex, cardIndex) and
@@ -78,10 +79,10 @@ export default function SearchRow(props) {
         return true
       }}
     >
-      <text fontFamily={row().titleFont} fontSize={22} lineHeight={33} x={props.left + 60} y={2} color="#ffffff">
+      <text fontFamily={row().titleFont} fontSize={22} lineHeight={33} x={props.left + 60} y={2} color={theme().onSurface}>
         {row().title}
       </text>
-      <text fontFamily={row().countFont} fontSize={16} lineHeight={33} x={row().countX} y={2} color="#ffffff80">
+      <text fontFamily={row().countFont} fontSize={16} lineHeight={33} x={row().countX} y={2} color={theme().os(0.5)}>
         {row().count}
       </text>
       <view x={props.left} y={47} width={clipW()} height={row().h - 47} clipping>

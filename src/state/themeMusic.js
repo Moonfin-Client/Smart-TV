@@ -11,6 +11,7 @@ import { isSeerrOnlyItem } from '../utils/seerrTarget.js'
 import { audio as music } from './audioPlayer.js'
 import { watchAppVisible } from './browseCache.js'
 import * as settings from './settings.js'
+import { shell } from './shell/shellState.js'
 
 const TYPES = ['Series', 'Movie', 'Season', 'Episode', 'BoxSet']
 const FADE_MS = 2000
@@ -77,7 +78,7 @@ const songUrl = async (api, via, ownerId, songId) => {
 export const playThemeMusic = async (who, item, server) => {
   owner = who
   asked = { item, server }
-  if (!settings.get('themeMusicEnabled') || (music.active && music.playing)) return
+  if (!settings.get('themeMusicEnabled') || (music.active && music.playing) || shell.timesUp) return
   // There's no theme song for a title the server has never heard of.
   if (!item || isSeerrOnlyItem(item) || TYPES.indexOf(item.Type) < 0) return releaseThemeMusic(who)
   const id = (item.Type === 'Episode' || item.Type === 'Season') && item.SeriesId ? item.SeriesId : item.Id
@@ -117,6 +118,9 @@ export const releaseThemeMusic = (who) => {
   const my = gen
   fadeTo(0, () => my === gen && silence())
 }
+
+// Time's up stops whichever page's song is playing, and none starts again while it shows.
+export const stopThemeMusic = () => releaseThemeMusic(owner)
 
 watchAppVisible((hidden) => {
   if (hidden) return silence()

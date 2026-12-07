@@ -13,10 +13,11 @@ import { homeRowsShown, loadHomeSection, planHomeRows } from '../../../state/hom
 import { getServerUrl, getUserId } from '../../../services/jellyfinApi.js'
 import { isRowEnabledBySetting } from '../../../utils/homeRowGates.js'
 import { showsWatchedCheck } from '../../../utils/playedState.js'
-import { episodeArtwork, modernCardImageUrl, requestedArtwork } from '../home/cardArtwork.js'
+import { classicEpisodeArtwork, modernCardImageUrl, requestedArtwork } from '../home/cardArtwork.js'
 import { isCarouselRow, isStaticLibraryCard } from '../home/modernCardLayout.js'
 import { classicShape, imageTypeRowId, rowCardType, rowImageType } from '../home/rowPeek.js'
 import { adaptItem } from './previewData.js'
+import { rowSettings, rowTypeId, rowTypesOf, showsBand } from '../../../utils/homeRowTypes.js'
 
 // When a row's group is off in Rows, the notice names the row or rows to turn on.
 const singleRowOff = (name) => (on) => (on
@@ -127,7 +128,6 @@ const rowShowing = (key, focusRowId) => {
   if (key === 'hideHomeWatchProgress') return (row) => row.items.some((item) => (item.UserData || {}).PlayedPercentage > 0)
   if (key === 'hideHomeUnwatchedCount') return (row) => row.items.some((item) => (item.UserData || {}).UnplayedItemCount > 0)
   if (key === 'useSeriesThumbnails') return (row) => row.items.some((item) => item.Type === 'Episode')
-  if (key === 'modernCardsOnMyMediaRow') return (row) => row.id === 'library-tiles'
   return null
 }
 
@@ -144,7 +144,7 @@ const previewItem = (item, look) => {
   const art = (item.Type === 'Genre' && item._representative) || item
   // A poster row takes the series poster for an episode, as Home's cards do.
   const seriesArt = look.useSeriesThumbnails || (look.imageType === 'poster' && look.shape === 'portrait')
-  const episode = item.Type === 'Episode' && look.shape !== 'banner' ? episodeArtwork(item, itemServerUrl, look.imageType, seriesArt) : null
+  const episode = item.Type === 'Episode' && look.shape !== 'banner' ? classicEpisodeArtwork(item, itemServerUrl, look.imageType, look.shape, seriesArt) : null
   const wide = look.shape === 'landscape' ? requestedArtwork(art, 'thumb', itemServerUrl) || adapted.backdropUrl : null
   return {
     ...adapted,
@@ -153,13 +153,27 @@ const previewItem = (item, look) => {
   }
 }
 
-const previewRow = (row, s, serverUrl) => {
+// A row in its own type, details and image type, as Home draws it.
+const previewRow = (row, saved, serverUrl) => {
+  const rt = rowTypesOf(saved)
+  const id = rowTypeId(row)
+  const s = rowSettings(saved, rt, id)
   const imageType = rowImageType(row, s)
   const shape = classicShape(rowCardType(row, s), imageType)
   const modern = s.homeRowsStyle !== 'v1'
   const staticCards = modern && isStaticLibraryCard(row.id === 'library-tiles', s)
   const look = { modern, imageType, shape, serverUrl, useSeriesThumbnails: s.useSeriesThumbnails, isStaticMyMedia: staticCards }
-  return { id: row.id, title: row.title, items: row.items.slice(0, 8).map((item) => previewItem(item, look)), shape, staticCards, carousel: isCarouselRow(row, s) }
+  return {
+    id: row.id,
+    title: row.title,
+    items: row.items.slice(0, 8).map((item) => previewItem(item, look)),
+    shape,
+    staticCards,
+    modern,
+    carousel: isCarouselRow(row, s),
+    details: s.homeRowOverlay,
+    band: showsBand(rt, id),
+  }
 }
 
 // Home's rows in Home's order with the group's rows as loaded for the sort being tried. A group
@@ -190,7 +204,7 @@ let waiting = null
 let last = null
 
 // What the Home preview draws for the setting [key] with [s], the saved settings with the value
-// being tried laid over them, and [focusRowId] the row an image type is being set for. Null for a
+// being tried laid over them, and [focusRowId] the row whose settings are open. Null for a
 // setting it doesn't draw. Otherwise [rows] are Home's rows to draw, the focused one first, or null
 // to draw the sample rows, [notice] says why a Row Options setting's rows can't be on Home, and
 // [caption] is a note under the preview. [onChange] is called when a sample it waits on comes in.

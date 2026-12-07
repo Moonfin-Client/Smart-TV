@@ -23,11 +23,12 @@ import { badgeNotes, chatNote, muteChat } from './ui/components/shell/notificati
 import { PageStack, isInside } from './app/PageStack.jsx'
 import { KEY_MAP } from './app/keys.js'
 import { current, router, setRouterHooks } from './app/router.js'
-import { focusNav } from './app/focus.js'
+import { focusNav, focusNavEntry } from './app/focus.js'
 import { focusActivePage } from './state/pages.js'
 import { Details, WatchParty } from './routes.js'
 import { achievements, clearUnlocks, onAchievementsChange, shownIncomingMessage, syncAchievements } from './state/achievements.js'
 import * as audioPlayer from './state/audioPlayer.js'
+import { stopThemeMusic } from './state/themeMusic.js'
 import * as auth from './state/auth.js'
 import * as settings from './state/settings.js'
 import { getStore, toast } from './state/store.js'
@@ -96,6 +97,10 @@ const Shell = (props) => {
   const [notes, setNotes] = createSignal({ streamNote: null, remoteNote: null, badgeNote: null, chatNote: null })
   const refs = {}
   let toNav = false
+  // The nav entry an overlay was opened from, which focus goes back to when the nav style can, and
+  // the page it opened over.
+  let navEntry = null
+  let navPage = null
   let fresh = false
   let badges = []
 
@@ -130,11 +135,13 @@ const Shell = (props) => {
   const restoreFocus = () => {
     if (shell.timesUp && timesUpRef) timesUpRef.setFocus()
     else if (refs[overlay()]) refs[overlay()].setFocus()
-    else if (toNav && chrome() && focusNav()) return
+    else if (toNav && chrome() && ((navEntry && focusNavEntry(navEntry)) || focusNav())) return
     else focusActivePage()
   }
   const openOverlay = (name, nav) => {
     toNav = !!nav
+    navEntry = typeof nav === 'string' ? nav : null
+    navPage = navEntry ? current() : null
     setOverlay(name)
   }
   const closeOverlay = () => {
@@ -178,7 +185,7 @@ const Shell = (props) => {
       if (store.authenticated) openOverlay('party', nav)
     },
     openShuffle() {
-      if (store.authenticated) openOverlay('shuffle', true)
+      if (store.authenticated) openOverlay('shuffle', 'shuffle')
     },
     maybeUpdate() {
       if (!shell.update || overlay() || shell.timesUp || !store.authenticated || GATE_ROUTES.indexOf(routePath()) >= 0) return false
@@ -217,8 +224,10 @@ const Shell = (props) => {
     },
     onTimesUp() {
       if (audioPlayer.audio.active) audioPlayer.stop()
+      stopThemeMusic()
       setOverlay('')
-      if (routePath().indexOf('/player') === 0) router.to('/home')
+      // A trailer, a game or a book plays in its own page, and only leaving the page stops it.
+      if (/^\/(player|trailer|games\/play|read|nowplaying)(\/|$)/.test(routePath())) router.to('/home')
     },
     // The account stays saved, so it can be picked again once its hours are back.
     onTimesUpSwitch() {
@@ -385,10 +394,7 @@ const Shell = (props) => {
           fresh = false
           router.clearHistory()
         }
-        // A Silo sign-in with several household profiles asks who's watching once Home is up, which
-        // is after setup and any PIN.
-        if (auth.takeHouseholdPick()) app.openAccount()
-        else app.maybePopup()
+        app.maybePopup()
       }
     },
   })
@@ -576,8 +582,12 @@ const Shell = (props) => {
           <ShuffleOverlay
             ref={keep('shuffle')}
             onClose={(opened) => {
-              // A card it opened took the viewer to a page that takes focus itself.
-              if (opened) toNav = false
+              // A card it opened took the viewer to a page that takes focus itself. The page under it
+              // gives focus back to Surprise me when the viewer comes back to it.
+              if (opened) {
+                toNav = false
+                if (navPage) navPage.navEntry = navEntry
+              }
               closeOverlay()
             }}
           />

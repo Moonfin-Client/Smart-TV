@@ -29,7 +29,7 @@ export default function MiniPlayer(props) {
   const isOn = createSelector(() => (active() ? cur() : null))
   let root
   const shown = () => audio.active && settings.get('navbarPosition') !== 'left'
-  const ink = () => props.ink || '#ffffffff'
+  const ink = () => props.ink || theme().onSurface
   const line = () => (audio.artist ? `${audio.title} - ${audio.artist}` : audio.title)
   // The marquee gets a pixel more than this, since the renderer's own measure can come out a fraction wider.
   const titleW = createMemo(() => Math.min(560, Math.ceil(textWidth(line(), 26, 'bold'))))
@@ -98,8 +98,8 @@ export default function MiniPlayer(props) {
       }}
     >
       <view width={w()} height={H} borderRadius={45} color={fill()} border={border()} />
-      <view x={33} y={13} width={64} height={64} borderRadius={12} color="#ffffff1a">
-        <view x={12} y={12} width={40} height={40} src="icons/mus_note.webp" color="#ffffff80" />
+      <view x={33} y={13} width={64} height={64} borderRadius={12} color={theme().os(0.1)}>
+        <view x={12} y={12} width={40} height={40} src="icons/mus_note.webp" color={theme().os(0.5)} />
       </view>
       <view>
         <Show when={art()} keyed>
@@ -114,7 +114,7 @@ export default function MiniPlayer(props) {
         width={titleW() + 24}
         height={49}
         borderRadius={16}
-        color="#ffffff38"
+        color={theme().os(0.22)}
         alpha={isOn(0) ? 1 : 0}
       />
       <LoopMarquee
@@ -139,7 +139,7 @@ export default function MiniPlayer(props) {
               width={64}
               height={64}
               borderRadius={32}
-              color={isOn(ct.i) ? '#ffffffff' : '#ffffff00'}
+              color={isOn(ct.i) ? theme().onSurface : '#00000000'}
               onPointerOver={() => point(ct.i)}
             >
               <view
@@ -148,7 +148,7 @@ export default function MiniPlayer(props) {
                 width={40}
                 height={40}
                 src={'icons/' + iconOf(ct) + '.webp'}
-                color={isOn(ct.i) ? '#111111ff' : ink()}
+                color={isOn(ct.i) ? theme().surface.slice(0, 7) + 'ff' : ink()}
               />
             </view>
           )}

@@ -93,7 +93,7 @@ const expandPlaylistsToItems = async (playlists, limit, usePlaylistOrder, sortBy
     try {
       const result = usePlaylistOrder
         ? await api.getPlaylistItems(playlist.Id, limit)
-        : await api.getItems({ ParentId: playlist.Id, SortBy: sortBy, SortOrder: sortOrder, Limit: limit, Fields: HOME_ROW_ITEM_FIELDS })
+        : await api.getItems({ ParentId: playlist.Id, SortBy: sortBy, SortOrder: sortOrder, CollapseBoxSetItems: false, Limit: limit, Fields: HOME_ROW_ITEM_FIELDS })
       const items = itemsOf(result)
       return items.length ? items : [playlist]
     } catch (e) {
@@ -299,8 +299,17 @@ const recentlyPlayed = () =>
     .getItems({ IncludeItemTypes: 'Episode', Filters: 'IsPlayed', Recursive: true, SortBy: 'DatePlayed', SortOrder: 'Descending', Limit: 100, Fields: 'UserData,SeriesId', EnableTotalRecordCount: false })
     .then(itemsOf)
     .catch(() => [])
-const resume = (ctx) => ctx.resume || (ctx.resume = readResume(ctx)(RESUME_LIMIT).catch(() => NONE))
-const nextUp = (ctx) => ctx.nextUp || (ctx.nextUp = readNextUp(ctx)(NEXT_UP_LIMIT).catch(() => NONE))
+// One read of each serves every section that shows it. The first load shows whatever came back, while
+// a failed reread fails the sections built on it, so they keep their rows (readHomeSection gives null).
+const orNone = (ctx, read) => (ctx.reread ? read : read.catch(() => NONE))
+const resume = (ctx) => ctx.resume || (ctx.resume = orNone(ctx, readResume(ctx)(RESUME_LIMIT)))
+const nextUp = (ctx) => ctx.nextUp || (ctx.nextUp = orNone(ctx, readNextUp(ctx)(NEXT_UP_LIMIT)))
+// Drops the shared reads, so the sections read next ask the server again (after playback, say).
+export const forgetSharedReads = (ctx) => {
+  ctx.resume = null
+  ctx.nextUp = null
+  ctx.reread = true
+}
 const notIn = (items, others) => {
   const ids = {}
   others.forEach((it) => (ids[it.Id] = true))
@@ -633,7 +642,7 @@ const readPicked = async (ctx, section, limit) => {
   const readPlaylist = (size) =>
     isPlaylistOrder(s.playlistsRowSortBy)
       ? api.getPlaylistItems(section.itemId, size)
-      : api.getItems({ ...query, Limit: size, ParentId: section.itemId, SortBy: sortBy, SortOrder: resolveSortOrder(sortBy, s.playlistsRowSortOrder) })
+      : api.getItems({ ...query, Limit: size, ParentId: section.itemId, CollapseBoxSetItems: false, SortBy: sortBy, SortOrder: resolveSortOrder(sortBy, s.playlistsRowSortOrder) })
   if (s.playlistsRowShowEpisodes) return (await readPlaylist(limit)) || { Items: [] }
   // A series' episodes fold into one card, so a head of cards can take a longer read.
   return readFoldedHead(async (size) => itemsOf(await readPlaylist(size)), collapseLatestTvItems, limit)
@@ -824,17 +833,19 @@ export const placeholderRow = (section, ctx) => ({
   isPlaceholder: true,
 })
 
-// One section's rows without the empty ones. A failed section leaves no row.
-export const loadHomeSection = async (section, ctx) => {
+// One section's rows without the empty ones, or null when the read failed.
+export const readHomeSection = async (section, ctx) => {
   try {
     const rows = (await loadSectionRows(section, ctx)).filter((r) => r.items.length)
     if (!ctx.tried && rows.length) noteHomeRows(section.id, rows)
     return rows
   } catch (e) {
     console.warn('[home] row failed', section.id, e)
-    return []
+    return null
   }
 }
+// One section's rows without the empty ones. A failed section leaves no row.
+export const loadHomeSection = async (section, ctx) => (await readHomeSection(section, ctx)) || []
 
 // How long to wait before each new read of the libraries while a server hasn't answered.
 const LIBRARY_RETRY_DELAYS_MS = [3000, 8000, 20000, 45000]

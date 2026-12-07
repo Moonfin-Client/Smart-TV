@@ -8,7 +8,7 @@ import SearchRow from './SearchRow.jsx'
 import SearchGrid from './SearchGrid.jsx'
 import { Kept, keyed, pageTimers } from '../../ui/components/library/pageKit.js'
 import { uiFont, fontFor, textWidth, cssShift } from '../../ui/text.js'
-import { theme, navOnLeft, glowShadow } from '../../ui/theme.js'
+import { glowShadow, navOnLeft, rgba, theme } from '../../ui/theme.js'
 import { hex } from '../../ui/color.js'
 import { api, getServerUrl, getServerType } from '../../services/jellyfinApi.js'
 import * as seerrApi from '../../services/seerrApi.js'
@@ -862,7 +862,7 @@ export default function Search(props) {
     <view
       width={1920}
       height={1080}
-      color="#0a0a0a"
+      color={theme().page}
       forwardFocus={() => {
         store.navSection = 'search'
         focusZone()
@@ -953,16 +953,16 @@ export default function Search(props) {
       <view y={musicTop()}>
         <view>
           <Show when={message() && message().k === 'empty'}>
-            <view x={middle() - 46} y={348} width={80} height={80} src="icons/search.webp" color="#ffffff4d" />
+            <view x={middle() - 46} y={348} width={80} height={80} src="icons/search.webp" color={theme().os(0.3)} />
           </Show>
         </view>
         <view>
           <Show when={message()}>
             <view y={message().y}>
-              <text fontFamily={boldFont} fontSize={28} lineHeight={33} x={middle()} y={shift28} mountX={0.5} color="#ffffffe6">
+              <text fontFamily={boldFont} fontSize={28} lineHeight={33} x={middle()} y={shift28} mountX={0.5} color={theme().os(0.9)}>
                 {message().title}
               </text>
-              <text fontFamily={font} fontSize={18} lineHeight={33} x={middle()} y={43 + shift18} mountX={0.5} color="#ffffff99">
+              <text fontFamily={font} fontSize={18} lineHeight={33} x={middle()} y={43 + shift18} mountX={0.5} color={theme().os(0.6)}>
                 {message().sub}
               </text>
             </view>
@@ -971,14 +971,14 @@ export default function Search(props) {
         <view>
           <Show when={loading() && !hasResults()}>
             <Spinner x={middle() - 36} y={348} size={72} />
-            <text fontFamily={font} fontSize={18} lineHeight={33} x={middle()} y={440 + shift18} mountX={0.5} color="#ffffffb3">
+            <text fontFamily={font} fontSize={18} lineHeight={33} x={middle()} y={440 + shift18} mountX={0.5} color={theme().os(0.7)}>
               {$L('Searching...')}
             </text>
           </Show>
         </view>
         <view>
           <Show when={showRecent()}>
-            <text fontFamily={boldFont} fontSize={24} lineHeight={33} x={left() + 100} y={310 + shift24} color="#ffffffe6">
+            <text fontFamily={boldFont} fontSize={24} lineHeight={33} x={left() + 100} y={310 + shift24} color={theme().os(0.9)}>
               {$L('Recent Searches')}
             </text>
             <view
@@ -987,10 +987,10 @@ export default function Search(props) {
               width={clearW}
               height={37}
               borderRadius={6}
-              color={clearFocused() ? '#00a4dc' : '#00a4dc00'}
+              color={clearFocused() ? theme().accent : '#00000000'}
               onPointerOver={() => pointAt('recent', -1)}
             >
-              <text fontFamily={font} fontSize={16} x={21} y={9} color={clearFocused() ? '#ffffffe6' : '#ffffff99'}>
+              <text fontFamily={font} fontSize={16} x={21} y={9} color={clearFocused() ? theme().onAccent : theme().os(0.6)}>
                 {clearLabel}
               </text>
             </view>
@@ -1006,10 +1006,10 @@ export default function Search(props) {
                 height={47}
                 borderRadius={24}
                 onPointerOver={() => pointAt('recent', chip.i)}
-                color={chipFocused(chip.i) ? '#00a4dc' : '#ffffff1a'}
-                border={{ width: 1, color: hex(chipFocused(chip.i) ? '#00a4dc' : '#ffffff26') }}
+                color={chipFocused(chip.i) ? theme().accent : theme().os(0.1)}
+                border={{ width: 1, color: hex(chipFocused(chip.i) ? theme().focus : theme().os(0.15)) }}
               >
-                <text fontFamily={chip.font} fontSize={18} x={25} y={13} maxWidth={chip.max} maxLines={1} color="#ffffffe6">
+                <text fontFamily={chip.font} fontSize={18} x={25} y={13} maxWidth={chip.max} maxLines={1} color={chipFocused(chip.i) ? theme().onAccent : theme().os(0.9)}>
                   {chip.term}
                 </text>
               </view>
@@ -1017,11 +1017,11 @@ export default function Search(props) {
           </For>
         </view>
       </view>
-      <view x={left()} y={80 + musicTop()} width={1920 - left()} height={168} colorTop="#0a0a0afa" colorBottom="#0a0a0a00" />
+      <view x={left()} y={80 + musicTop()} width={1920 - left()} height={168} colorTop={rgba(theme().page, 0.98)} colorBottom={rgba(theme().page, 0)} />
       <view ref={(n) => (self = n)} x={fieldX()} y={FIELD.y + musicTop()}>
         <view>
           <For each={focusGlow()}>
-            {(g) => <view width={FIELD.w} height={FIELD.h} borderRadius={FIELD.h / 2} color="#0a0a0aff" shadow={g} alpha={fieldLit() ? 1 : 0} />}
+            {(g) => <view width={FIELD.w} height={FIELD.h} borderRadius={FIELD.h / 2} color={theme().page} shadow={g} alpha={fieldLit() ? 1 : 0} />}
           </For>
         </view>
         <view
@@ -1031,7 +1031,7 @@ export default function Search(props) {
           color={fieldLit() ? t().inputFocused : t().inputBackground}
           border={{ width: 4, color: hex(fieldLit() ? t().focus : t().inputBorder) }}
         />
-        <view x={28} y={27} width={24} height={24} src="icons/search.webp" color="#ffffff99" />
+        <view x={28} y={27} width={24} height={24} src="icons/search.webp" color={theme().os(0.6)} />
         <text
           fontFamily={query() ? fontFor(query()) : font}
           fontSize={24}
@@ -1040,7 +1040,7 @@ export default function Search(props) {
           y={22 + shift24}
           maxWidth={query() ? 483 : 512}
           maxLines={1}
-          color={query() ? '#ffffff' : '#ffffff80'}
+          color={query() ? theme().onSurface : theme().os(0.5)}
         >
           {valueText()}
         </text>
@@ -1051,7 +1051,7 @@ export default function Search(props) {
         </view>
         <view>
           <Show when={query()}>
-            <text fontFamily={font} fontSize={24} lineHeight={24} x={555} y={27 + shift24} color="#ffffff99">
+            <text fontFamily={font} fontSize={24} lineHeight={24} x={555} y={27 + shift24} color={theme().os(0.6)}>
               ×
             </text>
           </Show>
@@ -1064,10 +1064,10 @@ export default function Search(props) {
           height={44}
           borderRadius={22}
           onPointerOver={() => pointAt('voice')}
-          color={zone() === 'voice' ? t().inputFocused : '#ffffff00'}
-          border={{ width: 3, color: hex(zone() === 'voice' ? t().focus : '#ffffff00') }}
+          color={zone() === 'voice' ? t().inputFocused : '#00000000'}
+          border={{ width: 3, color: hex(zone() === 'voice' ? t().focus : '#00000000') }}
         >
-          <view x={9} y={9} width={26} height={26} src="icons/mic.webp" color={zone() === 'voice' ? '#ffffff' : '#ffffff99'} />
+          <view x={9} y={9} width={26} height={26} src="icons/mic.webp" color={zone() === 'voice' ? theme().onSurface : theme().os(0.6)} />
         </view>
       </view>
 

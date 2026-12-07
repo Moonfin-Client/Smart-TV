@@ -2,8 +2,9 @@ import $L from '../../../services/i18n.js'
 import { Show, createEffect, createMemo, createSignal, on } from 'solid-js'
 import { NEW_EPISODES, NEW_MOVIE, NEW_SEASON, NEW_SERIES } from '../../../utils/mediaBarNewRelease.js'
 import { cssShift, fontFor, uiFont } from '../../text.js'
+import { theme } from '../../theme.js'
 
-// A media bar's new release label: a white rule down the left of an uppercase kind and, under it,
+// A media bar's new release label: a rule in the bar's ink down the left of an uppercase kind and, under it,
 // the season, the episode or a new movie's tagline. It tells its parent how tall it drew through
 // onSize(h), 0 when there's nothing to show.
 // shortcut: the tagline is upright, since the app ships no italic Roboto. Add Roboto-BoldItalic to
@@ -41,12 +42,14 @@ export default function NewReleaseLabel(props) {
     return LABEL_LH + (m.detail ? LINE_LH : m.quote ? quoteH() || LINE_LH : 0)
   })
   createEffect(on(height, (h) => props.onSize && props.onSize(h)))
+  // MakD draws over its own dark overlay and passes white.
+  const ink = () => props.ink || theme().onSurface
   return (
     <view x={props.x} y={props.y}>
       <Show when={model()} keyed>
         {(m) => (
           <view>
-            <view width={3} height={height()} color="#ffffffff" />
+            <view width={3} height={height()} color={ink()} />
             <text
               x={20}
               y={SHIFT.label}
@@ -56,7 +59,7 @@ export default function NewReleaseLabel(props) {
               letterSpacing={2}
               maxWidth={650}
               maxLines={1}
-              color="#ffffffff"
+              color={ink()}
             >
               {m.label}
             </text>
@@ -68,7 +71,7 @@ export default function NewReleaseLabel(props) {
               lineHeight={46}
               maxWidth={650}
               maxLines={1}
-              color="#ffffffff"
+              color={ink()}
             >
               {m.detail}
             </text>
@@ -80,7 +83,7 @@ export default function NewReleaseLabel(props) {
               lineHeight={46}
               maxWidth={650}
               maxLines={2}
-              color="#ffffffff"
+              color={ink()}
               onEvent={{ loaded: (_, e) => e.dimensions.h && setQuoteH(e.dimensions.h) }}
             >
               {m.quote}

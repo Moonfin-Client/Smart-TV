@@ -1,12 +1,11 @@
 import { For, Show, createEffect, createMemo, createSignal, on, onCleanup, untrack } from 'solid-js'
 import LoopMarquee from './LoopMarquee.jsx'
 import IncompleteBadge from './IncompleteBadge.jsx'
-import AnimeCardPill from './AnimeCardPill.jsx'
 import LabelSet from './LabelSet.jsx'
 import SeerrBanner from './SeerrBanner.jsx'
 import { labelSets, watchMarks } from './cardMarks.js'
 import { cssShift, uiFont } from '../../text.js'
-import { glowShadow, shadowColor } from '../../theme.js'
+import { glowShadow, shadowColor, theme } from '../../theme.js'
 import { hex } from '../../color.js'
 import { tx } from '../../fx.js'
 
@@ -16,7 +15,15 @@ import { tx } from '../../fx.js'
 // fades out with its badges, so the video under the canvas shows.
 // Props: `card` (cards.js classicCard), `focused`, `look` (look.js homeLook), `vid`, `x`, `ref`.
 
-export const SEERR_COLORS = { available: '#22c55eff', partial: '#22c55eff', processing: '#9333eaff', pending: '#eab308ff' }
+// A Seerr dot's fill, ring and icon color, in the theme's status colors as Details draws them
+// (look.js statusDot): a filled dash when partly there, else the hue on the badge color.
+export const seerrDotLook = (status) => {
+  const t = theme()
+  const tone = status === 'available' || status === 'partial' ? t.status.available
+    : status === 'processing' ? t.status.requested : status === 'pending' ? t.status.pending : t.onBadge
+  const partial = status === 'partial'
+  return { fill: partial ? tone : t.onBadge, ring: tone, ink: partial ? t.onBadge : tone }
+}
 export const SEERR_ICONS = { available: 'checkRounded', partial: 'removeRounded', processing: 'scheduleRounded', pending: 'scheduleRounded' }
 export const BADGE_SHADOW = { color: shadowColor('#0000004d'), x: 0, y: 1.5, blur: 4, spread: 0 }
 export const DOT_SHADOW = { color: shadowColor('#0000004d'), x: 0, y: 2.5, blur: 7, spread: 0 }
@@ -72,7 +79,7 @@ export default function ClassicCard(props) {
   const glows = createMemo(() => L().cardGlow.map(glowShadow))
   const labels = createMemo(() => {
     const s = seen()
-    return labelSets(s.badges, c(), c().w, c().h, s.incomplete, bump)
+    return labelSets(s.badges, c(), c().w, c().h, s.incomplete, bump, { anime: s.anime })
   })
   const countW = () => c().count.length * 12 + 22
   const serverW = () => serverBadgeW(c())
@@ -124,7 +131,7 @@ export default function ClassicCard(props) {
                 maxLines={4}
                 contain="width"
                 textAlign="center"
-                color="#ffffff80"
+                color={theme().os(0.5)}
               >
                 {c().name}
               </text>
@@ -269,8 +276,8 @@ export default function ClassicCard(props) {
           width={33}
           height={33}
           borderRadius={16.5}
-          color={dot() === 'partial' ? '#22c55eff' : '#ffffffff'}
-          border={{ width: 2.5, color: hex(SEERR_COLORS[dot()] || '#ffffffff') }}
+          color={seerrDotLook(dot()).fill}
+          border={{ width: 2.5, color: hex(seerrDotLook(dot()).ring) }}
           shadow={DOT_SHADOW}
         >
           <view
@@ -279,7 +286,7 @@ export default function ClassicCard(props) {
             width={23.8}
             height={23.8}
             src={'icons/' + (SEERR_ICONS[dot()] || 'checkRounded') + '.webp'}
-            color={dot() === 'partial' ? '#ffffffff' : SEERR_COLORS[dot()] || '#ffffffff'}
+            color={seerrDotLook(dot()).ink}
           />
         </view>
       </Show>
@@ -290,8 +297,8 @@ export default function ClassicCard(props) {
           width={28}
           height={28}
           borderRadius={14}
-          color={left() === 'partial' ? '#22c55eff' : '#ffffffff'}
-          border={{ width: 2.5, color: hex(SEERR_COLORS[left()] || '#ffffffff') }}
+          color={seerrDotLook(left()).fill}
+          border={{ width: 2.5, color: hex(seerrDotLook(left()).ring) }}
           shadow={DOT_SHADOW}
         >
           <view
@@ -300,7 +307,7 @@ export default function ClassicCard(props) {
             width={20.2}
             height={20.2}
             src={'icons/' + (SEERR_ICONS[left()] || 'checkRounded') + '.webp'}
-            color={left() === 'partial' ? '#ffffffff' : SEERR_COLORS[left()] || '#ffffffff'}
+            color={seerrDotLook(left()).ink}
           />
         </view>
       </Show>
@@ -324,9 +331,6 @@ export default function ClassicCard(props) {
       </view>
       <view>
         <For each={labels()}>{(ls) => <LabelSet w={c().w} h={c().h} nodes={ls.nodes} />}</For>
-      </view>
-      <view>
-        <AnimeCardPill anime={seen().anime} w={c().w} h={c().h} bottom={c().labelsBottom} />
       </view>
     </view>
   )

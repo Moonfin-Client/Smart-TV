@@ -2,7 +2,7 @@
 // profile Jellyfin gets, and Silo answers with a plan that comes back here in the PlaybackInfo shape the player reads.
 // While a plan plays, a new request for the same title is a replan of the same session.
 
-import {SILO_TRACKS_KEY, siloAddedSubtitleStream, siloNextStreamIndex, siloStreamIndexForTrack, siloTrackForStreamIndex} from './siloMediaSources';
+import {SILO_TRACKS_KEY, isSiloStoredStream, siloAddedSubtitleStream, siloNextStreamIndex, siloStreamIndexForTrack, siloTrackForStreamIndex} from './siloMediaSources';
 import {TICKS_PER_SECOND} from './siloMapper';
 import {resolveSiloUrl} from '../utils/siloUrls';
 import {isClientUpgradeRequired} from './siloSession';
@@ -22,15 +22,41 @@ const TRAITS = {
 	rendersEmbeddedSubtitles: false,
 	drawsAssStyling: true,
 	loadsFontAttachments: false,
-	sendsRequestHeaders: false
+	sendsRequestHeaders: false,
+	wantsMpegtsHlsCopies: false,
+	playsHevcFmp4Hls: true,
+	playsDolbyVision8BaseLayer: false,
+	needsDvh1ForMkvDolbyVision: false
 };
 
 // webOS's player can't play Silo's progressive remux: a piped fragmented MP4 has no overall duration or index, so the
 // TV takes the first fragment for the whole stream and stalls. HLS carries the duration in its playlist, and the TV's
 // own player plays it, which is what lets Silo keep a copied Dolby Vision track marked as Dolby Vision.
-const PLATFORM_TRAITS = {webos: {playsProgressive: false, playsHlsNatively: true}};
+// Tizen's AVPlay fails on HEVC copied into fMP4 HLS on several firmwares (2018 and 2019 sets above all), and its Jellyfin
+// profile sends H.264 and HEVC as TS for that reason, so Silo's HLS copies are asked for in MPEG-TS there too.
+// webOS (the element's audioTracks) and Tizen (AVPlay) put any audio track of the original file on themselves, so a
+// non-default track still direct plays. Without the claim Silo remuxes for it, and on webOS an AV1 file that can't go
+// in HLS is then transcoded. The Fire TV WebView has no audioTracks, and the Xbox has them only through the console
+// player, which its capabilities report.
+// Both TVs play a Dolby Vision profile 8 file without Dolby Vision as its HDR10 or HLG base layer, which their
+// profiles list as DOVIWithHDR10. Without the claim Silo removes the Dolby Vision in a remux, which also turns DTS-HD
+// audio into its DTS core. webOS before 25 plays no Dolby Vision file in MKV, base layer or not, and its profile lists
+// dvh1 for MKV only from 25 on, so there an MKV file keeps the remux.
+const PLATFORM_TRAITS = {
+	webos: {playsProgressive: false, playsHlsNatively: true, selectsAnyAudioTrack: true, playsDolbyVision8BaseLayer: true, needsDvh1ForMkvDolbyVision: true},
+	tizen: {wantsMpegtsHlsCopies: true, selectsAnyAudioTrack: true, playsDolbyVision8BaseLayer: true}
+};
 
-const siloTraitsFor = (platform) => ({...TRAITS, ...PLATFORM_TRAITS[platform]});
+// Tizen before 6 can't play HEVC in fMP4 HLS, which is the only way Silo packages an HEVC encode.
+export const siloTraitsFor = (platform, capabilities) => ({
+	...TRAITS,
+	...PLATFORM_TRAITS[platform],
+	...(platform === 'tizen' && capabilities?.tizenVersion < 6 ? {playsHevcFmp4Hls: false} : null),
+	...(typeof capabilities?.selectsAnyAudioTrack === 'boolean' ? {selectsAnyAudioTrack: capabilities.selectsAnyAudioTrack} : null)
+});
+
+// Only Tizen's and the Xbox's traits depend on the TV, and both keep their capabilities after the first read.
+const READS_CAPABILITIES = ['tizen', 'xbox'];
 
 export const siloNewUuid = () => {
 	const bytes = [];
@@ -102,6 +128,11 @@ const rangeRules = (codecProfiles, codec) => {
 	return {ruledOut, only};
 };
 
+const allowsRange = (codecProfiles, codec, range) => {
+	const {ruledOut, only} = rangeRules(codecProfiles, codec);
+	return !ruledOut.includes(rangeKey(range)) && (!only || only.includes(rangeKey(range)));
+};
+
 const hdrDetails = (codecProfiles, videoCodecs) => {
 	let hdr10 = false;
 	let hlg = false;
@@ -109,8 +140,7 @@ const hdrDetails = (codecProfiles, videoCodecs) => {
 	const dolbyVision = [];
 	['hevc', 'av1'].forEach((codec) => {
 		if (!videoCodecs.includes(codec)) return;
-		const {ruledOut, only} = rangeRules(codecProfiles, codec);
-		const allows = (range) => !ruledOut.includes(rangeKey(range)) && (!only || only.includes(rangeKey(range)));
+		const allows = (range) => allowsRange(codecProfiles, codec, range);
 		hdr10 = hdr10 || allows('HDR10');
 		hlg = hlg || allows('HLG');
 		hdr10Plus = hdr10Plus || allows('HDR10_PLUS');
@@ -129,10 +159,11 @@ const hdrDetails = (codecProfiles, videoCodecs) => {
 	return {hdr10, hdr10_plus: hdr10Plus, hlg, dolby_vision_profiles: dolbyVision.filter((p, i) => dolbyVision.indexOf(p) === i).sort((a, b) => a - b)};
 };
 
-const limits = (codecProfiles, type, property) => {
+const limits = (codecProfiles, type, property, codec = null) => {
 	const out = [];
 	codecProfiles.forEach((p) => {
 		if (p.Type !== type || profiles(p.ApplyConditions).length) return;
+		if (codec && p.Codec && !csv(p.Codec).includes(codec)) return;
 		profiles(p.Conditions).forEach((c) => {
 			if (c.Property !== property || c.Condition !== 'LessThanEqual') return;
 			const limit = parseInt(c.Value, 10);
@@ -192,6 +223,8 @@ const channelLimits = (codecProfiles, containers, byCodecSupported, caps = []) =
 
 const HLS_VIDEO_CODECS = ['h264', 'hevc'];
 
+const SILO_CLAIM_DV8_BASE_LAYER = 'client_dv8_base_layer_fallback_v1';
+
 // The source container, when known, narrows the original file's container-scoped caps to the file being played.
 export const siloCapabilitiesFromDeviceProfile = (deviceProfile = {}, traits = TRAITS, serverFeatures = [], sourceContainer = null) => {
 	const directPlay = profiles(deviceProfile.DirectPlayProfiles);
@@ -204,13 +237,40 @@ export const siloCapabilitiesFromDeviceProfile = (deviceProfile = {}, traits = T
 	const containers = withAliases(union(videoDirect.map((p) => csv(p.Container))));
 	const hlsProfiles = transcoding.filter((p) => p.Type === 'Video' && String(p.Protocol).toLowerCase() === 'hls');
 	const hlsTargets = union(hlsProfiles.map((p) => csv(p.VideoCodec)));
-	const hlsVideo = hlsProfiles.length ? videoCodecs.filter((c) => HLS_VIDEO_CODECS.includes(c) || hlsTargets.includes(c)) : [];
 	const hlsAudio = union(hlsProfiles.map((p) => csv(p.AudioCodec)));
 	const hdr = hdrDetails(codecProfiles, videoCodecs);
 	const videoDecode = videoDecodeEntries(codecProfiles, videoCodecs);
 	const anyHdr = hdr.hdr10 || hdr.hlg || hdr.hdr10_plus || hdr.dolby_vision_profiles.length > 0;
+	// Only a TV without Dolby Vision claims the base layer: Silo would otherwise take it over a remux that keeps the
+	// Dolby Vision whenever the original file can't carry it. The profile has to let the HDR10 base through, and Silo
+	// checks the file is profile 8 with a base layer the TV shows. Where MKV needs dvh1 for Dolby Vision, a file of
+	// unknown container counts as MKV.
+	const isMkv = (c) => containerKey(c) === 'mkv';
+	const mkvWithoutDolbyVision = traits.needsDvh1ForMkvDolbyVision &&
+		(!csv(sourceContainer).length || csv(sourceContainer).some(isMkv)) &&
+		!videoDirect.some((p) => csv(p.Container).some(isMkv) && csv(p.VideoCodec).includes('dvh1'));
+	const dolbyVision8BaseLayer = traits.playsDolbyVision8BaseLayer && !hdr.dolby_vision_profiles.includes(8) &&
+		!mkvWithoutDolbyVision && videoCodecs.includes('hevc') &&
+		['DOVI_WITH_HDR10', 'DOVI_WITH_HDR10_PLUS'].every((range) => allowsRange(codecProfiles, 'hevc', range));
 	const resolution = maxResolution(codecProfiles);
-	const byCodecSupported = Array.isArray(serverFeatures) && serverFeatures.includes('codec_channel_ceilings_v1');
+	const serverHas = (feature) => Array.isArray(serverFeatures) && serverFeatures.includes(feature);
+	const byCodecSupported = serverHas('codec_channel_ceilings_v1');
+	// webOS before 5 plays no fMP4 HLS, and its profile then asks for TS HLS only.
+	const tsOnlyHls = traits.playsHlsNatively && hlsProfiles.length > 0 && !hlsProfiles.some((p) => csv(p.Container).some((c) => c === 'mp4' || c === 'fmp4'));
+	const mpegtsCopies = (traits.wantsMpegtsHlsCopies || tsOnlyHls) && serverHas('hls_copy_mpegts_v1');
+	// Silo packages HEVC encodes, and HEVC copies unless they're asked for in MPEG-TS, as fMP4. A TV that can't play
+	// HEVC in fMP4 HLS keeps HEVC out of HLS when the copies would be fMP4 too. Otherwise it sends its HEVC level, which
+	// keeps Silo on H.264 encodes, and Silo then also skips HEVC files above that level or with no level tagged.
+	const hevcFmp4 = traits.playsHevcFmp4Hls && !tsOnlyHls;
+	const hlsVideo = (hlsProfiles.length ? videoCodecs.filter((c) => HLS_VIDEO_CODECS.includes(c) || hlsTargets.includes(c)) : [])
+		.filter((c) => hevcFmp4 || mpegtsCopies || c !== 'hevc');
+	const hevcLevels = !hevcFmp4 && hlsVideo.includes('hevc') ? limits(codecProfiles, 'Video', 'VideoLevel', 'hevc') : [];
+	const hevcLevel = hevcLevels.length ? Math.min(...hevcLevels) : 0;
+	if (hevcLevel) {
+		const hevc = videoDecode.find((d) => d.codec === 'hevc');
+		if (hevc) hevc.levels = [hevcLevel];
+		else videoDecode.push({codec: 'hevc', levels: [hevcLevel], hardware: true});
+	}
 
 	// The HLS transcoding profile's MaxAudioChannels caps what the server may copy or encode into the stream (Tizen 6,
 	// webOS without native HLS 2). Silo reads no max_channels as no cap, so it would copy 7.1 into HLS.
@@ -270,7 +330,8 @@ export const siloCapabilitiesFromDeviceProfile = (deviceProfile = {}, traits = T
 				subtitles: originalSubtitles,
 				claims: [
 					...(traits.selectsAnyAudioTrack ? ['client_selected_audio_track_v1'] : []),
-					...(traits.managesDynamicRange && anyHdr ? ['client_managed_dynamic_range_v1'] : [])
+					...(traits.managesDynamicRange && anyHdr ? ['client_managed_dynamic_range_v1'] : []),
+					...(dolbyVision8BaseLayer ? [SILO_CLAIM_DV8_BASE_LAYER] : [])
 				]
 			}),
 			progressive: delivery({
@@ -285,12 +346,19 @@ export const siloCapabilitiesFromDeviceProfile = (deviceProfile = {}, traits = T
 				supported: traits.playsHls && hlsVideo.length > 0,
 				failureReason: 'player_has_no_hls',
 				containers: ['hls'],
-				// Silo packages HLS as fMP4, and an encode to H.264 as TS.
+				// Silo packages HLS copies as fMP4 (as TS when the client asks for MPEG-TS copies), an H.264 encode as TS and
+				// an HEVC encode as fMP4.
 				scope: ['ts', 'mp4'],
 				video: hlsVideo,
-				audio: hlsAudio.length ? hlsAudio : ['aac'],
+				// Silo converts audio only to AAC. Tizen before 6 leaves AAC out of its TS profile (5.1 AAC in TS crashes it)
+				// and caps AAC in TS at stereo, so a TV that direct plays AAC lists it here and gets stereo AAC when the
+				// stream must be encoded. A server without per-codec caps can't take that cap, and AAC drops out again.
+				audio: hlsAudio.length ? union([hlsAudio, audioCodecs.includes('aac') ? ['aac'] : []]) : ['aac'],
 				subtitles: sidecarSubtitles,
-				features: traits.playsHlsNatively ? ['native_hls_playback_v1'] : [],
+				features: [
+					...(traits.playsHlsNatively ? ['native_hls_playback_v1'] : []),
+					...(mpegtsCopies ? ['hls_copy_mpegts_v1'] : [])
+				],
 				channelCaps: hlsChannelCaps
 			})
 		},
@@ -320,14 +388,15 @@ const siloPlaybackContext = ({platform, appVersion, capabilities}) => ({
 	deliveries: capabilities.deliveries
 });
 
-// The subtitle stream indexes in Silo's combined order: the external ones first, then the file's, each by position.
+// The file's own subtitle stream indexes in Silo's combined order: the external ones first, then the file's, each by
+// position. The ones Silo keeps beside the file come after these.
 const siloSubtitleOrder = (source) => {
 	if (!source) return [];
 	const ordinal = (s) => {
 		const track = siloTrackForStreamIndex(source, s.Index);
 		return track ? track.ordinal : Infinity;
 	};
-	const streams = (source.MediaStreams || []).filter((s) => s.Type === 'Subtitle' && typeof s.Index === 'number')
+	const streams = (source.MediaStreams || []).filter((s) => s.Type === 'Subtitle' && typeof s.Index === 'number' && !isSiloStoredStream(s))
 		.map((s, i) => ({s, i}))
 		.sort((a, b) => (ordinal(a.s) - ordinal(b.s)) || (a.i - b.i))
 		.map(({s}) => s);
@@ -390,7 +459,8 @@ const sidecarFormat = (url) => {
 const siloPlanStreams = ({plan, source, baseUrl, accessToken, requestedStreamIndex}) => {
 	const subtitle = plan?.subtitle || {};
 	const inventory = (subtitle.inventory || []).filter((e) => e && typeof e === 'object');
-	const streams = (source?.MediaStreams || []).map((s) => ({...s}));
+	// The plan's inventory says which downloaded ones there are now.
+	const streams = (source?.MediaStreams || []).filter((s) => !isSiloStoredStream(s)).map((s) => ({...s}));
 	const byCombined = siloSubtitleIndexByCombined(plan, source);
 	const own = siloSubtitleOrder(source);
 	inventory.forEach((entry) => {
@@ -415,6 +485,11 @@ const siloPlanStreams = ({plan, source, baseUrl, accessToken, requestedStreamInd
 	const original = plan?.delivery === 'original_http';
 	inventory.forEach((entry) => {
 		const index = typeof entry.combined_index === 'number' ? byCombined[entry.combined_index] : null;
+		// Silo syncs a downloaded or sidecar track to the audio, however it's delivered (burned in too).
+		if (index != null && typeof entry.sync_key === 'string' && entry.sync_key) {
+			const keyed = streams.find((s) => s.Type === 'Subtitle' && s.Index === index);
+			if (keyed) keyed.SiloSyncKey = entry.sync_key;
+		}
 		if (typeof entry.url !== 'string' || !entry.url || index == null || entry.delivery !== 'sidecar') return;
 		// A remux carries only the subtitle it was made with, so the file's other tracks wait for a replan.
 		if (!original && entry.source === 'embedded' && index !== selected && index !== requestedStreamIndex) return;
@@ -443,6 +518,7 @@ const DECISION_REASONS = {
 	subtitle_burn_in_required: 'SubtitleCodecNotSupported',
 	client_dv7_to_dv81: 'VideoRangeTypeNotSupported',
 	client_dv7_to_hdr10: 'VideoRangeTypeNotSupported',
+	client_dv8_base_layer: 'VideoRangeTypeNotSupported',
 	evidence_insufficient_for_direct: 'VideoCodecNotSupported',
 	quality_device_limit: 'VideoResolutionNotSupported',
 	quality_bandwidth_limit: 'ContainerBitrateExceedsLimit',
@@ -459,7 +535,8 @@ const WARNING_REASONS = {
 };
 
 const siloTranscodeReasons = (plan) => {
-	if (plan?.delivery === 'original_http') return [];
+	// The original file shown through its profile 8 base layer, without the Dolby Vision.
+	if (plan?.delivery === 'original_http') return plan.decision_reason === 'client_dv8_base_layer' ? [DECISION_REASONS.client_dv8_base_layer] : [];
 	const reasons = [];
 	const add = (reason) => {
 		if (reason && !reasons.includes(reason)) reasons.push(reason);
@@ -483,6 +560,7 @@ const siloPlanToMediaSource = ({plan, source, baseUrl, accessToken, requestedSub
 	const hls = stream.protocol === 'hls' || /\.m3u8(\?|$)/i.test(String(stream.url || ''));
 	const offset = typeof timeline.timeline_offset_seconds === 'number' && timeline.timeline_offset_seconds > 0 ? timeline.timeline_offset_seconds : 0;
 	const bitrate = plan.source?.bitrate_kbps;
+	const reasons = siloTranscodeReasons(plan);
 	return {
 		...(source || {}),
 		Id: String(plan.effective_media_file_id != null ? plan.effective_media_file_id : (source?.Id || '')),
@@ -491,15 +569,15 @@ const siloPlanToMediaSource = ({plan, source, baseUrl, accessToken, requestedSub
 		SupportsDirectPlay: playMethod === 'DirectPlay',
 		SupportsDirectStream: playMethod === 'DirectStream',
 		SupportsTranscoding: playMethod !== 'DirectPlay',
-		// The player asks the plan's address whatever the method.
-		Path: url,
+		// Path stays the file's, for Playback Info; the player plays SiloStreamUrl whatever the method.
 		...(playMethod === 'DirectStream' ? {DirectStreamUrl: url} : null),
 		...(playMethod !== 'DirectPlay' ? {
 			TranscodingUrl: url,
 			TranscodingSubProtocol: hls ? 'hls' : 'http',
-			TranscodingContainer: hls ? 'ts' : container,
-			TranscodeReasons: siloTranscodeReasons(plan)
+			TranscodingContainer: hls ? 'ts' : container
 		} : null),
+		// A direct play that leaves the file's Dolby Vision out says so.
+		...(playMethod !== 'DirectPlay' || reasons.length ? {TranscodeReasons: reasons} : null),
 		...(selectedAudio != null ? {DefaultAudioStreamIndex: selectedAudio} : null),
 		DefaultSubtitleStreamIndex: selected != null ? selected : (source?.DefaultSubtitleStreamIndex != null ? source.DefaultSubtitleStreamIndex : -1),
 		...(typeof bitrate === 'number' && bitrate > 0 ? {Bitrate: Math.round(bitrate * 1000)} : null),
@@ -558,7 +636,7 @@ const upgradeRequired = () => Object.assign(new Error(SILO_PLAYBACK_UPGRADE_REQU
  * past a tenth of its life before a plan's stream is handed out. `onPlaying(itemId, fileId,
  * runTimeSeconds, source)` hears which file each plan plays, whose markers and tracks the player then uses.
  */
-export const createSiloPlayback = ({call, getBaseUrl, getUserId, getAccessToken, freshenStreamAuth = async () => {}, getDeviceInfo, platform, getItem, onPlaying, onSessionPlaying, onSessionEnded, wait = sleep}) => {
+export const createSiloPlayback = ({call, getBaseUrl, getUserId, getAccessToken, freshenStreamAuth = async () => {}, getDeviceInfo, getCapabilities = async () => null, platform, getItem, getStoredSubtitles = async () => [], onPlaying, onSessionPlaying, onSessionEnded, wait = sleep}) => {
 	const sessions = {};
 
 	// What the playback control lane needs of a session: who it is, and whether it still plays.
@@ -593,7 +671,9 @@ export const createSiloPlayback = ({call, getBaseUrl, getUserId, getAccessToken,
 	};
 
 	// The file to play: the one asked for, else the title's default, read with its tracks when the item came without.
-	const fileOf = async (itemId, mediaSourceId, item) => {
+	// It's explicit, so Silo plays no other version, when it was picked (on Details or by a Watch Party room) or it
+	// isn't the default. A picked file stays explicit when its title couldn't be read.
+	const fileOf = async (itemId, mediaSourceId, item, picked = false) => {
 		const pick = (list, id) => (id ? list.find((s) => String(s.Id) === String(id)) : list[0]) || null;
 		let sources = item?.MediaSources || [];
 		let source = pick(sources, mediaSourceId);
@@ -608,7 +688,7 @@ export const createSiloPlayback = ({call, getBaseUrl, getUserId, getAccessToken,
 		}
 		const fileId = source ? String(source.Id) : (mediaSourceId || item?._silo?.file_id);
 		if (fileId == null) throw new Error(`Silo item ${itemId} has no file to play`);
-		return {fileId: String(fileId), source, sources, explicit: sources.length > 1 && String(sources[0].Id) !== String(fileId)};
+		return {fileId: String(fileId), source, sources, explicit: picked ? sources.length !== 1 : sources.length > 1 && String(sources[0].Id) !== String(fileId)};
 	};
 
 	const kbps = (bitsPerSecond) => (bitsPerSecond > 0 ? Math.min(Math.max(Math.round(bitsPerSecond / 1000), 100), 1000000) : null);
@@ -631,6 +711,7 @@ export const createSiloPlayback = ({call, getBaseUrl, getUserId, getAccessToken,
 		const ticks = session.source?.RunTimeTicks;
 		if (onPlaying) onPlaying(session.itemId, info.MediaSources[0].Id, ticks > 0 ? ticks / TICKS_PER_SECOND : null, session.source);
 		session.audioStreamIndex = info.MediaSources[0].DefaultAudioStreamIndex;
+		session.playingAudioStreamIndex = session.audioStreamIndex;
 		session.subtitleStreamIndex = info.MediaSources[0].DefaultSubtitleStreamIndex;
 		return info;
 	};
@@ -649,19 +730,29 @@ export const createSiloPlayback = ({call, getBaseUrl, getUserId, getAccessToken,
 		}
 	};
 
+	// Silo's combined index of a subtitle it keeps beside the file, which no session's plan has listed yet.
+	const storedCombinedIndex = async (source, fileId, index) => {
+		const at = (source?.[SILO_TRACKS_KEY] || []).length && index != null ? index - siloNextStreamIndex(source) : -1;
+		if (at < 0 || String(source.Id) !== String(fileId)) return null;
+		return at < (await getStoredSubtitles(fileId)).length ? siloSubtitleOrder(source).length + at : null;
+	};
+
 	const start = async (itemId, body, item, preview = false) => {
 		const profileId = getUserId();
 		if (!profileId) throw new Error('Silo playback needs the profile it plays as');
-		const file = await fileOf(itemId, body.MediaSourceId, item);
+		const file = await fileOf(itemId, body.MediaSourceId, item, body.PinVersion === true);
 		let server = await playable();
+		const device = READS_CAPABILITIES.includes(platform) ? await Promise.resolve().then(getCapabilities).catch(() => null) : null;
 		const audioTrack = file.source && body.AudioStreamIndex != null && body.AudioStreamIndex >= 0
 			? siloTrackForStreamIndex(file.source, body.AudioStreamIndex) : null;
-		const subtitle = siloSubtitleCombinedIndex(file.source, body.SubtitleStreamIndex);
+		const subtitle = siloSubtitleCombinedIndex(file.source, body.SubtitleStreamIndex) ??
+			await storedCombinedIndex(file.source, file.fileId, body.SubtitleStreamIndex);
 		const startBody = ({installationId, features}) => {
-			const caps = siloCapabilitiesFromDeviceProfile(body.DeviceProfile || {}, siloTraitsFor(platform), features, file.source?.Container);
+			const caps = siloCapabilitiesFromDeviceProfile(body.DeviceProfile || {}, siloTraitsFor(platform, device), features, file.source?.Container);
 			// The player's fallback starts a new session with direct play off, after the original file failed to play
-			// here. Without this Silo plans the same original file again.
-			if (body.EnableDirectPlay === false && caps.deliveries?.original_http) {
+			// here, and a setting can have it off for every title. The TV can also refuse the asked track from the
+			// file. Without this Silo plans the original file anyway.
+			if ((body.EnableDirectPlay === false || body.DirectPlayFailed === true || (body.AudioNotNative === true && body.AudioStreamIndex != null)) && caps.deliveries?.original_http) {
 				caps.deliveries.original_http = {...caps.deliveries.original_http, enabled: false};
 			}
 			const context = siloPlaybackContext({platform, appVersion: getDeviceInfo().appVersion, capabilities: caps});
@@ -718,6 +809,7 @@ export const createSiloPlayback = ({call, getBaseUrl, getUserId, getAccessToken,
 			ended: false,
 			planAttemptId: siloNewUuid(),
 			attemptedPlanKeys: [],
+			offOriginal: false,
 			recoveries: 0,
 			bandwidthCapKbps: sent.bandwidth_cap_kbps || null
 		};
@@ -746,11 +838,30 @@ export const createSiloPlayback = ({call, getBaseUrl, getUserId, getAccessToken,
 	// A new request for the title already playing changes the session's plan: another track, a quality, or the place
 	// to start from.
 	const replan = async (session, body) => {
+		const planSubtitle = () => {
+			const byCombined = siloSubtitleIndexByCombined(session.plan, session.source);
+			const key = Object.keys(byCombined).find((k) => byCombined[k] === body.SubtitleStreamIndex);
+			return key == null ? null : parseInt(key, 10);
+		};
+		let newSubtitle = null;
+		if (body.SubtitleStreamIndex >= 0 && body.SubtitleStreamIndex !== session.subtitleStreamIndex && planSubtitle() == null) {
+			// Downloaded while the session plays, so its plan doesn't list it.
+			newSubtitle = await storedCombinedIndex(session.source, session.plan.effective_media_file_id, body.SubtitleStreamIndex);
+			if (session.ended || session.stopping) throw new Error(`The Silo session for ${session.itemId} ended`);
+		}
 		const plan = session.plan;
-		// The original file was asked for again with direct play off: it failed here, so Silo tries something else.
-		const failure = body.EnableDirectPlay === false && plan.delivery === 'original_http';
 		const changes = (asked, playing) => asked != null && asked !== playing;
-		const trackChange = !failure && (changes(body.AudioStreamIndex, session.audioStreamIndex) || changes(body.SubtitleStreamIndex, session.subtitleStreamIndex));
+		const direct = plan.delivery === 'original_http';
+		const playing = session.playingAudioStreamIndex;
+		// The track the player plays is the plan's, or on the original file one the player switched to itself and
+		// sets again after a reload. Asking for another one changes the audio.
+		const audioChange = changes(body.AudioStreamIndex, session.playingAudioStreamIndex);
+		const offPlan = changes(body.AudioStreamIndex, session.audioStreamIndex);
+		// The stream failed here, whatever its delivery, or the TV can't play the plan's own track from the original
+		// file, so Silo tries something else.
+		const failure = body.PlaybackFailed === true
+			|| (direct && (body.DirectPlayFailed === true || (body.AudioNotNative === true && body.AudioStreamIndex != null && !offPlan)));
+		const trackChange = !failure && (audioChange || changes(body.SubtitleStreamIndex, session.subtitleStreamIndex));
 		const qualityChange = !failure && !trackChange && kbps(body.MaxStreamingBitrate) !== session.bandwidthCapKbps;
 		let operation = 'seek_reanchor';
 		if (failure) operation = 'failure_recovery';
@@ -766,18 +877,36 @@ export const createSiloPlayback = ({call, getBaseUrl, getUserId, getAccessToken,
 		}
 		const fileId = String(plan.effective_media_file_id);
 		const tracks = selectedTracks(plan);
-		if (trackChange) {
+		// A new route carries the track asked for, which on the original file can be one the player switched to
+		// itself. A reanchor keeps the route, and the player sets that track again.
+		if (offPlan && operation !== 'seek_reanchor') {
 			const audio = session.source && body.AudioStreamIndex != null ? siloTrackForStreamIndex(session.source, body.AudioStreamIndex) : null;
 			if (audio && audio.kind === 'audio') tracks.audio = {id: `file:${fileId}:audio:${audio.ordinal}`, index: audio.ordinal};
+		}
+		// A failure keeps the subtitle the viewer has, and only a track change can turn it off.
+		if (trackChange || failure) {
 			if (body.SubtitleStreamIndex === -1) {
-				delete tracks.subtitle;
+				if (trackChange) delete tracks.subtitle;
 			} else if (body.SubtitleStreamIndex != null) {
-				const byCombined = siloSubtitleIndexByCombined(plan, session.source);
-				const combined = Object.keys(byCombined).find((k) => byCombined[k] === body.SubtitleStreamIndex);
-				if (combined != null) tracks.subtitle = {id: `file:${fileId}:subtitle:${combined}`, index: parseInt(combined, 10)};
+				const combined = newSubtitle ?? planSubtitle();
+				if (combined != null) tracks.subtitle = {id: `file:${fileId}:subtitle:${combined}`, index: combined};
 			}
 		}
 		const first = session.startBody;
+		// An original file that failed, or a track the TV refused from it, keeps Silo off the file for the rest of the
+		// session, as it does for a session started that way.
+		if ((failure && direct) || (body.AudioNotNative === true && body.AudioStreamIndex != null)) session.offOriginal = true;
+		const deliveries = first.client_playback_context?.deliveries;
+		const original = deliveries?.original_http;
+		// A failed original file can be a Dolby Vision base layer the TV did not show after all, so the claim goes.
+		const context = original && (session.offOriginal || session.recoveries > 0)
+			? {...first.client_playback_context, deliveries: {...deliveries, original_http: {
+				...original,
+				...(session.offOriginal ? {enabled: false} : null),
+				...(Array.isArray(original.validated_claims)
+					? {validated_claims: original.validated_claims.filter((c) => c !== SILO_CLAIM_DV8_BASE_LAYER)} : null)
+			}}}
+			: first.client_playback_context;
 		const sent = {
 			protocol_version: 3,
 			client_features: first.client_features,
@@ -794,7 +923,7 @@ export const createSiloPlayback = ({call, getBaseUrl, getUserId, getAccessToken,
 			metered: first.metered || false,
 			selected_tracks: tracks,
 			client_capabilities: first.client_capabilities,
-			client_playback_context: first.client_playback_context,
+			client_playback_context: context,
 			installation_id: session.installationId,
 			...(failure ? {failure: {classification: 'playback_error'}} : null),
 			...(session.bandwidthCapKbps ? {bandwidth_cap_kbps: session.bandwidthCapKbps} : null)
@@ -824,7 +953,14 @@ export const createSiloPlayback = ({call, getBaseUrl, getUserId, getAccessToken,
 		// A lane given up on gets another try.
 		if (onSessionPlaying) onSessionPlaying(laneOf(session));
 		await freshenStreamAuth();
-		return playingTracks(session, asPlaybackInfo(session, body.SubtitleStreamIndex));
+		const noted = session.playingAudioStreamIndex;
+		const info = playingTracks(session, asPlaybackInfo(session, body.SubtitleStreamIndex));
+		// A track the player switched to itself while Silo answered is still the one on. Otherwise a reanchor that stays
+		// on the same original file plays the track the player asked with, which it sets again.
+		const sameFile = next.delivery === 'original_http' && String(next.effective_media_file_id) === fileId;
+		if (sameFile && direct && noted !== playing) session.playingAudioStreamIndex = noted;
+		else if (operation === 'seek_reanchor' && sameFile && body.AudioStreamIndex != null) session.playingAudioStreamIndex = body.AudioStreamIndex;
+		return info;
 	};
 
 	const liveSessionOf = (itemId) => Object.keys(sessions).map((id) => sessions[id]).find((s) => s.itemId === itemId && !s.ended && !s.stopping);
@@ -922,6 +1058,11 @@ export const createSiloPlayback = ({call, getBaseUrl, getUserId, getAccessToken,
 			}
 		},
 
+		// The player switched the original file to another of its tracks itself.
+		noteAudioPlaying: (playSessionId, streamIndex) => {
+			const session = sessions[playSessionId];
+			if (session) session.playingAudioStreamIndex = streamIndex;
+		},
 		reportPlaybackStopped: (info) => {
 			const session = sessions[info?.PlaySessionId];
 			if (!session) return Promise.resolve(null);

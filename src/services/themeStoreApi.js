@@ -20,6 +20,9 @@ const fetchJson = async (path) => {
 const SWATCH_KEYS = ['background', 'surface', 'accent', 'focus'];
 const swatchOf = (swatch) => (swatch && SWATCH_KEYS.every((key) => typeof swatch[key] === 'string') ? swatch : null);
 
+// A catalog file is a theme in the catalog's own folders, so a stray path can't point anywhere else.
+const CATALOG_FILE = /^(themes|v1)\/[a-z0-9_-]+\.theme\.json$/;
+
 // The Theme Store catalog as a list of {id, displayName, description, author, file, swatch}. It reads
 // index-v2.json, which points at the real files and carries each theme's swatch, and falls back to
 // the version 1 index.json while a catalog without it is still live.
@@ -27,7 +30,7 @@ export const fetchThemeStoreCatalog = async () => {
 	const data = await fetchJson('index-v2.json').catch((e) => (e.status === 404 ? fetchJson('index.json') : Promise.reject(e)));
 	const themes = Array.isArray(data?.themes) ? data.themes : [];
 	return themes
-		.filter((t) => t && typeof t.id === 'string' && typeof t.file === 'string' && t.id && t.file)
+		.filter((t) => t && typeof t.id === 'string' && t.id && typeof t.file === 'string' && CATALOG_FILE.test(t.file))
 		.map((t) => ({
 			id: t.id,
 			displayName: typeof t.displayName === 'string' && t.displayName ? t.displayName : t.id,

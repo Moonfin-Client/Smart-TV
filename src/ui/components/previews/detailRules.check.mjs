@@ -33,11 +33,13 @@ assert.equal(detailActions('v6', { detailButtonsMaxVisible: 9 }).inline.length, 
 assert.ok(ids(detailActions('v2', { hiddenDetailButtonsTv: ['trailer'] })).indexOf('trailer') < 0)
 const reordered = ids(detailActions('v2', { detailButtonOrderTv: ['playlist', 'favorite'] }))
 assert.ok(reordered.indexOf('playlist') < reordered.indexOf('favorite'))
-// The rating button follows the style on the sample's 8 out of 10.
-const rating = (style) => detailActions('v2', { personalRatingStyle: style }).inline.find((a) => a.id === 'personalRating')
+// The rating button follows the style and the steps on the sample's 8.65 out of 10.
+const rating = (style, intervals) => detailActions('v2', { personalRatingStyle: style, personalRatingIntervals: intervals }).inline.find((a) => a.id === 'personalRating')
 assert.equal(rating('thumbs').label, 'Like')
 assert.equal(rating('thumbs').icon, 'icons/d/rating_thumbUp.webp')
-assert.equal(rating('stars').label, '★★★★')
+assert.equal(rating('stars').label, '★★★★½')
+assert.equal(rating('stars', 6).label, '★★★★')
+assert.equal(rating('stars', 21).label, '★★★★¼')
 assert.equal(rating('numeric').label, 'Rated')
 assert.equal(rating('numeric').icon, 'icons/d/rating_numbers.webp')
 

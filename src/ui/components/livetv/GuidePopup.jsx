@@ -1,11 +1,9 @@
 import { For, createEffect, createMemo, createSignal, on } from 'solid-js'
 import { hex } from '../../color.js'
-import { shadowColor } from '../../theme.js'
+import { shadowColor, theme } from '../../theme.js'
 import { holdGuard } from '../modals/holdGuard.js'
-import { ACCENT } from './guideModels.js'
 
 const SHADOW = { color: shadowColor('#00000099'), x: 0, y: 12, blur: 48, spread: 0 }
-const RING = { width: 3, color: hex(ACCENT) }
 // The models give borders as { w, color }.
 const edge = (b) => (b && b.w ? { width: b.w, color: hex(b.color) } : undefined)
 
@@ -147,7 +145,7 @@ export default function GuidePopup(props) {
       <view width={1920} height={1080} color="#0000008a" />
       <view x={m() ? m().x : 0} y={m() ? m().y : 0}>
         <view width={m() ? m().w : 0} height={m() ? m().h : 0} borderRadius={42} color="#00000000" shadow={SHADOW} />
-        <view width={m() ? m().w : 0} height={m() ? m().h : 0} borderRadius={42} color={m() ? m().bg : '#1a1a1a'} />
+        <view width={m() ? m().w : 0} height={m() ? m().h : 0} borderRadius={42} color={m() ? m().bg : '#00000000'} />
         <view>
           <For each={m() ? m().boxes : []}>
             {(bx) => <view x={bx.x} y={bx.y} width={bx.w} height={bx.h} borderRadius={bx.r} color={bx.color} border={edge(bx.border)} />}
@@ -218,8 +216,8 @@ export default function GuidePopup(props) {
           <For each={m() ? m().buttons : []}>
             {(b) => (
               <view x={b.x} y={b.y} width={b.w} height={b.h}>
-                <view width={b.w} height={b.h} borderRadius={b.h / 2} color={b.focusBg} border={RING} alpha={focusId() === b.id ? 1 : 0} />
-                <text fontFamily={b.font} fontSize={21} x={18} y={b.ty} lineHeight={1} color={focusId() === b.id ? '#ffffff' : b.color}>
+                <view width={b.w} height={b.h} borderRadius={b.h / 2} color={b.focusBg} border={{ width: 3, color: hex(theme().focus) }} alpha={focusId() === b.id ? 1 : 0} />
+                <text fontFamily={b.font} fontSize={21} x={18} y={b.ty} lineHeight={1} color={focusId() === b.id ? theme().onSurface : b.color}>
                   {b.label}
                 </text>
               </view>

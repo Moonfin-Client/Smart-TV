@@ -1,12 +1,12 @@
 import { For, Index, Show, createEffect, createMemo, createSignal, on, onCleanup } from 'solid-js'
 import IncompleteBadge from './IncompleteBadge.jsx'
-import AnimeCardPill from './AnimeCardPill.jsx'
 import LabelSet from './LabelSet.jsx'
 import SeerrBanner from './SeerrBanner.jsx'
-import { BADGE_SHADOW, DOT_SHADOW, MISSING_SHADOW, SEERR_COLORS, SEERR_ICONS, serverBadgeW, useMarks } from './ClassicCard.jsx'
+import { BADGE_SHADOW, DOT_SHADOW, MISSING_SHADOW, SEERR_ICONS, seerrDotLook, serverBadgeW, useMarks } from './ClassicCard.jsx'
 import { labelSets } from './cardMarks.js'
 import { cssShift, uiFont } from '../../text.js'
 import { hex } from '../../color.js'
+import { theme } from '../../theme.js'
 import { tx } from '../../fx.js'
 
 // One card of a Modern or Carousel row: the poster at rest, and while focused the wide art grown to
@@ -57,7 +57,7 @@ export default function ModernCard(props) {
   createEffect(on(wide, () => setWideIn(false)))
   const labels = createMemo(() => {
     const s = seen()
-    return labelSets(s.badges, c(), c().w, c().h, s.incomplete, bump)
+    return labelSets(s.badges, c(), c().w, c().h, s.incomplete, bump, { anime: s.anime })
   })
   const countW = () => c().count.length * 12 + 22
   const serverW = () => serverBadgeW(c())
@@ -67,7 +67,7 @@ export default function ModernCard(props) {
   // right edge. The section's 8px top margin collapses with its first child's, so the ratings' own
   // margin (inside rh) or the overview's 8px is the only gap above it.
   const sectionY = () => c().h + 8 + L().modernCardTitle * 1.2 + c().focusLines.length * 26
-  const extended = () => !props.carousel && props.open && c().overview && !L().hideOverview
+  const extended = () => !props.carousel && props.open && c().overview && !L().hideOverview && L().details
   const artIn = () => props.onArtIn && props.onArtIn(c().wide)
   const dot = () => c().seerrDot
 
@@ -97,13 +97,13 @@ export default function ModernCard(props) {
               maxLines={4}
               contain="width"
               textAlign="center"
-              color="#ffffff80"
+              color={theme().os(0.5)}
             >
               {c().name}
             </text>
           </Show>
           <Show when={c().placeholder === 'person'}>
-            <view x={props.w * 0.31} y={c().h * 0.31} width={props.w * 0.38} height={props.w * 0.38} src="icons/person.webp" color="#ffffff73" />
+            <view x={props.w * 0.31} y={c().h * 0.31} width={props.w * 0.38} height={props.w * 0.38} src="icons/person.webp" color={theme().os(0.38)} />
           </Show>
         </Show>
         {/* The wide art comes in over the poster's place but under it, and the poster fades away once it opens. */}
@@ -267,8 +267,8 @@ export default function ModernCard(props) {
           width={33}
           height={33}
           borderRadius={16.5}
-          color={dot() === 'partial' ? '#22c55eff' : '#ffffffff'}
-          border={{ width: 2.5, color: hex(SEERR_COLORS[dot()] || '#ffffffff') }}
+          color={seerrDotLook(dot()).fill}
+          border={{ width: 2.5, color: hex(seerrDotLook(dot()).ring) }}
           shadow={DOT_SHADOW}
           transition={tx(slide())}
         >
@@ -278,7 +278,7 @@ export default function ModernCard(props) {
             width={23.8}
             height={23.8}
             src={'icons/' + (SEERR_ICONS[dot()] || 'checkRounded') + '.webp'}
-            color={dot() === 'partial' ? '#ffffffff' : SEERR_COLORS[dot()] || '#ffffffff'}
+            color={seerrDotLook(dot()).ink}
           />
         </view>
       </Show>
@@ -292,9 +292,6 @@ export default function ModernCard(props) {
       </view>
       <view>
         <For each={labels()}>{(ls) => <LabelSet x={ls.right ? props.w - c().w : 0} transition={tx(slide())} w={c().w} h={c().h} nodes={ls.nodes} />}</For>
-      </view>
-      <view>
-        <AnimeCardPill anime={seen().anime} w={c().w} h={c().h} bottom={c().labelsBottom} />
       </view>
     </view>
   )

@@ -2,6 +2,7 @@ import { Show } from 'solid-js'
 import { highMs } from '../../tier.js'
 import { hex } from '../../color.js'
 import { tx } from '../../fx.js'
+import { theme } from '../../theme.js'
 
 // Discover's tiles, 180 by 90 point cards: a shortcut's still with its icon and name, a
 // genre's duotone still with its name across it, or a studio's or network's logo. Purely visual,
@@ -21,7 +22,7 @@ export default function SeerrTile(props) {
       transition={tx({ scale: { duration: highMs(150), easing: 'ease' } })}
       scale={props.focused ? 1.05 : 1}
     >
-      <view width={props.w} height={props.h} borderRadius={13} color={t().kind === 'logo' ? '#1a1a1aff' : '#262626ff'} />
+      <view width={props.w} height={props.h} borderRadius={13} color={t().kind === 'logo' ? theme().surface : theme().surfaceVariant} />
       <Show when={t().art}>
         <view width={props.w} height={props.h} borderRadius={13} src={t().art} textureOptions={COVER} />
       </Show>
@@ -69,7 +70,7 @@ export default function SeerrTile(props) {
         height={props.h}
         borderRadius={13}
         color="#00000000"
-        border={{ width: 3, color: hex(props.ring || '#00a4dcff') }}
+        border={{ width: 3, color: hex(props.ring || theme().focus) }}
         alpha={props.focused ? 1 : 0}
       />
     </view>

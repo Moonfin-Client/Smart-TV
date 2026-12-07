@@ -3,7 +3,7 @@ import './fetchFix.js'
 import { Config, ElementNode, activeElement, createRenderer, loadFonts, registerDefaultShaders } from '@solidtv/solid'
 import { WebGlRenderer, SdfTextRenderer } from '@solidtv/renderer/webgl'
 import { CanvasTextRenderer } from '@solidtv/renderer/canvas'
-import { FONTS, rendererFonts, themeFonts } from './ui/fonts.js'
+import { FONTS, fontOnDemand, rendererFonts, themeFonts } from './ui/fonts.js'
 import { installColorProps } from './ui/color.js'
 import { loadStrings } from './services/i18n.js'
 import { initStorage, getFromStorage } from './services/storage.js'
@@ -144,6 +144,14 @@ const boot = async () => {
   renderer.stage.renderer.textDefer = TEXT_DEFER
   loadFonts(rendererFonts(isWebOS()))
   onThemeFonts((name) => loadFonts(themeFonts(name)).catch((e) => console.warn('[boot] theme fonts', e)))
+  // The renderer asks for a font launch skipped when text first uses it (scripts/patch-renderer.mjs).
+  const askedFonts = {}
+  renderer.stage.loadFontOnDemand = (family) => {
+    if (askedFonts[family]) return
+    askedFonts[family] = true
+    const font = fontOnDemand(family)
+    if (font) loadFonts([font]).catch((e) => console.warn('[boot] font', family, e))
+  }
 
   // A handle for DevTools, tools/cdp.mjs and the component lab.
   window.__moonfin = { getActivePage, getStore, auth, router, renderer, activeElement }

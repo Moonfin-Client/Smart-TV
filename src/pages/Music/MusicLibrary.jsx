@@ -12,6 +12,7 @@ import { router } from '../../app/router.js'
 import { api } from '../../services/jellyfinApi.js'
 import * as settings from '../../state/settings.js'
 import { itemsOf, musicLook, musicScreenFor, filterAudioPlaylists, PLAYLIST_FIELDS, resolveSort } from './music.js'
+import { theme } from '../../ui/theme.js'
 
 const ROW_LIMIT = 30
 const FIELDS = 'PrimaryImageAspectRatio,ProductionYear,ImageTags,UserData,AlbumArtist,AlbumArtists,Artists,ChildCount,RecursiveItemCount'
@@ -142,7 +143,7 @@ export default function MusicLibrary(props) {
     <view
       width={1920}
       height={1080}
-      color="#0a0a0aff"
+      color={theme().page}
       forwardFocus={() => {
         focusChild()
         return true

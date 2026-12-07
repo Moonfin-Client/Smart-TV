@@ -84,9 +84,10 @@ const newReleaseOf = (recent, latestSeason) => {
 	}
 
 	const season = latestSeasonOf(recent);
+	// Episodes that air the same day get arbitrary times, so those go by episode number.
 	const latest = recent
 		.filter((episode) => seasonOf(episode) === season)
-		.sort((a, b) => parseServerDate(a.PremiereDate) - parseServerDate(b.PremiereDate))
+		.sort((a, b) => airDay(a).localeCompare(airDay(b)) || (a.IndexNumber || 0) - (b.IndexNumber || 0))
 		.pop();
 	return {
 		kind: NEW_EPISODES,
@@ -96,8 +97,9 @@ const newReleaseOf = (recent, latestSeason) => {
 };
 
 // The server may ignore the date floor or list episodes it only knows from metadata, so every one
-// is checked again.
-export const recentEpisodes = async (api, parentId, days, limit) => {
+// is checked again. With Hide Watched on, watched ones are left out, so a caught-up series neither
+// shows nor gets a label.
+export const recentEpisodes = async (api, parentId, days, limit, hideWatched) => {
 	const now = new Date();
 	const result = await api.getItems({
 		ParentId: parentId,
@@ -106,6 +108,7 @@ export const recentEpisodes = async (api, parentId, days, limit) => {
 		SortBy: 'PremiereDate',
 		SortOrder: 'Descending',
 		MinPremiereDate: new Date(now.getTime() - days * DAY_MS).toISOString(),
+		Filters: hideWatched ? 'IsUnplayed' : null,
 		Limit: limit,
 		Fields: 'DateCreated',
 		EnableTotalRecordCount: false
@@ -131,7 +134,7 @@ const readTaglines = async (items, apiFor) => {
 };
 
 // [kinds] are the labels picked in settings. A series is only asked about when one of its labels is wanted.
-export const loadNewReleases = async (items, {days, movieDays, kinds, tagline}, apiFor) => {
+export const loadNewReleases = async (items, {days, movieDays, kinds, tagline, hideWatched}, apiFor) => {
 	const releases = {};
 	const now = new Date();
 	if (kinds.includes(NEW_MOVIE)) {
@@ -146,7 +149,7 @@ export const loadNewReleases = async (items, {days, movieDays, kinds, tagline}, 
 	await mapBounded(series, CONCURRENCY, async (item) => {
 		try {
 			const api = apiFor(item);
-			const recent = await recentEpisodes(api, item.Id, days, 100);
+			const recent = await recentEpisodes(api, item.Id, days, 100, hideWatched);
 			const seasonId = seasonToCheck(recent);
 			const season = seasonId
 				? (await api.getItems({ParentId: seasonId, IncludeItemTypes: 'Episode', Recursive: true, Limit: 200, EnableTotalRecordCount: false}))?.Items

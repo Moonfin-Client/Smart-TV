@@ -131,7 +131,7 @@ npm run package:webos     # LG
 npm run package:xbox      # Xbox, on Windows with the Visual Studio Build Tools
 ```
 
-A current Node.js LTS release (20.19 or newer) with npm builds the app. Packaging also needs each platform's own tools: the webOS CLI for LG, the Tizen CLI and a signing profile for Samsung, the Vega SDK for Fire TV and the Visual Studio Build Tools for Xbox. The packages land in `out/`.
+A current Node.js LTS release (22.15 or newer) with npm builds the app. Packaging also needs each platform's own tools: the webOS CLI for LG, the Tizen CLI and a signing profile for Samsung, the Vega SDK for Fire TV and the Visual Studio Build Tools for Xbox. The packages land in `out/`.
 
 <details>
 <summary><b>Advanced:</b> the two bundles and test builds</summary>

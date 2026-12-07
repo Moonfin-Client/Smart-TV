@@ -34,6 +34,12 @@ export const detailsData = (item) => {
   return server ? { server } : {}
 }
 
+// Jellyfin makes a library's id from its name, so two servers can share one and `opened` picks the server.
+export const findLibrary = (libraries, id, opened) => {
+  const serverId = opened && opened._serverId
+  return (libraries || []).find((l) => l.Id === id && (!serverId || l._serverId === serverId)) || null
+}
+
 // Where a library opens, by its collection type. A game library is whichever the Moonfin plugin
 // lists, and opens under the plugin's own id for it.
 export const routeForLibrary = (lib) => {
@@ -70,7 +76,7 @@ export const routeForItem = (item) => {
       return [`/player/${item.Id}`, { live: true }]
     case 'CollectionFolder':
     case 'UserView':
-      return [routeForLibrary(item), {}]
+      return [routeForLibrary(item), { library: item }]
     case 'Folder':
       return [`/library/${item.Id}`, {}]
     case 'PhotoAlbum':
@@ -79,8 +85,9 @@ export const routeForItem = (item) => {
       return [`/read/${item.Id}`, {}]
     case 'Playlist':
       return item.MediaType === 'Audio' ? [`/album/${item.Id}`, {}] : [`/details/${item.Id}`, detailsData(item)]
+    // Details draws the card's backdrop while the full item loads.
     default:
-      return [`/details/${item.Id}`, detailsData(item)]
+      return [`/details/${item.Id}`, { ...detailsData(item), card: item }]
   }
 }
 

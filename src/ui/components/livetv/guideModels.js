@@ -1,11 +1,11 @@
 import $L from '../../../services/i18n.js'
 import { cssShift, fontFor, normalLine, normalShift, textWidth, uiFont } from '../../text.js'
 import { CELL_KINDS, TV_CANVAS_SCALE, episodeLine, genreFor, guideWindowFor, isLiveAt, programEnd, programStart, progressAt, recordingMark } from '../../../utils/liveTvGuide.js'
+import { rgba as fade, theme } from '../../theme.js'
 
 // The guide's layout at 1920x1080, as models its nodes draw from. LH is the 33px line height text
 // gets when it sets none, and buttons use the normal line height.
 
-export const ACCENT = '#00a4dc'
 export const ROW_H = 87
 export const GRID_H = 708
 const CHANNEL_W = 296
@@ -14,7 +14,6 @@ export const WINDOW_MS = guideWindowFor(1920 / TV_CANVAS_SCALE - 48)
 export const PX = GRID_W / WINDOW_MS
 export const LH = 33
 
-const ACCENT_RGB = '0, 164, 220'
 const MIN_META_WIDTH = 139
 const CELL_TEXT_INSET = 1.5 + 17 + 12
 const NARROW_MARKER_WIDTH = 70
@@ -53,8 +52,8 @@ export const chipModels = (filters, selected) => {
     const w = Math.round(textWidth(label, 20, weight) + 40)
     const chip = {
       k: f.key, key: f.key, i, x, w, label, on,
-      font: uiFont(weight), color: on ? '#10242e' : '#ffffffd9', bg: on ? ACCENT : '#1a1a1a8c',
-      border: on ? '#00000000' : '#ffffff1f', ring: on ? '#ffffffe6' : ACCENT,
+      font: uiFont(weight), color: on ? (theme().id === 'moonfin' ? '#10242e' : theme().onAccent) : theme().os(0.85), bg: on ? theme().accent : fade(theme().surface, 0.55),
+      border: on ? '#00000000' : theme().os(0.12), ring: on ? theme().focusOnAccent : theme().focus,
       ty: 22 + normalShift(20) - 12,
     }
     x += w + 6
@@ -119,12 +118,12 @@ export const cellModels = (cells, windowStart, now, noProgramLabel) => cells.map
   const live = p ? isLiveAt(p, now) : false
   const isGap = c.kind === CELL_KINDS.gap
   const loading = c.kind === CELL_KINDS.loading
-  const tintRgb = genre ? genre.rgb : ACCENT_RGB
+  const tint = genre ? rgba(genre.rgb, 0.14) : theme().accentA(0.14)
   const key = `${c.kind}-${c.start}`
   const m = {
     key, x: left, w, live, past: p ? programEnd(p) < now : false, cell: c,
-    bg: live ? rgba(tintRgb, 0.14) : '#1a1a1a80',
-    bar: loading ? [] : [{ k: 'b', color: p ? (genre ? genre.color : ACCENT) : '#ffffff2e' }],
+    bg: live ? tint : fade(theme().surface, 0.5),
+    bar: loading ? [] : [{ k: 'b', color: p ? (genre ? genre.color : theme().accent) : theme().os(0.18) }],
     marker: [], title: [], meta: [], dot: [], spin: [], progress: [],
   }
   if (loading) {
@@ -134,7 +133,7 @@ export const cellModels = (cells, windowStart, now, noProgramLabel) => cells.map
   if (isGap) {
     const label = noProgramLabel
     const tw = Math.min(textWidth(label, 26), w)
-    m.title = [{ k: 'g', text: label, font: uiFont(), x: Math.max(0, (w - tw) / 2), y: (81 - LH) / 2 + cssShift(26), lh: LH, w: Math.max(1, w), lines: 1, color: '#ffffff8c' }]
+    m.title = [{ k: 'g', text: label, font: uiFont(), x: Math.max(0, (w - tw) / 2), y: (81 - LH) / 2 + cssShift(26), lh: LH, w: Math.max(1, w), lines: 1, color: theme().os(0.55) }]
     return m
   }
   const episode = p ? episodeLine(p) : ''
@@ -158,7 +157,7 @@ export const cellModels = (cells, windowStart, now, noProgramLabel) => cells.map
   }
   const title = (p && p.Name) || ''
   const titleW = Math.max(1, right - x)
-  m.title = [{ k: 't', text: title, font: fontFor(title), x, y: 6 + cssShift(26), lh: 30.42, w: titleW, lines: wrapTitle ? 2 : 1, color: '#ffffff' }]
+  m.title = [{ k: 't', text: title, font: fontFor(title), x, y: 6 + cssShift(26), lh: 30.42, w: titleW, lines: wrapTitle ? 2 : 1, color: theme().onSurface }]
   if (showMeta) m.meta = [{ k: 'e', text: episode, font: fontFor(episode), x: padL, y: 6 + 30.42 + cssShift(20), w: Math.max(1, w - padL - padR) }]
   if (live) {
     const prog = progressAt(p, now)
@@ -196,15 +195,15 @@ export const marqueeItems = (row, focusKey) => {
   const ms = (over) => Math.round((over / MARQUEE_SPEED) * 1000)
   if (focusKey === 'ch') {
     const ch = row.ch
-    if (ch.nameOver > 0) out.push({ k: 'name', x: 122, y: 0, w: 152, h: 87, text: ch.name, font: ch.nameFontFocus, size: 17.5, lh: LH, ty: ch.nameY, color: '#ffffff', over: ch.nameOver, dur: ms(ch.nameOver) })
+    if (ch.nameOver > 0) out.push({ k: 'name', x: 122, y: 0, w: 152, h: 87, text: ch.name, font: ch.nameFontFocus, size: 17.5, lh: LH, ty: ch.nameY, color: theme().onSurface, over: ch.nameOver, dur: ms(ch.nameOver) })
     return out
   }
   const add = (list, size, lh, color) => list.forEach((t) => {
     if (t.ck !== focusKey || !t.over) return
     out.push({ k: t.k, x: 297 + t.x, y: 3, w: t.w, h: 81, text: t.text, font: t.font, size, lh, ty: t.y, color, over: t.over, dur: ms(t.over) })
   })
-  add(row.fl.titles, 26, 30.42, '#ffffff')
-  add(row.fl.metas, 20, 23.4, '#ffffff8c')
+  add(row.fl.titles, 26, 30.42, theme().onSurface)
+  add(row.fl.metas, 20, 23.4, theme().os(0.55))
   return out
 }
 
@@ -268,32 +267,32 @@ export const heroModel = (props) => {
       const titleWidth = titleBase * (1 - shrink)
       const metaWidth = metaBase * (1 - shrink)
       let x = textX
-      texts.push({ k: 'ct', text: titleText, font: fontFor(titleText, 'bold'), size: 23, x, y: y + (lineH - LH) / 2 + cssShift(23), lh: LH, w: Math.max(1, Math.ceil(titleWidth) + (shrink ? 0 : (badge ? 12 : meta ? 14 : textW - titleWidth))), color: '#ffffff' })
+      texts.push({ k: 'ct', text: titleText, font: fontFor(titleText, 'bold'), size: 23, x, y: y + (lineH - LH) / 2 + cssShift(23), lh: LH, w: Math.max(1, Math.ceil(titleWidth) + (shrink ? 0 : (badge ? 12 : meta ? 14 : textW - titleWidth))), color: theme().onSurface })
       x += titleWidth
       if (badge) {
         x += 12
-        boxes.push({ k: 'badge', x, y: y + (lineH - 42) / 2, w: badgeW, h: 42, r: 6, color: rgba(ACCENT_RGB, 0.18), border: rgba(ACCENT_RGB, 0.5), bw: 1.5 })
-        texts.push({ k: 'bt', text: badge, font: uiFont('bold'), size: 14.5, x: x + 10.5, y: y + (lineH - 42) / 2 + 4.5 + cssShift(14.5), lh: LH, w: badgeW, color: ACCENT, ls: 0.6 })
+        boxes.push({ k: 'badge', x, y: y + (lineH - 42) / 2, w: badgeW, h: 42, r: 6, color: theme().accentA(0.18), border: theme().accentA(0.5), bw: 1.5 })
+        texts.push({ k: 'bt', text: badge, font: uiFont('bold'), size: 14.5, x: x + 10.5, y: y + (lineH - 42) / 2 + 4.5 + cssShift(14.5), lh: LH, w: badgeW, color: theme().accent, ls: 0.6 })
         x += badgeW
       }
       if (meta) {
         x += 14
-        texts.push({ k: 'cm', text: meta, font: fontFor(meta), size: 20, x, y: y + (lineH - LH) / 2 + cssShift(20), lh: LH, w: Math.max(1, shrink ? Math.ceil(metaWidth) : textX + textW - x - (props.mark ? 34 : 0)), color: '#ffffffb3' })
+        texts.push({ k: 'cm', text: meta, font: fontFor(meta), size: 20, x, y: y + (lineH - LH) / 2 + cssShift(20), lh: LH, w: Math.max(1, shrink ? Math.ceil(metaWidth) : textX + textW - x - (props.mark ? 34 : 0)), color: theme().os(0.7) })
         x += metaWidth
       }
       if (props.mark) icons.push({ k: 'mark', x: x + 10, y: y + (lineH - 24) / 2, s: 24, src: markIcon(props.mark), color: markColor(props.mark) })
     } else if (b.kind === 'program') {
       const name = props.programTitle
       const nameW = textWidth(name, 35, 'bold')
-      texts.push({ k: 'pt', text: name, font: fontFor(name, 'bold'), size: 35, x: textX, y: y + cssShift(35), lh: LH, w: textW, color: '#ffffff' })
+      texts.push({ k: 'pt', text: name, font: fontFor(name, 'bold'), size: 35, x: textX, y: y + cssShift(35), lh: LH, w: textW, color: theme().onSurface })
       if (props.programSubtitle && nameW < textW) {
-        texts.push({ k: 'ps', text: props.programSubtitle, font: fontFor(props.programSubtitle), size: 29, x: textX + nameW, y: y + cssShift(35) + 0.75 * (35 - 29), lh: LH, w: Math.max(1, textW - nameW), color: '#ffffffb3' })
+        texts.push({ k: 'ps', text: props.programSubtitle, font: fontFor(props.programSubtitle), size: 29, x: textX + nameW, y: y + cssShift(35) + 0.75 * (35 - 29), lh: LH, w: Math.max(1, textW - nameW), color: theme().os(0.7) })
       }
     } else if (b.kind === 'large') {
       const t = props.title || ''
-      texts.push({ k: 'lt', text: t, font: fontFor(t), size: 32, x: textX, y: y + cssShift(32), lh: LH, w: textW, color: '#ffffff' })
+      texts.push({ k: 'lt', text: t, font: fontFor(t), size: 32, x: textX, y: y + cssShift(32), lh: LH, w: textW, color: theme().onSurface })
     } else if (b.kind === 'metaLine') {
-      texts.push({ k: 'ml', text: meta, font: fontFor(meta), size: 20, x: textX, y: y + cssShift(20), lh: LH, w: textW, color: '#ffffffb3' })
+      texts.push({ k: 'ml', text: meta, font: fontFor(meta), size: 20, x: textX, y: y + cssShift(20), lh: LH, w: textW, color: theme().os(0.7) })
     } else if (b.kind === 'synopsis') {
       synopsis = { x: textX, y, w: textW, h: Math.min(synopsisLines.length, 3) * SYNOPSIS_LH, text: synopsisLines.join('\n'), lines: synopsisLines.length, ty: cssShift(23), font: fontFor(props.synopsis) }
     }
@@ -338,7 +337,7 @@ export const layoutActions = (buttons, width) => {
 // The width and the max-height cap (maxFrac of the screen) are the content box's, so the panel is 72
 // larger each way. titleStyle restyles the title: { measure (the face textWidth wraps it with),
 // font(line), color, spacing, shadow }.
-export const popupModel = ({ width, bg = '#1a1a1a', title, titleWeight = 'regular', titleStyle = null, titleGap = 24, maxFrac = 0.8, body, buttons = [], options = null, actionsGap = 24 }) => {
+export const popupModel = ({ width, bg = fade(theme().surface, 1), title, titleWeight = 'regular', titleStyle = null, titleGap = 24, maxFrac = 0.8, body, buttons = [], options = null, actionsGap = 24 }) => {
   const inner = Math.min(width, 1920 * maxFrac)
   const texts = []
   const boxes = []
@@ -348,7 +347,7 @@ export const popupModel = ({ width, bg = '#1a1a1a', title, titleWeight = 'regula
   titleLines.forEach((ln, i) =>
     texts.push({
       k: `title${i}`, text: ln, font: ts ? ts.font(ln) : fontFor(ln, titleWeight), size: 36, x: 36, y: 36 + i * LH + cssShift(36), lh: LH, w: inner,
-      color: ts ? ts.color : '#ffffff', spacing: ts ? ts.spacing : 0, shadow: ts ? ts.shadow : undefined,
+      color: ts ? ts.color : theme().onSurface, spacing: ts ? ts.spacing : 0, shadow: ts ? ts.shadow : undefined,
     }),
   )
   const bodyTop = 36 + titleLines.length * LH + titleGap

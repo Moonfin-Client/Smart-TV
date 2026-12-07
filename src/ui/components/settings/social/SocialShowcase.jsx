@@ -3,6 +3,7 @@ import { hex } from '../../../color.js'
 import { keyed } from '../../library/pageKit.js'
 import { fx } from '../fx.js'
 import { COLUMN_W } from '../layoutRows.js'
+import { theme } from '../../../theme.js'
 
 // The Showcase row: each badge in its shell over its title, the focused one on a lit tile, scrolled
 // sideways inside its clip. [m] is the block from build.showcase.
@@ -21,8 +22,8 @@ export default function SocialShowcase(props) {
                 width={150}
                 height={137}
                 borderRadius={12}
-                color="#1e1e1eff"
-                border={{ width: 1, color: hex('#00a4dcff') }}
+                color={theme().surface}
+                border={{ width: 1, color: hex(theme().accent) }}
                 alpha={s().sid === props.focusSid ? 1 : 0}
               />
               <view x={33} y={9} width={84} height={84} borderRadius={22} color={s().fill} border={{ width: 1, color: hex(s().edge) }} />
@@ -37,7 +38,7 @@ export default function SocialShowcase(props) {
                 maxLines={2}
                 contain="width"
                 textAlign="center"
-                color="#ffffffb3"
+                color={theme().os(0.7)}
               >
                 {s().title || ' '}
               </text>

@@ -3,16 +3,16 @@ import { cssShift, fontFor, textWidth, uiFont } from '../../text.js'
 import { formatClockTime, formatDayLabel, formatShowingTime } from '../../../utils/clock.js'
 import { CHANNEL_SORTS, SERIES_EPISODE_CHOICES, episodeLine, hasSeriesTimer, hasTimer, programEnd, programStart } from '../../../utils/liveTvGuide.js'
 import { RECORD_CHOICE, descriptionsDiffer, laterShowingWhen, recordPromptChannel } from '../../../utils/recordAiring.js'
-import { ACCENT, LH, addText, popupModel, wrapLines } from './guideModels.js'
+import { LH, addText, popupModel, wrapLines } from './guideModels.js'
 import { ownerLineText, sharedCancelText, sharedDeleteText } from '../../../services/recordingOwners.js'
+import { theme } from '../../theme.js'
 
 // Models for the Live TV popups, laid out by guideModels.popupModel.
 
 const SORT_LABELS = { number: 'Channel Number', name: 'Name', favoritesFirst: 'Favorites First' }
 
-// The button colors stay fixed under every theme, but the faces follow the theme's font, so these
-// are read when a popup opens.
-export const BTN = () => ({ color: ACCENT, focusBg: '#00a4dc40', font: uiFont('medium') })
+// The theme's accent and font, read when a popup opens.
+export const BTN = () => ({ color: theme().accent, focusBg: theme().accentA(0.25), font: uiFont('medium') })
 const DANGER = () => ({ color: '#e0685c', focusBg: '#e0685c40', font: uiFont('medium') })
 // Recordings' own danger red.
 export const REC_DANGER = () => ({ color: '#f44336', focusBg: '#f4433640', font: uiFont('medium') })
@@ -35,8 +35,8 @@ const addChips = (ctx, y, labels) => {
       row++
     }
     const top = y + row * 59
-    ctx.boxes.push({ k: `chip${i}`, x: ctx.x + x, y: ctx.top + top, w, h: 47, r: 12, color: '#00000000', border: { w: 1, color: '#ffffff1f' } })
-    ctx.texts.push({ k: `chipt${i}`, text: label, font: uiFont(), size: 18, x: ctx.x + x + 16, y: ctx.top + top + 7 + cssShift(18), lh: LH, w: w, color: '#ffffffd9' })
+    ctx.boxes.push({ k: `chip${i}`, x: ctx.x + x, y: ctx.top + top, w, h: 47, r: 12, color: '#00000000', border: { w: 1, color: theme().os(0.12) } })
+    ctx.texts.push({ k: `chipt${i}`, text: label, font: uiFont(), size: 18, x: ctx.x + x + 16, y: ctx.top + top + 7 + cssShift(18), lh: LH, w: w, color: theme().os(0.85) })
     x += w + 12
   })
   return labels.length ? y + (row + 1) * 59 : y
@@ -71,12 +71,12 @@ export const programPopup = ({ program, channel, now, clockDisplay, canManage, o
     body: (ctx) => {
       const time = `${formatClockTime(new Date(programStart(program)), clockDisplay)} – ${formatClockTime(new Date(programEnd(program)), clockDisplay)}`
       const ownerLine = owners ? ownerLineText(owners.others) : ''
-      let y = ownerLine ? addText(ctx, 'owners', 0, ownerLine, { size: 21, color: '#ffffffb3' }) + 12 : 0
-      y = addText(ctx, 'time', y, time, { size: 21, color: '#ffffffb3' })
-      if (ep) y = addText(ctx, 'ep', y + 12, ep, { size: 21, color: '#ffffffb3' })
+      let y = ownerLine ? addText(ctx, 'owners', 0, ownerLine, { size: 21, color: theme().os(0.7) }) + 12 : 0
+      y = addText(ctx, 'time', y, time, { size: 21, color: theme().os(0.7) })
+      if (ep) y = addText(ctx, 'ep', y + 12, ep, { size: 21, color: theme().os(0.7) })
       // shortcut: this note should be italic, but the Roboto atlases don't carry an italic face. Add one to draw it.
-      if (seriesTimer && !timer && !ended) y = addText(ctx, 'note', y + 12, $L('The series recording will skip this showing'), { size: 20, color: '#ffffff99' })
-      if (program.Overview) y = addText(ctx, 'ov', y + 18, program.Overview, { size: 20, lh: 30, color: '#ffffff99' })
+      if (seriesTimer && !timer && !ended) y = addText(ctx, 'note', y + 12, $L('The series recording will skip this showing'), { size: 20, color: theme().os(0.6) })
+      if (program.Overview) y = addText(ctx, 'ov', y + 18, program.Overview, { size: 20, lh: 30, color: theme().os(0.6) })
       return addChips(ctx, y + 18, genreChips(program))
     },
   })
@@ -84,7 +84,7 @@ export const programPopup = ({ program, channel, now, clockDisplay, canManage, o
   return m
 }
 
-const optionRow = (k, y, w) => ({ k, y, x: 0, w, h: 69, r: 12, focusBg: '#00a4dc40', icons: [], texts: [] })
+const optionRow = (k, y, w) => ({ k, y, x: 0, w, h: 69, r: 12, focusBg: theme().accentA(0.25), icons: [], texts: [] })
 
 export const sortPopup = (sortBy) => {
   const options = []
@@ -98,10 +98,10 @@ export const sortPopup = (sortBy) => {
         const o = optionRow(key, i * 69, ctx.w)
         o.x = ctx.x
         o.id = key
-        o.icons.push({ k: 'r', x: 24, y: 21, s: 27, r: 13.5, color: on ? '#1a1a1a' : '#00000000', border: { w: 3, color: on ? ACCENT : '#ffffffb3' }, src: '' })
-        if (on) o.icons.push({ k: 'd', x: 32, y: 29, s: 11, r: 5.5, color: ACCENT, border: { w: 0, color: '#00000000' }, src: '' })
+        o.icons.push({ k: 'r', x: 24, y: 21, s: 27, r: 13.5, color: on ? theme().surface : '#00000000', border: { w: 3, color: on ? theme().accent : theme().os(0.7) }, src: '' })
+        if (on) o.icons.push({ k: 'd', x: 32, y: 29, s: 11, r: 5.5, color: theme().accent, border: { w: 0, color: '#00000000' }, src: '' })
         const label = $L(SORT_LABELS[key])
-        o.texts.push({ k: 'l', text: label, font: uiFont(), size: 24, x: 75, y: 18 + cssShift(24), lh: LH, w: ctx.w - 99, color: '#ffffff' })
+        o.texts.push({ k: 'l', text: label, font: uiFont(), size: 24, x: 75, y: 18 + cssShift(24), lh: LH, w: ctx.w - 99, color: theme().onSurface })
         options.push(o)
       })
       return CHANNEL_SORTS.length * 69
@@ -136,9 +136,9 @@ export const datePopup = (guideDate) => {
         o.id = `d${i}`
         o.date = date
         const label = i === 7 ? `${formatDayLabel(date)} (${$L('Today')})` : formatDayLabel(date)
-        o.texts.push({ k: 'l', text: label, font: fontFor(label), size: 24, x: 24, y: 18 + cssShift(24), lh: LH, w: ctx.w - 93, color: on ? ACCENT : '#ffffff' })
+        o.texts.push({ k: 'l', text: label, font: fontFor(label), size: 24, x: 24, y: 18 + cssShift(24), lh: LH, w: ctx.w - 93, color: on ? theme().accent : theme().onSurface })
         if (on) {
-          o.icons.push({ k: 'c', x: ctx.w - 24 - 27, y: 21, s: 27, r: 0, src: 'icons/check.webp', color: ACCENT, border: { w: 0, color: '#00000000' } })
+          o.icons.push({ k: 'c', x: ctx.w - 24 - 27, y: 21, s: 27, r: 0, src: 'icons/check.webp', color: theme().accent, border: { w: 0, color: '#00000000' } })
           focus = o.id
         }
         options.push(o)
@@ -161,12 +161,12 @@ export const seriesPopup = (selected, titleStyle = null) => {
     body: (ctx) => {
       SERIES_EPISODE_CHOICES.forEach((choice, i) => {
         const on = choice.key === selected
-        const o = { k: choice.key, id: choice.key, x: ctx.x, y: i * 108, w: ctx.w, h: 108, r: 0, focusBg: '#00a4dc4d', icons: [], texts: [] }
-        o.icons.push({ k: 'i', x: 36, y: 39, s: 30, r: 0, src: on ? 'icons/track_selected.webp' : 'icons/track_unselected.webp', color: on ? ACCENT : '#ffffff8c', border: { w: 0, color: '#00000000' } })
+        const o = { k: choice.key, id: choice.key, x: ctx.x, y: i * 108, w: ctx.w, h: 108, r: 0, focusBg: theme().accentA(0.3), icons: [], texts: [] }
+        o.icons.push({ k: 'i', x: 36, y: 39, s: 30, r: 0, src: on ? 'icons/track_selected.webp' : 'icons/track_unselected.webp', color: on ? theme().accent : theme().os(0.55), border: { w: 0, color: '#00000000' } })
         const label = $L(choice.label)
         const detail = $L(choice.detail)
-        o.texts.push({ k: 'n', text: label, font: uiFont('bold'), size: 24, x: 84, y: 21 + cssShift(24), lh: LH, w: ctx.w - 120, color: '#ffffff' })
-        o.texts.push({ k: 'd', text: detail, font: uiFont(), size: 20, x: 84, y: 54 + cssShift(20), lh: LH, w: ctx.w - 120, color: '#ffffffb3' })
+        o.texts.push({ k: 'n', text: label, font: uiFont('bold'), size: 24, x: 84, y: 21 + cssShift(24), lh: LH, w: ctx.w - 120, color: theme().onSurface })
+        o.texts.push({ k: 'd', text: detail, font: uiFont(), size: 20, x: 84, y: 54 + cssShift(20), lh: LH, w: ctx.w - 120, color: theme().os(0.7) })
         options.push(o)
       })
       return SERIES_EPISODE_CHOICES.length * 108
@@ -187,7 +187,7 @@ export const sharedPopup = (kind, others, danger = DANGER()) => {
     width: 840,
     title: '',
     buttons: [btn('keep', keepLabel), btn('go', goLabel, danger)],
-    body: (ctx) => addText(ctx, 'q', 0, message, { size: 21, color: '#ffffffcc' }),
+    body: (ctx) => addText(ctx, 'q', 0, message, { size: 21, color: theme().os(0.8) }),
   })
   m.focus = 'keep'
   return m
@@ -199,7 +199,7 @@ export const fromStartPopup = (name) => {
     width: 700,
     title: name || '',
     buttons: [btn('live', $L('Watch channel live')), btn('start', $L('Watch from the start'))],
-    body: (ctx) => addText(ctx, 'q', 0, $L('This program is being recorded, so you can watch it from the beginning.'), { size: 21, color: '#ffffffcc' }),
+    body: (ctx) => addText(ctx, 'q', 0, $L('This program is being recorded, so you can watch it from the beginning.'), { size: 21, color: theme().os(0.8) }),
   })
   m.focus = 'live'
   return m
@@ -225,7 +225,7 @@ export const recordPromptPopup = ({ programName, airing, suggestion, searchForCo
     btn(RECORD_CHOICE.later, suggestion ? $L('Record {when} Only').replace('{when}', laterWhen) : $L('Record Future Showing Only')),
     btn(RECORD_CHOICE.both, suggestion ? $L('Record Now and {when}').replace('{when}', laterWhen) : $L('Record Now and Future Showing')),
   ]
-  const muted = '#ffffffb3'
+  const muted = theme().os(0.7)
   const amber = '#e0a33c'
   const card = (ctx, k, y, { label, when, prog, progLabel, description, status }) => {
     const top = y
@@ -240,13 +240,13 @@ export const recordPromptPopup = ({ programName, airing, suggestion, searchForCo
       ctx.texts.push({ k: `${k}s`, text: status, font: uiFont(), size: 19, x: sx + 32, y: ctx.top + top + cy + cssShift(19), lh: LH, w: innerW, color: muted })
     }
     cy += LH + 9
-    ctx.texts.push({ k: `${k}w`, text: when, font: fontFor(when, 'bold'), size: 21, x: ctx.x + inX, y: ctx.top + top + cy + cssShift(21), lh: LH, w: innerW, color: '#ffffff' })
+    ctx.texts.push({ k: `${k}w`, text: when, font: fontFor(when, 'bold'), size: 21, x: ctx.x + inX, y: ctx.top + top + cy + cssShift(21), lh: LH, w: innerW, color: theme().onSurface })
     cy += LH
     if (prog != null) {
       cy += 12
       const plw = progLabel ? textWidth(progLabel, 19) + 15 : 0
       const tw = innerW - plw
-      ctx.boxes.push({ k: `${k}pt`, x: ctx.x + inX, y: ctx.top + top + cy + 13.5, w: tw, h: 6, r: 3, color: '#ffffff26', border: { w: 0, color: '#00000000' } })
+      ctx.boxes.push({ k: `${k}pt`, x: ctx.x + inX, y: ctx.top + top + cy + 13.5, w: tw, h: 6, r: 3, color: theme().os(0.15), border: { w: 0, color: '#00000000' } })
       if (prog > 0) ctx.boxes.push({ k: `${k}pf`, x: ctx.x + inX, y: ctx.top + top + cy + 13.5, w: tw * prog, h: 6, r: 3, color: muted, border: { w: 0, color: '#00000000' } })
       if (progLabel) ctx.texts.push({ k: `${k}pl`, text: progLabel, font: uiFont(), size: 19, x: ctx.x + inX + tw + 15, y: ctx.top + top + cy + cssShift(19), lh: LH, w: plw, color: muted })
       cy += LH
@@ -258,7 +258,7 @@ export const recordPromptPopup = ({ programName, airing, suggestion, searchForCo
       cy += lines.length * 27.3
     }
     const h = cy + 18.5
-    ctx.boxes.unshift({ k: `${k}bg`, x: ctx.x, y: ctx.top + top, w: ctx.w, h, r: 17, color: '#ffffff0f', border: { w: 1.5, color: '#ffffff1f' } })
+    ctx.boxes.unshift({ k: `${k}bg`, x: ctx.x, y: ctx.top + top, w: ctx.w, h, r: 17, color: theme().os(0.06), border: { w: 1.5, color: theme().os(0.12) } })
     return y + h
   }
   const note = (ctx, k, y, icon, text, caution) => {
@@ -296,7 +296,7 @@ export const recordPromptPopup = ({ programName, airing, suggestion, searchForCo
       const question = suggestion
         ? $L('Also record the future showing to get a complete recording?')
         : $L('Also record a future showing automatically once one is found, to get a complete recording?')
-      return addText(ctx, 'q', y + 26, question, { size: 23, weight: 'bold', color: '#ffffff' })
+      return addText(ctx, 'q', y + 26, question, { size: 23, weight: 'bold', color: theme().onSurface })
     },
   })
   m.focus = cautious ? RECORD_CHOICE.now : RECORD_CHOICE.both

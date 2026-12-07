@@ -25,7 +25,7 @@ export default function GameGridCard(props) {
       onPointerOver={props.onPointerOver}
       onPointerClick={props.onPointerClick}
     >
-      <view width={props.w} height={props.coverH} borderRadius={12} color={props.focused ? (theme().edgeGlow ? theme().focus : '#ffffff') : c().bg} />
+      <view width={props.w} height={props.coverH} borderRadius={12} color={props.focused ? theme().focus : c().bg} />
       <view x={3} y={3} width={props.w - 6} height={props.coverH - 6} borderRadius={9} color={c().bg} />
       <view
         x={3}
@@ -46,7 +46,7 @@ export default function GameGridCard(props) {
         maxWidth={props.w}
         maxLines={2}
         textShadow={TITLE_SHADOW}
-        color={props.focused ? '#ffffff' : theme().accentTitles ? theme().accentSecondary : '#ffffffbf'}
+        color={props.focused ? theme().onSurface : theme().accentTitles ? theme().accentSecondary : theme().os(0.75)}
       >
         {c().title}
       </text>

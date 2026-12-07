@@ -5,6 +5,7 @@ import { cssShift, themeSpacing, uiFont } from '../../../ui/text.js'
 import { hex } from '../../../ui/color.js'
 import { holdPress } from '../../../utils/longPress.js'
 import { pointerFocus } from '../../../app/pointer.js'
+import { theme } from '../../../ui/theme.js'
 
 // The `stacked` and `centered` action rows, driven by actionRow(). Stacked is Stage's column under
 // the poster: the first button runs the full 388px and the rest sit under it as 86px circles.
@@ -21,7 +22,6 @@ import { pointerFocus } from '../../../app/pointer.js'
 const STACKED = { leadW: 388, h: 86, gap: 14.66, rowGap: 24 }
 const CENTERED = { h: 90, circle: 86.8, margin: 6.7 }
 const LABEL_SHADOW = { color: '#00000080', x: 0, y: 1, blur: 4 }
-const RING = hex('#ffffff59')
 const GONE = { k: '', i: -1, x: 0, y: 0, w: 0, h: 0, r: 0, lead: false, fill: '#00000000', onFill: '#00000000', icon: 'icons/d/play.webp', iconX: 0, iconY: 0, ink: '#00000000', inkOn: '#00000000', label: '', labelX: 0, labelY: 0, labelSize: 20, labelW: 0, labelLh: 22, labelShadow: null }
 
 // A circle that's on takes a wash of the accent, and a favorite takes red.
@@ -81,10 +81,10 @@ export default function StyledActions(props) {
         // As in Core, the labeled first button is a full pill and the rest are circles. Pixel themes
         // square them off.
         k: b.id, i: p.i, x: p.x, y: p.y, w: p.w, h: p.h, r: tk.isPixel ? 0 : Math.min(p.w, p.h) / 2, lead: p.lead,
-        fill: lit ? tint(b, tk) : '#ffffff0f',
+        fill: lit ? tint(b, tk) : theme().os(0.06),
         onFill: lit ? tint(b, tk) : tk.buttonFocused,
         icon: `icons/d/${b.icon}.webp`, iconX, iconY: (p.h - iconSize) / 2,
-        ink: lit ? lightColor(b, tk) : '#ffffffff',
+        ink: lit ? lightColor(b, tk) : theme().onSurface,
         inkOn: lit ? lightColor(b, tk) : tk.onButtonFocused,
         label: b.label, labelX, labelY: labelY + cssShift(labelSize), labelSize, labelW: labelW + 12,
         labelLh: p.lead ? labelSize * 1.1 : 22, labelShadow: p.lead ? null : LABEL_SHADOW,
@@ -191,7 +191,7 @@ export default function StyledActions(props) {
           const on = () => isOn(b().i)
           return (
             <view x={b().x} y={b().y} width={b().w} height={b().h} onPointerOver={() => point(b().i)}>
-              <view width={b().w} height={b().h} borderRadius={b().r} color={b().fill} border={{ width: 2, color: RING }} alpha={on() ? 0 : 1} />
+              <view width={b().w} height={b().h} borderRadius={b().r} color={b().fill} border={{ width: 2, color: hex(theme().os(0.35)) }} alpha={on() ? 0 : 1} />
               <view width={b().w} height={b().h} borderRadius={b().r} color={b().onFill} border={{ width: 4, color: hex(t().focus) }} alpha={on() ? 1 : 0} />
               <view x={b().iconX} y={b().iconY} width={40} height={40} src={b().icon} color={on() ? b().inkOn : b().ink} />
               <text
@@ -203,7 +203,7 @@ export default function StyledActions(props) {
                 letterSpacing={themeSpacing()}
                 maxWidth={b().labelW}
                 maxLines={1}
-                color={b().lead && on() ? b().inkOn : b().lead ? b().ink : '#ffffffff'}
+                color={b().lead && on() ? b().inkOn : b().lead ? b().ink : theme().onSurface}
                 alpha={b().lead || on() ? 1 : 0}
                 textShadow={b().labelShadow || undefined}
               >

@@ -1,6 +1,9 @@
 // What each setup step offers and where the same setting lives in Settings.
 
 import $L from '../../../services/i18n.js';
+import {getSidebarStyleOptions, getTopNavbarStyleOptions, sidebarStyleHint, topNavbarStyleHint} from '../../../pages/Settings/settingsOptions.js';
+
+const withHints = (options, hint) => options.map((o) => ({...o, desc: hint(o.value)}));
 
 export const STEP_INFO = {
 	navbar: {
@@ -11,6 +14,19 @@ export const STEP_INFO = {
 			{value: 'top', label: $L('Top Bar'), desc: $L('Tabs across the top of the screen.')},
 			{value: 'left', label: $L('Left Sidebar'), desc: $L('A slim rail of icons down the left side.')}
 		]
+	},
+	// The navbarStyle step shows one of these two, for the bar picked on the navbar step.
+	topNavbarStyle: {
+		settingKey: 'topNavbarStyle',
+		settingName: () => $L('Top Bar Style'),
+		crumbs: () => [$L('Settings'), $L('Appearance'), $L('Navigation Bar')],
+		options: () => withHints(getTopNavbarStyleOptions(), topNavbarStyleHint)
+	},
+	sidebarStyle: {
+		settingKey: 'sidebarStyle',
+		settingName: () => $L('Sidebar Style'),
+		crumbs: () => [$L('Settings'), $L('Appearance'), $L('Navigation Bar')],
+		options: () => withHints(getSidebarStyleOptions(), sidebarStyleHint)
 	},
 	mediaBar: {
 		settingKey: 'featuredBarStyle',
@@ -29,7 +45,7 @@ export const STEP_INFO = {
 	homeRows: {
 		settingKey: 'homeRowsStyle',
 		settingName: () => $L('Row Type'),
-		crumbs: () => [$L('Settings'), $L('Appearance'), $L('Home Screen')],
+		crumbs: () => [$L('Settings'), $L('Appearance'), $L('Home Screen'), $L('Rows')],
 		options: () => [
 			{value: 'v1', label: $L('Classic'), desc: $L('Compact. More rows on screen at once.')},
 			{value: 'v2', label: $L('Modern'), desc: $L('Larger cards with titles underneath.')},

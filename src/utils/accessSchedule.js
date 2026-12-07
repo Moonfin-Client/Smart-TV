@@ -39,22 +39,6 @@ export const isAllowed = (schedules, now) => {
 	);
 };
 
-// Null when the user is allowed now or no entry opens within the next week.
-export const nextAccessStart = (schedules, now) => {
-	if (isAllowed(schedules, now)) return null;
-	let earliest = null;
-	for (let offset = 0; offset < LOOK_AHEAD_DAYS; offset++) {
-		const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset);
-		for (const entry of schedules) {
-			if (!coversDay(entry.dayOfWeek, day.getDay())) continue;
-			const start = hourOn(day, entry.startHour);
-			if (start.getTime() <= now.getTime()) continue;
-			if (earliest === null || start.getTime() < earliest.getTime()) earliest = start;
-		}
-	}
-	return earliest;
-};
-
 // The next moment isAllowed could change: every start, and the second after every end, since
 // the end itself is still allowed. Null when nothing changes in the next week.
 export const nextBoundary = (schedules, now) => {

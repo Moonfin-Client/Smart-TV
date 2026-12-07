@@ -21,7 +21,10 @@ const SETUP_QUESTION_STEPS = [
 	{step: 'detailStyle', settingKey: 'detailScreenStyle'}
 ];
 
-export const SETUP_QUESTION_KEYS = SETUP_QUESTION_STEPS.map((entry) => entry.settingKey);
+export const NAVBAR_STYLE_KEYS = {top: 'topNavbarStyle', left: 'sidebarStyle'};
+
+export const SETUP_QUESTION_KEYS = SETUP_QUESTION_STEPS.map((entry) => entry.settingKey)
+	.concat(Object.values(NAVBAR_STYLE_KEYS));
 
 // The settings store rewrites its whole blob on every save, so key presence
 // alone can't say whether a person ever chose a value. The settings code
@@ -63,15 +66,25 @@ const serverKeyFor = (serverId, serverUrl, userId) => {
 // wizard without drawing a frame. A deliberate rerun asks everything, because
 // going looking for it says more than the stored values do.
 export const remainingSteps = () => {
-	if (rerunning) return SETUP_QUESTION_STEPS.map((entry) => entry.step).concat(['tour']);
 	const steps = SETUP_QUESTION_STEPS
-		.filter((entry) => !answeredKeys[entry.settingKey])
+		.filter((entry) => rerunning || !answeredKeys[entry.settingKey])
 		.map((entry) => entry.step);
+	// Tied to the navbar question: a user whose other answers came over from
+	// another device would otherwise get a wizard asking only this.
+	if (steps[0] === 'navbar') steps.splice(1, 0, 'navbarStyle');
 	// The tour only pays for itself alongside something else. On its own it's
 	// a splash screen between the user and the app they came to open.
 	if (steps.length === 0) return [];
 	return steps.concat(['tour']);
 };
+
+// The navbar positions whose bar style is already set. A rerun asks it again whatever is stored.
+export const answeredNavbarStyles = () => (rerunning ? [] : Object.keys(NAVBAR_STYLE_KEYS)
+	.filter((position) => answeredKeys[NAVBAR_STYLE_KEYS[position]]));
+
+export const visibleSteps = (steps, position, answeredStyles) => steps.filter((step) => (
+	step !== 'navbarStyle' || answeredStyles.indexOf(position) < 0
+));
 
 export const shouldRun = async (serverId, serverUrl, userId) => {
 	if (rerunning) return true;

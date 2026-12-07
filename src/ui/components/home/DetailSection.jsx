@@ -13,7 +13,8 @@ import { hex } from '../../color.js'
 // certification, runtime, resolution and genres, the ratings and the overview. It follows focus
 // 400ms after it settles and reads the full item when the row's copy has no backdrop or provider
 // ids. Props: `visible`, `left` (a docked sidebar), `ref`, and onFocusedItemChange(item), which
-// feeds the backdrop. Its node has focusItem(item) and clear().
+// feeds the backdrop. Its node has focusItem(item), cancel(), which drops a title still on its way
+// without touching the backdrop, and clear().
 
 const FOCUS_ITEM_DEBOUNCE_MS = 400
 const GENRES = 3
@@ -116,7 +117,7 @@ export default function DetailSection(props) {
       if (needsBackdrop || !it.ProviderIds) {
         const id = (reading = it.Id)
         api
-          .getItemForDetail(it.Id)
+          .getItemForDetail(it.Id, { subtitles: false })
           .then((full) => {
             if (reading === id && full) show(full)
           })
@@ -130,6 +131,7 @@ export default function DetailSection(props) {
     <view
       ref={(n) => {
         n.focusItem = focusItem
+        n.cancel = cancel
         n.clear = () => {
           cancel()
           show(null)

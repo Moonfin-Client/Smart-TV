@@ -151,7 +151,7 @@ export default function MergedCopyPicker(props) {
     >
       <view width={1920} height={1080} color="#0000008a" />
       <view x={L().x} y={L().y}>
-        <view width={734.61} height={L().h} borderRadius={33.39} color={t().surface.slice(0, 7) + 'e6'} border={{ width: 1.67, color: hex('#8ec8f054') }} />
+        <view width={734.61} height={L().h} borderRadius={33.39} color={t().surface.slice(0, 7) + 'e6'} border={{ width: 1.67, color: hex(theme().chipBorder.color) }} />
         <view
           x={1}
           y={focusRow().y}
@@ -159,13 +159,13 @@ export default function MergedCopyPicker(props) {
           height={focusRow().h}
           color={onCancel() ? t().accentA(0.2) : t().accentA(0.3)}
         />
-        <text fontFamily={uiFont('bold')} fontSize={33.39} x={41.07} y={L().titleY} lineHeight={39.07} color="#ffffffff">
+        <text fontFamily={uiFont('bold')} fontSize={33.39} x={41.07} y={L().titleY} lineHeight={39.07} color={theme().onSurface}>
           {$L('Select Server')}
         </text>
-        <text fontFamily={fontFor(L().subtitle || '')} fontSize={21.7} x={41.07} y={L().subtitleY || 0} lineHeight={25.4} color="#ffffff8a">
+        <text fontFamily={fontFor(L().subtitle || '')} fontSize={21.7} x={41.07} y={L().subtitleY || 0} lineHeight={25.4} color={theme().os(0.54)}>
           {L().subtitle || ' '}
         </text>
-        <view x={1} y={L().dividerY} width={732.61} height={1.67} color="#ffffff14" />
+        <view x={1} y={L().dividerY} width={732.61} height={1.67} color={theme().os(0.08)} />
         <view>
           <Index each={L().rows}>
             {(r, i) => (
@@ -176,7 +176,7 @@ export default function MergedCopyPicker(props) {
                   width={30}
                   height={30}
                   src={r().selected ? 'icons/d/radio_on.webp' : 'icons/d/radio_off.webp'}
-                  color={r().selected ? t().accent : '#ffffff8c'}
+                  color={r().selected ? t().accent : theme().os(0.55)}
                 />
                 <text
                   fontFamily={fontFor(r().label, 'bold')}
@@ -186,7 +186,7 @@ export default function MergedCopyPicker(props) {
                   lineHeight={1}
                   maxWidth={612}
                   maxLines={1}
-                  color="#ffffffff"
+                  color={theme().onSurface}
                 >
                   {r().label}
                 </text>
@@ -198,7 +198,7 @@ export default function MergedCopyPicker(props) {
                   lineHeight={1}
                   maxWidth={612}
                   maxLines={1}
-                  color="#ffffffb3"
+                  color={theme().os(0.7)}
                 >
                   {r().detail || ' '}
                 </text>
@@ -206,9 +206,9 @@ export default function MergedCopyPicker(props) {
             )}
           </Index>
         </view>
-        <view x={1} y={L().cancelDivider} width={732.61} height={1.67} color="#ffffff14" />
+        <view x={1} y={L().cancelDivider} width={732.61} height={1.67} color={theme().os(0.08)} />
         <view y={L().cancelY} width={734} height={L().cancelH} onPointerOver={() => !onCancel() && setCur(L().rows.length)} />
-        <text fontFamily={uiFont()} fontSize={26.71} x={41.07} y={L().cancelY + 23.37 + cssShift(dp(16))} lineHeight={31.25} color="#ffffff80">
+        <text fontFamily={uiFont()} fontSize={26.71} x={41.07} y={L().cancelY + 23.37 + cssShift(dp(16))} lineHeight={31.25} color={theme().os(0.5)}>
           {$L('Cancel')}
         </text>
       </view>

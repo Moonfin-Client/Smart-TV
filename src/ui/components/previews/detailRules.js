@@ -6,7 +6,8 @@ import { arrange, countSplit, applyButtonLimit, DETAIL_BUTTONS, DETAIL_ORDER_KEY
 import { DETAIL_METADATA, DETAIL_METADATA_ORDER_KEY, DETAIL_METADATA_HIDDEN_KEY } from '../../../utils/detailMetadataLayout.js'
 import { formatDetailReleaseDate } from '../../../utils/dateFormat.js'
 import { formatFileSize } from '../../../utils/formatFileSize.js'
-import { normalizeRatingStyle } from '../../../utils/personalRating.js'
+import { normalizeRatingStyle, ratingIntervalsOn } from '../../../utils/personalRating.js'
+import { getServerType } from '../../../services/jellyfinApi.js'
 import { getMediaBadges } from '../../../pages/Details/detailsMedia.js'
 import { splitNouveauActions } from '../../../pages/Details/nouveau/nouveauActionSplit.js'
 import { STAGE_BUTTON_CAP } from '../../../pages/Details/stage/stageRules.js'
@@ -38,7 +39,7 @@ export const detailMeta = (item, s) => arrange(DETAIL_METADATA, { order: s[DETAI
 
 // A 4K HDR film with surround sound, labeled by the same helper the details screen uses.
 const SAMPLE_MEDIA = { MediaSources: [{ Container: 'mkv', MediaStreams: [
-  { Type: 'Video', Width: 3840, VideoRangeType: 'HDR10', Codec: 'hevc' },
+  { Type: 'Video', Width: 3840, Height: 2160, VideoRangeType: 'HDR10', Codec: 'hevc' },
   { Type: 'Audio', Channels: 6, Codec: 'eac3' },
 ] }] }
 const SAMPLE_FILE_BYTES = 26.4 * 1024 * 1024 * 1024
@@ -59,7 +60,7 @@ const SAMPLE_ACTION_LOOKS = {
   favorite: () => ({ icon: 'icons/d/favorite.webp', label: $L('Favorite') }),
   personalRating: (s) => {
     const style = normalizeRatingStyle(s.personalRatingStyle)
-    return { icon: `icons/d/${ratingIcon(style, SAMPLE_USER_DATA)}.webp`, label: ratingLabel(style, SAMPLE_USER_DATA) }
+    return { icon: `icons/d/${ratingIcon(style, SAMPLE_USER_DATA)}.webp`, label: ratingLabel(style, SAMPLE_USER_DATA, ratingIntervalsOn(getServerType(), s.personalRatingIntervals)) }
   },
   playlist: () => ({ icon: 'icons/d/playlist.webp', label: $L('Add to Playlist') }),
 }

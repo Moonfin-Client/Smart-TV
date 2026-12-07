@@ -3,8 +3,8 @@ import { hex } from '../../color.js'
 import { tx } from '../../fx.js'
 import { Disc } from './LibraryTile.jsx'
 import StillLabels from '../details/StillLabels.jsx'
+import { theme } from '../../theme.js'
 
-const RING = { width: 3, color: hex('#ffffff') }
 const COVER = { resizeMode: { type: 'cover' } }
 const CLEAR = '#00000000'
 
@@ -49,7 +49,7 @@ export default function FavoriteTile(props) {
         </Show>
       </view>
       {/* Only the artwork rings, so a placeholder grows without one. */}
-      <view width={bw()} height={bh()} borderRadius={r()} color={CLEAR} border={RING} alpha={props.focused && c().image ? 1 : 0} transition={tx({ alpha: ease() })} />
+      <view width={bw()} height={bh()} borderRadius={r()} color={CLEAR} border={{ width: 3, color: hex(theme().focus) }} alpha={props.focused && c().image ? 1 : 0} transition={tx({ alpha: ease() })} />
       <view>
         <Show when={c().played}>
           <Disc x={o().cardW - 36} y={8} fill={o().watchedBg} icon="icons/lib_check.webp" ink={o().onBadge} />

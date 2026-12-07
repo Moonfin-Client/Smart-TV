@@ -1,57 +1,78 @@
-// The shuffle dialog at 1920x1080. Its 1620 by 920 content box sits at 150,80 inside 18px of padding
-// and a 1px border, and its rows stack 18 apart.
-const BOX = { x: 150, y: 80, w: 1620, h: 920 }
-// The posters fill the row left by the tallest panel (a meta line and two lines of compact ratings), so
-// they hold still from item to item. shuffleLayout.check.mjs keeps a focused one clear of the badge and
-// the panel.
-export const FOCUS = { scale: 1.16, lift: 10, halo: 3 }
-export const CARD = { w: 243, h: 365, gap: 38, y: 184, top: 147 }
-export const ACTION = { y: 939, h: 61, gap: 12, w: (1620 - 2 * 12) / 3 }
-const PICKER = { w: 682, x: 619, titleH: 66, rowH: 56, cancelH: 57, bodyH: 69, listMax: 820 - 2 - 66 - 57 }
+// Surprise me at 1920x1080: one centered panel for the questions and the pick, with the answers rail on
+// the left and the question beside it.
+export const PANEL = { x: 72, y: 40, w: 1776, h: 1000, r: 28 }
+export const BOX = { x: 116, y: 84, w: 1688 }
+export const RAIL = { x: 116, y: 236, w: 400, rowH: 64, doneH: 84, gap: 16 }
+export const MAIN = { x: 566, w: 1238 }
+// The options scroll inside this band, padded so a focused tile can grow. The buttons draw over its foot.
+export const OPTS = { y: 372, h: 560, pad: 14 }
+// Grid tiles are 16:9 pictures. Library tiles carry their name under the picture, since library art
+// often has its own title drawn in.
+export const GRID = { x: 580, cols: 4, gap: 30, w: 280, h: 158, caption: 112 }
+export const TILE = { h: 270, gap: 24 }
+export const BOTTOM = { y: 920, h: 75 }
+export const CHIP = { x: 125, y: 93, h: 52, gap: 12 }
+export const ACTIONS = { x: 124, y: 910, h: 76, gap: 18 }
+export const ALSO = { right: 1796, y: 836, w: 110, h: 150, gap: 17 }
+const BAR_GAP = 8
 
-// The cards' left edges, with the row centered in the dialog on whole pixels.
-export const cardXs = (count) => {
-  const span = count * CARD.w + Math.max(0, count - 1) * CARD.gap
-  const x0 = Math.round(BOX.x + (BOX.w - span) / 2)
+export const barXs = (count) => {
+  const w = (BOX.w - (count - 1) * BAR_GAP) / count
   const out = []
-  for (let i = 0; i < count; i++) out.push(x0 + i * (CARD.w + CARD.gap))
+  for (let i = 0; i < count; i++) out.push({ x: BOX.x + i * (w + BAR_GAP), w })
   return out
 }
 
-export const actionX = (i) => BOX.x + i * (ACTION.w + ACTION.gap)
-
-// Up or down between the rows lands on the one whose center is nearest.
-export const nearest = (centerX, lefts, w) => {
-  let best = 0
-  lefts.forEach((x, i) => {
-    if (Math.abs(x + w / 2 - centerX) < Math.abs(lefts[best] + w / 2 - centerX)) best = i
+// The rail's rows, answered ones taller since they show the answer.
+export const railYs = (done) => {
+  const out = []
+  let y = RAIL.y
+  done.forEach((d) => {
+    out.push(y)
+    y += (d ? RAIL.doneH : RAIL.rowH) + RAIL.gap
   })
-  return best
+  return out
 }
 
-// The info panel grows with its meta line (33 high, or 0 when there's nothing to say) and the
-// compact ratings under it, and the card row above takes what's left.
-export const panelLayout = (metaH, ratingsH) => {
-  const h = 30 + 33 + 8 + metaH + ratingsH + 12 + 102
-  const y = ACTION.y - 18 - h
-  const top = y + 15
-  return {
-    y, h, titleY: top, metaY: top + 41, ratingsY: top + 41 + metaH, overviewY: top + 41 + metaH + ratingsH + 12,
-    rowH: y - 18 - CARD.top,
-  }
+export const tileW = (count) => (MAIN.w - (count - 1) * TILE.gap) / count
+
+export const gridCell = (i, h) => ({
+  x: (i % GRID.cols) * (GRID.w + GRID.gap),
+  y: Math.floor(i / GRID.cols) * (h + GRID.gap),
+})
+
+// Where an arrow takes focus in a grid of `count` with `cols` columns. -1 means it leaves the grid: left
+// from the first column for the rail, down from the last row for the buttons.
+export const gridMove = (i, dir, count, cols) => {
+  const col = i % cols
+  if (dir === 'left') return col === 0 ? -1 : i - 1
+  if (dir === 'right') return col === cols - 1 || i === count - 1 ? i : i + 1
+  if (dir === 'up') return i < cols ? i : i - cols
+  if (i + cols < count) return i + cols
+  const lastRow = count - 1 - ((count - 1) % cols)
+  return i < lastRow ? count - 1 : -1
 }
 
-// A picker is as tall as its list, up to 820, and centered. Loading and empty say so in one line.
-export const pickerLayout = (rows, message) => {
-  const listH = message ? PICKER.bodyH : Math.min(rows * PICKER.rowH, PICKER.listMax)
-  const h = 2 + PICKER.titleH + listH + PICKER.cancelH
-  return { listH, h, y: (1080 - h) / 2 }
-}
-
-// Scrolls the least that brings focused row i into view.
-export const pickerScroll = (i, scroll, viewH) => {
-  const top = i * PICKER.rowH
+// Scrolls the least that brings grid tile i, h high, into view.
+export const gridScroll = (i, scroll, h) => {
+  const top = Math.floor(i / GRID.cols) * (h + GRID.gap)
   if (top < scroll) return top
-  if (top + PICKER.rowH > scroll + viewH) return top + PICKER.rowH - viewH
+  if (top + h > scroll + OPTS.h) return top + h - OPTS.h
   return scroll
+}
+
+export const rowXs = (widths, x0, gap) => {
+  const out = []
+  let x = x0
+  widths.forEach((w) => {
+    out.push(x)
+    x += w + gap
+  })
+  return out
+}
+
+export const alsoXs = (count) => {
+  const out = []
+  for (let i = 0; i < count; i++) out.push(ALSO.right - (count - i) * ALSO.w - (count - 1 - i) * ALSO.gap)
+  return out
 }

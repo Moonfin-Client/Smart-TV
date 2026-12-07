@@ -9,12 +9,12 @@ import { roundedZoom } from '../../../ui/components/home/zoomShader.js'
 import SectionModal from './SectionModal.jsx'
 import { cssShift, fontFor } from '../../../ui/text.js'
 import { hex } from '../../../ui/color.js'
-import { shadowColor, sideNavRoom, theme } from '../../../ui/theme.js'
+import { rgba, shadowColor, sideNavRoom, theme } from '../../../ui/theme.js'
 import { wrapLines } from '../../../ui/components/details/measure.js'
 import { getServerType } from '../../../services/jellyfinApi.js'
 import { formatDetailReleaseDate } from '../../../utils/dateFormat.js'
-import { getBackdropId, getImageUrl } from '../../../utils/helpers.js'
-import { scrimSrc } from '../../../utils/scrimImage.js'
+import { getBackdropId } from '../../../utils/helpers.js'
+import { scrimFor, scrimSrc } from '../../../utils/scrimImage.js'
 import { checkSeerr } from '../../../state/seerr.js'
 import { buildMediaFacts } from '../../../utils/seerrMediaFacts.js'
 import { sortLabel } from '../nouveau/nouveauCollectionSort.js'
@@ -23,6 +23,7 @@ import { actionRow } from '../modern/actions.js'
 import { overviewHeight } from '../modern/hero.js'
 import { detailTokens } from '../modern/tokens.js'
 import { layoutSpotlightHero, seerrPillsOf } from './hero.js'
+import { detailBackdropUrls, glassBackdropUrl } from '../detailsBackdropCycle.js'
 import { heroWidth, spotlightCardFor, spotlightCardsFor, spotlightMetaPieces, summaryCardHeight, summaryCardWidth } from './cards.js'
 import { spotlightCardFallbackUrl } from './spotlightImages.js'
 import { loadSeerrPersonCredits, seerrPersonCards } from '../seerrPersonCredits.js'
@@ -32,11 +33,11 @@ import { detailOriginalTitleSubtitle, eligibleOriginalTitle, formatInlineTitle }
 // of summary cards along the bottom, each opening a panel with the sections it sums up. The page
 // scrolls only when the hero runs into the band, and the band slides sideways to keep the focused
 // card on screen.
-const SCRIM = [
-  { to: 'right', rgb: '11, 13, 16', stops: [[0, 1], [0.35, 0.9], [0.6, 0.45], [0.85, 0]] },
-  { to: 'top', rgb: '11, 13, 16', stops: [[0, 1], [0.45, 0.8], [0.8, 0]] },
-  { at: [0.5, 0.5], rgb: '11, 13, 16', stops: [[0.7, 0], [1, 0.32]] },
-]
+const SCRIM = scrimFor((page) => [
+  { to: 'right', rgb: page, stops: [[0, 1], [0.35, 0.9], [0.6, 0.45], [0.85, 0]] },
+  { to: 'top', rgb: page, stops: [[0, 1], [0.45, 0.8], [0.8, 0]] },
+  { at: [0.5, 0.5], rgb: page, stops: [[0.7, 0], [1, 0.32]] },
+])
 const CARD_SCRIM = [{ to: 'bottom', rgb: '0, 0, 0', stops: [[0.35, 0.05], [0.65, 0.45], [1, 0.85]] }]
 const PAD = 40
 const SCROLL_PADDING = 24
@@ -52,7 +53,6 @@ const EASE = { duration: 150, easing: 'ease-out' }
 const FADE = { duration: 150 }
 const EDGE = hex('#ffffff1f')
 // The focused card's glow, drawn by a clear node the size of the card.
-const GLOW = { color: shadowColor('#ffffff59'), x: 0, y: 0, blur: 12, spread: 0 }
 // Card art keeps its top when it's cropped.
 const TOP_COVER = { resizeMode: { type: 'cover', clipY: 0 } }
 
@@ -129,7 +129,7 @@ export default function Spotlight(props) {
     const type = getServerType()
     const backId = getBackdropId(it)
     if (!back || it._externalBackdropUrl || !backId || (type !== 'jellyfin' && type !== 'emby')) return null
-    return { src: `${getImageUrl(server, backId, 'Backdrop', { maxWidth: 640, quality: 90 })}&blur=3`, shade: shadeColor, scrim: scrimUrl }
+    return { src: glassBackdropUrl(back), shade: shadeColor, scrim: scrimUrl }
   }
 
   const paint = (bag) => {
@@ -158,11 +158,11 @@ export default function Spotlight(props) {
     // The backdrop and its scrim. The blur setting only sets how dark the shade under the scrim is.
     const blur = Number(s.backdropBlurDetail != null ? s.backdropBlurDetail : 20)
     const opacity = Math.min(1, blur / 25)
-    const backId = getBackdropId(it)
-    const backdropUrl = it._externalBackdropUrl || (backId ? getImageUrl(server, backId, 'Backdrop', { maxWidth: 1920, quality: 90 }) : null)
-    const back = s.detailsBackdropEnabled !== false && backdropUrl ? backdropUrl : ''
+    // Cards with no art of their own take the first backdrop, which holds still while the page's backdrops change.
+    const backdropUrl = it._externalBackdropUrl || detailBackdropUrls(server, it)[0] || null
+    const back = s.detailsBackdropEnabled !== false && backdropUrl ? bag.backdropUrl || backdropUrl : ''
     const shadeColor = theme().scrimA(opacity * (isPerson ? 0.4 : 0.8))
-    const scrimUrl = scrimSrc(SCRIM, 0.3 + 0.7 * opacity)
+    const scrimUrl = scrimSrc(SCRIM(theme().pageRgb), 0.3 + 0.7 * opacity)
     setBackdrop(back)
     setShade(shadeColor)
     setScrim(scrimUrl)
@@ -438,12 +438,12 @@ export default function Spotlight(props) {
         return true
       }}
     >
-      <view alpha={painted() ? 1 : 0} width={1920} height={1080} color="#0b0d10ff" />
+      <view alpha={painted() ? 1 : 0} width={1920} height={1080} color={theme().page} />
       <view alpha={backdrop() ? 1 : 0} width={1920} height={1080} src={backdrop() || undefined} textureOptions={{ resizeMode: { type: 'cover' } }} />
       <view width={1920} height={1080} color={shade()} />
       <view alpha={scrim() ? 1 : 0} width={1920} height={1080} src={scrim() || undefined} />
 
-      <view y={-pscroll()} width={1920} height={contentH()} alpha={painted() ? 1 : 0}>
+      <view y={-pscroll()} width={1920} height={contentH()} alpha={painted() && !props.held ? 1 : 0}>
         <Draw list={hero()} />
         <Overview
           ref={(n) => (overview = n)}
@@ -498,7 +498,7 @@ export default function Spotlight(props) {
                 const on = () => isFocus(c().i)
                 return (
                   <view x={c().x} width={CARD_W + 2} height={CARD_H + 2} pivot={0.5} transition={{ scale: EASE }} scale={on() ? 1.03 : 1}>
-                    <view width={CARD_W + 2} height={CARD_H + 2} borderRadius={14} color="#00000000" shadow={GLOW} transition={{ alpha: FADE }} alpha={on() ? 1 : 0} />
+                    <view width={CARD_W + 2} height={CARD_H + 2} borderRadius={14} color="#00000000" shadow={{ color: shadowColor(rgba(theme().focus, 0.35)), x: 0, y: 0, blur: 12, spread: 0 }} transition={{ alpha: FADE }} alpha={on() ? 1 : 0} />
                     <CardArt src={c().img} on={on()} />
                     <view x={1} y={1} width={CARD_W} height={CARD_H} borderRadius={13} src={cardScrim || undefined} />
                     <view width={CARD_W + 2} height={CARD_H + 2} borderRadius={14} color="#00000001" border={{ width: 1, color: EDGE }} />

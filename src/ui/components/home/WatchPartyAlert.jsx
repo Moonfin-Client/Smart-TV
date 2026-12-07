@@ -3,6 +3,9 @@ import { createMemo, createSignal, onMount } from 'solid-js'
 import { avatarColor } from '../party/feed.js'
 import { cssShift, fontFor, uiFont } from '../../text.js'
 import { tx } from '../../fx.js'
+import { theme } from '../../theme.js'
+import { getStore } from '../../../state/store.js'
+import { alertPartyColors } from '../party/partyColors.js'
 
 // The alert for a Watch Party that just started: a card in the top right corner with the party's
 // poster, who started it, what and how many, a note that it leads the Watch Parties row, and a bar
@@ -11,12 +14,16 @@ import { tx } from '../../fx.js'
 // Props: `head`, `line`, `host`, `poster` (partyRooms.alertOf).
 
 const W = 642
-const EDGE = { width: 1, color: 0x333333ff }
 const COVER = { resizeMode: { type: 'cover' } }
 
 export default function WatchPartyAlert(props) {
   const [lineH, setLineH] = createSignal(33)
   const [running, setRunning] = createSignal(false)
+  // Redrawn on a theme change, which bumps settingsVersion.
+  const C = createMemo(() => {
+    void getStore().settingsVersion
+    return alertPartyColors(theme())
+  })
   const note = $L("It's first in Watch Parties on Home")
   // The text column starts after the poster, or at the padding without one.
   const textX = () => (props.poster ? 127 : 23)
@@ -28,7 +35,7 @@ export default function WatchPartyAlert(props) {
   onMount(() => setTimeout(() => setRunning(true), 0))
   return (
     <view x={1218} y={36} width={W} height={h()}>
-      <view width={W} height={h()} borderRadius={20} color="#1e1e1eff" border={EDGE} />
+      <view width={W} height={h()} borderRadius={20} color={C().panel} border={C().edge} />
       <view x={1} y={1} width={640} height={h() - 2} borderRadius={19} clipping>
         <view alpha={props.poster ? 1 : 0} x={22} y={22} width={84} height={126} borderRadius={10} src={props.poster || undefined} textureOptions={COVER} />
         <view x={textX() - 1} y={22} width={38} height={38} borderRadius={19} color={avatarColor(props.host)}>
@@ -44,7 +51,7 @@ export default function WatchPartyAlert(props) {
           lineHeight={33}
           maxWidth={textW() - 50}
           maxLines={1}
-          color="#ffffffff"
+          color={C().head}
         >
           {props.head}
         </text>
@@ -55,18 +62,18 @@ export default function WatchPartyAlert(props) {
           fontSize={20}
           lineHeight={33}
           maxWidth={textW()}
-          color="#d6d6d6ff"
+          color={C().line}
           onEvent={{ loaded: (_, e) => e && e.type === 'text' && e.dimensions.h && setLineH(e.dimensions.h) }}
         >
           {props.line}
         </text>
-        <text x={textX() - 1} y={76 + lineH() + cssShift(18)} fontFamily={uiFont()} fontSize={18} lineHeight={33} maxWidth={textW()} color="#a8a8a8ff">
+        <text x={textX() - 1} y={76 + lineH() + cssShift(18)} fontFamily={uiFont()} fontSize={18} lineHeight={33} maxWidth={textW()} color={C().note}>
           {note}
         </text>
-        <view y={bodyH()} width={640} height={5} color="#2a2a2aff">
+        <view y={bodyH()} width={640} height={5} color={C().track}>
           <view
             height={5}
-            color="#00a4dcff"
+            color={C().bar}
             width={running() ? 0 : 640}
             transition={tx(running() ? { width: { duration: 8000, easing: 'linear' } } : undefined)}
           />

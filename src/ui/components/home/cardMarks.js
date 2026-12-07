@@ -2,12 +2,13 @@
 // whether a Live TV recording is incomplete (services/incompleteRecordings.js) and its anime marker
 // (services/animeMarkersApi.js), with the art a label draws. Each card watches its own item and
 // redraws only when its answer changes.
-import { posterBadgesFor, posterBadgesPerCorner, posterLabelsBase, watchPosterBadges } from '../../../services/posterBadgesApi.js'
+import { posterBadgesFor, posterBadgesPerCorner, posterLabelLook, posterLabelsBase, watchPosterBadges } from '../../../services/posterBadgesApi.js'
 import { audioForItem, fetchItemMarkers, fetchSeriesMarkers, markerForEpisode } from '../../../services/animeMarkersApi.js'
 import { incompleteRecordingFor, onIncompleteRecordings } from '../../../services/incompleteRecordings.js'
 import { coreIconPath } from '../../../utils/coreIconPaths.js'
 import { cssShift, fontFor, textWidth } from '../../text.js'
 import { labelNodes, posterLabelBoxes } from './posterLabels.js'
+import { markerPills } from '../player/animePills.js'
 
 const NONE = []
 const ART_PX = 48
@@ -89,10 +90,12 @@ export const watchMarks = (card, changed) => {
   const labelsId = card && card.labelsId
   const itemId = raw && raw.Id
   const anime = card && card.anime
-  let seen = { badges: labelsId ? posterBadgesFor(labelsId) : NONE, incomplete: !!incompleteRecordingFor(itemId), anime: null }
+  // The look is watched too, so an anime pill drawn before it arrived picks it up on a card with no
+  // labels of its own.
+  let seen = { badges: labelsId ? posterBadgesFor(labelsId) : NONE, incomplete: !!incompleteRecordingFor(itemId), anime: null, look: posterLabelLook() }
   const check = () => {
-    const now = { badges: labelsId ? posterBadgesFor(labelsId) : NONE, incomplete: !!incompleteRecordingFor(itemId), anime: seen.anime }
-    if (now.badges === seen.badges && now.incomplete === seen.incomplete) return
+    const now = { badges: labelsId ? posterBadgesFor(labelsId) : NONE, incomplete: !!incompleteRecordingFor(itemId), anime: seen.anime, look: posterLabelLook() }
+    if (now.badges === seen.badges && now.incomplete === seen.incomplete && now.look === seen.look) return
     seen = now
     changed()
   }
@@ -119,10 +122,23 @@ export const watchMarks = (card, changed) => {
   }
 }
 
+const OUTLINED = { style: 'outline', opacity: 100, size: 'medium', shape: 'rounded' }
+
+// The marker's first pill, in the admin's label look on a card that shows labels so it matches them.
+const animeLabel = (anime, labelled) => {
+  const p = anime ? markerPills(anime.marker, anime.audio, true)[0] : null
+  if (!p) return null
+  const look = labelled ? posterLabelLook() : null
+  return { ...(look || OUTLINED), label: p.label, color: p.color, textColor: look ? '' : p.text, corner: 'topLeft', icon: '', own: true }
+}
+
 // The label sets a card draws over art `w` by `h`: [{ k, right, nodes }], left corners and right
 // ones apart. `card` carries the corner offsets cards.js worked out (labelsTop, labelsTopRight,
-// labelsBottom). Episode stills pass their own `scale` and `inset`.
-export const labelSets = (badges, card, w, h, incomplete, onArt, { scale = 0.85, inset = 8 } = {}) => {
+// labelsBottom). `anime` is the card's anime marker, drawn as the first top left label. Episode
+// stills pass their own `scale` and `inset`.
+export const labelSets = (badges, card, w, h, incomplete, onArt, { scale = 0.85, inset = 8, anime = null } = {}) => {
+  const own = animeLabel(anime, card.labelsId)
+  if (own) badges = [own, ...(badges || NONE)]
   if (!badges || !badges.length) return NONE
   const art = env(onArt)
   const boxes = posterLabelBoxes(

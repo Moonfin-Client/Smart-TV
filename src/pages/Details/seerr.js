@@ -5,7 +5,7 @@
 // ui/components/seerr/SeerrStatusDownloads.jsx (withDownloads, pollSeerr).
 import $L from '../../services/i18n.js'
 import * as seerrApi from '../../services/seerrApi.js'
-import { api } from '../../services/jellyfinApi.js'
+import { api, getServerType, getServerUrl } from '../../services/jellyfinApi.js'
 import { checkSeerr } from '../../state/seerr.js'
 import { MEDIA_STATUS, REQUEST_STATUS } from '../../utils/seerrStatus.js'
 import { getStatusPills, isSeasonRerequestable, seasonMarkerStatus } from '../../utils/seerrBadges.js'
@@ -13,7 +13,7 @@ import { cancelableRequests, isContinuingSeries, requestOfferFor, seasonNumbersO
 import { hasMediaFacts } from '../../utils/seerrMediaFacts.js'
 import { normalizeMediaItem } from '../../utils/seerrHomeRows.js'
 import { streamingProviders as providersFor, streamingRegion } from '../../utils/seerrStreaming.js'
-import { IDLE, bestSearchMatch, isSeriesPart, seerrTargetFor, seriesTargetFrom } from '../../utils/seerrTarget.js'
+import { IDLE, bestSearchMatch, isSeerrOnlyItem, isSeriesPart, seerrTargetFor, seriesTargetFrom } from '../../utils/seerrTarget.js'
 
 const IDLE_OVERLAY = {
   isActive: false, loading: false, details: null, statusPills: [], seasonMarkers: new Map(), similarCards: [], recommendationCards: [],
@@ -52,8 +52,34 @@ const resolveTarget = async (item) => {
   return { ...target, mediaId: match.id, mediaType: match.mediaType === 'tv' || match.mediaType === 'movie' ? match.mediaType : target.mediaType }
 }
 
+const SILO_ISSUE_KINDS = { Movie: 'movie', Series: 'series', Season: 'season', Episode: 'episode' }
+
+// What Silo's issue reporting files a library title under, or null for anything it can't take.
+const siloIssueKind = (item) => (item && item.Id && !isSeerrOnlyItem(item) && SILO_ISSUE_KINDS[item.Type]) || null
+
+// On Silo, Report Issue goes to Silo's own issues and doesn't need Seerr to know the title. Undefined off Silo (the
+// Seerr side decides), null when Silo doesn't take reports for this title or viewer. Seerr's own report flow never
+// runs on Silo, and another server's item would be filed against the active Silo, so both get no Report Issue.
+const loadSiloIssues = async (item) => {
+  if (getServerType() !== 'silo') return undefined
+  const foreign = item && item._serverUrl && item._serverUrl !== getServerUrl()
+  const kind = !foreign && siloIssueKind(item)
+  if (!kind) return null
+  await Promise.resolve(checkSeerr()).catch(() => null)
+  const status = await seerrApi.siloIssueStatus().catch(() => ({ allowed: false }))
+  if (!status) return undefined
+  if (!status.allowed) return null
+  return { kind, contentId: item.Id, categories: status.categories, sharedWithTracker: status.sharedWithTracker }
+}
+
 // `showsSection` is the viewer's detail sections setting.
 export const loadSeerrOverlay = async (item, showsSection) => {
+  const [overlay, siloIssues] = await Promise.all([loadSeerrSide(item, showsSection), loadSiloIssues(item)])
+  if (siloIssues === undefined) return overlay
+  return { ...overlay, showsReportIssue: Boolean(siloIssues), siloIssues }
+}
+
+const loadSeerrSide = async (item, showsSection) => {
   const seerr = await Promise.resolve(checkSeerr()).catch(() => null)
   if (!seerr || !seerr.available || item.Type === 'Person') return idleSeerr()
   const target = await resolveTarget(item)

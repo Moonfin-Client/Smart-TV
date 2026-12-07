@@ -32,7 +32,10 @@ import {
 import { saveAudioPref, saveSubtitlePref } from '../../../services/subtitlePrefs.js'
 import { fromServerStream } from '../../../utils/seriesTrackPrefs.js'
 import { audioTrackDetail, isExternalSubtitleStream, numberedTrackName, subtitleTrackDetail } from '../../../utils/trackLabels.js'
-import { clampRating, clearedRatingPatch, displayRatingLikes, numericRatingPatch, personalRatingOf, starsFromRating, thumbRatingPatch } from '../../../utils/personalRating.js'
+import {
+  clearedRatingPatch, displayRatingLikes, formatPersonalRatingNumber, numericRatingPatch,
+  personalRatingMaxDecimals, personalRatingOf, snapPersonalRatingToGrid, starsFromRating, stepPersonalRating, thumbRatingPatch,
+} from '../../../utils/personalRating.js'
 import { playedFilterOptions, playlistSortOptions, PLAYLIST_SORT_RANDOM, SORT_DIR_ASC, SORT_DIR_DESC } from '../../../utils/playlistSortFilter.js'
 import { getStore, toast } from '../../../state/store.js'
 import { freshOtherOwners, ownersCoverServer, sharedDeleteText } from '../../../services/recordingOwners.js'
@@ -346,14 +349,11 @@ export default function DetailModals(props) {
         variant: 'track',
         title: $L('Select Version'),
         items: it.MediaSources.map((src, i) => {
-          const video = streamsOf(src, 'Video')[0]
-          const w = video && video.Width
-          const res = w >= 3800 ? '4K' : w >= 1900 ? '1080p' : w >= 1260 ? '720p' : w ? `${w}p` : ''
           const rate = src.Bitrate ? `${(src.Bitrate / 1000000).toFixed(1)} Mbps` : ''
           return {
             id: String(i), label: src.Name || `${$L('Version')} ${i + 1}`,
             detail: [
-              res, (src.Container || '').toUpperCase(), rate, src.RunTimeTicks > 0 ? formatPlaybackDuration(src.RunTimeTicks / 1e7) : '', formatFileSize(src.Size),
+              (src.Container || '').toUpperCase(), rate, src.RunTimeTicks > 0 ? formatPlaybackDuration(src.RunTimeTicks / 1e7) : '', formatFileSize(src.Size),
             ].filter(Boolean).join(' · '),
             selected: i === tr.version,
           }
@@ -436,7 +436,7 @@ export default function DetailModals(props) {
       toSubtitleLanguage(s.subtitleLanguage, cur && cur.Language, audios[tracks.audio] && audios[tracks.audio].Language, subs[0] && subs[0].Language),
     )
     subCtx = { item, version: tracks.version }
-    raise('subsearch', { itemId: item.Id, languages })
+    raise('subsearch', { itemId: item.Id, mediaSourceId: ms && ms.Id, languages })
   }
   // The server saves the file and only then lists it, so the new track is waited for.
   const onRemoteSubtitlePick = async (result) => {
@@ -445,7 +445,7 @@ export default function DetailModals(props) {
     const old = subsOf(item).map((x) => x.Index)
     await api.downloadRemoteSubtitle(item.Id, result.id)
     const appeared = await pollForSubtitleAppearance(async () => {
-      const position = subsOf((await api.getItemMediaInfo(item.Id)) || {}).findIndex((x) => old.indexOf(x.Index) < 0)
+      const position = subsOf((await api.getItemMediaInfo(item.Id, { subtitles: true })) || {}).findIndex((x) => old.indexOf(x.Index) < 0)
       return position >= 0 ? { position } : null
     })
     if (!appeared) return remoteSubtitleNotAppearedMessage()
@@ -467,14 +467,16 @@ export default function DetailModals(props) {
     raise('trailers', { choices, item })
   }
 
-  // Rate: thumbs, half stars or a score out of ten, all saved to the same score.
-  h.openRating = (item, style) => {
+  // Rate: thumbs, stars or a score out of ten at the configured interval, all saved to the same score.
+  h.openRating = (item, style, intervals) => {
     const ud = item.UserData || {}
-    const draft = { v: clampRating(personalRatingOf(ud) == null ? 0 : personalRatingOf(ud)) }
+    const maxDecimals = personalRatingMaxDecimals(style, intervals)
+    const draft = { v: snapPersonalRatingToGrid(personalRatingOf(ud), style, intervals) }
     const spec = () => {
       const base = {
         kind: 'rating', title: $L('Rate'), style, likes: displayRatingLikes(ud), stars: starsFromRating(draft.v),
-        scoreLabel: $L('{rating} / 10').replace('{rating}', draft.v), hint: $L('{rating} / 5').replace('{rating}', starsFromRating(draft.v)),
+        scoreLabel: $L('{rating} / 10').replace('{rating}', formatPersonalRatingNumber(draft.v, maxDecimals)),
+        hint: $L('{rating} / 5').replace('{rating}', formatPersonalRatingNumber(starsFromRating(draft.v), maxDecimals)),
       }
       const buttons = [{ id: 'cancel', label: $L('Cancel') }]
       if (style !== 'thumbs') buttons.push({ id: 'save', label: $L('Save') })
@@ -494,7 +496,7 @@ export default function DetailModals(props) {
     show('dialog', {
       dialog: spec(),
       onAdjust: (d) => {
-        draft.v = clampRating(draft.v + d * 0.5)
+        draft.v = stepPersonalRating(draft.v, style, intervals, d > 0)
         setDialog({ ...spec(), initial: 'stars' })
       },
       onPick: (id) => {
@@ -502,7 +504,7 @@ export default function DetailModals(props) {
         if (id === 'like' || id === 'dislike') return save(thumbRatingPatch(id === 'like'), () => api.setRating(item.Id, id === 'like'))
         if (id === 'clear') return save(clearedRatingPatch(), () => api.clearRating(item.Id))
         if (id === 'down' || id === 'up') {
-          draft.v = clampRating(id === 'up' ? Math.floor(draft.v) + 1 : Math.ceil(draft.v) - 1)
+          draft.v = stepPersonalRating(draft.v, style, intervals, id === 'up')
           setDialog({ ...spec(), initial: id })
           return
         }
@@ -848,7 +850,7 @@ export default function DetailModals(props) {
         />
       </Match>
       <Match when={mode() === 'subsearch'}>
-        <SubtitleSearch ref={ref} variant="details" itemId={a().itemId} languages={a().languages} onRemoteSubtitlePick={onRemoteSubtitlePick} onSubtitleSearchClose={close} />
+        <SubtitleSearch ref={ref} variant="details" itemId={a().itemId} mediaSourceId={a().mediaSourceId} languages={a().languages} onRemoteSubtitlePick={onRemoteSubtitlePick} onSubtitleSearchClose={close} />
       </Match>
       <Match when={mode() === 'more'}>
         <OverflowMenu

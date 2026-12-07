@@ -5,6 +5,7 @@ import {mediaPreviewMode, mediaPreviewSettings} from '../../utils/mediaPreviewMo
 import {homeBackdropStyle, homeBackdropSettings} from '../../utils/homeBackdropStyle.js';
 import {studioRowSortBy} from '../../utils/studioRowSort.js';
 import {ratingKey} from '../../utils/ratingSources.js';
+import {effectivePersonalRatingIntervals, fractionalRatings, normalizeRatingStyle} from '../../utils/personalRating.js';
 import {retrySubtitleFont, subtitleFontFailed} from '../../services/subtitleFonts.js';
 import {toggleHideWatched} from '../../utils/hideWatchedRecentRows.js';
 import {newReleaseKindsOf} from '../../utils/mediaBarNewRelease.js';
@@ -37,7 +38,6 @@ import {
 	getGenresRowItemFilterOptions,
 	getHomeRowSortOptions, getPlaylistCollectionSortOptions, getStudioSortOptions,
 	getHomeBackdropStyleOptions,
-	getHomeRowsStyleOptions,
 	getBookLibraryStyleOptions,
 	getLibraryStyleOptions,
 	getDateFormatOptions,
@@ -73,6 +73,7 @@ import {
 	getPassthroughModeOptions,
 	getPerformanceModeOptions,
 	getPersonalRatingStyleOptions,
+	getPersonalRatingIntervalOptions,
 	getPlaybackTimeDisplayOptions,
 	getPlaybackTimeSlotOptions,
 	getPosterSizeOptions,
@@ -124,6 +125,7 @@ import {
 import {overlaySwatchColor} from '../../theme/overlayColors.js';
 import {getKeyboardStyleOptions} from '../../ui/components/account/keyboardStyles.js';
 import {MAX_SUBTITLE_DOWNLOAD_LANGUAGES} from '../../ui/components/modals/remoteSubtitleUtils.js';
+import {anyRowIs, everyRowShowsBand, mixesSpacing, rowTypesOf} from '../../utils/homeRowTypes.js';
 
 // Every settings screen as data. Settings.jsx draws it and the search index reads it, so a
 // row only has to be written once.
@@ -244,6 +246,8 @@ const whenCertificateChoice = (ctx) => ctx.isWebOS || ctx.isVega || ctx.isXbox;
 // Samsung sets decode AC3 and E-AC3 themselves, so these two toggles only do anything on webOS
 const whenWebOSPassthrough = (ctx) => whenPassthrough(ctx) && ctx.isWebOS;
 const whenWatchParties = (ctx) => ctx.settings.syncplayEnabled !== false;
+// Plex has one backdrop per item, so a details page there has none to move through.
+const whenBackdropCycling = (ctx) => ctx.settings.detailsBackdropEnabled !== false && ctx.serverType !== 'plex';
 // The drift correction rows are for SyncPlay groups and Moonbase's rooms. Silo's own rooms correct drift themselves.
 const whenDriftCorrection = (ctx) => whenWatchParties(ctx) && ctx.serverType !== 'silo';
 const whenSyncCorrection = (ctx) => whenDriftCorrection(ctx) && ctx.settings.syncPlayAdvancedCorrectionEnabled !== false;
@@ -507,7 +511,7 @@ export const SETTINGS_SCHEMA = [
 					{kind: KIND.SLIDER, key: 'navbarOpacity', label: () => $L('Navbar Opacity'), min: 0, max: 100, step: 5, format: percent, icon: 'opacity'},
 					{kind: KIND.TOGGLE, key: 'navbarAlwaysExpanded', label: () => $L('Always Expand Navbar Labels'), desc: () => $L('Always show text labels in the top navigation bar'), icon: 'unfold_more', when: (ctx) => ctx.settings.navbarPosition !== 'left'},
 					{kind: KIND.SECTION, id: 'navButtons', label: () => $L('Buttons')},
-					{kind: KIND.TOGGLE, key: 'showShuffleButton', label: () => $L('Show Shuffle Button'), desc: () => $L('Show the shuffle button in the navigation bar'), icon: 'shuffle'},
+					{kind: KIND.TOGGLE, key: 'showShuffleButton', label: () => $L('Show Surprise Me Button'), desc: () => $L('Show the Surprise me button in the navigation bar'), icon: 'featured_seasonal_and_gifts'},
 					{kind: KIND.OPTION, key: 'shuffleContentType', label: () => $L('Shuffle Content Type Filter'), options: getContentTypeOptions, fallback: () => $L('Movies & TV Shows'), icon: 'shuffle', when: (ctx) => ctx.settings.showShuffleButton, valueAsSubtitle: true},
 					{kind: KIND.TOGGLE, key: 'showGenresButton', label: () => $L('Show Genres Button'), desc: () => $L('Show the genres button in the navigation bar'), icon: 'theater_comedy'},
 					{kind: KIND.TOGGLE, key: 'showFavoritesButton', label: () => $L('Show Favorites Button'), desc: () => $L('Show the favorites button in the navigation bar'), icon: 'favorite'},
@@ -530,19 +534,15 @@ export const SETTINGS_SCHEMA = [
 				description: () => $L('Rows, media bar, looks, and external sources'),
 				rows: [
 					{kind: KIND.SECTION, id: 'contents', label: () => $L('Contents')},
-					{kind: KIND.NAV, id: 'homeRows', label: () => $L('Rows'), desc: () => $L('Turn rows on or off and change their order'), icon: 'list', action: (ctx) => ctx.actions.openHomeRows()},
+					{kind: KIND.NAV, id: 'homeRows', label: () => $L('Rows'), desc: () => $L('Turn rows on or off, change their order and pick how each one looks'), icon: 'list', keywords: () => [$L('Row Type'), $L('Carousel'), $L('Modern'), $L('Classic'), $L('Image Type'), $L('Details')], action: (ctx) => ctx.actions.openHomeRows()},
 					{kind: KIND.NAV, id: 'rowOptions', label: () => $L('Row Options'), desc: () => $L('Sorting and content for each row'), icon: 'tune', action: (ctx) => ctx.actions.openScreen('appearance', 'rowOptions', 'setting-rowOptions')},
 					{kind: KIND.NAV, id: 'mediaBar', label: () => $L('Media Bar'), desc: () => $L('Featured content, appearance'), icon: 'featured_play_list', action: (ctx) => ctx.actions.openScreen('appearance', 'mediaBar', 'setting-mediaBar')},
 					{kind: KIND.SECTION, id: 'looks', label: () => $L('Looks')},
-					{kind: KIND.OPTION, key: 'homeRowsStyle', label: () => $L('Row Type'), desc: () => $L('Classic keeps per-row image type and info overlay. Modern uses portrait-to-backdrop rows.'), options: getHomeRowsStyleOptions, fallback: () => $L('Modern'), icon: 'view_carousel'},
-					{kind: KIND.TOGGLE, key: 'modernCardsOnMyMediaRow', label: () => $L('Modern cards on My Media row'), desc: () => $L('Display customizable posters that expand on focus. Disable to always show landscape thumbnail.'), icon: 'photo_library_outlined', when: (ctx) => ctx.settings.homeRowsStyle !== 'v1'},
-					{kind: KIND.OPTION, key: 'modernCardTransitionSpeed', label: () => $L('Modern Cards Transition Speed'), desc: () => $L('Adjusts animation speed when expanding focused modern cards'), options: getModernCardTransitionSpeedOptions, fallback: () => $L('Off'), icon: 'auto_awesome_motion_outlined', when: (ctx) => ctx.settings.homeRowsStyle !== 'v1'},
-					{kind: KIND.SLIDER, key: 'classicHomeRowsPadding', label: () => $L('Row Padding'), desc: () => $L('Customize padding between home rows'), min: 10, max: 130, step: 20, format: pixels, icon: 'unfold_more', when: (ctx) => ctx.settings.homeRowsStyle === 'v1' && !ctx.settings.fullScreenRows && !ctx.settings.homeRowOverlay},
-					{kind: KIND.SLIDER, key: 'modernHomeRowsPadding', label: () => $L('Row Padding'), desc: () => $L('Customize padding between home rows'), min: 360, max: 560, step: 20, format: pixels, icon: 'unfold_more', when: (ctx) => ctx.settings.homeRowsStyle !== 'v1' && !ctx.settings.fullScreenRows},
+					{kind: KIND.OPTION, key: 'modernCardTransitionSpeed', label: () => $L('Modern Cards Transition Speed'), desc: () => $L('Adjusts animation speed when expanding focused modern cards'), options: getModernCardTransitionSpeedOptions, fallback: () => $L('Off'), icon: 'auto_awesome_motion_outlined', when: (ctx) => anyRowIs(rowTypesOf(ctx.settings), (kind) => kind !== 'classic')},
+					{kind: KIND.SLIDER, key: 'modernHomeRowsPadding', label: (ctx) => (ctx.settings.homeRowsStyle !== 'v1' ? $L('Row Padding') : $L('Modern Row Padding')), desc: () => $L('Customize padding between home rows'), min: 360, max: 560, step: 20, format: pixels, icon: 'unfold_more', when: (ctx) => !ctx.settings.fullScreenRows && (ctx.settings.homeRowsStyle !== 'v1' || mixesSpacing(ctx.settings))},
+					{kind: KIND.SLIDER, key: 'classicHomeRowsPadding', label: (ctx) => (ctx.settings.homeRowsStyle === 'v1' ? $L('Row Padding') : $L('Classic Row Padding')), desc: () => $L('Customize padding between home rows'), min: 10, max: 130, step: 20, format: pixels, icon: 'unfold_more', when: (ctx) => !ctx.settings.fullScreenRows && (ctx.settings.homeRowsStyle === 'v1' ? !everyRowShowsBand(ctx.settings) : mixesSpacing(ctx.settings))},
 					{kind: KIND.TOGGLE, key: 'fullScreenRows', label: () => $L('Expanded Rows'), desc: () => $L('Limit home rows to 1 row per screen'), icon: 'image_aspect_ratio'},
 					{kind: KIND.OPTION, key: 'homeRowsPosterSize', label: () => $L('Card Size'), options: getPosterSizeOptions, fallback: () => $L('Default'), icon: 'photo_size_select_large'},
-					{kind: KIND.OPTION, key: 'homeRowsImageType', label: () => $L('Home Rows Image Type'), desc: () => $L('The artwork rows use unless a row overrides it'), options: getImageTypeOptions, fallback: () => $L('Poster'), icon: 'image'},
-					{kind: KIND.NAV, id: 'rowImageTypes', label: () => $L('Image Type per Row'), desc: () => $L('Configure image type for each enabled home row'), icon: 'image_outlined', when: (ctx) => ctx.settings.homeRowsStyle === 'v1', action: (ctx) => ctx.actions.openRowImageTypes()},
 					{kind: KIND.TOGGLE, key: 'useSeriesThumbnails', label: () => $L('Display Series Thumbnails'), desc: () => $L('For TV series, use the main series artwork instead of the episode thumbnail.'), icon: 'image_aspect_ratio'},
 					{
 						kind: KIND.OPTION,
@@ -557,7 +557,6 @@ export const SETTINGS_SCHEMA = [
 					},
 					{kind: KIND.TOGGLE, key: 'previewAudioEnabled', label: () => $L('Preview Audio'), desc: () => $L('Play the preview with sound.'), icon: 'volume_up', when: whenMediaPreview},
 					{kind: KIND.SLIDER, key: 'previewVolume', label: () => $L('Preview Volume'), desc: () => $L('How loud media previews on cards play'), min: 0, max: 100, step: 5, format: percent, icon: 'volume_down', when: whenMediaPreview},
-					{kind: KIND.TOGGLE, key: 'homeRowOverlay', label: () => $L('Home Row Info Overlay'), desc: () => $L('Show title and metadata when browsing home rows'), icon: 'info_outline', when: (ctx) => ctx.settings.homeRowsStyle === 'v1'},
 					{
 						kind: KIND.OPTION,
 						key: 'homeBackdropStyle',
@@ -778,8 +777,43 @@ export const SETTINGS_SCHEMA = [
 				rows: [
 					{kind: KIND.SECTION, id: 'detailsDisplay', label: () => $L('Display')},
 					{kind: KIND.OPTION, key: 'detailScreenStyle', label: () => $L('Details Screen Style'), desc: () => $L('How a movie or show looks when you open it.'), options: getDetailScreenStyleOptions, fallback: () => $L('Modern'), icon: 'movie_outlined'},
-					{kind: KIND.OPTION, key: 'personalRatingStyle', label: () => $L('Personal Rating Style'), options: getPersonalRatingStyleOptions, fallback: () => $L('Like / dislike'), icon: 'rate_review'},
+					{
+						kind: KIND.OPTION,
+						key: 'personalRatingStyle',
+						label: () => $L('Personal Rating Style'),
+						options: getPersonalRatingStyleOptions,
+						fallback: () => $L('Like / dislike'),
+						icon: 'rate_review',
+						// Switching style also saves the steps as a count the new style offers.
+						onSelect: (ctx, style) => ctx.actions.setSettings(style === 'thumbs'
+							? {personalRatingStyle: style}
+							: {personalRatingStyle: style, personalRatingIntervals: effectivePersonalRatingIntervals(style, ctx.settings.personalRatingIntervals)})
+					},
+					{
+						kind: KIND.OPTION,
+						key: 'personalRatingIntervals',
+						value: (ctx) => effectivePersonalRatingIntervals(ctx.settings.personalRatingStyle, ctx.settings.personalRatingIntervals),
+						label: () => $L('Rating Intervals'),
+						options: (ctx) => getPersonalRatingIntervalOptions(normalizeRatingStyle(ctx.settings.personalRatingStyle)),
+						icon: 'tune',
+						when: (ctx) => fractionalRatings(ctx.serverType) && normalizeRatingStyle(ctx.settings.personalRatingStyle) !== 'thumbs'
+					},
 					{kind: KIND.TOGGLE, key: 'detailsBackdropEnabled', label: () => $L('Details Screen Backdrop'), icon: 'photo'},
+					{kind: KIND.TOGGLE, key: 'detailsBackdropShuffle', label: () => $L('Shuffle Backdrops'), desc: () => $L('Display backdrops in server or randomized order'), icon: 'shuffle', when: whenBackdropCycling},
+					{
+						kind: KIND.OPTION,
+						key: 'detailsBackdropIntervalMs',
+						label: () => $L('Backdrop Duration'),
+						options: () => [
+							{value: 5000, label: $L('5 seconds')},
+							{value: 10000, label: $L('10 seconds')},
+							{value: 15000, label: $L('15 seconds')},
+							{value: 30000, label: $L('30 seconds')}
+						],
+						fallback: () => $L('15 seconds'),
+						icon: 'timer',
+						when: whenBackdropCycling
+					},
 					{
 						kind: KIND.OPTION,
 						key: 'backdropBlurDetail',
@@ -814,7 +848,7 @@ export const SETTINGS_SCHEMA = [
 					{kind: KIND.TOGGLE, key: 'detailShowTechnicalDetails', label: () => $L('Show Technical Details'), desc: () => $L('Show codec, resolution, and stream information in banner summary'), icon: 'info_outline'},
 					{kind: KIND.TOGGLE, key: 'detailShowFullDate', label: () => $L('Show Full Date'), desc: () => $L('Show the full release or air date instead of only the year on details pages'), icon: 'calendar_today_outlined'},
 					{kind: KIND.OPTION, key: 'detailOriginalTitleMode', label: () => $L('Show Original Title'), desc: () => $L('Display the original title on detail pages when it differs from the localized title'), options: getDetailOriginalTitleModeOptions, fallback: () => $L('Off'), icon: 'language'},
-					{kind: KIND.TOGGLE, key: 'hideDetailsMediaDescription', label: () => $L('Hide Media Description'), desc: () => $L('Hide the movie or episode descriptive text.'), icon: 'description_outlined'},
+					{kind: KIND.NAV, id: 'mediaDescriptionVisibility', label: () => $L('Toggle Media Description Visibility'), desc: () => $L('Hide media descriptions from various detail pages.'), icon: 'description_outlined', keywords: () => ['description', 'overview', 'spoiler', 'movie', 'show', 'season', 'episode', 'collection'], action: (ctx) => ctx.actions.openScreen('appearance', 'mediaDescriptionVisibility', 'setting-mediaDescriptionVisibility')},
 					{kind: KIND.TOGGLE, key: 'detailUseSeriesThumbnails', label: () => $L('Use Series Thumbnails'), desc: () => $L('Replace thumbnails on the details page with the series thumbnail'), icon: 'image_outlined', when: (ctx) => ['v1', 'v4', 'v5', 'v6', 'v7'].indexOf(ctx.settings.detailScreenStyle) >= 0},
 					{kind: KIND.SECTION, id: 'recommendations', label: () => $L('Recommendations')},
 					{kind: KIND.OPTION, key: 'recommendationSystemSource', label: () => $L('Recommendation System'), desc: () => $L('Moonfin scores your own library, Server takes the picks from your media server, TMDb uses Seerr, and Hybrid leads with the server then tops up locally'), options: getRecommendationSystemSourceOptions, fallback: () => $L('Moonfin Recommends'), icon: 'auto_awesome'},
@@ -824,6 +858,20 @@ export const SETTINGS_SCHEMA = [
 					{kind: KIND.SLIDER, key: 'themeMusicVolume', label: () => $L('Theme Music Volume'), min: 0, max: 100, step: 5, format: percent, icon: 'volume_down'},
 					{kind: KIND.TOGGLE, key: 'themeMusicOnHomeRows', label: () => $L('Theme Music on Home Rows'), desc: () => $L('Play when browsing home screen'), icon: 'queue_music'},
 					{kind: KIND.TOGGLE, key: 'themeMusicLoop', label: () => $L('Loop Theme Music'), desc: () => $L('Repeat the track instead of playing it once'), icon: 'repeat'}
+				]
+			},
+			{
+				id: 'mediaDescriptionVisibility',
+				icon: 'description_outlined',
+				menu: false,
+				label: () => $L('Media Description Visibility'),
+				description: () => $L('Hide media descriptions from various detail pages.'),
+				rows: [
+					{kind: KIND.TOGGLE, key: 'hideDetailsMediaDescriptionMovie', label: () => $L('Movie Pages'), desc: () => $L('Hide descriptions on movie detail pages'), icon: 'movie_outlined'},
+					{kind: KIND.TOGGLE, key: 'hideDetailsMediaDescriptionShow', label: () => $L('Show Pages'), desc: () => $L('Hide descriptions on TV show detail pages'), icon: 'tv'},
+					{kind: KIND.TOGGLE, key: 'hideDetailsMediaDescriptionSeason', label: () => $L('Season Pages'), desc: () => $L('Hide descriptions on season detail pages'), icon: 'video_library_outlined'},
+					{kind: KIND.TOGGLE, key: 'hideDetailsMediaDescriptionEpisode', label: () => $L('Episode Pages'), desc: () => $L('Hide descriptions on episode detail pages, season episode lists, and player drawer'), icon: 'play_circle_outline'},
+					{kind: KIND.TOGGLE, key: 'hideDetailsMediaDescriptionBoxSet', label: () => $L('Collection Pages'), desc: () => $L('Hide descriptions on collection and box set pages'), icon: 'collections_bookmark_outlined'}
 				]
 			},
 			{
@@ -1007,7 +1055,7 @@ export const SETTINGS_SCHEMA = [
 					{kind: KIND.SECTION, id: 'audioStream', label: () => $L('Audio Stream')},
 					{kind: KIND.OPTION, key: 'audioLanguage', label: () => $L('Default Audio Language'), options: getAudioLanguageOptions, fallback: () => $L('Auto'), icon: 'language', padded: true},
 					{kind: KIND.OPTION, key: 'fallbackAudioLanguage', label: () => $L('Fallback Audio Language'), options: getSubtitleLanguageOptions, fallback: () => $L('None'), icon: 'language', padded: true},
-					{kind: KIND.TOGGLE, key: 'preferDefaultAudioTrack', label: () => $L('Prefer Default Audio Track'), desc: () => $L('Prefer original audio track over localized dub.'), icon: 'audiotrack'},
+					{kind: KIND.TOGGLE, key: 'preferDefaultAudioTrack', label: () => $L('Prefer Default Audio Track'), desc: () => $L('Pick the track the file marks as default before matching languages'), icon: 'audiotrack'},
 					{kind: KIND.TOGGLE, key: 'preferAudioDescription', label: () => $L('Prefer Audio Description Tracks'), desc: () => $L('Prefer audio description tracks over normal tracks.'), icon: 'hearing'},
 					{kind: KIND.SECTION, id: 'audioOutput', label: () => $L('Audio Output')},
 					{kind: KIND.TEXT, id: 'xboxAudioOutput', text: () => $L("Unless Passthrough is on, Moonfin decodes all sound on the console and sends it on as PCM, so TrueHD, DTS-HD and Atmos do not reach a receiver as they are. What the receiver shows follows the console's own audio settings."), when: (ctx) => ctx.isXbox && !xboxPassesThrough(ctx)},
@@ -1047,6 +1095,8 @@ export const SETTINGS_SCHEMA = [
 					{kind: KIND.OPTION, key: 'subtitleMode', label: () => $L('Subtitle Mode'), options: getSubtitleModeOptions, subtitleOf: subtitleModeHint, fallback: () => $L('Flagged'), icon: 'subtitles'},
 					// Shown whatever the mode, since it matters most with subtitles off.
 					{kind: KIND.TOGGLE, key: 'rewindSubtitles', label: () => $L('Subtitles on Short Rewind'), desc: () => $L('With subtitles off, going back 30 seconds or less shows them until playback catches up.'), icon: 'replay', keywords: () => ['rewind', 'skip back', 'captions', 'dialogue']},
+					{kind: KIND.TOGGLE, key: 'quickSubtitleToggle', label: () => $L('Quick Subtitle Toggle'), desc: () => $L('Press Up while controls are hidden or press the Subtitles remote button to toggle subtitles on and off. Use the player controls to pick a track.'), icon: 'closed_caption_outlined', keywords: () => ['quick toggle', 'captions', 'cc', 'dpad']},
+					{kind: KIND.TOGGLE, key: 'quickSubtitleToggleToast', label: () => $L('Subtitle Toggle Notification'), desc: () => $L('Show a brief notification when quick-toggling subtitles.'), icon: 'info_outline', keywords: () => ['toast', 'notification', 'captions', 'cc'], when: (ctx) => ctx.settings.quickSubtitleToggle === true},
 					{
 						kind: KIND.NAV,
 						id: 'subtitleDownloadLanguages',

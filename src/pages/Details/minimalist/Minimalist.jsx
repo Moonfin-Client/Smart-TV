@@ -2,7 +2,7 @@ import { createSignal } from 'solid-js'
 import { activeElement } from '@solidtv/solid'
 import ActionButtons from '../../../ui/components/details/ActionButtons.jsx'
 import { cssShift, fontFor, themeSpacing } from '../../../ui/text.js'
-import { navOnLeft, sideNavRoom, theme } from '../../../ui/theme.js'
+import { navOnLeft, rgba, sideNavRoom, theme } from '../../../ui/theme.js'
 import { focusNav } from '../../../app/focus.js'
 import { isKidsMode } from '../../../utils/kidsMode.js'
 import { actionRow } from '../modern/actions.js'
@@ -76,7 +76,7 @@ export default function Minimalist(props) {
     const left = minimalistLeft(sideNavRoom(s))
 
     setBackdrop(s.detailsBackdropEnabled !== false && v.backdropUrl ? v.backdropUrl : '')
-    setScrim(theme().scrimA(minimalistScrimAlpha(s.backdropBlurDetail)))
+    setScrim(theme().isLight ? rgba(theme().page, 0.8) : theme().scrimA(minimalistScrimAlpha(s.backdropBlurDetail)))
 
     const groups = collectionGroups(it, v.collectionItems || [])
     m.groups = groups
@@ -240,7 +240,7 @@ export default function Minimalist(props) {
         return true
       }}
     >
-      <view width={1920} height={1080} color="#0b0d10ff" />
+      <view width={1920} height={1080} color={theme().page} />
       <view alpha={backdrop() ? 1 : 0} width={1920} height={1080} src={backdrop() || undefined} textureOptions={COVER} />
       <view width={1920} height={1080} color={scrim()} />
       <view
@@ -253,102 +253,104 @@ export default function Minimalist(props) {
           failed: () => onLogoError(),
         }}
       />
-      <view alpha={logo().show ? 1 : 0} x={logo().x} y={logo().y} width={logo().w} height={logo().h} src={logo().src || undefined} />
-      <text
-        alpha={title().show ? 1 : 0}
-        x={title().x}
-        y={title().y}
-        fontFamily={title().font}
-        fontSize={56}
-        lineHeight={58.8}
-        letterSpacing={themeSpacing()}
-        maxWidth={760}
-        maxLines={2}
-        color="#ffffffff"
-        textShadow={SHADOW}
-      >
-        {title().text}
-      </text>
-      <text
-        alpha={episodeName().show ? 1 : 0}
-        x={episodeName().x}
-        y={episodeName().y}
-        fontFamily={episodeName().font}
-        fontSize={34}
-        lineHeight={35.7}
-        letterSpacing={themeSpacing()}
-        maxWidth={760}
-        maxLines={2}
-        color="#ffffffff"
-        textShadow={SHADOW}
-      >
-        {episodeName().text}
-      </text>
-      <text
-        alpha={originalSubtitle().show ? 1 : 0}
-        x={originalSubtitle().x}
-        y={originalSubtitle().y}
-        fontFamily={originalSubtitle().font}
-        fontSize={22}
-        lineHeight={28}
-        letterSpacing={themeSpacing()}
-        maxWidth={760}
-        maxLines={1}
-        color="#ffffffc7"
-        textShadow={SHADOW}
-      >
-        {originalSubtitle().text}
-      </text>
-      <text
-        alpha={incomplete().show ? 1 : 0}
-        x={incomplete().x}
-        y={incomplete().y}
-        fontFamily={incomplete().font}
-        fontSize={20}
-        lineHeight={33}
-        letterSpacing={themeSpacing()}
-        maxWidth={760}
-        maxLines={1}
-        color="#e0a33cff"
-      >
-        {incomplete().text}
-      </text>
-      <view
-        alpha={still().show ? 1 : 0}
-        x={still().x}
-        y={still().y}
-        width={still().w}
-        height={still().h}
-        borderRadius={18}
-        src={still().src || undefined}
-        textureOptions={COVER}
-      />
-      <ActionButtons
-        ref={(n) => (actions = n)}
-        x={act().x}
-        y={act().y}
-        w={760}
-        buttons={act().buttons}
-        held={act().held}
-        tokens={tokens()}
-        onAction={onAction}
-        onActionLong={(id) => page.onActionLong(id)}
-        onActionFocus={() => (m.zone = 'actions')}
-        onActionsEdge={(dir) => dir === 'left' && navOnLeft() && focusNav()}
-      />
-      <Episodes
-        ref={(n) => (episodes = n)}
-        x={ep().x}
-        y={ep().y}
-        alpha={ep().show ? 1 : 0}
-        tokens={tokens()}
-        onEpisodesEdge={(dir) => dir === 'up' && focusZone('actions')}
-        onEpisodesFocus={() => (m.zone = 'episodes')}
-        onEpisodesResize={repaint}
-        onSeasonShown={page.pickSeason}
-        onEpisodeSelect={(e) => page.onCellSelect({ kind: 'episode', item: e })}
-        onEpisodeLong={(e) => page.onCellLong({ kind: 'episode', item: e })}
-      />
+      <view alpha={props.held ? 0 : 1}>
+        <view alpha={logo().show ? 1 : 0} x={logo().x} y={logo().y} width={logo().w} height={logo().h} src={logo().src || undefined} />
+        <text
+          alpha={title().show ? 1 : 0}
+          x={title().x}
+          y={title().y}
+          fontFamily={title().font}
+          fontSize={56}
+          lineHeight={58.8}
+          letterSpacing={themeSpacing()}
+          maxWidth={760}
+          maxLines={2}
+          color={theme().onSurface}
+          textShadow={SHADOW}
+        >
+          {title().text}
+        </text>
+        <text
+          alpha={episodeName().show ? 1 : 0}
+          x={episodeName().x}
+          y={episodeName().y}
+          fontFamily={episodeName().font}
+          fontSize={34}
+          lineHeight={35.7}
+          letterSpacing={themeSpacing()}
+          maxWidth={760}
+          maxLines={2}
+          color={theme().onSurface}
+          textShadow={SHADOW}
+        >
+          {episodeName().text}
+        </text>
+        <text
+          alpha={originalSubtitle().show ? 1 : 0}
+          x={originalSubtitle().x}
+          y={originalSubtitle().y}
+          fontFamily={originalSubtitle().font}
+          fontSize={22}
+          lineHeight={28}
+          letterSpacing={themeSpacing()}
+          maxWidth={760}
+          maxLines={1}
+          color={theme().os(0.78)}
+          textShadow={SHADOW}
+        >
+          {originalSubtitle().text}
+        </text>
+        <text
+          alpha={incomplete().show ? 1 : 0}
+          x={incomplete().x}
+          y={incomplete().y}
+          fontFamily={incomplete().font}
+          fontSize={20}
+          lineHeight={33}
+          letterSpacing={themeSpacing()}
+          maxWidth={760}
+          maxLines={1}
+          color="#e0a33cff"
+        >
+          {incomplete().text}
+        </text>
+        <view
+          alpha={still().show ? 1 : 0}
+          x={still().x}
+          y={still().y}
+          width={still().w}
+          height={still().h}
+          borderRadius={18}
+          src={still().src || undefined}
+          textureOptions={COVER}
+        />
+        <ActionButtons
+          ref={(n) => (actions = n)}
+          x={act().x}
+          y={act().y}
+          w={760}
+          buttons={act().buttons}
+          held={act().held}
+          tokens={tokens()}
+          onAction={onAction}
+          onActionLong={(id) => page.onActionLong(id)}
+          onActionFocus={() => (m.zone = 'actions')}
+          onActionsEdge={(dir) => dir === 'left' && navOnLeft() && focusNav()}
+        />
+        <Episodes
+          ref={(n) => (episodes = n)}
+          x={ep().x}
+          y={ep().y}
+          alpha={ep().show ? 1 : 0}
+          tokens={tokens()}
+          onEpisodesEdge={(dir) => dir === 'up' && focusZone('actions')}
+          onEpisodesFocus={() => (m.zone = 'episodes')}
+          onEpisodesResize={repaint}
+          onSeasonShown={page.pickSeason}
+          onEpisodeSelect={(e) => page.onCellSelect({ kind: 'episode', item: e })}
+          onEpisodeLong={(e) => page.onCellLong({ kind: 'episode', item: e })}
+        />
+      </view>
       <SectionModal ref={(n) => (sheet = n)} tokens={tokens()} onModalAction={onModalAction} onModalClose={() => closeSheet()} />
     </view>
   )

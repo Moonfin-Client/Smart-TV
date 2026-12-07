@@ -204,7 +204,7 @@ export default function WatchingNowRow(props) {
       </text>
       <Show when={props.row.subtitle}>
         <view x={L().inset} y={props.box.subtitleY + 10} width={13} height={13} borderRadius={6.5} color="#22c55eff" shadow={SUMMARY_GLOW} />
-        <text x={L().inset + 23} y={props.box.subtitleY + cssShift(22)} fontFamily={titleFont()} fontSize={22} lineHeight={33} color="#fffffff2">
+        <text x={L().inset + 23} y={props.box.subtitleY + cssShift(22)} fontFamily={titleFont()} fontSize={22} lineHeight={33} color={L().rowSubtitle}>
           {props.row.subtitle}
         </text>
       </Show>

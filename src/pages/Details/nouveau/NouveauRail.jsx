@@ -6,6 +6,7 @@ import { byKey } from '../../../ui/components/details/keyed.js'
 import StillLabels from '../../../ui/components/details/StillLabels.jsx'
 import { railShift } from './geometry.js'
 import { pointerFocus } from '../../../app/pointer.js'
+import { rgba, theme } from '../../../ui/theme.js'
 
 // One Nouveau rail: a heading and a track of cards clipped to the page's width, which slides to keep
 // the focused card 50px clear of either edge.
@@ -59,9 +60,6 @@ const GONE = {
   preview: '',
   previewFont: 'roboto',
 }
-const EDGE = hex('#ffffff14')
-const PERSON_EDGE = hex('#ffffff1a')
-const DETAILS_EDGE = hex('#ffffff1c')
 const COVER = { resizeMode: { type: 'cover' } }
 const SLIDE = { x: { duration: 200, easing: 'ease-out' } }
 
@@ -202,7 +200,7 @@ export default function NouveauRail(props) {
         })
       }}
     >
-      <text y={3} fontFamily={r().titleFont} fontSize={30} lineHeight={33} color="#ffffffff">
+      <text y={3} fontFamily={r().titleFont} fontSize={30} lineHeight={33} color={theme().accentTitles ? theme().accent : theme().onSurface} textShadow={theme().titleGlow || undefined}>
         {r().title}
       </text>
       <view y={r().trackY} width={w()} height={r().trackH} clipping>
@@ -213,8 +211,8 @@ export default function NouveauRail(props) {
                 const c = () => posters.at(k)
                 return (
                   <view x={c().x} width={c().w} height={c().h}>
-                    <view width={c().w} height={c().h} borderRadius={16} color="#00000001" border={{ width: 1, color: EDGE }} />
-                    <view x={1} y={1} width={c().artW} height={c().artH} borderRadius={[15, 15, 0, 0]} color="#ffffff0a" />
+                    <view width={c().w} height={c().h} borderRadius={16} color="#00000001" border={{ width: 1, color: hex(theme().os(0.08)) }} />
+                    <view x={1} y={1} width={c().artW} height={c().artH} borderRadius={[15, 15, 0, 0]} color={theme().os(0.04)} />
                     <text
                       alpha={c().image ? 0 : 1}
                       x={1}
@@ -227,7 +225,7 @@ export default function NouveauRail(props) {
                       maxLines={1}
                       textAlign="center"
                       contain="width"
-                      color="#ffffff59"
+                      color={theme().os(0.35)}
                     >
                       {c().placeholder}
                     </text>
@@ -238,7 +236,7 @@ export default function NouveauRail(props) {
                       width={42}
                       height={42}
                       src="icons/d/series.webp"
-                      color="#ffffffff"
+                      color={theme().onSurface}
                     />
                     <view
                       alpha={c().image ? 1 : 0}
@@ -250,7 +248,7 @@ export default function NouveauRail(props) {
                       src={c().image || undefined}
                       textureOptions={COVER}
                     />
-                    <view alpha={c().progress > 0 ? 1 : 0} x={1} y={1 + c().artH - 4} width={c().artW} height={4} color="#ffffff40">
+                    <view alpha={c().progress > 0 ? 1 : 0} x={1} y={1 + c().artH - 4} width={c().artW} height={4} color={theme().os(0.25)}>
                       <view width={c().artW * c().progress} height={4} color={t().accent} />
                     </view>
                     <text
@@ -261,7 +259,7 @@ export default function NouveauRail(props) {
                       lineHeight={33}
                       maxWidth={c().artW}
                       maxLines={1}
-                      color="#ffffffff"
+                      color={theme().onSurface}
                     >
                       {c().title}
                     </text>
@@ -273,7 +271,7 @@ export default function NouveauRail(props) {
                       lineHeight={33}
                       maxWidth={c().artW}
                       maxLines={1}
-                      color="#ffffffa6"
+                      color={theme().os(0.65)}
                     >
                       {c().subtitle}
                     </text>
@@ -296,8 +294,8 @@ export default function NouveauRail(props) {
                 const c = () => landscapes.at(k)
                 return (
                   <view x={c().x} width={c().w} height={c().h}>
-                    <view width={c().w + 2} height={c().artH + 2} borderRadius={16} color="#00000001" border={{ width: 1, color: EDGE }} />
-                    <view x={1} y={1} width={c().artW} height={c().artH} borderRadius={15} color="#ffffff0a" />
+                    <view width={c().w + 2} height={c().artH + 2} borderRadius={16} color="#00000001" border={{ width: 1, color: hex(theme().os(0.08)) }} />
+                    <view x={1} y={1} width={c().artW} height={c().artH} borderRadius={15} color={theme().os(0.04)} />
                     <text
                       alpha={c().image ? 0 : 1}
                       x={1}
@@ -309,7 +307,7 @@ export default function NouveauRail(props) {
                       maxLines={1}
                       textAlign="center"
                       contain="width"
-                      color="#ffffff59"
+                      color={theme().os(0.35)}
                     >
                       {c().title}
                     </text>
@@ -323,7 +321,7 @@ export default function NouveauRail(props) {
                       src={c().image || undefined}
                       textureOptions={COVER}
                     />
-                    <view alpha={c().progress > 0 ? 1 : 0} x={1} y={1 + c().artH - 4} width={c().artW} height={4} color="#ffffff40">
+                    <view alpha={c().progress > 0 ? 1 : 0} x={1} y={1 + c().artH - 4} width={c().artW} height={4} color={theme().os(0.25)}>
                       <view width={c().artW * c().progress} height={4} color={t().accent} />
                     </view>
                     <view alpha={c().nextUp ? 1 : 0} x={9} y={9} width={c().nextUpW} height={39} borderRadius={19.5} color={t().accent}>
@@ -345,8 +343,8 @@ export default function NouveauRail(props) {
                       width={c().w}
                       height={c().detailsH}
                       borderRadius={16}
-                      color={isFocus(c().idx) && half() === 'details' ? '#0b0d10f5' : '#0b0d10e0'}
-                      border={{ width: 1, color: DETAILS_EDGE }}
+                      color={isFocus(c().idx) && half() === 'details' ? rgba(theme().page, 0.96) : rgba(theme().page, 0.88)}
+                      border={{ width: 1, color: hex(theme().os(0.11)) }}
                     />
                     <view
                       alpha={isFocus(c().idx) && half() === 'details' ? 1 : 0}
@@ -365,7 +363,7 @@ export default function NouveauRail(props) {
                       lineHeight={20.7}
                       maxWidth={c().w - 34}
                       maxLines={1}
-                      color="#ffffffff"
+                      color={theme().onSurface}
                     >
                       {c().title}
                     </text>
@@ -377,7 +375,7 @@ export default function NouveauRail(props) {
                       lineHeight={20.25}
                       maxWidth={c().w - 34}
                       maxLines={2}
-                      color="#ffffff9e"
+                      color={theme().os(0.62)}
                     >
                       {c().overview}
                     </text>
@@ -393,7 +391,7 @@ export default function NouveauRail(props) {
                 const d = () => c().avatar + 2
                 return (
                   <view x={c().x} width={c().w} height={c().h}>
-                    <view x={c().avatarX} width={d()} height={d()} borderRadius={d() / 2} color="#ffffff0f" />
+                    <view x={c().avatarX} width={d()} height={d()} borderRadius={d() / 2} color={theme().os(0.06)} />
                     <view
                       alpha={c().image ? 0 : 0.3}
                       x={c().avatarX + c().avatar / 2 - 20}
@@ -401,7 +399,7 @@ export default function NouveauRail(props) {
                       width={42}
                       height={42}
                       src="icons/d/group.webp"
-                      color="#ffffffff"
+                      color={theme().onSurface}
                     />
                     <view
                       alpha={c().image ? 1 : 0}
@@ -420,7 +418,7 @@ export default function NouveauRail(props) {
                       height={d()}
                       borderRadius={d() / 2}
                       color="#00000001"
-                      border={{ width: 1, color: PERSON_EDGE }}
+                      border={{ width: 1, color: hex(theme().os(0.1)) }}
                     />
                     <view
                       alpha={isFocus(c().idx) ? 1 : 0}
@@ -440,7 +438,7 @@ export default function NouveauRail(props) {
                       maxLines={1}
                       textAlign="center"
                       contain="width"
-                      color="#ffffffff"
+                      color={theme().onSurface}
                     >
                       {c().name}
                     </text>
@@ -453,7 +451,7 @@ export default function NouveauRail(props) {
                       maxLines={1}
                       textAlign="center"
                       contain="width"
-                      color="#ffffff99"
+                      color={theme().os(0.6)}
                     >
                       {c().role}
                     </text>
@@ -468,7 +466,7 @@ export default function NouveauRail(props) {
                 const c = () => reviews.at(k)
                 return (
                   <view x={c().x} width={520} height={250}>
-                    <view width={520} height={250} borderRadius={16} color={isFocus(c().idx) ? '#34343cd1' : '#24242ab8'} />
+                    <view width={520} height={250} borderRadius={16} color={theme().os(isFocus(c().idx) ? 0.12 : 0.06)} />
                     <view
                       alpha={isFocus(c().idx) ? 1 : 0}
                       width={520}
@@ -477,7 +475,7 @@ export default function NouveauRail(props) {
                       color="#00000001"
                       border={{ width: 3, color: ring() }}
                     />
-                    <view x={27} y={31} width={56} height={56} borderRadius={28} color="#ffffff29">
+                    <view x={27} y={31} width={56} height={56} borderRadius={28} color={theme().accentA(0.35)}>
                       <text
                         y={13.5}
                         fontFamily={bold()}
@@ -486,7 +484,7 @@ export default function NouveauRail(props) {
                         maxWidth={56}
                         textAlign="center"
                         contain="width"
-                        color="#ffffffff"
+                        color={theme().onSurface}
                       >
                         {c().initial}
                       </text>
@@ -507,11 +505,11 @@ export default function NouveauRail(props) {
                       lineHeight={33}
                       maxWidth={394}
                       maxLines={1}
-                      color="#ffffffff"
+                      color={theme().onSurface}
                     >
                       {c().author}
                     </text>
-                    <text x={99} y={61.5} fontFamily={regular()} fontSize={18} lineHeight={33} color="#ffffffa8">
+                    <text x={99} y={61.5} fontFamily={regular()} fontSize={18} lineHeight={33} color={theme().os(0.66)}>
                       {c().meta}
                     </text>
                     <text
@@ -522,7 +520,7 @@ export default function NouveauRail(props) {
                       lineHeight={28}
                       maxWidth={466}
                       maxLines={4}
-                      color="#ffffffd1"
+                      color={theme().os(0.82)}
                     >
                       {c().preview}
                     </text>

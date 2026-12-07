@@ -1,6 +1,6 @@
 // Self-check for artPreload.js: node src/ui/components/home/artPreload.check.mjs
 import assert from 'node:assert/strict'
-import { preloadUrls } from './artPreload.js'
+import { focusArt, preloadUrls } from './artPreload.js'
 
 const card = (n, extra = {}) => ({ rest: `p${n}`, wide: `w${n}`, raw: { Id: `i${n}` }, ...extra })
 const cards = [0, 1, 2, 3, 4].map((n) => card(n))
@@ -24,4 +24,13 @@ assert.deepEqual(preloadUrls(plain, 0, 1), [])
 // The focused card's own art, and art two neighbors share (a series backdrop), go once and never twice.
 const shared = [card(0, { raw: { Id: 's' } }), card(1, { raw: { Id: 's' } }), card(2, { raw: { Id: 's' }, wide: 'w0' })]
 assert.deepEqual(preloadUrls(shared, 1, 1, panel), ['w0'])
+
+// The card focus lands on in the row above or below: its wide art, and its panel in a Carousel row.
+assert.deepEqual(focusArt(card(2)), ['w2'])
+assert.deepEqual(focusArt(card(2), panel), ['w2', 'bi2'])
+// A card whose focused art is its poster, or that has none, only has its panel.
+assert.deepEqual(focusArt(card(1, { wide: 'p1' })), [])
+assert.deepEqual(focusArt(card(3, { wide: '' }), panel), ['bi3'])
+// Focus on See All, past the last card.
+assert.deepEqual(focusArt(undefined, panel), [])
 console.log('artPreload ok')

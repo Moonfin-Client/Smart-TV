@@ -6,7 +6,7 @@ import $L from '../../../services/i18n.js'
 import { textWidth, wrapLines } from '../../../ui/components/details/measure.js'
 import { cssShift, fontFor, themeSpacing } from '../../../ui/text.js'
 import { formatDuration, getImageUrl } from '../../../utils/helpers.js'
-import { castPhotoUrl } from '../detailsMedia.js'
+import { castPhotoUrl, hidesMediaDescription } from '../detailsMedia.js'
 import { spotlightItemImageUrl } from '../spotlight/spotlightImages.js'
 import { ratingEntries } from '../modern/hero.js'
 import { ratingValues } from '../modern/meta.js'
@@ -31,6 +31,7 @@ export const frostColors = (th) => ({
   surface: (a) => wa(th.surface, a),
   focusFill: (a) => wa(th.buttonFocused, a),
   progress: th.rangeProgress,
+  rangeTrack: th.rangeTrack,
   accent: th.accent,
 })
 
@@ -147,7 +148,7 @@ export const overviewTab = (v, ww, wh, c, { tracks, credits, resume, status, wat
         out.rects.push({ k: 'sdot', x: sx, y: y + 9, w: 15, h: 15, r: 7.5, color: status.color })
         sx += 15 + 18
         if (status.fraction != null) {
-          out.rects.push({ k: 'sbt', x: sx, y: y + 12.75, w: 165, h: 7.5, r: 4.5, color: '#ffffff40' })
+          out.rects.push({ k: 'sbt', x: sx, y: y + 12.75, w: 165, h: 7.5, r: 4.5, color: c.rangeTrack })
           out.rects.push({ k: 'sbf', x: sx, y: y + 12.75, w: 165 * status.fraction, h: 7.5, r: 4.5, color: status.color })
           sx += 165 + 18
         }
@@ -160,7 +161,7 @@ export const overviewTab = (v, ww, wh, c, { tracks, credits, resume, status, wat
     parts.push({
       gap: 21, h: 33,
       draw: (y) => {
-        out.rects.push({ k: 'rt', x: x0, y: y + 12.75, w: 165, h: 7.5, r: 4.5, color: '#ffffff40' })
+        out.rects.push({ k: 'rt', x: x0, y: y + 12.75, w: 165, h: 7.5, r: 4.5, color: c.rangeTrack })
         out.rects.push({ k: 'rf', x: x0, y: y + 12.75, w: (165 * resume.percent) / 100, h: 7.5, r: 4.5, color: c.progress })
         T(out, 'rl', x0 + 165 + 18, y, resume.label, 24, 'medium', c.ink(0.8), { lh: 33 })
       },
@@ -259,7 +260,7 @@ const gridOf = (name, list, areaW, spec, tile) => {
   return { list: out, zoom, keys, h: y - spec.rowGap + 6 }
 }
 
-export const episodesTab = (episodes, areaW, server, c) => {
+export const episodesTab = (episodes, areaW, server, c, settings) => {
   const out = emptyList()
   const zoom = []
   const keys = {}
@@ -272,7 +273,7 @@ export const episodesTab = (episodes, areaW, server, c) => {
     const textX = 330
     const textW = areaW - textX - 33 - 210
     const caps = ep.IndexNumber != null ? $L('Episode {number}').replace('{number}', ep.IndexNumber).toUpperCase() : ''
-    const wrapped = ep.Overview ? wrapLines(ep.Overview, 22.5, 'regular', textW) : []
+    const wrapped = ep.Overview && !hidesMediaDescription(ep, settings) ? wrapLines(ep.Overview, 22.5, 'regular', textW) : []
     const overview = wrapped.slice(0, 2)
     if (wrapped.length > 2) overview[1] = `${overview[1]}…`
     const blockH = (caps ? 24 + 4.5 : 0) + 39 + (overview.length ? 4.5 + overview.length * 30 : 0)
@@ -295,7 +296,7 @@ export const episodesTab = (episodes, areaW, server, c) => {
     if (ep.UserData && ep.UserData.Played) out.imgs.push({ k: `ep${i}`, x: sideR - rw - (runtime ? 10.5 : 0) - 25.5, y: sy + 2.25, w: 25.5, h: 25.5, src: 'icons/d/core_check_circle.webp', color: c.ink(0.62) })
     sy += 30
     if (progress) {
-      out.rects.push({ k: `ebt${i}`, x: sideR - 150, y: sy + 12, w: 150, h: 7.5, r: 4.5, color: '#ffffff40' })
+      out.rects.push({ k: `ebt${i}`, x: sideR - 150, y: sy + 12, w: 150, h: 7.5, r: 4.5, color: c.rangeTrack })
       out.rects.push({ k: `ebf${i}`, x: sideR - 150, y: sy + 12, w: (150 * progress.percent) / 100, h: 7.5, r: 4.5, color: c.progress })
       const lw = width(progress.label, 21, 'medium')
       T(out, `el${i}`, sideR - lw, sy + 31.5, progress.label, 21, 'medium', c.ink(0.72), { lh: 27 })

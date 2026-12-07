@@ -546,8 +546,8 @@ export const siloExtrasOf = (item, trailers, ownerId) => (Array.isArray(item?.ex
 const imageFields = (id, type, item, images) => {
 	const isEpisode = type === 'episode';
 	const seriesId = siloIdOf(item.series_id);
-	const registerIfMissing = (itemId, imageType, url) => {
-		if (!images.tagFor(itemId, imageType)) images.register(itemId, imageType, url);
+	const registerIfMissing = (itemId, imageType, url, index = 0) => {
+		if (!images.tagFor(itemId, imageType, index)) images.register(itemId, imageType, url, index);
 	};
 	let primaryUrl;
 	if (isEpisode) {
@@ -565,7 +565,7 @@ const imageFields = (id, type, item, images) => {
 	let backdrops = strings(item.backdrop_urls);
 	if (!backdrops.length && text(item.backdrop_url)) backdrops = [text(item.backdrop_url)];
 	if (isEpisode && item.backdrop_is_episode_still !== true) {
-		if (seriesId && backdrops.length) registerIfMissing(seriesId, 'Backdrop', backdrops[0]);
+		if (seriesId) backdrops.forEach((url, i) => registerIfMissing(seriesId, 'Backdrop', url, i));
 		backdrops = [];
 	}
 	// An episode card names its series' backdrop on its own, which is never the episode still.
@@ -616,7 +616,13 @@ const parentArtwork = (seriesId, images) => {
 };
 
 const seriesFields = (id, type, item, images, series) => {
-	if (type === 'series') return typeof item.season_count === 'number' ? {ChildCount: int(item.season_count)} : {};
+	if (type === 'series') {
+		const out = typeof item.season_count === 'number' ? {ChildCount: int(item.season_count)} : {};
+		// The episodes, from the viewer's own counts, which is how a started show is told apart.
+		const state = item.user_state || {};
+		if (typeof state.watched_count === 'number' && typeof state.unplayed_count === 'number') out.RecursiveItemCount = int(state.watched_count + state.unplayed_count);
+		return out;
+	}
 	if (type !== 'season' && type !== 'episode') return {};
 	const seriesId = siloIdOf(item.series_id) || series?.id || null;
 	const seriesName = text(item.series_title) || series?.name || null;
@@ -665,7 +671,9 @@ const userData = (type, item) => {
 	};
 	const pct = playedPercentage(positionSeconds, duration);
 	if (pct != null) out.PlayedPercentage = pct;
-	if (type.isFolder && typeof data.unplayed_count === 'number') out.UnplayedItemCount = int(data.unplayed_count);
+	// A list item keeps its counts in user_state, a detail in user_data.
+	const unplayed = typeof data.unplayed_count === 'number' ? data.unplayed_count : state.unplayed_count;
+	if (type.isFolder && typeof unplayed === 'number') out.UnplayedItemCount = int(unplayed);
 	if (lastPlayed) out.LastPlayedDate = lastPlayed;
 	if (typeof item.user_rating === 'number' && item.user_rating > 0) out.Rating = item.user_rating;
 	return out;

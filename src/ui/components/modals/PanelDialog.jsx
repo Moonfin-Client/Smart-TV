@@ -285,7 +285,7 @@ export default function PanelDialog(props) {
           color="#00000000"
           shadow={{ color: shadowColor('#00000066'), x: 0, y: 8, blur: 32, spread: 0 }}
         />
-        <view width={laid().w} height={laid().h} borderRadius={24} color={rgba(theme().surface, 0.97)} border={{ width: 1, color: hex(theme().os(0.12)) }} />
+        <view width={laid().w} height={laid().h} borderRadius={24} color={rgba(theme().surface, 0.97)} border={{ width: 1, color: hex(theme().chipBorder.color) }} />
         <view x={1} y={1} width={laid().w - 2} height={laid().h - 2} clipping>
         <view
           x={-1}

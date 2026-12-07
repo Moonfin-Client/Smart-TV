@@ -1028,5 +1028,8 @@
     "Unavailable": "ไม่พร้อมใช้งาน",
     "Recently Released Episodes": "ตอนที่ออกล่าสุด",
     "Date Added (Newest First)": "วันที่เพิ่ม (ใหม่สุดก่อน)",
-    "Date Added (Oldest First)": "วันที่เพิ่ม (เก่าสุดก่อน)"
+    "Date Added (Oldest First)": "วันที่เพิ่ม (เก่าสุดก่อน)",
+    "Go to Album": "ไปที่อัลบั้ม",
+    "Go to Artist": "ไปที่ศิลปิน",
+    "This theme couldn't be loaded.": "โหลดธีมนี้ไม่สำเร็จ"
 }

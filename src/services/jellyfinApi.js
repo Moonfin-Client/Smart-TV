@@ -161,6 +161,7 @@ const PLAYBACK_TIMEOUT_MS = 120000;
 const PEOPLE_SEARCH_TIMEOUT_MS = 10000;
 // The playback information dialog waits on this, so it gives up quickly and goes without.
 const OWN_SESSION_TIMEOUT_MS = 1500;
+const LOGOUT_TIMEOUT_MS = 3000;
 // Emby's search has never asked for audiobooks, so only Jellyfin's does.
 const searchTypes = (kind) => `Book,${kind === 'jellyfin' ? 'AudioBook,' : ''}Movie,Series,Season,Episode,Video,MusicVideo,Trailer,Program,Playlist,MusicArtist,MusicAlbum,Audio,PhotoAlbum,Photo,BoxSet,Folder`;
 export const HOME_ROW_ITEM_FIELDS = 'DateCreated,PremiereDate,PrimaryImageAspectRatio,OfficialRating,Overview,Genres,GenreItems,ProductionYear,RunTimeTicks,CommunityRating,CriticRating,ProviderIds,ImageTags,BackdropImageTags,ParentBackdropImageTags,ParentBackdropItemId,ParentThumbItemId,ParentLogoItemId,ParentLogoImageTag,SeriesPrimaryImageTag,ParentPrimaryImageTag,SeriesName,SeriesId,ParentIndexNumber,IndexNumber,UserData,AlbumArtist,AlbumId,AlbumPrimaryImageTag';
@@ -363,7 +364,7 @@ const matchOnEmby = async (wanted) => {
 	for (let i = 0; i < tokens.length; i += MATCH_CHUNK) {
 		const chunk = tokens.slice(i, i + MATCH_CHUNK);
 		const query = chunk.map((token) => encodeURIComponent(token)).join(',');
-		const res = await request(`${userRoutes.items()}Recursive=true&${OWNED_TYPES}&AnyProviderIdEquals=${query}&Fields=${HOME_ROW_ITEM_FIELDS}&Limit=${chunk.length * 2}`);
+		const res = await request(`${userRoutes.items()}Recursive=true&${OWNED_TYPES}&GroupItemsIntoCollections=false&AnyProviderIdEquals=${query}&Fields=${HOME_ROW_ITEM_FIELDS}&Limit=${chunk.length * 2}`);
 		for (const item of (res?.Items || [])) addToIndex(found, item, item);
 	}
 	return found;
@@ -378,7 +379,7 @@ const INDEX_TTL_MS = 30 * 60 * 1000;
 const indexPage = (start) => (serverType === 'plex'
 	// eslint-disable-next-line no-use-before-define
 	? api.getItems({IncludeItemTypes: 'Movie,Series', Fields: 'ProviderIds', StartIndex: start, Limit: INDEX_PAGE})
-	: request(`${userRoutes.items()}Recursive=true&${OWNED_TYPES}&Fields=ProviderIds&EnableImages=false&EnableUserData=false&EnableTotalRecordCount=false&StartIndex=${start}&Limit=${INDEX_PAGE}`));
+	: request(`${userRoutes.items()}Recursive=true&${OWNED_TYPES}&CollapseBoxSetItems=false&Fields=ProviderIds&EnableImages=false&EnableUserData=false&EnableTotalRecordCount=false&StartIndex=${start}&Limit=${INDEX_PAGE}`));
 
 const loadLibraryIndex = async () => {
 	const index = {};
@@ -624,7 +625,7 @@ export const api = {
 		request(`${userRoutes.latest()}ParentId=${libraryId}&Limit=${limit}&Fields=${encodeURIComponent(HOME_ROW_ITEM_FIELDS)}&ImageTypeLimit=1&GroupItems=true`),
 
 	getRecentlyReleased: (libraryId, limit = 20, includeItemTypes = 'Movie,Series', hideWatched = null) =>
-		request(`${userRoutes.items()}IncludeItemTypes=${includeItemTypes}&Recursive=true&ParentId=${libraryId}&Limit=${limit}&Fields=${encodeURIComponent(HOME_ROW_ITEM_FIELDS)}&ImageTypeLimit=1&SortBy=PremiereDate&SortOrder=Descending&MaxPremiereDate=${encodeURIComponent(new Date().toISOString())}${hideWatched === true ? '&Filters=IsUnplayed' : ''}`),
+		request(`${userRoutes.items()}IncludeItemTypes=${includeItemTypes}&Recursive=true&ParentId=${libraryId}&Limit=${limit}&Fields=${encodeURIComponent(HOME_ROW_ITEM_FIELDS)}&ImageTypeLimit=1&SortBy=PremiereDate&SortOrder=Descending&${serverType === 'emby' ? 'GroupItemsIntoCollections=false' : 'CollapseBoxSetItems=false'}&MaxPremiereDate=${encodeURIComponent(new Date().toISOString())}${hideWatched === true ? '&Filters=IsUnplayed' : ''}`),
 
 	getCollections: (limit = 50, sortBy = 'SortName', sortOrder = 'Ascending') =>
 		request(`${userRoutes.items()}IncludeItemTypes=BoxSet&Recursive=true&SortBy=${encodeURIComponent(sortBy)}&SortOrder=${encodeURIComponent(sortOrder)}&Limit=${limit}&Fields=PrimaryImageAspectRatio,ProductionYear,OfficialRating`),
@@ -1341,6 +1342,8 @@ export const createApiForServer = (serverUrl, token, userId, serverTypeOverride 
 			serverRequest(`/Items/${itemId}/RemoteSearch/Subtitles/${encodeURIComponent(subtitleId)}`, {
 				method: 'POST'
 			}),
+
+		logout: () => serverRequest('/Sessions/Logout', {method: 'POST', timeoutMs: LOGOUT_TIMEOUT_MS}),
 
 		reportPlaybackStart: (data) => serverRequest('/Sessions/Playing', {
 			method: 'POST',

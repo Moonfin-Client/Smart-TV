@@ -19,7 +19,7 @@ import { api } from '../../../services/jellyfinApi.js'
 import { all } from '../../../state/settings.js'
 import { checkSeerr } from '../../../state/seerr.js'
 import { formatDetailReleaseDate } from '../../../utils/dateFormat.js'
-import { getBackdropId, getImageUrl } from '../../../utils/helpers.js'
+import { detailBackdropUrls } from '../detailsBackdropCycle.js'
 import { scrimFor, scrimSrc } from '../../../utils/scrimImage.js'
 import { splitFilmography } from '../../../utils/personCredits.js'
 import { formatPlaybackEndsAt } from '../../../utils/playbackTimeLabels.js'
@@ -48,51 +48,54 @@ import { detailOriginalTitleSubtitle, eligibleOriginalTitle, formatInlineTitle }
 // Details hands every repaint to paint(bag) and focus to setFocus(), and does what the buttons and
 // cards ask for through `page`.
 // The vignette and the top shade are in the theme's scrim color, and the fades blend the art into the
-// page color.
-const SCRIM = scrimFor((rgb) => [
-  {
-    at: [0.65, 0.45],
-    rgb,
-    stops: [
-      [0, 0],
-      [0.58, 0],
-      [0.82, 0.12],
-      [1, 0.3],
-    ],
-  },
-  {
-    to: 'bottom',
-    rgb,
-    stops: [
-      [0, 0.28],
-      [0.18, 0.08],
-      [0.42, 0],
-    ],
-  },
-  {
-    to: 'top',
-    rgb: '11, 13, 16',
-    stops: [
-      [0, 1],
-      [0.18, 0.96],
-      [0.38, 0.78],
-      [0.58, 0.48],
-      [0.76, 0.18],
-      [0.94, 0],
-    ],
-  },
-  {
-    to: 'right',
-    rgb: '11, 13, 16',
-    stops: [
-      [0, 0.96],
-      [0.18, 0.86],
-      [0.38, 0.58],
-      [0.6, 0.22],
-      [0.82, 0],
-    ],
-  },
-])
+// theme's background.
+const SCRIM = scrimFor((key) => {
+  const [rgb, page] = key.split('|')
+  return [
+    {
+      at: [0.65, 0.45],
+      rgb,
+      stops: [
+        [0, 0],
+        [0.58, 0],
+        [0.82, 0.12],
+        [1, 0.3],
+      ],
+    },
+    {
+      to: 'bottom',
+      rgb,
+      stops: [
+        [0, 0.28],
+        [0.18, 0.08],
+        [0.42, 0],
+      ],
+    },
+    {
+      to: 'top',
+      rgb: page,
+      stops: [
+        [0, 1],
+        [0.18, 0.96],
+        [0.38, 0.78],
+        [0.58, 0.48],
+        [0.76, 0.18],
+        [0.94, 0],
+      ],
+    },
+    {
+      to: 'right',
+      rgb: page,
+      stops: [
+        [0, 0.96],
+        [0.18, 0.86],
+        [0.38, 0.58],
+        [0.6, 0.22],
+        [0.82, 0],
+      ],
+    },
+  ]
+})
 const TICKS_PER_SECOND = 10000000
 const NO_CREDITS = { cast: [], crew: [] }
 const NO_DIMS = { w: 0, h: 0 }
@@ -346,13 +349,12 @@ export default function Nouveau(props) {
     // The backdrop under a flat wash and the baked scrim, both as strong as the blur setting says.
     const blur = Number(s.backdropBlurDetail != null ? s.backdropBlurDetail : 20)
     const factor = Math.min(1, Math.max(0, blur / 25))
-    const backId = getBackdropId(it)
-    const backdropUrl =
-      it._externalBackdropUrl || (backId ? getImageUrl(d.server, backId, 'Backdrop', { maxWidth: 1920, quality: 90 }) : null)
-    setBackdrop(s.detailsBackdropEnabled !== false && backdropUrl ? backdropUrl : '')
+    // Cards with no art of their own take the first backdrop, which holds still while the page's backdrops change.
+    const backdropUrl = it._externalBackdropUrl || detailBackdropUrls(d.server, it)[0] || null
+    setBackdrop(s.detailsBackdropEnabled !== false && backdropUrl ? d.backdropUrl || backdropUrl : '')
     const th = theme()
     setWash(th.scrimA(factor * (isPerson ? 0.4 : 0.8)))
-    setScrim(scrimSrc(SCRIM(th.scrimRgb), 0.3 + 0.7 * factor))
+    setScrim(scrimSrc(SCRIM(`${th.scrimRgb}|${th.pageRgb}`), 0.3 + 0.7 * factor))
 
     // A series shows its episodes a season at a time.
     const groups = groupEpisodesBySeason(isSeries ? L.seriesEpisodes : L.episodes)
@@ -422,8 +424,8 @@ export default function Nouveau(props) {
         textW: b.textW,
         text: prose,
         font: fontFor(prose),
-        // A person's biography takes the theme's text colour.
-        ink: isPerson && tok && tok.os ? tok.os(0.87) : '',
+        // The overview takes the theme's text colour, as in Core.
+        ink: tok && tok.os ? tok.os(0.87) : '',
         maxlines: b.canToggle && !m.expanded ? 3 : 0,
         more: m.expanded ? $L('Read Less') : $L('Read More'),
         moreY: shownLines * OVERVIEW_LH + 12,
@@ -466,7 +468,7 @@ export default function Nouveau(props) {
         seasonTabs,
         activeSeason,
         seasonEpisodes: groups.get(activeSeason) || [],
-        hasOverview: Boolean(it.Overview) && (!isPerson || d.showsSection('biography')),
+        hasOverview: showsOverview,
         bookSeriesItem: d.bookSeriesItem || null,
       },
       geo,
@@ -837,7 +839,7 @@ export default function Nouveau(props) {
       <view width={1920} height={1080} color={wash()} />
       <view alpha={scrim() ? 1 : 0} width={1920} height={1080} src={scrim() || undefined} />
 
-      <view transition={jump() || !SMOOTH_SCROLL ? undefined : SCROLL} y={-scroll()} width={1920} height={contentH()}>
+      <view transition={jump() || !SMOOTH_SCROLL ? undefined : SCROLL} y={-scroll()} alpha={props.held ? 0 : 1} width={1920} height={contentH()}>
         <Draw list={hero()} />
 
         <view alpha={ov().show ? 1 : 0} x={ov().x} y={ov().y} width={590} height={ov().h}>

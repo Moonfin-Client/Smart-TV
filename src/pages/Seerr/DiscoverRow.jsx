@@ -4,6 +4,7 @@ import SeerrTile from '../../ui/components/seerr/SeerrTile.jsx'
 import SeerrPosterCard from '../../ui/components/seerr/SeerrPosterCard.jsx'
 import { uiFont, cssShift } from '../../ui/text.js'
 import { pointerFocus } from '../../app/pointer.js'
+import { theme } from '../../ui/theme.js'
 
 // A Discover tile row (shortcuts, genres, studios, networks) or, in the Classic style, a row of
 // posters. The focused card parks at the leading edge and the row slides under it, focus wraps
@@ -100,7 +101,7 @@ export default function DiscoverRow(props) {
         return true
       }}
     >
-      <text x={L().inset} y={cssShift(28)} fontFamily={titleFont} fontSize={28} lineHeight={33} maxWidth={1700} maxLines={1} color="#ffffffff">
+      <text x={L().inset} y={cssShift(28)} fontFamily={titleFont} fontSize={28} lineHeight={33} maxWidth={1700} maxLines={1} color={theme().onSurface}>
         {row().title || ''}
       </text>
       <view y={49} width={1920} height={laneH()} clipping>
@@ -132,7 +133,7 @@ export default function DiscoverRow(props) {
           <view>
             <Show when={row().loading}>
               <view x={loadingX()} width={120} height={150}>
-                <text x={60} y={75} mountX={0.5} mountY={0.5} fontFamily={loadingFont} fontSize={18} color="#ffffff99">
+                <text x={60} y={75} mountX={0.5} mountY={0.5} fontFamily={loadingFont} fontSize={18} color={theme().os(0.6)}>
                   {loadingText}
                 </text>
               </view>

@@ -1,5 +1,6 @@
 import $L from '../../../services/i18n.js'
 import { fontFor, textWidth } from '../../text.js'
+import { theme } from '../../theme.js'
 import { formatClockTime } from '../../../utils/clock.js'
 import { getImageUrl } from '../../../utils/helpers.js'
 import {
@@ -21,21 +22,20 @@ const RADIUS = Math.ceil(VISIBLE / 2) + 2
 export const SLOTS = 2 * RADIUS + 1
 const OVERLAY_H = PAD + 141 + 17 + CARD_H + PAD
 export const OVERLAY_Y = 1080 - OVERLAY_H
-const ACCENT = '#00a4dc'
 
 const META_W = CARD_W - (16 + 11) * TV_CANVAS_SCALE
 const META_SEP = ' · '
-const SURFACE = [26, 26, 26]
-const SURFACE_VARIANT = [37, 37, 37]
+const triplet = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16))
 
 const hex2 = (n) => (n < 16 ? '0' : '') + n.toString(16)
 const rgbaHex = (rgb, a) => `#${rgb.map(hex2).join('')}${hex2(Math.round(a * 255))}`
 
-// A hint of the program's genre over the dark base.
+// A hint of the program's genre over the theme's surface.
 export const cardBackground = (genre, centered) => {
-  const tint = genre ? genre.rgb.split(',').map((v) => parseInt(v, 10)) : SURFACE_VARIANT
+  const tint = genre ? genre.rgb.split(',').map((v) => parseInt(v, 10)) : triplet(theme().surfaceVariant)
   const alpha = centered ? 0.22 : 0.14
-  return rgbaHex(tint.map((v, i) => Math.round(v * alpha + SURFACE[i] * (1 - alpha))), centered ? 0.88 : 0.74)
+  const base = triplet(theme().surface)
+  return rgbaHex(tint.map((v, i) => Math.round(v * alpha + base[i] * (1 - alpha))), centered ? 0.88 : 0.74)
 }
 
 export const currentProgram = (store, channelId, now) => (store ? programAiringAt(store.unfilteredProgramsForChannel(channelId), now) : null)
@@ -111,7 +111,7 @@ export const cardModel = (channel, store, now, serverUrl, clock) => {
     k: channel.Id,
     bgOn: cardBackground(genre, true),
     bgOff: cardBackground(genre, false),
-    bar: genre ? `${genre.color}ff` : `${ACCENT}ff`,
+    bar: genre ? `${genre.color}ff` : theme().accent,
     fav,
     number,
     numFont: fontFor(number, 'bold'),

@@ -36,9 +36,9 @@ const moonfinTheme = parseThemeSpec({
 		badgeBackground: '#FF00A4DC',
 		onBadge: '#FFFFFFFF',
 		badgeUnplayed: '#FF00A4DC',
-		badgeWatched: '#FF22C55E',
-		recordingActive: '#FFEF4444',
-		recordingScheduled: '#FFF59E0B',
+		badgeWatched: '#FF4CAF50',
+		recordingActive: '#FFF44336',
+		recordingScheduled: '#FFFF9800',
 		accentSecondary: '#FF00F0FF'
 	},
 	borders: {

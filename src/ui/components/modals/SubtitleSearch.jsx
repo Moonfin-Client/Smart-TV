@@ -2,7 +2,7 @@ import $L from '../../../services/i18n.js'
 import { For, createMemo, createSignal, onCleanup } from 'solid-js'
 import SubtitleRow from './SubtitleRow.jsx'
 import { appear } from './draw.jsx'
-import { theme, shadowColor } from '../../theme.js'
+import { rgba, shadowColor, theme } from '../../theme.js'
 import { hex } from '../../color.js'
 import { cssShift, fontFor, normalShift, uiFont } from '../../text.js'
 import { textWidth } from '../details/measure.js'
@@ -38,7 +38,7 @@ export default function SubtitleSearch(props) {
   const api = props.api || defaultApi
   const variant = () => props.variant || 'details'
 
-  searchRemoteSubtitlesIn(api, props.itemId, props.languages && props.languages.length ? props.languages : ['eng'])
+  searchRemoteSubtitlesIn(api, props.itemId, props.languages && props.languages.length ? props.languages : ['eng'], props.mediaSourceId)
     .then((found) => {
       if (!alive) return
       setResults(mapRemoteSubtitleOptions(found))
@@ -143,10 +143,10 @@ export default function SubtitleSearch(props) {
       <view width={1920} height={1080} color="#000000f2" />
       <view x={PANEL.x} y={laid().y + (on() ? 0 : 30)} width={662} height={laid().h} alpha={on() ? 1 : 0} transition={{ y: SLIDE, alpha: SLIDE }}>
         <view width={662} height={laid().h} borderRadius={20} color="#00000000" shadow={{ color: shadowColor('#000000cc'), x: 0, y: 15, blur: 50, spread: 0 }} />
-        <view width={662} height={laid().h} borderRadius={20} color="#171717f0" border={{ width: 1, color: hex('#ffffff29') }} />
+        <view width={662} height={laid().h} borderRadius={20} color={rgba(theme().surface, 0.94)} border={{ width: 1, color: hex(theme().chipBorder.color) }} />
         <view width={662} height={laid().h} clipping>
           <view y={-scroll()} width={662} height={laid().contentH}>
-            <text fontFamily={uiFont('bold')} fontSize={30} x={37} y={laid().titleY + cssShift(30)} lineHeight={33} color="#ffffffff">
+            <text fontFamily={uiFont('bold')} fontSize={30} x={37} y={laid().titleY + cssShift(30)} lineHeight={33} color={theme().onSurface}>
               {$L('Download Subtitles')}
             </text>
             <view x={1} y={laid().ruleY} width={660} height={1} color={look().rule} />
@@ -156,8 +156,8 @@ export default function SubtitleSearch(props) {
             <view alpha={laid().cancel ? 1 : 0}>
               <view x={1} y={laid().dividerY || 0} width={660} height={1} color={look().rule} />
               <view x={1} y={cancelY()} width={660} height={72} color={look().fill} alpha={cancelOn() ? 1 : 0} />
-              <view x={37} y={cancelY() + 21} width={30} height={30} src="icons/d/radio_off.webp" color="#ffffff8c" />
-              <text fontFamily={uiFont('bold')} fontSize={24} x={85} y={cancelY() + 22 + normalShift(24)} lineHeight={1} color="#ffffffff">
+              <view x={37} y={cancelY() + 21} width={30} height={30} src="icons/d/radio_off.webp" color={theme().os(0.55)} />
+              <text fontFamily={uiFont('bold')} fontSize={24} x={85} y={cancelY() + 22 + normalShift(24)} lineHeight={1} color={theme().onSurface}>
                 {laid().cancel ? laid().cancel.label : ' '}
               </text>
             </view>
@@ -171,7 +171,7 @@ export default function SubtitleSearch(props) {
               maxWidth={660}
               contain="width"
               textAlign="center"
-              color="#ffffff6b"
+              color={theme().os(0.42)}
             >
               {laid().footer ? laid().footer.text : ' '}
             </text>

@@ -14,6 +14,10 @@ export { lc, rgba, shadowColor }
 
 // Ink for text on a fill, black on a bright one and white on a dim one (themeSpec's inkOn).
 const inkOn = (argb, a) => (relativeLuminance(argb) > 0.179 ? rgba('#000000', a) : rgba('#ffffff', a))
+// Core's grid button takes black ink once Flutter's brightness estimate reads the fill as light.
+const focusInk = (lum) => (lum + 0.05) * (lum + 0.05) > 0.15
+// Two '#rrggbb' colors close enough in RGB to read as one.
+const alike = (a, b) => [1, 3, 5].reduce((d, i) => d + (parseInt(a.slice(i, i + 2), 16) - parseInt(b.slice(i, i + 2), 16)) ** 2, 0) < 60 * 60
 
 // An '#AARRGGBB' color laid over an opaque one, as an opaque '#FFRRGGBB'.
 const over = (fg, bg) => {
@@ -116,7 +120,17 @@ const build = (s) => {
     titleGlow: theme.textGlow.length ? { color: lc(c.accent, 0.35), x: 0, y: 0, blur: 8 } : null,
     oled: s.oledMode === 'subtle' || s.oledMode === 'vivid' ? s.oledMode : '',
 
+    // A light theme's ink would vanish on a fill that stays dark, so such a fill gives way to the theme's own.
+    isLight: relativeLuminance(c.background) > 0.179,
+    darkFill: (fixed, themed = lc(c.background)) => (relativeLuminance(c.background) > 0.179 ? themed : fixed),
+
     background: lc(c.background),
+    // The background as an opaque page, and as the "r, g, b" a baked fade blends into.
+    page: lc(over(c.background, '#FF000000')),
+    pageRgb: rgbTriplet(lc(over(c.background, '#FF000000'))),
+    // surfaceVariant as it looks over the page, for a fill that has to be opaque.
+    variantOnPage: lc(over(c.surfaceVariant, over(c.background, '#FF000000'))),
+    surfaceOnPage: lc(over(c.surface, over(c.background, '#FF000000'))),
     onBackground: lc(c.onBackground),
     surface: lc(c.surface),
     onSurface: lc(c.onSurface),
@@ -180,6 +194,11 @@ const build = (s) => {
     // Focus: the ring color (the Focus Color setting wins over the theme's), its width, and the
     // theme's glow, as a list of { color, x, y, blur, spread } (empty for most themes).
     focus,
+    // Ink on a Focus Color fill, black or onSurface as Core's grid button picks it.
+    onFocus: focusInk(relativeLuminance('#FF' + focus.slice(1, 7))) ? '#000000ff' : lc(c.onSurface),
+    // The Focus Color as a ring on or beside an accent mark. Where the two match, as on Moonfin, the
+    // ring takes the page's ink so it still shows.
+    focusOnAccent: alike(focus, lc(c.accent)) ? lc(c.onBackground) : focus,
     focusWidth: b.focusBorder.width,
     // A focused card's ring, Core's max(3, width) on this canvas. That's 4px for every built-in.
     focusRing: Math.max(4, Math.round((b.focusBorder.width * 4) / 3)),
@@ -237,6 +256,13 @@ export const theme = () => {
     cached._catalog = catalog
   }
   return cached
+}
+
+// The theme's colors as one string. theme() is rebuilt on every settings write, so a page that redraws
+// on a theme change keys a memo on this.
+export const themeColorKey = () => {
+  const t = theme()
+  return [t.id, t.oled, t.focus, t.accent, t.background, t.surface, t.onSurface].join('|')
 }
 
 // Repaints with the theme list as it is now, after a theme was added, removed or edited under its id.

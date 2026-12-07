@@ -519,6 +519,7 @@ export default function MakdBar(props) {
             season={rel().season}
             episode={rel().episode}
             tagline={rel().tagline}
+            ink="#ffffffff"
             onSize={setReleaseH}
           />
           <view>

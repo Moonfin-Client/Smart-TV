@@ -57,21 +57,21 @@ export const overviewBox = (prose) => {
 // lists, where the overview and the action row go, and where the hero ends.
 export const layoutHero = (d, t) => {
   const o = out()
+  // The theme's onSurface at alpha `a`, as Core's Nouveau hero draws its text, or white without tokens.
+  const ink = (a, white) => (t && t.os ? t.os(a) : white)
   const x0 = d.left
   let y = d.top
   if (d.genreLine) {
-    text(o, 'genres', x0, y, d.genreLine, 14.5, 'bold', '#ffffffa3', { lh: 14.5, ls: 1.7, maxw: HERO_W, ellipsis: true })
+    text(o, 'genres', x0, y, d.genreLine, 14.5, 'bold', ink(0.64, '#ffffffa3'), { lh: 14.5, ls: 1.7, maxw: HERO_W, ellipsis: true })
     y += 14.5 + 17
   } else if (d.reserveGenres) y += 31.5
 
   // The branding: the title, the logo, or a season's series logo with its own name beside it.
-  // A person's name and facts take the theme's text colour, as Core's person header does.
-  const person = d.isPerson && t && t.os
   if (!d.logo) {
     const lines = wrapSpaced(d.name, 41, 'bold', -0.9, HERO_W)
     lines.slice(0, 2).forEach((ln, i) => {
       const last = i === 1 && lines.length > 2
-      text(o, `title${i}`, x0, y + i * 41.82, ln, 41, 'bold', person ? t.onSurface : '#ffffffff', { lh: 41.82, ls: -0.9, maxw: last ? HERO_W : 0, ellipsis: last })
+      text(o, `title${i}`, x0, y + i * 41.82, ln, 41, 'bold', ink(1, '#ffffffff'), { lh: 41.82, ls: -0.9, maxw: last ? HERO_W : 0, ellipsis: last })
     })
     y += Math.min(2, lines.length) * 41.82
   } else {
@@ -82,7 +82,7 @@ export const layoutHero = (d, t) => {
       const h = L.h * k
       if (w) o.imgs.push({ k: 'logo', x: x0, y: y + (106 - h) / 2, w, h, src: L.url, fit: 'contain' })
       const tx = x0 + (w ? w + 18 : 0)
-      text(o, 'companion', tx, y + (106 - 31.5) / 2, d.name, 30, 'bold', '#ffffffff', { lh: 31.5, ls: -0.6, maxw: 480 - (tx - x0), ellipsis: true })
+      text(o, 'companion', tx, y + (106 - 31.5) / 2, d.name, 30, 'bold', ink(1, '#ffffffff'), { lh: 31.5, ls: -0.6, maxw: 480 - (tx - x0), ellipsis: true })
     } else if (L.w) {
       const k = Math.min(1, 480 / L.w, 106 / L.h)
       const w = L.w * k
@@ -94,7 +94,7 @@ export const layoutHero = (d, t) => {
   const origSub = d.logo ? (d.logo.w ? d.logoSubtitle : null) : d.fallbackSubtitle
   if (origSub) {
     y += 6
-    text(o, 'origTitle', x0, y, origSub, 20, 'medium', '#ffffffb8', { lh: 26, maxw: HERO_W, ellipsis: true })
+    text(o, 'origTitle', x0, y, origSub, 20, 'medium', ink(0.72, '#ffffffb8'), { lh: 26, maxw: HERO_W, ellipsis: true })
     y += 26
   }
 
@@ -156,8 +156,8 @@ export const layoutHero = (d, t) => {
       mx += w + 6
     }
     d.meta.forEach((piece, i) => {
-      if (i) place(`metaDot${i}`, '·', dotW, person ? t.os(0.4) : '#ffffff66')
-      place(`meta${i}`, piece, textWidth(piece, 16, 'medium'), person ? t.os(0.66) : '#ffffffa8')
+      if (i) place(`metaDot${i}`, '·', dotW, ink(0.4, '#ffffff66'))
+      place(`meta${i}`, piece, textWidth(piece, 16, 'medium'), ink(0.66, '#ffffffa8'))
     })
     y += (line + 1) * 24.6 - 7
   }
@@ -180,8 +180,8 @@ export const layoutHero = (d, t) => {
         line++
       }
       const cy = y + line * 31.5
-      o.rects.push({ k: `chip${i}`, x: x0 + cx, y: cy, w, h: 24.5, r: 6, color: '#ffffff09', bw: 1, bc: '#ffffff1a' })
-      text(o, `chipT${i}`, x0 + cx + 11, cy + 6, label, 12.5, 'bold', '#ffffffb3', { lh: 12.5, ls: 0.1 })
+      o.rects.push({ k: `chip${i}`, x: x0 + cx, y: cy, w, h: 24.5, r: 6, color: ink(0.035, '#ffffff09'), bw: 1, bc: ink(0.1, '#ffffff1a') })
+      text(o, `chipT${i}`, x0 + cx + 11, cy + 6, label, 12.5, 'bold', ink(0.7, '#ffffffb3'), { lh: 12.5, ls: 0.1 })
       cx += w + 7
     })
     y += (line + 1) * 31.5 - 7

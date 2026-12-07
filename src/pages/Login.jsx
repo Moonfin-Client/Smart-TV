@@ -21,7 +21,8 @@ import { qrDataUrl } from '../ui/components/account/qr.js'
 import { roboto } from '../ui/components/shell/MessageMarkdown.js'
 import { fontFor, textReady, uiFont } from '../ui/text.js'
 import { hex } from '../ui/color.js'
-import { shadowColor } from '../ui/theme.js'
+import { isVega } from '../platform.js'
+import { shadowColor, theme } from '../ui/theme.js'
 import * as jellyfinApi from '../services/jellyfinApi.js'
 import * as embyConnect from '../services/embyConnect.js'
 import * as plexTv from '../services/plexTv.js'
@@ -34,9 +35,10 @@ import {
   classifyError, detectServerType, getConnectionMessage, getSignInMessage, isSignInForbidden, isVersionSupported,
   supportsQuickConnectWebLink, INVALID_ADDRESS, SERVER_NOT_JELLYFIN, VERSION_UNSUPPORTED, INSECURE_CERT, MIN_SERVER_VERSION,
 } from '../utils/connectionErrors.js'
-import { forgottenPinUsername, noteProvedSignIn } from '../utils/signInPin.js'
+import { forgottenPinUsername, noteProvedSignIn, takeProvedSignIn } from '../utils/signInPin.js'
 import * as auth from '../state/auth.js'
 import * as settings from '../state/settings.js'
+import { flushSettingsPush } from '../state/settingsSync.js'
 import { getStore } from '../state/store.js'
 import { reactive } from '../state/reactive.js'
 import { enterApp } from '../state/shell/gate.js'
@@ -60,12 +62,10 @@ const FOUND_TILES = {
 }
 const NONE = '#00000000'
 const CODE_FONT = roboto('bold')
-const COLORS = loginColors()
 // Corner to corner, which is 119 degrees on a 16:9 screen. The renderer's line runs the other way
 // round from CSS's, hence the half turn.
-const BG = { angle: ((119 + 180) * Math.PI) / 180, ...cssStops([0x0a0a0aff, 0x1a1a2eff, 0x16213eff], [0, 0.5, 1]) }
+const pageWash = () => ({ angle: ((119 + 180) * Math.PI) / 180, ...cssStops(loginColors().page, [0, 0.5, 1]) })
 const PANEL_SHADOW = { color: shadowColor('#0000008c'), x: 0, y: 40.07, blur: 100.17, spread: 0 }
-const STATUS_BORDER = { width: 2, color: hex('#00a4dc66') }
 // The sign-in carousel always shows two faces either side, whatever its width.
 const USERS_REACH = 2
 
@@ -116,6 +116,7 @@ const FIELDS = {
 }
 
 export default function Login(props) {
+  const colors = createMemo(loginColors)
   const store = getStore()
   const [fontsIn, setFontsIn] = createSignal(false)
   const s = reactive({
@@ -611,14 +612,41 @@ export default function Login(props) {
     plexPinRef = null
     plexRequest++
   }
+  // The Silo account just signed in to, while one of its profiles is being picked.
+  let pickingAccount = props.picking || null
+  let provedHere = false
+  // Counts the servers opened, so one given up while it loads goes no further.
+  let opened = 0
+  // After a sign-in, Home, or the server's users when a Silo household has to pick a profile first.
+  const afterLogin = async (result) => {
+    if (!result.pickOnServer) {
+      s.isConnecting = false
+      return finishLogin()
+    }
+    stopQuickConnect()
+    // Keys pressed while the users load don't act on the sign-in form.
+    s.focusId = 'carousel'
+    const turn = opened
+    // Busy until the accounts are read, so Back or another sign-in can't cut in. The users loading after it can be left.
+    await reloadAccounts()
+    s.isConnecting = false
+    if (gone || turn !== opened) return
+    pickingAccount = result.SiloAccountId
+    provedHere = true
+    const saved = s.uniqueServers.find((e) => e.serverId === result.pickOnServer)
+    if (saved) await openServer(saved)
+    else goToServers()
+  }
   const finishLogin = async () => {
     stopQuickConnect()
     stopPlexPolling()
-    await enterApp(router)
+    await enterApp(router, pickingAccount)
   }
 
   const goToServers = () => {
     stopQuickConnect()
+    pickingAccount = null
+    opened++
     batch(() => {
       s.step = 'servers'
       s.server = null
@@ -656,10 +684,12 @@ export default function Login(props) {
   }
   const openServer = async (saved, { forceSignIn = false, signInAs = null } = {}) => {
     stopDiscovery()
+    const turn = ++opened
     // A server only just probed already says what it is, a saved one is asked again.
     const serverType = saved.serverId
       ? await multiServerManager.checkServerType(saved.serverId, saved.url, saved.serverType || 'jellyfin')
       : saved.serverType || 'jellyfin'
+    if (gone || turn !== opened) return
     const target = { ...saved, serverType }
     jellyfinApi.setServer(target.url)
     jellyfinApi.setServerType(target.serverType)
@@ -698,7 +728,7 @@ export default function Login(props) {
         // Without plex.tv the saved accounts still sign in
       }
     }
-    if (gone) return
+    if (gone || turn !== opened) return
     const merged = []
     const byId = {}
     // One write at a time, since each rewrites every saved server.
@@ -714,7 +744,7 @@ export default function Login(props) {
       if (listed && imageTag !== (account.primaryImageTag || null)) {
         saving = saving.then(() => multiServerManager.updateServer(account.serverId, null, account.userId, { primaryImageTag: imageTag })).catch(() => {})
       }
-      merged.push({ id: account.userId, name: account.username, imageTag, hasToken: true, hasPassword: home ? home.hasPin : true, plexHome: !!home })
+      merged.push({ id: account.userId, name: account.username, imageTag, hasToken: true, hasPassword: home ? home.hasPin : true, plexHome: !!home, siloAccountId: account.siloAccountId })
     })
     publicUsers.forEach((u) => {
       if (byId[u.Id]) return
@@ -774,9 +804,12 @@ export default function Login(props) {
       openServer(kept || again.server, { forceSignIn: true, signInAs: { name: again.username, hasPassword: true } })
       return
     }
-    const known = active ? s.uniqueServers.find((e) => e.serverId === active.serverId) : null
-    // Forgot PIN lands on that account's sign-in, since only its password clears the PIN.
-    const forgottenName = known ? forgottenPinUsername(known.url) : null
+    // A Silo login whose profile was never picked left a server without a user.
+    const activeId = active ? active.serverId : await multiServerManager.getActiveServerId().catch(() => null)
+    const known = activeId ? s.uniqueServers.find((e) => e.serverId === activeId) : null
+    // Forgot PIN lands on that account's sign-in, since only its password clears the PIN. Back from a PIN
+    // shows the household instead.
+    const forgottenName = known && !props.household ? forgottenPinUsername(known.url) : null
     if (forgottenName) openServer(known, { forceSignIn: true, signInAs: { name: forgottenName, hasPassword: true } })
     else if (known) openServer(known)
     else goToServers()
@@ -869,9 +902,8 @@ export default function Login(props) {
       s.status = isAdding() ? $L('Adding user...') : $L('Signing in...')
     })
     try {
-      await auth.login(jellyfinApi.getServerUrl(), name, secret, { serverName: s.server.name, serverType: s.server.serverType, serverVersion: s.server.version })
-      s.isConnecting = false
-      await finishLogin()
+      const result = await auth.login(jellyfinApi.getServerUrl(), name, secret, { serverName: s.server.name, serverType: s.server.serverType, serverVersion: s.server.version })
+      await afterLogin(result)
       return true
     } catch (err) {
       batch(() => {
@@ -913,12 +945,9 @@ export default function Login(props) {
         s.passwordChange = null
         s.password = ''
       })
-      await tokenSignIn(jellyfinApi.getServerUrl(), result, { serverName: s.server.name, serverType: s.server.serverType, serverVersion: s.server.version })
-      batch(() => {
-        s.isConnecting = false
-        s.status = ''
-      })
-      await finishLogin()
+      const done = await auth.finishSignIn(jellyfinApi.getServerUrl(), result, { serverName: s.server.name, serverType: s.server.serverType, serverVersion: s.server.version })
+      s.status = ''
+      await afterLogin(done)
     } catch (err) {
       batch(() => {
         if ((err && err.code === 'password_changed_sign_in') || (err && err.status === 401)) {
@@ -973,24 +1002,34 @@ export default function Login(props) {
     }
   }
   const handleUserSelect = async (user) => {
-    if (!s.server) return
+    if (!s.server || s.isConnecting) return
     const always = settings.get('alwaysAuthenticate') === true
     // An account with a token resumes, unless the viewer asked to be challenged every time or
-    // is here to add an account.
-    if (user.hasToken && !always && !isAdding() && s.server.serverId) {
+    // is here to add an account. Select Server (addServer) also lists the saved accounts, which resume.
+    // The profile picked right after its Silo account signed in was challenged already.
+    const picked = !!pickingAccount && user.siloAccountId === pickingAccount
+    if (user.hasToken && (picked || (!always && props.mode !== 'addUser')) && s.server.serverId) {
+      if (picked && provedHere) noteProvedSignIn(s.server.url, user.id)
       batch(() => {
         s.isConnecting = true
         s.status = $L('Signing in...')
       })
-      const ok = await auth.switchUser(s.server.serverId, user.id)
-      batch(() => {
-        s.isConnecting = false
-        s.status = ''
-      })
-      if (ok) {
-        await finishLogin()
-        return
+      // From Select Server another account is still signed in; push its pending settings first, as the account menu does.
+      try {
+        await flushSettingsPush()
+        // A switch that throws is a failed one, so sign-in takes over.
+        if (await auth.switchUser(s.server.serverId, user.id).catch(() => false)) {
+          await finishLogin()
+          return
+        }
+      } finally {
+        batch(() => {
+          s.isConnecting = false
+          s.status = ''
+        })
       }
+      // The proof was for this switch. Left behind, a later pick without a sign-in would use it.
+      takeProvedSignIn(s.server.url, user.id)
       goToSignIn(s.server, user)
       return
     }
@@ -1023,6 +1062,7 @@ export default function Login(props) {
     if (qcPolling === secret) return
     qcPolling = secret
     const request = qcRequest
+    let busy = false
     try {
       const state = await jellyfinApi.api.getQuickConnectState(secret)
       // Cancelled (Password, Back, page left) while the poll was out: an approval must not sign in.
@@ -1037,10 +1077,14 @@ export default function Login(props) {
       stopQuickConnect()
       s.status = isAdding() ? $L('Adding user...') : $L('Signing in...')
       const srv = s.server || {}
+      busy = true
+      s.isConnecting = true
       const result = await auth.completeQuickConnect(jellyfinApi.getServerUrl(), secret, { serverName: srv.name, serverType: srv.serverType, serverVersion: srv.version })
-      if (result) await finishLogin()
+      await afterLogin(result)
     } catch (err) {
       console.error('Quick Connect poll error:', err)
+      // A cancelled poll leaves the flag to the sign-in it gave way to.
+      if (busy) s.isConnecting = false
       // Once approved the code is gone, so a refusal has to be said or the screen stays on
       // "Waiting for authorization..."
       if (isSignInForbidden(err)) {
@@ -1079,7 +1123,7 @@ export default function Login(props) {
     focusLater(credentialFocusTarget(s.signInUser))
   }
   const selectQuickConnect = () => {
-    if (s.showQuickConnect) return
+    if (s.showQuickConnect || s.isConnecting) return
     batch(() => {
       s.showQuickConnect = true
       s.error = ''
@@ -1405,7 +1449,6 @@ export default function Login(props) {
     if (!target) return focusLater('add-server-btn')
     removing = true
     try {
-      // Its Silo logins end in the background (auth.removeSavedServer).
       const { wasActive } = await auth.removeSavedServer(target.serverId)
       // The signed-in user's server went: the next saved user took over, or nobody is signed in.
       if (wasActive) {
@@ -1574,6 +1617,7 @@ export default function Login(props) {
     if (user) handleUserSelect(user)
   }
   const onPill = (id) => {
+    if (s.isConnecting) return
     if (id === 'add-user-btn') {
       if (s.server) goToSignIn(s.server, null)
     } else if (id === 'select-server-btn') goToServers()
@@ -1587,8 +1631,9 @@ export default function Login(props) {
   // Back walks back through the screens, and from the first one leaves.
   const goBack = () => {
     const st = s.step
+    // Nothing is left while a sign-in, resume or address check is under way, so the api keeps its server.
+    if (s.isConnecting) return true
     if (st === 'plex' || st === 'plex-servers') {
-      if (s.isConnecting) return true
       if (st === 'plex' && s.plexUsePassword) {
         batch(() => {
           s.plexUsePassword = false
@@ -1608,8 +1653,8 @@ export default function Login(props) {
     }
     if (s.dialog) {
       if (s.dialog.step === 'found') showAddressStep()
-      else if (s.dialog.step === 'address' && !s.isConnecting) showChooseStep()
-      else if (!s.isConnecting) closeDialog()
+      else if (s.dialog.step === 'address') showChooseStep()
+      else closeDialog()
       return true
     }
     if (st === 'embyconnect-servers') {
@@ -1693,7 +1738,7 @@ export default function Login(props) {
       width={1920}
       height={1080}
       color="#ffffffff"
-      linearGradient={BG}
+      linearGradient={pageWash()}
       forwardFocus={() => {
         applyFocus()
         return true
@@ -1736,8 +1781,10 @@ export default function Login(props) {
         if (removing) return true
         s.dormant = false
         if (goBack()) return true
-        if (isAdding() && store.authenticated) router.back()
-        else requestExit()
+        if (isAdding() && store.authenticated) {
+          auth.resumeServer()
+          router.back()
+        } else requestExit()
         return true
       }}
     >
@@ -1751,7 +1798,7 @@ export default function Login(props) {
           x={960}
           y={556.55 + themeDy(23.374, regular)}
           mountX={0.5}
-          color="#ffffff"
+          color={theme().onSurface}
           letterSpacing={spacingFor(regular)}
         >
           {T.loading}
@@ -1761,7 +1808,7 @@ export default function Login(props) {
       <view alpha={showFrame()} y={-s.scroll} width={1920} height={Math.max(1080, frameH())}>
         <view x={960 - logo().w / 2} y={frameTop() + 26.71} width={logo().w} height={logo().h} src="resources/logo-and-text.webp" />
         <view x={960 - card().w / 2} y={frameTop() + 26.71 + logo().box} width={card().w} height={77.07} alpha={statusBoxH() ? 1 : 0}>
-          <view width={card().w} height={77.07} borderRadius={20.03} color="#00a4dc2e" border={STATUS_BORDER} />
+          <view width={card().w} height={77.07} borderRadius={20.03} color={theme().accentA(0.18)} border={{ width: 2, color: hex(theme().accentA(0.4)) }} />
           <text
             fontFamily={statusFont()}
             fontSize={21.704}
@@ -1769,14 +1816,14 @@ export default function Login(props) {
             x={card().w / 2}
             y={24.02 + themeDy(21.704, statusFont())}
             mountX={0.5}
-            color="#00a4dc"
+            color={theme().accent}
             letterSpacing={spacingFor(statusFont())}
           >
             {s.status || ' '}
           </text>
         </view>
         <view x={960 - card().w / 2} y={cardTop()} width={card().w} height={card().h}>
-          <view width={card().w} height={card().h} borderRadius={33.39} color="#111528cc" border={{ width: 1, color: hex('#ffffff33') }} />
+          <view width={card().w} height={card().h} borderRadius={33.39} color={colors().card} border={colors().cardBorder} />
 
           <view alpha={s.step === 'servers' ? 1 : 0} x={54.43} y={54.43}>
             <view alpha={savedItems().length ? 1 : 0}>
@@ -1785,7 +1832,7 @@ export default function Login(props) {
                 fontFamily={bold}
                 fontSize={23.374}
                 lineHeight={33}
-                color="#ffffff"
+                color={theme().onSurface}
                 letterSpacing={spacingFor(bold)}
               >
                 {T.savedServers}
@@ -1802,7 +1849,7 @@ export default function Login(props) {
                 fontFamily={bold}
                 fontSize={23.374}
                 lineHeight={33}
-                color="#ffffff"
+                color={theme().onSurface}
                 letterSpacing={spacingFor(bold)}
               >
                 {T.discoveredServers}
@@ -1820,7 +1867,7 @@ export default function Login(props) {
                 fontSize={23.374}
                 lineHeight={33}
                 y={68.54 + themeDy(23.374, regular)}
-                color="#ffffff66"
+                color={theme().os(0.4)}
                 alpha={rows().none ? 1 : 0}
                 letterSpacing={spacingFor(regular)}
               >
@@ -1836,7 +1883,7 @@ export default function Login(props) {
               lineHeight={33}
               y={((rows().error || 0) + 2.15) + themeDy(23.374, errorFont())}
               maxWidth={1059.9}
-              color="#ef4444"
+              color={colors().error}
               alpha={s.error ? 1 : 0}
               letterSpacing={spacingFor(errorFont())}
             >
@@ -1853,7 +1900,7 @@ export default function Login(props) {
               lineHeight={33}
               x={mainW() / 2}
               mountX={0.5}
-              color="#ffffff"
+              color={theme().onSurface}
               letterSpacing={spacingFor(bold)}
             >
               {T.signIn}
@@ -1865,7 +1912,7 @@ export default function Login(props) {
               x={mainW() / 2}
               y={41.52 + themeDy(20.035, regular)}
               mountX={0.5}
-              color="#ffffff80"
+              color={theme().os(0.5)}
               letterSpacing={spacingFor(regular)}
             >
               {$L('Connecting to {serverName}').replace('{serverName}', serverName())}
@@ -1882,7 +1929,7 @@ export default function Login(props) {
                 fontSize={23.374}
                 lineHeight={33}
                 {...centered(mainW() || 1)}
-                color="#ffffffb3"
+                color={theme().os(0.7)}
                 letterSpacing={spacingFor(regular)}
               >
                 {T.qcInstruction}
@@ -1891,20 +1938,20 @@ export default function Login(props) {
                 <view>
                   <Index each={qcCells()}>
                     {(c) => (
-                      <text fontFamily={CODE_FONT} fontSize={CODE_SIZE} lineHeight={33} x={c().x} y={79.75} mountX={0.5} color="#00a4dc">
+                      <text fontFamily={CODE_FONT} fontSize={CODE_SIZE} lineHeight={33} x={c().x} y={79.75} mountX={0.5} color={theme().accent}>
                         {c().ch}
                       </text>
                     )}
                   </Index>
                 </view>
-                <Ring x={-23.04} y={132.78} size={46.07} tint="#00a4dcb3" />
+                <Ring x={-23.04} y={132.78} size={46.07} tint={theme().accentA(0.7)} />
                 <text
                   fontFamily={regular}
                   fontSize={20.035}
                   lineHeight={33}
                   y={207.14 + (rows().spinShift || 0) + themeDy(20.035, regular)}
                   mountX={0.5}
-                  color="#ffffff80"
+                  color={theme().os(0.5)}
                   letterSpacing={spacingFor(regular)}
                 >
                   {T.waiting}
@@ -1919,7 +1966,7 @@ export default function Login(props) {
                 fontSize={23.374}
                 lineHeight={33}
                 y={((rows().qcError || 0) + 2.15) + themeDy(23.374, errorFont())}
-                color="#ef4444"
+                color={colors().error}
                 alpha={s.error ? 1 : 0}
                 letterSpacing={spacingFor(errorFont())}
               >
@@ -1934,7 +1981,7 @@ export default function Login(props) {
                 fontFamily={regular}
                 fontSize={20.035}
                 lineHeight={33}
-                color="#ffffff80"
+                color={theme().os(0.5)}
                 alpha={s.passwordChange ? 1 : 0}
                 letterSpacing={spacingFor(regular)}
               >
@@ -1967,7 +2014,7 @@ export default function Login(props) {
                 fontSize={23.374}
                 lineHeight={33}
                 y={((rows().formError || 0) + 2.15) + themeDy(23.374, errorFont())}
-                color="#ef4444"
+                color={colors().error}
                 alpha={s.error ? 1 : 0}
                 letterSpacing={spacingFor(errorFont())}
               >
@@ -1997,7 +2044,7 @@ export default function Login(props) {
                 fontSize={20.035}
                 lineHeight={33}
                 y={382.5 + themeDy(20.035, regular)}
-                color="#ffffff80"
+                color={theme().os(0.5)}
                 letterSpacing={spacingFor(regular)}
               >
                 {T.qrCaption}
@@ -2013,7 +2060,7 @@ export default function Login(props) {
               lineHeight={33}
               x={446.45}
               mountX={0.5}
-              color="#ffffff"
+              color={theme().onSurface}
               letterSpacing={spacingFor(bold)}
             >
               {T.embyConnect}
@@ -2025,7 +2072,7 @@ export default function Login(props) {
               x={446.45}
               y={41.52 + themeDy(20.035, regular)}
               mountX={0.5}
-              color="#ffffff80"
+              color={theme().os(0.5)}
               letterSpacing={spacingFor(regular)}
             >
               {T.embySub}
@@ -2055,7 +2102,7 @@ export default function Login(props) {
               fontSize={23.374}
               lineHeight={33}
               y={((rows().formError || 0) + 2.15) + themeDy(23.374, errorFont())}
-              color="#ef4444"
+              color={colors().error}
               alpha={s.error ? 1 : 0}
               letterSpacing={spacingFor(errorFont())}
             >
@@ -2074,7 +2121,7 @@ export default function Login(props) {
               fontFamily={bold}
               fontSize={23.374}
               lineHeight={33}
-              color="#ffffff"
+              color={theme().onSurface}
               letterSpacing={spacingFor(bold)}
             >
               {T.selectServer}
@@ -2084,7 +2131,7 @@ export default function Login(props) {
               fontSize={23.374}
               lineHeight={33}
               y={68.54 + themeDy(23.374, regular)}
-              color="#ffffff66"
+              color={theme().os(0.4)}
               alpha={rows().none ? 1 : 0}
               letterSpacing={spacingFor(regular)}
             >
@@ -2101,7 +2148,7 @@ export default function Login(props) {
               lineHeight={33}
               y={((rows().error || 0) + 2.15) + themeDy(23.374, errorFont())}
               maxWidth={1059.9}
-              color="#ef4444"
+              color={colors().error}
               alpha={s.error ? 1 : 0}
               letterSpacing={spacingFor(errorFont())}
             >
@@ -2118,7 +2165,7 @@ export default function Login(props) {
               lineHeight={33}
               x={mainW() / 2}
               mountX={0.5}
-              color="#ffffff"
+              color={theme().onSurface}
               letterSpacing={spacingFor(bold)}
             >
               {T.signInPlex}
@@ -2130,7 +2177,7 @@ export default function Login(props) {
                 fontSize={23.374}
                 lineHeight={33}
                 {...centered(mainW() || 1)}
-                color="#ffffffb3"
+                color={theme().os(0.7)}
                 letterSpacing={spacingFor(regular)}
               >
                 {T.plexLink}
@@ -2139,20 +2186,20 @@ export default function Login(props) {
                 <view>
                   <Index each={plexCells()}>
                     {(c) => (
-                      <text fontFamily={CODE_FONT} fontSize={CODE_SIZE} lineHeight={33} x={c().x} y={79.75} mountX={0.5} color="#00a4dc">
+                      <text fontFamily={CODE_FONT} fontSize={CODE_SIZE} lineHeight={33} x={c().x} y={79.75} mountX={0.5} color={theme().accent}>
                         {c().ch}
                       </text>
                     )}
                   </Index>
                 </view>
-                <Ring x={-23.04} y={132.78} size={46.07} tint="#00a4dcb3" />
+                <Ring x={-23.04} y={132.78} size={46.07} tint={theme().accentA(0.7)} />
                 <text
                   fontFamily={regular}
                   fontSize={20.035}
                   lineHeight={33}
                   y={207.14 + (rows().spinShift || 0) + themeDy(20.035, regular)}
                   mountX={0.5}
-                  color="#ffffff80"
+                  color={theme().os(0.5)}
                   letterSpacing={spacingFor(regular)}
                 >
                   {T.plexWaiting}
@@ -2167,7 +2214,7 @@ export default function Login(props) {
                 fontSize={23.374}
                 lineHeight={33}
                 y={((rows().qcError || 0) + 2.15) + themeDy(23.374, errorFont())}
-                color="#ef4444"
+                color={colors().error}
                 alpha={s.error ? 1 : 0}
                 letterSpacing={spacingFor(errorFont())}
               >
@@ -2215,7 +2262,7 @@ export default function Login(props) {
                 fontSize={23.374}
                 lineHeight={33}
                 y={((rows().formError || 0) + 2.15) + themeDy(23.374, errorFont())}
-                color="#ef4444"
+                color={colors().error}
                 alpha={s.error ? 1 : 0}
                 letterSpacing={spacingFor(errorFont())}
               >
@@ -2235,7 +2282,7 @@ export default function Login(props) {
                 fontSize={20.035}
                 lineHeight={33}
                 y={382.5 + themeDy(20.035, regular)}
-                color="#ffffff80"
+                color={theme().os(0.5)}
                 letterSpacing={spacingFor(regular)}
               >
                 {T.plexQrCaption}
@@ -2250,7 +2297,7 @@ export default function Login(props) {
           x={960}
           y={(cardTop() + card().h + 26.71 + 1.84) + themeDy(20.035, regular)}
           mountX={0.5}
-          color="#ffffff66"
+          color={theme().os(0.4)}
           alpha={s.step === 'servers' ? 1 : 0}
           letterSpacing={spacingFor(regular)}
         >
@@ -2261,7 +2308,7 @@ export default function Login(props) {
       <view alpha={showUsers()}>
         <view x={96.84} y={63.4} width={296} height={66.78} src="resources/logo-and-text.webp" />
         <view alpha={serverName() ? 1 : 0}>
-          <view x={1823.16 - serverTextW() - 43.41} y={81.77} width={30.05} height={30.05} src="icons/acc_dnsOutlined.webp" color="#ffffffa6" />
+          <view x={1823.16 - serverTextW() - 43.41} y={81.77} width={30.05} height={30.05} src="icons/acc_dnsOutlined.webp" color={theme().os(0.65)} />
           <text
             fontFamily={fontFor(serverName())}
             fontSize={25.044}
@@ -2269,7 +2316,7 @@ export default function Login(props) {
             x={1823.16}
             y={82.59 + themeDy(25.044, fontFor(serverName()))}
             mountX={1}
-            color="#ffffffa6"
+            color={theme().os(0.65)}
             letterSpacing={spacingFor(fontFor(serverName()))}
           >
             {serverName() || ' '}
@@ -2282,7 +2329,7 @@ export default function Login(props) {
           x={960}
           y={(uLay().titleY + 3.07) + themeDy(33.391, medium)}
           mountX={0.5}
-          color="#ffffffb3"
+          color={theme().os(0.7)}
           letterSpacing={spacingFor(medium)}
         >
           {T.whosWatching}
@@ -2292,21 +2339,21 @@ export default function Login(props) {
           onPointerFace={() => s.focusId !== 'carousel' && focusOn('carousel')}
           y={uLay().carouselY}
           items={carouselItems()}
-          colors={COLORS}
+          colors={colors()}
           lineH={33}
           reach={USERS_REACH}
           onCarouselIndex={setHero}
           onCarouselActivate={onCarouselActivate}
         />
         <view alpha={s.status && !s.dialog ? 1 : 0} x={960 - userStatusW() / 2} y={uLay().statusY} width={userStatusW()} height={77.07}>
-          <view width={userStatusW()} height={77.07} borderRadius={20.03} color="#00a4dc2e" border={STATUS_BORDER} />
+          <view width={userStatusW()} height={77.07} borderRadius={20.03} color={theme().accentA(0.18)} border={{ width: 2, color: hex(theme().accentA(0.4)) }} />
           <text
             fontFamily={statusFont()}
             fontSize={21.704}
             lineHeight={33}
             x={28.71}
             y={24.02 + themeDy(21.704, statusFont())}
-            color="#00a4dc"
+            color={theme().accent}
             letterSpacing={spacingFor(statusFont())}
           >
             {s.status || ' '}
@@ -2319,7 +2366,7 @@ export default function Login(props) {
           lineHeight={33}
           x={96.84}
           y={(uLay().disclaimerY + 1.84) + themeDy(20.035, regular)}
-          color="#ffffffb3"
+          color={theme().os(0.7)}
           alpha={uLay().disclaimer ? 1 : 0}
           letterSpacing={spacingFor(regular)}
         >
@@ -2332,20 +2379,20 @@ export default function Login(props) {
           lineHeight={33}
           x={96.84}
           y={(uLay().errorY + 2.15) + themeDy(23.374, errorFont())}
-          color="#ef4444"
+          color={colors().error}
           alpha={s.error ? 1 : 0}
           letterSpacing={spacingFor(errorFont())}
         >
           {s.error || ' '}
         </text>
-        <PillRow ref={(n) => (pills = n)} y={943.13} pills={USER_PILLS} colors={COLORS} onPill={onPill} onPointerPill={(id) => over(id)()} />
+        <PillRow ref={(n) => (pills = n)} y={943.13} pills={USER_PILLS} colors={colors()} onPill={onPill} onPointerPill={(id) => over(id)()} />
       </view>
 
       <view alpha={dlg().indexOf('add:') === 0 ? 1 : 0} width={1920} height={1080} color="#05071099">
-        <view x={525.9} y={panel().y} width={868.2} height={panel().h} borderRadius={40.07} color={NONE} shadow={PANEL_SHADOW} />
-        <view x={525.9} y={panel().y} width={868.2} height={panel().h} borderRadius={40.07} color="#1d2130f0">
-          <view width={868.2} height={panel().h * 0.35} borderRadius={[40.07, 40.07, 0, 0]} colorTop="#ffffff14" colorBottom="#ffffff00" />
-          <view width={868.2} height={panel().h} borderRadius={40.07} color={NONE} border={{ width: 1, color: hex('#ffffff33') }} />
+        <view x={525.9} y={panel().y} width={868.2} height={panel().h} borderRadius={40.07} color={NONE} shadow={isVega() ? undefined : PANEL_SHADOW} />
+        <view x={525.9} y={panel().y} width={868.2} height={panel().h} borderRadius={40.07} color={colors().panel}>
+          <view width={868.2} height={panel().h * 0.35} borderRadius={[40.07, 40.07, 0, 0]} colorTop={theme().os(0.08)} colorBottom="#ffffff00" />
+          <view width={868.2} height={panel().h} borderRadius={40.07} color={NONE} border={{ width: 1, color: hex(theme().os(0.2)) }} />
           <view x={39.4} y={39.4}>
             <view alpha={dlg() === 'add:choose' ? 1 : 0}>
               <text
@@ -2354,7 +2401,7 @@ export default function Login(props) {
                 lineHeight={47.75}
                 letterSpacing={-0.334 + spacingFor(bold)}
                 y={10.05 + themeDy(36.73, bold)}
-                color="#fffffff5"
+                color={theme().os(0.96)}
               >
                 {T.addServer}
               </text>
@@ -2363,7 +2410,7 @@ export default function Login(props) {
                 fontSize={23.374}
                 lineHeight={32.72}
                 y={63.25 + themeDy(23.374, regular)}
-                color="#ffffff9e"
+                color={theme().os(0.62)}
                 letterSpacing={spacingFor(regular)}
               >
                 {T.chooseHow}
@@ -2382,7 +2429,7 @@ export default function Login(props) {
                 letterSpacing={-0.334 + spacingFor(bold)}
                 x={86.8}
                 y={10.05 + themeDy(36.73, bold)}
-                color="#fffffff5"
+                color={theme().os(0.96)}
               >
                 {T.connectToServer}
               </text>
@@ -2393,7 +2440,7 @@ export default function Login(props) {
                 x={86.8}
                 y={63.25 + themeDy(23.374, regular)}
                 maxWidth={615.8}
-                color="#ffffff9e"
+                color={theme().os(0.62)}
                 alpha={s.keyboardOpen ? 0 : 1}
                 letterSpacing={spacingFor(regular)}
               >
@@ -2406,7 +2453,7 @@ export default function Login(props) {
                 lineHeight={33}
                 letterSpacing={0.5 + spacingFor(medium)}
                 y={(addr().label + 1.84) + themeDy(20.035, medium)}
-                color="#ffffff99"
+                color={theme().os(0.6)}
               >
                 {T.serverAddress}
               </text>
@@ -2435,7 +2482,7 @@ export default function Login(props) {
                 lineHeight={28.05}
                 y={(addr().hint + 1.84) + themeDy(20.035, regular)}
                 maxWidth={789.4}
-                color="#ffffff80"
+                color={theme().os(0.5)}
                 alpha={s.keyboardOpen ? 0 : 1}
                 letterSpacing={spacingFor(regular)}
               >
@@ -2493,12 +2540,12 @@ export default function Login(props) {
                 letterSpacing={-0.334 + spacingFor(bold)}
                 x={63.45}
                 y={12.72 + themeDy(36.73, bold)}
-                color="#fffffff5"
+                color={theme().os(0.96)}
               >
                 {T.serverFound}
               </text>
               <view y={77.8} width={789.4} height={found().cardH}>
-                <view width={789.4} height={found().cardH} borderRadius={30.05} color="#ffffff0a" border={{ width: 1, color: hex('#ffffff17') }} />
+                <view width={789.4} height={found().cardH} borderRadius={30.05} color={theme().os(0.04)} border={{ width: 1, color: hex(theme().os(0.09)) }} />
                 <view x={26.04} y={(found().cardH - 93.49) / 2} width={93.49} height={93.49} borderRadius={26.71} color={foundTile().bg}>
                   <view x={21.7} y={21.7} width={50.09} height={50.09} src={foundIcon()} color={foundTile().fg} />
                 </view>
@@ -2510,7 +2557,7 @@ export default function Login(props) {
                     lineHeight={35.23}
                     maxWidth={621.5}
                     maxLines={2}
-                    color="#fffffff5"
+                    color={theme().os(0.96)}
                     letterSpacing={spacingFor(fontFor((foundServer() && foundServer().name) || '', 'bold'))}
                   >
                     {(foundServer() && foundServer().name) || ' '}
@@ -2519,14 +2566,14 @@ export default function Login(props) {
                     <Index each={foundChips()}>
                       {(c) => (
                         <view x={c().x} width={c().w} height={40.04}>
-                          <view width={c().w} height={40.04} borderRadius={20.03} color="#ffffff12" />
+                          <view width={c().w} height={40.04} borderRadius={20.03} color={theme().os(0.07)} />
                           <text
                             fontFamily={medium}
                             fontSize={20.035}
                             lineHeight={26.7}
                             x={16.7}
                             y={8.52 + themeDy(20.035, medium)}
-                            color="#ffffffd9"
+                            color={theme().os(0.85)}
                             letterSpacing={spacingFor(medium)}
                           >
                             {c().label || ' '}
@@ -2542,7 +2589,7 @@ export default function Login(props) {
                     y={(found().addressY + 1.99) + themeDy(21.704, fontFor((foundServer() && foundServer().url) || ''))}
                     maxWidth={621.5}
                     maxLines={1}
-                    color="#ffffff8c"
+                    color={theme().os(0.55)}
                     letterSpacing={spacingFor(fontFor((foundServer() && foundServer().url) || ''))}
                   >
                     {(foundServer() && foundServer().url) || ' '}
@@ -2555,7 +2602,7 @@ export default function Login(props) {
                 lineHeight={32.72}
                 y={(found().note + 2.15) + themeDy(23.374, regular)}
                 maxWidth={789.4}
-                color="#ffffff9e"
+                color={theme().os(0.62)}
                 letterSpacing={spacingFor(regular)}
               >
                 {T.continueNote}

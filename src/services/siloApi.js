@@ -8,10 +8,12 @@ import {
 } from './siloSession';
 import {createSiloAdminItems} from './siloAdminItems';
 import {createSiloRemoteSubtitles} from './siloRemoteSubtitles';
+import {createSiloSubtitleSync} from './siloSubtitleSync';
 import {createSiloEvents, noteSiloPlaybackEnded} from './siloEvents';
 import {findSiloMoonbase} from './siloMoonbase';
 import {createSiloItems} from './siloItems';
 import {createSiloPlayback} from './siloPlayback';
+import {getDeviceCapabilities} from './deviceProfile';
 import {endSiloPlaybackControl, followSiloPlaybackControl, forgetSiloPlaybackControlServer} from './siloPlaybackControl';
 import {createSiloPlayerExtras, siloPlayingFile} from './siloPlayerExtras';
 import {createSiloTrackChoices} from './siloTrackChoices';
@@ -270,8 +272,10 @@ export const createSiloApi = ({getBaseUrl, getToken, getUserId, getDeviceInfo, p
 			if (current && needsStreamRefresh(current.tokens)) await refreshSiloSession(current, getDeviceInfo(), platform).catch(() => false);
 		},
 		getDeviceInfo,
+		getCapabilities: getDeviceCapabilities,
 		platform,
 		getItem: (itemId, fileId) => items.readItem(itemId, fileId),
+		getStoredSubtitles: (fileId) => items.storedSubtitles(fileId),
 		onPlaying: extras.notePlayingFile,
 		// The lane is this server's: its tickets, URL and token, whichever server is signed in.
 		onSessionPlaying: ({sessionId, installationId, live, retire}) => followSiloPlaybackControl({
@@ -299,17 +303,20 @@ export const createSiloApi = ({getBaseUrl, getToken, getUserId, getDeviceInfo, p
 
 	const adminItems = createSiloAdminItems({call, forget: forgetCatalog});
 
-	// The file playing for the title, or the default file of its first version.
+	// The version asked for, else the file playing for the title, or the default file of its first version.
 	const remoteSubtitles = createSiloRemoteSubtitles({
 		call,
-		fileOf: async (itemId) => siloPlayingFile(base(), itemId)?.fileId || (await items.getItem(itemId))?.MediaSources?.[0]?.Id || null,
+		fileOf: async (itemId, mediaSourceId) => mediaSourceId || siloPlayingFile(base(), itemId)?.fileId || (await items.getItem(itemId))?.MediaSources?.[0]?.Id || null,
 		forget: () => items.forget()
 	});
+
+	const subtitleSync = createSiloSubtitleSync({call, scope: () => `${base()}|${getUserId() || ''}`});
 
 	return {
 		...items,
 		...adminItems,
 		...remoteSubtitles,
+		...subtitleSync,
 		siloEvents: events,
 		getMediaSegments: extras.getMediaSegments,
 		getTrickplayManifest: extras.getTrickplayManifest,
@@ -319,6 +326,7 @@ export const createSiloApi = ({getBaseUrl, getToken, getUserId, getDeviceInfo, p
 		getPlaybackInfo: playback.getPlaybackInfo,
 		previewPlaybackInfo: playback.previewPlaybackInfo,
 		reportPlaybackStart: playback.reportPlaybackStart,
+		noteAudioPlaying: playback.noteAudioPlaying,
 		reportPlaybackProgress: playback.reportPlaybackProgress,
 		reportPlaybackStopped: async (info) => {
 			const answer = await playback.reportPlaybackStopped(info);

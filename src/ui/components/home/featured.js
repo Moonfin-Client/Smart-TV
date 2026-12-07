@@ -242,14 +242,14 @@ const readDatedSource = async (sourceType, parentId, { contentType, days, movieD
 
   if (sourceType === 'newReleases') {
     const [series, movies] = await Promise.all([
-      contentType === 'movies' ? [] : recentEpisodes(api, parentId, days, 300).then((episodes) => seriesOf(seriesIdsOf(episodes), episodes)),
+      contentType === 'movies' ? [] : recentEpisodes(api, parentId, days, 300, hideWatched).then((episodes) => seriesOf(seriesIdsOf(episodes), episodes)),
       contentType === 'tv' ? [] : released('Movie', POOL_SIZE, { sinceDays: movieDays, unplayed: hideWatched }),
     ])
     return mergeByReleaseDate(series, movies.filter((movie) => newMovieOf(movie, now, movieDays)))
   }
   if (sourceType === 'recentlyReleased') {
     const childType = contentType !== 'movies' && { season: 'Season', episode: 'Episode' }[seriesType]
-    if (!childType) return unwatched(await released(INCLUDE_TYPES[contentType] || 'Movie,Series', POOL_SIZE))
+    if (!childType) return unwatched(await released(INCLUDE_TYPES[contentType] || 'Movie,Series', POOL_SIZE, { unplayed: hideWatched }))
     const latestSeries = async () => {
       let children = await released(childType, POOL_SIZE * 4, { unplayed: hideWatched })
       if (!children.length) return released('Series', POOL_SIZE, { unplayed: hideWatched })

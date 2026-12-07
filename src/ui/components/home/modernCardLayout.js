@@ -53,10 +53,17 @@ export const homeRowSpacing = (settings) => {
 export const isCarouselRow = (row, settings) => settings.homeRowsStyle === 'carousel' &&
 	row.id !== 'studios' && row.type !== 'square' && !row.isLibraryRow && !row.isLiveTvRow;
 
-export const CAROUSEL_PANEL_SCRIM = [
-	{to: 'top', rgb: '16, 18, 24', stops: [[0, 0.7], [0.35, 0]]},
-	{to: 'right', rgb: '16, 18, 24', stops: [[0, 1], [0.34, 1], [0.46, 0.9], [0.6, 0.5], [0.78, 0]]}
-];
+// The fade in the panel's own color, the same array per color since the baked image is cached by it.
+const panelScrims = new Map();
+export const carouselPanelScrim = (rgb = '16, 18, 24') => {
+	if (!panelScrims.has(rgb)) {
+		panelScrims.set(rgb, [
+			{to: 'top', rgb, stops: [[0, 0.7], [0.35, 0]]},
+			{to: 'right', rgb, stops: [[0, 1], [0.34, 1], [0.46, 0.9], [0.6, 0.5], [0.78, 0]]}
+		]);
+	}
+	return panelScrims.get(rgb);
+};
 
 export const getEpisodeLabels = (item) => {
 	if (!item) return null;

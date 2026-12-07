@@ -14,13 +14,15 @@ import { homeLook, placeholderCard, rowBox } from '../ui/components/home/look.js
 import { shapeRow } from '../ui/components/home/cards.js'
 import { shapeTileRow, tileRowBox } from '../ui/components/home/tileCards.js'
 import { rowPeekHeight } from '../ui/components/home/rowPeek.js'
+import { rowSettings, rowTypeId, rowTypesOf, showsBand } from '../utils/homeRowTypes.js'
 import { onScreen } from '../ui/components/home/onScreen.js'
 import { createCardPreview } from '../ui/components/home/cardPreview.js'
 import { setNavFeatured } from '../ui/components/nav/navEntries.js'
 import { uiFont } from '../ui/text.js'
-import { homeRowsKey, isExternalItem, loadHomeSection, pageRow, placeholderRow, planHomeRows, serverLibraries } from '../state/homeRows.js'
+import { forgetSharedReads, homeRowsKey, isExternalItem, loadHomeSection, pageRow, placeholderRow, planHomeRows, readHomeSection, serverLibraries } from '../state/homeRows.js'
 import * as cache from '../state/browseCache.js'
 import * as storage from '../services/storage.js'
+import * as userDataSync from '../services/userDataSync.js'
 import { playRoute, routeForItem, routeForLibrary } from '../state/libraryRoutes.js'
 import { menuOptions } from '../ui/components/modals/menuHold.js'
 import { getStore, toast } from '../state/store.js'
@@ -63,6 +65,9 @@ const FIRST_PHASE = { resume: true, nextup: true, 'continue-nextup': true, 'libr
 // What refreshVolatileData and refreshRecentRows read again.
 const VOLATILE = { resume: true, nextup: true, 'continue-nextup': true, onnow: true }
 const RECENT = { 'latest-media': true, 'recently-released': true }
+// The rows a reread may empty. Their failed reads come back as null, while the other loaders turn a
+// failure into an empty list, so those keep their cards when a reread comes back empty.
+const CLEARABLE = { resume: true, nextup: true, 'continue-nextup': true }
 // Rows the load just read aren't read again when Home first shows.
 const LOAD_FRESH_MS = 10000
 // Classic rows hand the focused title to the backdrop once focus stops moving.
@@ -115,8 +120,12 @@ export default function Home(props) {
   let slots = []
   let ctx = null
   let gen = 0
+  // Counts load() runs, and only the latest one ends loading.
+  let loadRun = 0
   let rowsKey
   let barKey
+  // The latest bar draw started, which a load waits on before clearing the skeleton.
+  let barPending = null
   let paging = {}
   let touched = false
   let stale = false
@@ -124,20 +133,37 @@ export default function Home(props) {
   const active = () => (page ? page.active() : true)
 
   const s = createMemo(() => settings.all())
+  // The page's look, from All rows. Each row is drawn in its own type's look.
   const look = createMemo(() => homeLook(s()))
+  const rowTypes = createMemo(() => rowTypesOf(s()))
+  const rowLooks = createMemo(() => {
+    look()
+    const looks = {}
+    return (st) => {
+      const k = st.homeRowsStyle + '|' + st.homeRowOverlay
+      return looks[k] || (looks[k] = homeLook(st))
+    }
+  })
+  // The rows' node as a signal too, so the band follows the row they're on.
+  const [rowsList, setRowsList] = createSignal(null)
   const partyRow = createMemo(() => (partyRooms().length && partiesEnabled() ? partyRowOf(partyRooms(), look(), store.serverType === 'jellyfin') : null))
   const shaped = createMemo(() => {
-    const L = look()
-    const st = s()
+    const rt = rowTypes()
+    const lookOf = rowLooks()
     const party = partyRow() ? [partyRow()] : []
     return party.concat(
       rows().map((r) => {
+        const id = rowTypeId(r)
+        const st = rowSettings(s(), rt, id)
+        const L = lookOf(st)
         const kept = shapedRows.get(r)
         if (kept && kept.look === L) return kept.row
         const tiles = r.isTileRow || r.isGameRow
         const watching = r.isWatchingNowRow
         const row = tiles ? shapeTileRow(r, L, st) : watching ? shapeWatchingRow(r, L, st) : r.isPlaceholder ? { ...r, cards: [], seeAll: null } : shapeRow(r, L, st)
         row.box = tiles ? tileRowBox(row, st) : watching ? watchingRowBox(row, L) : rowBox(row, L, st)
+        row.look = L
+        row.band = showsBand(rt, id)
         shapedRows.set(r, { look: L, row })
         return row
       }),
@@ -147,17 +173,26 @@ export default function Home(props) {
   const rowPeek = createMemo(() => {
     const first = shaped()[0]
     if (mode() !== 'bar' || !barEnabled() || !featured().length || !first) return 0
-    return rowPeekHeight({ ...s(), featuredBarStyle: barStyle() }, { ...first, type: first.type === 'poster' ? 'portrait' : first.type })
+    return rowPeekHeight({ ...rowSettings(s(), rowTypes(), rowTypeId(first)), featuredBarStyle: barStyle() }, { ...first, type: first.type === 'poster' ? 'portrait' : first.type })
   })
   // Where the rows band sits: under the navbar's clip edge in rows mode, below the bar while it's
   // up, or along the bottom of the bar as a peek.
+  // Classic rows with details show the focused item's in the info area at the top. The area is up
+  // while one of them has focus, or the first row before any has, or All rows before rows load.
+  const hasBand = () => (shaped().length ? shaped().some((r) => r.band) : rowTypes().all.type === 'classic' && rowTypes().all.details)
+  const bandRow = () => {
+    const all = shaped()
+    if (!all.length) return hasBand()
+    const node = rowsList()
+    return !!((node && all[node.cur()]) || all[0]).band
+  }
   const band = createMemo(
     () => {
       const L = look()
       const left = L.left
       if (mode() === 'rows') {
         // Under Classic's info area the rows start below it, and with the top bar keep its 130px clearance.
-        if (L.overlay) return { y: 461, h: 619, padTop: left ? 0 : 130, pin: left ? 0 : 20 }
+        if (bandRow()) return { y: 461, h: 619, padTop: left ? 0 : 130, pin: left ? 0 : 20 }
         const y = left ? 42 : 130
         return { y, h: 1080 - y, padTop: 0, pin: 0 }
       }
@@ -246,11 +281,22 @@ export default function Home(props) {
       if (active()) focusZone()
     }
   }
-  const fetchFreshFeatured = async (fallback = null) => {
+  // Only the latest draw publishes, so one started under older settings can't land over a newer one.
+  // drawKey holds the settings the latest draw is for.
+  let barDraw = 0
+  let drawKey = null
+  // `force` draws even when the bar already holds a set for these settings (a redraw).
+  const fetchFreshFeatured = async (fallback = null, force = false) => {
     const key = cache.featuredConfigKey(settings.all())
     const mem = cache.memoryCache
     // The bar already holds a set for these settings, and a new random draw would only reshuffle it.
-    if (mem.featuredItems && mem.featuredItems.length && mem.featuredConfigKey === key) return null
+    // A draw still out for other settings is dropped, and one for these settings (a redraw) still lands.
+    if (!force && mem.featuredItems && mem.featuredItems.length && mem.featuredConfigKey === key) {
+      if (drawKey !== key) ++barDraw
+      return null
+    }
+    const mine = ++barDraw
+    drawKey = key
     const publishBar = (items) => {
       mem.featuredItems = items
       mem.featuredConfigKey = key
@@ -262,12 +308,14 @@ export default function Home(props) {
     } catch (e) {
       console.warn('[home] media bar failed', e)
     }
+    if (mine !== barDraw) return null
     if (items.length) {
       publishBar(items)
       return items
     }
+    // The fallback is already cached under the settings it was drawn for, so a later draw tries again.
     if (fallback && fallback.length) {
-      publishBar(fallback)
+      showBar(fallback)
       return fallback
     }
     showBar([])
@@ -284,28 +332,54 @@ export default function Home(props) {
     }
     await fetchFreshFeatured(remembered)
   }
-  const loadBar = () => {
+  const loadBar = (featured = [cache.memoryCache.featuredItems, cache.memoryCache.featuredConfigKey]) => {
     barKey = featuredKey()
-    if (!barEnabled()) {
-      showBar([])
-      return Promise.resolve()
-    }
-    return primeFeatured(cache.memoryCache.featuredItems, cache.memoryCache.featuredConfigKey)
+    barPending = barEnabled() ? primeFeatured(featured[0], featured[1]) : (showBar([]), Promise.resolve())
   }
   // A new random set, drawn while the current one stays up and kept if the draw fails.
   let drawing = false
   const redrawMediaBar = async () => {
     if (drawing || !barEnabled()) return
     drawing = true
-    const current = cache.memoryCache.featuredItems
-    cache.memoryCache.featuredItems = null
+    // The current set stays in the cache meanwhile, so a draw that overlaps this one keeps it too.
+    barPending = fetchFreshFeatured(cache.memoryCache.featuredItems, true)
     try {
-      if (!(await fetchFreshFeatured(current))) cache.memoryCache.featuredItems = current
+      await barPending
     } finally {
       drawing = false
     }
   }
 
+  // Lays the watched state and progress heard since the rows were read, from the server's
+  // UserDataChanged or a mark watched on another page, over a slot's cards.
+  const withUserData = (slot) => {
+    let moved = false
+    const next = slot.rows.map((r) => {
+      const items = r.items && userDataSync.applyAll(r.items)
+      if (items === r.items) return r
+      moved = true
+      return { ...r, items }
+    })
+    if (moved) slot.rows = next
+    return moved
+  }
+  // What a read brings back is the server's newest, so it replaces what was heard before it. The rows
+  // it came with are about to be published, so Home's own listener stays out of it.
+  let recording = false
+  const heardFromServer = (rows) => {
+    recording = true
+    try {
+      userDataSync.recordFromServer([].concat(...rows.map((r) => r.items || [])))
+    } finally {
+      recording = false
+    }
+  }
+  // Only the warm copy follows, since the stored copy and its age are left to the server reads.
+  const offUserData = userDataSync.subscribe(() => {
+    if (recording || !slots.some((slot) => slot.loaded && withUserData(slot))) return
+    publish()
+    cache.memoryCache.rowData = loadedRows()
+  })
   // Every section holds its place from the start with its title over placeholder cards, the ones
   // held back too, except a section known to come back empty, and gives way to the rows it has.
   const publish = () => {
@@ -320,8 +394,10 @@ export default function Home(props) {
       out.push(r)
     }
     slots.forEach((slot) => {
-      if (slot.loaded) slot.rows.forEach(add)
-      else if (!cache.isEmptySection(slot.section.id)) add(slot.placeholder)
+      if (slot.loaded) {
+        withUserData(slot)
+        slot.rows.forEach(add)
+      } else if (!cache.isEmptySection(slot.section.id)) add(slot.placeholder)
     })
     setRows(out)
     // Focus follows its row as others land above it, but stays on the first row until the viewer moves.
@@ -340,6 +416,7 @@ export default function Home(props) {
         slot.started = true
         return loadHomeSection(slot.section, ctx).then((got) => {
           if (g !== gen) return
+          heardFromServer(got)
           slot.loaded = true
           slot.rows = got.map((r) => ({ ...r, _section: slot.section.id }))
           cache.settleSections([slot.section.id], slot.rows)
@@ -432,6 +509,7 @@ export default function Home(props) {
   // Loading clears once both the bar's titles and the first phase's rows are in, or the first rows
   // when there's no bar. The bar is asked for alongside those rows rather than after.
   const load = async () => {
+    const run = ++loadRun
     setLoading(true)
     setMode(barEnabled() ? 'bar' : 'rows')
     // Signing in as someone else throws the rows away. An ordinary load keeps them.
@@ -441,11 +519,11 @@ export default function Home(props) {
       cache.resetEmptySections()
       cache.memoryCache.owner = who
     }
-    let barRead
+    let started = false
     const startBar = (featured) => {
-      if (barRead !== undefined) return
-      barKey = featuredKey()
-      barRead = barEnabled() ? primeFeatured(featured[0], featured[1]) : (showBar([]), null)
+      if (started) return
+      started = true
+      loadBar(featured)
     }
     try {
       const got = await loadRows(startBar)
@@ -453,7 +531,11 @@ export default function Home(props) {
       startBar(got.featured)
       // The other sections load alongside the bar.
       if (got.after) got.after()
-      if (mode() === 'bar') await barRead
+      // A bar setting changed meanwhile starts a newer draw, and the load waits for that one.
+      for (let read; run === loadRun && mode() === 'bar' && read !== barPending; ) {
+        read = barPending
+        await read
+      }
     } catch (e) {
       console.warn('[home] load failed', e)
     }
@@ -462,6 +544,7 @@ export default function Home(props) {
     // shortcut: this calls requestAnimationFrame from a page. Move it behind src/platform if a
     // target lacks it.
     if (mode() === 'bar') await new Promise((resolve) => requestAnimationFrame(resolve))
+    if (run !== loadRun) return
     setLoading(false)
     markHomeReady()
     // An overlay opened while Home loaded (who's watching, an update, a message) keeps focus, and
@@ -479,6 +562,13 @@ export default function Home(props) {
       return
     }
     stale = false
+    // Row settings that land while Home still loads (the server's, just after sign-in) start the
+    // load over, bar included. Reloading only the rows would leave that load waiting on rows it no
+    // longer owns, and the skeleton up for good.
+    if (rowsChanged && loading()) {
+      load()
+      return
+    }
     // A bar switched on comes in above the rows, reached with Up, so focus never moves under the viewer.
     if (barChanged) loadBar()
     if (rowsChanged) loadRows().then((got) => got.after && got.g === gen && got.after())
@@ -493,11 +583,15 @@ export default function Home(props) {
     const due = slots.filter((slot) => slot.loaded && pick[slot.section.id])
     if (!due.length) return Promise.resolve(false)
     const g = gen
-    return Promise.all(due.map((slot) => loadHomeSection(slot.section, ctx).then((got) => ({ slot, got })))).then((answers) => {
+    forgetSharedReads(ctx)
+    return Promise.all(due.map((slot) => readHomeSection(slot.section, ctx).then((got) => ({ slot, got })))).then((answers) => {
       if (g !== gen) return false
       let changed = false
       answers.forEach(({ slot, got }) => {
-        if (!got.length && slot.rows.length) return
+        // A failed read keeps its rows, and an empty one clears only a CLEARABLE row (the last Continue
+        // Watching card finished, say).
+        if (!got || (!CLEARABLE[slot.section.id] && !got.length)) return
+        heardFromServer(got)
         // A row that reads back as it was keeps its object, so Back from Details doesn't build its
         // cards again (on webOS that held the keys a few hundred ms after every Back).
         const next = got.map((r) => {
@@ -527,10 +621,13 @@ export default function Home(props) {
       redrawMediaBar()
     })
   }
+  // Set when the player closes, so the rows read again even right after a load.
+  let afterPlayback = false
   const refreshVolatileData = (force = false) => {
-    if (Date.now() - loadFetchedVolatile < LOAD_FRESH_MS) return
+    if (!afterPlayback && Date.now() - loadFetchedVolatile < LOAD_FRESH_MS) return
     if (cache.memoryCache.recentAt && !cache.isCacheValid(cache.memoryCache.recentAt, cache.CACHE_TTL_LIBRARIES)) refreshRecentRows()
     if (!force && Date.now() - lastVolatile < cache.VOLATILE_REFRESH_COOLDOWN_MS) return
+    afterPlayback = false
     lastVolatile = Date.now()
     reloadSections(VOLATILE)
   }
@@ -607,7 +704,7 @@ export default function Home(props) {
     const st = settings.all()
     const allowed = mediaPreviewAllowedOnDevice({ platform, legacyTizen: isLegacyTizen(), webosVersion, performanceMode: st.performanceMode })
     const visible = untrack(active) && !cache.appHidden()
-    preview.setEnabled(mediaPreviewMode(st) !== 'off' && allowed && visible && untrack(mode) === 'rows' && !shell.saver)
+    preview.setEnabled(mediaPreviewMode(st) !== 'off' && allowed && visible && untrack(mode) === 'rows' && !shell.saver && !shell.timesUp)
     preview.setAudioEnabled(st.previewAudioEnabled !== false)
   }
   if (platform === 'webos') {
@@ -654,7 +751,7 @@ export default function Home(props) {
   )
   createEffect(
     on(
-      () => shell.saver,
+      [() => shell.saver, () => shell.timesUp],
       () => {
         syncTrailer()
         syncPreview()
@@ -695,6 +792,7 @@ export default function Home(props) {
     syncPreview()
   })
   const offRefresh = cache.onBrowseRefresh((detail) => {
+    if (detail.played) afterPlayback = true
     if (detail.newMediaBar) {
       refreshVolatileData(true)
       redrawMediaBar()
@@ -704,6 +802,7 @@ export default function Home(props) {
     if (detail.libraries) cache.clearBrowseCache().then(load)
   })
   onCleanup(() => {
+    offUserData()
     gen++
     clearTimeout(alertTimer)
     clearTimeout(settingsTimer)
@@ -726,9 +825,11 @@ export default function Home(props) {
     setMode('rows')
     loadNear(rowIndex)
     // Classic rows with the info area hand the title to it, and every other row goes straight to the backdrop.
-    if (look().overlay && detail) detail.focusItem(card.raw)
+    clearTimeout(backTimer)
+    if (bandRow() && detail) detail.focusItem(card.raw)
     else {
-      clearTimeout(backTimer)
+      // A title the info area still has on its way from a band row would replace this backdrop.
+      if (detail) detail.cancel()
       backTimer = setTimeout(() => setBackItem(card.raw), BACKDROP_SETTLE_MS)
     }
   }
@@ -739,7 +840,7 @@ export default function Home(props) {
       router.to(path, data)
     } else if (row.isLatestRow && row.library) {
       store.navSection = row.library.Id
-      router.to(routeForLibrary(row.library))
+      router.to(routeForLibrary(row.library), { library: row.library })
     } else if (row.seeAllCalendar) {
       router.to('/calendar/month')
     }
@@ -769,7 +870,7 @@ export default function Home(props) {
     if (it.isRecordingsShortcut) router.to('/recordings')
     else if (it.isLibraryTile) {
       store.navSection = it.Id
-      router.to(routeForLibrary(it))
+      router.to(routeForLibrary(it), { library: it })
     } else if (isExternalItem(it)) openSeerr(it)
     else if (rowKey === 'studios') {
       if (it.Name) router.to('/library/all', { studioName: it.Name })
@@ -903,14 +1004,14 @@ export default function Home(props) {
       </view>
 
       <view>
-        <Show when={look().overlay && !loading()}>
-          <DetailSection ref={(n) => (detail = n)} visible={mode() === 'rows'} left={look().left} onFocusedItemChange={setBackItem} />
+        <Show when={hasBand() && !loading()}>
+          <DetailSection ref={(n) => (detail = n)} visible={mode() === 'rows' && bandRow()} left={look().left} onFocusedItemChange={setBackItem} />
         </Show>
       </view>
       <view>
         <Show when={showRows()}>
           <HomeRows
-            ref={(n) => (list = n)}
+            ref={(n) => setRowsList((list = n))}
             rows={shaped()}
             look={look()}
             band={band()}

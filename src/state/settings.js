@@ -6,6 +6,7 @@ import { defaultSettings } from '../context/defaultSettings.js'
 import { getFromStorage, saveToStorage } from '../services/storage.js'
 import { withoutRetiredRows } from '../utils/homeLayout.js'
 import { migrateBlurs } from '../utils/blurScale.js'
+import { withRowTypesPatch } from '../utils/homeRowTypes.js'
 import { getStore } from './store.js'
 
 let settings = { ...defaultSettings }
@@ -44,6 +45,10 @@ export const loadSettings = async () => {
     settings = migrateBlurs(settings)
     persist()
   }
+  if (stored && stored.hideDetailsMediaDescription === true) {
+    if (stored.hideDetailsMediaDescriptionMovie === undefined) settings.hideDetailsMediaDescriptionMovie = true
+    if (stored.hideDetailsMediaDescriptionEpisode === undefined) settings.hideDetailsMediaDescriptionEpisode = true
+  }
   mirrorTruehd()
   // Anything computed from the defaults before this ran computes again.
   bump()
@@ -66,14 +71,12 @@ const persist = () => {
 
 export const set = (key, value, options) => {
   if (settings[key] === value) return
-  settings = { ...settings, [key]: value }
-  mirrorTruehd()
-  persist()
-  bump()
-  tell([key], options)
+  update({ [key]: value }, options)
 }
 
+// Home's row types and the old row style fields are kept in step, see homeRowTypes.js.
 export const update = (patch, options) => {
+  patch = withRowTypesPatch(settings, patch)
   settings = { ...settings, ...patch }
   mirrorTruehd()
   persist()

@@ -34,8 +34,8 @@ import { fx } from '../../ui/components/settings/fx.js'
 
 // Settings with its live preview: the categories in a pill across the top with the search field
 // beside it, the chosen category's screens in a column on the left, and a preview of the screen
-// the focused setting changes on the right, with the setting spelled out under it. Its page stays
-// #101010 under every theme, and only the list column takes the theme's.
+// the focused setting changes on the right, with the setting spelled out under it. Its page is
+// the theme's background.
 //
 // The screen modules (screens/*.js, settingsCtx.js) call the page through `page` below.
 
@@ -54,7 +54,6 @@ const COL_Y = 156.89
 const PREVIEW_X = 828.1
 const EASE = 'cubic-bezier(0.33, 1, 0.68, 1)'
 const TOAST_EASE = 'cubic-bezier(0.25, 0.1, 0.25, 1)'
-const PAGE = '#101010ff'
 const FADE_MS = 220
 // The Friends drawer, which is Settings opened on one screen at the right edge.
 const DRAWER_W = dp(420)
@@ -570,7 +569,8 @@ export default function Settings(props) {
     if (cv.view !== 'options' || !cv.settingKey) return
     const option = cv.options[index]
     if (!option) return
-    setTrying({ key: cv.settingKey, value: option.value, index })
+    // A picker over part of a setting tries the whole value the choice gives.
+    setTrying({ key: cv.settingKey, value: cv.tryValue ? cv.tryValue(option.value) : option.value, index })
     if (SCENE_BY_KEY[cv.settingKey]) setScene(SCENE_BY_KEY[cv.settingKey])
   }
   const applySetting = (key, value) => {
@@ -1042,7 +1042,7 @@ export default function Settings(props) {
           <view width={1920} height={1080} onLeft={() => true} onRight={() => true} onUp={() => true} onDown={() => true} onEnter={() => true} onBack={onBack}>
             <view transition={SCRIM_FADE} width={1920 - DRAWER_W} height={1080} color="#0000008a" alpha={open() ? 1 : 0} />
             <view transition={DRAWER_SLIDE} x={open() ? 1920 - DRAWER_W : 1920} width={DRAWER_W} height={1080} alpha={open() ? 1 : 0}>
-              <view width={DRAWER_W} height={1080} borderRadius={DRAWER_R} color={PAGE} />
+              <view width={DRAWER_W} height={1080} borderRadius={DRAWER_R} color={theme().page} />
               {column(0, 0, DRAWER_R)}
             </view>
             {overlays()}
@@ -1062,7 +1062,7 @@ export default function Settings(props) {
     <view
       width={1920}
       height={1080}
-      color={PAGE}
+      color={theme().page}
       transition={fx('alpha', shown() ? FADE_MS : 0, 'ease')}
       alpha={shown() && !closing() ? 1 : 0}
       forwardFocus={() => {
@@ -1084,12 +1084,12 @@ export default function Settings(props) {
           x={53.43}
           y={65.65 + faceDy(40.07, false, titleFont())}
           letterSpacing={themeSpacing()}
-          color="#ffffff"
+          color={theme().onSurface}
         >
           {heading}
         </text>
         <view x={top().wrapX} width={Math.max(1, top().wrapW)} height={140} clipping>
-        <view x={top().pillX - top().wrapX - pillScroll()} y={41.9} width={top().pillW} height={76.43} borderRadius={38.2} color="#ffffff14">
+        <view x={top().pillX - top().wrapX - pillScroll()} y={41.9} width={top().pillW} height={76.43} borderRadius={38.2} color={theme().os(0.08)}>
           <For each={top().pill}>
             {(it) => (
               <view
@@ -1104,7 +1104,7 @@ export default function Settings(props) {
                 width={it.w}
                 height={59.72}
                 borderRadius={29.86}
-                color={it.i === pillLit() ? '#ffffffff' : it.id === category() ? p().accent : '#00000000'}
+                color={it.i === pillLit() ? theme().onSurface : it.id === category() ? p().accent : '#00000000'}
               >
                 <text
                   fontFamily={pillFont()}
@@ -1113,7 +1113,7 @@ export default function Settings(props) {
                   x={26.71}
                   y={15.49 + faceDy(25.04, false, pillFont())}
                   letterSpacing={themeSpacing()}
-                  color={it.i === pillLit() ? '#000000ff' : it.id === category() ? '#ffffffff' : '#ffffffc7'}
+                  color={it.i === pillLit() ? theme().page : it.id === category() ? theme().onAccent : theme().os(0.78)}
                 >
                   {it.label}
                 </text>
@@ -1169,7 +1169,7 @@ export default function Settings(props) {
           stageProps={p()}
           colH={COL_H}
           multiServer={ctx().hasMultipleServers}
-          bg={PAGE}
+          bg={theme().page}
           hasLiveTv={ctx().hasLiveTv}
           onPickScene={setScene}
           onLeaveChips={onLeaveChips}

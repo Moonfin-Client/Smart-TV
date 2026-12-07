@@ -1,6 +1,6 @@
 import { cssShift, themeSpacing } from '../../../ui/text.js'
 import { hex } from '../../../ui/color.js'
-import { shadowColor } from '../../../ui/theme.js'
+import { shadowColor, theme } from '../../../ui/theme.js'
 import StillLabels from '../../../ui/components/details/StillLabels.jsx'
 
 // One episode in Minimalist's rail. `large` is the same card at Stage's size and `wide` a large one
@@ -12,9 +12,7 @@ export const cardMetrics = (large, wide) => (large
 const COVER = { resizeMode: { type: 'cover' } }
 const TITLE_SHADOW = { color: '#000000eb', x: 0, y: 2, blur: 8 }
 const BADGE_SHADOW = { color: shadowColor('#00000099'), x: 0, y: 1.5, blur: 4, spread: 0 }
-const WHITE = hex('#ffffffff')
-// The current episode's ring keeps this blue on every theme.
-const CURRENT = hex('#00a4dcb3')
+// The watched badge's colors when the page passes no tokens.
 const DEFAULT_TOKENS = { badgeWatched: '#00a4dce6', onBadge: '#ffffffff' }
 
 export default function EpisodeCard(props) {
@@ -27,7 +25,7 @@ export default function EpisodeCard(props) {
   const edge = () => (large() ? 13 : 8)
   return (
     <view x={props.x || 0} width={props.w} height={props.ih}>
-      <view width={props.w} height={props.ih} borderRadius={m().r} color="#ffffff1a" />
+      <view width={props.w} height={props.ih} borderRadius={m().r} color={theme().surfaceVariant} />
       <view alpha={c().img ? 1 : 0} width={props.w} height={props.ih} borderRadius={m().r} src={c().img || undefined} textureOptions={COVER} />
       <view
         alpha={c().num != null ? 1 : 0}
@@ -76,9 +74,9 @@ export default function EpisodeCard(props) {
         height={props.ih}
         borderRadius={m().r}
         color="#00000001"
-        border={{ width: m().ring, color: CURRENT }}
+        border={{ width: m().ring, color: hex(theme().accentA(0.7)) }}
       />
-      <view alpha={props.focused ? 1 : 0} width={props.w} height={props.ih} borderRadius={m().r} color="#00000001" border={{ width: m().ring, color: WHITE }} />
+      <view alpha={props.focused ? 1 : 0} width={props.w} height={props.ih} borderRadius={m().r} color="#00000001" border={{ width: m().ring, color: hex(theme().focusOnAccent) }} />
       <text
         y={props.ih + m().titleTop + c().titleShift}
         fontFamily={c().titleFont}
@@ -87,7 +85,7 @@ export default function EpisodeCard(props) {
         letterSpacing={themeSpacing()}
         maxWidth={props.w}
         maxLines={2}
-        color="#ffffffff"
+        color={theme().onSurface}
         textShadow={TITLE_SHADOW}
       >
         {c().title}

@@ -149,6 +149,10 @@ const SERVER_TO_TV_ROW = {
 	'imdb_lowest_rated_movies': 'imdb-lowest-rated'
 };
 
+// A row's name on the server, as the other clients and the plugin know it, and back.
+export const homeRowIdToServer = (id) => TV_TO_SERVER_ROW[id] || id;
+export const homeRowIdFromServer = (id) => SERVER_TO_TV_ROW[id] || id;
+
 const ROW_IMAGE_TYPES = ['poster', 'backdrop', 'logo', 'thumb', 'banner'];
 
 export const rowImageTypeFromServer = (value) => {

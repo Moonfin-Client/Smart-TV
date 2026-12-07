@@ -196,6 +196,14 @@ export const setActiveServer = async (serverId, userId) => {
 	return true;
 };
 
+// A Silo login with no profile picked yet: its server is the one in use, with nobody signed in.
+export const setServerWithoutUser = async (serverId) => {
+	await saveToStorage(ACTIVE_SERVER_KEY, serverId);
+	await removeFromStorage(ACTIVE_USER_KEY);
+};
+
+export const getActiveServerId = () => getFromStorage(ACTIVE_SERVER_KEY);
+
 export const addServer = async (serverUrl, serverName, userId, username, accessToken, primaryImageTag, serverType = null, serverVersion = null) => {
 	const servers = await getAllServers();
 

@@ -3,7 +3,7 @@ import LabelSet from '../../ui/components/home/LabelSet.jsx'
 import { labelSets, watchMarks } from '../../ui/components/home/cardMarks.js'
 import { highMs } from '../../ui/tier.js'
 import { cssShift, uiFont } from '../../ui/text.js'
-import { shadowColor } from '../../ui/theme.js'
+import { shadowColor, theme } from '../../ui/theme.js'
 import { hex } from '../../ui/color.js'
 
 // A search result card. It's purely visual, the row or grid that owns it passes focused. The art's
@@ -12,7 +12,6 @@ import { hex } from '../../ui/color.js'
 //   serverName, serverW, serverFont, servers, serversW, labelsId, labelsTop, labelsTopRight, labelsBottom }
 const COVER = { resizeMode: { type: 'cover' } }
 const CLEAR = '#00000000'
-const RING = { width: 3, color: hex('#ffffff') }
 const WHITE_EDGE = { width: 1.5, color: hex('#ffffff') }
 const MERGED_SHADOW = { color: shadowColor('#00000080'), x: 0, y: 1, blur: 3, spread: 0 }
 const WATCHED_SHADOW = { color: shadowColor('#00000099'), x: 0, y: 1.5, blur: 8, spread: 0 }
@@ -69,7 +68,7 @@ export default function SearchCard(props) {
               width={44}
               height={44}
               src={'icons/' + c().placeholder + '.webp'}
-              color="#ffffff33"
+              color={theme().os(0.2)}
             />
           }
         >
@@ -118,11 +117,11 @@ export default function SearchCard(props) {
       <view x={3} y={3}>
         <For each={labels()}>{(ls) => <LabelSet w={c().w - 6} h={c().imgH - 6} nodes={ls.nodes} />}</For>
       </view>
-      <view width={c().w} height={c().imgH} borderRadius={radius()} color={CLEAR} border={RING} alpha={props.focused ? 1 : 0} />
-      <text fontFamily={c().titleFont} fontSize={15} lineHeight={33} y={c().imgH + 9.5} maxWidth={c().w} maxLines={1} color="#ffffff">
+      <view width={c().w} height={c().imgH} borderRadius={radius()} color={CLEAR} border={{ width: 3, color: hex(theme().focus) }} alpha={props.focused ? 1 : 0} />
+      <text fontFamily={c().titleFont} fontSize={15} lineHeight={33} y={c().imgH + 9.5} maxWidth={c().w} maxLines={1} color={theme().onSurface}>
         {c().title}
       </text>
-      <text fontFamily={c().subtitleFont} fontSize={13} lineHeight={33} y={c().imgH + 44} maxWidth={c().w} maxLines={1} color="#ffffff99">
+      <text fontFamily={c().subtitleFont} fontSize={13} lineHeight={33} y={c().imgH + 44} maxWidth={c().w} maxLines={1} color={theme().os(0.6)}>
         {c().subtitle}
       </text>
     </view>

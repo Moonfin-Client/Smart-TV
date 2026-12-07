@@ -331,12 +331,6 @@ export const getImageTypeOptions = () => [
 	{ value: 'banner', label: $L('Banner') }
 ];
 
-export const getHomeRowsStyleOptions = () => [
-	{ value: 'v2', label: $L('Modern') },
-	{ value: 'v1', label: $L('Classic') },
-	{ value: 'carousel', label: $L('Carousel') }
-];
-
 export const getHomeBackdropStyleOptions = () => [
 	{ value: 'off', label: $L('Off') },
 	{ value: 'fullScreen', label: $L('Full Screen') },
@@ -393,6 +387,15 @@ export const getPersonalRatingStyleOptions = () => [
 	{ value: 'stars', label: $L('5 stars') },
 	{ value: 'numeric', label: $L('Numeric score out of 10') }
 ];
+
+export const getPersonalRatingIntervalOptions = (style) => {
+	const [whole, half, quarter] = style === 'stars' ? [6, 11, 21] : [11, 21, 41];
+	return [
+		{ value: whole, label: $L('Whole (1)') },
+		{ value: half, label: $L('Half (0.5)') },
+		{ value: quarter, label: $L('Quarter (0.25)') }
+	];
+};
 
 export const getHomeRowSortOptions = () => [
 	{ value: 'SortName', label: $L('Name') },
@@ -472,6 +475,7 @@ export const getNextUpMaxDaysOptions = () => [
 
 export const getAudioLanguageOptions = () => [
 	{ value: '', label: $L('Auto') },
+	{ value: 'originallanguage', label: $L('Original Language') },
 	{ value: 'eng', label: $L('English') },
 	{ value: 'spa', label: $L('Spanish') },
 	{ value: 'fra', label: $L('French') },
@@ -532,7 +536,7 @@ export const getAudioLanguageOptions = () => [
 
 export const getSubtitleLanguageOptions = () => [
 	{ value: '', label: $L('None') },
-	...getAudioLanguageOptions().slice(1)
+	...getAudioLanguageOptions().filter((o) => o.value && o.value !== 'originallanguage')
 ];
 
 // The stored values are what the player acts on, so Flagged keeps the value 'default'. It asks

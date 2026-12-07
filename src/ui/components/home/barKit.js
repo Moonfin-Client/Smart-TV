@@ -69,13 +69,14 @@ export const releaseOf = (bar, id) => {
 const releasesFor = (items) => {
   const s = settings.all()
   if (!s.mediaBarNewReleaseBanner || !items || !items.length) return Promise.resolve({})
-  const key = [s.mediaBarNewReleaseDays, s.mediaBarNewMovieDays, s.mediaBarNewReleaseKinds, s.mediaBarNewMovieDetail].join('|')
+  const hideWatched = s.hideWatchedInRecentRows === true
+  const key = [s.mediaBarNewReleaseDays, s.mediaBarNewMovieDays, s.mediaBarNewReleaseKinds, s.mediaBarNewMovieDetail, hideWatched].join('|')
   const hit = releaseCache && releaseCache.get(items)
   if (hit && hit.key === key) return hit.p
   const apiFor = (item) => (item._serverUrl && item._serverAccessToken ? createApiForServer(item._serverUrl, item._serverAccessToken, item._serverUserId) : api)
   const p = loadNewReleases(
     items,
-    { days: s.mediaBarNewReleaseDays, movieDays: s.mediaBarNewMovieDays, kinds: newReleaseKindsOf(s.mediaBarNewReleaseKinds), tagline: s.mediaBarNewMovieDetail !== false },
+    { days: s.mediaBarNewReleaseDays, movieDays: s.mediaBarNewMovieDays, kinds: newReleaseKindsOf(s.mediaBarNewReleaseKinds), tagline: s.mediaBarNewMovieDetail !== false, hideWatched },
     apiFor
   ).catch(() => ({}))
   if (releaseCache) releaseCache.set(items, { key, p })

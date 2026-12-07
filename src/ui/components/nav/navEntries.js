@@ -84,7 +84,7 @@ export const navEntries = (vis, { side = false, splitLibraries = false, nowPlayi
   const syncPlay = { key: 'syncplay', label: $L('Watch Parties'), icon: 'icons/nav_syncplay.webp', action: 'party', active: vis.watchPartyActive }
   add(true, { key: 'home', view: 'home', label: $L('Home'), icon: 'icons/nav_home.webp', route: '/home' })
   add(true, { key: 'search', view: 'search', label: $L('Search'), icon: 'icons/nav_search.webp', route: '/search' })
-  add(vis.showShuffle, { key: 'shuffle', label: $L('Shuffle'), icon: 'icons/nav_shuffle.webp', action: 'shuffle' })
+  add(vis.showShuffle, { key: 'shuffle', label: $L('Surprise me'), icon: 'icons/nav_featured_seasonal_and_gifts.webp', action: 'shuffle' })
   add(vis.showGenres, { key: 'genres', view: 'genres', label: $L('Genres'), icon: 'icons/nav_genres.webp', route: '/genres' })
   add(vis.showFavorites, { key: 'favorites', view: 'favorites', label: $L('Favorites'), icon: 'icons/nav_favorites.webp', route: '/favorites' })
   add(vis.showLiveTv, { key: 'livetv', view: 'livetv', label: $L('Live TV'), icon: 'icons/nav_live_tv.webp', route: '/livetv' })
@@ -123,7 +123,7 @@ export const openEntry = (nav, entry) => {
   const app = shellApp()
   if (entry.library) {
     nav.$store.navSection = entry.library.Id
-    nav.$router.to(routeForLibrary(entry.library))
+    nav.$router.to(routeForLibrary(entry.library), { library: entry.library })
     return
   }
   if (entry.action === 'account') {

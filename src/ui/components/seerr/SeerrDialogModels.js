@@ -120,6 +120,84 @@ export const reportSheet = ({ g, isTv, types, episodeCount }) => ({
   submitting: g.submitting,
 })
 
+// Silo's report form: its categories, no season or episode pickers (the report is about the open title), and text
+// required only under Other. Silo caps the text at 2000 characters, counted as code points.
+export const SILO_ISSUE_MAX = 2000
+const codePoints = (text) => text.replace(/[\uD800-\uDBFF][\uDC00-\uDFFF]/g, '_').length
+
+const SILO_CATEGORY_LABELS = {
+  video: () => $L('Video'),
+  audio: () => $L('Audio'),
+  subtitles: () => $L('Subtitles'),
+  metadata: () => $L('Details or artwork'),
+  version: () => $L('Wrong version or edition'),
+}
+// Silo's docs say a category the client doesn't know reads as Other.
+export const siloCategoryLabel = (category) =>
+  (Object.prototype.hasOwnProperty.call(SILO_CATEGORY_LABELS, category) ? SILO_CATEGORY_LABELS[category] : () => $L('Other'))()
+
+export const siloReportSheet = ({ g }) => {
+  const text = g.message.trim()
+  const required = g.category === 'other'
+  const tooLong = codePoints(text) > SILO_ISSUE_MAX
+  const label = required ? $L("What's wrong?") : $L('Details (optional)')
+  let hint = null
+  if (g.error) hint = g.error
+  else if (tooLong) hint = $L('Keep it under {max} characters.').replace('{max}', SILO_ISSUE_MAX)
+  else if (required && !text) hint = $L('Describe the issue to report it under Other.')
+  return {
+    types: g.silo.categories.map((c) => ({ id: `type:${c}`, label: siloCategoryLabel(c), selected: g.category === c })),
+    seasonRow: null,
+    episodeRow: null,
+    episodeLabels: [],
+    message: g.message,
+    fieldLabel: label,
+    placeholder: label,
+    fieldOn: g.editing,
+    canSend: !g.submitting && !tooLong && (!required || text.length > 0),
+    submitting: g.submitting,
+    hint,
+    hintIsError: Boolean(g.error || tooLong),
+    notice: g.silo.sharedWithTracker
+      ? $L("Only you and the admins can see your report in Silo. It's also sent, with your name, to the issue tracker the admins use.")
+      : $L('Only you and the admins can see your report.'),
+  }
+}
+
+// A random v4 UUID for a report's submission_id, which makes a retry of the same report count once. Older TVs have no
+// crypto.randomUUID.
+export const newSubmissionId = () => {
+  const c = typeof crypto !== 'undefined' ? crypto : null
+  if (c && typeof c.randomUUID === 'function') return c.randomUUID()
+  const bytes = new Array(16)
+  if (c && typeof c.getRandomValues === 'function') {
+    const buf = new Uint8Array(16)
+    c.getRandomValues(buf)
+    for (let i = 0; i < 16; i++) bytes[i] = buf[i]
+  } else {
+    for (let i = 0; i < 16; i++) bytes[i] = Math.floor(Math.random() * 256)
+  }
+  bytes[6] = (bytes[6] & 0x0f) | 0x40
+  bytes[8] = (bytes[8] & 0x3f) | 0x80
+  const hex = bytes.map((b) => (b + 0x100).toString(16).slice(1)).join('')
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
+}
+
+// What the viewer is told when Silo turned a report down.
+export const siloReportError = (err) => {
+  const status = err && err.status
+  if (status === 404) return $L("This title isn't available to you anymore.")
+  if (status === 409 && err.code === 'capability_disabled') return $L('Issues are turned off on this server.')
+  if (status === 429) {
+    return err.retryAfter
+      ? $L("You can't report more issues right now. Try again later.")
+      : $L('You have too many open issues. You can report more once some are resolved.')
+  }
+  // Anything else Silo refused (a duplicate open issue, a bad field) says why in its own words.
+  const said = status && err.problem && typeof err.message === 'string' ? err.message.trim() : ''
+  return said || $L("Couldn't report this issue. Try again.")
+}
+
 export const requestedByLabel = (request) => {
   const user = (request && request.requestedBy) || {}
   const name = user.displayName != null ? user.displayName : user.username != null ? user.username : user.email != null ? user.email : $L('Unknown')

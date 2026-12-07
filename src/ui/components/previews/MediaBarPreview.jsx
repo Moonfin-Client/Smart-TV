@@ -32,7 +32,7 @@ export default function MediaBarPreview(props) {
     const rows = props.homeRows
     return rows && rows.length ? rows[0] : { id: 'resume', title: $L('Continue Watching'), shape: 'landscape' }
   }
-  const peek = createMemo(() => (live() ? rowPeekCover(props.s, bar(), first(), props.s.homeRowsStyle !== 'v1') : 0))
+  const peek = createMemo(() => (live() ? rowPeekCover(props.s, bar(), first(), first().modern ?? props.s.homeRowsStyle !== 'v1') : 0))
   const peekPick = createMemo(() => ({ kind: 'peek', top: 540 - peek(), row: first() }))
   const fallback = createMemo(() => {
     if (live()) return []

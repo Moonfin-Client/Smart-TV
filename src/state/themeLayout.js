@@ -64,6 +64,8 @@ export const applyThemeLayout = async (changes) => {
   Object.keys(patch).forEach((key) => {
     before[key] = all[key]
   })
+  // The style alone can't bring back each row's own type.
+  if ('homeRowsStyle' in patch) before.homeRowTypes = all.homeRowTypes
   await keep(before)
   settings.update(patch)
 }

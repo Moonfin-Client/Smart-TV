@@ -275,7 +275,8 @@ export const parseThemeSpec = (json) => {
 		},
 		semantic: parseColorGroup(json.semantic, DEFAULT_SEMANTIC),
 		book: {
-			...parseColorGroup(json.book, DEFAULT_BOOK_COLORS),
+			// Without a book group the book screens take the theme's own colors, as Core's do.
+			...parseColorGroup(json.book, json.book ? DEFAULT_BOOK_COLORS : {...DEFAULT_BOOK_COLORS, background: colors.background, accent: colors.accent, primaryText: colors.onSurface}),
 			placeholderPalette: optional(() => (Array.isArray(json.book?.placeholderPalette)
 				? json.book.placeholderPalette.map((color, index) => normalizeHexColor(color, `book.placeholderPalette[${index}]`))
 				: typeof json.book?.placeholderPalette === 'string'

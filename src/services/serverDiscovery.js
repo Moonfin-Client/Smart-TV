@@ -12,7 +12,9 @@ import {plexVersion} from './plexMapper';
 import {isSiloSystemInfo} from './siloMapper';
 
 const REQUEST_TIMEOUT = 1200;
-const MAX_IN_FLIGHT = 16;
+// Fire TV probes fewer addresses at once, since the probes share its one slow thread with the UI and each Plex or
+// Silo probe goes through the shell.
+const MAX_IN_FLIGHT = isVega() ? 8 : 16;
 const COMMON_PORTS = [8096, 8920];
 // Plex answers on its own port, over plain http on a LAN, since its certificate names a plex.direct host and not the address.
 const PLEX_PORT = 32400;
@@ -377,7 +379,11 @@ const buildPrivateSubnetCandidates = ({prefixes, currentHostByPrefix, originSche
 	const names = Object.keys(prefixes);
 	if (names.length === 0) return [];
 
-	const schemes = String(originScheme || '').toLowerCase() === 'https' ? ['https'] : ['http', 'https'];
+	// Fire TV asks only plain http on 8096, Plex's and Silo's ports, which is four addresses a host instead of seven:
+	// https and 8920 take a TLS handshake each and rarely answer on a home network.
+	const vega = isVega();
+	const schemes = vega ? ['http'] : String(originScheme || '').toLowerCase() === 'https' ? ['https'] : ['http', 'https'];
+	const ports = vega ? [COMMON_PORTS[0]] : COMMON_PORTS;
 	const candidates = [];
 	const seen = {};
 
@@ -388,8 +394,8 @@ const buildPrivateSubnetCandidates = ({prefixes, currentHostByPrefix, originSche
 			if (currentHost !== undefined && hostPart === currentHost) continue;
 			const host = prefix + '.' + hostPart;
 			for (let s = 0; s < schemes.length; s++) {
-				for (let p = 0; p < COMMON_PORTS.length; p++) {
-					const normalized = normalizeServerBaseUrl(schemes[s] + '://' + host + ':' + COMMON_PORTS[p]);
+				for (let p = 0; p < ports.length; p++) {
+					const normalized = normalizeServerBaseUrl(schemes[s] + '://' + host + ':' + ports[p]);
 					if (normalized && !seen[normalized]) {
 						seen[normalized] = true;
 						candidates.push(normalized);

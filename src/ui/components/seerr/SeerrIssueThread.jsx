@@ -5,10 +5,11 @@ import { OverNav } from '../../layers.jsx'
 import { usesNativeKeyboard, openNativeInput } from '../account/nativeInput.js'
 import { fontFor, uiFont } from '../../text.js'
 import { hex } from '../../color.js'
+import { theme } from '../../theme.js'
 import { textWidth } from './look.js'
-import { issueScope, statusChip, threadComments } from './RequestsModels.js'
+import { fade, issueScope, issueTypeLabel, reportedByLabel, statusChip, threadComments } from './RequestsModels.js'
 import * as seerrApi from '../../../services/seerrApi.js'
-import { ISSUE_STATUS, getIssueStatusInfo, getIssueTypeLabel } from '../../../utils/seerrStatus.js'
+import { ISSUE_STATUS, getIssueStatusInfo } from '../../../utils/seerrStatus.js'
 import { issueActions } from '../../../pages/Seerr/requestActions.js'
 
 // An issue's report and replies over the requests screen, with a comment field and Send, Resolve
@@ -19,7 +20,6 @@ import { issueActions } from '../../../pages/Seerr/requestActions.js'
 // The comment field opens the on-screen keyboard, or the TV's own keyboard when Keyboard Style is
 // Native. The thread covers the nav, focuses itself as it mounts, and its node has setFocus().
 // The dialog is 1100 wide at x 410, its content 43 in (a 1px border and 42 of padding), 1014 wide.
-const THIN = { width: 1, color: hex('#ffffffff') }
 const EDGE = { width: 1, color: hex('#ffffff24') }
 
 export default function SeerrIssueThread(props) {
@@ -35,7 +35,9 @@ export default function SeerrIssueThread(props) {
   const inputFont = uiFont()
   const closeLabel = $L('Close')
   const sendLabel = $L('Send')
-  const placeholder = $L('Add a comment')
+  // Silo's admin replies to everyone who reported it.
+  const placeholder = () => (model().repliesToAll ? $L('Reply to everyone who reported this') : $L('Add a comment'))
+  const trackerNote = $L("Comments also go to the issue tracker your server's admins use.")
   let root
   let kb
   let alive = true
@@ -48,9 +50,10 @@ export default function SeerrIssueThread(props) {
     const title = (issue.media && (issue.media.title || issue.media.name)) || $L('Issue')
     const scope = issueScope(issue)
     const chip = statusChip(info.label, info.color)
-    const metas = [getIssueTypeLabel(issue.issueType)]
+    const metas = [issueTypeLabel(issue)]
     if (scope) metas.push(scope)
-    if (issue.createdBy && issue.createdBy.displayName) metas.push($L('Reported by {name}').replace('{name}', issue.createdBy.displayName))
+    const by = reportedByLabel(issue)
+    if (by) metas.push(by)
     let mx = chip.w + 16
     const meta = metas.map((text, i) => {
       const at = mx
@@ -60,12 +63,19 @@ export default function SeerrIssueThread(props) {
     const comments = threadComments(issue)
     const last = comments[comments.length - 1]
     // The list takes what's left of 84% of the screen and keeps its first 120px either way.
-    const fixed = 36 + 86 + 24 + (acts.canAct ? 22 + 54 : 0) + (acts.canAct || acts.canDelete ? 22 + 58 : 0) + 36 + 2
+    // Silo can have comments off, which leaves the actions without the field.
+    const canComment = acts.canAct && !issue.commentsClosed
+    // Silo sends a viewer's comments to its issue tracker only when they were told so where they wrote it, so the
+    // note stays under the field rather than in a placeholder that gives way to the caret.
+    const sharedWithTracker = canComment && issue.commentsSharedWithTracker === true
+    const composeH = 54 + (sharedWithTracker ? 36 : 0)
+    const fixed = 36 + 86 + 24 + (canComment ? 22 + composeH : 0) + (acts.canAct || acts.canDelete ? 22 + 58 : 0) + 36 + 2
     const listH = Math.max(120, Math.min(last ? last.y + last.h : 0, Math.floor(1080 * 0.84) - fixed))
     const h = fixed + listH
     const composeY = 1 + 36 + 86 + 24 + listH + 22
     const open = issue.status === ISSUE_STATUS.OPEN
-    const deleteLabel = armed() ? $L('Press again to confirm') : $L('Delete Issue')
+    // A Silo viewer takes back their own report, while Silo's admin deletes the issue with every report in it.
+    const deleteLabel = armed() ? $L('Press again to confirm') : issue.siloScope === 'report' ? $L('Withdraw Report') : $L('Delete Issue')
     const deleteW = acts.canDelete ? Math.round(textWidth(deleteLabel, 21, 'bold') + 62) : 0
     const sendW = Math.round(textWidth(sendLabel, 20, 'bold') + 62)
     return {
@@ -78,14 +88,17 @@ export default function SeerrIssueThread(props) {
       h,
       top: Math.round((1080 - h) / 2),
       canAct: acts.canAct,
+      canComment,
+      sharedWithTracker,
+      repliesToAll: issue.siloScope === 'issue',
       canDelete: acts.canDelete,
       composeY,
-      actionsY: acts.canAct ? composeY + 54 + 22 : composeY,
+      actionsY: canComment ? composeY + composeH + 22 : composeY,
       sendW,
       inputW: 1014 - sendW - 14,
       toggleLabel: open ? $L('Resolve') : $L('Reopen'),
-      toggleInk: open ? '#22c55eff' : '#eab308ff',
-      toggleFill: open ? '#22c55e29' : '#eab30829',
+      toggleInk: open ? theme().status.available : theme().status.pending,
+      toggleFill: fade(open ? theme().status.available : theme().status.pending, 0.16),
       toggleW: acts.canAct ? (acts.canDelete ? 1014 - 14 - deleteW : 1014) : 0,
       deleteLabel,
       deleteW,
@@ -99,7 +112,7 @@ export default function SeerrIssueThread(props) {
   // gives way to it.
   const caretOn = () => zone() === 'input' || editing()
   const caretX = () => Math.min(model().inputW - 2, textWidth(comment(), 30))
-  const fieldText = () => comment() || (caretOn() ? '' : placeholder)
+  const fieldText = () => comment() || (caretOn() ? '' : placeholder())
   const canSend = () => !!comment().trim() && !busy()
 
   // The list's copy leaves comment authors out, so the full issue is read again.
@@ -116,7 +129,7 @@ export default function SeerrIssueThread(props) {
   const close = () => props.onThreadClose && props.onThreadClose()
   const stops = () => {
     const out = [['close']]
-    if (model().canAct) out.push(['input', 'send'])
+    if (model().canComment) out.push(['input', 'send'])
     const acts = []
     if (model().canAct) acts.push('toggle')
     if (model().canDelete) acts.push('delete')
@@ -174,10 +187,11 @@ export default function SeerrIssueThread(props) {
     setBusy(true)
     try {
       await seerrApi.commentOnIssue(issue.id, message)
-      const fresh = await seerrApi.getIssue(issue.id)
       if (!alive) return
+      // It's posted, so the text clears even if the re-read fails and a retry can't post it twice.
       setComment('')
-      if (fresh) apply(fresh)
+      const fresh = await seerrApi.getIssue(issue.id).catch(() => null)
+      if (alive && fresh) apply(fresh)
     } catch (e) {
       console.warn('[SeerrIssueThread] Comment failed:', e && e.message)
     } finally {
@@ -282,7 +296,7 @@ export default function SeerrIssueThread(props) {
               </For>
             </view>
             <view x={1014 - m().closeW} width={m().closeW} height={50} borderRadius={10} color="#ffffff14" onPointerOver={() => point('close')}>
-              <view width={m().closeW} height={50} borderRadius={10} color="#00000000" border={THIN} alpha={ringAt() === 'close' ? 1 : 0} />
+              <view width={m().closeW} height={50} borderRadius={10} color="#00000000" border={{ width: 3, color: hex(theme().focus) }} alpha={ringAt() === 'close' ? 1 : 0} />
               <text x={27} y={17} fontFamily={btnFont} fontSize={20} lineHeight={1} color="#ffffffff">
                 {closeLabel}
               </text>
@@ -294,7 +308,7 @@ export default function SeerrIssueThread(props) {
                 <view y={c.y} width={1014} height={c.h}>
                   <view width={1014} height={c.h} borderRadius={8} color={c.first ? '#ffffff0f' : '#ffffff0a'} />
                   <Show when={c.first}>
-                    <view width={5} height={c.h} borderRadius={[8, 0, 0, 8]} color="#00a4dcff" />
+                    <view width={5} height={c.h} borderRadius={[8, 0, 0, 8]} color={theme().accent} />
                   </Show>
                   <text x={c.textX} y={18} fontFamily={c.authorFont} fontSize={20} lineHeight={33} color="#ffffffff">
                     {c.author}
@@ -310,26 +324,33 @@ export default function SeerrIssueThread(props) {
             </For>
           </view>
           <view>
-            <Show when={m().canAct}>
+            <Show when={m().canComment}>
               <view x={43} y={m().composeY} width={1014} height={54} onPointerOver={() => point('input')}>
                 <view width={1014 - m().sendW} height={54} onPointerOver={() => point('input')} />
                 <text y={13.5} fontFamily={inputFont} fontSize={30} lineHeight={33} maxWidth={m().inputW} maxLines={1} color={comment() ? '#e6e6e6ff' : '#e6e6e673'}>
                   {fieldText()}
                 </text>
-                <view y={10.5} x={caretX()} width={2} height={33} color="#00a4dcff" alpha={caretOn() ? 1 : 0} />
+                <view y={10.5} x={caretX()} width={2} height={33} color={theme().accent} alpha={caretOn() ? 1 : 0} />
                 <view
                   x={1014 - m().sendW}
                   width={m().sendW}
                   height={54}
                   borderRadius={10}
-                  color={canSend() ? '#00a4dcff' : '#00a4dc73'}
+                  color={theme().accentA(canSend() ? 1 : 0.45)}
                   onPointerOver={() => point('send')}
                 >
-                  <view width={m().sendW} height={54} borderRadius={10} color="#00000000" border={THIN} alpha={ringAt() === 'send' ? 1 : 0} />
-                  <text x={31} y={19} fontFamily={boldFont} fontSize={20} lineHeight={1} color={canSend() ? '#ffffffff' : '#ffffff73'}>
+                  <view width={m().sendW} height={54} borderRadius={10} color="#00000000" border={{ width: 3, color: hex(theme().focus) }} alpha={ringAt() === 'send' ? 1 : 0} />
+                  <text x={31} y={19} fontFamily={boldFont} fontSize={20} lineHeight={1} color={fade(theme().onAccent, canSend() ? 1 : 0.45)}>
                     {sendLabel}
                   </text>
                 </view>
+              </view>
+              <view>
+                <Show when={m().sharedWithTracker}>
+                  <text x={43} y={m().composeY + 64} fontFamily={metaFont} fontSize={18} lineHeight={26} maxWidth={1014} maxLines={1} color="#ffffff8c">
+                    {trackerNote}
+                  </text>
+                </Show>
               </view>
             </Show>
           </view>
@@ -345,7 +366,7 @@ export default function SeerrIssueThread(props) {
                 alpha={busy() ? 0.45 : 1}
                 onPointerOver={() => point('toggle')}
               >
-                <view width={m().toggleW} height={58} borderRadius={10} color="#00000000" border={THIN} alpha={ringAt() === 'toggle' ? 1 : 0} />
+                <view width={m().toggleW} height={58} borderRadius={10} color="#00000000" border={{ width: 3, color: hex(theme().focus) }} alpha={ringAt() === 'toggle' ? 1 : 0} />
                 <text x={m().toggleW / 2} y={20.25} mountX={0.5} fontFamily={boldFont} fontSize={21} lineHeight={1} color={m().toggleInk}>
                   {m().toggleLabel}
                 </text>
@@ -364,7 +385,7 @@ export default function SeerrIssueThread(props) {
                 alpha={busy() ? 0.45 : 1}
                 onPointerOver={() => point('delete')}
               >
-                <view width={m().deleteW} height={58} borderRadius={10} color="#00000000" border={THIN} alpha={ringAt() === 'delete' ? 1 : 0} />
+                <view width={m().deleteW} height={58} borderRadius={10} color="#00000000" border={{ width: 3, color: hex(theme().focus) }} alpha={ringAt() === 'delete' ? 1 : 0} />
                 <text x={31} y={20.25} fontFamily={boldFont} fontSize={21} lineHeight={1} color="#ef4444ff">
                   {m().deleteLabel}
                 </text>

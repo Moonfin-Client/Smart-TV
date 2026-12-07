@@ -5,8 +5,10 @@ import { activeThemeId } from '../../theme.js'
 import { resolveThemeById } from '../../../theme/themeRegistry.js'
 import { applyOledMode } from '../../../utils/oledMode.js'
 import { scrimSrc } from '../../../utils/scrimImage.js'
-import { normalizeRatingStyle, personalRatingOf } from '../../../utils/personalRating.js'
+import { formatPersonalRatingBadge, personalRatingOf, ratingIntervalsOn } from '../../../utils/personalRating.js'
+import { getServerType } from '../../../services/jellyfinApi.js'
 import { getSelectionSource, isMdblistEnabled, isRatingSourceEnabled } from '../../../services/mdblistApi.js'
+import { hidesMediaDescription } from '../../../pages/Details/detailsMedia.js'
 import { premiereDim, premiereScrim } from '../../../pages/Details/premiere/premiereRules.js'
 import { quickLookSurface } from '../../../pages/Details/quickLook/quickLookRules.js'
 import RatingsRow from '../home/RatingsRow.jsx'
@@ -28,7 +30,7 @@ const themeTriplet = (hex) => rgbTriplet('#' + String(hex).replace('#', '').slic
 const stripEntries = (s, item, plugin) => {
   const mine = isRatingSourceEnabled(s, 'personal') ? personalRatingOf(SAMPLE_USER_DATA) : null
   const out = []
-  if (mine !== null) out.push({ k: 'personal', name: $L('My Rating'), value: normalizeRatingStyle(s.personalRatingStyle) === 'stars' ? `${(mine / 2).toFixed(1)}/5` : mine.toFixed(1) })
+  if (mine !== null) out.push({ k: 'personal', name: $L('My Rating'), value: formatPersonalRatingBadge(mine, s.personalRatingStyle, ratingIntervalsOn(getServerType(), s.personalRatingIntervals)) })
   if (isRatingSourceEnabled(s, 'stars') && item.communityRating) out.push({ k: 'community', name: $L('Community'), value: item.communityRating.toFixed(1) })
   let list = plugin ? SAMPLE_RATINGS : []
   const enabled = s.mdblistRatingSources
@@ -69,7 +71,7 @@ export default function DetailPreview(props) {
   const [fontsIn, setFontsIn] = createSignal(0)
   const shown = createMemo(() => {
     const list = props.items || []
-    return props.s.hideDetailsMediaDescription ? list.map((it) => ({ ...it, overview: '' })) : list
+    return list.map((it) => (hidesMediaDescription({ Type: it.type }, props.s) ? { ...it, overview: '' } : it))
   })
   const live = () => shown().length > 0
   const item = () => shown()[0] || null

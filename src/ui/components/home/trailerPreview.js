@@ -22,9 +22,9 @@ export const coverRect = (videoW, videoH, rect, zoom = ZOOM) => {
   return { x: rect.x + Math.round((rect.w - w) / 2), y: rect.y + Math.round((rect.h - h) / 2), w, h }
 }
 
-// Nothing plays until Home has settled, while the screensaver or music is on, while the app is in
-// the background, or unless the bar itself has focus.
-export const mayPlay = (g) => !!(g.enabled && g.homeReady && g.focused && g.item && !g.saver && !g.music && !g.hidden)
+// Nothing plays until Home has settled, while the screensaver, Time's up or music is on, while the
+// app is in the background, or unless the bar itself has focus.
+export const mayPlay = (g) => !!(g.enabled && g.homeReady && g.focused && g.item && !g.saver && !g.timesUp && !g.music && !g.hidden)
 
 // load() resolves to the sources module: resolve(item) gives the sources to try in order and
 // stream(source) what plays for one, { url, manifest, fallback, ... } or null. attach(video, stream,

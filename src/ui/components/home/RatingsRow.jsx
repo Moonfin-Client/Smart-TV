@@ -10,7 +10,8 @@ import {
   isRatingSourceEnabled,
   ratingSettingsFor,
 } from '../../../services/mdblistApi.js'
-import { normalizeRatingStyle, personalRatingOf } from '../../../utils/personalRating.js'
+import { formatPersonalRatingBadge, personalRatingOf, ratingIntervalsOn } from '../../../utils/personalRating.js'
+import { getServerType } from '../../../services/jellyfinApi.js'
 import * as settings from '../../../state/settings.js'
 import { theme, rgba } from '../../theme.js'
 import { cssShift, themeSpacing } from '../../text.js'
@@ -155,17 +156,16 @@ export default function RatingsRow(props) {
     if (!it) return []
     const s = s_()
     const t = t_()
-    const compact = props.compact && !props.inline
     const out = []
     const mine = isRatingSourceEnabled(s, 'personal') ? personalRatingOf(it.UserData) : null
     if (mine !== null) {
-      const value = normalizeRatingStyle(s.personalRatingStyle) === 'stars' ? `${(mine / 2).toFixed(1)}/5` : mine.toFixed(1)
-      out.push({ k: 'personal', star: '#00a4dc', value, name: $L('My Rating') })
+      const value = formatPersonalRatingBadge(mine, s.personalRatingStyle, ratingIntervalsOn(getServerType(), s.personalRatingIntervals))
+      out.push({ k: 'personal', star: t.accent, value, name: $L('My Rating') })
     }
     if (isRatingSourceEnabled(s, 'stars') && it.CommunityRating) {
       out.push({
         k: 'community',
-        star: compact ? t.recordingScheduled : '#ffc107',
+        star: '#ffc107',
         value: it.CommunityRating.toFixed(1),
         name: $L('Community'),
       })

@@ -3222,5 +3222,9 @@
     "Unavailable": "Non disponibile",
     "Recently Released Episodes": "Episodi Usciti di Recente",
     "Date Added (Newest First)": "Data di Aggiunta (Prima i Più Recenti)",
-    "Date Added (Oldest First)": "Data di Aggiunta (Prima i Meno Recenti)"
+    "Date Added (Oldest First)": "Data di Aggiunta (Prima i Meno Recenti)",
+    "Go to Album": "Vai all'Album",
+    "Go to Artist": "Vai all'Artista",
+    "This theme couldn't be loaded.": "Impossibile caricare questo tema.",
+    "All libraries": "Tutte le librerie"
 }

@@ -20,7 +20,7 @@ import Mosaic from '../nav/Mosaic.jsx'
 import RatingsRow from '../home/RatingsRow.jsx'
 import BackdropLayer from '../shell/BackdropLayer.jsx'
 import SeasonalTheme from '../shell/SeasonalTheme.jsx'
-import { CAROUSEL_PANEL_SCRIM } from '../home/modernCardLayout.js'
+import { carouselPanelScrim } from '../home/modernCardLayout.js'
 import { keyed } from '../library/pageKit.js'
 import { previewPalette } from './palette.js'
 import { gradientUrl } from './mediaBarKit.js'
@@ -194,7 +194,7 @@ export default function HomePreview(props) {
     const base = { s: props.s, t: t(), items: list(), colW: column().w, screenW: screenW(), ratingsH, lines }
     if (k === 'peek') {
       const row = p().row || {}
-      return peekRow({ ...base, row: { ...row, items: row.items && row.items.length ? row.items : null }, modern: props.s.homeRowsStyle !== 'v1' })
+      return peekRow({ ...base, row: { ...row, items: row.items && row.items.length ? row.items : null }, modern: row.modern ?? props.s.homeRowsStyle !== 'v1' })
     }
     return rowsColumn({ ...base, rows: rows(), modern: modern(), focusFirst: focusFirst(), carousel: k === 'rows' ? p().carousel : undefined })
   })
@@ -300,7 +300,7 @@ export default function HomePreview(props) {
                         textureOptions={PANEL_ART}
                         borderRadius={[0, 14, 14, 0]}
                       />
-                      <view alpha={pn().on ? 1 : 0} width={pn().w} height={pn().h} src={scrimSrc(CAROUSEL_PANEL_SCRIM)} color="#ffffffff" borderRadius={14} />
+                      <view alpha={pn().on ? 1 : 0} width={pn().w} height={pn().h} src={scrimSrc(carouselPanelScrim())} color="#ffffffff" borderRadius={14} />
                       <view width={pn().w} height={pn().h} borderRadius={14} color={NONE} border={pn().on ? PANEL_ON_BORDER : PANEL_OFF_BORDER} />
                     </view>
                   )

@@ -20,6 +20,8 @@ import { DETAIL_ORIGINAL_TITLE_MODES, LIBRARY_ORIGINAL_TITLE_MODES } from '../ut
 import { SUBTITLE_FONTS } from '../services/subtitleFonts.js'
 import {
   hasSeenServerLayout,
+  homeRowIdFromServer,
+  homeRowIdToServer,
   homeRowImageTypesFromServer,
   homeRowImageTypesToServer,
   homeRowsFromProfile,
@@ -27,6 +29,7 @@ import {
   homeRowsToRowOrder,
   homeRowsToSections,
 } from '../utils/homeLayout.js'
+import { decodeRowTypes, encodeRowTypes, readRowTypes, withServerFields } from '../utils/homeRowTypes.js'
 import * as settings from './settings.js'
 import { SETUP_QUESTION_KEYS, noteAnsweredSettings } from '../utils/setupWizardGate.js'
 import { POSITION_LAYOUT, SIZE_LAYOUT, SPEED_MULTIPLIER } from '../ui/components/shell/loading/layout.js'
@@ -232,6 +235,14 @@ const VALUE_CONVERSIONS = {
   homeRowsMdblistRatingSources: surfaceRatingSources,
   mediaBarMdblistRatingSources: surfaceRatingSources,
   homeRowImageTypes: { toServer: homeRowImageTypesToServer, fromServer: homeRowImageTypesFromServer },
+  // Not homeRows, which is this app's row list. An unreadable value keeps the rows' own choices.
+  homeRowTypes: {
+    toServer: (v) => {
+      const rt = readRowTypes(v)
+      return rt ? encodeRowTypes(rt, homeRowIdToServer) : undefined
+    },
+    fromServer: (v) => decodeRowTypes(v, homeRowIdFromServer),
+  },
   detailScreenStyle: { toServer: (v) => DETAIL_STYLE_NAMES[v], fromServer: detailStyleFromServer },
   visualTheme: { toServer: (v) => VISUAL_THEME_NAMES[v] || v, fromServer: visualThemeFromServer },
   backdropBlurDetail: blurSetting,
@@ -287,16 +298,16 @@ export const SYNCABLE_KEYS = [
   'musicPlaybackTimeDisplay', 'liveTvChannelSortBy',
   'autoPlay', 'nextUpBehavior', 'nextUpTimeout', 'nextUpCountdownStyle',
   'replaceSkipOutroWithNextUp',
-  'showHomeBackdrop', 'homeBackdropStyle', 'detailsBackdropEnabled', 'backdropBlurHome', 'backdropBlurDetail',
+  'showHomeBackdrop', 'homeBackdropStyle', 'detailsBackdropEnabled', 'detailsBackdropShuffle', 'detailsBackdropIntervalMs', 'backdropBlurHome', 'backdropBlurDetail',
   'mediaBarSourceType', 'mediaBarSortOrder', 'mediaBarLibraryIds', 'mediaBarCollectionIds', 'mediaBarExternalLists',
   'mediaBarNewReleaseBanner', 'mediaBarNewReleaseDays', 'mediaBarNewReleaseKinds', 'mediaBarNewMovieDays', 'mediaBarNewMovieDetail', 'mediaBarFollowedFirst',
   'mediaBarOverlayColor', 'mediaBarOverlayOpacity',
-  'homeRows', 'homeRowsStyle', 'modernCardsOnMyMediaRow', 'detailScreenStyle', 'detailOriginalTitleMode', 'detailExpandedTabs', 'fullScreenRows', 'homeRowsPosterSize', 'useSeriesThumbnails',
+  'homeRows', 'homeRowsStyle', 'homeRowTypes', 'modernCardsOnMyMediaRow', 'detailScreenStyle', 'detailOriginalTitleMode', 'detailExpandedTabs', 'fullScreenRows', 'homeRowsPosterSize', 'useSeriesThumbnails',
   'episodePreviewEnabled', 'mediaPreviewMode', 'previewAudioEnabled', 'previewVolume',
   'hideDetailsMediaDescription', 'detailUseSeriesThumbnails', 'detailShowFullDate', 'hideHomeMediaDescription',
   'hideHomeWatchProgress', 'hideHomeUnwatchedCount',
   'personPageSortOption', 'personPageGroupItems',
-  'personalRatingStyle', 'recentlyReleasedSeriesType', 'mergeRecentRowsByType', 'hideWatchedInRecentRows', 'playlistsGroupByType', 'groupItemsIntoCollections',
+  'personalRatingStyle', 'personalRatingIntervals', 'recentlyReleasedSeriesType', 'mergeRecentRowsByType', 'hideWatchedInRecentRows', 'playlistsGroupByType', 'groupItemsIntoCollections',
   'useDetailedSubHeadings', 'showMediaDetailsOnLibraryPage', 'libraryCardTitles', 'libraryOriginalTitleMode', 'hideBackdropsInLibraries', 'hideLibraryWatchProgress', 'hideLibraryUnwatchedCount', 'libraryStyle', 'bookLibraryStyle', 'showBookDiscoverTab', 'bookFoldersAsSeries', 'musicLibraryStyle',
   'libraryPosterSize', 'playlistPosterSize',
   'keyboardStyle',
@@ -308,6 +319,7 @@ export const SYNCABLE_KEYS = [
   'videoStartDelay', 'cinemaModeEnabled', 'cinemaModeEpisodesEnabled', 'cinemaModeSkipEnabled',
   'audioLanguage', 'fallbackAudioLanguage', 'preferDefaultAudioTrack', 'preferAudioDescription',
   'subtitleLanguage', 'fallbackSubtitleLanguage', 'preferSdhSubtitles', 'preferTextSubtitles', 'preferExternalSubtitles', 'subtitleMode',
+  'quickSubtitleToggle', 'quickSubtitleToggleToast',
   'subtitleBold', 'subtitleBoldHdr', 'subtitleStrokeWidth', 'subtitleDropShadow', 'subtitleDropShadowIntensity',
   'subtitleDropShadowOffset', 'subtitleDropShadowBlur', 'subtitleFont',
   'assDirectPlay',
@@ -339,6 +351,8 @@ export const SYNCABLE_KEYS = [
   'showCastButton',
   'classicHomeRowsPadding', 'modernHomeRowsPadding',
   'detailShowTechnicalDetails',
+  'hideDetailsMediaDescriptionMovie', 'hideDetailsMediaDescriptionShow', 'hideDetailsMediaDescriptionSeason',
+  'hideDetailsMediaDescriptionEpisode', 'hideDetailsMediaDescriptionBoxSet',
   'recommendationSystemSource', 'recommendationsApplyParentalRatingCap',
   'calendarReminders',
   'detailButtonsMaxVisible',
@@ -367,6 +381,11 @@ export const profileToLocal = (serverProfile) => {
       if (converted === undefined) continue
       local[localKey] = converted
     }
+  }
+  // The old single switch stands in for the movie and episode switches until those are set.
+  if (typeof local.hideDetailsMediaDescription === 'boolean') {
+    if (local.hideDetailsMediaDescriptionMovie === undefined) local.hideDetailsMediaDescriptionMovie = local.hideDetailsMediaDescription
+    if (local.hideDetailsMediaDescriptionEpisode === undefined) local.hideDetailsMediaDescriptionEpisode = local.hideDetailsMediaDescription
   }
   // Continue Watching syncs on its own server key, while this app keeps it with the other rows.
   const continueWatching = rowImageTypeFromServer(serverProfile.homeImageTypeContinueWatching)
@@ -412,7 +431,7 @@ const DEVICE_SYNC_PROFILE = 'tv'
 export const activeSyncProfile = (syncProfile) => (SYNC_PROFILES.includes(syncProfile) ? syncProfile : DEVICE_SYNC_PROFILE)
 
 // The active profile wins, then global, then the admin defaults.
-const resolveFromEnvelope = (envelope, adminDefaults, profile) => {
+export const resolveFromEnvelope = (envelope, adminDefaults, profile) => {
   const active = activeSyncProfile(profile)
   const sources =
     active === 'global'
@@ -436,6 +455,9 @@ const resolveFromEnvelope = (envelope, adminDefaults, profile) => {
   }).homeRowImageTypes
   if (rowImageTypes) resolved.homeRowImageTypes = rowImageTypes
   else delete resolved.homeRowImageTypes
+  // Core always sends its universal image type, which only applies with its override on. The row
+  // types carry All rows' own.
+  if (resolved.homeRowTypes && firstStored('homeRowsImageTypeOverride') === false) delete resolved.homeRowsImageType
   const tmdbLayer = firstWith('tmdbApiKey')
   if (tmdbLayer) resolved.tmdbApiKey = tmdbLayer.tmdbApiKey
   const mdblistLayer = firstWith('mdblistApiKey')
@@ -541,6 +563,9 @@ const pullFromServer = async (serverUrl, token) => {
     noteAnsweredSettings(SETUP_QUESTION_KEYS.filter((key) => resolved[key] !== undefined))
 
     const prev = settings.all()
+    // An older app only changes the old row style fields, so where they no longer say what the
+    // server's row types work out to, that change goes on top.
+    if (resolved.homeRowTypes) resolved.homeRowTypes = withServerFields(resolved.homeRowTypes, resolved, prev)
     const patch = {}
     for (const key of SYNCABLE_KEYS) {
       const incoming = key === 'homeRowImageTypes' && resolved[key] ? { ...prev[key], ...resolved[key] } : resolved[key]
@@ -654,6 +679,12 @@ export const loadSyncProfile = async () => {
   pendingPush = null
   forgetUnpushedMarks()
   const local = profileToLocal(resolved)
+  // As on a pull, an older app's change to the old row style fields goes on top of the row types,
+  // leaving out Core's universal image type while its override is off.
+  if (local.homeRowTypes) {
+    const fields = resolved.homeRowsImageTypeOverride === false ? { ...local, homeRowsImageType: undefined } : local
+    local.homeRowTypes = withServerFields(local.homeRowTypes, fields, settings.all())
+  }
   const homeRows = homeRowsFromProfile(resolved, {
     seasonal: local.seasonalRowEnabled === true,
     mdblist_watching_now: local.mdblistWatchingNowEnabled === true,

@@ -75,9 +75,9 @@ export default function SkipPrompt(props) {
         return true
       }}
     >
-      <view width={look().w} height={look().h} borderRadius={look().r} color="#00000000" shadow={shadow} />
-      <view width={look().w} height={look().h} borderRadius={look().r} color={fill} />
-      <view width={look().w} height={look().h} borderRadius={look().r} color="#00000000" border={{ width: 1, color: hex(t.focus) }} alpha={active() ? 1 : 0} />
+      <view width={look().w} height={look().h} borderRadius={t.isPixel ? 0 : look().r} color="#00000000" shadow={shadow} />
+      <view width={look().w} height={look().h} borderRadius={t.isPixel ? 0 : look().r} color={fill} />
+      <view width={look().w} height={look().h} borderRadius={t.isPixel ? 0 : look().r} color="#00000000" border={{ width: 1, color: hex(t.focus) }} alpha={active() ? 1 : 0} />
       <view x={30} y={(look().h - 29) / 2} width={29} height={29} src="icons/skip_next.webp" color={t.accent} />
       <text fontFamily={font} fontSize={22} x={look().labelX} y={look().h / 2 - 11} lineHeight={26} color={t.onSurface}>
         {look().label}

@@ -7,6 +7,7 @@ import { lineCount } from '../games/wrap.js'
 import { uiFont, cssShift, textWidth } from '../../text.js'
 import { tx } from '../../fx.js'
 import { pointerFocus } from '../../../app/pointer.js'
+import { theme } from '../../theme.js'
 
 // A Modern title row on Seerr Discover: the title at the screen's inset, posters 28px apart, and
 // the focused one parked at the leading edge and grown to its wide art with the ratings and
@@ -17,7 +18,7 @@ import { pointerFocus } from '../../../app/pointer.js'
 // panel under them shows the row's current title.
 // row: { key, title, cards: [{ ...SeerrPosterCard model, x, wide, overview, overviewFont, raw }] }
 // look: { inset, titleSize, itemsBottom, openMs, focus, leftNav, posterW, posterH, openW, mdb,
-// carousel, panelShadow, hideOverview }
+// carousel, details, panelShadow, hideOverview }
 const GAP = 28
 const ART_WAIT_MS = 300
 const WARM_REACH = 2
@@ -75,8 +76,9 @@ export default function SeerrMediaRow(props) {
     if (!c) return 0
     return Math.max(L().openW, 1920 - PAD_RIGHT - (pad() + c.x - scroll()))
   }
-  const overview = () => (openAt() >= 0 && card() ? card().overview || '' : '')
-  const ratingsItem = createMemo(() => (openAt() >= 0 && card() ? card().raw : null))
+  // With details off an open card shows only its wide art.
+  const overview = () => (openAt() >= 0 && card() && L().details ? card().overview || '' : '')
+  const ratingsItem = createMemo(() => (openAt() >= 0 && card() && L().details ? card().raw : null))
   const textTop = () => L().posterH + 10 + 29 + 27 + 7
   // Where the overview's line box starts under the text's top: 7px down, or 3px under the ratings,
   // whose box draws 4px shorter than the row reports.
@@ -175,7 +177,7 @@ export default function SeerrMediaRow(props) {
         lineHeight={33}
         maxWidth={1700}
         maxLines={1}
-        color="#ffffffff"
+        color={theme().onSurface}
       >
         {(props.row && props.row.title) || ''}
       </text>
@@ -215,7 +217,7 @@ export default function SeerrMediaRow(props) {
               lineHeight={28}
               maxWidth={detailsW()}
               maxLines={3}
-              color="#ffffffb3"
+              color={theme().os(0.7)}
             >
               {overview()}
             </text>

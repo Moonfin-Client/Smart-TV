@@ -1911,5 +1911,9 @@
     "Unavailable": "사용할 수 없음",
     "Recently Released Episodes": "최근 출시된 에피소드",
     "Date Added (Newest First)": "추가된 날짜(최신순)",
-    "Date Added (Oldest First)": "추가된 날짜(오래된순)"
+    "Date Added (Oldest First)": "추가된 날짜(오래된순)",
+    "Go to Album": "앨범으로 이동",
+    "Go to Artist": "아티스트로 이동",
+    "This theme couldn't be loaded.": "이 테마를 불러올 수 없습니다.",
+    "All libraries": "모든 라이브러리"
 }

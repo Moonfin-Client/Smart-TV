@@ -1,6 +1,7 @@
 import { createEffect, createMemo, createSignal, on, onCleanup } from 'solid-js'
 import { hex } from '../../color.js'
 import { cssShift, fontFor, textWidth } from '../../text.js'
+import { rgba, theme } from '../../theme.js'
 
 // A passive banner at the top right for a Seerr notification, a message sent from another client,
 // an unlocked badge or a chat message. It never takes focus, fades and drops in over 220ms when a
@@ -13,8 +14,6 @@ const ICON = 40
 const ICON_GAP = 18
 const LINE = 33
 const AUTO_DISMISS_MS = 7000
-const EDGE = { width: 1, color: hex('#ffffff2e') }
-const ACCENT = { width: 4, color: hex('#00a4dcff') }
 
 export default function NotificationToast(props) {
   const [shown, setShown] = createSignal(null)
@@ -72,9 +71,9 @@ export default function NotificationToast(props) {
   })
   return (
     <view ref={node} x={box().x} y={-12} alpha={0}>
-      <view y={36} width={box().w} height={box().h} borderRadius={8} color="#141414eb" border={EDGE} />
-      <view y={36} width={box().w} height={box().h} borderRadius={8} color="#00000000" borderLeft={ACCENT} />
-      <view x={28} y={box().iconY} width={40} height={40} src={(shown() && shown().icon) || ''} color="#00a4dcff" alpha={lead() ? 1 : 0} />
+      <view y={36} width={box().w} height={box().h} borderRadius={8} color={rgba(theme().surface, 0.96)} border={{ width: 1, color: hex(theme().accentA(0.4)) }} />
+      <view y={36} width={box().w} height={box().h} borderRadius={8} color="#00000000" borderLeft={{ width: 4, color: hex(theme().accent) }} />
+      <view x={28} y={box().iconY} width={40} height={40} src={(shown() && shown().icon) || ''} color={theme().accent} alpha={lead() ? 1 : 0} />
       <text
         fontFamily={fontFor(title(), 'bold')}
         fontSize={26}
@@ -83,7 +82,7 @@ export default function NotificationToast(props) {
         y={box().titleY}
         maxWidth={box().textW}
         maxLines={1}
-        color="#ffffffff"
+        color={theme().onSurface}
       >
         {title() || ' '}
       </text>
@@ -95,7 +94,7 @@ export default function NotificationToast(props) {
         y={box().bodyY}
         maxWidth={box().textW}
         maxLines={2}
-        color="#ffffffbf"
+        color={theme().os(0.75)}
       >
         {body() || ' '}
       </text>

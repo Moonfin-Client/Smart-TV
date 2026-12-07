@@ -29,7 +29,7 @@ export const palette = () => {
     os: t.os,
     surface: t.surface,
     surfaceVariant: t.surfaceVariant,
-    panel: '#101010ff',
+    panel: t.page,
     column,
     page,
     view,

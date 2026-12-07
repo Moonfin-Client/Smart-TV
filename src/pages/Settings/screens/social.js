@@ -22,11 +22,11 @@ import { navEntry, toggleEntry } from '../schemaEntries.js'
 import * as B from '../../../ui/components/settings/social/build.js'
 import { dressCard } from '../../../ui/components/settings/social/dress.js'
 import { ACH_ICON_NAMES } from '../../../ui/components/settings/social/achNames.js'
+import { theme } from '../../../ui/theme.js'
 
 export const SCREENS = {}
 export const CUSTOM = {}
 
-const ACCENT = '#00a4dc'
 const OVERALL_BOARD = 'score'
 const BOARDS = [OVERALL_BOARD, 'movies', 'episodes', 'hours', 'streak', 'series', 'unlocked']
 const PERIODS = ['week', 'month', 'year']
@@ -197,7 +197,7 @@ const rankBlock = (overview) => {
   const worn = overview.cosmetics
   let rankModel = null
   if (rank) {
-    const color = parseHexColor(rank.tier.color) || ACCENT
+    const color = parseHexColor(rank.tier.color) || theme().accent.slice(0, 7)
     const icon = achIcon(wornAvatarIcon(worn) || rank.tier.icon)
     const name = wornTitle(worn) || rank.tier.name
     rankModel = {
@@ -441,12 +441,12 @@ SCREENS.achievementsLoadout = {
       const held = heldLabel(slot.count)
       const lines = [{ kind: 'heading', text: powerUpName(slot.type) }]
       if (powerUpBody(slot.type)) lines.push({ kind: 'caption', text: powerUpBody(slot.type) })
-      lines.push({ kind: 'note', text: slot.active ? `${held} · ${$L('Running now')}` : held, color: slot.active ? '#00a4dcff' : null })
+      lines.push({ kind: 'note', text: slot.active ? `${held} · ${$L('Running now')}` : held, color: slot.active ? theme().accent : null })
       // The row keeps its press only while there's one to spend, and it's never dimmed.
       out.push(
         row({
           sid: 'achievement-powerup-' + slot.type,
-          lead: shell(slot.icon, ACCENT),
+          lead: shell(slot.icon, theme().accent.slice(0, 7)),
           lines,
           press:
             slot.count > 0 && !s.busy
@@ -492,9 +492,9 @@ SCREENS.achievementsShop = {
       out.push(
         row({
           sid: 'achievement-shop-' + item.id,
-          lead: shell('storefront', ACCENT),
+          lead: shell('storefront', theme().accent.slice(0, 7)),
           lines,
-          trail: { kind: 'text', size: 22, text: fmt($L('{score} points'), { score: item.priceScore }), color: affordable ? '#00a4dcff' : B.SECONDARY },
+          trail: { kind: 'text', size: 22, text: fmt($L('{score} points'), { score: item.priceScore }), color: affordable ? theme().accent : B.SECONDARY },
           press: affordable
             ? (pg) =>
                 askSpend(pg, $L('Buy this?'), $L('It comes straight out of your score bank.'), (p2) =>
@@ -537,15 +537,15 @@ SCREENS.achievementsAppearance = {
       const held = ownsCosmetic(worn, item)
       const affordable = item.priceScore <= worn.bank
       const lines = [{ kind: 'heading', text: item.name }]
-      if (wearing) lines.push({ kind: 'note', text: $L('Equipped'), color: '#00a4dcff' })
+      if (wearing) lines.push({ kind: 'note', text: $L('Equipped'), color: theme().accent })
       if (!wearing && held) lines.push({ kind: 'note', text: $L('Owned') })
       if (!held && item.isEarned) {
         lines.push({ kind: 'note', text: fmt($L('Earned at {score} lifetime score'), { score: item.milestoneScore }) })
-        lines.push({ kind: 'bar', slim: true, value: Math.min(1, worn.lifetimeScore / item.milestoneScore), fill: '#00a4dcff' })
+        lines.push({ kind: 'bar', slim: true, value: Math.min(1, worn.lifetimeScore / item.milestoneScore), fill: theme().accent })
       }
       let trail = null
       if (wearing) trail = { kind: 'check' }
-      else if (!held && !item.isEarned) trail = { kind: 'text', size: 22, text: fmt($L('{score} points'), { score: item.priceScore }), color: affordable ? '#00a4dcff' : B.SECONDARY }
+      else if (!held && !item.isEarned) trail = { kind: 'text', size: 22, text: fmt($L('{score} points'), { score: item.priceScore }), color: affordable ? theme().accent : B.SECONDARY }
       let press = null
       if (!s.busy) {
         if (held) {
@@ -569,7 +569,7 @@ SCREENS.achievementsAppearance = {
             )
         }
       }
-      out.push(row({ sid: 'achievement-cosmetic-' + item.id, lead: shell(item.icon, ACCENT), lines, trail, press }))
+      out.push(row({ sid: 'achievement-cosmetic-' + item.id, lead: shell(item.icon, theme().accent.slice(0, 7)), lines, trail, press }))
     })
     if (s.problem) out.push(B.message('problem', s.problem))
     return out
@@ -621,7 +621,7 @@ const statGroups = () => [
   },
 ]
 // The value stays white on every card, the focused light one included.
-const statRow = (sid, label, value) => row({ sid, lines: [{ kind: 'heading', text: label }], trail: { kind: 'text', size: 22, text: value, color: '#ffffffff' } })
+const statRow = (sid, label, value) => row({ sid, lines: [{ kind: 'heading', text: label }], trail: { kind: 'text', size: 22, text: value, color: theme().onSurface } })
 
 SCREENS.achievementsStats = {
   title: () => null,
@@ -690,11 +690,11 @@ SCREENS.achievementsQuests = {
     const questRow = (quest) =>
       row({
         sid: 'achievement-quest-' + quest.id,
-        lead: shell(quest.completed ? 'check_circle' : quest.icon, ACCENT),
+        lead: shell(quest.completed ? 'check_circle' : quest.icon, theme().accent.slice(0, 7)),
         lines: [
           { kind: 'heading', text: quest.title },
           ...(quest.description ? [{ kind: 'caption', text: quest.description }] : []),
-          { kind: 'bar', slim: true, value: quest.progress, fill: '#00a4dcff' },
+          { kind: 'bar', slim: true, value: quest.progress, fill: theme().accent },
           { kind: 'note', text: `${quest.current} / ${quest.target}` },
         ],
         trail: { kind: 'text', size: 26, text: fmt($L('+{points}'), { points: quest.reward }), tone: 'accent' },
@@ -863,7 +863,7 @@ SCREENS.achievementsLibrary = {
           sid: 'achievement-library-' + name,
           lines: [
             { kind: 'heading', text: name },
-            { kind: 'bar', slim: true, value: Math.min(1, Math.max(0, completion[name] / 100)), fill: '#00a4dcff' },
+            { kind: 'bar', slim: true, value: Math.min(1, Math.max(0, completion[name] / 100)), fill: theme().accent },
           ],
           trail: { kind: 'text', size: 28, text: `${completion[name]}%`, tone: 'strong' },
         })

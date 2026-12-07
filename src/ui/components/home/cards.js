@@ -15,7 +15,7 @@ import { theme } from '../../theme.js'
 import { luminance } from './posterLabels.js'
 import { getCardDisplayTitle, getEpisodeLabels, isCarouselRow, isStaticLibraryCard, modernCardMetrics } from './modernCardLayout.js'
 import { classicCardSize, classicShape, rowCardType, rowImageType } from './rowPeek.js'
-import { episodeArtwork, modernCardImageUrl, requestedArtwork } from './cardArtwork.js'
+import { classicEpisodeArtwork, modernCardImageUrl, requestedArtwork } from './cardArtwork.js'
 import { isLiveTvProgram } from '../../../utils/liveTvLibrary.js'
 
 const formatRuntime = (ticks) => {
@@ -210,7 +210,7 @@ export const modernCard = (it, i, { s, rowKey, carousel, hideProgress, hideCount
 }
 
 // One card of a Classic row, sized by its shape and the row's image type.
-export const classicCard = (it, i, { s, cardType, imageType, hideProgress, hideCount, showServerBadge = false, plain = false, seerrSeason = null, posterLabels = true }) => {
+export const classicCard = (it, i, { s, cardType, imageType, hideProgress, hideCount, showServerBadge = false, plain = false, seerrSeason = null, posterLabels = true, scale = 1 }) => {
   const serverUrl = it._serverUrl || getServerUrl()
   const type = imageType || 'poster'
   const artItem = (it.Type === 'Genre' && it._representative) || it
@@ -226,7 +226,7 @@ export const classicCard = (it, i, { s, cardType, imageType, hideProgress, hideC
   // A Home poster row has no episode poster to show, so it takes the series poster, as Core does.
   // Rows off Home keep the episode still.
   const seriesArt = s.useSeriesThumbnails || (!plain && type === 'poster' && cardType === 'portrait')
-  const epArt = it.Type === 'Episode' && !isBanner ? episodeArtwork(it, serverUrl, type, seriesArt) : null
+  const epArt = it.Type === 'Episode' && !isBanner ? classicEpisodeArtwork(it, serverUrl, type, cardType, seriesArt) : null
   const wideArt = epArt ? epArt.wide : !!(rowArt || seerrWide)
   const landscape = !isBanner && (programRatio ? programRatio > 1 : cardType === 'landscape' || (cardType === 'portrait' && wideArt))
   const circle = cardType === 'circle' && !programRatio
@@ -235,7 +235,9 @@ export const classicCard = (it, i, { s, cardType, imageType, hideProgress, hideC
     !programRatio &&
     (circle || cardType === 'square' || (cardType === 'portrait' && !landscape && ['MusicAlbum', 'MusicArtist', 'Audio'].indexOf(it.Type) >= 0))
   const shape = isBanner ? 'banner' : landscape ? 'landscape' : square ? 'square' : 'portrait'
-  const size = classicCardSize(shape, s.homeRowsPosterSize)
+  // A grid that fits its cards to the row (Modern Details) scales them.
+  const base = classicCardSize(shape, s.homeRowsPosterSize)
+  const size = scale === 1 ? base : { width: Math.round(base.width * scale), height: Math.round(base.height * scale) }
   const artId = it._imageItemId || it.Id
   const providerIds = it.ProviderIds || {}
   const externalPoster =
