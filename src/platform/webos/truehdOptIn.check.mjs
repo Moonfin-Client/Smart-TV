@@ -39,33 +39,47 @@ const { getDeviceCapabilities, getJellyfinDeviceProfile } = await import('./devi
 const { isAudioStreamPlayable } = await import('./video.js')
 
 const mkvAudio = async (options = {}) =>
-  (await getJellyfinDeviceProfile(options)).DirectPlayProfiles.filter((p) => p.Container === 'mkv').map((p) => p.AudioCodec).join(',')
+  (await getJellyfinDeviceProfile(options)).DirectPlayProfiles.filter((p) => p.Container === 'mkv').flatMap((p) => p.AudioCodec.split(','))
 const truehd = { Codec: 'truehd' }
 
 // A stock set, sound to a receiver over eARC: no TrueHD, as before. An LG C4 names the digital
 // output soundOutputDigital.
 globalThis.__sound = { soundOutput: 'external_arc', soundOutputDigital: 'passThrough' }
 assert.equal((await getDeviceCapabilities()).truehd, false)
-assert.doesNotMatch(await mkvAudio(), /truehd/)
+assert.ok(!(await mkvAudio()).includes('truehd'))
 assert.equal(isAudioStreamPlayable(truehd, await getDeviceCapabilities()), false)
 
 // Opted in with a receiver: offered in MKV, and the track counts as one the TV plays.
 store['moonfin.experimentalTruehd'] = 'true'
 assert.equal((await getDeviceCapabilities()).truehd, true)
-assert.match(await mkvAudio(), /truehd/)
+assert.ok((await mkvAudio()).includes('truehd'))
 assert.equal(isAudioStreamPlayable(truehd, await getDeviceCapabilities()), true)
+// MKV only: a TS file's TrueHD track still counts as unplayable, so a compatible second track is picked.
+assert.equal(isAudioStreamPlayable(truehd, await getDeviceCapabilities(), {}, 'mkv'), true)
+assert.equal(isAudioStreamPlayable(truehd, await getDeviceCapabilities(), {}, 'ts'), false)
 
 // Passthrough switched off in Moonfin's own settings takes it away again.
 const off = { passthroughSettings: { passthroughEnabled: false } }
-assert.doesNotMatch(await mkvAudio(off), /truehd/)
+assert.ok(!(await mkvAudio(off)).includes('truehd'))
 assert.equal(isAudioStreamPlayable(truehd, await getDeviceCapabilities(), { passthroughEnabled: false }), false)
+
+// TrueHD Passthrough switched off takes it away too.
+const noTruehd = { passthroughSettings: { truehdPassthrough: false } }
+assert.ok(!(await mkvAudio(noTruehd)).includes('truehd'))
+assert.equal(isAudioStreamPlayable(truehd, await getDeviceCapabilities(), { truehdPassthrough: false }), false)
 
 // Opted in but the TV speakers or a PCM output can't take the bitstream.
 globalThis.__sound = { soundOutput: 'tv_speaker' }
 assert.equal((await getDeviceCapabilities()).truehd, false)
 globalThis.__sound = { soundOutput: 'external_arc', soundOutputDigital: 'pcm' }
 assert.equal((await getDeviceCapabilities()).truehd, false)
-assert.doesNotMatch(await mkvAudio(), /truehd/)
+assert.ok(!(await mkvAudio()).includes('truehd'))
+// On Auto a set changed for TrueHD decodes it itself and keeps the picture direct playing, so it's still
+// offered. A set that names neither key can't say.
+globalThis.__sound = { soundOutput: 'external_arc', soundOutputDigital: 'auto' }
+assert.equal((await getDeviceCapabilities()).truehd, true)
+globalThis.__sound = { soundOutput: 'external_arc' }
+assert.equal((await getDeviceCapabilities()).truehd, false)
 // Sets that name it digitalSoundOutput are read as before.
 globalThis.__sound = { soundOutput: 'external_arc', digitalSoundOutput: 'pcm' }
 assert.equal((await getDeviceCapabilities()).truehd, false)

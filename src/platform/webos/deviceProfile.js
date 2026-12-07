@@ -8,7 +8,8 @@ const DEFAULT_PASSTHROUGH_SETTINGS = {
 	ac3Passthrough: true,
 	eac3Passthrough: true,
 	dtsPassthrough: true,
-	dtshdPassthrough: true
+	dtshdPassthrough: true,
+	truehdPassthrough: true
 };
 
 const resolvePassthroughSettings = (options = {}) => ({
@@ -142,7 +143,7 @@ const applyPassthroughSettings = (caps, options = {}) => {
 		eac3: !!caps.eac3 && !!prefs.eac3Passthrough,
 		dts: dtsSupport,
 		dtshd: !!caps.dtshd && passthroughAllowed && !!prefs.dtshdPassthrough,
-		truehd: !!caps.truehd && passthroughAllowed
+		truehd: !!caps.truehd && passthroughAllowed && !!prefs.truehdPassthrough
 	};
 };
 
