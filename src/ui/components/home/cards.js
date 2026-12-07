@@ -15,7 +15,7 @@ import { theme } from '../../theme.js'
 import { luminance } from './posterLabels.js'
 import { getCardDisplayTitle, getEpisodeLabels, isCarouselRow, isStaticLibraryCard, modernCardMetrics } from './modernCardLayout.js'
 import { classicCardSize, classicShape, rowCardType, rowImageType } from './rowPeek.js'
-import { episodeArtwork, modernCardImageUrl, requestedArtwork } from './cardArtwork.js'
+import { classicEpisodeArtwork, modernCardImageUrl, requestedArtwork } from './cardArtwork.js'
 import { isLiveTvProgram } from '../../../utils/liveTvLibrary.js'
 
 const formatRuntime = (ticks) => {
@@ -226,7 +226,7 @@ export const classicCard = (it, i, { s, cardType, imageType, hideProgress, hideC
   // A Home poster row has no episode poster to show, so it takes the series poster, as Core does.
   // Rows off Home keep the episode still.
   const seriesArt = s.useSeriesThumbnails || (!plain && type === 'poster' && cardType === 'portrait')
-  const epArt = it.Type === 'Episode' && !isBanner ? episodeArtwork(it, serverUrl, type, seriesArt) : null
+  const epArt = it.Type === 'Episode' && !isBanner ? classicEpisodeArtwork(it, serverUrl, type, cardType, seriesArt) : null
   const wideArt = epArt ? epArt.wide : !!(rowArt || seerrWide)
   const landscape = !isBanner && (programRatio ? programRatio > 1 : cardType === 'landscape' || (cardType === 'portrait' && wideArt))
   const circle = cardType === 'circle' && !programRatio
