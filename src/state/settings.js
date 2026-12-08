@@ -24,7 +24,7 @@ const tell = (keys, options) => {
 
 const track = () => getStore().settingsVersion
 
-// Tizen's and webOS's playback code reads the TrueHD opt-in from localStorage, since it can't reach this store.
+// The Tizen and webOS playback code reads the TrueHD opt-in from localStorage, since it can't reach this store.
 const mirrorTruehd = () => {
   try {
     if (settings.experimentalTruehd) window.localStorage.setItem('moonfin.experimentalTruehd', 'true')

@@ -33,12 +33,9 @@ const isLosslessPassthroughOutput = (audioStatus = {}) => {
 // LG only sends TrueHD out over eARC from an HDMI input, never from an app, and its player skips the
 // track and plays another one from the file instead (#668). Sets changed to bitstream it, such as rooted
 // ones running dts_restore_plus, can opt in with Settings > Audio > Experimental TrueHD Attempt.
-const EXPERIMENTAL_TRUEHD_KEY = 'moonfin.experimentalTruehd';
-
-export const isExperimentalTruehdEnabled = () => {
-	if (typeof window === 'undefined') return false;
+const isExperimentalTruehdEnabled = () => {
 	try {
-		return window.localStorage?.getItem(EXPERIMENTAL_TRUEHD_KEY) === 'true';
+		return window.localStorage.getItem('moonfin.experimentalTruehd') === 'true';
 	} catch {
 		return false;
 	}

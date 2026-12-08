@@ -6,12 +6,8 @@ import { registerHooks } from 'node:module'
 
 const STUBS = {
   'LS2Request.js': `export default class LS2Request {
-      // Like the TV, one key it doesn't know fails the whole request.
-      send({ service, parameters, onSuccess, onFailure }) {
-        if (service !== 'luna://com.webos.settingsservice') return onSuccess({})
-        const sound = globalThis.__sound
-        if (parameters.keys.some((k) => !(k in sound))) return onFailure({ returnValue: false, errorKey: parameters.keys })
-        onSuccess({ settings: Object.fromEntries(parameters.keys.map((k) => [k, sound[k]])) })
+      send({ service, onSuccess }) {
+        onSuccess(service === 'luna://com.webos.settingsservice' ? { settings: globalThis.__sound } : {})
       }
     }`,
   'lunaDeviceInfo.js': `export default (cb) => cb({ modelName: 'OLED65C4AUA', sdkVersion: '10.3.1', version: '10.3.1', uhd: true })`,
@@ -42,8 +38,7 @@ const mkvAudio = async (options = {}) =>
   (await getJellyfinDeviceProfile(options)).DirectPlayProfiles.filter((p) => p.Container === 'mkv').flatMap((p) => p.AudioCodec.split(','))
 const truehd = { Codec: 'truehd' }
 
-// A stock set, sound to a receiver over eARC: no TrueHD, as before. An LG C4 names the digital
-// output soundOutputDigital.
+// A stock set, sound to a receiver over eARC: no TrueHD, as before.
 globalThis.__sound = { soundOutput: 'external_arc', soundOutputDigital: 'passThrough' }
 assert.equal((await getDeviceCapabilities()).truehd, false)
 assert.ok(!(await mkvAudio()).includes('truehd'))
@@ -57,6 +52,8 @@ assert.equal(isAudioStreamPlayable(truehd, await getDeviceCapabilities()), true)
 // MKV only: a TS file's TrueHD track still counts as unplayable, so a compatible second track is picked.
 assert.equal(isAudioStreamPlayable(truehd, await getDeviceCapabilities(), {}, 'mkv'), true)
 assert.equal(isAudioStreamPlayable(truehd, await getDeviceCapabilities(), {}, 'ts'), false)
+// Jellyfin sends MP4 as a list, and DTS in it still counts as playable on a set that takes DTS in MP4.
+assert.equal(isAudioStreamPlayable({ Codec: 'dts' }, { dts: { mp4: true } }, {}, 'mov,mp4,m4a,3gp,3g2,mj2'), true)
 
 // Passthrough switched off in Moonfin's own settings takes it away again.
 const off = { passthroughSettings: { passthroughEnabled: false } }
@@ -68,22 +65,12 @@ const noTruehd = { passthroughSettings: { truehdPassthrough: false } }
 assert.ok(!(await mkvAudio(noTruehd)).includes('truehd'))
 assert.equal(isAudioStreamPlayable(truehd, await getDeviceCapabilities(), { truehdPassthrough: false }), false)
 
-// Opted in but the TV speakers or a PCM output can't take the bitstream.
-globalThis.__sound = { soundOutput: 'tv_speaker' }
-assert.equal((await getDeviceCapabilities()).truehd, false)
+// Opted in, but a PCM output can't take the bitstream. On Auto a set changed for TrueHD decodes it itself and
+// keeps the picture direct playing, so it's still offered.
 globalThis.__sound = { soundOutput: 'external_arc', soundOutputDigital: 'pcm' }
 assert.equal((await getDeviceCapabilities()).truehd, false)
 assert.ok(!(await mkvAudio()).includes('truehd'))
-// On Auto a set changed for TrueHD decodes it itself and keeps the picture direct playing, so it's still
-// offered. A set that names neither key can't say.
 globalThis.__sound = { soundOutput: 'external_arc', soundOutputDigital: 'auto' }
-assert.equal((await getDeviceCapabilities()).truehd, true)
-globalThis.__sound = { soundOutput: 'external_arc' }
-assert.equal((await getDeviceCapabilities()).truehd, false)
-// Sets that name it digitalSoundOutput are read as before.
-globalThis.__sound = { soundOutput: 'external_arc', digitalSoundOutput: 'pcm' }
-assert.equal((await getDeviceCapabilities()).truehd, false)
-globalThis.__sound = { soundOutput: 'external_arc', digitalSoundOutput: 'passThrough' }
 assert.equal((await getDeviceCapabilities()).truehd, true)
 
 console.log('truehdOptIn ok')

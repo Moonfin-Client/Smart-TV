@@ -98,13 +98,13 @@ const getSupportedAudioCodecs = (capabilities, container = '', passthroughOption
 	return codecs;
 };
 
-// An empty container accepts a codec any container plays.
+// An empty container accepts a codec any container plays. Jellyfin sends some containers as a list, like
+// mov,mp4,m4a, and any name in it counts.
 export const isAudioStreamPlayable = (stream, capabilities, passthroughOptions = {}, container = '') => {
 	if (!stream) return false;
 	const codec = (stream.Codec || '').toLowerCase();
 	if (!codec) return true;
-	const supported = getSupportedAudioCodecs(capabilities, container.toLowerCase(), passthroughOptions);
-	return supported.includes(codec);
+	return container.toLowerCase().split(',').some((c) => getSupportedAudioCodecs(capabilities, c.trim(), passthroughOptions).includes(codec));
 };
 
 export const getPlayMethod = (mediaSource, capabilities, options = {}, passthroughOptions = {}) => {
