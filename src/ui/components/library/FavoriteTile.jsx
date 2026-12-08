@@ -20,6 +20,7 @@ export default function FavoriteTile(props) {
   // ellipse mask if people's cards need a true ellipse.
   const r = () => (c().round && c().image ? bw() / 2 : 8)
   const ease = () => ({ duration: o().ms || 0, easing: 'ease' })
+  const sub = () => (theme().accentTitles ? theme().accentSecondary : theme().os(0.6))
   return (
     <view
       x={4}
@@ -29,6 +30,7 @@ export default function FavoriteTile(props) {
       pivot={0.5}
       scale={props.focused ? 1.05 : 1}
       transition={tx({ scale: ease() })}
+      onPointerClick={props.onPointerClick}
     >
       <view width={bw()} height={bh()} borderRadius={r()} color="#ffffff0d" />
       <view>
@@ -67,18 +69,18 @@ export default function FavoriteTile(props) {
       </view>
       <view>
         <Show when={o().showText && props.card}>
-          <text fontFamily={c().titleFont} fontSize={19} y={bh() + 4} lineHeight={22.8} maxWidth={bw()} maxLines={1} color="#ffffff">
+          <text fontFamily={c().titleFont} fontSize={19} y={bh() + 4} lineHeight={22.8} maxWidth={bw()} maxLines={1} color={theme().onSurface}>
             {c().title || ''}
           </text>
           <Show when={c().subtitle}>
-            <text fontFamily={c().subtitleFont} fontSize={17} y={bh() + 26.8} lineHeight={20.4} maxWidth={bw()} maxLines={1} color="#ffffff99">
+            <text fontFamily={c().subtitleFont} fontSize={17} y={bh() + 26.8} lineHeight={20.4} maxWidth={bw()} maxLines={1} color={sub()}>
               {c().subtitle}
             </text>
           </Show>
         </Show>
       </view>
-      {/* The pointer's hit area and hover ring, the size of the focus ring (Grid passes the click).
-      Like the library grid's cards, the text under it takes no click. */}
+      {/* The hover ring covers only the poster. The pointer stops at the view with the ring, so it takes
+      the click too, while the card takes a click on the text. */}
       <view width={bw()} height={bh()} pointerRing={c().image ? r() : undefined} onPointerClick={props.onPointerClick} />
     </view>
   )

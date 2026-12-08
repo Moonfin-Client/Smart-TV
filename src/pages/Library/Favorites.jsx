@@ -41,6 +41,7 @@ import {
   cardMetrics, currentCard, favoriteCardImage, swapRequestCard, visibleTabs, watchlistCards, withRequestDetail,
 } from './favoriteTabs.js'
 import { cardSubtitle } from './libraryModel.js'
+import { formatInlineTitle } from '../../utils/originalTitle.js'
 import { routeForItem } from '../../state/libraryRoutes.js'
 import * as settings from '../../state/settings.js'
 
@@ -407,7 +408,7 @@ export default function Favorites(props) {
         if (showText) {
           // The renderer ends a line too long for the card with an ellipsis, so the text isn't
           // measured here. Double spaces in the subtitle fold into one.
-          card.title = it.Name || ''
+          card.title = formatInlineTitle(it.Name, it.OriginalTitle, s.libraryOriginalTitleMode)
           card.titleFont = fontFor(card.title, 'bold')
           card.subtitle = (cardSubtitle(it, false, detailed) || '').replace(/\s+/g, ' ')
           card.subtitleFont = fontFor(card.subtitle, 'regular')
