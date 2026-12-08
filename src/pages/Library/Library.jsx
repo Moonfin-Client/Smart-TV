@@ -376,11 +376,15 @@ export default function Library(props) {
     const extra = filterParams(filters)
     const order = f.ascending ? 'Ascending' : 'Descending'
     const start = my.fetched
+    const group = !!f.s.groupItemsIntoCollections
     let res
     if (f.isFolderView) {
       const foldersFirst = f.sortKey === 'FoldersFirst'
       const folderId = my.stack.length ? my.stack[my.stack.length - 1].id : f.lib.Id
-      const shared = { ParentId: folderId, SortOrder: order, Fields: FOLDER_FIELDS, ...(status.length ? { Filters: status.join(',') } : {}), ...extra }
+      const shared = {
+        ParentId: folderId, Recursive: false, SortOrder: order, Fields: FOLDER_FIELDS, ...(f.mixed ? { CollapseBoxSetItems: group } : {}),
+        ...(status.length ? { Filters: status.join(',') } : {}), ...extra,
+      }
       const first = start === 0
       const pair = await Promise.all([
         my.api.getItems({
@@ -405,7 +409,6 @@ export default function Library(props) {
       take(page)
       return
     }
-    const group = !!f.s.groupItemsIntoCollections
     const params = {
       StartIndex: start, Limit: PAGE, SortBy: sortField(f.sortKey), SortOrder: order, Recursive: true,
       EnableTotalRecordCount: true, Fields: FIELDS + (f.isPlaylist ? ',ChildCount,RecursiveItemCount' : ''),
@@ -418,7 +421,7 @@ export default function Library(props) {
     if (types) params.IncludeItemTypes = types
     const exclude = excludeTypesFor(f.lib, !!my.genre, f.mixed, group)
     if (exclude) params.ExcludeItemTypes = exclude
-    if (my.filterMode || f.isMovie || f.isSeries) params.CollapseBoxSetItems = group
+    if (my.filterMode || f.isMovie || f.isSeries || f.mixed) params.CollapseBoxSetItems = group
     if (status.length) params.Filters = status.join(',')
     const seriesStatus = SERIES_STATUS_BY_KEY[filters.seriesFilter]
     if (seriesStatus) params.SeriesStatus = seriesStatus
