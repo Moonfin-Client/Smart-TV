@@ -107,9 +107,9 @@ const legacyConfig = {
       // Usage detection pulls in ~140 core-js modules, and on Chrome 38 most of them replace native
       // Symbol, Map, Set, Promise, typed arrays and Array methods with slower JS ones. Only add what
       // Chrome 38 is missing. Object.assign, entries and values, Array.from, find, findIndex and
-      // includes, String includes, startsWith, endsWith and codePointAt, and Object.fromEntries come
-      // from src/fastPolyfills.js, loaded with these below: core-js runs every call through generic
-      // wrappers, and those were the hot spots of the launch profile on webOS 3.
+      // includes, String includes, startsWith, endsWith and codePointAt, Object.fromEntries and
+      // Uint8Array indexOf come from src/fastPolyfills.js, loaded with these below: core-js runs every
+      // call through generic wrappers, and those were the hot spots of the launch profile on webOS 3.
       polyfills: [
         'es.object.get-own-property-descriptors',
         'es.array.fill', 'es.array.flat', 'es.array.flat-map',

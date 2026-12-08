@@ -16,7 +16,7 @@ vm.runInContext(
   `delete Object.assign; delete Object.entries; delete Object.values; delete Object.fromEntries; delete Array.from;
    delete Array.prototype.find; delete Array.prototype.findIndex; delete Array.prototype.includes;
    delete String.prototype.includes; delete String.prototype.startsWith; delete String.prototype.endsWith;
-   delete String.prototype.codePointAt; var window = this;`,
+   delete String.prototype.codePointAt; delete Object.getPrototypeOf(Uint8Array.prototype).indexOf; var window = this;`,
   ctx
 )
 vm.runInContext(readFileSync(new URL('./fastPolyfills.js', import.meta.url), 'utf8'), ctx)
@@ -40,6 +40,10 @@ assert.equal(run('[1, 2, 3].findIndex(function () { return false })'), -1)
 assert.equal(run('[1, NaN].includes(NaN)'), true)
 assert.equal(run('[1, 2, 3].includes(1, 1)'), false)
 assert.equal(run('[1, 2, 3].includes(3, -1)'), true)
+assert.equal(run('new Uint8Array([0, 0, 1, 9, 1]).indexOf(1)'), 2)
+assert.equal(run('new Uint8Array([0, 0, 1, 9, 1]).indexOf(1, 3)'), 4)
+assert.equal(run('new Uint8Array([0, 0, 1, 9, 1]).indexOf(1, -2)'), 4)
+assert.equal(run('new Uint8Array([0, 0, 1]).indexOf(7)'), -1)
 assert.equal(run('"moonfin".includes("fin")'), true)
 assert.equal(run('"moonfin".includes("fin", 5)'), false)
 assert.equal(run('"moonfin".startsWith("moon")'), true)
