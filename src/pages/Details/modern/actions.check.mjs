@@ -65,5 +65,13 @@ assert.equal(row.buttons[2].label, 'Movies')
 // Stage, Premiere and Frost spell the resume position out on the button.
 row = actionRow({ ...base, item: { ...movie, UserData: { PlaybackPositionTicks: 5 } }, resumeTimeText: '1m', settings: {} }, { longLabels: true })
 assert.equal(row.buttons[0].label, 'Resume from 1m')
+// Another server's copy adds the Server button after Version, named for the open copy's server, and
+// the track pickers left out of a style don't take it with them. A Seerr-only title never has it.
+row = actionRow({ ...base, hasMultipleVersions: true, serverName: 'Basement', settings: {} })
+assert.deepEqual(ids(row).slice(0, 4), ['play', 'version', 'server', 'audio'])
+assert.equal(row.buttons[2].label, 'Basement')
+row = actionRow({ ...base, serverName: 'Basement', settings: {} }, { omitTrackButtons: true, buttonCap: 5, overflowAsMenu: true })
+assert.deepEqual(ids(row).slice(0, 2), ['play', 'server'])
+assert.ok(ids(actionRow({ ...base, seerrOnly: true, serverName: 'Basement', settings: {} })).indexOf('server') < 0)
 
 console.log('actions ok')

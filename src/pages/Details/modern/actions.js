@@ -51,6 +51,7 @@ export const catalogue = (p) => {
     { id: 'shuffle', icon: 'shuffle', label: $L('Shuffle'),
       when: t === 'Series' || t === 'Season' || t === 'BoxSet' || (isPlaylist && (tracks ? tracks.length > 1 : (it.ChildCount > 1 || it.RecursiveItemCount > 1))) },
     { id: 'version', icon: 'version', label: $L('Version'), when: p.hasMultipleVersions },
+    { id: 'server', icon: 'core_dns', label: p.serverName, when: Boolean(p.serverName) },
     { id: 'audio', icon: 'audio', label: $L('Audio'), when: p.hasMultipleAudio },
     { id: 'subtitles', icon: 'subtitle', label: $L('Subtitle'), when: p.supportsMediaSourceSelection },
     { id: 'trailer', icon: 'trailer', label: $L('Trailer'), when: p.hasTrailer },

@@ -49,7 +49,7 @@ import { setupPlatformLifecycle } from './services/video.js'
 import { recheckAccess } from './state/shell/access.js'
 import { afterHomeReady } from './utils/homeReady.js'
 import { isKidsMode } from './utils/kidsMode.js'
-import { hasMergedCopies, mergesLibraries } from './utils/mergedCopies.js'
+import { copiesOf, hasMergedCopies, mergesLibraries, rememberOpenedCopies } from './utils/mergedCopies.js'
 import { findEveryCopy } from './services/mergedTitleReads.js'
 import { hasMultipleServers } from './services/multiServerManager.js'
 import * as remoteControl from './services/remoteControl.js'
@@ -315,6 +315,8 @@ const Shell = (props) => {
       focusActivePage()
       return false
     }
+    // Every copy is remembered so the page of the one that opens can switch to the others.
+    rememberOpenedCopies(copiesOf(card))
     to.data.item = copy
     if (copy.Id === item.Id) return true
     // The router opens what this returns in place of the card's own copy.

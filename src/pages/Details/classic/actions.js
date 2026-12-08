@@ -39,6 +39,7 @@ export const classicActions = (p, tracks) => {
     ] },
     { id: 'shuffle', when: isSeries || isSeason || t === 'BoxSet', icon: 'shuffle', label: $L('Shuffle') },
     { id: 'version', when: p.hasMultipleVersions, icon: 'version', label: $L('Version'), detail: (ms && ms.Name) || `${$L('Version')} ${tracks.version + 1}` },
+    { id: 'server', when: Boolean(p.serverName), icon: 'core_dns', label: p.serverName },
     { id: 'audio', when: p.hasMultipleAudio, icon: 'audio', label: $L('Audio'), detail: audio ? trackName(audio, tracks.audio) : '' },
     { id: 'subtitles', when: p.supportsMediaSourceSelection, icon: 'subtitle', label: $L('Subtitle'), detail: sub ? trackName(sub, tracks.subtitle) : $L('Off') },
     { id: 'trailer', when: it.LocalTrailerCount > 0 || (it.RemoteTrailers && it.RemoteTrailers.length > 0) || searchesTrailer, icon: 'trailer', label: $L('Trailer') },

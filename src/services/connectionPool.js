@@ -8,7 +8,7 @@ import {searchLibrary} from '../utils/searchGroups';
 import {shuffled} from '../utils/shuffled';
 
 // The server an item came from, carried on it so it can be reached again.
-const serverTags = (server) => ({
+export const serverTags = (server) => ({
 	_serverId: server.serverId,
 	_serverName: server.name,
 	_serverUrl: server.url,

@@ -9,6 +9,7 @@ import { resetLibraryScope } from '../services/libraryScope.js'
 import { resetBlockedContentGate } from '../services/blockedContentGate.js'
 import { clearMergedTitleReads } from '../services/mergedTitleReads.js'
 import { clearMembershipCache } from '../services/itemMembershipService.js'
+import { forgetOpenedCopies } from '../utils/mergedCopies.js'
 import * as serverSocket from '../services/serverSocket.js'
 import * as userDataSync from '../services/userDataSync.js'
 import * as remoteControl from '../services/remoteControl.js'
@@ -92,6 +93,7 @@ const clearSessionCaches = () => {
   resetBlockedContentGate()
   clearMergedTitleReads()
   clearMembershipCache()
+  forgetOpenedCopies()
 }
 
 const setSignedIn = ({ url, name, type, user }) => {

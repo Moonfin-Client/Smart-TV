@@ -67,6 +67,9 @@ import {
 } from './load.js'
 import { idleSeerr, loadSeerrOverlay } from './seerr.js'
 import { isSeerrOnlyItem } from '../../utils/seerrTarget.js'
+import { copyKey } from '../../utils/mergedCopies.js'
+import { pickCopy } from '../../ui/components/modals/MergedCopyPicker.jsx'
+import { loadServerCopies } from './serverCopies.js'
 import { bookSeriesFor, openBookSeries } from './bookSeries.js'
 import { detailsData, playRoute, withServer } from '../../state/libraryRoutes.js'
 import { bookReader } from '../../utils/books.js'
@@ -210,6 +213,7 @@ export default function Details(props) {
     m.chosen = { audio: false, subtitle: false }
     m.seerr = idleSeerr()
     m.seerrDone = false
+    m.copies = null
     m.ratings = []
     m.ratingsDone = false
     m.companies = null
@@ -303,6 +307,11 @@ export default function Details(props) {
     m.item = item
     // Whether a recording is someone else's decides Add to My Recordings, which follows a moment later.
     if (!item.IsFolder && ownersCoverServer(m.srv)) lookupOwners({ itemIds: [item.Id] })
+    loadServerCopies(item, props.card, s, ctx.alive).then((copies) => {
+      if (!ctx.alive() || !copies) return
+      m.copies = copies
+      paintSoon()
+    })
     // The intros are asked for now, so Play finds them waiting. fetchPrerolls skips when Cinema Mode is off.
     m.prerolls = isSeerrOnlyItem(item) ? null : { id: item.Id, p: fetchPrerolls(m.api, item, all()) }
     showNav()
@@ -662,6 +671,7 @@ export default function Details(props) {
       isReadableBook: t === 'Book' && !!bookReader(it),
       offersStreamOptions: supportsSelection && !isKidsMode(s),
       bookSeriesItem: m.bookSeries,
+      serverName: m.copies ? m.copies.self._serverName || $L('Server') : '',
     }
 
     // Every style but Modern draws in its own component, from what this page has worked out.
@@ -1020,6 +1030,15 @@ export default function Details(props) {
     }
   }
 
+  // The picked server's copy opens in this page's place, or in a Quick Look drawer's.
+  const switchServer = async () => {
+    const c = m.copies
+    const copy = c && (await pickCopy(c.card, c.self))
+    if (!copy || copyKey(copy) === copyKey(c.self)) return focusZone(untrack(zone))
+    if (props.quickLook && props.onQuickLookClose) props.onQuickLookClose()
+    router.to(`/details/${copy.Id}`, detailsData(copy), { replace: true })
+  }
+
   const runAction = (id) => {
     const it = m.item
     if (!it) return
@@ -1034,6 +1053,7 @@ export default function Details(props) {
     } else if (id === 'goToSeries') router.to(`/details/${it.SeriesId}`, detailsData(props.server))
     else if (id === 'version' || id === 'audio' || id === 'subtitles')
       modal('openTracks', id, { item: it, tracks: m.tracks, preferExternal: settings().preferExternalSubtitles === true })
+    else if (id === 'server') switchServer()
     else if (id === 'trailer') modal('openTrailer', it)
     else if (id === 'watched' || id === 'favorite') toggle(id)
     else if (id === 'personalRating') modal('openRating', it, normalizeRatingStyle(settings().personalRatingStyle), ratingIntervalsOn(getServerType(), settings().personalRatingIntervals))

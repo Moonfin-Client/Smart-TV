@@ -35,6 +35,7 @@ import { getChipLabel, getExternalRowSortByOptions, getExternalRowSortOrderOptio
 import { HOME_ROW_GROUPS, editorRowName, homeRowGroup, homeRowSource, isHomeRowVisibleByGates, pickedRowLabel } from '../homeSectionsModel.js'
 import { toggleEntry } from '../schemaEntries.js'
 import { mergesContinueWatchingNextUp } from '../../../utils/kidsMode.js'
+import { mergesLibraries } from '../../../utils/mergedCopies.js'
 import { MUSIC_ROWS, detailsFor, followedKindFor, followsAll, imageTypeFor, kindFor, rowTypesOf, skipsCarousel, withAll, withAllType, withRow, withRowType } from '../../../utils/homeRowTypes.js'
 
 export const SCREENS = {}
@@ -498,12 +499,17 @@ const LAYOUT_DESCRIPTIONS = {
 }
 
 // The details row, the player controls and the metadata row differ only in their keys and catalog.
-// Keep as Complete is only offered when the server has Live TV and its recordings can be managed, and
-// Add to My Recordings when it has Live TV and the plugin keeps recording owners.
-const layoutKeys = (kind, hasLiveTv) => {
+// Keep as Complete is only offered when the server has Live TV and its recordings can be managed,
+// Add to My Recordings when it has Live TV and the plugin keeps recording owners, and Server when
+// merged libraries put several servers' copies of a title on one card.
+const layoutKeys = (kind, ctx) => {
   if (kind === 'osd') return { catalog: OSD_BUTTONS, orderKey: OSD_ORDER_KEY, hiddenKey: OSD_HIDDEN_KEY }
   if (kind === 'metadata') return { catalog: DETAIL_METADATA, orderKey: DETAIL_METADATA_ORDER_KEY, hiddenKey: DETAIL_METADATA_HIDDEN_KEY }
-  const offered = { keepAsComplete: canKeepAsComplete() && hasLiveTv, addToMyRecordings: ownersSupported() && hasLiveTv }
+  const offered = {
+    keepAsComplete: canKeepAsComplete() && ctx.hasLiveTv,
+    addToMyRecordings: ownersSupported() && ctx.hasLiveTv,
+    server: mergesLibraries(settings.all(), ctx.hasMultipleServers),
+  }
   const catalog = DETAIL_BUTTONS.filter((item) => offered[item.id] !== false)
   return { catalog, orderKey: DETAIL_ORDER_KEY, hiddenKey: DETAIL_HIDDEN_KEY }
 }
@@ -513,14 +519,14 @@ SCREENS.buttonLayout = {
   title: (page, view) => (LAYOUT_TITLES[view.kind] || LAYOUT_TITLES.detail)(),
   action: () => RESET,
   onAction: (page, view) => {
-    view.buttons = layoutKeys(view.kind, page.ctx.hasLiveTv).catalog.map((btn) => ({ ...btn, enabled: true }))
+    view.buttons = layoutKeys(view.kind, page.ctx).catalog.map((btn) => ({ ...btn, enabled: true }))
     page.refresh()
   },
   entries: (page, view) => {
     const kind = LAYOUT_TITLES[view.kind] ? view.kind : 'detail'
     if (!view.buttons) {
       const s = settings.all()
-      const { catalog, orderKey, hiddenKey } = layoutKeys(kind, page.ctx.hasLiveTv)
+      const { catalog, orderKey, hiddenKey } = layoutKeys(kind, page.ctx)
       const off = hiddenSet(s[hiddenKey])
       view.buttons = ordered(catalog, s[orderKey]).map((btn) => ({ ...btn, enabled: !off.has(btn.id) }))
       view.opened = listKey(view.buttons)
@@ -564,7 +570,7 @@ SCREENS.buttonLayout = {
     if (!view.buttons || listKey(view.buttons) === view.opened) return
     const s = settings.all()
     const kind = LAYOUT_TITLES[view.kind] ? view.kind : 'detail'
-    const { catalog, orderKey, hiddenKey } = layoutKeys(kind, page.ctx.hasLiveTv)
+    const { catalog, orderKey, hiddenKey } = layoutKeys(kind, page.ctx)
     const merged = withUnknownIds(
       catalog,
       { order: view.buttons.map((b) => b.id), hidden: view.buttons.filter((b) => !b.enabled).map((b) => b.id) },

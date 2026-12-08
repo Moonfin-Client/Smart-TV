@@ -10,7 +10,7 @@ registerHooks({
     return next(spec, ctx)
   },
 })
-const { PreferredCopies, copiesOf, foldCopies, indexCopies, joinIndexedCopies } = await import('./mergedCopies.js')
+const { PreferredCopies, copiesOf, foldCopies, forgetOpenedCopies, indexCopies, joinIndexedCopies, openedCopiesOf, rememberOpenedCopies } = await import('./mergedCopies.js')
 const { mergedReadersDrained } = await import('./mergedBrowse.js')
 
 const movie = (id, serverId, providerIds) => ({ Id: id, Type: 'Movie', Name: id, _serverId: serverId, ProviderIds: providerIds })
@@ -68,6 +68,30 @@ const servers = (card) => copiesOf(card).map((c) => c._serverId)
   assert.deepEqual(servers(card), ['a', 'b'])
   assert.deepEqual(foldCopies([later], holders), [])
   assert.deepEqual(servers(card), ['a', 'b'])
+}
+
+// A title's copies are found from any of them, a title opened again replaces its old list, and only the newest 50
+// titles stay.
+{
+  const a = movie('1', 'a', { Tmdb: '7001' })
+  const b = movie('2', 'b', { Tmdb: '7001' })
+  const c = movie('3', 'c', { Tmdb: '7001' })
+  rememberOpenedCopies([a])
+  assert.deepEqual(openedCopiesOf('a', '1'), [])
+  rememberOpenedCopies([{ ...a, _mergedCopies: [b, c] }, b, c])
+  assert.deepEqual(servers({ ...openedCopiesOf('c', '3')[0], _mergedCopies: openedCopiesOf('c', '3').slice(1) }), ['a', 'b', 'c'])
+  assert.equal(openedCopiesOf('a', '1')[0]._mergedCopies, undefined)
+  rememberOpenedCopies([a, b])
+  assert.deepEqual(openedCopiesOf('a', '1').map((x) => x.Id), ['1', '2'])
+  assert.deepEqual(openedCopiesOf('c', '3'), [])
+  for (let i = 0; i < 50; i++) rememberOpenedCopies([movie(`x${i}`, 'a', {}), movie(`y${i}`, 'b', {})])
+  assert.deepEqual(openedCopiesOf('b', '2'), [])
+  assert.equal(openedCopiesOf('b', 'y0').length, 2)
+  rememberOpenedCopies([a, b])
+  assert.deepEqual(openedCopiesOf('a', 'x0'), [])
+  assert.equal(openedCopiesOf('b', 'y49').length, 2)
+  forgetOpenedCopies()
+  assert.deepEqual(openedCopiesOf('a', '1'), [])
 }
 
 assert.equal(mergedReadersDrained([{ done: true, buffer: [] }, { done: true, buffer: [] }]), true)
