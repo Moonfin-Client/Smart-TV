@@ -190,6 +190,10 @@ export default function Search(props) {
   const [groups, setGroups] = createSignal([])
   const [seerrResults, setSeerrResults] = createSignal([])
   const [gameResults, setGameResults] = createSignal([])
+  // Seerr and Games answer after the library, so the page keeps searching instead of saying no results.
+  const [seerrPending, setSeerrPending] = createSignal(false)
+  const [gamesPending, setGamesPending] = createSignal(false)
+  const searching = () => loading() || seerrPending() || gamesPending()
   // How many cards each row has built, as {rowKey: count}.
   const [grown, setGrown] = createSignal({})
   const [smartItems, setSmartItems] = createSignal([])
@@ -349,7 +353,7 @@ export default function Search(props) {
   }
   const message = createMemo(() => {
     if (hasResults() || showRecent()) return null
-    if (loading()) return null
+    if (searching()) return null
     if (query().trim().length < MIN_SEARCH_LENGTH) {
       return { k: 'empty', title: $L('Search for content'), sub: $L('Find movies, TV shows, music, and more'), y: 454 }
     }
@@ -492,6 +496,8 @@ export default function Search(props) {
       setGroups([])
       setSeerrResults([])
       setGameResults([])
+      setSeerrPending(false)
+      setGamesPending(false)
       setGrown({})
       setRowIndex(0)
       setScroll(0)
@@ -548,6 +554,8 @@ export default function Search(props) {
         setRowIndex(0)
         setScroll(0)
         setLoading(false)
+        setSeerrPending(!isStudioQuery && !isKidsMode(s))
+        setGamesPending(my.gameLibs.length > 0 && !isStudioQuery)
         // A new query always starts on All.
         setActiveTab('all')
       })
@@ -565,7 +573,10 @@ export default function Search(props) {
       if (my.gameLibs.length && !isStudioQuery) {
         if (!my.allGames) my.allGames = await fetchAllGames(my.gameLibs)
         if (id !== my.req) return
-        setGameResults(filterGames(my.allGames, q))
+        batch(() => {
+          setGameResults(filterGames(my.allGames, q))
+          setGamesPending(false)
+        })
       } else {
         setGameResults([])
       }
@@ -578,23 +589,32 @@ export default function Search(props) {
   }
   const addSeerr = async (q, id) => {
     const seerr = await checkSeerr()
-    if (!seerr.available || id !== my.req) {
-      if (id === my.req) setSeerrResults([])
+    if (id !== my.req) return
+    if (!seerr.available) {
+      batch(() => {
+        setSeerrResults([])
+        setSeerrPending(false)
+      })
       return
     }
     try {
       const res = await seerrApi.search(q)
       if (id !== my.req) return
       const found = ((res && res.results) || []).filter((r) => r.mediaType !== 'person').slice(0, SEERR_CAP)
-      setSeerrResults(found)
-      if (props.preferRequests && found.length) {
-        // Requests arrive after the rest, so the search moves over to them unless another tab was picked.
+      batch(() => {
+        setSeerrResults(found)
+        setSeerrPending(false)
+      })
+      if (props.preferRequests && found.length && zone() !== 'content') {
+        // Requests arrive after the rest, so the search moves over to them unless another tab was
+        // picked or a card has focus.
         my.onRequests = true
         if (activeTab() === 'all') setActiveTab('seerr')
         if (zone() === 'tabs' && !remoteActive()) later(() => focusAllTab(), 0)
       }
     } catch (e) {
       console.error('[search] Seerr search failed', e)
+      if (id === my.req) setSeerrPending(false)
     }
   }
   // A single word is a title or a name, which the normal search handles, so only queries of two
@@ -969,7 +989,7 @@ export default function Search(props) {
           </Show>
         </view>
         <view>
-          <Show when={loading() && !hasResults()}>
+          <Show when={searching() && !hasResults()}>
             <Spinner x={middle() - 36} y={348} size={72} />
             <text fontFamily={font} fontSize={18} lineHeight={33} x={middle()} y={440 + shift18} mountX={0.5} color={theme().os(0.7)}>
               {$L('Searching...')}
