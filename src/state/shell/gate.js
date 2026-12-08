@@ -119,14 +119,19 @@ export const submitPin = async (entered) => {
   return result.outcome === PIN_ACCEPTED ? null : signInPinMessage(result)
 }
 
-// Back from a Silo profile's PIN signs the account from before back in, or shows the household with nobody
-// signed in. Answers whether it left.
-export const leavePin = async (router) => {
-  if (store().serverType !== 'silo') return false
+// Back signs the account from before the switch back in. Otherwise, and for Switch User, a Silo profile shows
+// its household with nobody signed in, and any other account shows its server's users so someone else can pick
+// theirs.
+export const leavePin = async (router, back) => {
   const picking = pickingAccount
-  if (await returnToPrevious()) {
+  if (back && (await returnToPrevious())) {
     router.to('/', { resume: true }, { inHistory: false })
-    return true
+    return
+  }
+  if (store().serverType !== 'silo') {
+    leaveSession()
+    router.to('/login', {}, { inHistory: false })
+    return
   }
   // A profile of the household just signed in to isn't saved as the one in use until its PIN is entered, so a
   // restart shows the household too.
@@ -134,7 +139,6 @@ export const leavePin = async (router) => {
   if (active) await setServerWithoutUser(active.serverId).catch((e) => console.warn('[gate] the picked profile stayed active', e))
   leaveSession()
   router.to('/login', { household: true, picking }, { inHistory: false })
-  return true
 }
 
 // Right after signing in with the password or Quick Connect the PIN just clears. Otherwise the
