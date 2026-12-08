@@ -377,7 +377,11 @@ export const createSiloItems = ({call, images, getConfiguration, mediaSources, g
 			`${CATALOG}/items/${encodeURIComponent(seasonId)}/episodes`,
 			{query: {image_size: SILO_LIST_IMAGE_SIZE}}
 		))));
-		return raw.map((episode) => map(episode, {type: 'episode', series})).filter(Boolean);
+		return raw.map((episode) => map(episode, {type: 'episode', series})).filter(Boolean).map((episode) => {
+			if (episode.SeasonId == null) episode.SeasonId = seasonId;
+			if (episode.ParentId == null) episode.ParentId = seasonId;
+			return episode;
+		});
 	};
 
 	const getEpisodes = async (seriesId, seasonId = null) => {
@@ -494,16 +498,30 @@ export const createSiloItems = ({call, images, getConfiguration, mediaSources, g
 		version[SILO_STORED_SUBTITLES_KEY] = await storedSubtitles(version.file_id);
 	}));
 
+	// An unmatched series' seasons have plain number ids, which can't be built from the series id, so an episode's
+	// season comes from its series' season list. Without that list it still opens, only without a link to its season.
+	const addSeasonOf = async (episode) => {
+		if (!episode.SeriesId || episode.ParentIndexNumber == null) return;
+		const seasons = await getSeasons(episode.SeriesId).then((r) => r.Items, () => []);
+		const season = seasons.find((s) => s.IndexNumber === episode.ParentIndexNumber);
+		if (season) episode.SeasonId = episode.ParentId = season.Id;
+	};
+
 	// `withStored` adds the subtitles Silo keeps beside the files, which take a request for each version.
 	const getItem = async (itemId, mediaSourceId = null, withStored = false) => {
 		const libraryId = siloLibraryIdOf(itemId);
 		if (libraryId) {
-			// A number is a library, or else a person: Silo's person ids are numbers too.
+			// Libraries, people, and the seasons and episodes of an unmatched series all have plain number ids, so
+			// they're tried in that order.
 			try {
 				return await libraryView(libraryId);
 			} catch (err) {
 				if (err.status !== 404) throw err;
-				return person(libraryId);
+			}
+			try {
+				return await person(libraryId);
+			} catch (err) {
+				if (err.status !== 404) throw err;
 			}
 		}
 		if (siloTypeOfId(itemId) === 'season') return seasonById(itemId);
@@ -517,6 +535,7 @@ export const createSiloItems = ({call, images, getConfiguration, mediaSources, g
 		const item = map(json);
 		if (!item) throw Object.assign(new Error(`Silo item ${itemId} has a type the app can't show`), {status: 404});
 		rememberSeries(item);
+		if (item.Type === 'Episode' && item.SeasonId == null) await addSeasonOf(item);
 		return withKnownLibrary(item);
 	};
 
