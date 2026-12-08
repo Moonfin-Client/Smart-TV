@@ -1814,7 +1814,7 @@ export default function Player(props) {
   async function reloadWithSubtitle(index) {
     const at = my.pos
     s.buffering = true
-    const info = await playback.changeSubtitleStream(index)
+    const info = await playback.changeSubtitleStream(index, Math.floor(at * TICKS))
     if (info && info.url && !gone) await restart(info, at)
   }
   // A track the viewer picked, or the start's own pick when quiet.
