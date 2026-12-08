@@ -56,6 +56,9 @@ const WEBOS_KEYS = {
 	CHANNEL_UP: 33,
 	CHANNEL_DOWN: 34,
 	POINTER_HIDE: 1537,
+	// shortcut: LG doesn't document a subtitle key, so this is the OIPF code its back, color and
+	// transport keys already follow. Confirm on a remote with a CC button.
+	CAPTION: 460,
 };
 
 // The Vega WebView hands the page the back key as Escape and the transport keys by their media key
@@ -106,9 +109,10 @@ export const isBackKey = (e) => {
 
 // The remote's own Guide, Recordings, Subtitles, Audio and Record buttons. Only Tizen documents
 // codes for these. Samsung remotes have no Recordings button, so Channel List opens Recordings
-// there, and elsewhere it goes by the standard key names an engine may give a DVR button.
+// there, and elsewhere it goes by the standard key names an engine may give a DVR or CC button.
 export const remoteShortcut = (e) => {
 	if (e.key === 'DVR' || e.key === 'TVContentsMenu') return 'recordings';
+	if (e.key === 'Subtitle' || e.key === 'ClosedCaptionToggle') return 'subtitle';
 	const code = e.keyCode || e.which;
 	if (!code) return null;
 	if (code === KEYS.CHANNEL_LIST) return 'recordings';
