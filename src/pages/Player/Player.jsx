@@ -2682,7 +2682,7 @@ export default function Player(props) {
     await my.liveStop
   }
   async function playAdjacent(item, step, finished) {
-    if (!item) return
+    if (!item || party.stepInRoom(step)) return
     await stopSession(finished)
     if (my.list.length > 1) my.listPos += step
     my.cues = null
@@ -2719,6 +2719,8 @@ export default function Player(props) {
   async function autoAdvance(finished) {
     my.popups.dismissNextUp()
     setNextUp(false)
+    // A room moves on for everyone, so nobody is asked whether they're still watching.
+    if (party.stepInRoom(1)) return
     if (!s.preroll) {
       if (shouldAskStillWatching(my.consecutive, settings.get('stillWatchingBehavior'))) {
         engine.pause()

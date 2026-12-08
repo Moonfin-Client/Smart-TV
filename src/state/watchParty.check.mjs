@@ -42,7 +42,7 @@ const STUBS = {
     export const start = () => {}
     export const stop = () => {}`,
   'services/serverSocket.js': `export const onConnectionChange = () => () => {}`,
-  'services/siloWatchParty.js': `export const watchParty = { state: () => ({}), subscribe: () => () => {}, onSessionChanged: () => () => {}, backend: () => null, available: () => false }
+  'services/siloWatchParty.js': `export const watchParty = { state: () => ({ room: globalThis.__partyRoom }), playNext: () => globalThis.__sp.push(['playNext']), subscribe: () => () => {}, onSessionChanged: () => () => {}, backend: () => null, available: () => false }
     export const isRoomPlaying = (room) => !!room && room.phase === 'playing'`,
   'state/shell/shellState.js': `export const shellApp = () => null`,
   'services/jellyfinApi.js': `export const api = { getItem: async (id) => ({ Id: id }) }`,
@@ -229,6 +229,19 @@ const makePlayer = (extra) => {
   sp.length = 0
   await party.createGroup('Movie night', ['item-9'])
   assert.deepEqual(sp.find((c) => c[0] === 'queue'), ['queue', ['item-9']])
+}
+// In a playing Watch Party room the player's steps are the room's: Next goes to the room, Previous goes nowhere.
+{
+  sp.length = 0
+  globalThis.__partyRoom = undefined
+  assert.equal(party.stepInRoom(1), false)
+  globalThis.__partyRoom = { phase: 'lobby' }
+  assert.equal(party.stepInRoom(1), false)
+  globalThis.__partyRoom = { phase: 'playing' }
+  assert.equal(party.stepInRoom(-1), true)
+  assert.equal(party.stepInRoom(1), true)
+  assert.deepEqual(sp, [['playNext']])
+  globalThis.__partyRoom = undefined
 }
 console.log('watchParty ok')
 process.exit(0)

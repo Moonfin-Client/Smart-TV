@@ -291,6 +291,14 @@ const roomStopped = () => {
 // Whether the viewer is in a group or a room, which the player's end takes them back to.
 export const inPartyOrGroup = () => !!group || !!watchParty.state().room
 
+// A Watch Party room plays one item at a time, so the player's Next and Previous are the room's. The host's Next
+// moves everyone on to the next episode, and the rest go nowhere. False outside a playing room.
+export const stepInRoom = (step) => {
+  if (!isRoomPlaying(watchParty.state().room)) return false
+  if (step > 0) watchParty.playNext()
+  return true
+}
+
 const init = () => {
   if (inited) return
   inited = true
