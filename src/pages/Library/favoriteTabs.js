@@ -23,10 +23,10 @@ export const WATCHLIST_TAB = {key: 'watchlist', label: 'Watchlist', cardType: 'p
 
 export const ALL_FAVORITE_TABS = [...FAVORITE_TABS, WATCHLIST_TAB];
 
-// Status draws the continuing or ended chip, MediaStreams the resolution chip, and
-// the backdrop tags the picture behind the grid. Series names, album ids and parent
-// backdrop tags all arrive without being asked for.
-export const FAVORITE_TAB_FIELDS = 'ProductionYear,ImageTags,BackdropImageTags,ParentBackdropItemId,OfficialRating,CommunityRating,CriticRating,RunTimeTicks,UserData,Status,MediaStreams,AlbumPrimaryImageTag,ProviderIds';
+// OriginalTitle feeds the Original Title setting, Status draws the continuing or ended chip,
+// MediaStreams the resolution chip, and the backdrop tags the picture behind the grid. Series
+// names, album ids and parent backdrop tags all arrive without being asked for.
+export const FAVORITE_TAB_FIELDS = 'OriginalTitle,ProductionYear,ImageTags,BackdropImageTags,ParentBackdropItemId,OfficialRating,CommunityRating,CriticRating,RunTimeTicks,UserData,Status,MediaStreams,AlbumPrimaryImageTag,ProviderIds';
 
 // Multi server mode makes one query instead of nine, so it needs the types as a list.
 export const FAVORITE_TAB_TYPES = FAVORITE_TABS.map((tab) => tab.types).join(',');
