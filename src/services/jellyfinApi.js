@@ -646,7 +646,7 @@ export const api = {
 	},
 
 	getLatest: (libraryId, limit = 20) =>
-		request(`${userRoutes.latest()}ParentId=${libraryId}&Limit=${limit}&Fields=${encodeURIComponent(HOME_ROW_ITEM_FIELDS)}&ImageTypeLimit=1&GroupItems=true`),
+		request(`${userRoutes.latest()}ParentId=${libraryId}&Limit=${limit}&Fields=${encodeURIComponent(`${HOME_ROW_ITEM_FIELDS},DateLastMediaAdded`)}&ImageTypeLimit=1&GroupItems=true`),
 
 	getRecentlyReleased: (libraryId, limit = 20, includeItemTypes = 'Movie,Series', hideWatched = null) =>
 		request(`${userRoutes.items()}IncludeItemTypes=${includeItemTypes}&Recursive=true&ParentId=${libraryId}&Limit=${limit}&Fields=${encodeURIComponent(HOME_ROW_ITEM_FIELDS)}&ImageTypeLimit=1&SortBy=PremiereDate&SortOrder=Descending&${serverType === 'emby' ? 'GroupItemsIntoCollections=false' : 'CollapseBoxSetItems=false'}&MaxPremiereDate=${encodeURIComponent(new Date().toISOString())}${hideWatched === true ? '&Filters=IsUnplayed' : ''}`),

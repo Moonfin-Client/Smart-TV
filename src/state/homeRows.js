@@ -18,7 +18,8 @@ import * as gamesApi from '../services/gamesApi.js'
 import { findServerSection, isActiveServerRow, isPickedRow, isPickedRowShown, isSameServer, isSeerrSliderRow, otherSavedServerKeys } from '../utils/pickedRows.js'
 import { apiSortBy, getGenresIncludeTypes, isPlaylistOrder, resolveSortOrder } from '../utils/homeRowSorting.js'
 import { collapseLatestTvItems, latestMediaFetchLimitForCollection, normalizeLatestMediaItems, withSeriesUserData } from '../utils/latestMediaRowNormalizer.js'
-import { genericCollectionLabel, mergeRecentRows } from '../utils/mergeRecentRows.js'
+import { genericCollectionLabel, latestAddedDate, mergeRecentRows } from '../utils/mergeRecentRows.js'
+import { parseServerDate } from '../utils/serverDate.js'
 import {
   buildSeasonalRow, fetchCalendarRows, fetchCustomHomeRow, fetchExternalPresetRow, formatWatchingNowSubtitle, getExternalHomeRowConfigs,
   normalizeWatchingNowItem, sortExternalItems,
@@ -226,7 +227,7 @@ const recentRows = async (ctx, released, read) => {
     )
   ).filter((r) => r && r.items.length)
   if (ctx.s.mergeRecentRowsByType) {
-    return mergeRecentRows(results.filter((r) => r.lib), released ? 'PremiereDate' : 'DateCreated')
+    return mergeRecentRows(results.filter((r) => r.lib), released ? (item) => parseServerDate(item.PremiereDate) : latestAddedDate)
       .map((m) => row(`${prefix}-merged-${m.collectionType}`, label(genericCollectionLabel(m.collectionType)), m.items, m.cardType === 'square' ? 'square' : 'poster', released ? { isRecentlyReleasedRow: true } : { isLatestRow: true }))
       .concat(results.filter((r) => r.key))
   }
