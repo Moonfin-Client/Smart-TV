@@ -2682,7 +2682,7 @@ export default function Player(props) {
     await my.liveStop
   }
   async function playAdjacent(item, step, finished) {
-    if (!item || party.stepInRoom(step)) return
+    if (party.stepInRoom(step) || !item) return
     await stopSession(finished)
     if (my.list.length > 1) my.listPos += step
     my.cues = null

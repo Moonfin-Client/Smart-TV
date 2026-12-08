@@ -239,6 +239,7 @@ const makePlayer = (extra) => {
   assert.equal(party.stepInRoom(1), false)
   globalThis.__partyRoom = { phase: 'playing' }
   assert.equal(party.stepInRoom(-1), true)
+  assert.deepEqual(sp, [])
   assert.equal(party.stepInRoom(1), true)
   assert.deepEqual(sp, [['playNext']])
   globalThis.__partyRoom = undefined
