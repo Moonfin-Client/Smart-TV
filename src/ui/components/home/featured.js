@@ -4,6 +4,7 @@ import { api, getServerUrl, getApiKey } from '../../../services/jellyfinApi.js'
 import * as seerrApi from '../../../services/seerrApi.js'
 import { fetchTmdbDetails } from '../../../services/externalRowsApi.js'
 import { retainPermitted } from '../../../services/libraryScope.js'
+import { bareId } from '../../../utils/libraryScopeRules.js'
 import { getActiveParentalFilter, withoutBlockedItems } from '../../../services/parentalControls.js'
 import { IMDB_PRESETS, fetchCustomHomeRow, fetchExternalPresetRow } from '../../../utils/externalHomeRows.js'
 import { withoutBlockedOrUnrated } from '../../../utils/parentalFilter.js'
@@ -342,7 +343,7 @@ export const loadFeaturedItems = async () => {
   // The saved picks sync across servers, so only what this server still offers and allows is trusted.
   const picked = s.mediaBarLibraryIds || []
   const views = picked.length ? itemsOf(await api.getLibraries().catch(() => null)) : null
-  const libraryIds = await retainPermitted(api, picked.filter((id) => !views || views.some((view) => view.Id === id)))
+  const libraryIds = await retainPermitted(api, picked.filter((id) => !views || views.some((view) => bareId(view.Id) === bareId(id))))
   const collectionIds = s.mediaBarCollectionIds || []
   const sourceIds = libraryIds.concat(collectionIds)
   const hasSourceFilter = sourceIds.length > 0
