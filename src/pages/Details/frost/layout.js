@@ -12,6 +12,7 @@ import { ratingEntries } from '../modern/hero.js'
 import { ratingValues } from '../modern/meta.js'
 import { resumeLine } from '../stage/stageRules.js'
 import { emptyList } from '../stage/Draw.js'
+import { drawStatusPill, drawStatusPills, statusPillH, statusPillsW, statusPillW } from '../statusPill.js'
 import { FROST_COLUMNS } from './frostRules.js'
 import { detailOriginalTitleSubtitle, eligibleOriginalTitle, formatInlineTitle } from '../../../utils/originalTitle.js'
 
@@ -41,45 +42,28 @@ const metaLine = (out, v, x0, y0, maxW, c) => {
   const pieces = (v.meta || []).map((p) => (p.kind === 'text' && v.item.OfficialRating && p.text === v.item.OfficialRating ? { ...p, rating: true } : p))
   if (v.techSize) pieces.push({ kind: 'text', text: v.techSize })
   const items = []
-  const pillW = (pill) => 32 + width(pill.text, 19, 'bold')
   pieces.forEach((p, i) => {
     const lead = i ? 12 + width('·', 27, 'medium') + 12 : 0
     if (p.kind === 'seerr') {
-      // Seerr's pills, 47px tall, so the line grows to hold them and the rest centers on it.
-      if (p.pills && p.pills.length) items.push({ p, lead, w: p.pills.reduce((sum, pill, j) => sum + (j ? 12 : 0) + pillW(pill), 0), row: true })
+      if (p.pills && p.pills.length) items.push({ p, lead, w: statusPillsW(p.pills), row: true })
       return
     }
-    const chip = p.rating || p.kind === 'status' || p.kind === 'upcoming'
-    const w = chip ? (p.rating ? 1.5 * 2 + 18 + width(p.text, 18, 'bold', 0.9) : 18 + (p.kind === 'upcoming' ? 24 : 0) + width(p.text, 18, 'bold')) : width(p.text, 27, 'medium')
+    const w = p.kind === 'pill' ? statusPillW(p.pill) : p.rating ? 1.5 * 2 + 18 + width(p.text, 18, 'bold', 0.9) : width(p.text, 27, 'medium')
     items.push({ p, lead, w, row: true })
   })
-  const firstH = items.some((it) => it.p.kind === 'seerr') ? 47 : 33
   let x = x0
-  let y = y0 + (firstH - 33) / 2
+  let y = y0
+  const py = y0 + (33 - statusPillH()) / 2
   items.forEach((it, i) => {
     if (it.lead) T(out, `md${i}`, x + 12, y, '·', 27, 'medium', c.ink(0.78), { lh: 33 })
     x += it.lead
     const p = it.p
-    if (p.kind === 'seerr') {
-      let px = x
-      p.pills.forEach((pill, j) => {
-        const pw = pillW(pill)
-        out.rects.push({ k: `mp${i}-${j}`, x: px, y: y0, w: pw, h: 47, r: 9, color: pill.fill, bw: 1, bc: pill.border })
-        T(out, `mpt${i}-${j}`, px + 16, y0 + 7, pill.text, 19, 'bold', pill.ink, { lh: 33 })
-        px += pw + 12
-      })
-    } else if (p.rating) {
+    if (p.kind === 'seerr') drawStatusPills(out, `mp${i}-`, x, py, p.pills)
+    else if (p.rating) {
       out.rects.push({ k: `mr${i}`, x, y, w: it.w, h: 33, r: 7.5, color: '#00000001', bw: 1.5, bc: c.ink(0.55) })
       T(out, `mt${i}`, x + 10.5, y, p.text, 18, 'bold', c.ink(0.85), { lh: 33, ls: 0.9 })
-    } else if (p.kind === 'status' || p.kind === 'upcoming') {
-      out.rects.push({ k: `mr${i}`, x, y: y + 1.5, w: it.w, h: 30, r: 7.5, color: p.kind === 'upcoming' ? c.accent : p.ended ? '#b71c1cff' : '#2e7d32ff' })
-      let tx = x + 9
-      if (p.kind === 'upcoming') {
-        out.imgs.push({ k: `mi${i}`, x: tx, y: y + 7.5, w: 18, h: 18, src: 'icons/d/calendar.webp' })
-        tx += 24
-      }
-      T(out, `mt${i}`, tx, y + 1.5, p.text, 18, 'bold', '#ffffffff', { lh: 30 })
-    } else T(out, `mt${i}`, x, y, p.text, 27, 'medium', c.ink(0.78), { lh: 33 })
+    } else if (p.kind === 'pill') drawStatusPill(out, `mt${i}`, x, py, p.pill)
+    else T(out, `mt${i}`, x, y, p.text, 27, 'medium', c.ink(0.78), { lh: 33 })
     x += it.w
   })
   // The codec chips follow on the same line while they fit, then wrap.
@@ -89,14 +73,14 @@ const metaLine = (out, v, x0, y0, maxW, c) => {
     const gap = i === 0 ? (items.length ? 21 : 0) : 9
     if (x + gap + w > x0 + maxW && x > x0) {
       x = x0
-      y += lines === 1 ? 33 + (firstH - 33) / 2 : 33
+      y += 33
       lines++
     } else x += gap
     out.rects.push({ k: `tc${i}`, x, y, w, h: 33, r: 7.5, color: '#00000001', bw: 1.5, bc: c.ink(0.55) })
     T(out, `tt${i}`, x + 10.5, y, label, 18, 'bold', c.ink(0.85), { lh: 33, ls: 0.9 })
     x += w
   })
-  return firstH + (lines - 1) * 33
+  return lines * 33
 }
 
 // The ratings strip: up to seven sources, a column each, the name over the score.

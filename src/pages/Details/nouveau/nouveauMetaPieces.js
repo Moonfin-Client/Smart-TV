@@ -37,11 +37,10 @@ export const nouveauMetaPieces = ({item, year, officialRating, runtime, endsAt, 
 		if (item.Type === 'Episode' && item.ParentIndexNumber != null && item.IndexNumber != null) {
 			add(`S${item.ParentIndexNumber}:E${item.IndexNumber}`);
 		}
-		// A series runs for as long as it runs, so the runtime of one episode says nothing. A season
-		// is the one place worth saying when it would finish, since watching it through is a sitting.
+		// A series runs for as long as it runs, so the runtime of one episode says nothing.
 		if (runtime && item.Type !== 'Series') {
 			add(runtime);
-			if (item.Type === 'Season') add(endsAt);
+			add(endsAt);
 		}
 	});
 

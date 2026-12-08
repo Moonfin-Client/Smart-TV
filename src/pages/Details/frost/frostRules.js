@@ -234,7 +234,7 @@ export const frostSeerrGroups = (seerr, {facts = null, genres = true} = {}) => {
 // The Details tab's groups of label and value rows: the general facts, the languages of the version
 // picked, and what the file is. The facts sit straight under the tab's title, so they have no
 // heading of their own. A title only in Seerr has no file, and gets Seerr's own groups instead.
-export const frostInfo = (item, {showsSection, mediaSource, seerr}) => {
+export const frostInfo = (item, {showsSection, mediaSource, runtimeTicks, seerr}) => {
 	const people = showsSection('crew') ? item.People || [] : [];
 	const crew = (type) => names(people.filter((person) => person.Type === type));
 	const released = parseServerDate(item.PremiereDate);
@@ -242,7 +242,7 @@ export const frostInfo = (item, {showsSection, mediaSource, seerr}) => {
 		[$L('Studios'), showsSection('studios') ? names(item.Studios || []) : ''],
 		// A premiere date is midnight UTC, so it's read in UTC to stay on its day west of it.
 		[$L('Release Date'), released && localeDate(released, {year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC'})],
-		[$L('Runtime'), item.RunTimeTicks > 0 ? formatDuration(item.RunTimeTicks) : ''],
+		[$L('Runtime'), runtimeTicks > 0 ? formatDuration(runtimeTicks) : ''],
 		[$L('Parental Rating'), item.OfficialRating],
 		[$L('Director'), crew('Director')],
 		[$L('Writer'), crew('Writer')],

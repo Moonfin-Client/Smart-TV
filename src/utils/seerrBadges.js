@@ -36,8 +36,9 @@ const trackPill = (status, declined) => {
 	}
 };
 
-// The word a poster's banner shows for a media status.
+// The word a poster's banner shows for a media status, and its pill's color name.
 export const mediaStatusLabel = (status) => trackPill(status, false).label;
+export const mediaStatusColor = (status) => trackPill(status, false).color;
 
 const hasAnyState = (status, declined) => declined || (status != null && status > MEDIA_STATUS.UNKNOWN);
 

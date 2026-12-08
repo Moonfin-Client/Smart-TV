@@ -22,9 +22,12 @@ import * as settings from '../../state/settings.js'
 import { checkSeerr } from '../../state/seerr.js'
 import { posterModel, openSeerrItem } from './seerrModels.js'
 import {
-  browseGridMetrics, browseStateKey, cardSubtitle, gridScrollFor, matchesBrowseFilters, readBrowseState, statusLabel,
+  browseGridMetrics, browseStateKey, cardSubtitle, gridScrollFor, matchesBrowseFilters, readBrowseState,
   writeBrowseState, yearOf,
 } from './browseGrid.js'
+import { MEDIA_STATUS } from '../../utils/seerrStatus.js'
+import { mediaStatusColor, mediaStatusLabel } from '../../utils/seerrBadges.js'
+import { drawStatusPill, seerrPillColor } from '../Details/statusPill.js'
 
 // Every title of a genre, studio, network or keyword (or all movies or series) in a poster
 // grid, with the status chips, the A to Z bar, the sort and filter panel and the poster size
@@ -109,7 +112,6 @@ export default function Browse(props) {
   const chipOnFont = uiFont('bold')
   const letterFont = uiFont('medium')
   const letterOnFont = uiFont('bold')
-  const badgeFont = uiFont('bold')
   const footFont = uiFont()
   let root
   let dialogRef = null
@@ -204,7 +206,6 @@ export default function Browse(props) {
     const name = e.title || e.name || ''
     const year = yearOf(e)
     const status = e.mediaInfo && e.mediaInfo.status
-    const label = statusLabel(status)
     const texts = []
     let star = null
     let badge = null
@@ -220,11 +221,11 @@ export default function Browse(props) {
       texts.push({ key: 'rating', text: rating, x: x + 26 })
       x += 26 + textWidth(rating, 23, 'medium') + 13
     }
-    if (label) {
-      const w = textWidth(label, 18, 'bold') + 20
-      const key = status === 4 || status === 5 ? 'available' : 'downloading'
-      badge = { text: label, x, w, color: t().status[key], ink: t().statusInk[key] }
-      x += w + 13
+    // Pending, requested and available get Seerr's status pill, as on the details page.
+    if (status >= MEDIA_STATUS.PENDING && status <= MEDIA_STATUS.AVAILABLE) {
+      const pill = { rects: [], imgs: [], texts: [] }
+      x += drawStatusPill(pill, 'badge', x, 127.6, { text: mediaStatusLabel(status), color: seerrPillColor(mediaStatusColor(status)) }) + 13
+      badge = { box: pill.rects[0], label: pill.texts[0] }
     }
     if (e.mediaType) text(e.mediaType === 'tv' ? $L('Series') : $L('Movie'))
     return { title: name, titleFont: fontFor(name, 'bold'), texts, star, badge }
@@ -673,9 +674,17 @@ export default function Browse(props) {
       <view>
         <Show when={focusLine().badge}>
           {(b) => (
-            <view x={b().x} y={129.2} width={b().w} height={25.6} borderRadius={7} color={b().color}>
-              <text x={10} y={4} fontFamily={badgeFont} fontSize={18} lineHeight={21.6} color={b().ink}>
-                {b().text}
+            <view x={b().box.x} y={b().box.y} width={b().box.w} height={b().box.h} borderRadius={b().box.r} color={b().box.color}>
+              <text
+                x={b().label.x - b().box.x}
+                y={b().label.y - b().box.y}
+                fontFamily={b().label.font}
+                fontSize={b().label.size}
+                lineHeight={b().label.lh}
+                letterSpacing={b().label.ls}
+                color={b().label.color}
+              >
+                {b().label.text}
               </text>
             </view>
           )}

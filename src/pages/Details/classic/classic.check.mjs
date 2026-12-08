@@ -8,13 +8,12 @@ const stub = (src) => `data:text/javascript,${encodeURIComponent(src)}`
 const STUBS = {
   text: stub("export const cssShift = (s) => Math.round(0.0918 * s * 2) / 2; export const fontFor = () => 'roboto'; export const uiFont = () => 'roboto'"),
   hero: stub('export const ratingsRow = () => 0'),
-  meta: stub('export const SEERR_PILL = {}'),
   detailMarks: stub('export const drawAnimePills = () => ({ w: 0, h: 0 })'),
   animePills: stub('export const PILL_H = 28.5'),
 }
 registerHooks({
   resolve(spec, ctx, next) {
-    const m = /\/(ui\/text|modern\/hero|modern\/meta|detailMarks|player\/animePills)(\.js)?$/.exec(spec)
+    const m = /\/(ui\/text|modern\/hero|detailMarks|player\/animePills)(\.js)?$/.exec(spec)
     if (m) return { url: STUBS[m[1].split('/').pop()], shortCircuit: true }
     if (spec.startsWith('.') && !/\.m?js$/.test(spec)) spec += '.js'
     return next(spec, ctx)

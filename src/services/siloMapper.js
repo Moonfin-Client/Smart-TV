@@ -426,14 +426,14 @@ const dateAdded = (versions) => {
 	return earliest ? jellyfinDate(earliest) : null;
 };
 
-// Jellyfin's series Status only has Continuing and Ended, so anything else is left out.
+// Jellyfin's series Status has only Continuing, Ended and Unreleased, so anything else is left out.
+// A planned show, a pilot or one in production hasn't aired yet.
 const seriesStatus = (value) => {
 	const status = (text(value) || '').toLowerCase();
 	if (!status) return null;
 	if (status === 'ended' || status.startsWith('cancel')) return 'Ended';
-	if (['returning', 'continuing', 'production', 'airing'].some((w) => status.includes(w)) || status === 'planned' || status === 'pilot') {
-		return 'Continuing';
-	}
+	if (status.includes('production') || status === 'planned' || status === 'pilot') return 'Unreleased';
+	if (['returning', 'continuing', 'airing'].some((w) => status.includes(w))) return 'Continuing';
 	return null;
 };
 

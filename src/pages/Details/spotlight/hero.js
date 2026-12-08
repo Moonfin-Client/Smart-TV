@@ -5,7 +5,7 @@
 import { cssShift, fontFor } from '../../../ui/text.js'
 import { textWidth } from '../../../ui/components/details/measure.js'
 import { overviewBox, overviewHeight, ratingsRow } from '../modern/hero.js'
-import { SEERR_PILL } from '../modern/meta.js'
+import { drawStatusPill, drawStatusPills, seerrPill, statusPillH, statusPillsW, statusPillW } from '../statusPill.js'
 
 const GAP = 10
 const DOT = '·'
@@ -18,8 +18,8 @@ const text = (out, k, x, y, str, size, weight, color, extra) => {
   out.texts.push({ k, x: Math.round(x * 100) / 100, y: y + cssShift(size), text: str, size, font: fontFor(str, weight), color, lh: 0, maxw: 0, maxlines: 0, ls: 0, rich: false, ...extra })
 }
 
-// The facts line: 21px pieces with a dim dot between neighbors, a clock for the runtime, a status
-// or upcoming date as a 17px pill, and Seerr's pills, which sit outside the dotted run.
+// The facts line: 21px pieces with a dim dot between neighbors, a clock before the runtime, a status
+// or upcoming date as a pill, and Seerr's pills, which sit outside the dotted run.
 const metaRow = (out, pieces, seerrPills, x0, y0, maxW, t) => {
   const color = ob(t, 0.75, '#ffffffbf')
   const dotW = 8 + textWidth(DOT, 21) + 8
@@ -27,19 +27,11 @@ const metaRow = (out, pieces, seerrPills, x0, y0, maxW, t) => {
     const prev = pieces[i - 1]
     const lead = i > 0 && p.kind !== 'seerr' && prev.kind !== 'seerr' ? dotW : 0
     let w
-    let h = 33
-    if (p.kind === 'runtime') w = 18 + 4
-    else if (p.kind === 'status') {
-      w = 16 + textWidth(p.text, 17, 'bold')
-      h = 37
-    } else if (p.kind === 'upcoming') {
-      w = 8 + 16 + 6 + textWidth(p.text, 17, 'bold') + 8
-      h = 37
-    } else if (p.kind === 'seerr') {
-      w = seerrPills.reduce((sum, pill, j) => sum + (j ? 12 : 0) + 32 + textWidth(pill.text, 19, 'bold'), 0)
-      h = 47
-    } else w = textWidth(p.text, 21)
-    return { p, lead, w, h }
+    if (p.kind === 'runtime') w = 18 + 6 + textWidth(p.text, 21)
+    else if (p.kind === 'pill') w = statusPillW(p.pill)
+    else if (p.kind === 'seerr') w = statusPillsW(seerrPills)
+    else w = textWidth(p.text, 21)
+    return { p, lead, w, h: 33 }
   }).filter((it) => it.w > 0)
   const lines = []
   let line = []
@@ -69,25 +61,12 @@ const metaRow = (out, pieces, seerrPills, x0, y0, maxW, t) => {
       }
       const p = it.p
       if (p.kind === 'runtime') {
-        // The runtime draws as the clock alone, without its text.
         out.imgs.push({ k: `${k}i`, x: ix, y: iy + 7.5, w: 18, h: 18, src: 'icons/d/schedule.webp', color })
-      } else if (p.kind === 'status' || p.kind === 'upcoming') {
-        out.rects.push({ k: `${k}r`, x: ix, y: iy, w: it.w, h: 37, r: 4, color: p.kind === 'upcoming' ? (t && t.accent) || '#00a4dcff' : p.ended ? '#b71c1cff' : '#2e7d32ff' })
-        const ink = (p.kind === 'upcoming' && t && t.onAccent) || '#ffffffff'
-        let tx = ix + 8
-        if (p.kind === 'upcoming') {
-          out.imgs.push({ k: `${k}i`, x: tx, y: iy + 10.5, w: 16, h: 16, src: 'icons/d/calendar.webp', color: ink })
-          tx += 22
-        }
-        text(out, k, tx, iy + 2, p.text, 17, 'bold', ink, { lh: 33 })
+        text(out, k, ix + 24, iy, p.text, 21, 'regular', color, { lh: 33 })
+      } else if (p.kind === 'pill') {
+        drawStatusPill(out, k, ix, y + (lh - statusPillH()) / 2, p.pill)
       } else if (p.kind === 'seerr') {
-        let px = ix
-        seerrPills.forEach((pill, j) => {
-          const pw = 32 + textWidth(pill.text, 19, 'bold')
-          out.rects.push({ k: `${k}p${j}`, x: px, y: iy, w: pw, h: 47, r: 9, color: pill.fill, bw: 1, bc: pill.border })
-          text(out, `${k}t${j}`, px + 16, iy + 7, pill.text, 19, 'bold', pill.ink, { lh: 33 })
-          px += pw + 12
-        })
+        drawStatusPills(out, `${k}p`, ix, y + (lh - statusPillH()) / 2, seerrPills)
       } else {
         text(out, k, ix, iy, p.text, 21, 'regular', color, { lh: 33 })
       }
@@ -250,6 +229,6 @@ export const layoutSpotlightHero = (d, t) => {
 }
 
 export const seerrPillsOf = (seerr) => (seerr && seerr.isActive && seerr.statusPills && seerr.statusPills.length
-  ? seerr.statusPills.map((p) => ({ text: p.text, ...(SEERR_PILL[p.color] || SEERR_PILL.gray) }))
+  ? seerr.statusPills.map(seerrPill)
   : [])
 

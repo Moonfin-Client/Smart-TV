@@ -5,6 +5,7 @@ import { cssShift, fontFor } from '../../../ui/text.js'
 import { textWidth, wrapLines } from '../../../ui/components/details/measure.js'
 import { LOGO_WIDTHS } from '../../../ui/components/details/ratingLogos.js'
 import { drawAnimePills } from '../detailMarks.js'
+import { drawStatusPill, drawStatusPills, statusPillH, statusPillsW, statusPillW } from '../statusPill.js'
 
 export const PAD_TOP = 135
 export const PAD_RIGHT = 58
@@ -46,15 +47,12 @@ const metaRow = (out, pieces, x0, y0, maxW, t) => {
     let w
     let h = 33
     if (p.kind === 'runtime') w = 26 + textWidth(p.text, 20)
-    else if (p.kind === 'status') {
-      w = 24 + textWidth(p.text, 16, 'bold')
-      h = 39
-    } else if (p.kind === 'upcoming') {
-      w = 24 + 24 + textWidth(p.text, 16, 'bold')
-      h = 39
+    else if (p.kind === 'pill') {
+      w = statusPillW(p.pill)
+      h = statusPillH()
     } else if (p.kind === 'seerr') {
-      w = p.pills.reduce((sum, pill, j) => sum + (j ? 12 : 0) + 32 + textWidth(pill.text, 19, 'bold'), 0) + (i > 0 ? 12 : 0)
-      h = 47
+      w = statusPillsW(p.pills) + (i > 0 ? 12 : 0)
+      h = statusPillH()
     } else w = textWidth(p.text, 20)
     return { p, lead, w, h }
   })
@@ -89,23 +87,10 @@ const metaRow = (out, pieces, x0, y0, maxW, t) => {
       if (p.kind === 'runtime') {
         out.imgs.push({ k: `${k}i`, x: ix, y: iy + 6.5, w: 20, h: 20, src: 'icons/d/schedule.webp', color })
         text(out, k, ix + 26, iy, p.text, 20, 'regular', color, { lh: 33 })
-      } else if (p.kind === 'status' || p.kind === 'upcoming') {
-        out.rects.push({ k: `${k}r`, x: ix, y: iy, w: it.w, h: 39, r: 12, color: p.kind === 'upcoming' ? t.accent : p.ended ? '#b71c1cff' : '#2e7d32ff' })
-        const ink = p.kind === 'upcoming' ? t.onAccent : '#ffffffff'
-        let tx = ix + 12
-        if (p.kind === 'upcoming') {
-          out.imgs.push({ k: `${k}i`, x: tx, y: iy + 10.5, w: 18, h: 18, src: 'icons/d/calendar.webp', color: ink })
-          tx += 24
-        }
-        text(out, k, tx, iy + 3, p.text, 16, 'bold', ink, { lh: 33 })
+      } else if (p.kind === 'pill') {
+        drawStatusPill(out, k, ix, iy, p.pill)
       } else if (p.kind === 'seerr') {
-        let px = ix + (it.x > 0 ? 12 : 0)
-        p.pills.forEach((pill, j) => {
-          const pw = 32 + textWidth(pill.text, 19, 'bold')
-          out.rects.push({ k: `${k}p${j}`, x: px, y: iy, w: pw, h: 47, r: 9, color: pill.fill, bw: 1, bc: pill.border })
-          text(out, `${k}t${j}`, px + 16, iy + 7, pill.text, 19, 'bold', pill.ink, { lh: 33 })
-          px += pw + 12
-        })
+        drawStatusPills(out, `${k}p`, ix + (it.x > 0 ? 12 : 0), iy, p.pills)
       } else {
         text(out, k, ix, iy, p.text, 20, 'regular', color, { lh: 33 })
       }

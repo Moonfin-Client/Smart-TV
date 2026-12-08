@@ -53,4 +53,7 @@ const { nouveauMetaPieces } = await import('./nouveauMetaPieces.js')
 const movie = { item: { Type: 'Movie' }, year: 2020, officialRating: 'PG', runtime: '2h' }
 assert.deepEqual(nouveauMetaPieces(movie), ['2020', 'PG', '2h'])
 assert.deepEqual(nouveauMetaPieces({ ...movie, order: ['runtimeAndSeasons', 'year'], hidden: ['parentalRating'] }), ['2h', '2020'])
+// Every type but a series says when it would end.
+assert.deepEqual(nouveauMetaPieces({ ...movie, endsAt: 'Ends at 21:34' }), ['2020', 'PG', '2h', 'Ends at 21:34'])
+assert.deepEqual(nouveauMetaPieces({ ...movie, item: { Type: 'Series' }, seasonCount: 2, endsAt: 'Ends at 21:34' }), ['2020', 'PG', '2 Seasons'])
 console.log('nouveau ok')

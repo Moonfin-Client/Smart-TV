@@ -5,6 +5,7 @@ import { textWidth } from '../../../ui/components/details/measure.js'
 import { formatDetailReleaseDate } from '../../../utils/dateFormat.js'
 import { metaPieces, ratingValues } from '../modern/meta.js'
 import { ratingEntries, ratingsRow } from '../modern/hero.js'
+import { drawStatusPill, drawStatusPills, statusPillH, statusPillsW, statusPillW } from '../statusPill.js'
 
 // A Seerr title's TMDB art has no server blur, so a small size of it stands in for one.
 // shortcut: w300 stretched is softer than sharp but not a 20px blur, draw a real blur if it reads too crisp.
@@ -68,7 +69,7 @@ export const stagePieces = (v) => {
   return out
 }
 
-// The facts line's text shadow, which the status and upcoming badges turn off.
+// The facts line's text shadow, which the status pills turn off.
 const META_SHADOW = { color: '#00000080', x: 0, y: 1, blur: 4 }
 
 // The facts line at 20px bold on a 32px line. Returns its height.
@@ -77,44 +78,29 @@ export const stageMetaLine = (out, pieces, x0, y0, maxW, t, { center = false, k 
   const bulletW = 10 + tw(BULLET, 20) + 10
   const items = pieces.map((p, i) => {
     let w
-    let h = 32
-    if (p.kind === 'seerr') {
-      w = 10 + p.pills.reduce((sum, pill, j) => sum + (j ? 12 : 0) + 32 + tw(pill.text, 19, 'bold'), 0)
-      h = 44
-    } else if (p.rating || p.kind === 'status') w = 20 + tw(p.text, 18, p.rating ? 'medium' : 'bold')
-    else if (p.kind === 'upcoming') w = 20 + 24 + tw(p.text, 18, 'bold')
+    if (p.kind === 'seerr') w = 10 + statusPillsW(p.pills)
+    else if (p.kind === 'pill') w = statusPillW(p.pill)
+    else if (p.rating) w = 20 + tw(p.text, 18, 'medium')
     else w = tw(p.text, 20, 'bold')
-    return { p, lead: i ? bulletW : 0, w, h }
+    return { p, lead: i ? bulletW : 0, w, h: 32 }
   })
   let y = y0
   flow(items, maxW, 0, center).forEach((ln, li) => {
+    const py = y + (ln.h - statusPillH()) / 2
     ln.items.forEach((it, ii) => {
       const key = `${k}${li}-${ii}`
       let x = x0 + ln.shift + it.x
-      const iy = y + (ln.h - it.h) / 2
       if (it.lead) {
         txt(out, `${key}d`, x + 10, y + (ln.h - 32) / 2, BULLET, 20, 'regular', ink(t, 0.6, '#ffffff99'), { lh: 32, ls, shadow: META_SHADOW })
         x += it.lead
       }
       const p = it.p
-      if (p.kind === 'seerr') {
-        let px = x + 10
-        p.pills.forEach((pill, j) => {
-          const pw = 32 + tw(pill.text, 19, 'bold')
-          out.rects.push({ k: `${key}p${j}`, x: px, y: iy, w: pw, h: 44, r: 9, color: pill.fill, bw: 1, bc: pill.border })
-          txt(out, `${key}t${j}`, px + 16, iy + 5.5, pill.text, 19, 'bold', pill.ink, { lh: 33, ls, shadow: META_SHADOW })
-          px += pw + 12
-        })
-      } else if (p.rating || p.kind === 'status' || p.kind === 'upcoming') {
+      if (p.kind === 'seerr') drawStatusPills(out, `${key}p`, x + 10, py, p.pills)
+      else if (p.kind === 'pill') drawStatusPill(out, key, x, py, p.pill)
+      else if (p.rating) {
         const by = y + (ln.h - 31.2) / 2
-        const fill = p.rating ? t.accentA(0.15) : p.kind === 'upcoming' ? t.accent || '#00a4dcff' : p.ended ? '#b71c1cff' : '#2e7d32ff'
-        out.rects.push({ k: `${key}b`, x, y: by, w: it.w, h: 31.2, r: 7, color: fill })
-        let tx = x + 10
-        if (p.kind === 'upcoming') {
-          out.imgs.push({ k: `${key}i`, x: tx, y: by + 6.6, w: 18, h: 18, src: 'icons/d/calendar.webp', color: '#ffffffff' })
-          tx += 24
-        }
-        txt(out, key, tx, by + 3, p.text, 18, p.rating ? 'medium' : 'bold', p.rating ? ink(t, 1, '#ffffffff') : '#ffffffff', { lh: 25.2, ls, shadow: p.rating ? META_SHADOW : null })
+        out.rects.push({ k: `${key}b`, x, y: by, w: it.w, h: 31.2, r: 7, color: t.accentA(0.15) })
+        txt(out, key, x + 10, by + 3, p.text, 18, 'medium', ink(t, 1, '#ffffffff'), { lh: 25.2, ls, shadow: META_SHADOW })
       } else {
         txt(out, key, x, y + (ln.h - 32) / 2, p.text, 20, 'bold', ink(t, 1, '#ffffffff'), { lh: 32, ls, shadow: META_SHADOW })
       }

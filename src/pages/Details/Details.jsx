@@ -22,7 +22,6 @@ import { buildDisplayRatings, fetchEpisodeRatings, fetchRatings, getContentType,
 import { searchesForTrailer } from '../../services/youtubeTrailer.js'
 import { formatDetailReleaseDate } from '../../utils/dateFormat.js'
 import { formatDuration, getBackdropId, getImageUrl, getLogoUrl } from '../../utils/helpers.js'
-import { formatPlaybackEndsAt } from '../../utils/playbackTimeLabels.js'
 import { formatFileSize } from '../../utils/formatFileSize.js'
 import { fetchUpcomingEpisode, formatUpcomingEpisode } from '../../utils/upcomingEpisode.js'
 import { personCalendarDate, splitFilmography } from '../../utils/personCredits.js'
@@ -79,6 +78,7 @@ import { loadBookSeries } from '../../ui/components/books/bookLibraryData.js'
 import { loadSeerrOnlyRecord, seerrOnlyOverlay } from '../Seerr/seerrOnly.js'
 import { layoutHero, contentLeft, overviewHeight, PAD_BOTTOM, SCREEN_W, PAD_RIGHT, ratingEntries } from './modern/hero.js'
 import { metaPieces, ratingValues } from './modern/meta.js'
+import { detailEndsAt, detailRuntimeTicks } from './detailRuntime.js'
 import { actionRow } from './modern/actions.js'
 import { layoutTab, tabsFor } from './modern/tabs.js'
 import { detailTokens } from './modern/tokens.js'
@@ -560,8 +560,9 @@ export default function Details(props) {
             emptyFiltered: L.playlistItems.length > 0 && !playlistTracks.length,
           }
         : null
-    const runtime = it.RunTimeTicks ? formatDuration(it.RunTimeTicks) : ''
-    const endsAt = formatPlaybackEndsAt(it.RunTimeTicks / 10000000, s.clockDisplay, s.timeOffsetHours)
+    const runtimeTicks = detailRuntimeTicks(it, ms, L.episodes)
+    const runtime = runtimeTicks ? formatDuration(runtimeTicks) : ''
+    const endsAt = runtimeTicks ? detailEndsAt(it, runtimeTicks, L.episodes, s) : ''
     const ratingStyle = normalizeRatingStyle(s.personalRatingStyle)
     const hasTrailer = isSeerrOnlyItem(it)
       ? (it.RemoteTrailers || []).length > 0
@@ -664,7 +665,7 @@ export default function Details(props) {
       sty.paint({
         item: it, settings: s, lists: L, tokens: tok, showsSection, server, left, backdropUrl: back, mediaSource: ms, tracks: m.tracks,
         supportsSelection, audioStreams, techChips, techSize, cast, crew, similar, filmography, parentCollections, collectionSections,
-        collectionItems, nextUp, extras, studios, studioCards, playlistTracks, playlistBar, runtime, endsAt, ratingStyle, hasTrailer,
+        collectionItems, nextUp, extras, studios, studioCards, playlistTracks, playlistBar, runtime, runtimeTicks, endsAt, ratingStyle, hasTrailer,
         admin, hideDescription, logoUrl, logoLive, logoSize: m.logo, posterUrl, born, birthPlace, meta, ratings, mdbRatings: m.ratings,
         overviewText, tagline: tagline || '', seerr: m.seerr, upcoming: m.upcoming, actionInput, settled: m.settled,
         bookSeriesItem: m.bookSeries, incomplete, anime,

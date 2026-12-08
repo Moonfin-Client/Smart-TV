@@ -10,11 +10,10 @@ const STUBS = {
   measure: stub('export const textWidth = (s, size) => String(s).length * size * 0.5; export const wrapLines = (s) => [String(s)]'),
   i18n: stub("export default (s) => s; export const currentLocale = () => 'en'"),
   detailMarks: stub('export const drawAnimePills = () => ({ w: 0, h: 0 })'),
-  meta: stub('export const SEERR_PILL = {}'),
 }
 registerHooks({
   resolve(spec, ctx, next) {
-    const m = /\/(ui\/text|details\/measure|services\/i18n|detailMarks|modern\/meta)(\.js)?$/.exec(spec)
+    const m = /\/(ui\/text|details\/measure|services\/i18n|detailMarks)(\.js)?$/.exec(spec)
     if (m) return { url: STUBS[m[1].split('/').pop()], shortCircuit: true }
     if (spec.startsWith('.') && !/\.m?js$/.test(spec)) spec += '.js'
     return next(spec, ctx)

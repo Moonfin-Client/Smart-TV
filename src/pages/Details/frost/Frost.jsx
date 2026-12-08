@@ -352,7 +352,7 @@ export default function Frost(props) {
       if (ov.text.show) next['overview:text'] = true
       trackList.forEach((t) => (next[t.k] = true))
     } else if (m.tab === 'details' || m.segment === 'about') {
-      const list2 = m.tab === 'details' ? frostInfo(it, { showsSection: v.showsSection, mediaSource: v.mediaSource, seerr: m.seerrOnly ? v.seerr : null }) : frostSeerrGroups(v.seerr)
+      const list2 = m.tab === 'details' ? frostInfo(it, { showsSection: v.showsSection, mediaSource: v.mediaSource, runtimeTicks: v.runtimeTicks, seerr: m.seerrOnly ? v.seerr : null }) : frostSeerrGroups(v.seerr)
       const g = groupsTab(list2, ww, c)
       groupsBottom = g.cards.reduce((b, cd) => Math.max(b, cd.y + cd.h), 0)
       groupList = finishList(g.list)

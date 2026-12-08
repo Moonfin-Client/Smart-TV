@@ -22,4 +22,8 @@ assert.equal(fresh.RecursiveItemCount, 140)
 assert.equal(fresh.UserData.UnplayedItemCount, 140)
 // Without counts nothing is made up.
 assert.equal('RecursiveItemCount' in series({ played: false }), false)
+
+// A show that hasn't aired yet reads Unreleased, as Jellyfin says it.
+const status = (show_status) => siloItemToBaseItem({ content_id: 'series-tvdb-73871', type: 'series', title: 'Futurama', show_status }, { type: 'series', images }).Status
+assert.deepEqual(['Returning Series', 'In Production', 'Planned', 'Pilot', 'Ended', 'Canceled'].map(status), ['Continuing', 'Unreleased', 'Unreleased', 'Unreleased', 'Ended', 'Ended'])
 console.log('siloSeriesCounts ok')

@@ -1,13 +1,13 @@
 // Nouveau's page laid out at 1920x1080 as plain lists the page draws. One column: the hero, then a
 // band per section, each 64px apart and the details footer 80px down, with 80px under the last.
-import $L from '../../../services/i18n.js'
 import { cssShift, fontFor } from '../../../ui/text.js'
 import { textWidth, wrapLines } from '../../../ui/components/details/measure.js'
 import { ratingsRow } from '../modern/hero.js'
-import { SEERR_PILL } from '../modern/meta.js'
+import { drawStatusPill, seerrPill, statusPillH, statusPillW, upcomingPill } from '../statusPill.js'
 import { OVERVIEW_W, overviewHeight, shrinkRow } from './geometry.js'
 
 export const HERO_W = 680
+const BADGE_SIZE = 12
 const NO_BORDER = '#00000000'
 
 const out = () => ({ rects: [], imgs: [], texts: [] })
@@ -98,48 +98,22 @@ export const layoutHero = (d, t) => {
     y += 26
   }
 
-  // The series status, the next episode's date (in the focus color) and Seerr's pills, 9px apart
-  // and Seerr's 12px apart in a group of their own. A row wider than the column squeezes the status
-  // badges, whose words wrap, as flex-shrink does, while Seerr's pills keep their width.
-  const badges = []
-  const status = (text, fill) => {
-    const longest = Math.max(...String(text).split(/\s+/).map((w) => textWidth(w, 13, 'bold')))
-    badges.push({ kind: 'status', text, fill, base: 22 + textWidth(text, 13, 'bold'), min: 22 + longest })
-  }
-  if (d.status) status(d.status === 'Ended' ? $L('Ended') : $L('Continuing'), d.status === 'Ended' ? '#b71c1cff' : '#2e7d32ff')
-  if (d.upcoming) status(d.upcoming, t.focus)
-  const pills = (d.seerrPills || []).map((p) => ({ text: p.text, w: 32 + textWidth(p.text, 19, 'bold'), ...(SEERR_PILL[p.color] || SEERR_PILL.gray) }))
-  if (pills.length) {
-    const w = pills.reduce((sum, p) => sum + p.w, 0) + 12 * (pills.length - 1)
-    // shortcut: a squeezed Seerr pill group doesn't wrap onto a second line and the row doesn't clip
-    // past the column. Add both if a title ever needs them.
-    badges.push({ kind: 'seerr', pills, base: w, min: w })
-  }
+  // The series status, the next episode's date and Seerr's pills, 9px apart, at Nouveau's own 1x.
+  // A row wider than the column squeezes the next episode's date, which ends in an ellipsis, as
+  // flex-shrink does, while the rest keep their width.
+  const badges = (d.status ? [d.status] : []).concat(d.upcoming ? [upcomingPill(d.upcoming)] : [], (d.seerrPills || []).map(seerrPill))
   if (badges.length) {
     y += 28
-    const rowH = Math.max(...badges.map((b) => (b.kind === 'seerr' ? 47 : 38)))
-    const widths = shrinkRow(badges, HERO_W, 9)
+    const widths = shrinkRow(badges.map((b) => {
+      const base = statusPillW(b, BADGE_SIZE)
+      return { base, min: b.icon ? statusPillW({ ...b, text: '' }, BADGE_SIZE) : base }
+    }), HERO_W, 9)
     let bx = x0
     badges.forEach((b, i) => {
-      const w = widths[i]
-      if (b.kind === 'seerr') {
-        const by = y + (rowH - 47) / 2
-        let px = bx
-        b.pills.forEach((p, j) => {
-          o.rects.push({ k: `badge${i}-${j}`, x: px, y: by, w: p.w, h: 47, r: 9, color: p.fill, bw: 1, bc: p.border })
-          text(o, `badgeT${i}-${j}`, px + 16, by + 7, p.text, 19, 'bold', p.ink, { lh: 33 })
-          px += p.w + 12
-        })
-      } else {
-        const by = y + (rowH - 38) / 2
-        const lines = w < b.base ? wrapLines(b.text, 13, 'bold', w - 22) : [b.text]
-        o.rects.push({ k: `badge${i}`, x: bx, y: by, w, h: 38, r: 6, color: b.fill })
-        lines.forEach((ln, j) => text(o, `badgeT${i}-${j}`, bx + 11, by + 4 + (30 - lines.length * 13) / 2 + j * 13, ln, 13, 'bold', '#ffffffff', { lh: 13 }))
-      }
-      bx += w + 9
+      bx += drawStatusPill(o, `badge${i}`, bx, y, b, { size: BADGE_SIZE, maxW: widths[i] }) + 9
     })
     // With the facts line under them the two read as one block, so it sits 14px closer.
-    y += rowH + (d.meta.length ? 14 : 0)
+    y += statusPillH(BADGE_SIZE) + (d.meta.length ? 14 : 0)
   }
 
   // The facts line, a dot between each, wrapping 6px across and 7px down.

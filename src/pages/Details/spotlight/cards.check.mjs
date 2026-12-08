@@ -57,8 +57,10 @@ assert.deepEqual(ids(box), ['boxset_items', 'playlist_order'])
 assert.deepEqual(box[0].sections.map((s) => s.title), ['Movies', 'TV Shows'])
 assert.equal(box[1].headerAction.label, 'Server Order')
 
-// The facts line draws the runtime as a clock, and a status pill on a series.
-const meta = spotlightMetaPieces({ item: { Type: 'Series', Status: 'Ended' }, year: 2001, seasonCount: 3, genres: ['A', 'B'] })
-assert.deepEqual(meta.map((p) => p.kind), ['text', 'text', 'status', 'text'])
-assert.equal(meta[2].ended, true)
+// The facts line has a status pill on a series, and a runtime with when it would end on the rest.
+const meta = spotlightMetaPieces({ item: { Type: 'Series', Status: 'Ended', RunTimeTicks: 1 }, year: 2001, seasonCount: 3, runtimeTicks: 1, endsAt: 'Ends at 21:34', genres: ['A', 'B'] })
+assert.deepEqual(meta.map((p) => p.kind), ['text', 'text', 'pill', 'text'])
+assert.equal(meta[2].pill.text, 'Ended')
+const movie = spotlightMetaPieces({ item: { Type: 'Movie' }, runtimeTicks: 5520 * 10000000, endsAt: 'Ends at 21:34' })
+assert.deepEqual(movie.map((p) => p.text), ['1h 32m', 'Ends at 21:34'])
 console.log('spotlight cards ok')

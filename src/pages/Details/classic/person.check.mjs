@@ -8,7 +8,6 @@ const stub = (src) => `data:text/javascript,${encodeURIComponent(src)}`
 const STUBS = {
   text: stub("export const cssShift = (s) => Math.round(0.0918 * s * 2) / 2; export const fontFor = () => 'roboto'; export const uiFont = () => 'roboto'"),
   hero: stub('export const ratingsRow = () => 40'),
-  meta: stub('export const SEERR_PILL = {}'),
   detailMarks: stub('export const drawAnimePills = () => ({ w: 0, h: 0 })'),
   animePills: stub('export const PILL_H = 28.5'),
   helpers: stub("export const getImageUrl = (s, id, t) => s + '/' + id + '/' + t; export const formatDuration = () => '1h'"),
@@ -21,7 +20,7 @@ const STUBS = {
 }
 registerHooks({
   resolve(spec, ctx, next) {
-    const m = /\/(ui\/text|modern\/hero|modern\/meta|detailMarks|player\/animePills|utils\/helpers|utils\/personCredits|personFavorite|detailsMedia|sections|services\/i18n|actions)(\.js)?$/.exec(spec)
+    const m = /\/(ui\/text|modern\/hero|detailMarks|player\/animePills|utils\/helpers|utils\/personCredits|personFavorite|detailsMedia|sections|services\/i18n|actions)(\.js)?$/.exec(spec)
     if (m) return { url: STUBS[m[1].split('/').pop()], shortCircuit: true }
     if (spec.startsWith('.') && !/\.m?js$/.test(spec)) spec += '.js'
     return next(spec, ctx)

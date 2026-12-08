@@ -8,6 +8,7 @@ import { formatFileSize } from '../../../utils/formatFileSize.js'
 import { getImageUrl } from '../../../utils/helpers.js'
 import * as seerrApi from '../../../services/seerrApi.js'
 import { collectionPlaylistItems } from '../collectionPlaylist.js'
+import { seriesStatusPill, upcomingPill } from '../statusPill.js'
 import { firstChapterImageUrl, firstLandscapeImageUrl, firstPosterImageUrl, spotlightItemImageUrl, spotlightLandscapeImageUrl } from './spotlightImages.js'
 
 const CARD_ICONS = {
@@ -44,9 +45,9 @@ export const spotlightRuntimeLabel = (ticks) => {
   return `${minutes}m`
 }
 
-// The facts line under the title, each piece with its kind so the status draws as a pill and the
-// runtime leads with a clock.
-export const spotlightMetaPieces = ({ item = {}, year, officialRating, seasonCount, episodeCount, genres = [], upcomingEpisodeText, hasSeerrPills, settings = {} }) => {
+// The facts line under the title, each piece with its kind so the status and the next episode draw
+// as pills and the runtime leads with a clock.
+export const spotlightMetaPieces = ({ item = {}, year, officialRating, runtimeTicks, endsAt, seasonCount, episodeCount, genres = [], upcomingEpisodeText, hasSeerrPills, settings = {} }) => {
   const ordered = arrange(DETAIL_METADATA, { order: settings.detailMetadataOrderTv, hidden: settings.hiddenDetailMetadataTv })
   const pieceFor = (id) => {
     switch (id) {
@@ -59,16 +60,18 @@ export const spotlightMetaPieces = ({ item = {}, year, officialRating, seasonCou
         if (item.Type === 'Series' && seasonCount) pieces.push({ kind: 'text', text: $L('{count} Seasons').replace('{count}', seasonCount) })
         if (item.Type === 'Season' && episodeCount) pieces.push({ kind: 'text', text: $L('{count} Episodes').replace('{count}', episodeCount) })
         if (item.Type === 'Episode' && item.ParentIndexNumber != null && item.IndexNumber != null) pieces.push({ kind: 'text', text: `S${item.ParentIndexNumber}:E${item.IndexNumber}` })
-        if (item.RunTimeTicks && item.Type !== 'Series') pieces.push({ kind: 'runtime', text: spotlightRuntimeLabel(item.RunTimeTicks) })
+        if (runtimeTicks && item.Type !== 'Series') {
+          pieces.push({ kind: 'runtime', text: spotlightRuntimeLabel(runtimeTicks) })
+          if (endsAt) pieces.push({ kind: 'text', text: endsAt })
+        }
         return pieces
       }
       case 'status': {
-        if (item.Type !== 'Series' || !item.Status) return []
-        if (item.Status.toLowerCase() === 'ended') return [{ kind: 'status', text: $L('Ended'), ended: true }]
-        return [{ kind: 'status', text: item.Status === 'Continuing' ? $L('Continuing') : item.Status, ended: false }]
+        const pill = item.Type === 'Series' ? seriesStatusPill(item.Status) : null
+        return pill ? [{ kind: 'pill', pill }] : []
       }
       case 'upcomingEpisodeDate':
-        return upcomingEpisodeText ? [{ kind: 'upcoming', text: upcomingEpisodeText }] : []
+        return upcomingEpisodeText ? [{ kind: 'pill', pill: upcomingPill(upcomingEpisodeText) }] : []
       case 'genres':
         return genres.length ? [{ kind: 'text', text: genres.slice(0, 3).join(' · ') }] : []
       case 'seerrAvailability':
