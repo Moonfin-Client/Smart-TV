@@ -649,7 +649,10 @@ export const createPlexApi = ({getBaseUrl, getToken, getUserId, getDeviceInfo, g
 		const decision = await container(`${transcoder}/decision`, query, {timeoutMs: PLAYBACK_TIMEOUT_MS});
 		const decided = first(first(first(decision.Metadata)?.Media)?.Part)?.decision;
 		if (decided !== 'directplay' && decided !== 'transcode') {
-			throw new Error(decision.generalDecisionText || `Plex can't play item ${itemId}`);
+			// The general text only says it can't play, and the transcode one says why the conversion was turned down.
+			const general = decision.generalDecisionText || `Plex can't play item ${itemId}`;
+			const why = decision.transcodeDecisionText;
+			throw Object.assign(new Error(why ? `${general} ${why}` : general), {refused: true, reason: why || general});
 		}
 		return {directPlay: decided === 'directplay', why: decision.directPlayDecisionText || null};
 	};
@@ -774,7 +777,18 @@ export const createPlexApi = ({getBaseUrl, getToken, getUserId, getDeviceInfo, g
 			'X-Plex-Session-Identifier': session
 		};
 		// Plex can refuse a start whose session has no decision of its own.
-		if (!directPlay) await decide(transcoder, start, itemId);
+		if (!directPlay) {
+			try {
+				await decide(transcoder, start, itemId);
+			} catch (err) {
+				// Plex keeps the subtitle stored on the part, so a burn it turned down would leave the title refused until
+				// the subtitle is changed on another client. The one Plex had goes back.
+				if (err.refused && burnSubtitle && subtitleIndex != null) {
+					await send(`/library/parts/${part.id}`, {method: 'PUT', query: {allParts: 1, subtitleStreamID: selected(3)?.id ?? 0}}).catch(() => {});
+				}
+				throw err;
+			}
+		}
 		if (parts.length > 1) {
 			spans[session] = {
 				key,

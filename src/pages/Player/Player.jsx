@@ -534,7 +534,18 @@ export default function Player(props) {
         pinVersion: picks.pinVersion,
         stereoUpmixEnabled: st.stereoUpmixEnabled,
       }
-      let info = await playback.getPlaybackInfo(itemId, opts)
+      let info
+      try {
+        info = await playback.getPlaybackInfo(itemId, opts)
+      } catch (e) {
+        // Plex can turn down a subtitle burned into the picture, and then the video starts without subtitles once
+        // the viewer has seen why.
+        if (!e.refused || opts.subtitleStreamIndex === -1 || mine !== my.startGen || gone) throw e
+        toast(e.reason)
+        opts.subtitleStreamIndex = -1
+        picks = { ...picks, subtitleStreamIndex: -1 }
+        info = await playback.getPlaybackInfo(itemId, opts)
+      }
       if (mine !== my.startGen || gone) return
       // Silo can start another version than the one asked for (a lower quality picked in the player), whose stream
       // indexes are its own, so an audio or subtitle index from the other file gives way to the track Silo planned
@@ -624,6 +635,11 @@ export default function Player(props) {
             baked = true
           } catch (e) {
             if (playback.isEndedOnServer(e)) throw e
+            // A burn Plex turned down would only be asked for again once the video plays, so it starts without it.
+            if (e.refused) {
+              toast(e.reason)
+              choice = null
+            }
           }
         }
         if (baked) my.burnIn = choice.index
@@ -1802,6 +1818,8 @@ export default function Player(props) {
     const streams = (my.info && my.info.subtitleStreams) || []
     const stream = index >= 0 ? streams.find((x) => x.index === index) : null
     const tizen = engine.usesAvplay()
+    const previous = my.subIndex
+    const burned = my.burnIn
     my.subIndex = index
     s.subOn = index >= 0
     clearSubtitleDrawing()
@@ -1831,6 +1849,15 @@ export default function Player(props) {
         return
       }
     } catch (e) {
+      s.buffering = false
+      // Plex can turn down a subtitle burned into the picture. The stream it was asked to replace still plays, so
+      // the subtitle before it comes back.
+      if (e.refused && !quiet) {
+        toast(e.reason)
+        my.burnIn = burned
+        saveSubtitlePref(my.item, previous, streams)
+        return selectSubtitle(previous, true)
+      }
       if (!playback.isEndedOnServer(e) && !quiet) toast($L('Could not switch subtitles'))
       return false
     }
@@ -2404,7 +2431,9 @@ export default function Player(props) {
         audio: direct ? { streamIndex: index, audioStreams: info.audioStreams || (my.info && my.info.audioStreams) || [], afterReload: true } : null,
       })
     } catch (e) {
-      if (!playback.isEndedOnServer(e) && !stale()) toast($L('Could not switch audio track'))
+      // A refused ask leaves the old stream playing, so the loader it put up doesn't stay over it.
+      if (!stale()) s.buffering = false
+      if (!playback.isEndedOnServer(e) && !stale()) toast(e.refused ? e.reason : $L('Could not switch audio track'))
     }
   }
 
