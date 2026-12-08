@@ -155,6 +155,8 @@ export default function PlaybackInfo(props) {
           height={48}
           borderRadius={24}
           color={onButton() ? theme().buttonFocused : theme().os(0.1)}
+          // The Magic Remote's cursor focuses it, and OK then presses it (app/pointer.js).
+          onPointerOver={() => setOnButton(true)}
         >
           <text fontFamily={fontFor(action())} fontSize={22} lineHeight={25.7} x={28} y={11} color={onButton() ? theme().onButtonFocused : theme().onSurface}>
             {action()}

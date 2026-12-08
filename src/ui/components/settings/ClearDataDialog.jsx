@@ -104,6 +104,7 @@ export default function ClearDataDialog(props) {
             y={box().btnY}
             width={box().buttons.cancelW}
             height={box().btnH}
+            onPointerOver={() => setCur(0)}
             borderRadius={16}
             color={cur() === 0 ? lit() : theme().os(0.1)}
             border={{ width: 2, color: hex(cur() === 0 ? theme().onSurface : '#00000000') }}
@@ -117,6 +118,7 @@ export default function ClearDataDialog(props) {
             y={box().btnY}
             width={box().buttons.confirmW}
             height={box().btnH}
+            onPointerOver={() => setCur(1)}
             borderRadius={16}
             color={cur() === 1 ? danger() : theme().os(0.1)}
             border={{ width: 2, color: hex(cur() === 1 ? danger() : '#00000000') }}

@@ -434,7 +434,7 @@ export default function Collection(props) {
             <text x={72} y={150} fontFamily={h().overviewFont} fontSize={22} lineHeight={31.9} maxWidth={1100} maxLines={3} color={theme().ob(0.75)}>
               {h().overview}
             </text>
-            <view x={72} y={h().buttonY} width={h().buttonW} height={67} pivot={0.5} scale={buttonFocused() ? 1.03 : 1} alpha={showRequest() ? 1 : 0}>
+            <view x={72} y={h().buttonY} width={h().buttonW} height={67} pivot={0.5} scale={buttonFocused() ? 1.03 : 1} alpha={showRequest() ? 1 : 0} onPointerOver={() => !sheet() && zone() !== 'button' && setZone('button')}>
               {/* Focused, it takes the theme's focused-button fill: a focus ring alone vanishes on an accent fill of the same colour (Moonfin, Neon Pulse). */}
               <view width={h().buttonW} height={67} borderRadius={10} color={buttonFocused() ? theme().buttonFocused : theme().accent} />
               <view width={h().buttonW} height={67} borderRadius={10} color="#00000000" border={{ width: 3, color: hex(theme().focus) }} alpha={buttonFocused() ? 1 : 0} />
@@ -448,7 +448,19 @@ export default function Collection(props) {
                   {(card) => {
                     const on = () => card.i === cardFocus()
                     return (
-                      <view x={card.x} width={222} height={378} pivot={0.5} scale={on() ? 1.04 : 1}>
+                      <view
+                        x={card.x}
+                        width={222}
+                        height={378}
+                        pivot={0.5}
+                        scale={on() ? 1.04 : 1}
+                        // The Magic Remote's cursor focuses a part, and OK then opens it (app/pointer.js).
+                        onPointerOver={() => {
+                          if (sheet()) return
+                          if (zone() !== 'parts') setZone('parts')
+                          if (cur() !== card.i) focusPart(card.i)
+                        }}
+                      >
                         <view width={222} height={378} borderRadius={10} color="#00000000" border={{ width: 3, color: hex(theme().focus) }} alpha={on() ? 1 : 0} />
                         <view x={11} y={11} width={200} height={280} borderRadius={8} color={theme().surfaceVariant} />
                         <Show when={card.image}>
