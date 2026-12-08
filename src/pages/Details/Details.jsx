@@ -211,6 +211,7 @@ export default function Details(props) {
     m.seerr = idleSeerr()
     m.seerrDone = false
     m.ratings = []
+    m.ratingsDone = false
     m.companies = null
     m.upcoming = ''
     m.logo = null
@@ -330,6 +331,13 @@ export default function Details(props) {
     // Minimalist, Quick Look and Frost never draw the collections a title belongs to, so the scan
     // for them is skipped there.
     ctx.wantsCollections = !props.quickLook && showsSection('collections') && ['v5', 'v9'].indexOf(styleOf(item)) < 0
+    // The ratings line, and a show's next episode badge, come in with the rest rather than a moment after.
+    let lateLines = item.Type === 'Series' ? 2 : 1
+    const lateLineIn = () => {
+      if (--lateLines > 0) return
+      m.ratingsDone = true
+      maybeSettle(ctx)
+    }
     const jobs = [
       (isSeerrOnlyItem(item) ? Promise.resolve(ctx.set({ playListsLoaded: true })) : loadLists(item, ctx)).then(() => maybeSettle(ctx)),
       loadSeerrOverlay(item, showsSection)
@@ -346,6 +354,7 @@ export default function Details(props) {
         if (!ctx.alive()) return
         m.ratings = r
         paintSoon()
+        lateLineIn()
       }),
       loadReviews(item).then((r) => ctx.set({ reviews: r || [] })),
       loadEpisodeRatings(item).then((r) => ctx.set({ episodeRatings: r })),
@@ -363,10 +372,12 @@ export default function Details(props) {
         if (!ctx.alive()) return
         m.upcoming = u
         paintSoon()
+        if (item.Type === 'Series') lateLineIn()
       }),
     ]
     await Promise.all(jobs.map((j) => j.catch((e) => console.error('[details]', e))))
     m.seerrDone = true
+    m.ratingsDone = true
     maybeSettle(ctx)
   }
   const playOnArrival = () => {
@@ -378,7 +389,7 @@ export default function Details(props) {
     else play()
   }
   const maybeSettle = (ctx) => {
-    if (m.lists.playListsLoaded && m.seerrDone) settle(ctx)
+    if (m.lists.playListsLoaded && m.seerrDone && m.ratingsDone) settle(ctx)
   }
   const settle = (ctx) => {
     if (!ctx.alive() || m.settled || !m.item) return
@@ -1512,7 +1523,7 @@ export default function Details(props) {
   })
 
   const v2 = () => style() === 'v2'
-  const shown = () => (v2() && !loading() && !blocked() ? 1 : 0)
+  const shown = () => (v2() && !loading() && !blocked() && !act().held ? 1 : 0)
   return (
     <view
       width={1920}

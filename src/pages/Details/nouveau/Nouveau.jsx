@@ -164,10 +164,12 @@ const nouveauButtons = (p) => {
   }
   const showsResume = !p.seerrOnly && !isPerson && !isBook && Boolean(it.UserData && it.UserData.PlaybackPositionTicks > 0)
   const showsPlay = !p.seerrOnly && !isPerson && (isBook ? p.isReadableBook : true)
+  // Play, Resume and Restart open Advanced Playback on a held OK or the Menu key.
+  const long = Boolean(p.offersStreamOptions)
   let lead = null
-  if (showsResume) lead = { id: 'resume', icon: 'play', label: $L('Resume'), detail: p.resumeTimeText, primary: true }
-  else if (showsPlay) lead = { id: 'play', icon: isBook ? 'book' : 'play', label: isBook ? $L('Read') : $L('Play'), primary: true }
-  const restart = showsResume && showsPlay ? [{ id: 'restart', icon: 'restart', label: $L('Restart') }] : []
+  if (showsResume) lead = { id: 'resume', icon: 'play', label: $L('Resume'), detail: p.resumeTimeText, primary: true, long }
+  else if (showsPlay) lead = { id: 'play', icon: isBook ? 'book' : 'play', label: isBook ? $L('Read') : $L('Play'), primary: true, long }
+  const restart = showsResume && showsPlay ? [{ id: 'restart', icon: 'restart', label: $L('Restart'), long }] : []
   const split = splitNouveauActions(restart.concat(rest), s.detailButtonsMaxVisible != null ? s.detailButtonsMaxVisible : 0)
   const buttons = (lead ? [lead] : []).concat(split.inline)
   if (split.overflow.length) buttons.push({ id: 'more', icon: 'moreHoriz', label: $L('More Actions') })
@@ -895,6 +897,7 @@ export default function Nouveau(props) {
           held={act().held}
           tokens={tokens()}
           onAction={onAction}
+          onActionLong={(id) => p.onActionLong(id)}
           onActionsEdge={onActionsEdge}
         />
         <TabBar

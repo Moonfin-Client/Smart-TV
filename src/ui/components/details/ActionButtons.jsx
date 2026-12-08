@@ -17,8 +17,8 @@ import { theme } from '../../theme.js'
 // blurred backdrop, shade, scrim}, what each circle shows through itself) with `ox` and `oy`, where
 // the row sits on screen. Left off the first button and Right off the last call
 // onActionsEdge('left'|'right'), Enter onAction(id) (or onActionLong(id) when Play or Resume is
-// held), and every focus move onActionFocus(id). A label wider than the open pill scrolls
-// (LoopMarquee) while it has focus. Its node has current(), select(id) and selectFirst().
+// held), and every focus move onActionFocus(id). A label wider than the open pill scrolls through
+// once (LoopMarquee) when it takes focus. Its node has current(), select(id) and selectFirst().
 const H = 75
 const GAP = 12
 const CIRCLE = 72
@@ -232,6 +232,7 @@ export default function ActionButtons(props) {
             y={pill().labelY}
             maxw={pill().textW}
             active={focused()}
+            passes={1}
             textcolor={t().onButtonFocused}
             alpha={focused() ? 1 : 0}
             transition={{ alpha: { duration: 150 } }}
