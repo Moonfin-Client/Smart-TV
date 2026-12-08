@@ -3718,5 +3718,9 @@
     "Show a brief notification when quick-toggling subtitles.": "Näytä lyhyt ilmoitus, kun tekstitystä kytketään nopeasti päälle tai pois päältä.",
     "Subtitles: Off": "Tekstitys: Pois päältä",
     "Subtitles: {track}": "Tekstitykset: {track}",
-    "No subtitles available": "Tekstityksiä ei ole saatavilla"
+    "No subtitles available": "Tekstityksiä ei ole saatavilla",
+    "Back in 1 minute": "Palaan minuutin kuluttua",
+    "Back in {minutes} minutes": "Palaan {minutes} minuutin kuluttua",
+    "Current timing: {timing}": "Nykyinen aika: {timing}",
+    "Press Up while controls are hidden or press the Subtitles remote button to toggle subtitles on and off. Use the player controls to pick a track.": "Paina Up näppäintä, kun ohjauspainikkeet ovat piilossa, tai paina kaukosäätimen Subtitles-painiketta, jotta voit kytkeä tekstityksen päälle tai pois päältä. Valitse raita soittimen ohjauspainikkeilla."
 }
