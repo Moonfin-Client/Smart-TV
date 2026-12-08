@@ -555,6 +555,30 @@ const publishUserData = (itemId, patch) => (response) => {
 // progress bar under a watched mark.
 const playedUserData = (played) => ({Played: played, PlayedPercentage: null, PlaybackPositionTicks: 0});
 
+// Emby's own rating routes answer 200 and keep nothing, so Emby rates through Moonbase. Without
+// Moonbase that route is a 404 and there's nowhere to keep a rating, so it isn't an error.
+// A thumb goes through Jellyfin's rating route, which picks its own score, and a score is written
+// straight into the user data on its scale of ten.
+const ratingCallsVia = (send, type) => {
+	const viaMoonbase = (itemId, method, query = '') => send(`/Moonfin/UserRatings/${itemId}${query}`, {method})
+		.catch((err) => { if (err.status !== 404) throw err; });
+	const emby = () => type() === 'emby';
+	return {
+		setRating: (itemId, likes) => (emby()
+			? viaMoonbase(itemId, 'POST', `?Likes=${likes}`)
+			: send(`/UserItems/${itemId}/Rating?Likes=${likes}`, {method: 'POST'})
+		).then(publishUserData(itemId, {Likes: likes})),
+		setNumericRating: (itemId, rating) => (emby()
+			? viaMoonbase(itemId, 'POST', `?Rating=${rating}`)
+			: send(`/UserItems/${itemId}/UserData`, {method: 'POST', body: {Rating: rating}})
+		).then(publishUserData(itemId, {Rating: rating})),
+		clearRating: (itemId) => (emby()
+			? viaMoonbase(itemId, 'DELETE')
+			: send(`/UserItems/${itemId}/Rating`, {method: 'DELETE'})
+		).then(publishUserData(itemId, {Rating: null, Likes: null}))
+	};
+};
+
 export const api = {
 	getPublicInfo: () => request('/System/Info/Public'),
 
@@ -806,21 +830,7 @@ export const api = {
 		body: {PlaybackPositionTicks: ticks, LastPlayedDate: new Date().toISOString()}
 	}).then(publishUserData(itemId, {PlaybackPositionTicks: ticks})),
 
-	// A thumb rating goes through the dedicated endpoint, which stores the liked
-	// flag and a score of its own choosing.
-	setRating: (itemId, likes) => request(`/UserItems/${itemId}/Rating?Likes=${likes}`, {
-		method: 'POST'
-	}).then(publishUserData(itemId, {Likes: likes})),
-
-	// A score is written straight into the user data, on its scale of ten.
-	setNumericRating: (itemId, rating) => request(`/UserItems/${itemId}/UserData`, {
-		method: 'POST',
-		body: {Rating: rating}
-	}).then(publishUserData(itemId, {Rating: rating})),
-
-	clearRating: (itemId) => request(`/UserItems/${itemId}/Rating`, {
-		method: 'DELETE'
-	}).then(publishUserData(itemId, {Rating: null, Likes: null})),
+	...ratingCallsVia(request, () => serverType),
 
 	getIntros: (itemId) =>
 		request(userRoutes.extras(itemId, 'Intros')),
@@ -1387,18 +1397,7 @@ export const createApiForServer = (serverUrl, token, userId, serverTypeOverride 
 			body: {PlaybackPositionTicks: ticks, LastPlayedDate: new Date().toISOString()}
 		}).then(publishUserData(itemId, {PlaybackPositionTicks: ticks})),
 
-		setRating: (itemId, likes) => serverRequest(`/UserItems/${itemId}/Rating?Likes=${likes}`, {
-			method: 'POST'
-		}).then(publishUserData(itemId, {Likes: likes})),
-
-		setNumericRating: (itemId, rating) => serverRequest(`/UserItems/${itemId}/UserData`, {
-			method: 'POST',
-			body: {Rating: rating}
-		}).then(publishUserData(itemId, {Rating: rating})),
-
-		clearRating: (itemId) => serverRequest(`/UserItems/${itemId}/Rating`, {
-			method: 'DELETE'
-		}).then(publishUserData(itemId, {Rating: null, Likes: null})),
+		...ratingCallsVia(serverRequest, () => serverTypeOverride),
 
 		getAlbumArtists: (params = {}) => {
 			const merged = {userId: userId, Recursive: 'true'};
