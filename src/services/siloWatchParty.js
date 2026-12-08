@@ -503,8 +503,9 @@ const createWatchParty = ({silo, moonbase = () => null, sync = syncPlay, now = (
 	let bufferingTimer = null;
 	let bufferingReported = false;
 	let hostStopping = false;
-	// While the room is being moved to the next episode, so the player's end and the room's don't both move it.
-	let movingOn = false;
+	// The move to the next episode under way, so the player's end and the room's don't both move it. A stop or leaving
+	// the room drops it, so its late lookup moves nothing.
+	let movingOn = null;
 	// A start the host asked to pick up part way: Silo starts every room at the beginning, so the host seeks the room
 	// there once its player is in, while the room still holds everyone paused waiting for them to load.
 	let pendingResume = null;
@@ -819,14 +820,14 @@ const createWatchParty = ({silo, moonbase = () => null, sync = syncPlay, now = (
 	// Host, from the player's Next or the end of an episode: moves everyone on to the series' next episode.
 	const playNextEpisode = async (contentId) => {
 		if (movingOn) return;
-		movingOn = true;
-		const roomId = room?.roomId;
+		const move = {};
+		movingOn = move;
 		try {
 			const next = await nextEpisodeAfter(contentId);
-			// Only while the same room still plays that episode.
-			if (next && room?.roomId === roomId && room.selectedContentId === contentId) await playNow(next); // eslint-disable-line no-use-before-define
+			// Only while this move still stands and the room still holds that episode.
+			if (next && movingOn === move && room?.selectedContentId === contentId) await playNow(next); // eslint-disable-line no-use-before-define
 		} finally {
-			movingOn = false;
+			if (movingOn === move) movingOn = null;
 		}
 	};
 
@@ -1165,6 +1166,7 @@ const createWatchParty = ({silo, moonbase = () => null, sync = syncPlay, now = (
 		item = null;
 		openedRevision = null;
 		pendingResume = null;
+		movingOn = null;
 		clockSamples.length = 0;
 		clearTimeout(countdownTimer);
 		chat = [];
@@ -1448,6 +1450,7 @@ const createWatchParty = ({silo, moonbase = () => null, sync = syncPlay, now = (
 			pendingResume = null;
 			// A stop of the host's own doesn't move on to the next episode.
 			hostStopping = true;
+			movingOn = null;
 			const done = await hostAction((a, id) => a.stop(id));
 			if (!done) hostStopping = false;
 			return done;
