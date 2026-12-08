@@ -94,11 +94,14 @@ export const loadAtlasPanel = async (kind, entry, serverUrl) => {
 const yearOf = (item) => String(item.ProductionYear || item.releaseDate || item.firstAirDate || '').slice(0, 4)
 
 // The panel's cards and posters as plain models with their place in the panel, from x 498 (the
-// column after the links), and the headings and divider over them.
-export const atlasTiles = (kind, entry, data, serverUrl) => {
+// column after the links), and the headings and divider over them. The libraries panel shows the
+// four libraries from the focused link on.
+export const atlasTiles = (kind, entry, data, serverUrl, linkCur = 0) => {
   const seerr = !!(data && data.seerr)
   const cards = (data && data.cards) || []
-  const posters = kind === 'libraries' ? entry.libraries.slice(0, 4).map((l) => l.library) : (data && data.posters) || []
+  const libs = kind === 'libraries' ? entry.libraries : []
+  const start = Math.max(0, Math.min(linkCur, libs.length - 4))
+  const posters = kind === 'libraries' ? libs.slice(start, start + 4).map((l) => l.library) : (data && data.posters) || []
   const tiles = []
   const titles = []
   let x = 498

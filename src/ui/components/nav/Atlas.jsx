@@ -109,7 +109,8 @@ export default function Atlas(props) {
   })
   const panelTiles = createMemo(() => {
     const e = openEntryObj()
-    return e ? atlasTiles(openKind(), e, panelData(), store.serverUrl) : { tiles: [], titles: [] }
+    if (!e) return { tiles: [], titles: [] }
+    return atlasTiles(openKind(), e, panelData(), store.serverUrl, openKind() === 'libraries' ? linkCur() : 0)
   })
   const clock = navClock(() => vis().showClock, tried)
   const clockX = () => (clock() && measured() ? 1782 - Math.round(textWidth(clock(), 24, 'medium')) : 1806)
