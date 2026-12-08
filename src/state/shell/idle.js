@@ -61,7 +61,7 @@ const saverAllowed = async () => {
   const store = getStore()
   const app = shellApp()
   if (!settings.get('screensaverEnabled') || !store || !store.authenticated || !app || held()) return false
-  if (shell.timesUp || SAVER_BLOCKERS[app.overlay] || SAVER_OFF.test((app.$router.state && app.$router.state.path) || '/')) return false
+  if (SAVER_BLOCKERS[app.overlay] || SAVER_OFF.test((app.$router.state && app.$router.state.path) || '/')) return false
   if (audio.playing) return settings.get('screensaverDuringAudio') === true
   return !(await videoPlaying())
 }
