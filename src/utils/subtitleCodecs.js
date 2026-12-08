@@ -4,8 +4,8 @@
 export const TEXT_SUBTITLE_CODECS = ['srt', 'subrip', 'vtt', 'webvtt', 'ass', 'ssa', 'sub', 'smi', 'sami', 'mov_text'];
 const ASS_SUBTITLE_CODECS = ['ass', 'ssa'];
 export const PGS_SUBTITLE_CODECS = ['pgssub', 'hdmv_pgs', 'hdmv_pgs_subtitle', 'pgs'];
-// Silo names them as ffprobe does (dvd_subtitle), Plex calls VobSub vobsub.
-export const BURN_IN_SUBTITLE_CODECS = ['dvdsub', 'dvd_subtitle', 'vobsub', 'dvbsub', 'dvb_subtitle', 'xsub'];
+// Silo names the DVD one as ffprobe does (dvd_subtitle).
+export const BURN_IN_SUBTITLE_CODECS = ['dvdsub', 'dvd_subtitle', 'dvbsub', 'dvb_subtitle'];
 
 export const isTextSubtitleCodec = (codec) => TEXT_SUBTITLE_CODECS.includes((codec || '').toLowerCase());
 export const isAssSubtitleCodec = (codec) => ASS_SUBTITLE_CODECS.includes((codec || '').toLowerCase());
