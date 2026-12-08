@@ -14,7 +14,7 @@ import AddServerButton from '../ui/components/account/AddServerButton.jsx'
 import {
   CARD_PAD, CODE_SIZE, FRAME_PAD, LINE, LOGO, TILE_GAP, TILE_H, addressRows, codeCells, descentShift, formatQuickConnectCode, foundRows, panelBox, stepCard, usersLayout,
 } from '../ui/components/account/loginCards.js'
-import { cssStops, loginColors, spacingFor, textWidth, themeDy } from '../ui/components/account/look.js'
+import { loginColors, spacingFor, textWidth, themeDy } from '../ui/components/account/look.js'
 import { siloNewPasswordIssue, siloNewPasswordMessage } from '../ui/components/account/siloNewPassword.js'
 import { usesNativeKeyboard } from '../ui/components/account/nativeInput.js'
 import { qrDataUrl } from '../ui/components/account/qr.js'
@@ -64,7 +64,7 @@ const NONE = '#00000000'
 const CODE_FONT = roboto('bold')
 // Corner to corner, which is 119 degrees on a 16:9 screen. The renderer's line runs the other way
 // round from CSS's, hence the half turn.
-const pageWash = () => ({ angle: ((119 + 180) * Math.PI) / 180, ...cssStops(loginColors().page, [0, 0.5, 1]) })
+const pageWash = () => ({ angle: ((119 + 180) * Math.PI) / 180, colors: loginColors().page, stops: [0, 0.5, 1] })
 const PANEL_SHADOW = { color: shadowColor('#0000008c'), x: 0, y: 40.07, blur: 100.17, spread: 0 }
 // The sign-in carousel always shows two faces either side, whatever its width.
 const USERS_REACH = 2

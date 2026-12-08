@@ -1,6 +1,6 @@
 import { onMount } from 'solid-js'
 import Ring from '../ui/components/Ring.jsx'
-import { cssStops, rawTheme } from '../ui/components/account/look.js'
+import { rawTheme } from '../ui/components/account/look.js'
 import { restore } from '../state/auth.js'
 import { getFromStorage } from '../services/storage.js'
 import { SETUP_QUESTION_KEYS, noteAnsweredSettings } from '../utils/setupWizardGate.js'
@@ -25,7 +25,8 @@ const wash = () => {
   const c = rawTheme().colors
   return {
     angle: ((135 + 180) * Math.PI) / 180,
-    ...cssStops([solid(c.background), solid(c.surface), solid(c.surfaceVariant)], [0, 0.5, 1]),
+    colors: [solid(c.background), solid(c.surface), solid(c.surfaceVariant)],
+    stops: [0, 0.5, 1],
   }
 }
 

@@ -8,7 +8,6 @@ import DiscoverRow from './DiscoverRow.jsx'
 import { posterMarks, textWidth } from '../../ui/components/seerr/look.js'
 import { modernCard } from '../../ui/components/home/cards.js'
 import { modernCardMetrics, posterSizeScale, homeRowSpacing } from '../../ui/components/home/modernCardLayout.js'
-import { cssStops } from '../../ui/components/account/gradient.js'
 import { keyed } from '../../ui/components/library/pageKit.js'
 import { fontFor, uiFont, cssShift } from '../../ui/text.js'
 import { theme, navOnLeft } from '../../ui/theme.js'
@@ -207,7 +206,7 @@ const tileCards = (config, items, sizes) => {
 const scrim = () => {
   const t = theme()
   const rgb = (t.isLight ? t.page : t.scrim).slice(0, 7)
-  return { angle: Math.PI * 2, ...cssStops(['cc', '54', 'de', 'de'].map((a) => hex(rgb + a)), [0, 0.25, 0.6, 1]) }
+  return { angle: Math.PI * 2, colors: ['cc', '54', 'de', 'de'].map((a) => hex(rgb + a)), stops: [0, 0.25, 0.6, 1] }
 }
 const COVER = { resizeMode: { type: 'cover' } }
 

@@ -3,7 +3,6 @@ import { navOnLeft, theme, rgba } from '../../theme.js'
 import { getPlatform } from '../../../platform.js'
 import { getPerfTier } from '../../../utils/perfTier.js'
 import { homeRowSpacing } from './modernCardLayout.js'
-import { cssStops } from '../account/gradient.js'
 import { hex } from '../../color.js'
 import { over } from './barMath.js'
 import { rowPartyColors } from '../party/partyColors.js'
@@ -78,7 +77,7 @@ export const homeLook = (s) => {
     placeholderTint: t.accentA(0.25),
     // The cards' placeholder wash, linear-gradient(135deg, accent 25%, accent 5% at 50%, transparent)
     // over the surface color, in the renderer's angle (CSS's plus 180 degrees).
-    placeholderWash: { angle: ((135 + 180) * Math.PI) / 180, ...cssStops([hex(t.accentA(0.25)), hex(t.accentA(0.05)), 0], [0, 0.5, 1]) },
+    placeholderWash: { angle: ((135 + 180) * Math.PI) / 180, colors: [hex(t.accentA(0.25)), hex(t.accentA(0.05)), 0], stops: [0, 0.5, 1] },
     skeleton: t.isGlass ? '#ffffff29' : t.os(0.14),
     background: t.background.slice(0, 7) + 'ff',
     scrim: t.scrim,

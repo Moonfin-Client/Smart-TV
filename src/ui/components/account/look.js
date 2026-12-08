@@ -73,8 +73,6 @@ export const wrapLines = (str, size, weight, maxW) => {
   return lines
 }
 
-export { cssStops } from './gradient.js'
-
 // A theme with a face of its own (8-bit Hero, Neon Pulse) sets these screens in that face. Text
 // placed for Roboto moves by the face's own line box, and Neon Pulse's body face carries 0.6px of
 // letter spacing. Both are zero for Roboto.
