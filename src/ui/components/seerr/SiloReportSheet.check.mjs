@@ -45,6 +45,11 @@ assert.equal(s.hint, 'Nope')
 assert.equal(s.hintIsError, true)
 
 assert.match(sheet({ silo: { ...silo, sharedWithTracker: true } }).notice, /issue tracker/)
+// With tracker categories, the notice follows the category picked.
+const tracked = { ...silo, sharedWithTracker: true, trackerCategories: ['metadata'] }
+assert.match(sheet({ silo: tracked, category: 'metadata' }).notice, /issue tracker/)
+assert.equal(sheet({ silo: tracked, category: 'video' }).notice, 'Only you and the admins can see your report.')
+assert.equal(sheet({ silo: { ...tracked, sharedWithTracker: false }, category: 'metadata' }).notice, 'Only you and the admins can see your report.')
 assert.equal(siloCategoryLabel('version'), 'Wrong version or edition')
 
 const err = (status, extra = {}) => Object.assign(new Error('x'), { status, ...extra })

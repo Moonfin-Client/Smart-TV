@@ -108,17 +108,19 @@ const report = (id, st, over = {}) => ({
   const { reports: _r, activity: _a, ...listed } = queued
   let patches = 0
   let deletes = 0
+  let patchRefusal = 412
+  let statusNow = 'open'
   const { seerr, calls } = setup({
     'GET /api/v2/admin/requests/capabilities': {},
     'GET /api/v2/account/me': { id: '1', username: 'admin' },
     'GET /api/v2/issues/status': status({ allowed: false }),
     'GET /api/v2/admin/issues': { items: [listed] },
     'GET /api/v2/admin/issues/counts': { open: 4, resolved: 2, dismissed: 1 },
-    'GET /api/v2/admin/issues/9': () => ({ ...queued, etag: patches ? 'v2' : 'v1' }),
+    'GET /api/v2/admin/issues/9': () => ({ ...queued, status: statusNow, etag: patches ? 'v2' : 'v1' }),
     'POST /api/v2/admin/issues/9/replies': {},
     'PATCH /api/v2/admin/issues/9': () => {
       patches++
-      throw refused(412)
+      throw refused(patchRefusal)
     },
     'DELETE /api/v2/admin/issues/9': (o) => {
       // A comment since the last read made the etag stale once.
@@ -144,11 +146,16 @@ const report = (id, st, over = {}) => ({
   assert.deepEqual(calls.filter((c) => c.path === 'library').map((c) => c.ids), ['m-1'])
   await seerr.request(`/issue/${it.id}/comment`, { method: 'POST', body: { message: 'On it' } })
   assert.deepEqual(calls.find((c) => c.path === '/api/v2/admin/issues/9/replies').body, { body: 'On it' })
-  // A stale etag (412) is read again and tried once more. Still refused, it answers with the issue as it is now.
-  const after = await seerr.request(`/issue/${it.id}/resolved`, { method: 'POST' })
+  // A stale etag (412) is read again and tried once more. Refused again, the change fails so the screen can say so.
+  await assert.rejects(seerr.request(`/issue/${it.id}/resolved`, { method: 'POST' }), (e) => e.status === 412)
   const tries = calls.filter((c) => c.method === 'PATCH')
   assert.deepEqual(tries.map((c) => [c.body.status, c.headers['If-Match']]), [['resolved', 'v1'], ['resolved', 'v2']])
-  assert.equal(after.id, it.id)
+  // Silo refuses a change the issue already has (409), like one another admin made. That's done, not a failure.
+  patchRefusal = 409
+  statusNow = 'resolved'
+  const after = await seerr.request(`/issue/${it.id}/resolved`, { method: 'POST' })
+  assert.deepEqual([after.id, after.status], [it.id, 2])
+  await assert.rejects(seerr.request(`/issue/${it.id}/open`, { method: 'POST' }), (e) => e.status === 409, 'a 409 without the change still fails')
   await seerr.request(`/issue/${it.id}`, { method: 'DELETE' })
   assert.deepEqual(calls.filter((c) => c.method === 'DELETE').map((c) => c.headers['If-Match']), ['v2'], 'the etag from the last read')
   // Seerr's create never reaches the list on Silo.

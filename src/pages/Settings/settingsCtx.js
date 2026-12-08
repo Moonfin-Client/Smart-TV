@@ -98,6 +98,7 @@ const blank = () => ({
 const seerrCtx = (state) => ({
   isEnabled: !!state.enabled,
   isAuthenticated: !!state.authenticated,
+  issuesOnly: !!state.issuesOnly,
   isMoonfin: true,
   variant: 'seerr',
   displayName: state.displayName,

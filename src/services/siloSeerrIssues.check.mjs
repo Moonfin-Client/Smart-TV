@@ -25,7 +25,9 @@ const setup = (routes) => {
 
 const statusFor = (answer) => setup({ 'GET /api/v2/issues/status': answer }).seerr.issueStatus()
 const on = { state: 'available', allowed: true, categories: ['video', 'audio', 'subtitles', 'metadata', 'version', 'other'], comments_supported: true, shared_with_tracker: true }
-assert.deepEqual(await statusFor(on), { available: true, allowed: true, categories: on.categories, commentsSupported: true, sharedWithTracker: true })
+assert.deepEqual(await statusFor(on), { available: true, allowed: true, categories: on.categories, commentsSupported: true, sharedWithTracker: true, trackerCategories: [] })
+// Silo can name the categories the tracker gets.
+assert.deepEqual((await statusFor({ ...on, tracker_categories: ['video', 4, 'audio'] })).trackerCategories, ['video', 'audio'])
 
 // Off, not allowed, no categories, no feature (404) or turned off (409): not allowed.
 for (const answer of [{ ...on, state: 'disabled' }, { ...on, allowed: false }, { ...on, categories: [] }, refused(404), refused(409, 'capability_disabled')]) {
@@ -39,6 +41,21 @@ assert.equal(flaky.issuesShown(), true)
 routes['GET /api/v2/issues/status'] = refused(500)
 await assert.rejects(flaky.issueStatus(), (e) => e.status === 500)
 assert.equal(flaky.issuesShown(), false)
+
+// With requests off, issues that are on still open the Issues tab alone. That's decided only from a status Silo
+// answered, and requests that are on never make it issues only.
+const requestsOff = (issues) => setup({ 'GET /api/v2/requests/status': { requests_enabled: false }, 'GET /api/v2/issues/status': issues }).seerr.status()
+assert.equal((await requestsOff(on)).issuesOnly, true)
+assert.equal((await requestsOff({ ...on, allowed: false })).issuesOnly, false)
+assert.equal((await requestsOff(refused(409, 'capability_disabled'))).issuesOnly, false)
+assert.equal((await requestsOff(refused(500))).issuesOnly, false)
+const requestsOn = await setup({
+  'GET /api/v2/requests/status': { requests_enabled: true },
+  'GET /api/v2/admin/requests/capabilities': refused(403),
+  'GET /api/v2/account/me': { id: '7', username: 'viewer' },
+  'GET /api/v2/issues/status': on,
+}).seerr.status()
+assert.deepEqual([requestsOn.authenticated, requestsOn.issuesOnly], [true, false])
 
 // The report names the title by its library id, trims the text and leaves an empty one out.
 const s = setup({ 'POST /api/v2/issues': { id: '9' } })

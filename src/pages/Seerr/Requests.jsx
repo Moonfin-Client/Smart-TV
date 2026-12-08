@@ -13,7 +13,7 @@ import { textWidth } from '../../ui/components/seerr/look.js'
 import { GRID, ISSUE_ROW, issueRow, requestTile, splitRequester, tileHeight } from '../../ui/components/seerr/RequestsModels.js'
 import { focusNav } from '../../app/focus.js'
 import { router } from '../../app/router.js'
-import { getStore } from '../../state/store.js'
+import { getStore, toast } from '../../state/store.js'
 import * as seerrApi from '../../services/seerrApi.js'
 import { getServerType } from '../../services/jellyfinApi.js'
 import hydrateRequestMediaItems from '../../utils/seerrHydration.js'
@@ -71,6 +71,8 @@ export default function Requests(props) {
   const [checkSlow, setCheckSlow] = createSignal(false)
   const [counts, setCounts] = createSignal({ pending: 0, open: 0 })
   const [perms, setPerms] = createSignal(null)
+  // Silo with requests off but issues on shows only the Issues tab.
+  const [issuesOnly, setIssuesOnly] = createSignal(false)
   const [me, setMe] = createSignal(null)
   const [zone, setZone] = createSignal('list')
   const [tabCur, setTabCur] = createSignal(props.tab === 'issues' ? 1 : 0)
@@ -109,9 +111,11 @@ export default function Requests(props) {
 
   const t = () => theme()
   const tabs = createMemo(() => {
+    const issuesTab = { id: 'issues', label: $L('Issues'), count: counts().open }
+    if (issuesOnly()) return [issuesTab]
     const list = [{ id: 'requests', label: $L('Requests'), count: counts().pending }]
     // Silo's issues show once its status says they're on.
-    if (getServerType() !== 'silo' || seerrApi.canViewIssues(perms())) list.push({ id: 'issues', label: $L('Issues'), count: counts().open })
+    if (getServerType() !== 'silo' || seerrApi.canViewIssues(perms())) list.push(issuesTab)
     return list
   })
   const tabsH = () => (tabs().some((tab) => tab.count > 0) ? 64 : 59)
@@ -413,7 +417,13 @@ export default function Requests(props) {
     clearTimeout(my.checkTimer)
     if (!my.alive) return
     my.queues = !!(seerr.pluginInfo && seerr.pluginInfo.arrQueueAvailable === true)
-    if (!seerr.authenticated) {
+    if (seerr.issuesOnly) {
+      batch(() => {
+        setIssuesOnly(true)
+        setView('issues')
+        setTabCur(0)
+      })
+    } else if (!seerr.authenticated) {
       batch(() => {
         setAuthed(false)
         setLoading(false)
@@ -583,6 +593,7 @@ export default function Requests(props) {
       if (my.alive) onThreadChanged(fresh || { id: issue.id, status: open ? ISSUE_STATUS.RESOLVED : ISSUE_STATUS.OPEN })
     } catch (e) {
       console.error('[SeerrRequests] Issue status change failed:', e && e.message)
+      toast($L("Couldn't update this issue. Try again."))
     }
   }
   const onThreadClose = () => {

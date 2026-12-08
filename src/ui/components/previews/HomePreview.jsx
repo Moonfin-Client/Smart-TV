@@ -66,7 +66,7 @@ const previewEntries = (s, store, rail, hasLiveTv) => {
       showGenres: s.showGenresButton !== false,
       showFavorites: s.showFavoritesButton !== false,
       showLiveTv,
-      showSeerr: !kids && !!seerr.enabled && s.showSeerrButton !== false,
+      showSeerr: !kids && !!(seerr.enabled || seerr.issuesOnly) && s.showSeerrButton !== false,
       showCalendar: !kids && s.showCalendarButton !== false && !!(seerr.pluginInfo && seerr.pluginInfo.calendarAvailable === true),
       showSyncPlay: !kids && s.syncplayEnabled !== false && s.showSyncPlayButton !== false,
       navLibraries,

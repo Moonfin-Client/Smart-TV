@@ -4,6 +4,7 @@ import $L from '../../../services/i18n.js'
 import { fontFor } from '../../text.js'
 import { api } from '../../../services/jellyfinApi.js'
 import * as seerrApi from '../../../services/seerrApi.js'
+import { seerrState } from '../../../state/seerr.js'
 import { isGameLibrary } from '../../../utils/gameLibrary.js'
 import { isLiveTvLibrary } from '../../../utils/liveTvLibrary.js'
 import { modernCardImageUrl } from '../home/cardArtwork.js'
@@ -27,6 +28,8 @@ export const atlasLinks = (kind, entry, allLibraries) => {
   if (kind === 'libraries') return entry.libraries.map((lib) => go(lib.label, lib))
   if (kind === 'livetv') return [go($L('Guide'), { route: '/livetv', view: 'livetv' }), go($L('Recordings'), { route: '/recordings' })]
   if (kind === 'discover') {
+    // Silo with requests off has no Discover or trending titles, only the Issues tab the entry opens.
+    if (seerrState().issuesOnly) return [go($L('Issues'), { route: '/seerr/requests', view: 'seerr' })]
     return [
       go($L('Trending'), { route: '/seerr', view: 'seerr' }),
       go($L('Popular Movies'), { route: '/seerr/browse/all/movie/0', view: 'seerr' }),
@@ -50,6 +53,7 @@ const cache = {}
 
 export const loadAtlasPanel = async (kind, entry, serverUrl) => {
   const key = `${serverUrl}|${entry.key}`
+  if (kind === 'discover' && seerrState().issuesOnly) return {}
   if (cache[key]) return cache[key]
   let failed = false
   const soft = (p) =>

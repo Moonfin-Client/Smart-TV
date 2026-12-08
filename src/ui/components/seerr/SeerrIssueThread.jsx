@@ -9,6 +9,7 @@ import { theme } from '../../theme.js'
 import { textWidth } from './look.js'
 import { fade, issueScope, issueTypeLabel, reportedByLabel, statusChip, threadComments } from './RequestsModels.js'
 import * as seerrApi from '../../../services/seerrApi.js'
+import { toast } from '../../../state/store.js'
 import { ISSUE_STATUS, getIssueStatusInfo } from '../../../utils/seerrStatus.js'
 import { issueActions } from '../../../pages/Seerr/requestActions.js'
 
@@ -160,6 +161,7 @@ export default function SeerrIssueThread(props) {
       if (alive) apply(fresh || { ...issue, status: open ? ISSUE_STATUS.RESOLVED : ISSUE_STATUS.OPEN })
     } catch (e) {
       console.warn('[SeerrIssueThread] Status change failed:', e && e.message)
+      toast($L("Couldn't update this issue. Try again."))
     } finally {
       if (alive) setBusy(false)
     }
@@ -175,6 +177,7 @@ export default function SeerrIssueThread(props) {
       close()
     } catch (e) {
       console.warn('[SeerrIssueThread] Delete failed:', e && e.message)
+      toast($L("Couldn't update this issue. Try again."))
       if (!alive) return
       setBusy(false)
       setArmed(false)

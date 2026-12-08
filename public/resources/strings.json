@@ -3407,5 +3407,7 @@
     "Subtitles: Off": "Subtitles: Off",
     "Subtitles: {track}": "Subtitles: {track}",
     "No subtitles available": "No subtitles available",
-    "New Episode": "New Episode"
+    "New Episode": "New Episode",
+    "Couldn't update this issue. Try again.": "Couldn't update this issue. Try again.",
+    "Playback queue": "Playback queue"
 }

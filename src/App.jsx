@@ -40,7 +40,7 @@ import { startConnection } from './state/shell/connection.js'
 import { releaseVideos, startLifecycle } from './state/shell/lifecycle.js'
 import { dismissUpdate, scheduleUpdateCheck } from './state/shell/update.js'
 import { requestExit } from './state/shell/exit.js'
-import { checkSeerr } from './state/seerr.js'
+import { checkSeerr, seerrState } from './state/seerr.js'
 import { configureIncomplete } from './ui/components/livetv/incompleteSetup.js'
 import { loadSavedThemes, theme } from './ui/theme.js'
 import { getPlatform, isVega } from './platform.js'
@@ -384,6 +384,8 @@ const Shell = (props) => {
         return false
       }
       if (KIDS_BLOCKED.test(to.path) && isKidsMode(settings.all())) return '/home'
+      // Silo with requests off has nothing to discover, only its issues.
+      if (to.path === '/seerr' && seerrState().issuesOnly) return '/seerr/requests'
     },
     afterEach(to) {
       syncChat()

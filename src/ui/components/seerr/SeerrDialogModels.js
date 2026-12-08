@@ -136,6 +136,12 @@ const SILO_CATEGORY_LABELS = {
 export const siloCategoryLabel = (category) =>
   (Object.prototype.hasOwnProperty.call(SILO_CATEGORY_LABELS, category) ? SILO_CATEGORY_LABELS[category] : () => $L('Other'))()
 
+// When the admins share reports with their issue tracker and list no categories, every category goes to it.
+const goesToTracker = (silo, category) => {
+  const only = silo.trackerCategories || []
+  return !!silo.sharedWithTracker && (!only.length || only.indexOf(category) >= 0)
+}
+
 export const siloReportSheet = ({ g }) => {
   const text = g.message.trim()
   const required = g.category === 'other'
@@ -158,7 +164,7 @@ export const siloReportSheet = ({ g }) => {
     submitting: g.submitting,
     hint,
     hintIsError: Boolean(g.error || tooLong),
-    notice: g.silo.sharedWithTracker
+    notice: goesToTracker(g.silo, g.category)
       ? $L("Only you and the admins can see your report in Silo. It's also sent, with your name, to the issue tracker the admins use.")
       : $L('Only you and the admins can see your report.'),
   }

@@ -69,7 +69,7 @@ const loadSiloIssues = async (item) => {
   const status = await seerrApi.siloIssueStatus().catch(() => ({ allowed: false }))
   if (!status) return undefined
   if (!status.allowed) return null
-  return { kind, contentId: item.Id, categories: status.categories, sharedWithTracker: status.sharedWithTracker }
+  return { kind, contentId: item.Id, categories: status.categories, sharedWithTracker: status.sharedWithTracker, trackerCategories: status.trackerCategories }
 }
 
 // `showsSection` is the viewer's detail sections setting.

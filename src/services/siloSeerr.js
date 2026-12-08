@@ -233,10 +233,15 @@ export const createSiloSeerr = ({call, library = null, baseUrl = '', random = Ma
 		const answer = await get('/requests/status');
 		removeFailed = answer.remove_failed_supported === true;
 		const enabled = answer.requests_enabled === true;
+		const authenticated = enabled && answer.allowed !== false;
 		const user = enabled ? await currentUser() : null;
+		// Silo keeps issues apart from requests, so with requests off they can still be on, and then only the Issues
+		// tab shows. Only a status Silo actually answered can turn it on.
+		const issuesOnly = !authenticated && await issueStatus().then((s) => s.allowed, () => false);
 		return {
 			enabled,
-			authenticated: enabled && answer.allowed !== false,
+			authenticated,
+			issuesOnly,
 			seerrUserId: user?.id ?? null,
 			displayName: user?.displayName ?? null,
 			permissions: user?.permissions ?? 0
@@ -747,7 +752,7 @@ export const createSiloSeerr = ({call, library = null, baseUrl = '', random = Ma
 	// read as not allowed. The last answer is kept for the Issues tab, which reads it with every first page. Any other
 	// failure forgets it, so the Discover shortcut hides along with the tab.
 	let issueState = null;
-	const ISSUES_OFF = {available: false, allowed: false, categories: [], commentsSupported: false, sharedWithTracker: false};
+	const ISSUES_OFF = {available: false, allowed: false, categories: [], commentsSupported: false, sharedWithTracker: false, trackerCategories: []};
 	const issueStatus = async ({refresh = true} = {}) => {
 		if (issueState && !refresh) return issueState;
 		let answer;
@@ -765,7 +770,9 @@ export const createSiloSeerr = ({call, library = null, baseUrl = '', random = Ma
 			allowed: available && answer.allowed === true && categories.length > 0,
 			categories,
 			commentsSupported: answer.comments_supported === true,
-			sharedWithTracker: answer.shared_with_tracker === true
+			sharedWithTracker: answer.shared_with_tracker === true,
+			// These are the categories sent to the tracker when it's shared. None listed means every one.
+			trackerCategories: list(answer.tracker_categories).filter((c) => typeof c === 'string')
 		};
 		return issueState;
 	};
@@ -935,8 +942,12 @@ export const createSiloSeerr = ({call, library = null, baseUrl = '', random = Ma
 		try {
 			await guarded(key, (headers) => call(path, {method: 'PATCH', headers, body: {status}}));
 		} catch (err) {
-			// If it changed again between the two tries, the thread shows it as it is now.
-			if (err.status !== 412) throw err;
+			// Silo refuses a change the issue already has, like one another admin made after this list loaded. That's
+			// done, not a failure.
+			if (err.status !== 409) throw err;
+			const now = await readIssue(key);
+			if (now.status !== (status === 'open' ? ISSUE_OPEN : ISSUE_RESOLVED)) throw err;
+			return now;
 		}
 		return readIssue(key);
 	};
