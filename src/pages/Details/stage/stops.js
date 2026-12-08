@@ -21,7 +21,7 @@ const unownedStatus = (entry) => {
   return status >= MEDIA_STATUS.PENDING && status <= MEDIA_STATUS.AVAILABLE ? status : null
 }
 
-const poster = (server, s, seerrCard) => (entry, i) => {
+export const poster = (server, s, seerrCard) => (entry, i) => {
   const ud = entry.UserData || {}
   const played = ud.PlayedPercentage
   const status = seerrCard && seerrBadgeStyle(s) === 'badge' && s.showSeerrAvailabilityBadges !== false ? unownedStatus(entry) : null

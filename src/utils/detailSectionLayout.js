@@ -15,6 +15,7 @@ const STAGE = 'v6';
 const PREMIERE = 'v7';
 const QUICK_LOOK = 'v8';
 const FROST = 'v9';
+const MARQUEE = 'v10';
 
 // Where a section sits on the settings screen. The Seerr group takes the Seerr display name.
 export const DETAIL_SECTION_GROUPS = [
@@ -32,39 +33,40 @@ export const DETAIL_SECTION_GROUPS = [
 //
 // Labels are plain English and get translated where they're shown, with $L(section.label).
 const DETAIL_SECTIONS = [
-	{id: 'logo', label: 'Logo', subtitle: 'Shows the title as text when off', group: 'header', styles: [CLASSIC, MODERN, SPOTLIGHT, NOUVEAU, MINIMALIST, STAGE, PREMIERE]},
-	{id: 'tagline', label: 'Tagline', group: 'header', styles: [CLASSIC, MODERN, SPOTLIGHT, STAGE, PREMIERE]},
+	{id: 'logo', label: 'Logo', subtitle: 'Shows the title as text when off', group: 'header', styles: [CLASSIC, MODERN, SPOTLIGHT, NOUVEAU, MINIMALIST, STAGE, PREMIERE, MARQUEE]},
+	{id: 'tagline', label: 'Tagline', group: 'header', styles: [CLASSIC, MODERN, SPOTLIGHT, STAGE, PREMIERE, MARQUEE]},
 	{id: 'poster', label: 'Poster', group: 'header', styles: [CLASSIC]},
-	{id: 'versionBadge', label: 'Version badge', group: 'header', styles: [SPOTLIGHT]},
+	{id: 'versionBadge', label: 'Version badge', group: 'header', styles: [SPOTLIGHT, MARQUEE]},
 	{id: 'upNext', label: 'Next Up', group: 'header', styles: [CLASSIC, MODERN]},
-	{id: 'cast', label: 'Cast', subtitle: 'Also on collection pages', group: 'sections', styles: [CLASSIC, MODERN, SPOTLIGHT, NOUVEAU, STAGE, PREMIERE, FROST]},
-	{id: 'crew', label: 'Directors & writers', group: 'sections', styles: [CLASSIC, MODERN, SPOTLIGHT, NOUVEAU, STAGE, PREMIERE, FROST]},
-	{id: 'studios', label: 'Studios', group: 'sections', styles: [CLASSIC, MODERN, SPOTLIGHT, NOUVEAU, STAGE, PREMIERE, FROST]},
-	{id: 'chapters', label: 'Chapters', group: 'sections', styles: [CLASSIC, MODERN, SPOTLIGHT, NOUVEAU]},
-	{id: 'extras', label: 'Extras', group: 'sections', styles: [CLASSIC, MODERN, SPOTLIGHT, NOUVEAU, STAGE, PREMIERE, FROST]},
-	{id: 'collections', label: 'Collections', group: 'sections', styles: [CLASSIC, MODERN, SPOTLIGHT, NOUVEAU, STAGE, PREMIERE]},
-	{id: 'moreLikeThis', label: 'More Like This', subtitle: 'Also similar albums and artists', group: 'sections', styles: [CLASSIC, MODERN, SPOTLIGHT, NOUVEAU, STAGE, PREMIERE, FROST]},
+	{id: 'cast', label: 'Cast', subtitle: 'Also on collection pages', group: 'sections', styles: [CLASSIC, MODERN, SPOTLIGHT, NOUVEAU, STAGE, PREMIERE, FROST, MARQUEE]},
+	{id: 'crew', label: 'Directors & writers', group: 'sections', styles: [CLASSIC, MODERN, SPOTLIGHT, NOUVEAU, STAGE, PREMIERE, FROST, MARQUEE]},
+	{id: 'studios', label: 'Studios', group: 'sections', styles: [CLASSIC, MODERN, SPOTLIGHT, NOUVEAU, STAGE, PREMIERE, FROST, MARQUEE]},
+	{id: 'chapters', label: 'Chapters', group: 'sections', styles: [CLASSIC, MODERN, SPOTLIGHT, NOUVEAU, MARQUEE]},
+	{id: 'extras', label: 'Extras', group: 'sections', styles: [CLASSIC, MODERN, SPOTLIGHT, NOUVEAU, STAGE, PREMIERE, FROST, MARQUEE]},
+	{id: 'collections', label: 'Collections', group: 'sections', styles: [CLASSIC, MODERN, SPOTLIGHT, NOUVEAU, STAGE, PREMIERE, MARQUEE]},
+	{id: 'moreLikeThis', label: 'More Like This', subtitle: 'Also similar albums and artists', group: 'sections', styles: [CLASSIC, MODERN, SPOTLIGHT, NOUVEAU, STAGE, PREMIERE, FROST, MARQUEE]},
 	{id: 'reviews', label: 'Reviews', group: 'sections', styles: [CLASSIC, MODERN, SPOTLIGHT, NOUVEAU]},
 	{id: 'moreEpisodes', label: 'More episodes', subtitle: 'On episode pages', group: 'sections', styles: [CLASSIC, MODERN, SPOTLIGHT, STAGE, PREMIERE, FROST]},
-	{id: 'mediaInfo', label: 'Media info', subtitle: 'File, streams and Direct Play check', group: 'sections', styles: [MODERN, SPOTLIGHT, NOUVEAU, FROST]},
-	{id: 'seerrGenresTags', label: 'Genres & tags', group: 'seerr', styles: [CLASSIC, MODERN, SPOTLIGHT, NOUVEAU, STAGE, PREMIERE, FROST]},
-	{id: 'seerrStats', label: 'Stats', group: 'seerr', styles: [CLASSIC, MODERN, SPOTLIGHT, NOUVEAU, STAGE, PREMIERE, FROST]},
-	{id: 'seerrStreaming', label: 'Streaming services', group: 'seerr', styles: [CLASSIC, MODERN, SPOTLIGHT, NOUVEAU, STAGE, PREMIERE, FROST]},
-	{id: 'seerrRecommendations', label: 'Recommendations', group: 'seerr', styles: [CLASSIC, MODERN, SPOTLIGHT, NOUVEAU, STAGE, PREMIERE, FROST]},
-	{id: 'seerrSimilar', label: 'Similar titles', group: 'seerr', styles: [CLASSIC, MODERN, SPOTLIGHT, NOUVEAU, STAGE, PREMIERE, FROST]},
-	{id: 'seerrCollection', label: 'Collection banner', group: 'seerr', styles: [CLASSIC, MODERN]},
-	{id: 'seerrPersonAppearances', label: 'Appearances', subtitle: 'On person pages', group: 'seerr', styles: [CLASSIC, MODERN, SPOTLIGHT, NOUVEAU]},
-	{id: 'seerrPersonCrew', label: 'Crew credits', subtitle: 'On person pages', group: 'seerr', styles: [CLASSIC, MODERN, SPOTLIGHT, NOUVEAU]},
-	{id: 'biography', label: 'Biography', group: 'person', styles: [CLASSIC, MODERN, SPOTLIGHT, NOUVEAU]},
-	{id: 'birthplace', label: 'Birthplace', group: 'person', styles: [CLASSIC, MODERN, SPOTLIGHT, NOUVEAU]},
-	{id: 'guestAppearances', label: 'Guest appearances', group: 'person', styles: [CLASSIC, MODERN, SPOTLIGHT, NOUVEAU]},
-	{id: 'musicVideos', label: 'Music videos', group: 'person', styles: [CLASSIC, MODERN, SPOTLIGHT, NOUVEAU]},
+	{id: 'mediaInfo', label: 'Media info', subtitle: 'File, streams and Direct Play check', group: 'sections', styles: [MODERN, SPOTLIGHT, NOUVEAU, FROST, MARQUEE]},
+	{id: 'seerrGenresTags', label: 'Genres & tags', group: 'seerr', styles: [CLASSIC, MODERN, SPOTLIGHT, NOUVEAU, STAGE, PREMIERE, FROST, MARQUEE]},
+	{id: 'seerrStats', label: 'Stats', group: 'seerr', styles: [CLASSIC, MODERN, SPOTLIGHT, NOUVEAU, STAGE, PREMIERE, FROST, MARQUEE]},
+	{id: 'seerrStreaming', label: 'Streaming services', group: 'seerr', styles: [CLASSIC, MODERN, SPOTLIGHT, NOUVEAU, STAGE, PREMIERE, FROST, MARQUEE]},
+	{id: 'seerrRecommendations', label: 'Recommendations', group: 'seerr', styles: [CLASSIC, MODERN, SPOTLIGHT, NOUVEAU, STAGE, PREMIERE, FROST, MARQUEE]},
+	{id: 'seerrSimilar', label: 'Similar titles', group: 'seerr', styles: [CLASSIC, MODERN, SPOTLIGHT, NOUVEAU, STAGE, PREMIERE, FROST, MARQUEE]},
+	{id: 'seerrCollection', label: 'Collection banner', group: 'seerr', styles: [CLASSIC, MODERN, MARQUEE]},
+	{id: 'seerrPersonAppearances', label: 'Appearances', subtitle: 'On person pages', group: 'seerr', styles: [CLASSIC, MODERN, SPOTLIGHT, NOUVEAU, MARQUEE]},
+	{id: 'seerrPersonCrew', label: 'Crew credits', subtitle: 'On person pages', group: 'seerr', styles: [CLASSIC, MODERN, SPOTLIGHT, NOUVEAU, MARQUEE]},
+	{id: 'biography', label: 'Biography', group: 'person', styles: [CLASSIC, MODERN, SPOTLIGHT, NOUVEAU, MARQUEE]},
+	{id: 'birthplace', label: 'Birthplace', group: 'person', styles: [CLASSIC, MODERN, SPOTLIGHT, NOUVEAU, MARQUEE]},
+	{id: 'guestAppearances', label: 'Guest appearances', group: 'person', styles: [CLASSIC, MODERN, SPOTLIGHT, NOUVEAU, MARQUEE]},
+	{id: 'musicVideos', label: 'Music videos', group: 'person', styles: [CLASSIC, MODERN, SPOTLIGHT, NOUVEAU, MARQUEE]},
 	{id: 'playlistOrder', label: 'Playlist order', group: 'collection', styles: [MODERN, SPOTLIGHT, NOUVEAU]}
 ];
 
 // Whether picking `style` can put a section on screen. Minimalist only draws video and collection
 // pages and hands every other page to Spotlight, so it also shows whatever Spotlight does on those.
 // Stage, Premiere and Frost hand people to Modern the same way, and Quick Look's full page is Modern.
+// Marquee draws people itself.
 const DRAWN_BY_MODERN = ['seerrPersonAppearances', 'seerrPersonCrew'];
 const isAvailableIn = (section, style) =>
 	section.styles.includes(style) ||

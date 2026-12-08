@@ -65,7 +65,8 @@ export const STEP_INFO = {
 			{value: 'v6', label: $L('Stage'), desc: $L('The poster up front, with play under it and the details beside it.')},
 			{value: 'v7', label: $L('Premiere'), desc: $L('The title centered over a full screen backdrop, with everything else down the page.')},
 			{value: 'v8', label: $L('Quick Look'), desc: $L('A drawer over the screen you were on, with play and the basics, and the full page a press away.')},
-			{value: 'v9', label: $L('Frost'), desc: $L('The title in a glass window over its blurred art, with tabs under the buttons.')}
+			{value: 'v9', label: $L('Frost'), desc: $L('The title in a glass window over its blurred art, with tabs under the buttons.')},
+			{value: 'v10', label: $L('Marquee'), desc: $L('Lit tabs over the title, a ticket to play, and each part of the page behind its own tab.')}
 		]
 	},
 	// The tour's rows are the built-in themes, which the wizard reads from the

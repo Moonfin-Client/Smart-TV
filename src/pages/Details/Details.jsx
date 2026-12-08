@@ -89,6 +89,7 @@ import { PLAYED_ALL, PLAYLIST_SORT_ORDER, PLAYLIST_SORT_RANDOM, SORT_DIR_ASC, so
 import { scrollFor } from './modern/scroll.js'
 import { drawsMinimalist } from './minimalist/minimalistRules.js'
 import { drawsStage } from './stage/stageRules.js'
+import { drawsMarquee, marqueeSeasonEpisodes, setMarqueeOpenOn } from './marquee/marqueeRules.js'
 import { STYLES, MODALS } from './parts.js'
 import { detailOriginalTitleSubtitle, eligibleOriginalTitle, formatInlineTitle } from '../../utils/originalTitle.js'
 
@@ -155,7 +156,7 @@ export default function Details(props) {
   const texts = byKey(() => hero().texts, GONE)
 
   // What this page holds about one item, outside the signals.
-  const m = { gen: 0 }
+  const m = { gen: 0, picks: {} }
   const refs = {}
   let styled = null
   let modals = null
@@ -177,10 +178,11 @@ export default function Details(props) {
     // Quick Look draws its drawer only for what Stage draws, and its full page is Modern.
     if (props.quickLook) return STYLES.v8 ? 'v8' : 'v2'
     if (st === 'v8') return 'v2'
-    if (st === 'v2' || (it && it.Type === 'Playlist' && st !== 'v1')) return 'v2'
+    if (st === 'v2' || (it && it.Type === 'Playlist' && st !== 'v1' && st !== 'v10')) return 'v2'
     // Minimalist hands what it doesn't draw to Spotlight, and Stage, Premiere and Frost to Modern.
     if (it && st === 'v5' && !drawsMinimalist(it.Type)) return STYLES.v3 ? 'v3' : 'v2'
     if (it && (st === 'v6' || st === 'v7' || st === 'v9') && !drawsStage(it.Type)) return 'v2'
+    if (it && st === 'v10' && !drawsMarquee(it.Type)) return 'v2'
     return STYLES[st] ? st : 'v2'
   }
   const pickStyle = (it) => {
@@ -202,6 +204,10 @@ export default function Details(props) {
     m.pickedSeason = null
     m.seasonExtras = {}
     m.seriesEpisodesRead = false
+    // Marquee's picks are the episodes and seasons it has read in full (pickView). The one its strip
+    // last acted on gets the modals' answers.
+    m.picks = {}
+    m.actTarget = null
     // An item from another server is read, drawn and acted on through that server.
     m.api = apiFor(props.server)
     m.srv = (props.server && props.server._serverUrl) || getServerUrl()
@@ -263,6 +269,7 @@ export default function Details(props) {
     // The card's backdrop draws first. The rest stays hidden until the record lands, since the
     // record adds lines a card lacks and the text would move.
     const card = pre && !props.autoPlay ? await cardToShow(props.card, props.id) : null
+    if (card && marqueeRedirect(card)) return
     if (card) {
       await whenReady()
       if (!ctx.alive()) return
@@ -290,6 +297,7 @@ export default function Details(props) {
       return
     }
     const item = rec.item
+    if (marqueeRedirect(item)) return
     // Quick Look's drawer leaves the song to the full page.
     if (!props.quickLook && isActive()) playThemeMusic(themeOwner, item, props.server)
     // The backdrop starts loading while the page lays out, so its decode (on the TV's main thread)
@@ -389,6 +397,17 @@ export default function Details(props) {
     m.ratingsDone = true
     maybeSettle(ctx)
   }
+  // Marquee opens a season or an episode as its show's page, on that season with the episode picked,
+  // in this page's place. It doesn't when the page was opened to play, in Quick Look, for a title only
+  // in Seerr, or from a page that's no longer on top. A card naming its show and season goes at once.
+  const marqueeRedirect = (it) => {
+    if (props.autoPlay || props.quickLook || props.mediatype || settings().detailScreenStyle !== 'v10') return false
+    const seasonId = it.Type === 'Season' ? it.Id : it.Type === 'Episode' ? it.SeasonId : null
+    if (!it.SeriesId || !seasonId || (page && getActivePage() !== page)) return false
+    setMarqueeOpenOn({ seriesId: it.SeriesId, seasonId, episodeId: it.Type === 'Episode' ? it.Id : null })
+    router.to(`/details/${it.SeriesId}`, detailsData(props.server), { replace: true })
+    return true
+  }
   const playOnArrival = () => {
     const it = m.item
     if (!autoPlay || !it || isSeerrOnlyItem(it)) return
@@ -446,10 +465,18 @@ export default function Details(props) {
     const next = userDataSync.apply(m.item)
     let changed = next !== m.item
     m.item = next
-    ;['seasons', 'episodes', 'similar', 'extras', 'seasonExtras', 'nextUp', 'collectionItems', 'playlistItems', 'albumTracks', 'artistAlbums'].forEach((k) => {
+    ;['seasons', 'episodes', 'seriesEpisodes', 'similar', 'extras', 'seasonExtras', 'nextUp', 'collectionItems', 'playlistItems', 'albumTracks', 'artistAlbums'].forEach((k) => {
       const v = userDataSync.applyAll(m.lists[k])
       if (v !== m.lists[k]) {
         m.lists[k] = v
+        changed = true
+      }
+    })
+    Object.keys(m.picks).forEach((id) => {
+      const pk = m.picks[id]
+      const v = pk.item && userDataSync.apply(pk.item)
+      if (v && v !== pk.item) {
+        pk.item = v
         changed = true
       }
     })
@@ -674,6 +701,9 @@ export default function Details(props) {
       serverName: m.copies ? m.copies.self._serverName || $L('Server') : '',
     }
 
+    m.input = actionInput
+    m.admin = admin
+
     // Every style but Modern draws in its own component, from what this page has worked out.
     if (props.quickLook && !drawsStage(t)) return openFullPage(it, true)
     const sty = pickStyle(it)
@@ -887,9 +917,11 @@ export default function Details(props) {
     if (dir === 'left' && navOnLeft()) focusNav()
     else if (dir === 'right' && untrack(un).show) focusZone('upnext')
   }
-  const onActionLong = (id) => {
+  const onActionLong = (id, target) => {
+    m.actTarget = target && m.item && target.Id !== m.item.Id ? target : null
     m.advancedResume = id === 'resume'
-    modal('openTracks', 'advanced', { item: m.item, tracks: m.tracks })
+    const h = holderOf(m.actTarget)
+    modal('openTracks', 'advanced', { item: h.item, tracks: h.tracks })
   }
   const onOverviewToggle = () => {
     setOverviewExpanded(!untrack(overviewExpanded))
@@ -935,10 +967,14 @@ export default function Details(props) {
     const seriesId = it && (it.Type === 'Series' ? it.Id : it.Type === 'Episode' ? it.SeriesId : null)
     if (!seriesId || isSeerrOnlyItem(it) || m.seriesEpisodesRead || m.lists.seriesEpisodes.length) return
     m.seriesEpisodesRead = true
+    if (m.lists.seriesEpisodesFailed) ctx.set({ seriesEpisodesFailed: false })
     const res = await m.api.getEpisodes(seriesId).catch(() => null)
     if (!ctx.alive()) return
     if (res) ctx.set({ seriesEpisodes: withoutBlockedItems(res.Items || [], it.OfficialRating) })
-    else m.seriesEpisodesRead = false
+    else {
+      m.seriesEpisodesRead = false
+      ctx.set({ seriesEpisodesFailed: true })
+    }
   }
   // Styles call this with the season they show as they draw. A season folder can hold extras of its
   // own, which follow the show's. Each season is read once, after the draw.
@@ -996,11 +1032,12 @@ export default function Details(props) {
   // so with a room, or with neither, the title is picked for the room, opening one when there's none. A room plays
   // files, so a series or season stands for the episode Play would start.
   let picking = false
-  const watchWithGroup = async () => {
-    const it = m.item
+  const watchWithGroup = async (pick) => {
+    const it = pick || m.item
     const room = party.watchParty.state().room
     if (party.isInGroup() && !room) {
-      play()
+      if (pick) playPick(pick, false)
+      else play()
       const g = party.state().group
       toast($L('Syncing playback to {groupName}').replace('{groupName}', (g && g.GroupName) || $L('SyncPlay Group')))
       return
@@ -1010,13 +1047,13 @@ export default function Details(props) {
     picking = true
     try {
       const suggested = !!(room && room.isVoting) && it.Type === 'Movie'
-      const target = it.Type === 'Series' || it.Type === 'Season' ? await episodeTarget() : it
+      const target = it.Type === 'Series' || it.Type === 'Season' ? await (pick ? seasonTarget(pick) : episodeTarget()) : it
       if (!target) {
         toast($L('No episodes found'))
         return
       }
       // The room plays the version picked on this page when the title is the page's own and has more than one.
-      const version = target === it && (it.MediaSources || []).length > 1 ? streamPicks().mediaSourceId : null
+      const version = target === it && (it.MediaSources || []).length > 1 ? streamPicks(pick).mediaSourceId : null
       const picked = await party.watchParty.pick(target, version)
       if (!picked) {
         toast(party.watchParty.state().error || $L('Unable to pick this for the Watch Party'))
@@ -1039,23 +1076,27 @@ export default function Details(props) {
     router.to(`/details/${copy.Id}`, detailsData(copy), { replace: true })
   }
 
-  const runAction = (id) => {
-    const it = m.item
-    if (!it) return
-    if (id === 'resume') playOwn(true)
-    else if (id === 'watchWithGroup') watchWithGroup()
-    else if (id === 'play') play()
-    else if (id === 'shuffle') shuffle()
+  // Marquee hands in the episode or season it has picked as `target`, and the action and the
+  // answers of the modal it opens go to that. Every other style leaves it out.
+  const runAction = (id, target) => {
+    if (!m.item) return
+    m.actTarget = target && target.Id !== m.item.Id ? target : null
+    const tg = m.actTarget
+    const it = tg || m.item
+    if (id === 'resume') playOwn(true, tg)
+    else if (id === 'watchWithGroup') watchWithGroup(tg)
+    else if (id === 'play') tg ? playPick(tg, false) : play()
+    else if (id === 'shuffle') shuffle(tg)
     else if (id === 'goToSeries' && it.Type === 'Book') {
       loadBookSeries(m.api, it)
         .then((series) => series && openBookSeries(router, series))
         .catch(() => {})
     } else if (id === 'goToSeries') router.to(`/details/${it.SeriesId}`, detailsData(props.server))
     else if (id === 'version' || id === 'audio' || id === 'subtitles')
-      modal('openTracks', id, { item: it, tracks: m.tracks, preferExternal: settings().preferExternalSubtitles === true })
+      modal('openTracks', id, { item: it, tracks: holderOf(tg).tracks, preferExternal: settings().preferExternalSubtitles === true })
     else if (id === 'server') switchServer()
     else if (id === 'trailer') modal('openTrailer', it)
-    else if (id === 'watched' || id === 'favorite') toggle(id)
+    else if (id === 'watched' || id === 'favorite') toggle(id, tg)
     else if (id === 'personalRating') modal('openRating', it, normalizeRatingStyle(settings().personalRatingStyle), ratingIntervalsOn(getServerType(), settings().personalRatingIntervals))
     else if (id === 'playlist') modal('openAddTo', 'playlist', it)
     else if (id === 'collection') modal('openAddTo', 'collection', it)
@@ -1078,23 +1119,29 @@ export default function Details(props) {
   }
   // The modals hand back what the viewer picked.
   const onTracksPicked = (kind, i) => {
+    const h = holderOf(m.actTarget)
     if (kind === 'version') {
-      if (i !== m.tracks.version) {
-        const ms = m.item.MediaSources[i]
+      if (i !== h.tracks.version) {
+        const ms = h.item.MediaSources[i]
         const audios = ((ms && ms.MediaStreams) || []).filter((x) => x.Type === 'Audio')
         const def = audios.findIndex((x) => x.Index === ms.DefaultAudioStreamIndex)
-        m.tracks = { version: i, audio: Math.max(0, def), subtitle: m.tracks.subtitle }
-        m.chosen = { audio: false, subtitle: false }
+        h.tracks = { version: i, audio: Math.max(0, def), subtitle: h.tracks.subtitle }
+        h.chosen = { audio: false, subtitle: false }
       }
-      m.chosen.version = true
+      h.chosen.version = true
     } else if (kind === 'audio') {
-      m.tracks = { ...m.tracks, audio: i }
-      m.chosen.audio = true
+      h.tracks = { ...h.tracks, audio: i }
+      h.chosen.audio = true
     } else {
-      m.tracks = { ...m.tracks, subtitle: i }
-      m.chosen.subtitle = true
+      h.tracks = { ...h.tracks, subtitle: i }
+      h.chosen.subtitle = true
     }
     paint()
+  }
+  // An action works on a loaded Marquee pick's item and tracks, else on the page's own.
+  const holderOf = (target) => {
+    const pk = target && m.picks[target.Id]
+    return pk && pk.item ? pk : m
   }
   // What the action circles' glass blurs: the backdrop, blurred by the server (10px at 1920 is 3
   // at 640), under the page's shade and scrim. Only Jellyfin and Emby blur on request.
@@ -1111,8 +1158,16 @@ export default function Details(props) {
   // Identify, artwork and Seerr's sheets change what this page shows, so it loads that again.
   // Identify can move the item to a new id, which opens as its own page.
   const onItemRefreshed = (newId) => {
+    if (m.actTarget) return dropPick()
     if (newId && newId !== props.id) return router.to(`/details/${newId}`, detailsData(props.server))
     start()
+  }
+  // A pick that was changed or deleted is read again, along with the show's seasons and episodes.
+  const dropPick = () => {
+    delete m.picks[m.actTarget.Id]
+    m.actTarget = null
+    reloadEpisodes(m.item)
+    paint()
   }
   const onSeerrRefresh = async () => {
     const it = m.item
@@ -1182,6 +1237,7 @@ export default function Details(props) {
   const onCellLong = (cell) => {
     const it = cell.item
     if (!it || it._seerr) return
+    m.actTarget = null
     const user = store && store.user
     const isAdmin = !!(user && user.Policy && user.Policy.IsAdministrator)
     const t = m.item.Type
@@ -1258,6 +1314,7 @@ export default function Details(props) {
     else router.to(`/trailer/${choice.videoId}`, { videoId: choice.videoId, title: m.item.Name || '' })
   }
   const onDeleted = () => {
+    if (m.actTarget) return dropPick()
     if (props.quickLook) return props.onQuickLookClose && props.onQuickLookClose()
     router.back()
   }
@@ -1266,8 +1323,9 @@ export default function Details(props) {
     const seerr = item._seerrMediaId != null ? { type: item._seerrMediaType, id: item._seerrMediaId } : null
     if (props.onQuickLookFull) props.onQuickLookFull({ id: item.Id, type: item.Type, replace: Boolean(replace), seerr })
   }
-  const toggle = async (id) => {
-    const it = m.item
+  // A target's new mark reaches it through userDataSync, which the api publishes to.
+  const toggle = async (id, target) => {
+    const it = target || m.item
     const ud = it.UserData || {}
     try {
       if (id === 'favorite') await m.api.setFavorite(it.Id, !ud.IsFavorite)
@@ -1276,10 +1334,12 @@ export default function Details(props) {
       return
     }
     const patch = id === 'favorite' ? { IsFavorite: !ud.IsFavorite } : { Played: !ud.Played, PlayedPercentage: ud.Played ? 0 : 100 }
-    m.item = { ...m.item, UserData: { ...ud, ...patch } }
-    paint()
+    if (!target) {
+      m.item = { ...m.item, UserData: { ...ud, ...patch } }
+      paint()
+    }
     if (id === 'favorite') return
-    reloadEpisodes(it)
+    reloadEpisodes(target ? m.item : it)
     browseRefresh({})
   }
   // Marking a whole series or season reaches every episode under it, which the server doesn't report
@@ -1339,21 +1399,22 @@ export default function Details(props) {
   // The version and the tracks picked here, in the player's shape. A track only goes along once
   // it was picked here, so the player's language settings decide until then. Silo only keeps to the
   // version once it was picked, so it can still play another when this TV can't play the default.
-  const streamPicks = () => {
-    const it = m.item
+  const streamPicks = (target) => {
+    const h = holderOf(target)
+    const it = h.item
     const supports = it.MediaType === 'Video' && it.MediaSources && it.MediaSources.length && it.MediaSources[0].Type !== 'Placeholder'
     if (!supports) return {}
-    const ms = it.MediaSources[m.tracks.version] || it.MediaSources[0]
+    const ms = it.MediaSources[h.tracks.version] || it.MediaSources[0]
     const audios = (ms.MediaStreams || []).filter((x) => x.Type === 'Audio')
     const subs = (ms.MediaStreams || []).filter((x) => x.Type === 'Subtitle')
-    const out = { mediaSourceId: ms.Id, pinVersion: m.chosen.version === true }
-    if (m.chosen.audio && audios[m.tracks.audio]) out.audioStreamIndex = audios[m.tracks.audio].Index
-    if (m.chosen.subtitle) out.subtitleStreamIndex = m.tracks.subtitle >= 0 && subs[m.tracks.subtitle] ? subs[m.tracks.subtitle].Index : -1
+    const out = { mediaSourceId: ms.Id, pinVersion: h.chosen.version === true }
+    if (h.chosen.audio && audios[h.tracks.audio]) out.audioStreamIndex = audios[h.tracks.audio].Index
+    if (h.chosen.subtitle) out.subtitleStreamIndex = h.tracks.subtitle >= 0 && subs[h.tracks.subtitle] ? subs[h.tracks.subtitle].Index : -1
     return out
   }
-  const playOwn = async (resume) => {
-    const it = m.item
-    const picks = streamPicks()
+  const playOwn = async (resume, target) => {
+    const it = holderOf(target).item
+    const picks = streamPicks(target)
     const early = !resume && m.prerolls && m.prerolls.id === it.Id ? m.prerolls.p : null
     if (early) m.prerolls = null
     const [parts, prerolls] = await Promise.all([
@@ -1381,6 +1442,89 @@ export default function Details(props) {
       return known || pickEpisodePlayTarget((eps && eps.Items) || [], L.nextUp[0] || null)
     }
     return pickEpisodePlayTarget(L.episodes) || L.episodes[0] || null
+  }
+  // Finds the episode Play starts for a season Marquee has picked, using the show's episodes when they're in.
+  const seasonTarget = async (season) => {
+    const listed = marqueeSeasonEpisodes(m.lists.seriesEpisodes, season)
+    const read = listed.length ? null : await m.api.getEpisodes(season.SeriesId, season.Id).catch(() => null)
+    const eps = listed.length ? listed : (read && read.Items) || []
+    return pickEpisodePlayTarget(eps) || eps[0] || null
+  }
+  const playPick = async (pick, resume) => {
+    if (pick.Type !== 'Season') return playOwn(resume, pick)
+    const target = await seasonTarget(pick)
+    if (target) playItem(target, shouldResumeTarget(target))
+    else toast($L('No episodes found'))
+  }
+  // Reads a Marquee pick in full and keeps it for the page's life. It gives null while loading and the
+  // page paints again once it's in, `{ failed: true }` when it couldn't be read, and `retry` reads a
+  // failed one again.
+  const pickView = (card, retry) => {
+    if (!card || !card.Id || !m.item || !m.ctx) return null
+    let pk = m.picks[card.Id]
+    if (!pk || (pk.failed && retry)) {
+      pk = m.picks[card.Id] = { item: null, tracks: null, chosen: { audio: false, subtitle: false }, failed: false }
+      const ctx = m.ctx
+      const mine = () => ctx.alive() && m.picks[card.Id] === pk
+      loadRecord(card.Id, card, props.server)
+        .then(async (rec) => {
+          if (!rec || !rec.item) throw new Error('unreadable')
+          const tracks = await initialTracks(rec.item).catch(() => ({ version: 0, audio: 0, subtitle: -1 }))
+          if (!mine()) return
+          pk.item = userDataSync.apply(rec.item)
+          pk.tracks = tracks
+          paintSoon()
+        })
+        .catch(() => {
+          if (!mine()) return
+          pk.failed = true
+          paintSoon()
+        })
+    }
+    if (pk.failed) return { failed: true }
+    return pk.item ? pickOf(pk) : null
+  }
+  // Builds what Marquee's hero and strip show for a pick, in the same shape paint() hands over for the page.
+  const pickOf = (pk) => {
+    const it = pk.item
+    const t = it.Type
+    const ms = (it.MediaSources || [])[pk.tracks.version] || (it.MediaSources || [])[0]
+    const supportsSelection = it.MediaType === 'Video' && !!(it.MediaSources && it.MediaSources.length) && it.MediaSources[0].Type !== 'Placeholder'
+    const audios = ((ms && ms.MediaStreams) || []).filter((x) => x.Type === 'Audio')
+    const eps = t === 'Season' ? marqueeSeasonEpisodes(m.lists.seriesEpisodes, it) : null
+    const runtimeTicks = detailRuntimeTicks(it, ms, eps)
+    const input = m.input || {}
+    return {
+      item: it,
+      mediaSource: ms,
+      tracks: pk.tracks,
+      runtimeTicks,
+      runtime: runtimeTicks ? formatDuration(runtimeTicks) : '',
+      endsAt: runtimeTicks ? detailEndsAt(it, runtimeTicks, eps, settings()) : '',
+      // The page is the show's, so a pick offers no Go to Series.
+      actionInput: {
+        ...input,
+        item: { ...it, SeriesId: null },
+        seerr: idleSeerr(),
+        seerrOnly: false,
+        playlistTracks: undefined,
+        hasMultipleVersions: supportsSelection && (it.MediaSources || []).length > 1,
+        hasMultipleAudio: supportsSelection && audios.length > 1,
+        supportsMediaSourceSelection: supportsSelection,
+        hasTrailer: it.LocalTrailerCount > 0 || (it.RemoteTrailers || []).length > 0,
+        showsPersonalRating: isRatableItemType(t) && getServerType() !== 'plex',
+        canAddToCollection: COLLECTION_ITEM_TYPES.indexOf(t) >= 0,
+        canChangeArtwork: Boolean(m.admin) && ARTWORK_TYPES.indexOf(t) >= 0,
+        canIdentify: Boolean(m.admin) && IDENTIFIABLE_TYPES.indexOf(t) >= 0,
+        canKeepAsComplete: false,
+        canClaimRecording: false,
+        resumeTimeText: it.UserData && it.UserData.PlaybackPositionTicks > 0 ? formatDuration(it.UserData.PlaybackPositionTicks) : '',
+        isReadableBook: false,
+        offersStreamOptions: supportsSelection && !isKidsMode(settings()),
+        bookSeriesItem: null,
+        serverName: '',
+      },
+    }
   }
   const play = async () => {
     const it = m.item
@@ -1413,10 +1557,11 @@ export default function Details(props) {
     const queue = list.filter((x) => (x.MediaType === 'Audio') === audio).map((x) => x.Id)
     playItem(entry, false, { queue: queue.slice(queue.indexOf(entry.Id)), ...(m.item.Type === 'Playlist' ? { queueItems: list } : null) })
   }
-  const shuffle = async () => {
-    const it = m.item
+  const shuffle = async (target) => {
+    const it = target || m.item
     const L = m.lists
     const t = it.Type
+    const episodes = target ? marqueeSeasonEpisodes(L.seriesEpisodes, target) : L.episodes
     // Silo shuffles a show, season or collection itself, playing everything once before any repeats,
     // and the queue grows as it goes. Anything it won't shuffle is shuffled here.
     if (t === 'Series' || t === 'Season' || t === 'BoxSet') {
@@ -1426,7 +1571,7 @@ export default function Details(props) {
       }
     }
     let pool = []
-    if (t === 'Season' && L.episodes.length) pool = L.episodes
+    if (t === 'Season' && episodes.length) pool = episodes
     else if (t === 'Series' || t === 'Season') {
       const res = await m.api
         .getItems({ ParentId: it.Id, IncludeItemTypes: 'Episode', Recursive: true, Fields: 'MediaSources,MediaStreams', Limit: 500 })
@@ -1450,13 +1595,14 @@ export default function Details(props) {
     tokens: () => untrack(tokens),
     upFromTop,
     runAction,
-    onMoreAction: runAction,
+    onMoreAction: (id) => runAction(id, m.actTarget),
     onActionsEdge,
     onActionLong,
     onCellSelect,
     onCellLong,
     loadMoreTitles,
     loadSeriesEpisodes,
+    pickView,
     pickSeason,
     open,
     playItem,
@@ -1479,15 +1625,18 @@ export default function Details(props) {
     onSettingsChanged: paint,
     onModalClosed: () => focusZone(untrack(zone)),
     onSubtitleAdded: (item, position) => {
-      m.item = item
-      m.tracks = { ...m.tracks, subtitle: position }
-      m.chosen.subtitle = true
+      const h = holderOf(m.actTarget)
+      h.item = item
+      h.tracks = { ...h.tracks, subtitle: position }
+      h.chosen.subtitle = true
       paint()
     },
-    onAdvancedPick: (bitrate) => playItem(m.item, m.advancedResume, { ...streamPicks(), forceBitrate: bitrate, forceTranscode: true }),
+    onAdvancedPick: (bitrate) =>
+      playItem(holderOf(m.actTarget).item, m.advancedResume, { ...streamPicks(m.actTarget), forceBitrate: bitrate, forceTranscode: true }),
     playTrailerChoice,
     onRated: (patch) => {
-      m.item = { ...m.item, UserData: { ...m.item.UserData, ...patch } }
+      const h = holderOf(m.actTarget)
+      h.item = { ...h.item, UserData: { ...h.item.UserData, ...patch } }
       paint()
     },
     onDeleted,

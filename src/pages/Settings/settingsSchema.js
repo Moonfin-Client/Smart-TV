@@ -832,10 +832,12 @@ export const SETTINGS_SCHEMA = [
 						key: 'detailButtonsMaxVisible',
 						padded: true,
 						label: () => $L('Action Buttons on Screen'),
-						// Stage, Quick Look and Frost cap the row whatever this says.
-						desc: (ctx) => (['v6', 'v8', 'v9'].indexOf(ctx.settings.detailScreenStyle) >= 0
-							? $L('Stage shows at most 5 buttons, and Quick Look and Frost at most 6. The rest are under More.')
-							: $L('Customize how many action buttons appear before folding into the More Actions menu.')),
+						// Stage, Quick Look, Frost and Marquee cap the row whatever this says.
+						desc: (ctx) => (ctx.settings.detailScreenStyle === 'v10'
+							? $L('Marquee shows at most 6 buttons. The rest are under More.')
+							: ['v6', 'v8', 'v9'].indexOf(ctx.settings.detailScreenStyle) >= 0
+								? $L('Stage shows at most 5 buttons, and Quick Look and Frost at most 6. The rest are under More.')
+								: $L('Customize how many action buttons appear before folding into the More Actions menu.')),
 						options: getDetailButtonsMaxVisibleOptions,
 						fallback: () => $L('Auto (Theme Default)'),
 						icon: 'more_horiz'
@@ -849,7 +851,7 @@ export const SETTINGS_SCHEMA = [
 					{kind: KIND.TOGGLE, key: 'detailShowFullDate', label: () => $L('Show Full Date'), desc: () => $L('Show the full release or air date instead of only the year on details pages'), icon: 'calendar_today_outlined'},
 					{kind: KIND.OPTION, key: 'detailOriginalTitleMode', label: () => $L('Show Original Title'), desc: () => $L('Display the original title on detail pages when it differs from the localized title'), options: getDetailOriginalTitleModeOptions, fallback: () => $L('Off'), icon: 'language'},
 					{kind: KIND.NAV, id: 'mediaDescriptionVisibility', label: () => $L('Toggle Media Description Visibility'), desc: () => $L('Hide media descriptions from various detail pages.'), icon: 'description_outlined', keywords: () => ['description', 'overview', 'spoiler', 'movie', 'show', 'season', 'episode', 'collection'], action: (ctx) => ctx.actions.openScreen('appearance', 'mediaDescriptionVisibility', 'setting-mediaDescriptionVisibility')},
-					{kind: KIND.TOGGLE, key: 'detailUseSeriesThumbnails', label: () => $L('Use Series Thumbnails'), desc: () => $L('Replace thumbnails on the details page with the series thumbnail'), icon: 'image_outlined', when: (ctx) => ['v1', 'v4', 'v5', 'v6', 'v7'].indexOf(ctx.settings.detailScreenStyle) >= 0},
+					{kind: KIND.TOGGLE, key: 'detailUseSeriesThumbnails', label: () => $L('Use Series Thumbnails'), desc: () => $L('Replace thumbnails on the details page with the series thumbnail'), icon: 'image_outlined', when: (ctx) => ['v1', 'v4', 'v5', 'v6', 'v7', 'v10'].indexOf(ctx.settings.detailScreenStyle) >= 0},
 					{kind: KIND.SECTION, id: 'recommendations', label: () => $L('Recommendations')},
 					{kind: KIND.OPTION, key: 'recommendationSystemSource', label: () => $L('Recommendation System'), desc: () => $L('Moonfin scores your own library, Server takes the picks from your media server, TMDb uses Seerr, and Hybrid leads with the server then tops up locally'), options: getRecommendationSystemSourceOptions, fallback: () => $L('Moonfin Recommends'), icon: 'auto_awesome'},
 					...ratingsRows(''),

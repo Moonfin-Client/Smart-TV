@@ -676,7 +676,63 @@ const frost = (o, ctx) => {
   })
 }
 
-const VARIANTS = { v1: classic, v2: modernHero, v3: modernHero, v4: nouveau, v5: minimalist, v6: stage, v7: premiere, v8: quickLook, v9: frost }
+// Marquee (v10): the tabs along the top with the picked one ringed in bulbs, then the kicker, the
+// logo, the facts, the synopsis, and the ticket with its icons, the cast under them.
+const marquee = (o, ctx) => {
+  const { s, t, item } = ctx
+  heroBackdrop(o, ctx, 1, 0)
+  const dim = 0.25 + Math.min(1, Number(s.backdropBlurDetail != null ? s.backdropBlurDetail : 20) / 25) * 0.35
+  box(o, 0, 0, 960, 540, black(dim))
+  linear(o, 0, 0, 960, 540, 'right', [[0, t.backgroundA(1)], [0.4, t.backgroundA(0.85)], [0.8, t.backgroundA(0.2)], [1, t.backgroundA(0.2)]])
+  linear(o, 0, 0, 960, 540, 'top', [[0, t.backgroundA(1)], [0.5, t.backgroundA(0)], [1, t.backgroundA(0)]])
+  const x0 = 36
+  const tabs = [$L('Movie'), $L('Extras'), $L('Similar'), $L('Details')]
+  const widths = tabs.map((tab, i) => Math.min(112.5, Math.max(72, tw(tab, 10.5, i ? 500 : 700) + 21)))
+  const barW = widths.reduce((a, b) => a + b, 0)
+  pill(o, x0, 61, barW, 27, t.onSurfaceA(0.12))
+  let tx = x0
+  tabs.forEach((tab, i) => {
+    if (i === 0) {
+      pill(o, tx, 61, widths[i], 27, white(0.18))
+      // The bulbs along the pill's top and foot stand for its ring.
+      for (let b = 0; b < 10; b++) {
+        const bx = tx + 13.5 + b * ((widths[i] - 27) / 9) - 1
+        box(o, bx, 63.75 - 1, 2, 2, t.onSurfaceA(0.82), 1)
+        box(o, bx, 61 + 27 - 3.75 - 1, 2, 2, t.onSurfaceA(0.82), 1)
+      }
+    }
+    text(o, tx + (widths[i] - tw(tab, 10.5, i ? 500 : 700)) / 2, 61 - 3, tab, 10.5, i ? 500 : 700, i ? t.onSurfaceA(0.72) : t.onSurface)
+    tx += widths[i]
+  })
+  let y = 61 + 27 + 12
+  text(o, x0, y - 12, $L('Now showing').toUpperCase(), 8.25, 700, t.onSurfaceA(0.5), { ls: 1.5 })
+  y += 16.5
+  logoOrTitle(o, ctx, x0, y, 165, 40.5, 'bottomLeft', { size: 14.6, weight: 700, color: t.onSurface })
+  y += 40.5 + 7.5
+  const meta = detailMeta(item, s).map((piece) => piece.text).join(' · ')
+  if (meta) {
+    text(o, x0, y - 12, meta, 8.25, 600, t.onSurfaceA(0.72), { maxw: 345, lines: 1 })
+    y += 16.5
+  }
+  if (item.overview) y += para(o, x0, y, item.overview, 9, 400, t.onSurfaceA(0.72), 345, 3, 13) + 4
+  y += 10.5
+  const label = $L('Play')
+  pill(o, x0, y, 165, 30, t.onSurface)
+  icon(o, x0 + 52, y + 7.5, 15, ICON.playArrow, t.surface)
+  text(o, x0 + 70, y - 1.5, label, 9.75, 600, t.surface)
+  let cx = x0 + 165 + 6
+  circleIcons(detailActions('v10', s)).forEach((src) => {
+    box(o, cx, y, 30, 30, t.onSurfaceA(0.08), 9)
+    icon(o, cx + 7.5, y + 7.5, 15, src, t.onSurface)
+    cx += 36
+  })
+  y += 30 + 22
+  text(o, x0, y - 12, $L('Cast'), 10.5, 700, t.onSurface)
+  y += 22
+  for (let i = 0; i < 7; i++) circle(o, x0 + i * 92, y, 75, t.onSurfaceA(0.12))
+}
+
+const VARIANTS = { v1: classic, v2: modernHero, v3: modernHero, v4: nouveau, v5: minimalist, v6: stage, v7: premiere, v8: quickLook, v9: frost, v10: marquee }
 
 // [ctx]: { s, t, item, items, variant, logoDim, ratingsH, strip, premiereScrim, quickLookSurface }.
 export const detailScene = (ctx) => {
@@ -696,6 +752,19 @@ const poster = (o, x, y, w, t) => box(o, x, y, w, w * 1.5, t.onSurfaceA(0.16), 3
 const backdrop = (o, x, y, w, h) => o.grads.push({ x, y, w, h })
 
 const FALLBACKS = {
+  v10: (o, t, strong, weak) => {
+    backdrop(o, 0, 0, 320, 200)
+    box(o, 0, 0, 320, 200, black(0.35))
+    bar(o, 12, 20, 90, 9, weak)
+    bar(o, 12, 20, 24, 9, strong)
+    bar(o, 12, 40, 30, 4, weak)
+    bar(o, 12, 49, 55, 13, strong)
+    bar(o, 12, 68, 70, 4, weak)
+    bar(o, 12, 80, 40, 10, strong)
+    bar(o, 56, 80, 10, 10, weak)
+    bar(o, 70, 80, 10, 10, weak)
+    for (let i = 0; i < 6; i++) bar(o, 12 + i * 30, 110, 24, 24, weak)
+  },
   v9: (o, t, strong, weak) => {
     backdrop(o, 0, 0, 320, 200)
     box(o, 0, 0, 320, 200, black(0.45))

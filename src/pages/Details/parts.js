@@ -1,5 +1,6 @@
 // The Details Screen Styles that draw in a component of their own, by their setting value (v1
-// Classic, v3 Spotlight, v4 Nouveau, v5 Minimalist, v6 Stage, v7 Premiere, v8 Quick Look, v9 Frost),
+// Classic, v3 Spotlight, v4 Nouveau, v5 Minimalist, v6 Stage, v7 Premiere, v8 Quick Look, v9 Frost,
+// v10 Marquee),
 // and DetailModals. Modern (v2) draws in Details.jsx itself, and a value with no entry here falls
 // back to it.
 // A style gets `page` (the page's handle), `tokens`, `quickLook` and `held`, and hands back
@@ -14,6 +15,7 @@ import Minimalist from './minimalist/Minimalist.jsx'
 import Premiere from './premiere/Premiere.jsx'
 import QuickLook from './quickLook/QuickLook.jsx'
 import Stage from './stage/Stage.jsx'
+import Marquee from './marquee/Marquee.jsx'
 import DetailModals from '../../ui/components/modals/DetailModals.jsx'
 
 export const STYLES = {
@@ -25,5 +27,6 @@ export const STYLES = {
   v7: Premiere,
   v8: QuickLook,
   v9: Frost,
+  v10: Marquee,
 }
 export const MODALS = DetailModals

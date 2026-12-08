@@ -120,7 +120,7 @@ const normalizeHomeRowsStyle = (value) => {
   return value === 'v1' || value === 'v2' || value === 'carousel' ? value : 'v2'
 }
 
-const DETAIL_STYLE_NAMES = { v1: 'classic', v2: 'modern', v3: 'spotlight', v4: 'nouveau', v5: 'minimalist', v6: 'stage', v7: 'premiere', v8: 'quickLook', v9: 'frost' }
+const DETAIL_STYLE_NAMES = { v1: 'classic', v2: 'modern', v3: 'spotlight', v4: 'nouveau', v5: 'minimalist', v6: 'stage', v7: 'premiere', v8: 'quickLook', v9: 'frost', v10: 'marquee' }
 const detailStyleFromServer = (value) =>
   Object.prototype.hasOwnProperty.call(DETAIL_STYLE_NAMES, value)
     ? value
@@ -398,7 +398,7 @@ export const profileToLocal = (serverProfile) => {
 
 // With a key list only those keys go out, since every value sent outranks the admin's later
 // defaults. Without one the whole profile goes.
-const localToProfile = (localSettings, keys) => {
+export const localToProfile = (localSettings, keys) => {
   const wanted = keys ? new Set(keys) : null
   const profile = {}
   for (const key of SYNCABLE_KEYS) {

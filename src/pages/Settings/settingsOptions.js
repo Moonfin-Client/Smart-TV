@@ -379,6 +379,7 @@ export const getDetailScreenStyleOptions = () => [
 	{ value: 'v7', label: $L('Premiere') },
 	{ value: 'v8', label: $L('Quick Look') },
 	{ value: 'v9', label: $L('Frost') },
+	{ value: 'v10', label: $L('Marquee') },
 	{ value: 'v1', label: $L('Classic') }
 ];
 

@@ -13,6 +13,7 @@ import { splitNouveauActions } from '../../../pages/Details/nouveau/nouveauActio
 import { STAGE_BUTTON_CAP } from '../../../pages/Details/stage/stageRules.js'
 import { QUICK_LOOK_BUTTON_CAP } from '../../../pages/Details/quickLook/quickLookRules.js'
 import { FROST_BUTTON_CAP } from '../../../pages/Details/frost/frostRules.js'
+import { MARQUEE_BUTTON_CAP } from '../../../pages/Details/marquee/marqueeRules.js'
 import { ratingIcon, ratingLabel } from '../../../pages/Details/modern/actions.js'
 import { SAMPLE_USER_DATA } from './sampleRatings.js'
 import { runtimeText } from './kit.js'
@@ -72,8 +73,9 @@ export const MORE_ICON = 'icons/d/moreHoriz.webp'
 // Spotlight and Minimalist cap at five, Nouveau keeps its own rule, Classic and Modern only fold
 // once the viewer sets a count. Stage, Quick Look and Frost cap (five, six, six), which the count can
 // lower but never lift, and draw the subtitle picker as a chip, as Premiere does with a cap of six.
+// Marquee caps at six too and keeps the subtitle button.
 export const detailActions = (variant, s) => {
-  const buttonCap = { v6: STAGE_BUTTON_CAP, v8: QUICK_LOOK_BUTTON_CAP, v9: FROST_BUTTON_CAP }[variant]
+  const buttonCap = { v6: STAGE_BUTTON_CAP, v8: QUICK_LOOK_BUTTON_CAP, v9: FROST_BUTTON_CAP, v10: MARQUEE_BUTTON_CAP }[variant]
   const offered = arrange(SAMPLE_ACTIONS, { order: s[DETAIL_ORDER_KEY], hidden: s[DETAIL_HIDDEN_KEY] })
     .filter((button) => ['v6', 'v7', 'v8', 'v9'].indexOf(variant) < 0 || button.id !== 'subtitles')
   const prefLimit = s.detailButtonsMaxVisible != null ? s.detailButtonsMaxVisible : 0

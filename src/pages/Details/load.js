@@ -37,7 +37,7 @@ const PROBED_TYPES = ['Movie', 'Episode', 'Video', 'MusicVideo', 'Trailer']
 
 // The lists a page starts with, so the last item's never show under the next.
 export const emptyLists = () => ({
-  seasons: [], episodes: [], seriesEpisodes: [], similar: [], similarLoaded: false, playListsLoaded: false, extras: [], seasonExtras: [], cast: [],
+  seasons: [], episodes: [], seriesEpisodes: [], seriesEpisodesFailed: false, similar: [], similarLoaded: false, playListsLoaded: false, extras: [], seasonExtras: [], cast: [],
   nextUp: [], nextEpisode: null, collectionItems: [], collectionMembers: [], missingCollectionItems: [], parentCollections: [],
   similarSource: 'jellyfin', albumTracks: [], artistAlbums: [], playlistItems: [], collectionSort: DEFAULT_SORT,
   collectionPlaylistLoading: false, episodeRatings: {}, reviews: [],
@@ -174,7 +174,7 @@ export const loadLists = async (data, { set, get, alive, collection, wantsCollec
   if (t === 'Series') {
     const style = s.detailScreenStyle
     // Frost reads them once its Episodes tab opens (loadSeriesEpisodes in Details.jsx).
-    const wantsEpisodes = ['v4', 'v5', 'v6', 'v7'].indexOf(style) >= 0
+    const wantsEpisodes = ['v4', 'v5', 'v6', 'v7', 'v10'].indexOf(style) >= 0
     const [seasonsData, nextUpData, episodesData] = await Promise.all([
       api.getSeasons(id).catch(() => null),
       api.getNextUp(1, id).catch(() => null),
@@ -185,6 +185,8 @@ export const loadLists = async (data, { set, get, alive, collection, wantsCollec
     if (seasonsData) patch.seasons = keep(seasonsData, fallbackRating)
     if (nextUpData && nextUpData.Items && nextUpData.Items.length) patch.nextUp = nextUpData.Items
     if (episodesData) patch.seriesEpisodes = keep(episodesData, fallbackRating)
+    // Marquee's season tabs offer a retry when this fails.
+    else if (wantsEpisodes) patch.seriesEpisodesFailed = true
     set(patch)
   }
 

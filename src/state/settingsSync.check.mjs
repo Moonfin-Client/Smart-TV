@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { stubUnloadable } from '../../scripts/stubUnloadable.mjs'
 
 stubUnloadable()
-const { profileToLocal, resolveFromEnvelope } = await import('./settingsSync.js')
+const { profileToLocal, localToProfile, resolveFromEnvelope } = await import('./settingsSync.js')
 
 const switches = (local) => ['Movie', 'Show', 'Season', 'Episode', 'BoxSet'].map((type) => local[`hideDetailsMediaDescription${type}`])
 assert.deepEqual(switches(profileToLocal({ hideDetailsMediaDescription: true })), [true, undefined, undefined, true, undefined], 'the old switch fills in movies and episodes only')
@@ -17,4 +17,6 @@ assert.deepEqual(
 
 const resolved = resolveFromEnvelope({ tv: { hideDetailsMediaDescription: false }, global: { hideDetailsMediaDescriptionMovie: true } }, null, 'tv')
 assert.equal(resolved.hideDetailsMediaDescriptionMovie, false, 'the old switch on the active profile beats a new one on global')
+assert.equal(localToProfile({ detailScreenStyle: 'v10' }, ['detailScreenStyle']).detailScreenStyle, 'marquee', 'Marquee goes out by name')
+assert.equal(profileToLocal({ detailScreenStyle: 'marquee' }).detailScreenStyle, 'v10', 'and comes back as v10')
 console.log('settings sync ok')

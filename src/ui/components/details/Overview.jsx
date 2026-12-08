@@ -12,7 +12,7 @@ import { pointerFocus } from '../../../app/pointer.js'
 // `tokens`, `x`, `y`, `alpha`, `variant` ('stage' for Stage's 23.4px copy or 'classic' for
 // Classic's tighter, dimmer copy), `spacing`, the theme's letter spacing (Neon Pulse's 0.6px), and
 // `person`, which writes a biography in the theme's text colour (Core's onSurface); a film's overview
-// takes onBackground.
+// takes onBackground. `maxLines` shuts the box at fewer than four lines.
 // Enter calls onOverviewToggle(), and a press with nowhere left to scroll goes on to the page.
 const LH = 29
 const STEP = 58
@@ -25,6 +25,7 @@ export default function Overview(props) {
   const t = () => props.tokens || { accent: '#0a84ffff', focus: '#00a4dcff' }
   const lh = () => (props.variant === 'stage' ? 35.1 : props.variant === 'classic' ? 28 : LH)
   const size = () => (props.variant === 'stage' ? 23.4 : 20)
+  const shut = () => props.maxLines || 4
   const ink = () => {
     if (props.person && t().os) return t().os(0.85)
     if (props.variant === 'classic') return t().os ? t().os(0.72) : '#e6e6e6cc'
@@ -36,7 +37,7 @@ export default function Overview(props) {
   const h = () => {
     if (!b().canToggle) return b().lines * lh()
     const full = 36 + b().lines * lh() + 12 + 33
-    return props.expanded ? Math.min(319, full) : 36 + 4 * lh() + 12 + 33
+    return props.expanded ? Math.min(319, full) : 36 + shut() * lh() + 12 + 33
   }
   // How far the open box can scroll its text and button.
   const room = () => (props.expanded ? Math.max(0, 36 + b().lines * lh() + 12 + 33 - h()) : 0)
@@ -99,7 +100,7 @@ export default function Overview(props) {
             fontSize={size()}
             lineHeight={lh()}
             maxWidth={b().textW}
-            maxLines={props.expanded ? 0 : 4}
+            maxLines={props.expanded ? 0 : shut()}
             letterSpacing={props.spacing || 0}
             color={ink()}
           >
@@ -107,7 +108,7 @@ export default function Overview(props) {
           </text>
           <text
             alpha={b().canToggle ? 1 : 0}
-            y={(props.expanded ? b().lines : Math.min(4, b().lines)) * lh() + 13.5}
+            y={(props.expanded ? b().lines : Math.min(shut(), b().lines)) * lh() + 13.5}
             fontFamily={uiFont('bold')}
             fontSize={17}
             letterSpacing={props.spacing || 0}
