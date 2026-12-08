@@ -456,7 +456,7 @@ const sidecarFormat = (url) => {
 
 // The file's streams with the plan's subtitles: downloaded ones added, the ones Silo serves as sidecars given their
 // address (and a format the app can parse), and a burned-in one marked so.
-const siloPlanStreams = ({plan, source, baseUrl, accessToken, requestedStreamIndex}) => {
+const siloPlanStreams = ({plan, source, baseUrl, accessToken}) => {
 	const subtitle = plan?.subtitle || {};
 	const inventory = (subtitle.inventory || []).filter((e) => e && typeof e === 'object');
 	// The plan's inventory says which downloaded ones there are now.
@@ -482,7 +482,6 @@ const siloPlanStreams = ({plan, source, baseUrl, accessToken, requestedStreamInd
 			});
 		}
 	}
-	const original = plan?.delivery === 'original_http';
 	inventory.forEach((entry) => {
 		const index = typeof entry.combined_index === 'number' ? byCombined[entry.combined_index] : null;
 		// Silo syncs a downloaded or sidecar track to the audio, however it's delivered (burned in too).
@@ -491,8 +490,6 @@ const siloPlanStreams = ({plan, source, baseUrl, accessToken, requestedStreamInd
 			if (keyed) keyed.SiloSyncKey = entry.sync_key;
 		}
 		if (typeof entry.url !== 'string' || !entry.url || index == null || entry.delivery !== 'sidecar') return;
-		// A remux carries only the subtitle it was made with, so the file's other tracks wait for a replan.
-		if (!original && entry.source === 'embedded' && index !== selected && index !== requestedStreamIndex) return;
 		const format = sidecarFormat(entry.url);
 		if (!format) return;
 		const stream = streams.find((s) => s.Type === 'Subtitle' && s.Index === index);
@@ -547,13 +544,13 @@ const siloTranscodeReasons = (plan) => {
 };
 
 // The plan's file as a MediaSource the player reads: what Silo decided, the stream address, and the plan's tracks.
-const siloPlanToMediaSource = ({plan, source, baseUrl, accessToken, requestedSubtitleStreamIndex}) => {
+const siloPlanToMediaSource = ({plan, source, baseUrl, accessToken}) => {
 	const stream = plan.stream || {};
 	const timeline = plan.timeline || {};
 	const delivery = plan.delivery;
 	const playMethod = siloPlayMethod(delivery);
 	const url = siloAuthorizeUrl(siloPlanUrl(baseUrl, stream.url), baseUrl, accessToken);
-	const {streams, selected} = siloPlanStreams({plan, source, baseUrl, accessToken, requestedStreamIndex: requestedSubtitleStreamIndex});
+	const {streams, selected} = siloPlanStreams({plan, source, baseUrl, accessToken});
 	const audio = plan.selected_tracks?.audio;
 	const selectedAudio = audio && typeof audio.index === 'number' && source ? siloStreamIndexForTrack(source, 'audio', audio.index) : null;
 	const container = stream.container || plan.source?.container || source?.Container;
@@ -694,13 +691,12 @@ export const createSiloPlayback = ({call, getBaseUrl, getUserId, getAccessToken,
 	const kbps = (bitsPerSecond) => (bitsPerSecond > 0 ? Math.min(Math.max(Math.round(bitsPerSecond / 1000), 100), 1000000) : null);
 	const startSeconds = (ticks) => (ticks > 0 ? Math.min(ticks / TICKS_PER_SECOND, 31536000) : 0);
 
-	const asPlaybackInfo = (session, requestedSubtitle) => {
+	const asPlaybackInfo = (session) => {
 		const source = siloPlanToMediaSource({
 			plan: session.plan,
 			source: session.source,
 			baseUrl: getBaseUrl(),
-			accessToken: getAccessToken(),
-			requestedSubtitleStreamIndex: requestedSubtitle
+			accessToken: getAccessToken()
 		});
 		return {PlaySessionId: session.sessionId, MediaSources: [source]};
 	};
@@ -815,7 +811,7 @@ export const createSiloPlayback = ({call, getBaseUrl, getUserId, getAccessToken,
 		};
 		if (preview) {
 			stop(session, 0).catch(() => {}); // eslint-disable-line no-use-before-define
-			return asPlaybackInfo(session, body.SubtitleStreamIndex);
+			return asPlaybackInfo(session);
 		}
 		// A session Silo retired for this title is replaced, and the player never stops it under its old id.
 		Object.keys(sessions).filter((id) => id !== sessionId && sessions[id].itemId === itemId && sessions[id].ended).forEach((id) => {
@@ -824,7 +820,7 @@ export const createSiloPlayback = ({call, getBaseUrl, getUserId, getAccessToken,
 		});
 		sessions[sessionId] = session;
 		await freshenStreamAuth();
-		return playingTracks(session, asPlaybackInfo(session, body.SubtitleStreamIndex));
+		return playingTracks(session, asPlaybackInfo(session));
 	};
 
 	const selectedTracks = (plan) => {
@@ -954,7 +950,7 @@ export const createSiloPlayback = ({call, getBaseUrl, getUserId, getAccessToken,
 		if (onSessionPlaying) onSessionPlaying(laneOf(session));
 		await freshenStreamAuth();
 		const noted = session.playingAudioStreamIndex;
-		const info = playingTracks(session, asPlaybackInfo(session, body.SubtitleStreamIndex));
+		const info = playingTracks(session, asPlaybackInfo(session));
 		// A track the player switched to itself while Silo answered is still the one on. Otherwise a reanchor that stays
 		// on the same original file plays the track the player asked with, which it sets again.
 		const sameFile = next.delivery === 'original_http' && String(next.effective_media_file_id) === fileId;
