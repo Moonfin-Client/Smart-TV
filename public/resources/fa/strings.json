@@ -1031,5 +1031,8 @@
     "Date Added (Oldest First)": "تاریخ افزودن (قدیمی‌ترین اول)",
     "Go to Album": "به آلبوم بروید",
     "Go to Artist": "به هنرمند بروید",
-    "This theme couldn't be loaded.": "این تم بارگذاری نشد."
+    "This theme couldn't be loaded.": "این تم بارگذاری نشد.",
+    "Syncing playback to {groupName}": "همگام سازی پخش با {groupName}",
+    "SyncPlay Group": "SyncPlay گروه",
+    "Options": "گزینه‌ها"
 }

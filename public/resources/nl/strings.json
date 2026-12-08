@@ -1282,5 +1282,8 @@
     "Date Added (Oldest First)": "Datum toegevoegd (oudste eerst)",
     "Go to Album": "Ga naar Album",
     "Go to Artist": "Ga naar Artiest",
-    "This theme couldn't be loaded.": "Dit thema kon niet worden geladen."
+    "This theme couldn't be loaded.": "Dit thema kon niet worden geladen.",
+    "Syncing playback to {groupName}": "Afspelen synchroniseren met {groupName}",
+    "SyncPlay Group": "SyncPlay-groep",
+    "Options": "Opties"
 }

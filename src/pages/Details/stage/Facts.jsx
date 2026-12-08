@@ -5,6 +5,7 @@ import { byKey } from '../../../ui/components/details/keyed.js'
 import { cssShift, fontFor, themeSpacing, uiFont } from '../../../ui/text.js'
 import { hex } from '../../../ui/color.js'
 import { factsWeight } from '../premiere/premiereRules.js'
+import { pointerFocus } from '../../../app/pointer.js'
 import { theme } from '../../../ui/theme.js'
 
 // The people and studios behind a title, one cell each. A cell takes focus first, and OK opens it
@@ -206,7 +207,16 @@ export default function StageFacts(props) {
       onBack={() => close()}
     >
       <view width={box().w} height={box().h} borderRadius={20} color={theme().os(0.03)} border={{ width: 1, color: hex(theme().os(0.06)) }} />
-      <view width={box().w} height={box().h}>
+      <view
+        width={box().w}
+        height={box().h}
+        // The Magic Remote's cursor focuses the fact under it, and OK then opens it (app/pointer.js).
+        onPointerChildOver={(i, child) => {
+          pointerFocus(child.parent.parent)
+          const c = cellList.at(cellList.keys()[i])
+          if (c && c.i !== cur()) setCur(c.i)
+        }}
+      >
         <For each={cellList.keys()}>
           {(k) => {
             const c = () => cellList.at(k)

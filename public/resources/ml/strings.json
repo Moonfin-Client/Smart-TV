@@ -1031,5 +1031,8 @@
     "Date Added (Oldest First)": "ചേർത്ത തീയതി (പഴയത് ആദ്യം)",
     "Go to Album": "ആൽബത്തിലേക്ക് പോകുക",
     "Go to Artist": "കലാകാരനിലേക്ക് പോകുക",
-    "This theme couldn't be loaded.": "ഈ തീം ലോഡ് ചെയ്യാൻ കഴിഞ്ഞില്ല."
+    "This theme couldn't be loaded.": "ഈ തീം ലോഡ് ചെയ്യാൻ കഴിഞ്ഞില്ല.",
+    "Syncing playback to {groupName}": "{groupName} എന്നതിലേക്ക് പ്ലേബാക്ക് സമന്വയിപ്പിക്കുന്നു",
+    "SyncPlay Group": "SyncPlay ഗ്രൂപ്പ്",
+    "Options": "ഓപ്ഷനുകൾ"
 }

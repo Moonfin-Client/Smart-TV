@@ -1029,5 +1029,8 @@
     "Date Added (Oldest First)": "Petsang Idinagdag (Pinakaluma Muna)",
     "Go to Album": "Pumunta sa Album",
     "Go to Artist": "Pumunta sa Artist",
-    "This theme couldn't be loaded.": "Hindi ma-load ang theme na ito."
+    "This theme couldn't be loaded.": "Hindi ma-load ang theme na ito.",
+    "Syncing playback to {groupName}": "Nagsi-sync ng playback sa {groupName}",
+    "SyncPlay Group": "SyncPlay Pangkat",
+    "Options": "Mga Opsyon"
 }

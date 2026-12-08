@@ -1031,5 +1031,8 @@
     "Date Added (Oldest First)": "Ngày thêm (Cũ nhất trước)",
     "Go to Album": "Đi tới Anbom",
     "Go to Artist": "Chuyển đến Nghệ sĩ",
-    "This theme couldn't be loaded.": "Không tải được chủ đề này."
+    "This theme couldn't be loaded.": "Không tải được chủ đề này.",
+    "Syncing playback to {groupName}": "Đang đồng bộ hóa quá trình phát lại với {groupName}",
+    "SyncPlay Group": "Nhóm SyncPlay",
+    "Options": "Tùy chọn"
 }

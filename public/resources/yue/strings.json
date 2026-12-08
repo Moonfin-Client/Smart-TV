@@ -1030,5 +1030,8 @@
     "Date Added (Oldest First)": "加入日期（由舊到新）",
     "Go to Album": "前往相簿",
     "Go to Artist": "前往藝術家",
-    "This theme couldn't be loaded.": "載入唔到呢個主題。"
+    "This theme couldn't be loaded.": "載入唔到呢個主題。",
+    "Syncing playback to {groupName}": "同步緊播放去 {groupName}",
+    "SyncPlay Group": "SyncPlay 組",
+    "Options": "選項"
 }

@@ -2621,5 +2621,8 @@
     "Go to Album": "Ir para o álbum",
     "Go to Artist": "Ir para o Artista",
     "This theme couldn't be loaded.": "Não foi possível carregar este tema.",
-    "All libraries": "Excluir de todas as bibliotecas"
+    "All libraries": "Excluir de todas as bibliotecas",
+    "Syncing playback to {groupName}": "Sincronizando a reprodução com {groupName}",
+    "SyncPlay Group": "Grupo SyncPlay",
+    "Options": "Opções"
 }

@@ -1061,5 +1061,8 @@
     "Date Added (Oldest First)": "Lagt til (eldste først)",
     "Go to Album": "Gå til Album",
     "Go to Artist": "Gå til artist",
-    "This theme couldn't be loaded.": "Dette temaet kunne ikke lastes inn."
+    "This theme couldn't be loaded.": "Dette temaet kunne ikke lastes inn.",
+    "Syncing playback to {groupName}": "Synkroniserer avspilling til {groupName}",
+    "SyncPlay Group": "SyncPlay-gruppe",
+    "Options": "Alternativer"
 }

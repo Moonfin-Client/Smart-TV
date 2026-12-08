@@ -1031,5 +1031,8 @@
     "Date Added (Oldest First)": "วันที่เพิ่ม (เก่าสุดก่อน)",
     "Go to Album": "ไปที่อัลบั้ม",
     "Go to Artist": "ไปที่ศิลปิน",
-    "This theme couldn't be loaded.": "โหลดธีมนี้ไม่สำเร็จ"
+    "This theme couldn't be loaded.": "โหลดธีมนี้ไม่สำเร็จ",
+    "Syncing playback to {groupName}": "กำลังซิงค์การเล่นไปที่ {groupName}",
+    "SyncPlay Group": "SyncPlay กลุ่ม",
+    "Options": "ตัวเลือก"
 }

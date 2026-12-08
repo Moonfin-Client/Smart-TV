@@ -1031,5 +1031,8 @@
     "Date Added (Oldest First)": "Нэмсэн огноо (хуучнаас)",
     "Go to Album": "Цомог руу оч",
     "Go to Artist": "Зураач руу оч",
-    "This theme couldn't be loaded.": "Энэ загварыг ачаалж чадсангүй."
+    "This theme couldn't be loaded.": "Энэ загварыг ачаалж чадсангүй.",
+    "Syncing playback to {groupName}": "{groupName} руу тоглуулахыг синк хийж байна",
+    "SyncPlay Group": "SyncPlay Групп",
+    "Options": "Сонголтууд"
 }

@@ -1031,5 +1031,8 @@
     "Date Added (Oldest First)": "Tanggal Ditambahkan (Terlama Dulu)",
     "Go to Album": "Buka Album",
     "Go to Artist": "Buka Artis",
-    "This theme couldn't be loaded.": "Tema ini tidak dapat dimuat."
+    "This theme couldn't be loaded.": "Tema ini tidak dapat dimuat.",
+    "Syncing playback to {groupName}": "Menyinkronkan pemutaran ke {groupName}",
+    "SyncPlay Group": "Grup SyncPlay",
+    "Options": "Opsi"
 }

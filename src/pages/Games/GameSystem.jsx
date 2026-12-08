@@ -119,6 +119,15 @@ export default function GameSystem(props) {
     else if (root) root.setFocus()
   }
 
+  // The Magic Remote's cursor (app/pointer.js): the search box, Back and the letters take focus on
+  // hover, and OK then uses them.
+  const point = (zone, tool) => {
+    if (st.typing) return
+    if (st.focused && st.zone === zone && (tool == null || st.tool === tool)) return
+    st.zone = zone
+    if (tool != null) st.tool = tool
+    if (root) root.setFocus()
+  }
   const load = async () => {
     const lib = decodeParam(props.lib)
     const system = decodeParam(props.system)
@@ -357,6 +366,7 @@ export default function GameSystem(props) {
           {queryText()}
         </text>
       </view>
+      <view x={1270} y={12} width={580} height={66} onPointerOver={() => point('search')} />
 
       <view alpha={showDetails() ? 1 : 0}>
         <text
@@ -394,21 +404,35 @@ export default function GameSystem(props) {
       <view y={showDetails() ? 0 : -INFO_H} width={1920} height={1080}>
         <view x={70} y={248} width={44} height={44} borderRadius={9} color={theme().onSurface} alpha={backOn() ? 1 : 0} />
         <view x={77.5} y={255.5} width={29} height={29} src="icons/game_back.webp" color={backOn() ? theme().page : theme().edgeGlow ? theme().accentSecondary : theme().os(0.5)} />
+        <view x={70} y={248} width={44} height={44} onPointerOver={() => point('tools', 0)} />
         <view>
           <Index each={letters()}>
-            {(lt) => (
+            {(lt, i) => (
               <view x={lt().x} y={248} width={lt().w} height={44}>
                 <view width={lt().w} height={44} borderRadius={6} color="#00000000" border={{ width: 1, color: hex(theme().focus) }} alpha={lt().focused ? 1 : 0} />
                 <text x={lt().w / 2} y={23} mountX={0.5} mountY={0.5} fontFamily={lt().font} fontSize={22} color={lt().color}>
                   {lt().label}
                 </text>
+                <view width={lt().w} height={44} onPointerOver={() => point('tools', i + 1)} />
               </view>
             )}
           </Index>
         </view>
         <view y={316} width={1920} height={st.geo.viewH} clipping>
           <view alpha={!st.loading && visible().length > 0 ? 1 : 0}>
-            <GameGrid ref={(n) => (grid = n)} x={70} items={visible()} geo={st.geo} onGridFocus={onGridFocus} onGridSelect={onGridSelect} />
+            <GameGrid
+              ref={(n) => (grid = n)}
+              x={70}
+              items={visible()}
+              geo={st.geo}
+              onGridFocus={onGridFocus}
+              onGridSelect={onGridSelect}
+              onPointerGrid={() => {
+                if (st.typing) return
+                st.zone = 'grid'
+                focusZone()
+              }}
+            />
           </view>
         </view>
       </view>

@@ -1030,5 +1030,8 @@
     "Date Added (Oldest First)": "Datum dodavanja (najstarije prvo)",
     "Go to Album": "Idite na Album",
     "Go to Artist": "Idite na Umjetnik",
-    "This theme couldn't be loaded.": "Ovu temu nije bilo moguće učitati."
+    "This theme couldn't be loaded.": "Ovu temu nije bilo moguće učitati.",
+    "Syncing playback to {groupName}": "Sinkronizacija reprodukcije s grupom {groupName}",
+    "SyncPlay Group": "SyncPlay Grupa",
+    "Options": "Opcije"
 }

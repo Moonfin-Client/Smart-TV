@@ -1030,5 +1030,8 @@
     "Date Added (Oldest First)": "சேர்த்த தேதி (பழையது முதலில்)",
     "Go to Album": "ஆல்பத்திற்கு செல்க",
     "Go to Artist": "கலைஞரிடம் செல்லுங்கள்",
-    "This theme couldn't be loaded.": "இந்தத் தீமை ஏற்ற முடியவில்லை."
+    "This theme couldn't be loaded.": "இந்தத் தீமை ஏற்ற முடியவில்லை.",
+    "Syncing playback to {groupName}": "{groupName} உடன் இயக்கத்தை ஒத்திசைக்கிறது",
+    "SyncPlay Group": "SyncPlay குழு",
+    "Options": "விருப்பங்கள்"
 }

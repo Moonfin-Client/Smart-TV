@@ -1350,9 +1350,12 @@ SCREENS.libraries = {
     const unified = !!view.unified
     const configs = unified ? view.configs || [] : [{ serverType: getServerType() }]
     const plex = configs.length > 0 && configs.every((cfg) => cfg.serverType === 'plex')
+    const somePlex = configs.some((cfg) => cfg.serverType === 'plex')
     const desc = plex
       ? $L("Hidden libraries stay hidden on this device only, since Plex doesn't keep this setting.")
-      : $L('Hidden libraries are removed from all Jellyfin clients. This is a server-level setting.')
+      : somePlex
+        ? $L('Hidden Plex libraries stay hidden on this device only. Other hidden libraries are removed from all clients.')
+        : $L('Hidden libraries are removed from all clients. This is a server-level setting.')
     const out = [{ type: 'text', k: 'desc', text: desc }]
     if (view.loading) {
       out.push({ type: 'text', style: 'loading', k: 'loading', text: $L('Loading libraries...') })

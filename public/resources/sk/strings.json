@@ -1030,5 +1030,8 @@
     "Date Added (Oldest First)": "Dátum pridania (najstaršie prvé)",
     "Go to Album": "Prejdite do albumu",
     "Go to Artist": "Prejdite na položku Umelec",
-    "This theme couldn't be loaded.": "Túto tému sa nepodarilo načítať."
+    "This theme couldn't be loaded.": "Túto tému sa nepodarilo načítať.",
+    "Syncing playback to {groupName}": "Synchronizuje sa prehrávanie so skupinou {groupName}",
+    "SyncPlay Group": "Skupina SyncPlay",
+    "Options": "Možnosti"
 }

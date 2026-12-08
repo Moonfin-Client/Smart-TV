@@ -1030,5 +1030,8 @@
     "Date Added (Oldest First)": "Датум на додавање (најстарите први)",
     "Go to Album": "Одете во албумот",
     "Go to Artist": "Одете во Уметникот",
-    "This theme couldn't be loaded.": "Оваа тема не можеше да се вчита."
+    "This theme couldn't be loaded.": "Оваа тема не можеше да се вчита.",
+    "Syncing playback to {groupName}": "Синхронизирање на репродукцијата со {groupName}",
+    "SyncPlay Group": "SyncPlay Група",
+    "Options": "Опции"
 }

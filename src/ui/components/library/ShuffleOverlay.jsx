@@ -520,6 +520,17 @@ export default function ShuffleOverlay(props) {
   })
 
   const on = (z, i) => zone() === z && at() === i
+  // The Magic Remote's cursor focuses what it's on, and a click is OK (app/pointer.js). A grid option cut off
+  // at the edge waits for a click, since focusing it scrolls the grid out from under the cursor.
+  const point = (z, i) => () => {
+    if (!locked() && !on(z, i)) focus(z, i)
+  }
+  const showsWhole = (i) => !options().grid || gridScroll(i, scroll(), options().h) === scroll()
+  const clickOpt = (i) => {
+    if (locked()) return false
+    focus('opts', i)
+    return true
+  }
   const question = () => (step() && !isResult() ? COPY[step()](a()) : ['', ''])
   const Check = (p) => (
     <view x={p.x} y={p.y} width={p.size} height={p.size} borderRadius={p.size / 2} color={look().accent}>
@@ -573,7 +584,7 @@ export default function ShuffleOverlay(props) {
               const lit = () => on('rail', r.n)
               const ink = () => (lit() ? look().focusInk : look().ink)
               return (
-                <view x={RAIL.x} y={r.y} width={RAIL.w} height={r.h}>
+                <view x={RAIL.x} y={r.y} width={RAIL.w} height={r.h} onPointerOver={r.done ? point('rail', r.n) : undefined}>
                   <view width={RAIL.w} height={r.h} borderRadius={look().r(14)} color={lit() ? look().focusFill : r.current ? look().tint : look().tile} />
                   <view width={RAIL.w} height={r.h} borderRadius={look().r(14)} color={CLEAR} border={look().currentEdge} alpha={r.current && !lit() ? 1 : 0} />
                   <view>
@@ -634,7 +645,17 @@ export default function ShuffleOverlay(props) {
                 const h = options().h
                 const artH = caption ? GRID.h : h
                 return (
-                  <view x={o.x} y={o.y} width={o.w} height={h} pivot={0.5} scale={lit() ? 1.04 : 1} transition={tx({ scale: EASE(140) })}>
+                  <view
+                    x={o.x}
+                    y={o.y}
+                    width={o.w}
+                    height={h}
+                    pivot={0.5}
+                    scale={lit() ? 1.04 : 1}
+                    transition={tx({ scale: EASE(140) })}
+                    onPointerOver={() => showsWhole(o.i) && point('opts', o.i)()}
+                    onPointerClick={() => clickOpt(o.i)}
+                  >
                     <view width={o.w} height={h} borderRadius={look().r(16)} color={o.sel ? look().tint : look().tile} />
                     <view>
                       <Show when={o.image}>
@@ -699,7 +720,7 @@ export default function ShuffleOverlay(props) {
             {(b) => {
               const lit = () => on('bottom', b.i)
               return (
-                <view x={b.x} y={BOTTOM.y} width={b.w} height={BOTTOM.h} pivot={0.5} scale={lit() ? 1.04 : 1} transition={tx({ scale: EASE(140) })}>
+                <view x={b.x} y={BOTTOM.y} width={b.w} height={BOTTOM.h} pivot={0.5} scale={lit() ? 1.04 : 1} transition={tx({ scale: EASE(140) })} onPointerOver={point('bottom', b.i)}>
                   <view width={b.w} height={BOTTOM.h} borderRadius={look().r(18)} color={lit() ? look().focusFill : look().button} />
                   <view x={38} y={(BOTTOM.h - 30) / 2} width={30} height={30} src={`icons/${b.icon}.webp`} color={lit() ? look().focusInk : look().ink} />
                   <text fontFamily={bold} fontSize={26} lineHeight={32} x={78} y={(BOTTOM.h - 32) / 2} color={lit() ? look().focusInk : look().ink}>
@@ -726,7 +747,7 @@ export default function ShuffleOverlay(props) {
             {(c) => {
               const lit = () => on('chips', c.i)
               return (
-                <view x={c.x} y={CHIP.y} width={c.w} height={CHIP.h}>
+                <view x={c.x} y={CHIP.y} width={c.w} height={CHIP.h} onPointerOver={point('chips', c.i)}>
                   <view width={c.w} height={CHIP.h} borderRadius={26} color={lit() ? look().focusFill : look().chipFill} />
                   <view width={c.w} height={CHIP.h} borderRadius={26} color={CLEAR} border={look().chipEdge} alpha={lit() ? 0 : 1} />
                   <view>
@@ -751,7 +772,7 @@ export default function ShuffleOverlay(props) {
         </text>
         <view>
           <Show when={failed()}>
-            <view x={124} y={ACTIONS.y} width={260} height={ACTIONS.h}>
+            <view x={124} y={ACTIONS.y} width={260} height={ACTIONS.h} onPointerOver={point('retry', 0)}>
               <view width={260} height={ACTIONS.h} borderRadius={look().r(18)} color={on('retry', 0) ? look().focusFill : look().accent} />
               <text fontFamily={bold} fontSize={26} lineHeight={32} x={130} y={22} mountX={0.5} color={on('retry', 0) ? look().focusInk : '#ffffff'}>
                 {$L('Try Again')}
@@ -804,7 +825,7 @@ export default function ShuffleOverlay(props) {
                 const fill = () => (lit() ? look().focusFill : b.i === 0 ? look().accent : look().button)
                 const ink = () => (lit() ? look().focusInk : '#ffffff')
                 return (
-                  <view x={b.x} y={ACTIONS.y} width={b.w} height={ACTIONS.h} pivot={0.5} scale={lit() ? 1.04 : 1} transition={tx({ scale: EASE(140) })}>
+                  <view x={b.x} y={ACTIONS.y} width={b.w} height={ACTIONS.h} pivot={0.5} scale={lit() ? 1.04 : 1} transition={tx({ scale: EASE(140) })} onPointerOver={point('actions', b.i)}>
                     <view width={b.w} height={ACTIONS.h} borderRadius={look().r(18)} color={fill()} />
                     <view x={38} y={(ACTIONS.h - 32) / 2} width={32} height={32} src={`icons/${b.icon}.webp`} color={ink()} />
                     <text fontFamily={bold} fontSize={26} lineHeight={32} x={82} y={(ACTIONS.h - 32) / 2} color={ink()}>
@@ -826,7 +847,7 @@ export default function ShuffleOverlay(props) {
               {(p) => {
                 const lit = () => on('also', p.i)
                 return (
-                  <view x={p.x} y={ALSO.y} width={ALSO.w} height={ALSO.h} pivot={0.5} scale={lit() ? 1.08 : 1} transition={tx({ scale: EASE(140) })}>
+                  <view x={p.x} y={ALSO.y} width={ALSO.w} height={ALSO.h} pivot={0.5} scale={lit() ? 1.08 : 1} transition={tx({ scale: EASE(140) })} onPointerOver={point('also', p.i)}>
                     <view width={ALSO.w} height={ALSO.h} borderRadius={8} color={look().tile} />
                     <view width={ALSO.w} height={ALSO.h} borderRadius={8} src={p.image} textureOptions={COVER} />
                     <view width={ALSO.w} height={ALSO.h} borderRadius={8} color={CLEAR} border={look().accentEdge} alpha={lit() ? 1 : 0} />

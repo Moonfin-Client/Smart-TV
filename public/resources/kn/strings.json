@@ -1030,5 +1030,8 @@
     "Date Added (Oldest First)": "ಸೇರಿಸಿದ ದಿನಾಂಕ (ಹಳೆಯದು ಮೊದಲು)",
     "Go to Album": "ಆಲ್ಬಮ್‌ಗೆ ಹೋಗಿ",
     "Go to Artist": "ಕಲಾವಿದರ ಬಳಿಗೆ ಹೋಗಿ",
-    "This theme couldn't be loaded.": "ಈ ಥೀಮ್ ಅನ್ನು ಲೋಡ್ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ."
+    "This theme couldn't be loaded.": "ಈ ಥೀಮ್ ಅನ್ನು ಲೋಡ್ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.",
+    "Syncing playback to {groupName}": "{groupName} ಗೆ ಪ್ಲೇಬ್ಯಾಕ್ ಸಿಂಕ್ ಮಾಡಲಾಗುತ್ತಿದೆ",
+    "SyncPlay Group": "SyncPlay ಗುಂಪು",
+    "Options": "ಆಯ್ಕೆಗಳು"
 }

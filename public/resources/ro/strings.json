@@ -2359,5 +2359,8 @@
     "Date Added (Oldest First)": "Data adăugării (cele mai vechi primele)",
     "Go to Album": "Mergi la album",
     "Go to Artist": "Mergi la artist",
-    "This theme couldn't be loaded.": "Această temă nu a putut fi încărcată."
+    "This theme couldn't be loaded.": "Această temă nu a putut fi încărcată.",
+    "Syncing playback to {groupName}": "Se sincronizează redarea cu {groupName}",
+    "SyncPlay Group": "Grup SyncPlay",
+    "Options": "Opțiuni"
 }

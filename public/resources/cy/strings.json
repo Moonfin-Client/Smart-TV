@@ -1028,5 +1028,8 @@
     "Date Added (Oldest First)": "Dyddiad Ychwanegu (Hynaf yn Gyntaf)",
     "Go to Album": "Ewch i Albwm",
     "Go to Artist": "Ewch i Artist",
-    "This theme couldn't be loaded.": "Methwyd â llwytho'r thema hon."
+    "This theme couldn't be loaded.": "Methwyd â llwytho'r thema hon.",
+    "Syncing playback to {groupName}": "Wrthi'n cysoni chwarae yn ôl i {groupName}",
+    "SyncPlay Group": "Grŵp SyncPlay",
+    "Options": "Opsiynau"
 }

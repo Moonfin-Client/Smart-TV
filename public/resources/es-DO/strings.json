@@ -812,5 +812,7 @@
     "Unavailable": "Indisponible",
     "Recently Released Episodes": "Episodios lanzados recientemente",
     "Go to Album": "Ir al álbum",
-    "Go to Artist": "Ir al artista"
+    "Go to Artist": "Ir al artista",
+    "Syncing playback to {groupName}": "Sincronizando la reproducción con {groupName}",
+    "SyncPlay Group": "SyncPlay Grupo"
 }

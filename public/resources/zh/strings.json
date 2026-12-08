@@ -2285,5 +2285,8 @@
     "Go to Album": "前往专辑",
     "Go to Artist": "前往艺人",
     "This theme couldn't be loaded.": "无法加载此主题。",
-    "All libraries": "所有媒体库"
+    "All libraries": "所有媒体库",
+    "Syncing playback to {groupName}": "正在将播放同步到 {groupName}",
+    "SyncPlay Group": "SyncPlay 播放组",
+    "Options": "选项"
 }
