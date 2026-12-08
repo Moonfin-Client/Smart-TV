@@ -12,6 +12,7 @@ import { episodeMarker, markerPills } from '../../ui/components/player/animePill
 import { getImageUrl, getLogoUrl } from '../../utils/helpers.js'
 import { airsText } from '../../utils/calendarEntries.js'
 import EpisodeBrowser from '../../ui/components/player/EpisodeBrowser.jsx'
+import QueueBrowser from '../../ui/components/player/QueueBrowser.jsx'
 import TrackModal from '../../ui/components/player/TrackModal.jsx'
 import SecondarySettings from '../../ui/components/player/SecondarySettings.jsx'
 import SubtitleSettings from '../../ui/components/player/SubtitleSettings.jsx'
@@ -155,6 +156,7 @@ const MODALS = {
   subOffset: 'offset',
   secOffset: 'offset',
   episodes: 'episodes',
+  queue: 'queue',
   info: 'playInfo',
   chapters: 'chapterModal',
   cast: 'castModal',
@@ -204,6 +206,7 @@ export default function Player(props) {
     subH: 0,
     subAlpha: 1,
     canEpisodes: false,
+    canQueue: false,
     sleepOn: false,
     offsetShown: 0,
     offsetTimeline: null,
@@ -374,6 +377,7 @@ export default function Player(props) {
         zoomMode: s.zoomMode,
         sleepOn: s.sleepOn,
         canBrowseEpisodes: s.canEpisodes,
+        canQueue: s.canQueue,
         isFavorite: s.isFavorite,
         canFavorite: !!s.osdHead && !s.preroll,
         inParty: s.inParty,
@@ -478,7 +482,7 @@ export default function Player(props) {
     prepareSecondary(itemId)
     // A new episode starting takes the browser and the cast list with it, whether it was picked there or not, and
     // a Sync to audio panel, whose track was the last item's.
-    if (s.panel === 'episodes' || s.panel === 'cast' || s.panel === 'subSync') closePanel()
+    if (s.panel === 'episodes' || s.panel === 'queue' || s.panel === 'cast' || s.panel === 'subSync') closePanel()
     my.segments = null
     my.tp = null
     s.osdTp = null
@@ -503,6 +507,8 @@ export default function Player(props) {
       s.preroll = isPreroll(item)
       s.isLive = !!props.live || item.Type === 'TvChannel'
       s.canEpisodes = canBrowseEpisodes({ item, isLiveTV: s.isLive })
+      // Only a playlist's queue is listed, which Details hands over with its entries.
+      s.canQueue = !!props.queueItems && my.list.length > 1 && !s.isLive
       s.isFavorite = !!(item.UserData && item.UserData.IsFavorite)
       s.castOk = item.Type === 'Episode' && !!(item.SeriesId || item.SeasonId || item.ParentId)
       s.zoomMode = zoomInternalFromSetting(settings.get('playerZoomMode'))
@@ -2010,6 +2016,11 @@ export default function Player(props) {
       s.offsetShown = kind === 'subOffset' ? my.subDelay : my.secDelay
       refs.offset.open()
     } else if (kind === 'episodes') refs.episodes.open(my.item)
+    else if (kind === 'queue') {
+      const byId = {}
+      props.queueItems.forEach((x) => x && (byId[x.Id] = x))
+      refs.queue.open(my.list.map((id) => byId[id] || { Id: id }), my.listPos)
+    }
     else if (kind === 'info') fillInfo()
     else if (kind === 'chapters') openChapters()
     else if (kind === 'cast') refs.castModal.open(my.item)
@@ -2282,13 +2293,14 @@ export default function Player(props) {
     s.sleepOn = my.sleep.minutes() != null
   }
   // A part watched episode carries on where it stopped and the one playing just closes the browser.
-  async function onEpisode(ep) {
+  // A queue entry comes with its place, since a playlist can hold the same item twice.
+  async function onEpisode(ep, at) {
     closePanel()
-    if (String(ep.Id) === String(s.itemId)) return
+    if (String(ep.Id) === String(s.itemId) && (at == null || at === my.listPos)) return
+    const pos = at == null ? my.list.indexOf(ep.Id) : at
     my.consecutive = 0
     await stopSession()
-    const at = my.list.indexOf(ep.Id)
-    if (at >= 0) my.listPos = at
+    if (pos >= 0) my.listPos = pos
     else {
       my.list = [ep.Id]
       my.listPos = 0
@@ -3534,6 +3546,11 @@ export default function Player(props) {
       <view>
         <Show when={pageIs('episodes')}>
           <EpisodeBrowser ref={(n) => (refs.episodes = n)} onEpisode={onEpisode} />
+        </Show>
+      </view>
+      <view>
+        <Show when={pageIs('queue')}>
+          <QueueBrowser ref={(n) => (refs.queue = n)} canPick={() => !party.inPartyOrGroup()} onPick={onEpisode} />
         </Show>
       </view>
       <view>

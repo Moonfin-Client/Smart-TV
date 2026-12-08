@@ -1405,12 +1405,13 @@ export default function Details(props) {
       playOwn(false)
     }
   }
-  // A list plays on from the picked entry, with only what the same player can take.
+  // A list plays on from the picked entry, with only what the same player can take. A playlist's entries go along,
+  // so the player can list its queue.
   const playFromList = (list, entry) => {
     if (!entry) return
     const audio = entry.MediaType === 'Audio'
     const queue = list.filter((x) => (x.MediaType === 'Audio') === audio).map((x) => x.Id)
-    playItem(entry, false, { queue: queue.slice(queue.indexOf(entry.Id)) })
+    playItem(entry, false, { queue: queue.slice(queue.indexOf(entry.Id)), ...(m.item.Type === 'Playlist' ? { queueItems: list } : null) })
   }
   const shuffle = async () => {
     const it = m.item
@@ -1436,7 +1437,7 @@ export default function Details(props) {
     else if (t === 'MusicAlbum') pool = L.albumTracks
     else return playItem(it, false)
     const order = shuffled(pool.filter((x) => x && x.Id))
-    if (order.length) playItem(order[0], false, { queue: order.map((x) => x.Id) })
+    if (order.length) playItem(order[0], false, { queue: order.map((x) => x.Id), ...(t === 'Playlist' ? { queueItems: order } : null) })
   }
 
   // The page's handle, which the other styles and DetailModals call.

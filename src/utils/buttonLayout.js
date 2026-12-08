@@ -52,6 +52,7 @@ export const OSD_BUTTONS = [
 	{id: 'favorite', label: 'Favorite'},
 	{id: 'chapters', label: 'Chapters'},
 	{id: 'episodes', label: 'Episodes'},
+	{id: 'queue', label: 'Playback queue'},
 	{id: 'subtitles', label: 'Subtitles'},
 	{id: 'audio', label: 'Audio'},
 	{id: 'castAndCrew', label: 'Cast and Crew'},

@@ -3409,5 +3409,8 @@
     "No subtitles available": "No subtitles available",
     "New Episode": "New Episode",
     "Couldn't update this issue. Try again.": "Couldn't update this issue. Try again.",
-    "Playback queue": "Playback queue"
+    "Playback queue": "Playback queue",
+    "Marquee": "Marquee",
+    "Lit tabs over the title, a ticket to play, and each part of the page behind its own tab.": "Lit tabs over the title, a ticket to play, and each part of the page behind its own tab.",
+    "Marquee shows at most 6 buttons. The rest are under More.": "Marquee shows at most 6 buttons. The rest are under More."
 }
