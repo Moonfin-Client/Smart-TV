@@ -219,7 +219,7 @@ export default function Premiere(props) {
       let whole = false
       if (sec.id === EPISODES_ID) {
         h = episodes
-          ? episodes.draw({ item: it, settings: s, serverUrl: v.server, seasons: v.lists.seasons, episodes: v.lists.episodes, seriesEpisodes: v.lists.seriesEpisodes, w: iw })
+          ? episodes.draw({ item: it, settings: s, serverUrl: v.server, seasons: v.lists.seasons, episodes: v.lists.episodes, seriesEpisodes: v.lists.seriesEpisodes, nextUp: v.lists.nextUp[0], w: iw })
           : 0
         if (h) epAt = { x: ix, y: inner, show: true }
       } else if (sec.id === TRACKS_ID) {

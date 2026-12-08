@@ -327,7 +327,7 @@ export default function Stage(props) {
         y += factsH
       } else setFacts(NONE)
       const episodes = refs.episodes
-      const epData = { item: it, settings: s, serverUrl: v.server, seasons: v.lists.seasons, episodes: v.lists.episodes, seriesEpisodes: v.lists.seriesEpisodes }
+      const epData = { item: it, settings: s, serverUrl: v.server, seasons: v.lists.seasons, episodes: v.lists.episodes, seriesEpisodes: v.lists.seriesEpisodes, nextUp: v.lists.nextUp[0] }
       let epAt = { ...NONE, left: true }
       if ((it.Type === 'Series' || it.Type === 'Season') && episodes) {
         const h = episodes.draw({ ...epData, w: bw })

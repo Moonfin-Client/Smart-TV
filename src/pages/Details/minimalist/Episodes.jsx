@@ -21,7 +21,7 @@ import { pointerFocus } from '../../../app/pointer.js'
 // `w` into the margin on its right), `leftEdge` (the host has something of its own to the left,
 // which then takes Left off the first tab or card, otherwise Left goes to a sidebar or, on a card,
 // wraps), `tokens`, `x`, `y`, `alpha`.
-// Its node has draw({item, settings, serverUrl, seasons, episodes, seriesEpisodes, w}), which lays
+// Its node has draw({item, settings, serverUrl, seasons, episodes, seriesEpisodes, nextUp, w}), which lays
 // the section out in `w` and returns its height (0 with no episodes to show), contentHeight(), the
 // height draw() last returned, hasTabs(), enter() and setFocus() (where it last left off, else its
 // top), enterTabs(at) and enterRail().
@@ -62,7 +62,7 @@ export default function Episodes(props) {
   const [barScroll, setBarScroll] = createSignal(0)
   const [tabCur, setTabCur] = createSignal(0)
 
-  const m = { item: null, d: null, picked: null, part: 'rail', lastPart: '', lastTab: 0, startKey: null, list: [], gap: SMALL.gap, railTop: 0, barH: 0 }
+  const m = { item: null, d: null, picked: null, part: 'rail', lastPart: '', lastTab: 0, startKey: null, startId: null, openedIn: null, list: [], gap: SMALL.gap, railTop: 0, barH: 0 }
   let bar
   let focusSelf = () => {}
   let self
@@ -91,6 +91,8 @@ export default function Episodes(props) {
         m.lastPart = ''
         m.lastTab = 0
         m.startKey = null
+        m.startId = null
+        m.openedIn = null
         setCur(0)
         setScroll(0)
         setBarScroll(0)
@@ -102,7 +104,9 @@ export default function Episodes(props) {
       const all = it.Type === 'Season' ? d.episodes || [] : d.seriesEpisodes || []
       const groups = groupEpisodesBySeason(all)
       const numbers = Array.from(groups.keys())
-      const arrivedIn = it.Type === 'Episode' ? it.ParentIndexNumber : undefined
+      // The rail opens on the page's own episode, or on a series the one up next, in its season.
+      const startEp = it.Type === 'Episode' ? it : it.Type === 'Series' ? d.nextUp : null
+      const arrivedIn = m.openedIn != null ? m.openedIn : startEp ? startEp.ParentIndexNumber : undefined
       const season = effectiveSeason(numbers, m.picked, arrivedIn)
       if (props.onSeasonShown) props.onSeasonShown(season)
       const list = groups.get(season) || []
@@ -176,8 +180,13 @@ export default function Episodes(props) {
       )
       const h = railTop + railH
       setBox({ h, railY: railTop + CLEARANCE, railH, cardH, trackW: list.length * (cw + gap) - gap, cw, ih, m: mt })
-      // An episode's own card is where the rail opens and is entered, once per start card.
-      const start = it.Type === 'Episode' ? Math.max(0, list.findIndex((ep) => ep.Id === it.Id)) : 0
+      // The start card, where the rail opens and is entered, is picked once, so a next up that moves
+      // on, or lands after the viewer picked a season or entered the rail, leaves the rail be.
+      if (m.openedIn == null && m.picked == null && startEp && list.some((ep) => ep.Id === startEp.Id)) {
+        m.startId = startEp.Id
+        m.openedIn = season
+      }
+      const start = Math.max(0, list.findIndex((ep) => ep.Id === m.startId))
       const startKey = list[start] && list[start].Id
       if (startKey !== m.startKey) {
         m.startKey = startKey
@@ -201,6 +210,7 @@ export default function Episodes(props) {
     if (next !== scroll()) setScroll(next)
   }
   const enterRail = () => {
+    if (m.openedIn == null) m.openedIn = Number(active())
     m.part = 'rail'
     m.lastPart = 'rail'
     setFocusedPart('rail')
