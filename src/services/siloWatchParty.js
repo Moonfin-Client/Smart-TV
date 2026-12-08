@@ -820,9 +820,11 @@ const createWatchParty = ({silo, moonbase = () => null, sync = syncPlay, now = (
 	const playNextEpisode = async (contentId) => {
 		if (movingOn) return;
 		movingOn = true;
+		const roomId = room?.roomId;
 		try {
 			const next = await nextEpisodeAfter(contentId);
-			if (next && room?.selectedContentId === contentId) await playNow(next); // eslint-disable-line no-use-before-define
+			// Only while the same room still plays that episode.
+			if (next && room?.roomId === roomId && room.selectedContentId === contentId) await playNow(next); // eslint-disable-line no-use-before-define
 		} finally {
 			movingOn = false;
 		}
