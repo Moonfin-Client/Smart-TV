@@ -797,6 +797,7 @@
     "Matched by title and description only. Check it's the same program.": "Matched by title and description only. Check it's the same program.",
     "Matching the subtitles": "Matching the subtitles",
     "May fall back to PCM, DD+, or AC3. Requires eARC + receiver. Not for TV speakers.": "May fall back to PCM, DD+, or AC3. Requires eARC + receiver. Not for TV speakers.",
+    "Only for LG TVs changed to bitstream TrueHD, such as rooted ones running dts_restore_plus. Requires eARC + receiver and Digital Sound Output set to Pass Through.": "Only for LG TVs changed to bitstream TrueHD, such as rooted ones running dts_restore_plus. Requires eARC + receiver and Digital Sound Output set to Pass Through.",
     "Media info": "Media info",
     "Media Segment Countdown": "Media Segment Countdown",
     "Menu": "Menu",

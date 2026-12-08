@@ -10,7 +10,8 @@ const DEFAULT_PASSTHROUGH_SETTINGS = {
 	ac3Passthrough: true,
 	eac3Passthrough: true,
 	dtsPassthrough: true,
-	dtshdPassthrough: true
+	dtshdPassthrough: true,
+	truehdPassthrough: true
 };
 
 const resolvePassthroughSettings = (options = {}) => ({
@@ -87,18 +88,23 @@ const getSupportedAudioCodecs = (capabilities, container = '', passthroughOption
 		if (dtsOk && capabilities.dtshd) codecs.push('dts-hd', 'dtshd', 'dtsx');
 	}
 
+	// TrueHD is MKV only, as in the device profile
+	const truehdContainer = !container || ['mkv', 'matroska'].includes(container);
+	if (capabilities.truehd && passthroughAllowed && passthrough.truehdPassthrough && truehdContainer) codecs.push('truehd', 'mlp');
+
 	if (capabilities.opus) codecs.push('opus');
 	codecs.push('vorbis', 'wma', 'amr', 'amrnb', 'amrwb');
 
 	return codecs;
 };
 
-export const isAudioStreamPlayable = (stream, capabilities, passthroughOptions = {}) => {
+// An empty container accepts a codec any container plays. Jellyfin sends some containers as a list, like
+// mov,mp4,m4a, and any name in it counts.
+export const isAudioStreamPlayable = (stream, capabilities, passthroughOptions = {}, container = '') => {
 	if (!stream) return false;
 	const codec = (stream.Codec || '').toLowerCase();
 	if (!codec) return true;
-	const supported = getSupportedAudioCodecs(capabilities, '', passthroughOptions);
-	return supported.includes(codec);
+	return container.toLowerCase().split(',').some((c) => getSupportedAudioCodecs(capabilities, c.trim(), passthroughOptions).includes(codec));
 };
 
 export const getPlayMethod = (mediaSource, capabilities, options = {}, passthroughOptions = {}) => {
