@@ -374,7 +374,17 @@ export default function FeaturedBar(props) {
       >
         {breakable(titleText())}
       </text>
-      <NewReleaseLabel x={logoX()} y={releaseY()} kind={rel().kind} season={rel().season} episode={rel().episode} tagline={rel().tagline} />
+      <NewReleaseLabel
+        x={logoX()}
+        y={releaseY()}
+        kind={rel().kind}
+        season={rel().season}
+        episode={rel().episode}
+        first={rel().first}
+        count={rel().count}
+        unstarted={rel().unstarted}
+        tagline={rel().tagline}
+      />
 
       <view transition={tx({ x: boxT(), y: boxT() })} x={side()} y={boxY()}>
         <view

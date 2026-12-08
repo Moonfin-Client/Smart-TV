@@ -44,7 +44,7 @@ export const stopCarousel = (bar) => {
 
 const releaseCache = typeof WeakMap === 'function' ? new WeakMap() : null
 
-const NO_RELEASE = { kind: '', season: '', episode: '', tagline: '' }
+const NO_RELEASE = { kind: '', season: '', episode: '', first: '', count: '', unstarted: false, tagline: '' }
 
 // A bar keeps its release labels off its reactive state, and relVer says when they changed.
 export const loadReleases = (bar) => {
@@ -62,7 +62,15 @@ export const loadReleases = (bar) => {
 export const releaseOf = (bar, id) => {
   const r = bar._releases && bar._releases[id]
   if (!r) return NO_RELEASE
-  return { kind: r.kind || '', season: r.season == null ? '' : r.season, episode: r.episode == null ? '' : r.episode, tagline: r.tagline || '' }
+  return {
+    kind: r.kind || '',
+    season: r.season == null ? '' : r.season,
+    episode: r.episode == null ? '' : r.episode,
+    first: r.firstEpisode == null ? '' : r.firstEpisode,
+    count: r.episodeCount == null ? '' : r.episodeCount,
+    unstarted: r.unstarted === true,
+    tagline: r.tagline || '',
+  }
 }
 
 // Loaded once per slide list and shared by whichever bar shows it.

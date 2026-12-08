@@ -518,6 +518,9 @@ export default function MakdBar(props) {
             kind={rel().kind}
             season={rel().season}
             episode={rel().episode}
+            first={rel().first}
+            count={rel().count}
+            unstarted={rel().unstarted}
             tagline={rel().tagline}
             ink="#ffffffff"
             onSize={setReleaseH}

@@ -9,17 +9,21 @@ import { theme } from '../../theme.js'
 // onSize(h), 0 when there's nothing to show.
 // shortcut: the tagline is upright, since the app ships no italic Roboto. Add Roboto-BoldItalic to
 // the fonts if the slant matters.
+// A show the viewer hasn't started counts its seasons instead of naming an episode, and one new
+// episode of a started show reads singular.
 const LABELS = {
   [NEW_SERIES]: () => $L('New Series'),
   [NEW_SEASON]: () => $L('New Season'),
-  [NEW_EPISODES]: () => $L('New Episodes'),
+  [NEW_EPISODES]: (p) => (!p.unstarted && p.count === 1 ? $L('New Episode') : $L('New Episodes')),
   [NEW_MOVIE]: () => $L('New Movie'),
 }
 
-const detailOf = (kind, season, episode) => {
+const detailOf = (kind, p) => {
   if (kind === NEW_MOVIE) return ''
-  if (kind !== NEW_EPISODES) return $L('Season {number}').replace('{number}', season)
-  return episode === '' || episode == null ? '' : `S${season}:E${episode}`
+  if (kind !== NEW_EPISODES) return $L('Season {number}').replace('{number}', p.season)
+  if (p.unstarted) return $L('{count} Seasons').replace('{count}', p.season)
+  if (p.episode === '' || p.episode == null) return ''
+  return p.first === '' || p.first == null ? `S${p.season}:E${p.episode}` : `S${p.season}:E${p.first}–${p.episode}`
 }
 
 const LABEL_LH = 23 * 1.2
@@ -31,9 +35,9 @@ export default function NewReleaseLabel(props) {
   const model = createMemo(() => {
     const kind = props.kind
     if (!kind || !LABELS[kind]) return null
-    const label = LABELS[kind]().toUpperCase()
+    const label = LABELS[kind](props).toUpperCase()
     const quote = kind === NEW_MOVIE ? props.tagline || '' : ''
-    const detail = detailOf(kind, props.season, props.episode)
+    const detail = detailOf(kind, props)
     return { label, labelFont: uiFont('bold'), quote, quoteFont: fontFor(quote, 'bold'), detail, detailFont: uiFont('bold') }
   })
   const height = createMemo(() => {

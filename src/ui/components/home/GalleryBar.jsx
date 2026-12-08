@@ -502,6 +502,9 @@ export default function GalleryBar(props) {
                 kind={rel().kind}
                 season={rel().season}
                 episode={rel().episode}
+                first={rel().first}
+                count={rel().count}
+                unstarted={rel().unstarted}
                 tagline={rel().tagline}
                 onSize={setLabelH}
               />

@@ -1,5 +1,6 @@
 import mapBounded from './mapBounded';
 import {parseServerDate} from './serverDate';
+import {seriesProgressOf} from './calendarEntries';
 
 export const NEW_SERIES = 'newSeries';
 export const NEW_SEASON = 'newSeason';
@@ -23,14 +24,17 @@ export const NEW_MOVIE_DAYS = [30, 60, 90, 120, 180, 365];
 const SEASON_DROP_EPISODES = 3;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const CONCURRENCY = 6;
+// Streaming services often put an episode out a few days before the TV air date metadata records.
+const EARLY_RELEASE_GRACE_DAYS = 7;
+const UNSTARTED_TIMEOUT_MS = 15000;
 
-// An episode that's really on the server and aired within the last `days`. A Virtual episode is
-// one the server only knows from metadata.
-const isRecentlyAiredEpisode = (episode, now, days) => {
+// An episode that's really on the server and aired within the last `days`, or is already there up
+// to a week before its air date. A Virtual episode is one the server only knows from metadata.
+export const isRecentlyAiredEpisode = (episode, now, days) => {
 	if (episode?.LocationType === 'Virtual') return false;
 	const aired = parseServerDate(episode?.PremiereDate);
 	if (!aired) return false;
-	return aired.getTime() <= now.getTime() && aired.getTime() >= now.getTime() - days * DAY_MS;
+	return aired.getTime() <= now.getTime() + EARLY_RELEASE_GRACE_DAYS * DAY_MS && aired.getTime() >= now.getTime() - days * DAY_MS;
 };
 
 // The label kinds picked in settings, from their stored comma list.
@@ -70,8 +74,9 @@ const seasonToCheck = (recent) => {
 
 // `latestSeason` holds every episode of the latest season when seasonToCheck asked for it. A season
 // whose episodes on the server all came out on one day was released at once. Anything else is new
-// episodes, a split season's second part too.
-const newReleaseOf = (recent, latestSeason) => {
+// episodes, a split season's second part too, with a range when they run without a gap up to the
+// latest.
+export const newReleaseOf = (recent, latestSeason) => {
 	if (recent.length === 0) return null;
 
 	if (latestSeason) {
@@ -84,15 +89,25 @@ const newReleaseOf = (recent, latestSeason) => {
 	}
 
 	const season = latestSeasonOf(recent);
+	const inSeason = recent.filter((episode) => seasonOf(episode) === season);
 	// Episodes that air the same day get arbitrary times, so those go by episode number.
-	const latest = recent
-		.filter((episode) => seasonOf(episode) === season)
+	const latest = inSeason
+		.slice()
 		.sort((a, b) => airDay(a).localeCompare(airDay(b)) || (a.IndexNumber || 0) - (b.IndexNumber || 0))
 		.pop();
+	const episode = Number.isFinite(latest.IndexNumber) ? latest.IndexNumber : null;
+	const numbers = [];
+	inSeason.forEach(({IndexNumber: n}) => {
+		if (Number.isFinite(n) && n > 0 && numbers.indexOf(n) < 0) numbers.push(n);
+	});
+	const first = Math.min(...numbers);
+	const last = Math.max(...numbers);
 	return {
 		kind: NEW_EPISODES,
 		season,
-		episode: Number.isFinite(latest.IndexNumber) ? latest.IndexNumber : null
+		episode,
+		firstEpisode: numbers.length > 1 && episode === last && last - first + 1 === numbers.length ? first : null,
+		episodeCount: inSeason.length
 	};
 };
 
@@ -133,6 +148,38 @@ const readTaglines = async (items, apiFor) => {
 	return taglines;
 };
 
+// A multi-season show with new episodes that the viewer hasn't started gets its seasons counted in
+// place of an episode number. Only those shows are asked about, once per server, since
+// RecursiveItemCount costs a count per series. Without the counts the episode label stays.
+const markUnstarted = async (releases, series, apiFor) => {
+	const byServer = {};
+	series.forEach((item) => {
+		const release = releases[item.Id];
+		if (release?.kind !== NEW_EPISODES || !(release.season > 1)) return;
+		const key = item._serverUrl || '';
+		if (!byServer[key]) byServer[key] = {api: apiFor(item), ids: []};
+		byServer[key].ids.push(item.Id);
+	});
+	await Promise.all(Object.keys(byServer).map(async (key) => {
+		const {api, ids} = byServer[key];
+		let timer;
+		const found = await Promise.race([
+			// UserData makes Emby send LastPlayedDate.
+			api.getItems({Ids: ids.join(','), Fields: 'RecursiveItemCount,UserData', EnableTotalRecordCount: false}),
+			new Promise((resolve) => {
+				timer = setTimeout(resolve, UNSTARTED_TIMEOUT_MS, null);
+			})
+		]).catch(() => null);
+		clearTimeout(timer);
+		(found?.Items || []).forEach((show) => {
+			const release = releases[show.Id];
+			// Without both counts a started show would read as unstarted.
+			if (!release || !(show.RecursiveItemCount > 0) || show.UserData?.UnplayedItemCount == null || seriesProgressOf(show).started) return;
+			releases[show.Id] = {...release, unstarted: true};
+		});
+	}));
+};
+
 // [kinds] are the labels picked in settings. A series is only asked about when one of its labels is wanted.
 export const loadNewReleases = async (items, {days, movieDays, kinds, tagline, hideWatched}, apiFor) => {
 	const releases = {};
@@ -160,5 +207,6 @@ export const loadNewReleases = async (items, {days, movieDays, kinds, tagline, h
 			// A series that can't be asked about just goes without a label.
 		}
 	});
+	await markUnstarted(releases, series, apiFor);
 	return releases;
 };
