@@ -7,7 +7,7 @@ import {isTextSubtitleCodec} from '../../utils/subtitleCodecs';
 const SPECIAL = /\b(commentary|commentaries|jump\s*scare)\b/;
 const SDH = /\b(sdh|cc|hoh|hearing\s*impaired|closed\s*caption)\b/;
 
-const PGS_CODECS = ['pgs', 'pgssub', 'hdmv_pgs_subtitle', 'dvdsub', 'vobsub'];
+const PGS_CODECS = ['pgs', 'pgssub', 'hdmv_pgs_subtitle', 'dvdsub', 'dvd_subtitle', 'vobsub'];
 const ASS_CODECS = ['ass', 'ssa'];
 
 const getCodec = (s) => String(s?.codec || s?.Codec || '').trim().toLowerCase();
