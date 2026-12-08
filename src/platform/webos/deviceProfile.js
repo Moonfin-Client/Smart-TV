@@ -51,15 +51,23 @@ export const lunaRequest = async (service, method, parameters) => {
 const queryAudioOutputStatus = () =>
 	lunaRequest('com.webos.service.avoutput', 'audio/getStatus');
 
+const querySoundSetting = async (key) => {
+	const result = await lunaRequest('com.webos.settingsservice', 'getSystemSettings', {category: 'sound', keys: [key]});
+	return result?.settings?.[key];
+};
+
 // The documented route to the sound path. com.webos.service.avoutput isn't public API
 // and answers an empty object on current firmware, which reads as no receiver and
-// switches off every passthrough check.
+// switches off every passthrough check. One key the set doesn't know fails the whole
+// request, and an LG C4 (webOS 10) calls the digital output soundOutputDigital and
+// refuses digitalSoundOutput, so each key is asked for on its own.
 const querySoundSettings = async () => {
-	const result = await lunaRequest('com.webos.settingsservice', 'getSystemSettings', {
-		category: 'sound',
-		keys: ['soundOutput', 'digitalSoundOutput']
-	});
-	return result?.settings || {};
+	const [soundOutput, soundOutputDigital, digitalSoundOutput] = await Promise.all(
+		['soundOutput', 'soundOutputDigital', 'digitalSoundOutput'].map(querySoundSetting)
+	);
+	const digital = soundOutputDigital || digitalSoundOutput;
+	// A set that answers to neither name reads as no receiver, as the one request did before.
+	return digital ? {soundOutput, digitalSoundOutput: digital} : {};
 };
 
 // A playback request reads the sound path for the capabilities and again for the profile, and a set
