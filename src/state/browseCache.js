@@ -298,6 +298,34 @@ export const loadBrowseCache = async (serverUrl, userId) => {
   return null
 }
 
+// The media bar's last set is stored on its own, so any cold start can show it while a new one loads,
+// not only one the stored rows answer for. There's one slot, so another server, user, bar setting or
+// parental block reads as a miss.
+const STORAGE_KEY_MEDIA_BAR = 'media_bar_cache_v1'
+const MEDIA_BAR_MAX_AGE = 3 * 24 * 60 * 60 * 1000
+
+export const mediaBarCacheKey = (configKey, { serverUrl, userId }, blockedRatings) => JSON.stringify([serverUrl, userId, configKey, blockedRatings || []])
+
+// Writes land in the order they were asked for, so a slow older one never lands on a newer one.
+let mediaBarWrite = Promise.resolve()
+export const saveMediaBarCache = (key, items) => {
+  if (!items || !items.length) return mediaBarWrite
+  const entry = { key, savedAt: Date.now(), items }
+  mediaBarWrite = mediaBarWrite.then(() => storage.saveToStorage(STORAGE_KEY_MEDIA_BAR, entry)).catch(() => {})
+  return mediaBarWrite
+}
+
+export const loadMediaBarCache = async (key) => {
+  try {
+    const saved = await storage.getFromStorage(STORAGE_KEY_MEDIA_BAR)
+    if (!saved || saved.key !== key || !Array.isArray(saved.items) || !saved.items.length) return null
+    const age = Date.now() - saved.savedAt
+    return age >= 0 && age <= MEDIA_BAR_MAX_AGE ? saved.items : null
+  } catch (e) {
+    return null
+  }
+}
+
 // Asks Home to refresh. Details marking a title watched, playback ending and a change to the
 // libraries send it. detail.featured marks a refresh that changes what the bar may hold,
 // detail.libraries a change to the libraries themselves, which has to show straight away,

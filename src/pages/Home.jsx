@@ -32,6 +32,7 @@ import { playThemeMusic, releaseThemeMusic } from '../state/themeMusic.js'
 import { shell, shellApp } from '../state/shell/shellState.js'
 import * as seerrApi from '../services/seerrApi.js'
 import { api, getApiKey, getServerUrl, getUserId } from '../services/jellyfinApi.js'
+import { getBlockedRatings } from '../services/parentalControls.js'
 import * as gamesApi from '../services/gamesApi.js'
 import { mediaPreviewAllowedOnDevice } from '../services/mediaPreviewSource.js'
 import { getDeviceCapabilities } from '../services/deviceProfile.js'
@@ -285,8 +286,9 @@ export default function Home(props) {
   // drawKey holds the settings the latest draw is for.
   let barDraw = 0
   let drawKey = null
-  // `force` draws even when the bar already holds a set for these settings (a redraw).
-  const fetchFreshFeatured = async (fallback = null, force = false) => {
+  // `force` draws even when the bar already holds a set for these settings (a redraw). `held.items`
+  // is a stored set primeFeatured put up while this draw ran.
+  const fetchFreshFeatured = async (fallback = null, force = false, held = null) => {
     const key = cache.featuredConfigKey(settings.all())
     const mem = cache.memoryCache
     // The bar already holds a set for these settings, and a new random draw would only reshuffle it.
@@ -297,9 +299,11 @@ export default function Home(props) {
     }
     const mine = ++barDraw
     drawKey = key
+    const storeKey = cache.mediaBarCacheKey(key, owner(), getBlockedRatings())
     const publishBar = (items) => {
       mem.featuredItems = items
       mem.featuredConfigKey = key
+      cache.saveMediaBarCache(storeKey, items)
       showBar(items)
     }
     let items = []
@@ -309,10 +313,18 @@ export default function Home(props) {
       console.warn('[home] media bar failed', e)
     }
     if (mine !== barDraw) return null
+    // The stored set stays up if the draw fails. A new random draw would swap the slide out from
+    // under the viewer, so it only goes to storage for the next start.
+    const stored = held && held.items && held.items === mem.featuredItems ? held.items : null
+    if (stored && items.length && (settings.get('mediaBarSourceType') || 'random') === 'random') {
+      cache.saveMediaBarCache(storeKey, items)
+      return stored
+    }
     if (items.length) {
       publishBar(items)
       return items
     }
+    if (stored) return stored
     // The fallback is already cached under the settings it was drawn for, so a later draw tries again.
     if (fallback && fallback.length) {
       showBar(fallback)
@@ -322,6 +334,8 @@ export default function Home(props) {
     return null
   }
   // Items already remembered show on the spot, and a fresh draw only follows if the bar's settings changed.
+  // Otherwise the draw starts and the last set stored for these settings shows while it runs. Silo's
+  // artwork is signed per session, so a stored set would come back without pictures.
   const primeFeatured = async (remembered, rememberedKey) => {
     if (remembered && remembered.length) {
       cache.memoryCache.featuredItems = remembered
@@ -330,7 +344,19 @@ export default function Home(props) {
       fetchFreshFeatured(remembered)
       return
     }
-    await fetchFreshFeatured(remembered)
+    const mem = cache.memoryCache
+    const held = {}
+    const fresh = fetchFreshFeatured(remembered, false, held)
+    const key = cache.featuredConfigKey(settings.all())
+    const stored = isSiloServer(getServerUrl()) ? null : await cache.loadMediaBarCache(cache.mediaBarCacheKey(key, owner(), getBlockedRatings()))
+    if (stored && drawKey === key && !(mem.featuredItems && mem.featuredItems.length)) {
+      held.items = stored
+      mem.featuredItems = stored
+      mem.featuredConfigKey = key
+      showBar(stored)
+      return
+    }
+    await fresh
   }
   const loadBar = (featured = [cache.memoryCache.featuredItems, cache.memoryCache.featuredConfigKey]) => {
     barKey = featuredKey()

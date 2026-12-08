@@ -11,9 +11,12 @@ import {
   isCacheValid,
   isEmptySection,
   loadBrowseCache,
+  loadMediaBarCache,
+  mediaBarCacheKey,
   memoryCache,
   resetEmptySections,
   saveBrowseCache,
+  saveMediaBarCache,
   seedEmptySections,
   setCacheStorage,
   settleSections,
@@ -128,4 +131,39 @@ assert.ok(!hasDynamicRowConfig({ homeRows: [{ id: 'resume', enabled: true }] }))
 assert.ok(hasDynamicRowConfig({ displayGenresRows: true }))
 assert.ok(hasDynamicRowConfig({ homeRows: [{ id: 'sinceyouwatched1', enabled: true }] }))
 assert.ok(!hasDynamicRowConfig({ homeRows: [{ id: 'onnow', enabled: false }] }))
+
+// The media bar's own store answers its key for three days. Another user, server, bar setting or
+// parental block, an empty set and anything unreadable all miss.
+const barKey = mediaBarCacheKey('cfg', { serverUrl: 'http://s', userId: 'u' }, ['R'])
+assert.equal(barKey, JSON.stringify(['http://s', 'u', 'cfg', ['R']]))
+assert.notEqual(mediaBarCacheKey('cfg', { serverUrl: 'http://s', userId: 'u' }, []), barKey)
+await saveMediaBarCache(barKey, [])
+assert.equal(store.media_bar_cache_v1, undefined)
+await saveMediaBarCache(barKey, [{ Id: 'b1' }])
+assert.deepEqual(await loadMediaBarCache(barKey), [{ Id: 'b1' }])
+assert.equal(await loadMediaBarCache(mediaBarCacheKey('cfg', { serverUrl: 'http://s', userId: 'other' }, ['R'])), null)
+assert.equal(await loadMediaBarCache(mediaBarCacheKey('other', { serverUrl: 'http://s', userId: 'u' }, ['R'])), null)
+store.media_bar_cache_v1.savedAt = Date.now() - 3 * 24 * 3600 * 1000 + 60000
+assert.deepEqual(await loadMediaBarCache(barKey), [{ Id: 'b1' }])
+store.media_bar_cache_v1.savedAt = Date.now() - 3 * 24 * 3600 * 1000 - 60000
+assert.equal(await loadMediaBarCache(barKey), null)
+store.media_bar_cache_v1.savedAt = Date.now() + 60000
+assert.equal(await loadMediaBarCache(barKey), null)
+store.media_bar_cache_v1 = { key: barKey, savedAt: Date.now(), items: [] }
+assert.equal(await loadMediaBarCache(barKey), null)
+store.media_bar_cache_v1 = 'not a set'
+assert.equal(await loadMediaBarCache(barKey), null)
+// Writes land in the order they were made, even when the first is slow, and a failing storage
+// never throws.
+const landed = []
+setCacheStorage({
+  saveToStorage: (k, v) => new Promise((resolve) => setTimeout(() => resolve(landed.push(v.items[0].Id)), v.items[0].Id === 'slow' ? 20 : 0)),
+  getFromStorage: async () => {
+    throw new Error('gone')
+  },
+})
+saveMediaBarCache(barKey, [{ Id: 'slow' }])
+await saveMediaBarCache(barKey, [{ Id: 'fast' }])
+assert.deepEqual(landed, ['slow', 'fast'])
+assert.equal(await loadMediaBarCache(barKey), null)
 console.log('browseCache ok')
