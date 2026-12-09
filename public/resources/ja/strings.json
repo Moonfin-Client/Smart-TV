@@ -1033,5 +1033,10 @@
     "This theme couldn't be loaded.": "このテーマを読み込めませんでした。",
     "Syncing playback to {groupName}": "{groupName} と再生を同期しています",
     "SyncPlay Group": "SyncPlay グループ",
-    "Options": "オプション"
+    "Options": "オプション",
+    "Replay": "もう一度再生",
+    "Born {date}": "生誕 {date}",
+    "Died {date}": "没年 {date}",
+    "Age {age}": "{age} 歳",
+    "Track {number}": "トラック {number}"
 }
