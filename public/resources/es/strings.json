@@ -2530,5 +2530,10 @@
     "FPS counter": "contador de FPS",
     "Failed to connect. Check the address and try again.": "No se pudo conectar. Compruebe la dirección e inténtelo de nuevo.",
     "Failed to load item": "No se pudo cargar el elemento",
-    "Failed to open comic": "No se pudo abrir el cómic"
+    "Failed to open comic": "No se pudo abrir el cómic",
+    "Replay": "Volver a reproducir",
+    "Born {date}": "Nacido {date}",
+    "Died {date}": "Murió {date}",
+    "Age {age}": "Edad {age}",
+    "Track {number}": "Pista {number}"
 }
