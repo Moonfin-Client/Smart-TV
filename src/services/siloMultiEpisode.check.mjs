@@ -59,7 +59,11 @@ const answers = {
   '/api/v2/catalog/items/season-imdb-tt20859904-1/episodes': { items: [detail(3, { episode_number_end: 4, overview: 'First.', spanned_episodes: [{ episode_number: 4, title: 'Beekeepers', overview: 'Second.' }] }), detail(5)] },
   // Season 2: E01's file covers E01-E02, but E02 has a file of its own, so the list keeps it as its own row.
   '/api/v2/catalog/items/episode-imdb-tt20859904-2-1': { ...detail(1, { season_number: 2, title: 'Pilot', versions: [{ file_id: 3, multi_episode_start: 1, multi_episode_end: 2 }] }), content_id: 'episode-imdb-tt20859904-2-1' },
-  '/api/v2/catalog/items/season-imdb-tt20859904-2/episodes': { items: [{ ...detail(1, { season_number: 2, title: 'Pilot' }), content_id: 'episode-imdb-tt20859904-2-1' }, { ...detail(2, { season_number: 2, title: 'Second' }), content_id: 'episode-imdb-tt20859904-2-2' }] },
+  // The list shows folding (E03-E04 is folded), so E01's row without a range is believed.
+  '/api/v2/catalog/items/season-imdb-tt20859904-2/episodes': { items: [{ ...detail(1, { season_number: 2, title: 'Pilot', overview: 'Listed.' }), content_id: 'episode-imdb-tt20859904-2-1' }, { ...detail(2, { season_number: 2, title: 'Second' }), content_id: 'episode-imdb-tt20859904-2-2' }, { ...detail(3, { season_number: 2, episode_number_end: 4, spanned_episodes: [{ episode_number: 4, title: 'Beekeepers' }] }), content_id: 'episode-imdb-tt20859904-2-3' }] },
+  // Season 3 on a Silo from before folding: every episode is its own row, so the files' range stays.
+  '/api/v2/catalog/items/episode-imdb-tt20859904-3-1': { ...detail(1, { season_number: 3, title: 'Pilot', overview: 'Translated.', versions: [{ file_id: 4, multi_episode_start: 1, multi_episode_end: 2 }] }), content_id: 'episode-imdb-tt20859904-3-1' },
+  '/api/v2/catalog/items/season-imdb-tt20859904-3/episodes': { items: [{ ...detail(1, { season_number: 3, title: 'Pilot (list)', overview: 'Listed.' }), content_id: 'episode-imdb-tt20859904-3-1' }, { ...detail(2, { season_number: 3, title: 'Second' }), content_id: 'episode-imdb-tt20859904-3-2' }] },
 }
 const paths = []
 const silo = createSiloItems({
@@ -74,6 +78,12 @@ const ownRow = await silo.getItem('episode-imdb-tt20859904-2-1')
 assert.equal('IndexNumberEnd' in ownRow, false)
 assert.equal(seasonEpisodeCode(ownRow), 'S2:E1')
 assert.equal(ownRow.Name, 'Pilot')
+// An unfolded row doesn't replace the detail's own overview.
+assert.equal('Overview' in ownRow, false)
+const oldServer = await silo.getItem('episode-imdb-tt20859904-3-1')
+assert.equal(seasonEpisodeCode(oldServer), 'S3:E1-2')
+assert.equal(oldServer.Name, 'Pilot')
+assert.equal(oldServer.Overview, 'Translated.')
 paths.length = 0
 assert.equal((await silo.getItem('episode-imdb-tt20859904-1-5')).Name, 'Roof')
 assert.equal(paths.some((p) => p.endsWith('/episodes')), false)
