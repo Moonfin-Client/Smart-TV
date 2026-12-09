@@ -83,6 +83,18 @@ const ROW_SETTINGS = [
   'radarrCalendarHideDownloaded', 'sonarrCalendarShowDate', 'sonarrCalendarShowEpisodeInfo', 'sonarrCalendarHideDownloaded',
 ]
 export const homeRowsKey = () => JSON.stringify(ROW_SETTINGS.map((k) => settings.get(k)))
+// The key rows built under `key` would have with only this device's hidden lists changed since, which
+// a hide reads again in place. Anything else changed needs the rows built again.
+const HIDDEN_LISTS = ['hiddenContinueWatchingItems', 'hiddenNextUpSeries']
+export const withHiddenLists = (key) => {
+  try {
+    const values = JSON.parse(key)
+    HIDDEN_LISTS.forEach((k) => (values[ROW_SETTINGS.indexOf(k)] = settings.get(k)))
+    return JSON.stringify(values)
+  } catch (e) {
+    return key
+  }
+}
 
 const itemsOf = (res) => (Array.isArray(res) ? res : (res && res.Items) || [])
 

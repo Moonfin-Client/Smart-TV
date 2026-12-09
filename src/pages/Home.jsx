@@ -19,7 +19,7 @@ import { onScreen } from '../ui/components/home/onScreen.js'
 import { createCardPreview } from '../ui/components/home/cardPreview.js'
 import { setNavFeatured } from '../ui/components/nav/navEntries.js'
 import { uiFont } from '../ui/text.js'
-import { forgetSharedReads, homeRowsKey, isExternalItem, loadHomeSection, pageRow, parseHiddenMap, placeholderRow, planHomeRows, readHomeSection, serverLibraries } from '../state/homeRows.js'
+import { forgetSharedReads, homeRowsKey, isExternalItem, loadHomeSection, pageRow, parseHiddenMap, placeholderRow, planHomeRows, readHomeSection, serverLibraries, withHiddenLists } from '../state/homeRows.js'
 import * as cache from '../state/browseCache.js'
 import * as storage from '../services/storage.js'
 import * as userDataSync from '../services/userDataSync.js'
@@ -821,12 +821,17 @@ export default function Home(props) {
     // A card hidden from Continue Watching or Next Up comes off Home right away. The rows read again
     // in place with this device's hidden lists, rather than Home building again, so focus stays put.
     if (detail.continueWatching) {
-      if (ctx) {
-        ctx.hiddenCW = parseHiddenMap(settings.get('hiddenContinueWatchingItems'))
-        ctx.hiddenNU = parseHiddenMap(settings.get('hiddenNextUpSeries'))
-      }
+      // Another row setting waiting out the debounce still builds the rows again.
+      if (!ctx || withHiddenLists(rowsKey) !== homeRowsKey()) return
+      ctx.hiddenCW = parseHiddenMap(settings.get('hiddenContinueWatchingItems'))
+      ctx.hiddenNU = parseHiddenMap(settings.get('hiddenNextUpSeries'))
       rowsKey = homeRowsKey()
-      reloadSections(VOLATILE)
+      reloadSections(VOLATILE).then((done) => {
+        if (!done) return
+        // The rows kept now answer to the new lists.
+        cache.memoryCache.rowConfigKey = cache.rowConfigKey(settings.all())
+        remember()
+      })
       return
     }
     if (detail.played) afterPlayback = true
