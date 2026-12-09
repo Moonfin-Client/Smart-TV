@@ -1781,10 +1781,25 @@ export default function Player(props) {
     if (my.subIndex !== index || gen !== my.cueGen || my.burnIn === index) return
     my.cues = data && data.TrackEvents ? data.TrackEvents.slice().sort((a, b) => a.StartPositionTicks - b.StartPositionTicks) : null
     if (!my.cues) {
+      if (drawFromFile(stream)) return
       serverLogger.error(serverLogger.LOG_CATEGORIES.PLAYBACK, 'Subtitle: fetching text track failed', { stream: describeSubtitleStream(stream) })
       if (!quiet) toast($L('Subtitles could not be loaded'))
       return false
     }
+  }
+  // A server that can't take text tracks out of the file, like Remux with a remote source, leaves AVPlay to draw them
+  // from the file it's playing. That goes for every text track in the file from then on.
+  function drawFromFile(stream) {
+    const inFile = (x) => x.isTextBased && !x.isBurnIn && !x.isExternal && x.deliveryMethod !== 'External'
+    if (!engine.usesAvplay() || my.info.playMethod === playback.PlayMethod.Transcode || !inFile(stream)) return false
+    const streams = my.info.subtitleStreams
+    streams.forEach((x) => {
+      if (inFile(x)) x.isEmbeddedNative = true
+    })
+    if (!engine.selectNativeSubtitle(stream, streams)) return false
+    my.nativeSub = true
+    serverLogger.playback("Subtitle: the server couldn't send the track, so AVPlay draws it from the file", { stream: describeSubtitleStream(stream) })
+    return true
   }
   // An SRT track left inside the file is read out of it near the playhead, and only a track that can't be read
   // that way is asked of the server.
