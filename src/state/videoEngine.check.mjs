@@ -353,6 +353,41 @@ globalThis.__platform = 'tizen'
   await engine.stop()
 }
 
+// Tizen: a direct stream whose time sits still for 20 s while it plays is reported as a stall. Time moving or a pause
+// starts the count over, and a live stream isn't watched.
+{
+  const av = makeAvplay()
+  globalThis.webapis = { avplay: av }
+  const realInterval = globalThis.setInterval
+  const realNow = Date.now
+  let tick = null
+  globalThis.setInterval = (fn, ms) => (ms === 1000 ? ((tick = fn), 0) : realInterval(fn, ms))
+  await engine.open({ url: 'http://s/live.ts', playMethod: 'DirectStream', mediaSource: {}, isLive: true })
+  assert.equal(tick, null)
+  await engine.open({ url: 'http://s/v.mkv', playMethod: 'DirectPlay', mediaSource: {} })
+  globalThis.setInterval = realInterval
+  const errors = named('error').length
+  const after = (ms) => {
+    Date.now = () => realNow() + ms
+    tick()
+  }
+  av.listener.oncurrentplaytime(5000)
+  after(0)
+  after(19000)
+  av.listener.oncurrentplaytime(5500)
+  after(19000)
+  after(38000)
+  engine.pause()
+  after(60000)
+  engine.play()
+  after(79000)
+  assert.equal(named('error').length, errors)
+  after(80000)
+  Date.now = realNow
+  assert.deepEqual(named('error').slice(errors), [['error', { code: null, message: 'stalled', kind: 'stall' }]])
+  await engine.stop()
+}
+
 // Tizen: a buffer fill is reported as the first one, one after a seek, or a stall.
 {
   const av = makeAvplay()

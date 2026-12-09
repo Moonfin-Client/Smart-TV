@@ -2871,6 +2871,7 @@ export default function Player(props) {
       reconnecting: my.reconnect.reconnecting,
       code: err.code,
       type: err.type,
+      stalled: err.kind === 'stall',
       played: engine.hasMoved(),
       skipTo: s.preroll ? my.list[my.listPos + 1] : null,
       audioOnly: !!source && !(source.MediaStreams || []).some((x) => x.Type === 'Video'),

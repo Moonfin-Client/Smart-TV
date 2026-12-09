@@ -19,6 +19,8 @@ export const errorMessage = (code) => (code ? CODE_MESSAGES[code] || 'An unknown
 export const errorStep = (c) => {
   const transcoding = c.playMethod === 'Transcode'
   if (c.tizen) {
+    // A direct stream that stalled would stall again at the same spot, so it goes straight to the transcode.
+    if (c.stalled && !c.triedTranscode && !transcoding) return { step: 'transcode', message: TIZEN_FAILED }
     // A file the set can't play isn't the connection's fault.
     if (!c.paused && c.canReconnect && (c.reconnecting || (c.played && !/NOT_SUPPORTED/.test(c.type || '')))) return { step: 'reconnect' }
     if (c.liveEngaged) return { step: 'recover' }

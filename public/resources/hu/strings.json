@@ -1596,5 +1596,6 @@
     "This theme couldn't be loaded.": "Nem sikerült betölteni ezt a témát.",
     "Syncing playback to {groupName}": "Lejátszás szinkronizálása a(z) {groupName} csoporttal",
     "SyncPlay Group": "SyncPlay-csoport",
-    "Options": "Opciók"
+    "Options": "Opciók",
+    "IMDb List": "IMDB-lista"
 }

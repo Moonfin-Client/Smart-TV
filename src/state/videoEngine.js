@@ -587,6 +587,26 @@ const avError = (type) => {
   emit('error', { ...lastError, kind: 'avplay' })
 }
 
+// AVPlay can freeze on a direct stream the set can't keep up with and never report it, so time that sits still this
+// long while playing goes to the player as a stall.
+const STALL_MS = 20000
+const watchStall = (mine) => {
+  let at = avTime
+  let since = Date.now()
+  const id = setInterval(() => {
+    if (mine !== gen) return clearInterval(id)
+    if (avPaused || ended || avTime !== at || tz.avplayGetState() !== 'PLAYING') {
+      at = avTime
+      since = Date.now()
+    } else if (Date.now() - since >= STALL_MS) {
+      clearInterval(id)
+      lastError = { code: null, message: 'stalled' }
+      emit('error', { ...lastError, kind: 'stall' })
+    }
+  }, 1000)
+  timers.push(id)
+}
+
 const openAvplay = async (o) => {
   const mine = gen
   tz = tz || (await import('../platform/tizen/video.js'))
@@ -739,6 +759,7 @@ const openAvplay = async (o) => {
     tz.avplayPlay()
     avPaused = false
     screen(true)
+    if (!o.isLive && !isTranscode && !line.viaServer) watchStall(mine)
     later(() => {
       if (mine === gen && !moved && tz.avplayGetState() === 'PLAYING') settle()
     }, SETTLE_MS + 500)
