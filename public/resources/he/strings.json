@@ -1033,5 +1033,10 @@
     "This theme couldn't be loaded.": "לא ניתן היה לטעון את ערכת הנושא הזו.",
     "Syncing playback to {groupName}": "מסנכרן את ההפעלה עם {groupName}",
     "SyncPlay Group": "קבוצת SyncPlay",
-    "Options": "אפשרויות"
+    "Options": "אפשרויות",
+    "Replay": "הפעל שוב",
+    "Born {date}": "נולד ב-{date}",
+    "Died {date}": "נפטר ב-{date}",
+    "Age {age}": "גיל {age}",
+    "Track {number}": "רצועה {number}"
 }
