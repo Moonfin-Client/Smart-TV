@@ -2535,5 +2535,19 @@
     "Born {date}": "Nacido {date}",
     "Died {date}": "Murió {date}",
     "Age {age}": "Edad {age}",
-    "Track {number}": "Pista {number}"
+    "Track {number}": "Pista {number}",
+    "Release Date (Oldest First)": "Fecha de Lanzamiento (del más antiguo al más reciente)",
+    "Decoding & Rendering": "Decodificación y Renderizado",
+    "Default (When Added)": "Predeterminado (cuando se agrega)",
+    "Default Action": "Acción Predeterminada",
+    "Delete Item?": "¿Eliminar Elemento?",
+    "Details Screen Backdrop": "Detalles de Fondo de pantalla",
+    "Device Probe": "Sondear Dispositivo",
+    "Diwali": "Diwali",
+    "Directors": "Directores",
+    "Disabled (always decode on this device)": "Desactivado (siempre decodifica en este dispositivo)",
+    "Display Rewatch Row": "Mostrar Fila de Repetición",
+    "Display Studio Row": "Mostrar Fila de Estudio",
+    "Download failed": "Descarga Fallida",
+    "Early morning sessions": "Sesiones a primera hora de la mañana"
 }
