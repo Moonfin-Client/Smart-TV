@@ -2464,5 +2464,10 @@
     "This theme couldn't be loaded.": "Nie udało się wczytać tego motywu.",
     "Syncing playback to {groupName}": "Synchronizowanie odtwarzania z grupą {groupName}",
     "SyncPlay Group": "Grupa SyncPlay",
-    "Options": "Opcje"
+    "Options": "Opcje",
+    "Replay": "Odtwórz ponownie",
+    "Born {date}": "Data urodzenia {date}",
+    "Died {date}": "Data śmierci {date}",
+    "Age {age}": "Wiek {age}",
+    "Track {number}": "Utwór {number}"
 }
