@@ -10,6 +10,7 @@ import * as seerrApi from '../../../services/seerrApi.js'
 import { collectionPlaylistItems } from '../collectionPlaylist.js'
 import { seriesStatusPill, upcomingPill } from '../statusPill.js'
 import { firstChapterImageUrl, firstLandscapeImageUrl, firstPosterImageUrl, spotlightItemImageUrl, spotlightLandscapeImageUrl } from './spotlightImages.js'
+import { seasonEpisodeCode } from '../../../utils/episodeLabel.js'
 
 const CARD_ICONS = {
   people: 'icons/spot_groups.webp',
@@ -59,7 +60,7 @@ export const spotlightMetaPieces = ({ item = {}, year, officialRating, runtimeTi
         const pieces = []
         if (item.Type === 'Series' && seasonCount) pieces.push({ kind: 'text', text: $L('{count} Seasons').replace('{count}', seasonCount) })
         if (item.Type === 'Season' && episodeCount) pieces.push({ kind: 'text', text: $L('{count} Episodes').replace('{count}', episodeCount) })
-        if (item.Type === 'Episode' && item.ParentIndexNumber != null && item.IndexNumber != null) pieces.push({ kind: 'text', text: `S${item.ParentIndexNumber}:E${item.IndexNumber}` })
+        if (item.Type === 'Episode' && item.ParentIndexNumber != null && item.IndexNumber != null) pieces.push({ kind: 'text', text: seasonEpisodeCode(item) })
         if (runtimeTicks && item.Type !== 'Series') {
           pieces.push({ kind: 'runtime', text: spotlightRuntimeLabel(runtimeTicks) })
           if (endsAt) pieces.push({ kind: 'text', text: endsAt })

@@ -2,6 +2,7 @@ import $L from '../../../services/i18n.js';
 
 import {personDateLines} from '../../../utils/personCredits';
 import {DETAIL_METADATA, arrange} from '../../../utils/detailMetadataLayout';
+import {seasonEpisodeCode} from '../../../utils/episodeLabel';
 
 // Status, the upcoming episode and Seerr have the hero's badge row, so as on Core only these three
 // share the line and follow the Metadata Row's order and switches.
@@ -35,7 +36,7 @@ export const nouveauMetaPieces = ({item, year, officialRating, runtime, endsAt, 
 			add($L('{count} Episodes').replace('{count}', episodeCount));
 		}
 		if (item.Type === 'Episode' && item.ParentIndexNumber != null && item.IndexNumber != null) {
-			add(`S${item.ParentIndexNumber}:E${item.IndexNumber}`);
+			add(seasonEpisodeCode(item));
 		}
 		// A series runs for as long as it runs, so the runtime of one episode says nothing.
 		if (runtime && item.Type !== 'Series') {

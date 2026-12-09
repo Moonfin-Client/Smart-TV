@@ -177,6 +177,7 @@ const stripItemForCache = (item) => ({
   ParentPrimaryImageTag: item.ParentPrimaryImageTag,
   ParentIndexNumber: item.ParentIndexNumber,
   IndexNumber: item.IndexNumber,
+  IndexNumberEnd: item.IndexNumberEnd,
   ParentThumbItemId: item.ParentThumbItemId,
   ParentBackdropItemId: item.ParentBackdropItemId,
   ParentBackdropImageTags: item.ParentBackdropImageTags,

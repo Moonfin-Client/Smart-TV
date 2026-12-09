@@ -12,6 +12,7 @@ import { PILL_H } from '../../../ui/components/player/animePills.js'
 import { scrimFor } from '../../../utils/scrimImage.js'
 import { rgbTriplet } from '../../../ui/themeColor.js'
 import { theme } from '../../../ui/theme.js'
+import { seasonEpisodeCode } from '../../../utils/episodeLabel.js'
 
 export const PAD_TOP = 116
 export const PAD_BOTTOM = 58
@@ -209,7 +210,7 @@ const infoColumn = (out, d, x0, top, w, t) => {
       x += textWidth(it.SeriesName, 23, 'medium') + 12
     }
     if (it.ParentIndexNumber !== undefined && it.IndexNumber !== undefined) {
-      const label = `S${it.ParentIndexNumber} E${it.IndexNumber}`
+      const label = seasonEpisodeCode(it, ' ')
       const pw = 24 + textWidth(label, 16, 'bold')
       // An edge-glow theme edges it in its accent.
       rect(out, { k: 'epPill', x, y: at, w: pw, h: 39, r: t.isPixel ? 0 : 17, color: t.os(0.15), ...(t.edgeGlow ? { bw: 1, bc: t.accentA(0.5) } : null) })

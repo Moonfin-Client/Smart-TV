@@ -507,6 +507,13 @@ export const createSiloItems = ({call, images, getConfiguration, mediaSources, g
 		if (season) episode.SeasonId = episode.ParentId = season.Id;
 	};
 
+	// A multi-episode file's detail names only its first episode; the season list names them all
+	// ("Boxed In / Beekeepers"), so the player and detail title read the same as the list row.
+	const addEpisodeTitles = async (episode) => {
+		const row = await seasonEpisodes(episode.SeasonId).then((list) => list.find((e) => e.Id === episode.Id), () => null);
+		if (row?.Name) episode.Name = row.Name;
+	};
+
 	// `withStored` adds the subtitles Silo keeps beside the files, which take a request for each version.
 	const getItem = async (itemId, mediaSourceId = null, withStored = false) => {
 		const libraryId = siloLibraryIdOf(itemId);
@@ -536,6 +543,7 @@ export const createSiloItems = ({call, images, getConfiguration, mediaSources, g
 		if (!item) throw Object.assign(new Error(`Silo item ${itemId} has a type the app can't show`), {status: 404});
 		rememberSeries(item);
 		if (item.Type === 'Episode' && item.SeasonId == null) await addSeasonOf(item);
+		if (item.Type === 'Episode' && item.IndexNumberEnd != null && item.SeasonId) await addEpisodeTitles(item);
 		return withKnownLibrary(item);
 	};
 

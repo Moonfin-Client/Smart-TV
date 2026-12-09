@@ -8,6 +8,7 @@ import * as settings from '../../../state/settings.js'
 import { fontFor, textWidth, uiFont } from '../../text.js'
 import { theme } from '../../theme.js'
 import { hex } from '../../color.js'
+import { seasonEpisodeCode } from '../../../utils/episodeLabel.js'
 
 // The info area above Classic rows: the focused title's logo or name, one line of episode, year,
 // certification, runtime, resolution and genres, the ratings and the overview. It follows focus
@@ -25,7 +26,7 @@ const CONTAIN = { resizeMode: { type: 'contain', x: 0, y: 1 } }
 const buildInfoParts = (item) => {
   const parts = []
   if (item.Type === 'Episode') {
-    const number = item.ParentIndexNumber != null && item.IndexNumber != null ? `S${item.ParentIndexNumber}:E${item.IndexNumber}` : null
+    const number = seasonEpisodeCode(item) || null
     const lead = [number, item.Name].filter(Boolean).join(' - ')
     if (lead) parts.push({ text: lead, lead: true })
   }

@@ -92,6 +92,7 @@ import { drawsStage } from './stage/stageRules.js'
 import { drawsMarquee, marqueeSeasonEpisodes, setMarqueeOpenOn } from './marquee/marqueeRules.js'
 import { STYLES, MODALS } from './parts.js'
 import { detailOriginalTitleSubtitle, eligibleOriginalTitle, formatInlineTitle } from '../../utils/originalTitle.js'
+import { seasonEpisodeCode } from '../../utils/episodeLabel.js'
 
 // Every item type opens here, people, albums and artists included. Modern draws on this page, and
 // the other styles draw in their own components (parts.js) from what it loads and works out.
@@ -817,7 +818,7 @@ export default function Details(props) {
     return { kind: 'cells', cells: laid.cells, headings: laid.headings, height: laid.height }
   }
   const upNextCardFor = (ep, s) => {
-    const code = ep.ParentIndexNumber != null && ep.IndexNumber != null ? `S${ep.ParentIndexNumber}:E${ep.IndexNumber} - ` : ''
+    const code = seasonEpisodeCode(ep) ? `${seasonEpisodeCode(ep)} - ` : ''
     const label = `${$L('Next Up')} - ${code}${ep.Name || ''}`
     const overview = ep.Overview && !hidesMediaDescription(ep, s) ? ep.Overview : ''
     const lines = overview ? Math.min(3, wrapLines(overview, 17, 'regular', 328).length) : 0

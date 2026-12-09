@@ -17,6 +17,7 @@ import { getCardDisplayTitle, getEpisodeLabels, isCarouselRow, isStaticLibraryCa
 import { classicCardSize, classicShape, rowCardType, rowImageType } from './rowPeek.js'
 import { classicEpisodeArtwork, modernCardImageUrl, requestedArtwork } from './cardArtwork.js'
 import { isLiveTvProgram } from '../../../utils/liveTvLibrary.js'
+import { episodeNumberText } from '../../../utils/episodeLabel.js'
 
 const formatRuntime = (ticks) => {
   if (!isFinite(ticks) || ticks <= 0) return ''
@@ -264,7 +265,7 @@ export const classicCard = (it, i, { s, cardType, imageType, hideProgress, hideC
   const title = it.Type === 'Episode' || it.Type === 'Season' ? it.SeriesName || it.Name || '' : it.Name || ''
   const episodeInfo =
     it.Type === 'Episode' && it.ParentIndexNumber !== undefined
-      ? `S${it.ParentIndexNumber}:E${it.IndexNumber} - ${it.Name}`
+      ? `S${it.ParentIndexNumber}:E${episodeNumberText(it)} - ${it.Name}`
       : it.Type === 'Season' && it.SeriesName
         ? it.Name
         : ''

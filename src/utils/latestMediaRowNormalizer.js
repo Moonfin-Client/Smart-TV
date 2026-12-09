@@ -58,6 +58,7 @@ const seriesCardForLatestTvItem = (item) => {
 	// What described the season goes with it, or a watched season would tick the whole show and one
 	// episode's runtime would read as the show's.
 	delete normalized.IndexNumber;
+	delete normalized.IndexNumberEnd;
 	delete normalized.ParentIndexNumber;
 	delete normalized.ProviderIds;
 	delete normalized.UserData;

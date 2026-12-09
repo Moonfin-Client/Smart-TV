@@ -21,6 +21,7 @@ import { sortLabel } from '../nouveau/nouveauCollectionSort.js'
 import { collectionPlaylistItems } from '../collectionPlaylist.js'
 import { captionHeight } from './caption.js'
 import { gridColumns } from './grid.js'
+import { episodeNumberText } from '../../../utils/episodeLabel.js'
 
 // Cards sit 24px apart across a row, as on Home, and rows 30px apart.
 const GRID_GAP_X = 24
@@ -144,7 +145,7 @@ const episodeCells = (episodes, current, s, width, animeSeries) => {
   const bodyW = rowW - 24 - 260 - 24
   let y = 0
   return episodes.map((ep, i) => {
-    const name = episodeCardTitle(ep.Name, ep.IndexNumber)
+    const name = episodeCardTitle(ep.Name, ep.IndexNumber != null ? episodeNumberText(ep) : null)
     const runtime = ep.RunTimeTicks ? formatDuration(ep.RunTimeTicks) : ''
     const overview = ep.Overview && !hidesMediaDescription(ep, s) ? ep.Overview : ''
     const ovLines = overview ? Math.min(2, wrapLines(overview, 20, 'regular', bodyW).length) : 0

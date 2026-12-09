@@ -14,6 +14,7 @@ import { PAD_BOTTOM, PAD_TOP, badgeDot, collapse, img, layoutButtons, list, post
 import { classicActions } from './actions.js'
 import { compactAnimePills, mediaRowFor, scrollRowFor, thumbEntries } from './sections.js'
 import { theme } from '../../../ui/theme.js'
+import { episodeNumberText } from '../../../utils/episodeLabel.js'
 
 const VIEW_H = 1080
 const BULLET = '•'
@@ -115,7 +116,7 @@ export const paintSeason = (comp, d) => {
     const anime = compactAnimePills(d.anime && d.anime.series, ep)
     // The text column takes only the width its widest line asks, so a short overview pulls the
     // meta in from the card's edge.
-    const num = `${$L('Episode')} ${ep.IndexNumber || '?'}`.toUpperCase()
+    const num = `${$L('Episode')} ${episodeNumberText(ep) || '?'}`.toUpperCase()
     const textW = d.contentW - 2 - 340 - 20
     const metaW = [runW, rateW, anime.w].filter(Boolean).reduce((sum, w, j) => sum + (j ? 10 : 0) + w, 0)
     const bodyW = Math.min(textW, Math.max(textWidth(num, 16, 'bold') + 0.5 * num.length + metaW, textWidth(ep.Name || '', 24, 'bold'), overview ? textWidth(overview, 20) : 0))

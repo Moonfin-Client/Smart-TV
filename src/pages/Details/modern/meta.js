@@ -7,6 +7,7 @@ import { isRatingSourceAllowed, isRatingSourceEnabled } from '../../../services/
 import { formatPersonalRatingBadge, personalRatingOf, ratingIntervalsOn } from '../../../utils/personalRating.js'
 import { getServerType } from '../../../services/jellyfinApi.js'
 import { seerrPill, seriesStatusPill, upcomingPill } from '../statusPill.js'
+import { seasonEpisodeCode } from '../../../utils/episodeLabel.js'
 
 // The facts line's pieces in the viewer's Metadata Row order, each {kind, text}, a status pill
 // {kind: 'pill', pill} or Seerr's {kind: 'seerr', pills}.
@@ -31,7 +32,7 @@ export const metaPieces = ({ item, settings: s, year, officialRating, runtime, e
         const parts = []
         if (t === 'Season' && episodes.length) parts.push({ kind: 'text', text: $L('{count} Episodes').replace('{count}', episodes.length) })
         if (t === 'Episode' && item.ParentIndexNumber != null && item.IndexNumber != null) {
-          let label = `S${item.ParentIndexNumber}:E${item.IndexNumber}`
+          let label = seasonEpisodeCode(item)
           const rating = episodeRatings && episodeRatings[item.IndexNumber]
           if (s.tmdbEpisodeRatingsEnabled && isRatingSourceAllowed(s.mdblistRatingSources, 'tmdb') && rating) label += ` · ${rating}`
           parts.push({ kind: 'text', text: label })

@@ -615,6 +615,20 @@ const parentArtwork = (seriesId, images) => {
 	return out;
 };
 
+// The last episode a multi-episode file covers, from an episode's own detail, which carries the
+// range only on its files. Used only when every file starts at this episode, taking the shortest.
+const multiEpisodeEnd = (item, number) => {
+	const versions = Array.isArray(item.versions) ? item.versions : [];
+	if (number == null || !versions.length) return null;
+	let end = null;
+	for (const version of versions) {
+		const fileEnd = int(version?.multi_episode_end);
+		if (int(version?.multi_episode_start) !== number || fileEnd == null || fileEnd <= number) return null;
+		if (end == null || fileEnd < end) end = fileEnd;
+	}
+	return end;
+};
+
 const seriesFields = (id, type, item, images, series) => {
 	if (type === 'series') {
 		const out = typeof item.season_count === 'number' ? {ChildCount: int(item.season_count)} : {};
@@ -633,7 +647,12 @@ const seriesFields = (id, type, item, images, series) => {
 		if (seriesId) Object.assign(out, {SeriesId: seriesId, ParentId: seriesId});
 	} else {
 		const season = int(item.season_number);
-		if (int(item.episode_number) != null) out.IndexNumber = int(item.episode_number);
+		const number = int(item.episode_number);
+		if (number != null) out.IndexNumber = number;
+		// The season list folds a multi-episode file into its first episode's row and names the
+		// last one it covers here (E01-E02 → 2).
+		const numberEnd = int(item.episode_number_end) ?? multiEpisodeEnd(item, number);
+		if (number != null && numberEnd != null && numberEnd > number) out.IndexNumberEnd = numberEnd;
 		if (season != null) Object.assign(out, {ParentIndexNumber: season, SeasonName: season === 0 ? 'Specials' : `Season ${season}`});
 		const seasonId = seriesId && season != null ? siloSeasonId(seriesId, season) : null;
 		if (seasonId) Object.assign(out, {SeasonId: seasonId, ParentId: seasonId});
@@ -770,9 +789,14 @@ export const siloItemToBaseItem = (item, {images, type, series, mediaSources} = 
 	const status = seriesStatus(item.show_status);
 	const tagline = text(item.tagline);
 	const extras = Array.isArray(item.extras) ? item.extras.filter(Boolean) : null;
+	// A multi-episode row in the season list names each episode it covers, as Jellyfin names such a file
+	// ("Boxed In / Beekeepers"). The overview stays the first episode's.
+	const partTitles = itemType.jellyfinType === 'Episode' && Array.isArray(item.spanned_episodes)
+		? item.spanned_episodes.map((part) => text(part?.title)).filter(Boolean)
+		: [];
 	const dto = {
 		Id: id,
-		Name: name,
+		Name: name && partTitles.length ? [name, ...partTitles].join(' / ') : name,
 		// Silo orders titles by the sort title, which only the detail carries. Cards get the default Silo derives.
 		SortName: text(item.sort_title) || siloDefaultSortTitle(name) || name,
 		Type: itemType.jellyfinType,

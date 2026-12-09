@@ -12,6 +12,7 @@ import { minimalistCardUrl } from './minimalistRules.js'
 import EpisodeCard, { cardMetrics } from './EpisodeCard.jsx'
 import { railScroll, revealScroll } from './rail.js'
 import { pointerFocus } from '../../../app/pointer.js'
+import { episodeNumberText } from '../../../utils/episodeLabel.js'
 
 // Season tabs over a rail of episode cards, and nothing else. A tab picks the season and the rail
 // follows. Stage and Premiere draw the same section at their size.
@@ -159,7 +160,7 @@ export default function Episodes(props) {
       const url = { settings: d.settings, cardWidth: cw / 2 }
       setCards(
         list.map((ep, i) => {
-          const num = ep.IndexNumber != null ? String(ep.IndexNumber) : null
+          const num = ep.IndexNumber != null ? episodeNumberText(ep) : null
           return {
             k: ep.Id,
             idx: i,

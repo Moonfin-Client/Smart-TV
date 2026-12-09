@@ -123,6 +123,7 @@ import SubtitleFetchIndicator from '../../ui/components/player/SubtitleFetchIndi
 import { holdSeekSeconds, holdStep } from '../../ui/components/music/heldSeek.js'
 import { createSubtitleSync } from './subtitleSync.js'
 import { siloCanSyncKey } from '../../services/siloSubtitleSync.js'
+import { seasonEpisodeCode } from '../../utils/episodeLabel.js'
 
 // A title from another server plays, and is marked, through that server.
 const apiOf = (item) => getApiForItem(item) || api
@@ -831,7 +832,7 @@ export default function Player(props) {
   function headFor(item) {
     if (s.isLive) return { live: true, name: item.Name || 'Live TV', badge: item.ChannelNumber || '', program: '' }
     const logo = getLogoUrl(item._serverUrl || getServerUrl(), item, { maxWidth: 800, quality: 90 })
-    if (item.SeriesName) return { logo, name: item.SeriesName, line: `S${item.ParentIndexNumber}:E${item.IndexNumber} - ${item.Name}` }
+    if (item.SeriesName) return { logo, name: item.SeriesName, line: [seasonEpisodeCode(item), item.Name].filter(Boolean).join(' - ') }
     return { logo, name: item.Name, line: '' }
   }
   // The program airing on the channel, for the top bar and the timeline, checked every minute.
@@ -1193,7 +1194,7 @@ export default function Player(props) {
       if (!n) return
       s.nextCard = {
         title: n.Name || '',
-        pill: n.ParentIndexNumber != null && n.IndexNumber != null ? `S${n.ParentIndexNumber}:E${n.IndexNumber}` : '',
+        pill: seasonEpisodeCode(n),
         image: getImageUrl((my.item && my.item._serverUrl) || getServerUrl(), n.Id, 'Primary', { maxWidth: 400, quality: 80 }),
         minimal: settings.get('nextUpBehavior') === 'minimal',
         airs: '',
