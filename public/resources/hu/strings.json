@@ -1597,5 +1597,10 @@
     "Syncing playback to {groupName}": "Lejátszás szinkronizálása a(z) {groupName} csoporttal",
     "SyncPlay Group": "SyncPlay-csoport",
     "Options": "Opciók",
-    "IMDb List": "IMDB-lista"
+    "IMDb List": "IMDB-lista",
+    "Replay": "Újrajátszás",
+    "Born {date}": "Született: {date}",
+    "Died {date}": "Elhunyt: {date}",
+    "Age {age}": "Életkor: {age}",
+    "Track {number}": "{number}. szám"
 }
