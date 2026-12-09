@@ -39,6 +39,7 @@ const STUBS = {
   'services/video.js': `export const getPlayMethod = () => 'DirectPlay'
     export const getMimeType = () => 'video/mp2t'
     export const isAudioStreamPlayable = () => true
+    export const isVideoAudioPlayable = () => true
     export const canRenderEmbeddedPgsInBand = () => false
     export const rendersSubtitleInHost = () => false`,
   'services/storage.js': `export const getFromStorage = async () => null`,
