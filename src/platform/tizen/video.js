@@ -792,6 +792,15 @@ export const avplayGetLiveRange = () => {
 	}
 };
 
+export const avplayGetBandwidth = () => {
+	if (!isAVPlayAvailable) return null;
+	try {
+		return webapis.avplay.getStreamingProperty('CURRENT_BANDWIDTH') || null;
+	} catch (e) {
+		return null;
+	}
+};
+
 export const avplaySetStreamingProperty = (property, value) => {
 	if (!isAVPlayAvailable) return;
 	try {

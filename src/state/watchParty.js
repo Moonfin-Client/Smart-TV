@@ -20,6 +20,7 @@ import { createReadyGate } from '../utils/syncReady.js'
 import { createLoadBudget, CONVERGED_MS } from '../utils/syncLoadBudget.js'
 import { loadStartLeadMs, nextStartLeadMs, saveStartLeadMs, startDelayMs as groupStartDelayMs, startGapMs, START_STALL_MS } from '../utils/syncStartLead.js'
 import { createStarveWatch, CUSHION_SECONDS, CUSHION_MAX_MS } from '../utils/syncStarve.js'
+import { syncLog } from '../utils/syncLog.js'
 
 export { watchParty }
 
@@ -359,6 +360,7 @@ const landSeek = (target, pauseOnLand, catchUp = false, playToSeek = false) => {
   const party = syncPlay.isSelfCorrectingRoom()
   if (!needsSeek(pos(), target, party ? PARTY_SEEK_TOLERANCE_MS : undefined) ||
     (party && pauseOnLand && partyHoldBackMs(pos(), target) > 0)) {
+    syncLog('[Player] SyncPlay seek to', target / TICKS, 's not needed, at', pos() / TICKS, 's')
     if (pauseOnLand && !player.isPaused()) player.pause()
     reportPaused()
     return
@@ -376,6 +378,7 @@ const landSeek = (target, pauseOnLand, catchUp = false, playToSeek = false) => {
   const settle = () => {
     if (seekPending !== pending) return
     clearSeekPending()
+    syncLog('[Player] SyncPlay seek settled at', pos() / TICKS, 's, target', target / TICKS, 's')
     if (timed && !web()) budget.onPlaying(Date.now())
     if (pauseOnLand && playToSeek && player) {
       player.pause()
@@ -395,6 +398,7 @@ const landSeek = (target, pauseOnLand, catchUp = false, playToSeek = false) => {
       }, PARTY_LANDING_READ_MS)
     }
   }
+  syncLog('[Player] SyncPlay seek from', pos() / TICKS, 's to', target / TICKS, 's', { pauseOnLand, playToSeek, paused: player.isPaused() })
   if (playToSeek && player.isPaused()) player.play()
   const seek = player.seek(target / TICKS)
   if (pauseOnLand && !playToSeek && !player.isPaused()) player.pause()
@@ -404,6 +408,7 @@ const landSeek = (target, pauseOnLand, catchUp = false, playToSeek = false) => {
 
 const execute = (command, delay) => {
   const { Command, PositionTicks, When } = command
+  syncLog('[Player] SyncPlay command', Command, 'at', PositionTicks != null ? PositionTicks / TICKS : null, 's, delay', delay, 'ms, set at', pos() / TICKS, 's', player.isPaused() ? 'paused' : 'playing')
   governor.cancel()
   cancelWait()
   // The room has moved on from the wait: its command says what to do now.
@@ -428,13 +433,17 @@ const execute = (command, delay) => {
     if (target != null && syncPlay.isRoomDriven() && needsSeek(pos(), target)) {
       if (web() && !player.isPaused() && starve.isStarving(Date.now())) {
         // Ahead is where the stream hasn't arrived yet, and a seek there only stalls it again.
+        syncLog("[Player] Watch Party catch-up held: the stream isn't keeping up")
         target = null
       } else if (web() && videoEngine.copyHolds((target + learnedLocalSeekMs * 10000) / TICKS)) {
         // Already in the copy's playlist: no load to wait on, only the seek's own time to aim past.
+        syncLog('[Player] Watch Party catch-up within the stream, no reload, aimed', learnedLocalSeekMs, 'ms ahead')
         target += learnedLocalSeekMs * 10000
       } else if (seekPending || !budget.allows(Date.now())) {
+        syncLog('[Player] Watch Party catch-up held:', seekPending ? "the last seek hasn't landed yet" : 'a load ran too recently')
         target = null
       } else {
+        syncLog('[Player] Watch Party catch-up aimed', budget.leadMs(), 'ms ahead')
         catchUp = true
         target += budget.leadMs() * 10000
       }
@@ -539,6 +548,7 @@ const checkDrift = () => {
   const action = chooseCorrection(drift, verdict, options, governor.seekAllowanceMs())
   if (action.type === 'skip') {
     const targetTicks = expected + action.aheadMs * 10000
+    syncLog('[Player] SyncPlay drift', drift, 'ms, skipping to', targetTicks / TICKS, 's, aimed', action.aheadMs, 'ms ahead')
     governor.onSkip({ nowMs, fromMs: positionMs, targetMs: targetTicks / 10000, driftMs: drift })
     commandRunning = true
     suppressBufferingUntil = Date.now() + syncPlay.BUFFERING_SUPPRESS_MS
@@ -547,6 +557,7 @@ const checkDrift = () => {
     }
     Promise.resolve(player.seek(targetTicks / TICKS)).then(done, done)
   } else if (action.type === 'wait') {
+    syncLog('[Player] SyncPlay drift', drift, 'ms, waiting', action.ms, 'ms for the group')
     cancelWait()
     player.pause()
     waitTimer = setTimeout(() => {
@@ -578,6 +589,7 @@ const onPlaying = () => {
 // A Silo stream that stalls twice in 30 s isn't keeping up: the set waits paused for 6 s of it (10 s at most),
 // reports Buffering once so the room pauses for it, and plays on. Its own seeks' stalls don't count.
 const startCushion = () => {
+  syncLog('[Player] Watch Party stream not keeping up, waiting for', CUSHION_SECONDS, 's of it')
   player.pause()
   const since = Date.now()
   cushion = setInterval(() => {
@@ -589,6 +601,7 @@ const endCushion = (playOn) => {
   if (!cushion) return
   clearInterval(cushion)
   cushion = null
+  if (playOn) syncLog('[Player] Watch Party stream built up', Math.round(videoEngine.bufferedAhead() * 10) / 10, 's, playing on')
   if (playOn && player) player.play()
 }
 
@@ -631,8 +644,10 @@ const learnFromTime = () => {
       const first = learnedStartLeadMs === 0
       learnedStartLeadMs = nextStartLeadMs(learnedStartLeadMs, took)
       saveStartLeadMs(learnedStartLeadMs)
+      syncLog('[Player] SyncPlay start moved', took, 'ms after play(), next start leads by', learnedStartLeadMs, 'ms')
       // A guest the room doesn't let pause sends nothing, and is in step from the next start on.
       if (first && learnedStartLeadMs >= START_RESYNC_MIN_LEAD_MS && syncPlay.isRoomDriven()) {
+        syncLog('[Player] Watch Party resyncing the start with the lead just learned')
         syncPlay.sendPauseRequest()
         clearTimeout(resyncTimer)
         resyncTimer = setTimeout(() => syncPlay.sendPlayRequest(), START_RESYNC_RESUME_MS)
@@ -648,9 +663,14 @@ const learnFromTime = () => {
   if (movedMs > 250) {
     flight = null
     const expected = syncPlay.getExpectedPositionTicks()
-    budget.onPlaying(nowMs - movedMs, f.catchUp && expected != null ? Math.round((ticks - expected) / 10000) : null)
+    const missedMs = f.catchUp && expected != null ? Math.round((ticks - expected) / 10000) : null
+    syncLog('[Player] seek to', f.target / TICKS, 's playing at', ticks / TICKS, 's after', Math.round(nowMs - movedMs - f.issuedAt), 'ms', missedMs != null ? `(${missedMs} ms from the room)` : '')
+    budget.onPlaying(nowMs - movedMs, missedMs)
     if (f.local && videoEngine.seeksThroughServer()) learnedLocalSeekMs = nextStartLeadMs(learnedLocalSeekMs, nowMs - movedMs - f.issuedAt)
-  } else if (nowMs - f.issuedAt > SEEK_FLIGHT_TIMEOUT_MS) flight = null
+  } else if (nowMs - f.issuedAt > SEEK_FLIGHT_TIMEOUT_MS) {
+    flight = null
+    syncLog('[Player] seek to', f.target / TICKS, 's never played, now at', ticks / TICKS, 's')
+  }
 }
 
 /**
@@ -677,6 +697,7 @@ export const attach = (controls) => {
   if (group) {
     const groupState = syncPlay.getGroupState()
     hold = syncPlay.isReadyOwed() || groupState !== 'Playing'
+    syncLog('[Player] SyncPlay start', hold ? 'held for the group,' : 'with the group,', 'state', groupState)
     // Playing something else inside a Jellyfin group puts it up for the whole group. Only a fresh play does: the
     // player moving on to its next item doesn't.
     if (controls.fresh && !syncPlay.isRoomDriven() && !syncPlay.isSelfCorrectingRoom() && itemId && !sameItemId(queueItemId(), itemId)) {

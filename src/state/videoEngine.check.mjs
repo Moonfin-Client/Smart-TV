@@ -27,7 +27,8 @@ const STUBS = {
   'services/systemVolume.js': `export const getVolumeState = async () => null
     export const setMuted = async () => true`,
   'platform/tizen/deviceProfile.js': `export const detectTizenVersion = () => globalThis.__tizenVersion || 8`,
-  'services/serverLogger.js': `export default { playback: (message) => (globalThis.__logged ||= []).push(message) }`,
+  'services/serverLogger.js': `const logged = (message) => (globalThis.__logged ||= []).push(message)
+    export default { LOG_CATEGORIES: {}, playback: logged, warn: (category, message) => logged(message), error: (category, message) => logged(message) }`,
 }
 registerHooks({
   resolve(spec, ctx, next) {
@@ -328,6 +329,7 @@ globalThis.__platform = 'tizen'
   const av = makeAvplay()
   globalThis.webapis = { avplay: av }
   await engine.open({ url: 'http://s/v.mkv', playMethod: 'DirectPlay', mediaSource: {} })
+  globalThis.__logged = []
   const answering = av.seekTo
   av.seekTo = (ms) => av.calls.push(['seek', ms, 'unanswered'])
   const realSet = globalThis.setTimeout
@@ -348,6 +350,28 @@ globalThis.__platform = 'tizen'
   assert.deepEqual(seeks(), [620000, 660000])
   assert.ok(av.calls.some((c) => c[0] === 'pause'))
   assert.deepEqual(globalThis.__logged, ['Playback: AVPlay never answered a seek'])
+  await engine.stop()
+}
+
+// Tizen: a buffer fill is reported as the first one, one after a seek, or a stall.
+{
+  const av = makeAvplay()
+  globalThis.webapis = { avplay: av }
+  globalThis.__logged = []
+  const opening = engine.open({ url: 'http://s/master.m3u8', playMethod: 'DirectStream', mediaSource: {} })
+  await wait(20)
+  av.listener.onbufferingstart()
+  av.listener.onbufferingcomplete()
+  await opening
+  await engine.seek(60)
+  av.listener.onbufferingstart()
+  av.listener.onbufferingcomplete()
+  const realNow = Date.now
+  Date.now = () => realNow() + 5000
+  av.listener.onbufferingstart()
+  av.listener.onbufferingcomplete()
+  Date.now = realNow
+  assert.deepEqual(globalThis.__logged, ['Playback: opening the stream', 'Playback: first buffer filled', 'Playback: buffered after a seek', 'Playback: stalled to buffer'])
   await engine.stop()
 }
 

@@ -89,6 +89,7 @@ import { createChannelSwitch, liveTvApiFor } from './channelSwitch.js'
 import { createLiveRecording } from './liveRecording.js'
 import { growingLength } from '../../utils/growingRecording.js'
 import * as bitmapSubs from './bitmapSubs.js'
+import { describeAudioStream, describeSubtitleStream, describeVideoStream, describeVideoSupport } from './playbackLog.js'
 import {
   clampSecondaryDelay,
   getSecondarySubtitleColorOptions,
@@ -749,6 +750,7 @@ export default function Player(props) {
         // AVPlay refusing a stream at prepare rejects here and never reaches onerror, so the transcode
         // fallback runs from here.
         if (gone || mine !== my.startGen || s.isLive || s.preroll || info.playMethod === PM.Transcode) throw e
+        serverLogger.playback('Playback: direct stream rejected at prepare, falling back to transcode', { playMethod: info.playMethod, error: String((e && e.message) || e) })
         my.triedTranscode = true
         engine.release()
         const chosenAudio = my.startAudio != null ? my.startAudio : info.selectedAudioStreamIndex
@@ -793,6 +795,7 @@ export default function Player(props) {
       // Silo's admin ended this title's session: the player closes with its own message, not an error.
       if (playback.isEndedOnServer(e)) return
       console.error('[player] start failed', e)
+      serverLogger.error(serverLogger.LOG_CATEGORIES.PLAYBACK, 'Playback: start failed', { itemId, error: String((e && e.message) || e) })
       // A pre-roll that can't even load is skipped, not shown.
       if (s.preroll && my.list[my.listPos + 1]) {
         playAdjacent({ Id: my.list[my.listPos + 1] }, 1, false)
@@ -855,6 +858,17 @@ export default function Player(props) {
   }
   // Every stream opens here. The zoom goes on before it opens, since AVPlay takes its display then.
   async function openInfo(info, startSeconds, tracks) {
+    const session = playback.getCurrentSession()
+    serverLogger.playback('Playback: media opened', {
+      itemId: s.itemId,
+      playMethod: info.playMethod,
+      container: info.mediaSource && info.mediaSource.Container,
+      videoStream: describeVideoStream(info.mediaSource),
+      videoSupport: describeVideoSupport(session && session.capabilities),
+      selectedAudioStreamIndex: info.selectedAudioStreamIndex,
+      audioStreams: (info.audioStreams || []).map(describeAudioStream),
+      subtitleStreams: (info.subtitleStreams || []).map(describeSubtitleStream),
+    })
     engine.setZoom(s.zoomMode, my.aspect)
     await engine.open({
       url: info.url,
@@ -870,7 +884,9 @@ export default function Player(props) {
       hold: party.holdsStart(),
       ...(tracks || {}),
     })
-    if (!gone) engine.setZoom(s.zoomMode, my.aspect)
+    if (gone) return
+    engine.setZoom(s.zoomMode, my.aspect)
+    getHostAudioOutput().then((output) => output && serverLogger.playback('Playback: audio output', output))
   }
   function startReporting() {
     playback.startProgressReporting(
@@ -1765,6 +1781,7 @@ export default function Player(props) {
     if (my.subIndex !== index || gen !== my.cueGen || my.burnIn === index) return
     my.cues = data && data.TrackEvents ? data.TrackEvents.slice().sort((a, b) => a.StartPositionTicks - b.StartPositionTicks) : null
     if (!my.cues) {
+      serverLogger.error(serverLogger.LOG_CATEGORIES.PLAYBACK, 'Subtitle: fetching text track failed', { stream: describeSubtitleStream(stream) })
       if (!quiet) toast($L('Subtitles could not be loaded'))
       return false
     }
@@ -1788,7 +1805,9 @@ export default function Player(props) {
     })
     my.textSource = source
     source.ready.then((ok) => {
-      if (my.textSource !== source || ok) return
+      if (my.textSource !== source) return
+      serverLogger.playback(ok ? 'Subtitle: reading the embedded text track out of the file' : 'Subtitle: embedded text track unreadable from the file, fetching it from the server', { index, ordinal, language })
+      if (ok) return
       my.textSource = null
       if (my.subIndex === index) loadCues(stream, true)
     })
@@ -1864,14 +1883,17 @@ export default function Player(props) {
         saveSubtitlePref(my.item, previous, streams)
         return selectSubtitle(previous, true)
       }
-      if (!playback.isEndedOnServer(e) && !quiet) toast($L('Could not switch subtitles'))
+      if (playback.isEndedOnServer(e)) return false
+      serverLogger.error(serverLogger.LOG_CATEGORIES.PLAYBACK, 'Subtitle: switching failed', { stream: describeSubtitleStream(stream), error: String((e && e.message) || e) })
+      if (!quiet) toast($L('Could not switch subtitles'))
       return false
     }
     if (!tizen && stream.hostRendered && engine.showHostSubtitle(index)) return
     const pgsOn = settings.get('enablePgsRendering') !== false
     if (tizen && stream.isEmbeddedNative && stream.isImageBased && pgsOn) return startPgs(stream, quiet)
     if (stream.isAss && bitmapSubs.canDrawAss()) {
-      const onError = () => {
+      const onError = (err) => {
+        serverLogger.error(serverLogger.LOG_CATEGORIES.PLAYBACK, 'Subtitle: ass renderer errored during playback, falling back to text', { stream: describeSubtitleStream(stream), error: String((err && err.message) || err) })
         bitmapSubs.stop()
         if (my.subIndex === index) loadCues(stream, true)
       }
@@ -1880,12 +1902,16 @@ export default function Player(props) {
         bitmapSubs.tick(my.pos - my.subDelay)
         // The worker reads the whole track and its fonts, which takes a while on a slow TV.
         trackFetch(bitmapSubs.ready(ASS_FETCH_INDICATOR_LIMIT, () => my.subIndex === index))
-      } else if (my.subIndex === index) return loadCues(stream, quiet)
+      } else if (my.subIndex === index) {
+        serverLogger.error(serverLogger.LOG_CATEGORIES.PLAYBACK, 'Subtitle: ass renderer failed to start, falling back to text', { stream: describeSubtitleStream(stream) })
+        return loadCues(stream, quiet)
+      }
       return
     }
     if (!tizen && stream.inBandText) return startInBandText(stream)
     if (stream.isTextBased || (tizen && stream.isEmbeddedNative)) return loadCues(stream, quiet)
     if (stream.isImageBased && pgsOn) return startPgs(stream, quiet)
+    serverLogger.warn(serverLogger.LOG_CATEGORIES.PLAYBACK, 'Subtitle: no client renderer available for this stream', { stream: describeSubtitleStream(stream), pgsOn })
   }
   // Quick Subtitle Toggle turns subtitles off, or back on with the track it turned off, else the one a short rewind
   // would show. With only tracks it can't pick, the subtitle panel opens instead.
@@ -1920,7 +1946,10 @@ export default function Player(props) {
     const index = stream.index
     if (await bitmapSubs.startPgs(stream, my.pos - my.subDelay)) bitmapSubs.tick(my.pos - my.subDelay)
     else {
-      if (!quiet && my.subIndex === index) toast($L('Subtitles could not be loaded'))
+      if (my.subIndex === index) {
+        serverLogger.error(serverLogger.LOG_CATEGORIES.PLAYBACK, "Subtitle: pgs renderer didn't start", { stream: describeSubtitleStream(stream) })
+        if (!quiet) toast($L('Subtitles could not be loaded'))
+      }
       return false
     }
   }
@@ -2413,6 +2442,7 @@ export default function Player(props) {
         // The server sends it instead.
       }
     }
+    serverLogger.playback('Audio: switching tracks through the server', { jellyfinIndex: index, codec: target && target.codec, playMethod: my.info && my.info.playMethod, notNative })
     await reloadWithAudio(index, notNative)
   }
   async function reloadWithAudio(index, notNative) {
@@ -2859,6 +2889,15 @@ export default function Player(props) {
       return
     }
     console.error('[player] playback error', err)
+    serverLogger.error(serverLogger.LOG_CATEGORIES.PLAYBACK, 'Playback: the player reported an error', {
+      code: err.code,
+      type: err.type,
+      message: err.message,
+      kind: err.kind,
+      step: step.step,
+      playMethod: info.playMethod,
+      position: my.pos,
+    })
     // An Xbox WebView that won't open an HEVC file says so, and the profile remembers it.
     if (!tizen) notePlaybackError(err, source, info.playMethod)
     try {
@@ -2875,6 +2914,7 @@ export default function Player(props) {
     } catch (fallbackErr) {
       if (playback.isEndedOnServer(fallbackErr)) return
       console.error('[player] fallback failed', fallbackErr)
+      serverLogger.error(serverLogger.LOG_CATEGORIES.PLAYBACK, 'Playback: fallback failed', { step: step.step, error: String((fallbackErr && fallbackErr.message) || fallbackErr) })
       if (!gone) showError(step.message)
       return
     }
@@ -3096,7 +3136,9 @@ export default function Player(props) {
     // The TV's own track list didn't match, so the server sends a stream with only the picked track in it. Silo is
     // told the TV couldn't play it from the file, as the audio menu does, or it could send the same file back.
     engine.on('audioMismatch', (index) => {
-      if (index === my.audioIndex) reloadWithAudio(index, true)
+      if (index !== my.audioIndex) return
+      serverLogger.playback("Audio: TV track list doesn't match, asking the server", { jellyfinIndex: index })
+      reloadWithAudio(index, true)
     }),
     // A stream opened held, for the group or after a paused Silo seek, is up and waiting on its first frame.
     engine.on('held', () => {

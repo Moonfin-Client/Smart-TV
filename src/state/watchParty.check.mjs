@@ -58,6 +58,7 @@ const STUBS = {
     export const all = () => ({})
     export const onChange = () => () => {}`,
   'state/store.js': `export const getStore = () => ({})`,
+  'utils/syncLog.js': `export const syncLog = () => {}`,
 }
 registerHooks({
   resolve(spec, ctx, next) {

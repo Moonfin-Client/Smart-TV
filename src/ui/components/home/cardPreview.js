@@ -10,6 +10,7 @@
 // shortcut: it doesn't hold theme music, since Home doesn't play any yet.
 import { getDeviceId } from '../../../services/jellyfinApi.js'
 import { getDeviceCapabilities } from '../../../services/deviceProfile.js'
+import serverLogger from '../../../services/serverLogger.js'
 import { volumeLevel } from '../../../utils/volumeLevel.js'
 import {
   PREVIEW_OPEN_TIMEOUT_MS, PREVIEW_PLAY_CAP_MS, buildMediaPreviewUrl, newPlaySessionId, pickPreviewAudioIndex, previewApiFor,
@@ -71,6 +72,9 @@ export const createCardPreview = ({ getSettings, api, platform, onPhase, onActiv
     requestId += 1
     current = null
     if (!was) return
+    if (reason === 'error' || reason === 'timeout') {
+      serverLogger.warn(serverLogger.LOG_CATEGORIES.PLAYBACK, reason === 'error' ? 'Media preview failed to play' : "Media preview didn't start in time")
+    }
     const video = was.video
     if (video) {
       video.onloadedmetadata = video.onresize = video.onplaying = video.ontimeupdate = video.onended = video.onerror = null
