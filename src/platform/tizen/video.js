@@ -2,6 +2,7 @@
 /* global webapis, XMLHttpRequest */
 import {detectTizenVersion as _detectTizenVersion} from './deviceProfile';
 import {videoRangeTypeOf} from '@moonfin/app/src/utils/videoRange';
+import serverLogger from '@moonfin/app/src/services/serverLogger';
 
 let isAVPlayAvailable = false;
 
@@ -628,8 +629,20 @@ const runSeek = (timeMs, settlers) => {
 			return;
 		}
 
+		// A seekTo that never calls back would hold every later seek, play and pause in the queue until the
+		// player closes, so it's given up on after a wait longer than AVPlay's own buffering timeout.
+		let answered = false;
+		const hung = setTimeout(() => {
+			if (answered || epoch !== seekEpoch) return;
+			answered = true;
+			serverLogger.playback('Playback: AVPlay never answered a seek', {target});
+			settle(false, new Error('AVPlay never answered the seek'));
+			finishSeek();
+		}, 10000);
 		webapis.avplay.seekTo(target, () => {
-			if (epoch !== seekEpoch) return;
+			if (answered || epoch !== seekEpoch) return;
+			answered = true;
+			clearTimeout(hung);
 			if (postSeekHook) {
 				try { postSeekHook(); } catch (e) { /* ignore */ }
 			}
@@ -648,7 +661,9 @@ const runSeek = (timeMs, settlers) => {
 			settle(true);
 			finishSeek();
 		}, (err) => {
-			if (epoch !== seekEpoch) return;
+			if (answered || epoch !== seekEpoch) return;
+			answered = true;
+			clearTimeout(hung);
 			const msg = String((err && (err.message || err.name)) || err || '');
 			const isInvalidState = /INVALID_STATE|InvalidState/i.test(msg);
 			if (isInvalidState && attempts < maxAttempts) {

@@ -27,6 +27,7 @@ const STUBS = {
   'services/systemVolume.js': `export const getVolumeState = async () => null
     export const setMuted = async () => true`,
   'platform/tizen/deviceProfile.js': `export const detectTizenVersion = () => globalThis.__tizenVersion || 8`,
+  'services/serverLogger.js': `export default { playback: (message) => (globalThis.__logged ||= []).push(message) }`,
 }
 registerHooks({
   resolve(spec, ctx, next) {
@@ -319,6 +320,34 @@ globalThis.__platform = 'tizen'
   // Live HLS reports its rewindable range.
   av.getStreamingProperty = (k) => (k === 'GET_LIVE_DURATION' ? '1000|601000' : '')
   assert.deepEqual(engine.liveRange(), { start: 1, end: 601 })
+  await engine.stop()
+}
+
+// Tizen: a seek AVPlay never answers is given up on after 10 s, so the seek and the pause queued behind it still go out.
+{
+  const av = makeAvplay()
+  globalThis.webapis = { avplay: av }
+  await engine.open({ url: 'http://s/v.mkv', playMethod: 'DirectPlay', mediaSource: {} })
+  const answering = av.seekTo
+  av.seekTo = (ms) => av.calls.push(['seek', ms, 'unanswered'])
+  const realSet = globalThis.setTimeout
+  let giveUp = null
+  globalThis.setTimeout = (fn, ms, ...rest) => (ms === 10000 ? (giveUp = fn) : realSet(fn, ms, ...rest))
+  const first = engine.seek(620)
+  globalThis.setTimeout = realSet
+  av.seekTo = answering
+  const next = engine.seek(660)
+  engine.pause()
+  const seeks = () => av.calls.filter((c) => c[0] === 'seek').map((c) => c[1])
+  assert.deepEqual(seeks(), [620000], 'the next seek waits its turn')
+  assert.equal(av.calls.some((c) => c[0] === 'pause'), false, 'so does the pause')
+  assert.equal(typeof giveUp, 'function', 'the seek has a give-up timer')
+  giveUp()
+  await assert.rejects(first)
+  await next
+  assert.deepEqual(seeks(), [620000, 660000])
+  assert.ok(av.calls.some((c) => c[0] === 'pause'))
+  assert.deepEqual(globalThis.__logged, ['Playback: AVPlay never answered a seek'])
   await engine.stop()
 }
 
