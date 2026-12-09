@@ -3611,5 +3611,15 @@
     "Born {date}": "Geboren: {date}",
     "Died {date}": "Verstorben: {date}",
     "Age {age}": "Alter: {age}",
-    "Track {number}": "Titel {number}"
+    "Track {number}": "Titel {number}",
+    "Only for LG TVs changed to bitstream TrueHD, such as rooted ones running dts_restore_plus. Requires eARC + receiver and Digital Sound Output set to Pass Through.": "Nur für LG-Fernseher, die auf Bitstream-TrueHD umgestellt wurden, z. B. gerootete mit dts_restore_plus. Erfordert eARC und einen Receiver sowie „Digitaler Tonausgang“ auf „Pass Through“.",
+    "Hidden libraries are removed from all clients. This is a server-level setting.": "Ausgeblendete Bibliotheken werden aus allen Clients entfernt. Dies ist eine serverweite Einstellung.",
+    "Hidden Plex libraries stay hidden on this device only. Other hidden libraries are removed from all clients.": "Ausgeblendete Plex-Bibliotheken bleiben nur auf diesem Gerät ausgeblendet. Andere ausgeblendete Bibliotheken werden aus allen Clients entfernt.",
+    "Not connected to a server": "Nicht mit einem Server verbunden",
+    "Send logs to your server for troubleshooting": "Protokolle zur Fehlerbehebung an deinen Server senden",
+    "Marquee shows at most 6 buttons. The rest are under More.": "„Leuchtreklame“ zeigt höchstens 6 Schaltflächen. Die übrigen findest du unter „Mehr“.",
+    "{count} films": "{count} Filme",
+    "1 film": "1 Film",
+    "In {count} titles": "In {count} Titeln",
+    "In 1 title": "In 1 Titel"
 }
