@@ -1034,5 +1034,10 @@
     "This theme couldn't be loaded.": "Không tải được chủ đề này.",
     "Syncing playback to {groupName}": "Đang đồng bộ hóa quá trình phát lại với {groupName}",
     "SyncPlay Group": "Nhóm SyncPlay",
-    "Options": "Tùy chọn"
+    "Options": "Tùy chọn",
+    "Replay": "Phát lại",
+    "Born {date}": "Sinh ra {date}",
+    "Died {date}": "Đã chết {date}",
+    "Age {age}": "Tuổi {age}",
+    "Track {number}": "Theo dõi {number}"
 }
