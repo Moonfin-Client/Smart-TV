@@ -67,6 +67,7 @@ const hiddenBySilo = async (serverType, hide) => {
   try {
     await hide()
   } catch (e) {
+    console.warn('[menu] Silo hide failed, hiding on this device:', describeError(e))
     return false
   }
   browseRefresh({ continueWatching: true })
@@ -212,8 +213,8 @@ export default function DetailModals(props) {
   }
   const runMenuAction = async (id, item, ctx, m) => {
     const ud = item.UserData || {}
-    const s = settings.all()
-    const hide = (stored, key) => JSON.stringify({ ...parseHiddenMap(stored), [key]: new Date().toISOString() })
+    // Read as it's written: Silo's hide is awaited first, and another hide or a sync can land meanwhile.
+    const hide = (name, key) => JSON.stringify({ ...parseHiddenMap(settings.get(name)), [key]: new Date().toISOString() })
     try {
       if (id === 'play') p.playCard(item)
       else if (id === 'viewDetails') p.open(item)
@@ -222,15 +223,15 @@ export default function DetailModals(props) {
       else if (id === 'hideContinueWatching') {
         const type = item._serverType || getServerType()
         if (!(await hiddenBySilo(type, () => api.hideFromResume(item.Id, item)))) {
-          settings.set('hiddenContinueWatchingItems', hide(s.hiddenContinueWatchingItems, item.SeriesId || item.Id))
+          settings.set('hiddenContinueWatchingItems', hide('hiddenContinueWatchingItems', item.SeriesId || item.Id))
           await hideFromResume(api, item, type)
         }
       } else if (id === 'hideNextUp') {
         const type = item._serverType || getServerType()
         if (!(await hiddenBySilo(type, () => api.hideFromNextUp(item)))) {
           settings.update({
-            hiddenNextUpSeries: hide(s.hiddenNextUpSeries, item.SeriesId),
-            hiddenContinueWatchingItems: hide(s.hiddenContinueWatchingItems, item.SeriesId),
+            hiddenNextUpSeries: hide('hiddenNextUpSeries', item.SeriesId),
+            hiddenContinueWatchingItems: hide('hiddenContinueWatchingItems', item.SeriesId),
           })
           await hideFromResume(api, item, type)
         }
