@@ -626,9 +626,12 @@ export const getPlaybackInfo = async (itemId, options = {}) => {
 	// their preferred subtitle language and SubtitleMode.
 	const sentSubtitleStreamIndex = hasExplicitSubtitle ? subtitleStreamIndex : undefined;
 	// Burning a subtitle in means encoding the video, and a transcoding profile that only offers
-	// AV1 would ask for an AV1 encode most servers can't do, so it sits those requests out.
-	if (requestedSubStream && subtitleStreamIndex >= 0 &&
-			(isBurnInSubtitleCodec(requestedSubStream.Codec) || isPgsSubtitleCodec(requestedSubStream.Codec))) {
+	// AV1 would ask for an AV1 encode most servers can't do, so it sits those requests out. It sits
+	// out a fallback from AV1 the TV refused too, since the server would only copy that AV1 into it.
+	const refusedAv1 = directRefused &&
+		(playing?.mediaSource || chosenSource)?.MediaStreams?.some((s) => s.Type === 'Video' && s.Codec === 'av1');
+	if (refusedAv1 || (requestedSubStream && subtitleStreamIndex >= 0 &&
+			(isBurnInSubtitleCodec(requestedSubStream.Codec) || isPgsSubtitleCodec(requestedSubStream.Codec)))) {
 		deviceProfile = {...deviceProfile, TranscodingProfiles: deviceProfile.TranscodingProfiles?.filter((p) => p.VideoCodec !== 'av1')};
 	}
 	if (serverType === 'silo') {

@@ -16,8 +16,11 @@ const STUBS = {
       if (kind === 'stop' && state.failStop) throw new Error('offline')
     }
     export const api = {
-      getPlaybackInfo: async () => ({ PlaySessionId: 'p' + ++state.plays, MediaSources: [
-        { Id: 'm', LiveStreamId: state.stream, SupportsDirectPlay: true, Container: 'ts', MediaStreams: [] }] }),
+      getPlaybackInfo: async (_id, body) => {
+        state.profile = body.DeviceProfile
+        return { PlaySessionId: 'p' + ++state.plays, MediaSources: [
+          { Id: 'm', LiveStreamId: state.stream, SupportsDirectPlay: true, Container: 'ts', MediaStreams: state.streams || [] }] }
+      },
       reportPlaybackStart: report('start'),
       reportPlaybackProgress: report('progress'),
       reportPlaybackStopped: report('stop'),
@@ -140,5 +143,21 @@ await open('a', { item })
 await playback.reportStart(0)
 await playback.reportStop(1)
 assert.deepEqual(taken(), [['start', 'a'], ['stop', 'a']])
+
+// A fallback from AV1 the TV refused leaves out the AV1 only profile, so the server encodes the video
+// instead of copying the AV1 into it again. Any other codec keeps it.
+state.type = 'jellyfin'
+const profile = { TranscodingProfiles: [{ Container: 'ts', VideoCodec: 'hevc,h264' }, { Container: 'mp4', VideoCodec: 'av1' }] }
+const movie = (o) => playback.getPlaybackInfo('movie', { deviceProfile: profile, ...o })
+const offered = () => state.profile.TranscodingProfiles.map((p) => p.VideoCodec)
+state.streams = [{ Type: 'Video', Codec: 'av1' }]
+await movie()
+assert.deepEqual(offered(), ['hevc,h264', 'av1'])
+await movie({ directRefused: true })
+assert.deepEqual(offered(), ['hevc,h264'])
+state.streams = [{ Type: 'Video', Codec: 'hevc' }]
+await movie()
+await movie({ directRefused: true })
+assert.deepEqual(offered(), ['hevc,h264', 'av1'])
 
 console.log('playback.check: ok')
