@@ -25,6 +25,8 @@ const FILTERED_LIST_MAX = 4;
 const READ_ALL_CHUNK = 1000;
 const LIST_READ_TTL = 10 * 1000;
 const STORED_SUBTITLES_TIMEOUT_MS = 5000;
+// How long an episode's detail waits for its season list to name every episode of a multi-episode file.
+const EPISODE_TITLES_TIMEOUT_MS = 2000;
 
 const empty = (startIndex) => ({Items: [], TotalRecordCount: 0, StartIndex: startIndex || 0});
 
@@ -508,9 +510,13 @@ export const createSiloItems = ({call, images, getConfiguration, mediaSources, g
 	};
 
 	// A multi-episode file's detail names only its first episode; the season list names them all
-	// ("Boxed In / Beekeepers"), so the player and detail title read the same as the list row.
+	// ("Boxed In / Beekeepers"), so the player and detail title read the same as the list row. A slow list
+	// doesn't hold up the detail or playback: the first episode's name stays, and the list read is still kept.
 	const addEpisodeTitles = async (episode) => {
-		const row = await seasonEpisodes(episode.SeasonId).then((list) => list.find((e) => e.Id === episode.Id), () => null);
+		let timer;
+		const late = new Promise((resolve) => { timer = setTimeout(resolve, EPISODE_TITLES_TIMEOUT_MS, null); });
+		const listed = seasonEpisodes(episode.SeasonId).then((list) => list.find((e) => e.Id === episode.Id), () => null);
+		const row = await Promise.race([listed, late]).finally(() => clearTimeout(timer));
 		if (row?.Name) episode.Name = row.Name;
 	};
 

@@ -209,8 +209,8 @@ const infoColumn = (out, d, x0, top, w, t) => {
       text(out, 'series', x, at + 3, it.SeriesName, 23, 'medium', t.os(0.7))
       x += textWidth(it.SeriesName, 23, 'medium') + 12
     }
-    if (it.ParentIndexNumber !== undefined && it.IndexNumber !== undefined) {
-      const label = seasonEpisodeCode(it, ' ')
+    const label = seasonEpisodeCode(it, ' ')
+    if (label) {
       const pw = 24 + textWidth(label, 16, 'bold')
       // An edge-glow theme edges it in its accent.
       rect(out, { k: 'epPill', x, y: at, w: pw, h: 39, r: t.isPixel ? 0 : 17, color: t.os(0.15), ...(t.edgeGlow ? { bw: 1, bc: t.accentA(0.5) } : null) })

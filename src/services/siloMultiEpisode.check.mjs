@@ -66,4 +66,13 @@ paths.length = 0
 assert.equal((await silo.getItem('episode-imdb-tt20859904-1-5')).Name, 'Roof')
 assert.equal(paths.some((p) => p.endsWith('/episodes')), false)
 
+// A season list that never answers leaves the first episode's name instead of holding up the detail or playback.
+const stuck = createSiloItems({
+  call: (path) => (path.endsWith('/episodes') ? new Promise(() => {}) : Promise.resolve(answers[path])),
+  images, getConfiguration: async () => ({}), getUserId: () => 'p1', publishUserData: () => {},
+})
+const startedAt = Date.now()
+assert.equal((await stuck.getItem('episode-imdb-tt20859904-1-3')).Name, 'Boxed In')
+assert.ok(Date.now() - startedAt < 4000)
+
 console.log('siloMultiEpisode ok')
