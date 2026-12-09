@@ -3229,5 +3229,10 @@
     "All libraries": "Tutte le librerie",
     "Syncing playback to {groupName}": "Sincronizzazione della riproduzione con {groupName}",
     "SyncPlay Group": "Gruppo SyncPlay",
-    "Options": "Opzioni"
+    "Options": "Opzioni",
+    "Replay": "Riproduci di Nuovo",
+    "Born {date}": "Nato il {date}",
+    "Died {date}": "Morto il {date}",
+    "Age {age}": "Età: {age}",
+    "Track {number}": "Traccia {number}"
 }
