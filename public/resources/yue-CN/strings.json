@@ -812,5 +812,9 @@
     "Go to Album": "前往相册",
     "Go to Artist": "前往艺术家",
     "Syncing playback to {groupName}": "Syncing playback to {groupName}",
-    "SyncPlay Group": "SyncPlay 组"
+    "SyncPlay Group": "SyncPlay 组",
+    "Born {date}": "出生{date}",
+    "Died {date}": "死了{date}",
+    "Age {age}": "年龄{age}",
+    "Track {number}": "追踪{number}"
 }
