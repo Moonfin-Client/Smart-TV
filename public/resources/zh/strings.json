@@ -2288,5 +2288,10 @@
     "All libraries": "所有媒体库",
     "Syncing playback to {groupName}": "正在将播放同步到 {groupName}",
     "SyncPlay Group": "SyncPlay 播放组",
-    "Options": "选项"
+    "Options": "选项",
+    "Replay": "重播",
+    "Born {date}": "出生：{date}",
+    "Died {date}": "逝世：{date}",
+    "Age {age}": "年龄 {age}",
+    "Track {number}": "曲目 {number}"
 }
