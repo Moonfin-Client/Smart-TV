@@ -3743,5 +3743,15 @@
     "Born {date}": "Syntynyt {date}",
     "Died {date}": "Kuollut {date}",
     "Age {age}": "Ikä {age}",
-    "Track {number}": "Seuraa {number}"
+    "Track {number}": "Seuraa {number}",
+    "Only for LG TVs changed to bitstream TrueHD, such as rooted ones running dts_restore_plus. Requires eARC + receiver and Digital Sound Output set to Pass Through.": "Vain LG-televisioille, joiden äänenlähetysmuoto on muutettu TrueHD-bittivirraksi, kuten juurioikeudet saaneille laitteille, joissa on käytössä dts_restore_plus-sovellus. Edellyttää eARC-yhteyttä sekä vastaanotinta, jonka Digital Sound Output asetus on Pass Through.",
+    "Hidden libraries are removed from all clients. This is a server-level setting.": "Piilotetut kirjastot poistetaan kaikista asiakasohjelmista. Tämä on palvelintason asetus.",
+    "Hidden Plex libraries stay hidden on this device only. Other hidden libraries are removed from all clients.": "Piilotetut Plex kirjastot pysyvät piilossa vain tällä laitteella. Muut piilotetut kirjastot poistetaan kaikilta asiakassovelluksilta.",
+    "Not connected to a server": "Ei yhteyttä palvelimeen",
+    "Send logs to your server for troubleshooting": "Lähetä lokit palvelimellesi vianmääritystä varten",
+    "Marquee shows at most 6 buttons. The rest are under More.": "Päävalikossa näkyy enintään 6 painiketta. Loput löytyvät Lisää kohdasta.",
+    "{count} films": "{count} elokuvat",
+    "1 film": "1 elokuva",
+    "In {count} titles": "{count} nimikettä",
+    "In 1 title": "1 nimikkeessä"
 }
