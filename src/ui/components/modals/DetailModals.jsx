@@ -224,6 +224,8 @@ export default function DetailModals(props) {
         const type = item._serverType || getServerType()
         if (!(await hiddenBySilo(type, () => api.hideFromResume(item.Id, item)))) {
           settings.set('hiddenContinueWatchingItems', hide('hiddenContinueWatchingItems', item.SeriesId || item.Id))
+          // Home's rows filter this device's list, so they read again before the server answers.
+          browseRefresh({ continueWatching: true })
           await hideFromResume(api, item, type)
         }
       } else if (id === 'hideNextUp') {
@@ -233,6 +235,7 @@ export default function DetailModals(props) {
             hiddenNextUpSeries: hide('hiddenNextUpSeries', item.SeriesId),
             hiddenContinueWatchingItems: hide('hiddenContinueWatchingItems', item.SeriesId),
           })
+          browseRefresh({ continueWatching: true })
           await hideFromResume(api, item, type)
         }
       } else if (id === 'addToCollection') h.openAddTo('collection', item)
