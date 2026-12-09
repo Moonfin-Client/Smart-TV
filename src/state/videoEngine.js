@@ -378,10 +378,10 @@ const openVideo = async (o) => {
   // resume waits for that frame.
   const afterFrame = startAt > 0 && !isHls && resumesAfterFirstFrame(source)
   const src = startAt > 0 && !afterFrame ? `${url}#t=${streamStart}` : url
-  // The Fire TV WebView's own HLS player keeps what it has played, so a high bitrate remux runs the
+  // The Fire TV WebView's own HLS player keeps what it has played, so a high bitrate remux or a live channel runs the
   // stick out of memory. hls.js can't read a Plex stream there though. A Silo copy grows as it's
   // copied, and webOS's own player takes it for live and can't start or seek it.
-  const nativeHlsOk = !o.forceHlsJs && !(isVega() && !o.isLive && !isPlexUrl(url)) && !!video.canPlayType('application/x-mpegURL').replace(/no/, '')
+  const nativeHlsOk = !o.forceHlsJs && !(isVega() && !isPlexUrl(url)) && !!video.canPlayType('application/x-mpegURL').replace(/no/, '')
   const growingCopy = isHls && !!source.SiloDelivery && line.viaServer
   while (video.firstChild) video.removeChild(video.firstChild)
   video.removeAttribute('src')
