@@ -1034,5 +1034,10 @@
     "This theme couldn't be loaded.": "Hierdie tema kon nie gelaai word nie.",
     "Syncing playback to {groupName}": "Sinkroniseer tans terugspeel na {groupName}",
     "SyncPlay Group": "SyncPlay Groep",
-    "Options": "Opsies"
+    "Options": "Opsies",
+    "Replay": "Speel weer",
+    "Born {date}": "Gebore {date}",
+    "Died {date}": "Oorlede {date}",
+    "Age {age}": "Ouderdom {age}",
+    "Track {number}": "Volg {number}"
 }
