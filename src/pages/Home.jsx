@@ -68,7 +68,10 @@ const VOLATILE = { resume: true, nextup: true, 'continue-nextup': true, onnow: t
 const RECENT = { 'latest-media': true, 'recently-released': true }
 // The rows a reread may empty. Their failed reads come back as null, while the other loaders turn a
 // failure into an empty list, so those keep their cards when a reread comes back empty.
-const CLEARABLE = { resume: true, nextup: true, 'continue-nextup': true }
+const CLEARABLE = { resume: true, nextup: true, 'continue-nextup': true, resumeaudio: true }
+// What a hide reads again: Continue Watching and Next Up, and Continue Listening, which the server
+// empties as the hide clears an audio item's play state.
+const HIDE_REREAD = { ...VOLATILE, resumeaudio: true }
 // Rows the load just read aren't read again when Home first shows.
 const LOAD_FRESH_MS = 10000
 // Classic rows hand the focused title to the backdrop once focus stops moving.
@@ -610,10 +613,13 @@ export default function Home(props) {
     if (!due.length) return Promise.resolve(false)
     const g = gen
     forgetSharedReads(ctx)
-    return Promise.all(due.map((slot) => readHomeSection(slot.section, ctx).then((got) => ({ slot, got })))).then((answers) => {
+    // A newer read of the same row, after a hide say, wins over one still waiting on another row.
+    const reads = due.map((slot) => ({ slot, read: (slot.reads = (slot.reads || 0) + 1) }))
+    return Promise.all(reads.map(({ slot, read }) => readHomeSection(slot.section, ctx).then((got) => ({ slot, read, got })))).then((answers) => {
       if (g !== gen) return false
       let changed = false
-      answers.forEach(({ slot, got }) => {
+      answers.forEach(({ slot, read, got }) => {
+        if (read !== slot.reads) return
         // A failed read keeps its rows, and an empty one clears only a CLEARABLE row (the last Continue
         // Watching card finished, say).
         if (!got || (!CLEARABLE[slot.section.id] && !got.length)) return
@@ -826,10 +832,12 @@ export default function Home(props) {
       ctx.hiddenCW = parseHiddenMap(settings.get('hiddenContinueWatchingItems'))
       ctx.hiddenNU = parseHiddenMap(settings.get('hiddenNextUpSeries'))
       rowsKey = homeRowsKey()
-      reloadSections(VOLATILE).then((done) => {
+      // Taken now, so a setting that syncs in during the read doesn't label rows it didn't build.
+      const configKey = cache.rowConfigKey(settings.all())
+      reloadSections(HIDE_REREAD).then((done) => {
         if (!done) return
         // The rows kept now answer to the new lists.
-        cache.memoryCache.rowConfigKey = cache.rowConfigKey(settings.all())
+        cache.memoryCache.rowConfigKey = configKey
         remember()
       })
       return
