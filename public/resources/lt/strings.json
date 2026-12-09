@@ -1471,5 +1471,12 @@
     "Favorites you haven't played lately": "Mėgstamiausi, kurių pastaruoju metu nežiūrėjote",
     "Saturday Morning Favorites": "Šeštadienio rytą mėgstamiausi",
     "Valentine's Favorites": "Šv. Valentino dienos mėgstamiausi",
-    "{count} favorites": "{count} mėgstamiausių"
+    "{count} favorites": "{count} mėgstamiausių",
+    "New Year's Movies": "Naujųjų metų filmai",
+    "Thanksgiving Movies": "Padėkos dienos filmai",
+    "Replay": "Paleisti iš naujo",
+    "Born {date}": "Gimė {date}",
+    "Died {date}": "Mirė {date}",
+    "Age {age}": "Amžius {age}",
+    "Track {number}": "{number} takelis"
 }
