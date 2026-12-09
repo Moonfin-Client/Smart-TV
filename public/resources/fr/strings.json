@@ -3280,5 +3280,10 @@
     "All libraries": "Toutes les bibliothèques",
     "Syncing playback to {groupName}": "Synchronisation de la lecture avec {groupName}",
     "SyncPlay Group": "Groupe SyncPlay",
-    "Options": "Options"
+    "Options": "Options",
+    "Replay": "Rejouer",
+    "Born {date}": "Né {date}",
+    "Died {date}": "Décédé {date}",
+    "Age {age}": "Âge {age}",
+    "Track {number}": "Suivre {number}"
 }
