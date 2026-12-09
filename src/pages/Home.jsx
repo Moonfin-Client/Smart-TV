@@ -608,21 +608,24 @@ export default function Home(props) {
   // leaves the rows as they were.
   let lastVolatile = 0
   let lastRecent = 0
+  let hides = 0
   const reloadSections = (pick) => {
     const due = slots.filter((slot) => slot.loaded && pick[slot.section.id])
     if (!due.length) return Promise.resolve(false)
     const g = gen
     forgetSharedReads(ctx)
-    // A newer read of the same row, after a hide say, wins over one still waiting on another row.
+    // A row keeps the newest read that came back, so an older one still waiting on another row (from
+    // before a hide, say) can't put its cards back, and a newer one that failed doesn't drop it.
     const reads = due.map((slot) => ({ slot, read: (slot.reads = (slot.reads || 0) + 1) }))
     return Promise.all(reads.map(({ slot, read }) => readHomeSection(slot.section, ctx).then((got) => ({ slot, read, got })))).then((answers) => {
       if (g !== gen) return false
       let changed = false
       answers.forEach(({ slot, read, got }) => {
-        if (read !== slot.reads) return
         // A failed read keeps its rows, and an empty one clears only a CLEARABLE row (the last Continue
         // Watching card finished, say).
-        if (!got || (!CLEARABLE[slot.section.id] && !got.length)) return
+        if (!got || read < (slot.applied || 0)) return
+        slot.applied = read
+        if (!CLEARABLE[slot.section.id] && !got.length) return
         heardFromServer(got)
         // A row that reads back as it was keeps its object, so Back from Details doesn't build its
         // cards again (on webOS that held the keys a few hundred ms after every Back).
@@ -832,10 +835,12 @@ export default function Home(props) {
       ctx.hiddenCW = parseHiddenMap(settings.get('hiddenContinueWatchingItems'))
       ctx.hiddenNU = parseHiddenMap(settings.get('hiddenNextUpSeries'))
       rowsKey = homeRowsKey()
-      // Taken now, so a setting that syncs in during the read doesn't label rows it didn't build.
+      // Taken now, so a setting that syncs in during the read doesn't label rows it didn't build, and
+      // only the latest hide labels them.
       const configKey = cache.rowConfigKey(settings.all())
+      const hide = ++hides
       reloadSections(HIDE_REREAD).then((done) => {
-        if (!done) return
+        if (!done || hide !== hides) return
         // The rows kept now answer to the new lists.
         cache.memoryCache.rowConfigKey = configKey
         remember()
