@@ -615,6 +615,17 @@ const parentArtwork = (seriesId, images) => {
 	return out;
 };
 
+// A folded season-list row's field joined with those of the episodes folded into it, " / " between them, as
+// Jellyfin names a multi-episode file ("Boxed In / Beekeepers") and joins its overviews. Parts without one are
+// left out. Null when nothing is folded into the row, the row has none of its own, or no part adds one.
+const spannedJoin = (item, field) => {
+	const parts = item.spanned_episodes;
+	const first = text(item[field]);
+	if (!Array.isArray(parts) || !parts.length || !first) return null;
+	const values = [first, ...parts.map((part) => text(part?.[field])).filter(Boolean)];
+	return values.length > 1 ? values.join(' / ') : null;
+};
+
 // The last episode a multi-episode file covers, from an episode's own detail, which carries the
 // range only on its files. Used only when every file starts at this episode, taking the shortest.
 const multiEpisodeEnd = (item, number) => {
@@ -789,14 +800,10 @@ export const siloItemToBaseItem = (item, {images, type, series, mediaSources} = 
 	const status = seriesStatus(item.show_status);
 	const tagline = text(item.tagline);
 	const extras = Array.isArray(item.extras) ? item.extras.filter(Boolean) : null;
-	// A multi-episode row in the season list names each episode it covers, as Jellyfin names such a file
-	// ("Boxed In / Beekeepers"). The overview stays the first episode's.
-	const partTitles = itemType.jellyfinType === 'Episode' && Array.isArray(item.spanned_episodes)
-		? item.spanned_episodes.map((part) => text(part?.title)).filter(Boolean)
-		: [];
+	const spanned = itemType.jellyfinType === 'Episode';
 	const dto = {
 		Id: id,
-		Name: name && partTitles.length ? [name, ...partTitles].join(' / ') : name,
+		Name: (spanned && spannedJoin(item, 'title')) || name,
 		// Silo orders titles by the sort title, which only the detail carries. Cards get the default Silo derives.
 		SortName: text(item.sort_title) || siloDefaultSortTitle(name) || name,
 		Type: itemType.jellyfinType,
@@ -815,7 +822,8 @@ export const siloItemToBaseItem = (item, {images, type, series, mediaSources} = 
 	};
 	if (text(item.original_title)) dto.OriginalTitle = text(item.original_title);
 	if (itemType.mediaType) dto.MediaType = itemType.mediaType;
-	if (text(item.overview)) dto.Overview = text(item.overview);
+	const overview = (spanned && spannedJoin(item, 'overview')) || text(item.overview);
+	if (overview) dto.Overview = overview;
 	if (extras) {
 		dto.LocalTrailerCount = extras.filter((e) => isSiloTrailerKind(e.kind)).length;
 		dto.SpecialFeatureCount = extras.filter((e) => !isSiloTrailerKind(e.kind)).length;

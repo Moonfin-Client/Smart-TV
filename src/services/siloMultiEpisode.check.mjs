@@ -29,11 +29,15 @@ assert.equal(episode({ versions: [file(3, 5), file(3, 4)] }).IndexNumberEnd, 4)
 assert.equal('IndexNumberEnd' in episode({ versions: [file(3, 4), file(2, 3)] }), false)
 assert.equal('IndexNumberEnd' in episode({ versions: [file(3, 4), { file_id: 'single' }] }), false)
 
-// The season list names each episode the row covers; a part without a title leaves the name alone.
+// The season list names each episode the row covers and joins their overviews; a part without one is left out.
 assert.equal(episode({ episode_number_end: 4, spanned_episodes: [{ episode_number: 4, title: 'Beekeepers' }] }).Name, 'Boxed In / Beekeepers')
 assert.equal(episode({ episode_number_end: 4, spanned_episodes: [{ episode_number: 4 }] }).Name, 'Boxed In')
 assert.equal(episode({ episode_number_end: 4, spanned_episodes: [] }).Name, 'Boxed In')
-assert.equal(episode({ episode_number_end: 4, overview: 'First.', spanned_episodes: [{ episode_number: 4, title: 'Beekeepers', overview: 'Second.' }] }).Overview, 'First.')
+assert.equal(episode({ episode_number_end: 4, overview: 'First.', spanned_episodes: [{ episode_number: 4, title: 'Beekeepers', overview: 'Second.' }] }).Overview, 'First. / Second.')
+assert.equal(episode({ episode_number_end: 4, overview: 'First.', spanned_episodes: [{ episode_number: 4, title: 'Beekeepers' }] }).Overview, 'First.')
+assert.equal(episode({ overview: 'First.' }).Overview, 'First.')
+// A row without a title of its own isn't named after its parts alone.
+assert.equal(episode({ title: undefined, episode_number_end: 4, spanned_episodes: [{ episode_number: 4, title: 'Beekeepers' }] }).Name, '')
 
 // What the screens print.
 const ranged = episode({ episode_number_end: 4 })
@@ -52,7 +56,10 @@ const detail = (n, fields) => ({ content_id: `episode-imdb-tt20859904-1-${n}`, t
 const answers = {
   '/api/v2/catalog/items/episode-imdb-tt20859904-1-3': detail(3, { versions: [{ file_id: 1, multi_episode_start: 3, multi_episode_end: 4 }] }),
   '/api/v2/catalog/items/episode-imdb-tt20859904-1-5': detail(5, { versions: [{ file_id: 2 }] }),
-  '/api/v2/catalog/items/season-imdb-tt20859904-1/episodes': { items: [detail(3, { episode_number_end: 4, spanned_episodes: [{ episode_number: 4, title: 'Beekeepers' }] }), detail(5)] },
+  '/api/v2/catalog/items/season-imdb-tt20859904-1/episodes': { items: [detail(3, { episode_number_end: 4, overview: 'First.', spanned_episodes: [{ episode_number: 4, title: 'Beekeepers', overview: 'Second.' }] }), detail(5)] },
+  // Season 2: E01's file covers E01-E02, but E02 has a file of its own, so the list keeps it as its own row.
+  '/api/v2/catalog/items/episode-imdb-tt20859904-2-1': { ...detail(1, { season_number: 2, title: 'Pilot', versions: [{ file_id: 3, multi_episode_start: 1, multi_episode_end: 2 }] }), content_id: 'episode-imdb-tt20859904-2-1' },
+  '/api/v2/catalog/items/season-imdb-tt20859904-2/episodes': { items: [{ ...detail(1, { season_number: 2, title: 'Pilot' }), content_id: 'episode-imdb-tt20859904-2-1' }, { ...detail(2, { season_number: 2, title: 'Second' }), content_id: 'episode-imdb-tt20859904-2-2' }] },
 }
 const paths = []
 const silo = createSiloItems({
@@ -62,6 +69,11 @@ const silo = createSiloItems({
 const multi = await silo.getItem('episode-imdb-tt20859904-1-3')
 assert.equal(multi.Name, 'Boxed In / Beekeepers')
 assert.equal(seasonEpisodeCode(multi), 'S1:E3-4')
+assert.equal(multi.Overview, 'First. / Second.')
+const ownRow = await silo.getItem('episode-imdb-tt20859904-2-1')
+assert.equal('IndexNumberEnd' in ownRow, false)
+assert.equal(seasonEpisodeCode(ownRow), 'S2:E1')
+assert.equal(ownRow.Name, 'Pilot')
 paths.length = 0
 assert.equal((await silo.getItem('episode-imdb-tt20859904-1-5')).Name, 'Roof')
 assert.equal(paths.some((p) => p.endsWith('/episodes')), false)
@@ -72,7 +84,9 @@ const stuck = createSiloItems({
   images, getConfiguration: async () => ({}), getUserId: () => 'p1', publishUserData: () => {},
 })
 const startedAt = Date.now()
-assert.equal((await stuck.getItem('episode-imdb-tt20859904-1-3')).Name, 'Boxed In')
+const late = await stuck.getItem('episode-imdb-tt20859904-1-3')
+assert.equal(late.Name, 'Boxed In')
+assert.equal(seasonEpisodeCode(late), 'S1:E3-4')
 assert.ok(Date.now() - startedAt < 4000)
 
 console.log('siloMultiEpisode ok')
