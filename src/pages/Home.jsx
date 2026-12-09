@@ -818,6 +818,11 @@ export default function Home(props) {
     syncPreview()
   })
   const offRefresh = cache.onBrowseRefresh((detail) => {
+    // A card hidden from Continue Watching or Next Up on the server comes off Home right away.
+    if (detail.continueWatching) {
+      reloadSections(VOLATILE)
+      return
+    }
     if (detail.played) afterPlayback = true
     if (detail.newMediaBar) {
       refreshVolatileData(true)

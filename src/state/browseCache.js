@@ -40,12 +40,23 @@ export const featuredConfigKey = (s = {}) =>
 // The recent rows come out per library or merged by type, and Recently Released holds series,
 // seasons or episodes, so rows stored for one of those mustn't answer for another. shortcut: no
 // merged libraries term since Home reads one server, add one when Home reads merged libraries.
+// Cards hidden on this device leave Continue Watching and Next Up, so rows stored before a hide
+// mustn't answer after it.
+const hiddenTerm = (s) => {
+  const lists = [s.hiddenContinueWatchingItems, s.hiddenNextUpSeries].map((v) => (v && typeof v === 'object' ? JSON.stringify(v) : v || ''))
+  if (!lists[0] && !lists[1]) return ''
+  let hash = 5381
+  const text = lists.join('|')
+  for (let i = 0; i < text.length; i++) hash = ((hash * 33) ^ text.charCodeAt(i)) >>> 0
+  return `:hidden-${hash.toString(36)}`
+}
 export const rowConfigKey = (s) => {
   const released = s.recentlyReleasedSeriesType
   return (
     (s.mergeRecentRowsByType ? 'merged-recent' : 'per-library') +
     (released && released !== 'series' ? `:${released}` : '') +
-    (s.hideWatchedInRecentRows === true ? ':hide-watched' : '')
+    (s.hideWatchedInRecentRows === true ? ':hide-watched' : '') +
+    hiddenTerm(s)
   )
 }
 

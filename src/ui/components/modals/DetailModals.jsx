@@ -40,6 +40,7 @@ import { playedFilterOptions, playlistSortOptions, PLAYLIST_SORT_RANDOM, SORT_DI
 import { getStore, toast } from '../../../state/store.js'
 import { freshOtherOwners, ownersCoverServer, sharedDeleteText } from '../../../services/recordingOwners.js'
 import * as settings from '../../../state/settings.js'
+import { browseRefresh } from '../../../state/browseCache.js'
 import { parseHiddenMap } from '../../../state/homeRows.js'
 import { router } from '../../../app/router.js'
 import { collectionSortOptions } from '../../../pages/Details/nouveau/nouveauCollectionSort.js'
@@ -59,17 +60,28 @@ const describeError = (err) => {
   if (status) return `HTTP ${status}`
   return (err && err.message) || 'HTTP error'
 }
-// Emby, Plex and Silo take an item off resume and keep its progress. Jellyfin can only clear the
-// play state, and audio is always cleared. A watched item keeps its watched state and play count,
-// so the hide on this device is all it gets there.
+// Silo's own hide holds on every device and keeps the resume point, so Home reads its rows again and
+// nothing is kept on this device. When Silo can't hide it, the hide on this device stands in.
+const hiddenBySilo = async (serverType, hide) => {
+  if (serverType !== 'silo') return false
+  try {
+    await hide()
+  } catch (e) {
+    return false
+  }
+  browseRefresh({ continueWatching: true })
+  return true
+}
+// Emby and Plex take an item off resume and keep its progress. Jellyfin can only clear the play
+// state, and audio is always cleared. A watched item keeps its watched state and play count, so the
+// hide on this device is all it gets there, as on Silo when its own hide failed.
 const hideFromResume = (a, item, serverType) => {
   const audio = item.Type === 'Audio' || item.Type === 'AudioBook' || item.MediaType === 'Audio'
-  if (serverType === 'silo') return a.hideFromResume(item.Id, item).catch(() => {})
+  if (serverType === 'silo') return Promise.resolve()
   if ((serverType === 'emby' || serverType === 'plex') && !audio) return a.hideFromResume(item.Id).catch(() => {})
   if (item.UserData && item.UserData.Played) return Promise.resolve()
   return a.setWatched(item.Id, false).catch(() => {})
 }
-const hideFromNextUp = (a, item, serverType) => (serverType === 'silo' ? a.hideFromNextUp(item).catch(() => {}) : hideFromResume(a, item, serverType))
 // The card menu, Seerr's sheets, the trailer picker, a review and Genres and Tags draw over the
 // nav. The other dialogs sit in the details page's own layer, under it.
 const OVER_NAV = { menu: true, seerr: true, trailers: true }
@@ -208,14 +220,20 @@ export default function DetailModals(props) {
       else if (id === 'watched') await api.setWatched(item.Id, !ud.Played)
       else if (id === 'favorite') await api.setFavorite(item.Id, !ud.IsFavorite)
       else if (id === 'hideContinueWatching') {
-        settings.set('hiddenContinueWatchingItems', hide(s.hiddenContinueWatchingItems, item.SeriesId || item.Id))
-        await hideFromResume(api, item, item._serverType || getServerType())
+        const type = item._serverType || getServerType()
+        if (!(await hiddenBySilo(type, () => api.hideFromResume(item.Id, item)))) {
+          settings.set('hiddenContinueWatchingItems', hide(s.hiddenContinueWatchingItems, item.SeriesId || item.Id))
+          await hideFromResume(api, item, type)
+        }
       } else if (id === 'hideNextUp') {
-        settings.update({
-          hiddenNextUpSeries: hide(s.hiddenNextUpSeries, item.SeriesId),
-          hiddenContinueWatchingItems: hide(s.hiddenContinueWatchingItems, item.SeriesId),
-        })
-        await hideFromNextUp(api, item, item._serverType || getServerType())
+        const type = item._serverType || getServerType()
+        if (!(await hiddenBySilo(type, () => api.hideFromNextUp(item)))) {
+          settings.update({
+            hiddenNextUpSeries: hide(s.hiddenNextUpSeries, item.SeriesId),
+            hiddenContinueWatchingItems: hide(s.hiddenContinueWatchingItems, item.SeriesId),
+          })
+          await hideFromResume(api, item, type)
+        }
       } else if (id === 'addToCollection') h.openAddTo('collection', item)
       else if (id === 'addToPlaylist') h.openAddTo('playlist', item)
       else if (id === 'removeFromCollection') {
