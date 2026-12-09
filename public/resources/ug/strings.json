@@ -1033,5 +1033,10 @@
     "This theme couldn't be loaded.": "بۇ تېمىنى يۈكلىگىلى بولمىدى.",
     "Syncing playback to {groupName}": "قويۇش {groupName} بىلەن ماسقەدەملىنىۋاتىدۇ",
     "SyncPlay Group": "SyncPlay گۇرۇپپىسى",
-    "Options": "تاللانمىلار"
+    "Options": "تاللانمىلار",
+    "Replay": "قايتا قويۇش",
+    "Born {date}": "تۇغۇلغان: {date}",
+    "Died {date}": "ۋاپات بولغان: {date}",
+    "Age {age}": "يېشى: {age}",
+    "Track {number}": "{number}-ناخشا"
 }
