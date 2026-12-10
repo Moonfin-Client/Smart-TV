@@ -77,11 +77,14 @@ const hiddenBySilo = async (serverType, hide) => {
 // state, and audio is always cleared. A watched item keeps its watched state and play count, so the
 // hide on this device is all it gets there, as on Silo when its own hide failed.
 const isAudio = (item) => item.Type === 'Audio' || item.Type === 'AudioBook' || item.MediaType === 'Audio'
-const hideFromResume = (a, item, serverType) => {
+// Quiet unless told otherwise, since the hide on this device covers a failure.
+const hideFromResume = (a, item, serverType, quiet = true) => {
   if (serverType === 'silo') return Promise.resolve()
   if ((serverType === 'emby' || serverType === 'plex') && !isAudio(item)) return a.hideFromResume(item.Id).catch(() => {})
   if (item.UserData && item.UserData.Played) return Promise.resolve()
-  return a.setWatched(item.Id, false).catch(() => {})
+  return a.setWatched(item.Id, false).catch((e) => {
+    if (!quiet) throw e
+  })
 }
 // The card menu, Seerr's sheets, the trailer picker, a review and Genres and Tags draw over the
 // nav. The other dialogs sit in the details page's own layer, under it.
@@ -226,9 +229,9 @@ export default function DetailModals(props) {
           settings.set('hiddenContinueWatchingItems', hide('hiddenContinueWatchingItems', item.SeriesId || item.Id))
           // Home's rows filter this device's list, so they read again before the server answers.
           browseRefresh({ continueWatching: true })
-          await hideFromResume(api, item, type)
           // Continue Listening has no list on this device, so it reads again once the server has
-          // cleared the play state.
+          // cleared the play state, and a failed clear is reported so it can be tried again.
+          await hideFromResume(api, item, type, !isAudio(item))
           if (isAudio(item)) browseRefresh({ continueWatching: true })
         }
       } else if (id === 'hideNextUp') {

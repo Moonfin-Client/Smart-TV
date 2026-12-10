@@ -451,6 +451,11 @@ export default function Home(props) {
           cache.settleSections([slot.section.id], slot.rows)
           publish()
           remember()
+          // A hide while this was loading reads it again, so a card it took in before the hide goes.
+          if (slot.rereadAfterLoad) {
+            slot.rereadAfterLoad = false
+            reloadSections({ [slot.section.id]: true })
+          }
         })
       }),
     )
@@ -610,6 +615,9 @@ export default function Home(props) {
   let lastRecent = 0
   let hides = 0
   const reloadSections = (pick) => {
+    slots.forEach((slot) => {
+      if (slot.started && !slot.loaded && pick[slot.section.id]) slot.rereadAfterLoad = true
+    })
     const due = slots.filter((slot) => slot.loaded && pick[slot.section.id])
     if (!due.length) return Promise.resolve(false)
     const g = gen
