@@ -2293,5 +2293,8 @@
     "Born {date}": "出生：{date}",
     "Died {date}": "逝世：{date}",
     "Age {age}": "年龄 {age}",
-    "Track {number}": "曲目 {number}"
+    "Track {number}": "曲目 {number}",
+    "Send Test Notification": "发送测试通知",
+    "Failed to send test notification": "发送测试通知失败",
+    "In-app notification sent. Server push is not enabled.": "已发送应用内通知，服务器推送未开启。"
 }
