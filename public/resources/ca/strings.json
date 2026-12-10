@@ -3742,5 +3742,15 @@
     "Born {date}": "Nascut {date}",
     "Died {date}": "Mort {date}",
     "Age {age}": "Edat {age}",
-    "Track {number}": "Seguiment {number}"
+    "Track {number}": "Seguiment {number}",
+    "Only for LG TVs changed to bitstream TrueHD, such as rooted ones running dts_restore_plus. Requires eARC + receiver and Digital Sound Output set to Pass Through.": "Només per a televisors LG canviats a TrueHD en bitstream, com ara els que tenen accés root i executen dts_restore_plus. Cal eARC + receptor i que Digital Sound Output estigui definit a Pass Through.",
+    "Hidden libraries are removed from all clients. This is a server-level setting.": "Les biblioteques amagades s'eliminen de tots els clients. És una configuració a escala de servidor.",
+    "Hidden Plex libraries stay hidden on this device only. Other hidden libraries are removed from all clients.": "Les biblioteques de Plex amagades només queden amagades en aquest dispositiu. Les altres biblioteques amagades s'eliminen de tots els clients.",
+    "Not connected to a server": "No s'ha connectat a cap servidor",
+    "Send logs to your server for troubleshooting": "Envia els registres al teu servidor per resoldre problemes",
+    "Marquee shows at most 6 buttons. The rest are under More.": "Marquee mostra com a màxim 6 botons. La resta són a «Més».",
+    "{count} films": "{count} pel·lícules",
+    "1 film": "1 pel·lícula",
+    "In {count} titles": "En {count} títols",
+    "In 1 title": "En 1 títol"
 }
