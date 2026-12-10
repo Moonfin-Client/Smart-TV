@@ -1543,5 +1543,6 @@
     "{first} and {second} also have this in My Recordings. Deleting removes it for everyone.": "Dar {first} ir {second} taip pat turi tai skiltyje „Mano įrašai“. Ištrynus, įrašas bus pašalintas visiems.",
     "All (Default)": "Visi (numatytasis)",
     "All rows": "Visos eilutės",
-    "Any genre": "Bet koks žanras"
+    "Any genre": "Bet koks žanras",
+    "Recordings you schedule will show up here.": "Čia bus rodomi jūsų suplanuoti įrašai."
 }
