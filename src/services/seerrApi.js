@@ -603,6 +603,29 @@ export const saveMoonfinNotificationPrefs = async (prefs, serverUrl, token) => {
 	return true;
 };
 
+// The notification history, read state and test send, on a plugin with the notification center.
+const notificationCall = async (serverUrl, token, method, path) => {
+	const result = await moonbaseFetch(serverUrl, token, `/Moonfin/Notifications${path}`, {
+		method,
+		headers: {'Accept': 'application/json'},
+		timeout: 15000
+	});
+	if (!result.success) throw new Error(result.error || 'Network error');
+	if (result.status >= 400) {
+		const error = new Error(`Moonfin notifications ${method} ${path} failed: ${result.status}`);
+		error.status = result.status;
+		throw error;
+	}
+	return result.body ? JSON.parse(result.body) : null;
+};
+
+// { items: [{id, category, title, body, route, createdUtc}], unreadCount, lastReadUtc }, newest first.
+export const getMoonfinNotificationHistory = (serverUrl, token, limit = 50) => notificationCall(serverUrl, token, 'GET', `/History?limit=${limit}`);
+export const markMoonfinNotificationsRead = (serverUrl, token) => notificationCall(serverUrl, token, 'POST', '/History/Read');
+export const clearMoonfinNotificationHistory = (serverUrl, token) => notificationCall(serverUrl, token, 'DELETE', '/History');
+// { success, pushEnabled, devicesCount, devices: [{ok, dead}] }
+export const sendMoonfinTestNotification = (serverUrl, token) => notificationCall(serverUrl, token, 'POST', '/Test');
+
 export const getMoonfinMediaBar = async (serverUrl, token, profile = 'tv') => {
 	const sUrl = serverUrl || jellyfinServerUrl;
 	const sToken = token || jellyfinAccessToken;

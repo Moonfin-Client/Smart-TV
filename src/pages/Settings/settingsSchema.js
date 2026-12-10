@@ -10,6 +10,7 @@ import {retrySubtitleFont, subtitleFontFailed} from '../../services/subtitleFont
 import {toggleHideWatched} from '../../utils/hideWatchedRecentRows.js';
 import {newReleaseKindsOf} from '../../utils/mediaBarNewRelease.js';
 import {smoothScrollingFor} from '../../utils/perfTier.js';
+import {notificationChoicesKept} from '../../services/notificationPrefs.js';
 import {browseRefresh} from '../../state/browseCache.js';
 
 // Merging changes which libraries exist, so every screen listing them reloads them.
@@ -218,12 +219,18 @@ const whenHdrSubtitles = (ctx) => ctx.settings.subtitleHdrSeparate;
 const whenSubtitleDropShadow = (ctx) => ctx.settings.subtitleDropShadow;
 const whenSeerr = (ctx) => ctx.seerr.isEnabled;
 const whenSeerrManager = (ctx) => whenSeerr(ctx) && Boolean(ctx.seerr.api?.canManageRequests(ctx.seerr.user?.permissions));
-// A Seerr notification choice, kept per user on the server rather than in the settings.
-const notificationRow = (key, label, desc, icon, when = whenSeerr) => ({
+// A notification choice, kept per user on the server rather than in the settings.
+const notificationRow = (key, label, desc, icon, when) => ({
 	kind: KIND.TOGGLE, key, label, desc, icon, when,
 	isOn: (ctx) => ctx.notificationPrefs[key],
-	onToggle: (ctx) => ctx.actions.toggleNotificationPref(key)
+	onToggle: (ctx) => ctx.actions.setNotificationPref(key, !ctx.notificationPrefs[key])
 });
+const whenNotificationCenter = (ctx) => ctx.seerr.pluginInfo?.notificationCenter === true;
+const whenNewMediaFilters = (ctx) => whenNotificationCenter(ctx) && ctx.notificationPrefs.notifyOnNewMedia;
+const getNewMediaScopeOptions = () => [
+	{value: 'all', label: $L('All shows')},
+	{value: 'watching', label: $L('Only shows I watch')}
+];
 const whenCalendar = (ctx) => ctx.seerr.pluginInfo?.calendarAvailable === true;
 const whenScreensaver = (ctx) => ctx.settings.screensaverEnabled;
 const whenMediaPreview = (ctx) => mediaPreviewMode(ctx.settings) !== 'off';
@@ -258,6 +265,11 @@ const whenTruehdOptIn = (ctx) => ctx.settings.audioPassthroughMode !== 'disabled
 const whenSubtitlesOn = (ctx) => ctx.settings.subtitleMode !== 'none';
 
 const countLabel = (count) => $L('{count} selected').replace('{count}', String(count));
+
+const unreadLabel = (count) => {
+	if (!count) return $L('Nothing unread');
+	return count === 1 ? $L('1 unread') : $L('{count} unread').replace('{count}', String(count));
+};
 
 // What a checklist row's bubble says: the picked labels it knows, or the empty label
 const pickedLabels = (picked, options, emptyLabel) => {
@@ -1309,11 +1321,6 @@ export const SETTINGS_SCHEMA = [
 						icon: 'label_outline',
 						when: (ctx) => whenSeerr(ctx) && ctx.settings.showSeerrAvailabilityBadges !== false
 					},
-					{kind: KIND.SECTION, id: 'seerrNotifications', label: () => $L('Notifications'), when: whenSeerr},
-					notificationRow('notifyOnNewRequests', () => $L('New Request Notifications'), () => $L('Alert me when someone submits a request'), 'playlist_add', whenSeerrManager),
-					notificationRow('notifyOnLibraryAdded', () => $L('Request Updates'), () => $L('Approved, declined, and added to your library'), 'library_add'),
-					notificationRow('notifyOnIssues', () => $L('Issue Updates'), () => $L('New issues, replies, and resolutions'), 'report_problem_outlined'),
-					notificationRow('notifyOnNewMedia', () => $L('New Media Added'), () => $L('Anything new added to the server library'), 'new_releases_outlined'),
 					{kind: KIND.INFO, id: 'seerrVariant', label: () => $L('Detected Variant'), value: (ctx) => $L('{seerrLabel} (Seerr v3+)').replace('{seerrLabel}', ctx.seerrLabel), when: (ctx) => ctx.isSeerr, icon: 'info_outline'}
 				]
 			},
@@ -1375,6 +1382,66 @@ export const SETTINGS_SCHEMA = [
 				description: () => $L('Play and save games with your RomM account'),
 				when: (ctx) => !!ctx.romm?.available,
 				rows: [{kind: KIND.CUSTOM, render: 'rommPanel'}]
+			},
+			{
+				id: 'notifications',
+				when: (ctx) => notificationChoicesKept(ctx.seerr.pluginInfo, ctx.serverType),
+				clean: true,
+				icon: 'notifications',
+				label: () => $L('Notifications'),
+				description: () => $L('Alerts from your server and their history'),
+				rows: [
+					{kind: KIND.SECTION, id: 'notificationsLibrary', label: () => $L('Library')},
+					notificationRow('notifyOnNewMedia', () => $L('New Media Added'), () => $L('Anything new added to the server library'), 'new_releases_outlined'),
+					{
+						kind: KIND.OPTION,
+						key: 'newMediaScope',
+						label: () => $L('New Episodes'),
+						desc: () => $L('Movies always notify. Shows you watch are ones you favorited or have started.'),
+						options: getNewMediaScopeOptions,
+						fallback: () => $L('All shows'),
+						icon: 'live_tv',
+						value: (ctx) => ctx.notificationPrefs.newMediaScope,
+						onSelect: (ctx, scope) => ctx.actions.setNotificationPref('newMediaScope', scope),
+						when: whenNewMediaFilters
+					},
+					{
+						kind: KIND.NAV,
+						id: 'newMediaLibraries',
+						label: () => $L('Libraries'),
+						bubble: (ctx) => pickedLabels(ctx.notificationPrefs.newMediaLibraryIds, ctx.newMediaLibraries, $L('All Libraries')),
+						icon: 'video_library_outlined',
+						when: (ctx) => whenNewMediaFilters(ctx) && ctx.newMediaLibraries.length > 0,
+						action: (ctx) => ctx.actions.openNewMediaLibraries()
+					},
+					// Moonbase for Plex sends no recording notifications.
+					notificationRow('notifyOnRecordings', () => $L('Recordings'), () => $L('When a recording you scheduled finishes or fails'), 'event_available_outlined',
+						(ctx) => whenNotificationCenter(ctx) && (ctx.serverType === 'jellyfin' || ctx.serverType === 'emby')),
+					{kind: KIND.SECTION, id: 'notificationsSeerr', label: (ctx) => ctx.seerrLabel, when: whenSeerr},
+					notificationRow('notifyOnNewRequests', () => $L('New Request Notifications'), () => $L('Alert me when someone submits a request'), 'playlist_add', whenSeerrManager),
+					notificationRow('notifyOnLibraryAdded', () => $L('Request Updates'), () => $L('Approved, declined, and added to your library'), 'library_add', whenSeerr),
+					notificationRow('notifyOnIssues', () => $L('Issue Updates'), () => $L('New issues, replies, and resolutions'), 'report_problem_outlined', whenSeerr),
+					{kind: KIND.SECTION, id: 'notificationsOther', label: () => $L('Other'), when: whenNotificationCenter},
+					{
+						kind: KIND.NAV,
+						id: 'notificationHistory',
+						label: () => $L('Notification History'),
+						desc: (ctx) => unreadLabel(ctx.notificationUnread),
+						icon: 'history',
+						when: whenNotificationCenter,
+						action: (ctx) => ctx.actions.openNotificationHistory()
+					},
+					{
+						kind: KIND.NAV,
+						id: 'notificationTest',
+						label: () => $L('Send Test Notification'),
+						desc: (ctx) => ctx.notificationTest || $L('Shows a test alert here and on your phones'),
+						icon: 'notifications_active',
+						chevron: false,
+						when: whenNotificationCenter,
+						action: (ctx) => ctx.actions.sendTestNotification()
+					}
+				]
 			}
 		]
 	},

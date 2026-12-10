@@ -249,8 +249,7 @@ const Shell = (props) => {
     showEndedOnServer(reason) {
       setNote('remoteNote', { key: Date.now(), title: $L('Playback was ended on the Silo server.'), body: reason })
     },
-    // shortcut: there's no Seerr settings stream (state/seerr.js), so nothing calls this. Call it with
-    // the stream's seerrNotification events once there is one.
+    // The plugin's notifications as they arrive (state/serverEvents.js).
     showStreamNotification(event) {
       const title = event && typeof event.title === 'string' ? event.title : ''
       const body = event && typeof event.body === 'string' ? event.body : ''

@@ -13,9 +13,9 @@ import { forgetOpenedCopies } from '../utils/mergedCopies.js'
 import * as serverSocket from '../services/serverSocket.js'
 import * as userDataSync from '../services/userDataSync.js'
 import * as remoteControl from '../services/remoteControl.js'
+import { stopServerEvents } from './serverEvents.js'
 import { bestPlexAddress } from '../services/plexTv.js'
 import { loadSiloSessions, onSiloSessionEnded, onSiloTokensRotated, siloServerKey, siloSessionFor } from '../services/siloSession.js'
-import { syncNotificationPrefs } from '../services/notificationPrefs.js'
 import { parseUrl } from '../utils/urlCompat.js'
 import { noteProvedSignIn } from '../utils/signInPin.js'
 import { getStore } from './store.js'
@@ -76,6 +76,7 @@ const startSession = () => {
     if (open) jellyfinApi.reportCapabilities({ unlessRecent: true })
   })
   stopSession = () => {
+    stopServerEvents()
     stopReporting()
     remoteControl.reset()
     userDataSync.reset()
@@ -107,12 +108,6 @@ const setSignedIn = ({ url, name, type, user }) => {
   s.authenticated = !!user
   if (!user) return
   startSession()
-  // Plex keeps no Seerr notification choices.
-  if (s.serverType !== 'plex') {
-    syncNotificationPrefs(jellyfinApi.getServerUrl(), jellyfinApi.getApiKey(), user.Id).catch((e) =>
-      console.warn('[auth] Seerr notification choices not synced', e)
-    )
-  }
 }
 
 const setSignedOut = () => {
