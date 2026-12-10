@@ -12,6 +12,7 @@ import {newReleaseKindsOf} from '../../utils/mediaBarNewRelease.js';
 import {smoothScrollingFor} from '../../utils/perfTier.js';
 import {notificationChoicesKept} from '../../services/notificationPrefs.js';
 import {browseRefresh} from '../../state/browseCache.js';
+import {kidsGrownUpNames, kidsGrownUpTitles} from '../../utils/kidsMode.js';
 
 // Merging changes which libraries exist, so every screen listing them reloads them.
 const toggleMergeLibraries = (settings, setSetting) => {
@@ -1579,6 +1580,15 @@ export const SETTINGS_SCHEMA = [
 		icon: 'lock_open',
 		when: (ctx) => ctx.settings.kidsModeEnabled,
 		subcategories: [
+			{
+				id: 'kidsModeAsk',
+				icon: 'forum',
+				label: (ctx) => $L('Ask {names}').replace('{names}', () => kidsGrownUpNames(kidsGrownUpTitles(ctx.settings.kidsModeGrownUps), $L('{first} or {last}'))),
+				description: () => $L('Sends them a message to turn off Kids Mode'),
+				when: (ctx) => whenNotificationCenter(ctx) && kidsGrownUpTitles(ctx.settings.kidsModeGrownUps).length > 0,
+				opensView: 'kidsAsk',
+				rows: []
+			},
 			{
 				id: 'kidsModeExit',
 				icon: 'lock_open',

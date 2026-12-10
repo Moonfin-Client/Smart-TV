@@ -1,6 +1,7 @@
 import $L from '../../services/i18n.js';
 import {isRoku} from '../../platform.js';
 import {SUBTITLE_FONTS} from '../../services/subtitleFonts';
+import {languageTag, normalizeLanguageCode} from '../../utils/audioLanguage';
 
 import {PLAYBACK_TIME_DISPLAYS, PLAYBACK_TIME_SLOTS} from '../../utils/playbackTimeLabels';
 import {NEW_EPISODES, NEW_MOVIE, NEW_SEASON, NEW_SERIES} from '../../utils/mediaBarNewRelease';
@@ -778,6 +779,15 @@ export const getUiLanguageOptions = () => [
 	{ value: 'yue-HK', label: '粵語 (繁體)' },
 	{ value: 'ko', label: '한국어' }
 ];
+
+// A track's language in its own name, like Español, for Kids Mode's language button.
+export const languageOwnName = (code) => {
+	const two = languageTag(code);
+	const own = two && getUiLanguageOptions().find((o) => o.value.split('-')[0] === two);
+	if (own) return own.label.replace(/\s*\(.*\)$/, '');
+	const english = getAudioLanguageOptions().find((o) => o.value && o.value === normalizeLanguageCode(code));
+	return english ? english.label : code;
+};
 
 export const getNextUpCountdownStyleOptions = () => [
 	{ value: 'progressBar', label: $L('Progress Bar') },

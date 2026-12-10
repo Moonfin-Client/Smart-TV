@@ -383,6 +383,8 @@ const Shell = (props) => {
         return false
       }
       if (KIDS_BLOCKED.test(to.path) && isKidsMode(settings.all())) return '/home'
+      // In Kids Mode the nav's Search opens My Shows. A query or Say it still means search.
+      if (to.path === '/search' && !(to.data && Object.keys(to.data).length) && isKidsMode(settings.all())) return { path: '/kids/shows', data: { fromSearch: true } }
       // Silo with requests off has nothing to discover, only its issues.
       if (to.path === '/seerr' && seerrState().issuesOnly) return '/seerr/requests'
     },
@@ -479,7 +481,7 @@ const Shell = (props) => {
           if (!store.authenticated || shellBusy()) return search.close()
           offerRemoteSearch(search)
           store.navSection = 'search'
-          router.to('/search')
+          router.to('/search', { remote: true })
         },
         // shortcut: playing and queueing sent from another client do nothing. Wire these to the
         // player and audioPlayer to support remote play.

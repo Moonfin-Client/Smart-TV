@@ -57,7 +57,7 @@ export const navVisibility = (store, friendsTick = 0, prefs = null) => {
     showMessages: s.showServerMessagesButton === true && shell.messages > 0,
     // Only where the Achievement Badges plugin has friends switched on, so it never takes a color
     // slot for a button that can't open.
-    showFriends: !kids && friends.social && s.showFriendsButton === true,
+    showFriends: friends.social && s.showFriendsButton === true,
     friendsBadge: friends.badge,
     librariesIndividually: s.showLibrariesIndividually === true,
     seerrLabel: seerr.displayName || store.seerrName || 'Seerr',

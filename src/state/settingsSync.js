@@ -261,6 +261,10 @@ const VALUE_CONVERSIONS = {
   // homeRows is missing on purpose. The layout is two server fields that move together.
 }
 
+// Kids Mode's picks and grown-ups, set by a server admin. They're read only, since a push from the
+// device would overwrite the admin's choice.
+const KIDS_MODE_PICKS = ['kidsModeShowIds', 'kidsModeMovieIds', 'kidsModeGameIds', 'kidsModeGrownUps']
+
 export const SYNCABLE_KEYS = [
   'showShuffleButton', 'shuffleContentType', 'showGenresButton',
   'showFavoritesButton', 'showLiveTvButton', 'showLibrariesInToolbar', 'showLibrariesIndividually',
@@ -393,6 +397,9 @@ export const profileToLocal = (serverProfile) => {
   // The TMDB and MDBList keys are read only and never pushed back.
   if (serverProfile.tmdbApiKey !== undefined && serverProfile.tmdbApiKey !== null) local.tmdbApiKey = serverProfile.tmdbApiKey
   if (serverProfile.mdblistApiKey !== undefined && serverProfile.mdblistApiKey !== null) local.mdblistApiKey = serverProfile.mdblistApiKey
+  KIDS_MODE_PICKS.forEach((key) => {
+    if (Array.isArray(serverProfile[key])) local[key] = serverProfile[key]
+  })
   return local
 }
 
@@ -462,6 +469,11 @@ export const resolveFromEnvelope = (envelope, adminDefaults, profile) => {
   if (tmdbLayer) resolved.tmdbApiKey = tmdbLayer.tmdbApiKey
   const mdblistLayer = firstWith('mdblistApiKey')
   if (mdblistLayer) resolved.mdblistApiKey = mdblistLayer.mdblistApiKey
+  // An admin clearing a list sends no key at all, so a missing one clears this device's copy.
+  KIDS_MODE_PICKS.forEach((key) => {
+    const layer = firstWith(key)
+    resolved[key] = layer ? layer[key] : []
+  })
 
   // The first profile with any layout supplies all of it.
   const enabledById = {
@@ -574,6 +586,9 @@ const pullFromServer = async (serverUrl, token) => {
     }
     if (resolved.tmdbApiKey !== undefined && resolved.tmdbApiKey !== prev.tmdbApiKey) patch.tmdbApiKey = resolved.tmdbApiKey
     if (resolved.mdblistApiKey !== undefined && resolved.mdblistApiKey !== prev.mdblistApiKey) patch.mdblistApiKey = resolved.mdblistApiKey
+    KIDS_MODE_PICKS.forEach((key) => {
+      if (!sameSyncedValue(resolved[key], prev[key])) patch[key] = resolved[key]
+    })
     const homeRowsStyle = normalizeHomeRowsStyle('homeRowsStyle' in patch ? patch.homeRowsStyle : prev.homeRowsStyle)
     if (homeRowsStyle !== prev.homeRowsStyle) patch.homeRowsStyle = homeRowsStyle
     else delete patch.homeRowsStyle

@@ -16,6 +16,7 @@ import Premiere from './premiere/Premiere.jsx'
 import QuickLook from './quickLook/QuickLook.jsx'
 import Stage from './stage/Stage.jsx'
 import Marquee from './marquee/Marquee.jsx'
+import Kids from './kids/Kids.jsx'
 import DetailModals from '../../ui/components/modals/DetailModals.jsx'
 
 export const STYLES = {
@@ -28,5 +29,7 @@ export const STYLES = {
   v8: QuickLook,
   v9: Frost,
   v10: Marquee,
+  // Kids Mode's own page for a show or movie, which no setting picks.
+  kids: Kids,
 }
 export const MODALS = DetailModals

@@ -604,10 +604,11 @@ export const saveMoonfinNotificationPrefs = async (prefs, serverUrl, token) => {
 };
 
 // The notification history, read state and test send, on a plugin with the notification center.
-const notificationCall = async (serverUrl, token, method, path) => {
+const notificationCall = async (serverUrl, token, method, path, body) => {
 	const result = await moonbaseFetch(serverUrl, token, `/Moonfin/Notifications${path}`, {
 		method,
-		headers: {'Accept': 'application/json'},
+		headers: body ? {'Content-Type': 'application/json', 'Accept': 'application/json'} : {'Accept': 'application/json'},
+		body: body ? JSON.stringify(body) : undefined,
 		timeout: 15000
 	});
 	if (!result.success) throw new Error(result.error || 'Network error');
@@ -625,6 +626,19 @@ export const markMoonfinNotificationsRead = (serverUrl, token) => notificationCa
 export const clearMoonfinNotificationHistory = (serverUrl, token) => notificationCall(serverUrl, token, 'DELETE', '/History');
 // { success, pushEnabled, devicesCount, devices: [{ok, dead}] }
 export const sendMoonfinTestNotification = (serverUrl, token) => notificationCall(serverUrl, token, 'POST', '/Test');
+
+// A Kids Mode ask to this account's grown-ups: { id, kidName, status, answeredBy }, with status pending, approved or
+// denied. A 404 means no grown-ups are set or the ask ended, and comes back as status ended.
+const kidsAsk = (serverUrl, token, method, path, body) =>
+	notificationCall(serverUrl, token, method, `/KidsAsk${path}`, body).then(
+		(state) => state || {status: 'ended'},
+		(err) => {
+			if (err.status === 404) return {status: 'ended'};
+			throw err;
+		}
+	);
+export const openKidsAsk = (serverUrl, token, profile) => kidsAsk(serverUrl, token, 'POST', '', {profile});
+export const getKidsAsk = (serverUrl, token, id) => kidsAsk(serverUrl, token, 'GET', `/${encodeURIComponent(id)}`);
 
 export const getMoonfinMediaBar = async (serverUrl, token, profile = 'tv') => {
 	const sUrl = serverUrl || jellyfinServerUrl;

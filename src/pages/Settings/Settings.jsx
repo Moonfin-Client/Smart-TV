@@ -606,7 +606,7 @@ export default function Settings(props) {
   }
 
   const toChips = () => {
-    if (!previewRef) return
+    if (!previewRef || top().kids) return
     setZone('chips')
     setTrying(null)
     previewRef.setFocus()
@@ -1155,27 +1155,30 @@ export default function Settings(props) {
 
       {column(COL_X, COL_Y, 33.39)}
       <view>
-        <LivePreview
-          ref={(n) => (previewRef = n)}
-          x={PREVIEW_X}
-          y={COL_Y}
-          scenes={scenes()}
-          scene={scene()}
-          row={described()}
-          live={live()}
-          tryingHere={tryingHere()}
-          tried={tried()}
-          accent={p().accent}
-          stageProps={p()}
-          colH={COL_H}
-          multiServer={ctx().hasMultipleServers}
-          bg={theme().page}
-          hasLiveTv={ctx().hasLiveTv}
-          onPickScene={setScene}
-          onLeaveChips={onLeaveChips}
-          onChipsUp={onChipsUp}
-          onPointerChips={toChips}
-        />
+        {/* Kids Mode has no preview, so the full app's rows don't show through. */}
+        <Show when={!top().kids}>
+          <LivePreview
+            ref={(n) => (previewRef = n)}
+            x={PREVIEW_X}
+            y={COL_Y}
+            scenes={scenes()}
+            scene={scene()}
+            row={described()}
+            live={live()}
+            tryingHere={tryingHere()}
+            tried={tried()}
+            accent={p().accent}
+            stageProps={p()}
+            colH={COL_H}
+            multiServer={ctx().hasMultipleServers}
+            bg={theme().page}
+            hasLiveTv={ctx().hasLiveTv}
+            onPickScene={setScene}
+            onLeaveChips={onLeaveChips}
+            onChipsUp={onChipsUp}
+            onPointerChips={toChips}
+          />
+        </Show>
       </view>
 
       {overlays()}

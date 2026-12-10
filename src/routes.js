@@ -37,6 +37,7 @@ const Books = lazy(() => import('./pages/Media/Books.jsx'))
 const Reader = lazy(() => import('./pages/Media/Reader.jsx'))
 const Settings = lazy(() => import('./pages/Settings/Settings.jsx'))
 const Games = lazy(() => import('./pages/Games/Games.jsx'))
+const KidsWall = lazy(() => import('./pages/Kids/KidsWall.jsx'))
 const GameSystem = lazy(() => import('./pages/Games/GameSystem.jsx'))
 const GameDetails = lazy(() => import('./pages/Games/GameDetails.jsx'))
 const GamePlayer = lazy(() => import('./pages/Games/GamePlayer.jsx'))
@@ -83,6 +84,7 @@ defineRoutes([
   { path: '/games/item/:lib/:id', component: GameDetails, keepAlive: true },
   { path: '/games/play/:lib/:id', component: GamePlayer },
   { path: '/games/:id', component: Games, keepAlive: true },
+  { path: '/kids/:kind', component: KidsWall, keepAlive: true },
   // Watch Parties open as a dialog over the page (App's beforeEach), the route only names it.
   { path: '/party', component: WatchParty },
 ])

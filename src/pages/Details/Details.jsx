@@ -177,6 +177,7 @@ export default function Details(props) {
     const st = settings().detailScreenStyle
     // Quick Look draws its drawer only for what Stage draws, and its full page is Modern.
     if (props.quickLook) return STYLES.v8 ? 'v8' : 'v2'
+    if (it && (it.Type === 'Series' || it.Type === 'Movie') && isKidsMode(all())) return 'kids'
     if (st === 'v8') return 'v2'
     if (st === 'v2' || (it && it.Type === 'Playlist' && st !== 'v1' && st !== 'v10')) return 'v2'
     // Minimalist hands what it doesn't draw to Spotlight, and Stage, Premiere and Frost to Modern.
@@ -347,7 +348,7 @@ export default function Details(props) {
     const showsSection = sectionVisibility(s.hiddenDetailSectionsTv)
     // Minimalist, Quick Look and Frost never draw the collections a title belongs to, so the scan
     // for them is skipped there.
-    ctx.wantsCollections = !props.quickLook && showsSection('collections') && ['v5', 'v9'].indexOf(styleOf(item)) < 0
+    ctx.wantsCollections = !props.quickLook && showsSection('collections') && ['v5', 'v9', 'kids'].indexOf(styleOf(item)) < 0
     // The ratings line, and a show's next episode badge, come in with the rest rather than a moment after.
     let lateLines = item.Type === 'Series' ? 2 : 1
     const lateLineIn = () => {

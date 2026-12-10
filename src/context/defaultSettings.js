@@ -269,6 +269,12 @@ export const defaultSettings = {
 	kidsPinHash: '',
 	kidsPinFailedAttempts: 0,
 	kidsPinLockedUntil: 0,
+	// Picked by a server admin in the plugin and pulled down, never pushed. Empty lists mean
+	// everything the account can see.
+	kidsModeShowIds: [],
+	kidsModeMovieIds: [],
+	kidsModeGameIds: [],
+	kidsModeGrownUps: [],
 	serverSortBy: 'name',
 	exitConfirmation: true,
 	updateNotificationsEnabled: true,

@@ -204,6 +204,24 @@ export const rewindSubtitle = (streams, settings, secIndex) => {
 };
 
 /**
+ * The track Kids Mode's Words on screen switch turns on, or null when none is in a language this home reads.
+ * The spoken language comes first when the profile or the app uses it, then the subtitle language, its
+ * fallback and the app's language. Forced tracks never count, and the secondary track is left out.
+ */
+export const kidsSubtitle = (streams, spoken, appLanguage, settings, secIndex) => {
+	const full = (streams || []).filter((s) => !isForcedTrack(s) && s.index !== secIndex);
+	const homeSpeaksIt = [settings.subtitleLanguage, settings.fallbackSubtitleLanguage, settings.audioLanguage, appLanguage]
+		.some((language) => languageMatches(spoken, language));
+	const languages = [homeSpeaksIt ? spoken : '', settings.subtitleLanguage, settings.fallbackSubtitleLanguage, appLanguage];
+	for (let i = 0; i < languages.length; i++) {
+		const matching = full.filter((s) => languageMatches(getLanguage(s), languages[i]));
+		const pick = matching.length ? pickBy(matching, settings, null, 'always') : null;
+		if (pick) return pick;
+	}
+	return null;
+};
+
+/**
  * What a seek from `from` to `to` (seconds) does to rewind subtitles that are up until `until`, or null when none
  * are: 'show' for a rewind of 30 s or less, 'end' once a seek goes further back or past the start of the rewind,
  * else null.

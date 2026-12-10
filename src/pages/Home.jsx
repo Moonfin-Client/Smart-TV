@@ -45,6 +45,8 @@ import { getBackdropId, getBackdropTag, getImageUrl } from '../utils/helpers.js'
 import { homeBackdropStyle } from '../utils/homeBackdropStyle.js'
 import { isSiloServer } from '../utils/siloUrls.js'
 import { markHomeReady } from '../utils/homeReady.js'
+import { isKidsMode } from '../utils/kidsMode.js'
+import KidsHome from './Kids/KidsHome.jsx'
 import { router } from '../app/router.js'
 import { focusNav } from '../app/focus.js'
 import { afterDraw } from '../ui/afterDraw.js'
@@ -97,7 +99,17 @@ const backdropFor = (it) => {
   return id ? getImageUrl(target._serverUrl || getServerUrl(), id, 'Backdrop', { maxWidth: 1280, quality: 80, tag: getBackdropTag(target) }) : ''
 }
 
+// Kids Mode gets its own Home. Turning the mode on or off resets the page stack, so the swap never
+// happens under the child's focus.
 export default function Home(props) {
+  return (
+    <Show when={isKidsMode(settings.all())} fallback={<FullHome {...props} />}>
+      <KidsHome {...props} />
+    </Show>
+  )
+}
+
+function FullHome(props) {
   const store = getStore()
   const page = props.page
   const [rows, setRows] = createSignal([])

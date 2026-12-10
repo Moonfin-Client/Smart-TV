@@ -19,4 +19,8 @@ const resolved = resolveFromEnvelope({ tv: { hideDetailsMediaDescription: false 
 assert.equal(resolved.hideDetailsMediaDescriptionMovie, false, 'the old switch on the active profile beats a new one on global')
 assert.equal(localToProfile({ detailScreenStyle: 'v10' }, ['detailScreenStyle']).detailScreenStyle, 'marquee', 'Marquee goes out by name')
 assert.equal(profileToLocal({ detailScreenStyle: 'marquee' }).detailScreenStyle, 'v10', 'and comes back as v10')
+
+const kids = resolveFromEnvelope({ global: { kidsModeShowIds: ['a'] } }, { kidsModeShowIds: ['b'], kidsModeMovieIds: ['m'] }, 'tv')
+assert.deepEqual([kids.kidsModeShowIds, kids.kidsModeMovieIds, kids.kidsModeGameIds], [['a'], ['m'], []], 'a per-user pick beats the admin default, and a missing list clears')
+assert.equal(localToProfile({ kidsModeShowIds: ['a'], kidsModeGrownUps: [{ userId: 'u', title: 'Mom' }] }).kidsModeShowIds, undefined, 'the picks are never pushed')
 console.log('settings sync ok')

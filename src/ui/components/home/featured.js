@@ -31,7 +31,8 @@ export const panelColor = () => {
   return hex + (a < 16 ? '0' : '') + a.toString(16)
 }
 
-export const barEnabled = () => settings.get('featuredBarStyle') !== 'off'
+// Kids Mode has no media bar, so Home leads with the My Shows, My Movies and My Games buttons.
+export const barEnabled = () => settings.get('featuredBarStyle') !== 'off' && !isKidsMode(settings.all())
 
 // The settings that decide what the bar holds or how it draws. Home reloads the bar when one changes.
 export const featuredKey = () => {
