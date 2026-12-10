@@ -263,11 +263,13 @@ export const classicCard = (it, i, { s, cardType, imageType, hideProgress, hideC
   else if (externalPoster) image = toAbsoluteImageUrl(externalPoster, serverUrl)
 
   const title = it.Type === 'Episode' || it.Type === 'Season' ? it.SeriesName || it.Name || '' : it.Name || ''
+  const code = it.Type === 'Episode' ? seasonEpisodeCode(it) : ''
+  // Without a code the episode's name still goes under the series name.
   const episodeInfo =
-    it.Type === 'Episode' && seasonEpisodeCode(it)
-      ? `${seasonEpisodeCode(it)} - ${it.Name}`
-      : it.Type === 'Season' && it.SeriesName
-        ? it.Name
+    it.Type === 'Episode' && code
+      ? `${code} - ${it.Name}`
+      : (it.Type === 'Episode' || it.Type === 'Season') && it.SeriesName
+        ? it.Name || ''
         : ''
   const musicInfo =
     it.Type === 'MusicAlbum'
