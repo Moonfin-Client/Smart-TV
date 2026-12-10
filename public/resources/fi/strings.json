@@ -3784,5 +3784,22 @@
     "{title} said yes": "{title} sanoi kyllä",
     "{title} said not now": "{title} sanoi: Ei nyt",
     "Nobody answered. You can ask again later.": "Kukaan ei vastannut. Voit kysyä uudelleen myöhemmin.",
-    "The message didn't go through. Try again.": "Viesti ei mennyt perille. Yritä uudelleen."
+    "The message didn't go through. Try again.": "Viesti ei mennyt perille. Yritä uudelleen.",
+    "Nothing unread": "Ei lukemattomia",
+    "1 unread": "1 lukematon",
+    "{count} unread": "{count} lukematonta",
+    "Alerts from your server and their history": "Palvelimesi hälytykset ja niiden historia",
+    "Shows a test alert here and on your phones": "Näyttää testihälytyksen tässä ja puhelimissanne",
+    "Sent to 1 device.": "Lähetetty yhdelle laitteelle.",
+    "Sent to {count} devices.": "Lähetetty {count} laitteeseen.",
+    "1 device is no longer registered and was removed.": "1 laite ei ole enää rekisteröity, ja se on poistettu.",
+    "{count} devices are no longer registered and were removed.": "{count} laitetta ei ole enää rekisteröity, ja ne on poistettu.",
+    "1 device couldn't be reached.": "Yhteyttä yhteen laitteeseen ei saatu.",
+    "{count} devices couldn't be reached.": "{count} laitetta ei saatu tavoitettua.",
+    "Sending": "Lähettäminen",
+    "Notifications couldn't be loaded": "Ilmoituksia ei voitu ladata",
+    "New": "Uusi",
+    "Clear History": "Tyhjennä historia",
+    "Words on screen": "Näytöllä näkyvät sanat",
+    "Almost done!": "Melkein valmis!"
 }
