@@ -3752,5 +3752,15 @@
     "{count} films": "{count} pel·lícules",
     "1 film": "1 pel·lícula",
     "In {count} titles": "En {count} títols",
-    "In 1 title": "En 1 títol"
+    "In 1 title": "En 1 títol",
+    "All shows": "Totes les sèries",
+    "Only shows I watch": "Només les sèries que veig",
+    "Movies always notify. Shows you watch are ones you favorited or have started.": "Les pel·lícules sempre envien notificacions. Les sèries que veus són les que has marcat com a preferides o que has començat.",
+    "When a recording you scheduled finishes or fails": "Quan un enregistrament que has programat acaba o falla",
+    "Notification History": "Historial de notificacions",
+    "Send Test Notification": "Envia una notificació de prova",
+    "Failed to send test notification": "No s'ha pogut enviar la notificació de prova",
+    "In-app notification sent. Server push is not enabled.": "S'ha enviat la notificació dins de l'aplicació. Les notificacions push del servidor no estan activades.",
+    "In-app notification sent. No devices are registered for push.": "S'ha enviat la notificació dins l'aplicació. No hi ha cap dispositiu registrat per a les notificacions push.",
+    "No notifications yet": "Encara no hi ha cap notificació"
 }
