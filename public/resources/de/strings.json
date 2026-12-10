@@ -3621,5 +3621,8 @@
     "{count} films": "{count} Filme",
     "1 film": "1 Film",
     "In {count} titles": "In {count} Titeln",
-    "In 1 title": "In 1 Titel"
+    "In 1 title": "In 1 Titel",
+    "Send Test Notification": "Testbenachrichtigung senden",
+    "Failed to send test notification": "Testbenachrichtigung konnte nicht gesendet werden",
+    "In-app notification sent. Server push is not enabled.": "In-App-Benachrichtigung gesendet. Server-Push ist nicht aktiviert."
 }
