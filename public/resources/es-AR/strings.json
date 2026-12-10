@@ -3510,5 +3510,8 @@
     "Born {date}": "Nacimiento: {date}",
     "Died {date}": "Fallecimiento: {date}",
     "Age {age}": "Edad: {age}",
-    "Track {number}": "Pista {number}"
+    "Track {number}": "Pista {number}",
+    "Send Test Notification": "Enviar notificación de prueba",
+    "Failed to send test notification": "No se pudo enviar la notificación de prueba",
+    "In-app notification sent. Server push is not enabled.": "Notificación en la app enviada. Las notificaciones push del servidor no están activadas."
 }
