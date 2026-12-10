@@ -3492,5 +3492,8 @@
     "Born {date}": "Född {date}",
     "Died {date}": "Död {date}",
     "Age {age}": "{age} år",
-    "Track {number}": "Spår {number}"
+    "Track {number}": "Spår {number}",
+    "Send Test Notification": "Skicka testmeddelande",
+    "Failed to send test notification": "Det gick inte att skicka testmeddelandet",
+    "In-app notification sent. Server push is not enabled.": "En avisering har skickats via appen. Serverpush är inte aktiverat."
 }
