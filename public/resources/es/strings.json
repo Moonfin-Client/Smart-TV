@@ -2550,5 +2550,12 @@
     "Display Studio Row": "Mostrar Fila de Estudio",
     "Download failed": "Descarga Fallida",
     "Early morning sessions": "Sesiones a primera hora de la mañana",
-    "Date Added to Library": "Fecha Añadida a la Biblioteca"
+    "Date Added to Library": "Fecha Añadida a la Biblioteca",
+    "Keep mine": "Quédate con el mío",
+    "Listening to the audio": "Escuchando el audio",
+    "Matching the subtitles": "Coincidencia de los subtítulos",
+    "Only for LG TVs changed to bitstream TrueHD, such as rooted ones running dts_restore_plus. Requires eARC + receiver and Digital Sound Output set to Pass Through.": "Solo para televisores LG modificados a bitstream TrueHD, como los rooteados que ejecutan dts_restore_plus. Requiere eARC + receptor y salida de sonido digital configurada en modo Pass Through.",
+    "Minimalist Episode Details": "Detalles del episodio minimalista",
+    "Show each episode's description, runtime and progress on Minimalist's episode cards.": "Muestra la descripción, la duración y el progreso de cada episodio en tarjetas minimalistas.",
+    "Original timing": "Momento original"
 }
