@@ -3285,5 +3285,6 @@
     "Born {date}": "Né {date}",
     "Died {date}": "Décédé {date}",
     "Age {age}": "Âge {age}",
-    "Track {number}": "Suivre {number}"
+    "Track {number}": "Suivre {number}",
+    "{name}'s account isn't available right now.": "Le compte de {name} n'est pas disponible pour le moment."
 }
