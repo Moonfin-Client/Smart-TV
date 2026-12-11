@@ -1,14 +1,36 @@
-// What the media bars share: the image addresses they ask for, the carousel timer and the new
-// release labels loaded beside the slides.
+// What the media bars share: the image addresses they ask for, the carousel timer, the new release
+// labels loaded beside the slides and the details line.
 import { getServerUrl, createApiForServer, api } from '../../../services/jellyfinApi.js'
-import { getFeaturedBackdropUrl, getImageUrl, getLogoUrl } from '../../../utils/helpers.js'
+import { formatDuration, getFeaturedBackdropUrl, getImageUrl, getLogoUrl } from '../../../utils/helpers.js'
 import { carouselIntervalMs } from '../../../utils/carouselTiming.js'
 import { loadNewReleases, newReleaseKindsOf } from '../../../utils/mediaBarNewRelease.js'
 import { shell } from '../../../state/shell/shellState.js'
 import * as settings from '../../../state/settings.js'
 import { onScreen } from './onScreen.js'
+import { detailMetaLine } from '../../../utils/detailMetaLine.js'
 
 export const serverOf = (item) => (item && item._serverUrl) || getServerUrl()
+
+// List titles that aren't in the library open in Seerr and have nothing to play or favorite.
+export const isExternalItem = (item) => Boolean(item && (item._seerr || item._external) && !item._resolvedFromExternal)
+
+// What a slide's details line shows: the year, the rating, the runtime and its first genres, in that
+// order whatever the details Metadata Row says.
+export const metaParts = (it) => {
+  const runtime = it.RunTimeTicks ? formatDuration(it.RunTimeTicks) : ''
+  return detailMetaLine({ item: it, year: it.ProductionYear, officialRating: it.OfficialRating, runtime: runtime === '0m' ? '' : runtime, genres: it.Genres || [] }).reduce((parts, p) => {
+    if (p.id === 'genres') return parts.concat(p.genres.map((text) => ({ text })))
+    if (p.id === 'year' || p.id === 'runtime') parts.push({ text: p.text })
+    else if (p.id === 'parentalRating') parts.push({ text: p.text, badge: true })
+    return parts
+  }, [])
+}
+
+// The Moonfin bar's dot moves and text shadows, which a theme's tree bar draws with too
+const DOT_T = { duration: 200, easing: 'ease' }
+export const DOT_MOVE = { x: DOT_T, y: DOT_T, width: DOT_T, height: DOT_T, color: { duration: 300, easing: 'ease' } }
+export const TITLE_SHADOW = { color: '#000000e6', x: 2, y: 2, blur: 12 }
+export const OVERVIEW_SHADOW = { color: '#000000e6', x: 1, y: 1, blur: 6 }
 
 export const backdropOf = (item, opts) => (item ? getFeaturedBackdropUrl(serverOf(item), item, opts) || '' : '')
 

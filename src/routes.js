@@ -24,8 +24,6 @@ const Player = lazy(() => import('./pages/Player/Player.jsx'))
 const SeerrDiscover = lazy(() => import('./pages/Seerr/Discover.jsx'))
 const SeerrRequests = lazy(() => import('./pages/Seerr/Requests.jsx'))
 const SeerrBrowse = lazy(() => import('./pages/Seerr/Browse.jsx'))
-const SeerrPerson = lazy(() => import('./pages/Seerr/Person.jsx'))
-const SeerrCollection = lazy(() => import('./pages/Seerr/Collection.jsx'))
 const MusicLibrary = lazy(() => import('./pages/Music/MusicLibrary.jsx'))
 const NowPlaying = lazy(() => import('./pages/Music/NowPlaying.jsx'))
 const LiveTV = lazy(() => import('./pages/LiveTV/LiveTV.jsx'))
@@ -62,11 +60,9 @@ defineRoutes([
   { path: '/search', component: Search },
   { path: '/seerr', component: SeerrDiscover, keepAlive: true },
   { path: '/seerr/requests', component: SeerrRequests, keepAlive: true },
-  // A title only Seerr knows opens on Details.
+  // A title, person or collection only Seerr knows opens on Details.
   { path: '/seerr/item/:mediatype/:id', component: Details, keepAlive: true },
   { path: '/seerr/browse/:kind/:mediatype/:itemid', component: SeerrBrowse, keepAlive: true },
-  { path: '/seerr/person/:id', component: SeerrPerson, keepAlive: true },
-  { path: '/seerr/collection/:id', component: SeerrCollection, keepAlive: true },
   { path: '/settings', component: Settings },
   { path: '/player/:id', component: Player },
   { path: '/livetv', component: LiveTV, keepAlive: true },

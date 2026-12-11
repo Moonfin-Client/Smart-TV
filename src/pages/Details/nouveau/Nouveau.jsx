@@ -8,7 +8,7 @@ import Draw from '../stage/Draw.jsx'
 import { emptyList } from '../stage/Draw.js'
 import { fontFor, uiFont } from '../../../ui/text.js'
 import { hex } from '../../../ui/color.js'
-import { textWidth } from '../../../ui/components/details/measure.js'
+import { overviewBox, textWidth } from '../../../ui/components/details/measure.js'
 import { byKey } from '../../../ui/components/details/keyed.js'
 import { navOnLeft, sideNavRoom, theme } from '../../../ui/theme.js'
 import { focusNav } from '../../../app/focus.js'
@@ -17,30 +17,29 @@ import { focusScroll } from '../../../ui/components/nav/focusScroll.js'
 import { SMOOTH_SCROLL } from '../../../ui/components/details/env.js'
 import { api } from '../../../services/jellyfinApi.js'
 import { all } from '../../../state/settings.js'
-import { checkSeerr } from '../../../state/seerr.js'
 import { formatDetailReleaseDate } from '../../../utils/dateFormat.js'
 import { detailBackdropUrls } from '../detailsBackdropCycle.js'
 import { scrimFor, scrimSrc } from '../../../utils/scrimImage.js'
 import { splitFilmography } from '../../../utils/personCredits.js'
-import { arrange, seerrOnlyRow, splitSlots, DETAIL_ORDER_KEY, DETAIL_HIDDEN_KEY } from '../../../utils/buttonLayout.js'
-import { isKidsMode, kidsModeButtons } from '../../../utils/kidsMode.js'
-import { catalogue } from '../modern/actions.js'
+import { arrangedButtons } from '../modern/actions.js'
+import { ratingRowStyle } from '../modern/hero.js'
 import { detailTokens } from '../modern/tokens.js'
 import { hidesMediaDescription } from '../detailsMedia.js'
 import { fetchDetailPlaybackInfo } from '../detailPlaybackInfo.js'
 import { loadMoreCollectionItems } from '../load.js'
-import { loadSeerrPersonCredits, seerrPersonCards } from '../seerrPersonCredits.js'
+import { seerrPersonCards } from '../seerrPersonCredits.js'
 import { nouveauMetaPieces } from './nouveauMetaPieces.js'
-import { seriesStatusPill } from '../statusPill.js'
+import { detailMetaLine } from '../../../utils/detailMetaLine.js'
 import { splitNouveauActions } from './nouveauActionSplit.js'
 import { buildPersonRails } from './nouveauPersonRails.js'
 import { effectiveSeason, groupEpisodesBySeason, seasonOptions } from './nouveauSeasons.js'
 import { HERO, OVERVIEW, SEASONS, clampNouveauNode, nextNouveauNode } from './nouveauFocusChain.js'
-import { HERO_W, layoutHero, overviewBox, skeletonBoxes } from './layout.js'
+import { HERO_W, layoutHero, skeletonBoxes } from './layout.js'
 import { OVERVIEW_LH, OVERVIEW_W, overviewHeight, pageGeometry, pinFor } from './geometry.js'
 import { layoutSections } from './rails.js'
 import { layoutFooter } from './footer.js'
 import { detailOriginalTitleSubtitle, eligibleOriginalTitle, formatInlineTitle } from '../../../utils/originalTitle.js'
+import { backdropBlur } from '../stage/page.jsx'
 
 // The Nouveau details style draws everything on one page over the backdrop: the hero column, a band
 // per section and the details footer last. Up and Down walk one chain of stops (nouveauFocusChain),
@@ -115,7 +114,7 @@ const NO_OV = {
 }
 const NO_SEASON = { x: 0, y: 0, tabs: [], active: '' }
 const NO_PLH = { show: false, x: 0, y: 0, title: '', label: '', labelFont: 'roboto', labelX: 0, labelW: 0 }
-const NO_RAIL = { k: '', y: 0, cards: [], title: '', titleFont: 'roboto', trackY: 0, trackH: 40, h: 0, total: 0, startIndex: 0 }
+const NO_RAIL = { k: '', y: 0, cards: [], title: '', titleFont: 'roboto', trackY: 0, trackH: 0, h: 0, total: 0, startIndex: 0 }
 const NO_PIECE = {
   k: '',
   i: -1,
@@ -152,12 +151,7 @@ const nouveauButtons = (p) => {
   const t = it.Type
   const isPerson = t === 'Person'
   const isBook = t === 'Book'
-  const offeredAll = catalogue(p)
-  // A title only Seerr knows keeps only Seerr's buttons and the trailer.
-  const offered = (p.seerrOnly ? seerrOnlyRow(offeredAll) : offeredAll).filter((b) => b.when)
-  const rest = splitSlots(
-    isKidsMode(s) ? kidsModeButtons(offered, true) : arrange(offered, { order: s[DETAIL_ORDER_KEY], hidden: s[DETAIL_HIDDEN_KEY] }),
-  )
+  const rest = arrangedButtons(p)
   if (isPerson) {
     const at = rest.findIndex((b) => b.id === 'favorite') + 1
     rest.splice(at, 0, { id: 'personDisplayRow', icon: 'tune', label: $L('Display') })
@@ -260,7 +254,7 @@ export default function Nouveau(props) {
   let seasonsRef = null
   const railRefs = {}
   // The last bag and the page's own state that lives outside the signals.
-  const m = { gen: 0, bag: null, credits: NO_CREDITS, footFocusables: [], chain: [HERO] }
+  const m = { gen: 0, bag: null, footFocusables: [], chain: [HERO] }
   // Only the page itself holds focus for the overview, the footer and a held row.
   const self = () => activeElement() === root
   const ovFocused = createMemo(() => zone() === OVERVIEW && self())
@@ -270,16 +264,15 @@ export default function Nouveau(props) {
   onCleanup(() => m.gen++)
 
   const paint = (bag) => {
-    if (!m.bag || m.bag.item.Id !== bag.item.Id) reset(bag)
+    if (!m.bag || m.bag.item.Id !== bag.item.Id) reset()
     m.bag = bag
     layout()
   }
-  const reset = (bag) => {
+  const reset = () => {
     m.gen++
     m.picked = null
     m.seasonEntry = null
     m.expanded = false
-    m.credits = NO_CREDITS
     m.play = null
     m.playKey = ''
     m.overflow = []
@@ -290,20 +283,6 @@ export default function Nouveau(props) {
       setScroll(0)
       setOvScroll(0)
     })
-    loadCredits(bag)
-  }
-  // A person's Seerr credits, which add two rails when Seerr knows the person.
-  const loadCredits = async (bag) => {
-    const it = bag.item
-    const gen = m.gen
-    const tmdbId = it.ProviderIds && it.ProviderIds.Tmdb
-    if (it.Type !== 'Person' || !tmdbId || (!bag.showsSection('seerrPersonAppearances') && !bag.showsSection('seerrPersonCrew'))) return
-    const sr = await Promise.resolve(checkSeerr()).catch(() => null)
-    if (gen !== m.gen || !sr || !sr.available) return
-    const credits = await loadSeerrPersonCredits(tmdbId).catch(() => null)
-    if (gen !== m.gen || !credits) return
-    m.credits = credits
-    layout()
   }
   // Whether the server would play the file as it is, asked again whenever the tracks change.
   const loadPlay = (key, args) => {
@@ -342,7 +321,7 @@ export default function Nouveau(props) {
     setViewport(geo.viewport)
 
     // The backdrop under a flat wash and the baked scrim, both as strong as the blur setting says.
-    const blur = Number(s.backdropBlurDetail != null ? s.backdropBlurDetail : 20)
+    const blur = backdropBlur(s)
     const factor = Math.min(1, Math.max(0, blur / 25))
     // Cards with no art of their own take the first backdrop, which holds still while the page's backdrops change.
     const backdropUrl = it._externalBackdropUrl || detailBackdropUrls(d.server, it)[0] || null
@@ -361,11 +340,14 @@ export default function Nouveau(props) {
     p.pickSeason(activeSeason)
     const seasonTabs = seasonOptions(groups, L.seasons).map((o) => ({ id: o.id, label: o.label }))
 
-    const genreLine = (it.Genres || []).slice(0, 3).join(' · ')
-    const status = isSeries ? seriesStatusPill(it.Status) : null
+    // The genres and the badges sit on rows of their own, under the Metadata Row's switches.
+    const shown = {}
+    detailMetaLine({ item: it, order: s.detailMetadataOrderTv, hidden: s.hiddenDetailMetadataTv, genres: it.Genres || [], upcoming: d.upcoming, seerr: d.seerr && d.seerr.statusPills }).forEach((pc) => (shown[pc.id] = pc))
+    const genreLine = shown.genres ? shown.genres.text : ''
+    const status = shown.status ? shown.status.pill : null
     const showsOverview = Boolean(it.Overview) && !hidesMediaDescription(it, s) && (!isPerson || d.showsSection('biography'))
     const prose = showsOverview ? d.overviewText : ''
-    const box = prose ? overviewBox(prose) : null
+    const box = prose ? overviewBox(prose, 18, OVERVIEW_W, 3, m.expanded) : null
     const focusedOv = untrack(ovFocused)
     // Details probes the logo's size. A logo that fails to load leaves its box empty.
     const dims = d.logoSize && d.logoSize.url === d.logoUrl ? d.logoSize : NO_DIMS
@@ -383,8 +365,8 @@ export default function Nouveau(props) {
         logoSubtitle: detailOriginalTitleSubtitle((d.bookSeriesItem ? d.bookSeriesItem.Name : it.Name) || '', eligibleOriginalTitle(d.bookSeriesItem || it), s.detailOriginalTitleMode, true),
         fallbackSubtitle: detailOriginalTitleSubtitle((d.bookSeriesItem ? d.bookSeriesItem.Name : it.Name) || '', eligibleOriginalTitle(d.bookSeriesItem || it), s.detailOriginalTitleMode, false),
         status,
-        upcoming: isSeries || isSeason ? d.upcoming : '',
-        seerrPills: d.seerr && d.seerr.statusPills,
+        upcoming: (isSeries || isSeason) && shown.upcoming ? d.upcoming : '',
+        seerrPills: shown.seerr ? d.seerr.statusPills : null,
         meta: nouveauMetaPieces({
           item: it,
           year: isPerson ? '' : formatDetailReleaseDate(it, { showFullDate: Boolean(s.detailShowFullDate), dateFormat: s.dateFormat }),
@@ -400,7 +382,8 @@ export default function Nouveau(props) {
         tech: d.techChips.concat(d.techSize ? [d.techSize] : []),
         incomplete: d.incomplete,
         ratings: isPerson ? [] : d.ratings,
-        ratingStyle: { labels: s.showRatingLabels !== false, badges: s.showRatingBadges !== false },
+        ratingStyle: ratingRowStyle(s),
+        tagline: d.tagline,
         overview: box ? { box, expanded: m.expanded, focused: focusedOv } : null,
       },
       tok,
@@ -435,8 +418,8 @@ export default function Nouveau(props) {
     const personRails = isPerson
       ? buildPersonRails({
           filmography: splitFilmography(d.similar, d.showsSection, s.personPageSortOption),
-          appearances: d.showsSection('seerrPersonAppearances') ? seerrPersonCards(m.credits.cast, false, s) : [],
-          crewCredits: d.showsSection('seerrPersonCrew') ? seerrPersonCards(m.credits.crew, true, s) : [],
+          appearances: d.showsSection('seerrPersonAppearances') ? seerrPersonCards((d.seerrCredits || NO_CREDITS).cast, false, s) : [],
+          crewCredits: d.showsSection('seerrPersonCrew') ? seerrPersonCards((d.seerrCredits || NO_CREDITS).crew, true, s) : [],
         })
       : []
     const sec = layoutSections(
@@ -463,6 +446,7 @@ export default function Nouveau(props) {
         seasonTabs,
         activeSeason,
         seasonEpisodes: groups.get(activeSeason) || [],
+        seerrSeasons: d.seerrSeasons || [],
         hasOverview: showsOverview,
         bookSeriesItem: d.bookSeriesItem || null,
       },
@@ -608,7 +592,11 @@ export default function Nouveau(props) {
       setScroll(Math.max(0, Math.min(max, sec.y - geo.inset)))
     } else {
       const r = railOf(z)
-      if (r) setScroll(pinFor(r, geo.inset, max))
+      const first = untrack(rails)[0]
+      // A page too short to lift its first rail under the clearance would only slide its top
+      // under the nav, so it scrolls just enough to show the rail, like a Seerr collection
+      if (r && first && pinFor(first, geo.inset, Infinity) > max) reveal(focusBox(z))
+      else if (r) setScroll(pinFor(r, geo.inset, max))
     }
   }
   const reveal = (box) => {
@@ -634,7 +622,7 @@ export default function Nouveau(props) {
     const c = r && railRefs[r.k] && railRefs[r.k].current()
     const inside = (box, b) => box && { y: box.y + b, h: box.h - 2 * b }
     if (!c) return inside(boxOf(node), node === HERO ? 4 : node === OVERVIEW ? 2 : node === FOOTER ? 1 : 0)
-    const y = r.y + r.trackY + 20
+    const y = r.y + r.trackY
     if (c.kind === 'landscape' && railRefs[r.k].half() === 'details') return inside({ y: y + c.detailsY, h: c.detailsH }, 1)
     if (c.kind === 'landscape') return inside({ y, h: c.artH + 2 }, 2)
     return inside({ y, h: c.h }, c.kind === 'person' ? 0 : c.kind === 'review' ? 3 : 2)
@@ -656,7 +644,8 @@ export default function Nouveau(props) {
     }
     const hit = nextStop(m.chain.filter((n) => n !== z && n !== FOOTER && focusable(n)).map(boxOf), from, dir)
     if (!hit) return false
-    focusNode(hit.sid, true)
+    // Up out of the footer lands on a rail the way the chain does, with its heading under the nav.
+    focusNode(hit.sid, !(z === FOOTER && dir === 'up' && railOf(hit.sid)))
     return true
   }
   // One step along the chain, past any stop with nothing to focus.
@@ -795,8 +784,12 @@ export default function Nouveau(props) {
           setOvScroll(Math.min(ov().room, ovScroll() + 58))
           return true
         }
-        if (z === OVERVIEW || z === SEASONS || z === FOOTER) spot('down')
-        else move('down')
+        if (z === OVERVIEW || z === SEASONS || z === FOOTER) {
+          // Below the footer's last piece the page shows the rest a step at a time, File Information
+          // among it, as far as the focused piece keeps its last 120px under the nav.
+          const f = !spot('down') && z === FOOTER && m.footFocusables[untrack(footCur)]
+          if (f && m.geo) setScroll(Math.min(maxScroll(), scroll() + 270, Math.max(scroll(), f.y + f.h - Math.min(f.h, 120) - m.geo.inset)))
+        } else move('down')
         return true
       }}
       onLeft={() => {

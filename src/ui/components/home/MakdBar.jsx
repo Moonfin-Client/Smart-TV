@@ -13,7 +13,7 @@ import { theme, navOnLeft } from '../../theme.js'
 import { hex } from '../../color.js'
 import { perfTier } from '../../tier.js'
 import { focusNav } from '../../../app/focus.js'
-import { backdropOf, breakable, loadReleases, logoOf, releaseOf, restartCarousel, stopCarousel } from './barKit.js'
+import { backdropOf, breakable, isExternalItem, loadReleases, logoOf, releaseOf, restartCarousel, stopCarousel } from './barKit.js'
 import { trailerHost } from './trailerHost.js'
 import { createBarContext } from './barContext.js'
 import { face, facesReady, textWidth as faceWidth, themeFace } from './faces.js'
@@ -43,9 +43,6 @@ const RATINGS_W = (CONTENT_W + 10 - 10 * ZOOM) / ZOOM
 const ARCHIVO = ['archivo-narrow', 'archivo-narrow-medium', 'archivo-narrow-semibold', 'archivo-narrow-bold']
 const EMPTY = {}
 const FADE = { alpha: { duration: 250, easing: 'ease' } }
-
-// List titles that aren't in the library open in Seerr and have nothing to play or favorite.
-const isExternalItem = (item) => Boolean(item && (item._seerr || item._external) && !item._resolvedFromExternal)
 
 const rgbOf = (c) => {
   const h = String(c).replace('#', '')

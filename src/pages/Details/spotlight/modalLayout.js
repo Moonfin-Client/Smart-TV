@@ -7,12 +7,11 @@ import { textWidth, wrapLines } from '../../../ui/components/details/measure.js'
 import { toCard } from '../../../ui/models.js'
 import { formatDuration, getImageUrl } from '../../../utils/helpers.js'
 import { formatPlaybackDuration } from '../../../utils/playbackTimeLabels.js'
-import { buildMediaFacts } from '../../../utils/seerrMediaFacts.js'
 import { reviewMeta, reviewPreview, reviewInitial } from '../../../utils/tmdbReviews.js'
-import * as seerrApi from '../../../services/seerrApi.js'
-import { castPhotoUrl } from '../detailsMedia.js'
+import { castPhotoUrl, hidesMediaDescription } from '../detailsMedia.js'
 import { gridColumns } from '../modern/grid.js'
 import { theme } from '../../../ui/theme.js'
+import { ROW_TITLE_GAP } from '../rowSpacing.js'
 
 export const BODY_W = 1526
 // Cells sit 24px apart across a line, as on Home, and lines 30px apart.
@@ -57,8 +56,8 @@ const flow = (cells, top, centered, row0) => {
 }
 
 // `card` is a built Spotlight card, `expanded` says which foldable sections are open, and `ctx`
-// holds the server, the picks the file details need, and `ink` and `os`, the theme's onBackground
-// and onSurface at an alpha, for the headings.
+// holds the server, the picks the file details need, `settings`, and `ink` and `os`, the theme's
+// onBackground and onSurface at an alpha, for the headings.
 export const layoutModal = (card, expanded, ctx) => {
   const out = { rects: [], imgs: [], texts: [], cells: [], fileInfo: null, h: 0, first: -1 }
   const text = (k, x, y, str, size, weight, color, extra) => out.texts.push({
@@ -99,8 +98,7 @@ export const layoutModal = (card, expanded, ctx) => {
         out.rects.push({ k: `${k}p`, x: tx + titleW + 8, y: ty, w: pw, h: 37, r: 18.5, color: ctx.os ? ctx.os(0.08) : theme().os(0.08) })
         text(`${k}n`, tx + titleW + 8 + 12, ty + 2, label, 18, 'regular', ctx.os ? ctx.os(0.7) : theme().os(0.7))
       }
-      y += section.collapsible ? 47 : 37
-      if (open) y += 20
+      y = open ? ty + 2 + 33 + ROW_TITLE_GAP : y + (section.collapsible ? 47 : 37)
     }
     if (!open) return
     const first = si === firstOpen
@@ -122,9 +120,12 @@ export const layoutModal = (card, expanded, ctx) => {
         const credit = kind === 'seerr' && section.showCredit && it._seerrCredit ? it._seerrCredit : ''
         // A Seerr card has no poster labels, so it carries its title alone.
         const labels = model.subtitle && kind !== 'seerr' ? 90 : 53
+        // An episode card carries the start of its summary, two lines at most.
+        const overview = it.Type === 'Episode' && type === 'landscape' && !hidesMediaDescription(it, ctx.settings) ? String(it.Overview || '').replace(/\s+/g, ' ').trim() : ''
+        const overviewH = overview ? wrapLines(overview, 18, 'regular', size.w, 2).length * 25 : 0
         add({
-          kind: 'card', item: it, model, cardType: type === 'poster' ? 'portrait' : type, cardW: size.w, cardH: size.h, scale, w: size.w, h: size.h + labels + (credit ? 6 + 33 : 0), credit,
-          creditY: size.h + labels + 6, seerr: kind === 'seerr', current: section.currentId != null && it.Id === section.currentId,
+          kind: 'card', item: it, model, cardType: type === 'poster' ? 'portrait' : type, cardW: size.w, cardH: size.h, scale, w: size.w, h: size.h + labels + overviewH + (credit ? 6 + 33 : 0), credit,
+          creditY: size.h + labels + 6, overview, overviewY: size.h + labels - 4 + cssShift(18), seerr: kind === 'seerr', current: section.currentId != null && it.Id === section.currentId,
           member: Boolean(section.collectionMembers), marker: it.Type === 'Season' && section.seasonStatus ? section.seasonStatus.get(it.IndexNumber) : null,
         })
       })
@@ -187,7 +188,7 @@ export const layoutModal = (card, expanded, ctx) => {
       const label = $L('Genres and Tags')
       add({ kind: 'chips', label, x: 16, y: top, w: 40 + textWidth(label, 14), h: 53, row: row++, k: 'chips' })
     } else if (kind === 'seerrFacts') {
-      const facts = buildMediaFacts(ctx.seerr.details, ctx.seerr.mediaType)
+      const facts = ctx.seerr.facts
       const x0 = (BODY_W - 1142) / 2
       let ly = top + 15
       for (let i = 0; i < facts.length; i += 3) {
@@ -213,13 +214,13 @@ export const layoutModal = (card, expanded, ctx) => {
       let px = 21
       let py = top + 15 + 33 + 10
       let rowH = 0
-      ;(ctx.seerr.streaming || []).forEach((p, i) => {
+      ctx.seerr.providers.forEach((p, i) => {
         if (px + 92 > 21 + 1100) {
           px = 21
           py += rowH + 10
           rowH = 0
         }
-        out.imgs.push({ k: `sl${i}`, x: x0 + px + 14, y: py, w: 64, h: 64, src: seerrApi.getImageUrl(p.logoPath, 'w92'), r: 12, color: theme().onSurface })
+        out.imgs.push({ k: `sl${i}`, x: x0 + px + 14, y: py, w: 64, h: 64, src: p.logo, r: 12, color: theme().onSurface })
         const names = wrapLines(p.name || '', 14, 'bold', 92)
         names.forEach((n, j) => text(`sn${i}-${j}`, x0 + px, py + 70 + j * 16.8, n, 14, 'bold', theme().onSurface, { lh: 16.8, maxw: 92, align: 'center' }))
         rowH = Math.max(rowH, 70 + names.length * 16.8)

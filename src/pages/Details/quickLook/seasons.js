@@ -2,6 +2,7 @@ import $L from '../../../services/i18n.js'
 import { textWidth } from '../../../ui/components/details/measure.js'
 import { cssShift, fontFor } from '../../../ui/text.js'
 import { isSeerrOnlyItem } from '../../../utils/seerrTarget.js'
+import { seerrSeasonCards } from '../stage/stops.js'
 import { SEASON_GAP, seasonCardShare } from './quickLookRules.js'
 
 export const SEASON_H = 73.5
@@ -13,13 +14,9 @@ const EDGE = 1
 // aren't placed, so the cards touch. `dotFor(status)` gives a Seerr dot's look, or null.
 export const seasonCards = (bag, w, dotFor) => {
   const seerrOnly = isSeerrOnlyItem(bag.item)
-  const sr = bag.seerr || {}
-  const markers = bag.settings.showSeerrAvailabilityBadges !== false ? sr.seasonMarkers : null
+  const dots = seerrOnly && bag.settings.showSeerrAvailabilityBadges !== false
   const rows = seerrOnly
-    ? ((sr.details && sr.details.seasons) || []).filter((season) => season.seasonNumber > 0).map((season) => ({
-      k: `s${season.seasonNumber}`, number: season.seasonNumber, total: 0, played: 0,
-      name: season.name || $L('Season {number}').replace('{number}', season.seasonNumber),
-    }))
+    ? seerrSeasonCards(bag).map((c) => ({ k: `s${c.number}`, number: c.number, total: 0, played: 0, name: c.name, status: c.status }))
     : (bag.lists.seasons || []).map((season) => {
       const total = season.ChildCount || 0
       const ud = season.UserData || {}
@@ -37,7 +34,7 @@ export const seasonCards = (bag, w, dotFor) => {
     const nameW = Math.max(0, room - (count ? 10 + countW : 0) - slotW)
     const head = s.total > 0 ? 33 + 8.4 + 5 : 33
     const top = EDGE + (inner - head) / 2
-    const dot = seerrOnly && markers ? dotFor(markers.get(s.number)) : null
+    const dot = dots ? dotFor(s.status) : null
     return {
       ...s, i, x: i * cw, w: cw, edge: EDGE, count, countX: cw - EDGE - 20 - countW - slotW, nameW: nameW + 1, textY: top + cssShift(20),
       trackY: top + 33 + 8.4, trackW: room, share: s.total ? s.played / s.total : 0, font: fontFor(s.name, 'bold'), countFont: fontFor(count, 'regular'),

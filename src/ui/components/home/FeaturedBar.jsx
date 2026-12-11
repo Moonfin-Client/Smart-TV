@@ -7,14 +7,13 @@ import Frost from './Frost.jsx'
 import { cssShift, displayFont, displaySpacing, fontFor, hasDisplayFace, themeSpacing, uiFont } from '../../text.js'
 import { theme, navOnLeft } from '../../theme.js'
 import { perfTier, tier } from '../../tier.js'
-import { formatDuration } from '../../../utils/helpers.js'
 import * as settings from '../../../state/settings.js'
 import { isMdblistEnabled } from '../../../services/mdblistApi.js'
 import { focusNav } from '../../../app/focus.js'
 import { panelColor } from './featured.js'
 import { trailerHost } from './trailerHost.js'
 import { createBarContext } from './barContext.js'
-import { backdropOf, breakable, frostOf, glowOf, logoOf, shade, loadReleases, releaseOf, restartCarousel, stopCarousel } from './barKit.js'
+import { DOT_MOVE, OVERVIEW_SHADOW, TITLE_SHADOW, backdropOf, breakable, frostOf, glowOf, logoOf, metaParts, shade, loadReleases, releaseOf, restartCarousel, stopCarousel } from './barKit.js'
 import { tx } from '../../fx.js'
 import { pointerFocus } from '../../../app/pointer.js'
 
@@ -23,7 +22,6 @@ import { pointerFocus } from '../../../app/pointer.js'
 // dots fade, the box loses its fill and its details collapse, and with the peek row on the box drops
 // back to where it sits without one. bars.js says how Home holds it.
 
-const GENRES = 3
 const LOGO_W = 406
 const LOGO_H = 174
 const OVERVIEW_H = 84
@@ -33,24 +31,7 @@ const EMPTY = {}
 const SHIFT = { title: cssShift(41), meta: cssShift(17), overview: cssShift(20) }
 const COVER = { resizeMode: { type: 'cover' } }
 const FADE = { alpha: { duration: 250, easing: 'ease' } }
-const DOT_T = { duration: 200, easing: 'ease' }
-const DOT_MOVE = { x: DOT_T, y: DOT_T, width: DOT_T, height: DOT_T, color: { duration: 300, easing: 'ease' } }
-const TITLE_SHADOW = { color: '#000000e6', x: 2, y: 2, blur: 12 }
-const OVERVIEW_SHADOW = { color: '#000000e6', x: 1, y: 1, blur: 6 }
 const GLOW_NONE = { color: 0, x: 0, y: 0, blur: 0, spread: 0 }
-
-// What a slide's details line shows: the year, the rating, the runtime and its first genres.
-const metaParts = (it) => {
-  const parts = []
-  if (it.ProductionYear) parts.push({ text: String(it.ProductionYear) })
-  if (it.OfficialRating) parts.push({ text: it.OfficialRating, badge: true })
-  if (it.RunTimeTicks && it.Type !== 'Series') {
-    const dur = formatDuration(it.RunTimeTicks)
-    if (dur && dur !== '0m') parts.push({ text: dur })
-  }
-  ;(it.Genres || []).slice(0, GENRES).forEach((g) => parts.push({ text: g }))
-  return parts
-}
 
 export default function FeaturedBar(props) {
   const { bar, relVer, holding, active } = createBarContext(props)

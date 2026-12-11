@@ -9,6 +9,7 @@ import SeerrSheets from './SeerrSheets.jsx'
 import SubtitleSearch from './SubtitleSearch.jsx'
 import TrailerPicker from './TrailerPicker.jsx'
 import ReviewDialog from './ReviewDialog.jsx'
+import CollectionRequestSheet from './CollectionRequestSheet.jsx'
 import OverflowMenu from './OverflowMenu.jsx'
 import Keyboard from '../Keyboard.jsx'
 import { OverNav } from '../../layers.jsx'
@@ -688,6 +689,7 @@ export default function DetailModals(props) {
   }
 
   h.openReview = (review) => raise('review', { review }, true)
+  h.openCollectionRequest = (request) => raise('collectionRequest', { request }, true)
 
   // A person's Display Options: how their credits sort, and whether one title's roles group.
   h.openPersonDisplay = () => {
@@ -867,6 +869,9 @@ export default function DetailModals(props) {
       </Match>
       <Match when={mode() === 'review'}>
         <ReviewDialog ref={ref} review={a().review} onReviewClose={close} />
+      </Match>
+      <Match when={mode() === 'collectionRequest'}>
+        <CollectionRequestSheet ref={ref} request={a().request} onSheetClose={close} onSheetDone={() => p.onItemRefreshed && p.onItemRefreshed()} />
       </Match>
       <Match when={mode() === 'trailers'}>
         <TrailerPicker

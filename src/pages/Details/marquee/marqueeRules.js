@@ -15,6 +15,7 @@ export const MARQUEE_BUTTON_CAP = 6
 // The cast and crew sit on the first tab, except on a collection, whose first tab holds its films.
 // A show's seasons are tabs of their own after these.
 export const marqueeTabsFor = (type, seerrOnly) => {
+  if (type === 'Person') return ['main', 'movies', 'shows', 'crew', 'musicVideos', 'details']
   if (seerrOnly) return ['main', 'similar', 'details']
   if (type === 'Movie' || type === 'Video' || type === 'MusicVideo') return ['main', 'extras', 'similar', 'details']
   if (type === 'BoxSet') return ['main', 'people', 'details']
@@ -22,7 +23,6 @@ export const marqueeTabsFor = (type, seerrOnly) => {
   if (type === 'Book' || type === 'AudioBook' || type === 'MusicArtist') return ['main', 'similar', 'details']
   if (type === 'MusicAlbum') return ['main', 'artist', 'details']
   if (type === 'Playlist') return ['main', 'details']
-  if (type === 'Person') return ['main', 'movies', 'shows', 'crew', 'musicVideos', 'details']
   return ['main']
 }
 

@@ -2,11 +2,10 @@
 // section rows. Every number is in 1920x1080 pixels.
 import $L from '../../../services/i18n.js'
 import { cssShift, fontFor } from '../../../ui/text.js'
-import { textWidth, wrapLines } from '../../../ui/components/details/measure.js'
-import { arrange } from '../../../utils/buttonLayout.js'
-import { DETAIL_METADATA } from '../../../utils/detailMetadataLayout.js'
+import { overviewBox, taglineBlock, textWidth, wrapLines } from '../../../ui/components/details/measure.js'
+import { detailMetaLine } from '../../../utils/detailMetaLine.js'
 import { ratingsRow } from '../modern/hero.js'
-import { drawStatusPill, drawStatusPills, seerrPill, seriesStatusPill, statusPillH, statusPillsW, statusPillW, upcomingPill } from '../statusPill.js'
+import { drawStatusPill, drawStatusPills, statusPillH, statusPillsW, statusPillW } from '../statusPill.js'
 import { drawAnimePills } from '../detailMarks.js'
 import { PILL_H } from '../../../ui/components/player/animePills.js'
 import { scrimFor } from '../../../utils/scrimImage.js'
@@ -58,49 +57,30 @@ export const text = (out, k, x, y, str, size, weight, color, extra) => {
 export const rect = (out, r) => out.rects.push({ r: 0, bw: 0, bc: '#00000000', shadow: null, ...r })
 export const img = (out, im) => out.imgs.push({ r: 0, fit: 'cover', color: '#ffffffff', ...im })
 
-// The facts line's pieces, in the viewer's Metadata Row order.
-const metaItems = (d) => {
-  const it = d.item
-  const t = it.Type
-  const isSeries = t === 'Series'
-  const out = []
-  if (d.techSize) out.push({ kind: 'text', text: d.techSize })
-  const order = arrange(DETAIL_METADATA, { order: d.settings.detailMetadataOrderTv, hidden: d.settings.hiddenDetailMetadataTv })
-  order.forEach((def) => {
-    switch (def.id) {
-      case 'year':
-        if (d.year) out.push({ kind: 'text', text: String(d.year) })
-        break
-      case 'parentalRating':
-        if (d.officialRating) out.push({ kind: 'badge', text: d.officialRating })
-        break
-      case 'runtimeAndSeasons':
-        if (isSeries && d.seasonCount > 0) out.push({ kind: 'text', text: `${d.seasonCount} ${d.seasonCount !== 1 ? $L('Seasons') : $L('Season')}` })
-        else if (d.runtime && !isSeries) {
-          out.push({ kind: 'text', text: d.runtime })
-          if (d.endsAt) out.push({ kind: 'text', text: d.endsAt })
-        }
-        break
-      case 'status': {
-        const pill = isSeries ? seriesStatusPill(it.Status) : null
-        if (pill) out.push({ kind: 'pill', pill })
-        break
-      }
-      case 'upcomingEpisodeDate':
-        if (d.upcoming) out.push({ kind: 'pill', pill: upcomingPill(d.upcoming) })
-        break
-      case 'genres':
-        if (d.genres.length) out.push({ kind: 'text', text: d.genres.slice(0, 3).join(' • ') })
-        break
-      case 'seerrAvailability':
-        if (d.seerr && d.seerr.statusPills && d.seerr.statusPills.length) {
-          out.push({ kind: 'seerr', pills: d.seerr.statusPills.map(seerrPill) })
-        }
-        break
-      default:
-    }
+// The facts line's pieces, in the viewer's Metadata Row order: the file size first, the rating on a
+// badge, genres split by bullets, no episode numbers, and a season's episode count only on its screen.
+const metaItems = (d, seasonScreen) => {
+  const out = d.techSize ? [{ kind: 'text', text: d.techSize }] : []
+  detailMetaLine({
+    item: d.item, order: d.settings.detailMetadataOrderTv, hidden: d.settings.hiddenDetailMetadataTv, year: d.year, officialRating: d.officialRating,
+    runtime: d.runtime, endsAt: d.endsAt, seasonCount: d.seasonCount, episodeCount: seasonScreen ? d.lists.episodes.length : 0, genres: d.genres,
+    upcoming: d.upcoming, seerr: d.seerr && d.seerr.statusPills,
+  }).forEach((p) => {
+    if (p.id === 'parentalRating') out.push({ kind: 'badge', text: p.text })
+    else if (p.id === 'seasons') out.push({ kind: 'text', text: `${p.count} ${p.count !== 1 ? $L('Seasons') : $L('Season')}` })
+    else if (p.id === 'episodes') out.push({ kind: 'text', text: `${p.count} ${p.count !== 1 ? $L('Episodes') : $L('Episode')}` })
+    else if (p.id === 'genres') out.push({ kind: 'text', text: p.genres.join(' • ') })
+    else if (p.id === 'runtime') out.push({ kind: 'text', text: p.text })
+    else if (p.id !== 'episode') out.push(p)
   })
   return out
+}
+
+// The season screen's facts line at x0, y, wrapping at w. Returns its height.
+export const seasonMetaLine = (out, d, x0, y, w, t) => {
+  const items = placeInfoItems(metaItems(d, true), w)
+  if (items.placed.length) drawInfoItems(out, items.placed, x0, y, t)
+  return items.h
 }
 
 // Each item after the first is led by a bullet, wrapped with 6px between lines.
@@ -268,18 +248,15 @@ const infoColumn = (out, d, x0, top, w, t) => {
     mb = -6
   }
 
-  if (!d.hideDescription) {
-    if (d.tagline) {
-      const lines = wrapLines(`“${d.tagline}”`, 20, 'regular', w)
-      const at = place(9, lines.length * 28, 12)
-      lines.forEach((ln, i) => text(out, `tagline${i}`, x0, at + i * 28, ln, 20, 'regular', t.os(0.7), { lh: 28, italic: true }))
-    }
-    if (d.overview) {
-      const box = overviewBox(d.overview, w)
-      // An opened box grows the header, which pushes the poster and everything under it down.
-      const at = place(12, overviewH(box, Boolean(d.overviewExpanded)), 0)
-      d.overviewAt = { x: x0, y: at, box }
-    }
+  if (d.tagline) {
+    const tag = taglineBlock(`“${d.tagline}”`, 20, 28, w)
+    tag.draw(out, x0, place(9, tag.h, 12), t.os(0.7))
+  }
+  if (!d.hideDescription && d.overview) {
+    const box = overviewBox(d.overview, 20, w, 4, Boolean(d.overviewExpanded))
+    // An opened box grows the header, which pushes the poster and everything under it down.
+    const at = place(12, overviewH(box, Boolean(d.overviewExpanded)), 0)
+    d.overviewAt = { x: x0, y: at, box }
   }
   return y + mb - top
 }
@@ -287,12 +264,6 @@ const infoColumn = (out, d, x0, top, w, t) => {
 // The overview: 20px at 1.4, plain when it fits four lines, else a box with 17px of padding and
 // Read More under it.
 const OV_LH = 28
-const overviewBox = (prose, width) => {
-  const plain = wrapLines(prose, 20, 'regular', width).length
-  const canToggle = plain > 4
-  const textW = canToggle ? width - 36 : width
-  return { canToggle, textW, lines: canToggle ? wrapLines(prose, 20, 'regular', textW).length : plain, width }
-}
 export const overviewH = (box, expanded) => {
   if (!box.canToggle) return box.lines * OV_LH
   const full = 36 + box.lines * OV_LH + 12 + 33

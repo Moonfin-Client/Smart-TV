@@ -347,12 +347,16 @@ export const defaultSettings = {
 	modernCardsOnMyMediaRow: false,
 	modernCardTransitionSpeed: 'off',
 	detailScreenStyle: 'v9',
+	// Draws the screens the picked theme lays out by its own trees. Absent from SYNCABLE_KEYS, since only
+	// apps that read trees know what it means.
+	themeScreenLayouts: false,
 	detailOriginalTitleMode: 'off',
 	detailButtonsMaxVisible: 0,
 	personalRatingStyle: 'thumbs',
 	personalRatingIntervals: 11,
 	detailExpandedTabs: true,
 	detailShowFullDate: false,
+	minimalistEpisodeDetails: false,
 	hideDetailsMediaDescription: false,
 	hideDetailsMediaDescriptionMovie: false,
 	hideDetailsMediaDescriptionShow: false,

@@ -37,6 +37,7 @@ import { toggleEntry } from '../schemaEntries.js'
 import { mergesContinueWatchingNextUp } from '../../../utils/kidsMode.js'
 import { mergesLibraries } from '../../../utils/mergedCopies.js'
 import { MUSIC_ROWS, detailsFor, followedKindFor, followsAll, imageTypeFor, kindFor, rowTypesOf, skipsCarousel, withAll, withAllType, withRow, withRowType } from '../../../utils/homeRowTypes.js'
+import { detailSettingsStyle, detailsTree } from '../../../state/themeTrees.js'
 
 export const SCREENS = {}
 export const CUSTOM = {}
@@ -598,7 +599,7 @@ SCREENS.detailSections = {
     const s = settings.all()
     const ctx = page.ctx
     const shows = sectionVisibility(s.hiddenDetailSectionsTv)
-    const offered = offeredSections(s.detailScreenStyle, ctx.seerr.isEnabled)
+    const offered = offeredSections(detailSettingsStyle(s), ctx.seerr.isEnabled, Boolean(detailsTree(s)))
     const out = [
       {
         type: 'text',

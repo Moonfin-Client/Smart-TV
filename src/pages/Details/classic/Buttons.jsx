@@ -14,10 +14,11 @@ import { pointerFocus } from '../../../app/pointer.js'
 //
 // Props: `placed` (from layoutButtons), `held` (laid out but hidden while the row waits for its
 // loads), `tokens`, and `lane` ({x, w}) when Action Buttons on Screen is All and the tiles run on one
-// line that scrolls sideways. Left and Right move along a line and stop at its ends, so tiles on a
-// second line are drawn but never take focus. Left off the first calls onEdge('left'), and Up and
-// Down go on to the page. Enter calls onAction(id). Play and Resume act on release so a hold can
-// call onActionLong(id). Its node has current(), selectFirst() and selectNear(x).
+// line that scrolls sideways. Left and Right move along a line and stop at its ends, and Up and Down
+// step to the nearest tile on the line above or below, or back to the one focus just came from.
+// Left off the first calls onEdge('left'), and Up and Down past the first or last line go on to the
+// page. Enter calls onAction(id). Play and Resume act on release so a hold can call
+// onActionLong(id). Its node has current(), selectFirst() and selectNear(x).
 const DEFAULT_T = {
   buttonNormal: '#ffffff1f', buttonFocused: '#fffffff2', onButtonNormal: '#ffffffff', onButtonFocused: '#0a0a0aff', focus: '#ffffffff', accent: '#00a4dcff', recordingActive: '#ff4757ff',
   onSurface: '#ffffffff', onBackground: '#ffffffff', os: () => '#ffffff80',
@@ -78,11 +79,23 @@ export default function ClassicButtons(props) {
     setShift(Math.max(0, Math.min(max, s)))
   }
   let self
+  let cameFrom = null
   const move = (d) => {
     const b = current()
     const next = placed()[cur() + d]
     if (!b || !next || next.line !== b.line) return false
+    cameFrom = null
     setCur(cur() + d)
+    reveal()
+    return true
+  }
+  const moveLine = (d) => {
+    const b = current()
+    const line = b ? placed().filter((t) => t.line === b.line + d) : []
+    if (!line.length) return false
+    const to = cameFrom && cameFrom.line === b.line + d ? cameFrom.i : placed().indexOf(line[plumbIndex(line.map((t) => ({ x: t.x, w: 157 })), b.x + 78)])
+    cameFrom = { line: b.line, i: cur() }
+    setCur(to)
     reveal()
     return true
   }
@@ -95,11 +108,13 @@ export default function ClassicButtons(props) {
         self = n
         n.current = current
         n.selectFirst = () => {
+          cameFrom = null
           setCur(0)
           setShift(0)
         }
         // Entering from a box above takes the first line's tile nearest its middle.
         n.selectNear = (x) => {
+          cameFrom = null
           const line = placed().filter((b) => b.line === 0)
           setCur(Math.max(0, plumbIndex(line.map((b) => ({ x: b.x - shift(), w: 157 })), x)))
           reveal()
@@ -124,6 +139,8 @@ export default function ClassicButtons(props) {
         move(1)
         return true
       }}
+      onUp={() => moveLine(-1)}
+      onDown={() => moveLine(1)}
       onEnter={() => {
         const b = current()
         if (!b) return true
@@ -158,6 +175,7 @@ export default function ClassicButtons(props) {
             if (!b) return
             pointerFocus(self)
             if (b.i !== cur()) {
+              cameFrom = null
               setCur(b.i)
               reveal()
             }

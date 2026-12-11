@@ -28,4 +28,15 @@ const kids = kidsModeSettings({ kidsModeEnabled: true, ...switches })
 assert.equal(['Movie', 'Series', 'Season', 'Episode', 'BoxSet'].every((type) => hides(type, kids)), true, 'Kids Mode hides it on every video page')
 assert.equal(hidesMediaDescription({ Type: 'Movie', _seerrImdbId: 'tt1' }, kids), true, 'Seerr ones too')
 assert.equal(hides('Person', kids) || hides('MusicAlbum', kids), false, 'but nothing else')
+
+// The tagline follows its own switch only, and comes trimmed.
+const { detailTagline } = await import('../../utils/overviewText.js')
+const every = () => true
+const noTagline = (id) => id !== 'tagline'
+assert.equal(detailTagline({ Taglines: ['  In space no one can hear you scream. '] }, every), 'In space no one can hear you scream.', 'a tagline comes trimmed')
+assert.equal(detailTagline({ Taglines: ['A tagline'] }, noTagline), '', 'the Tagline switch hides it')
+assert.equal(detailTagline({ Taglines: ['   '] }, every) || detailTagline({}, every) || detailTagline({ Taglines: [] }, every), '', 'a blank or missing tagline is none')
+const { sectionVisibility } = await import('../../utils/detailSectionLayout.js')
+assert.equal(detailTagline({ Type: 'Movie', Taglines: ['Kept'] }, sectionVisibility(['tagline'])), '', 'hidden through the stored section list')
+assert.equal(hides('Movie', old) && detailTagline({ Type: 'Movie', Taglines: ['Kept'] }, every), 'Kept', 'Hide Media Description leaves the tagline alone')
 console.log('description ok')

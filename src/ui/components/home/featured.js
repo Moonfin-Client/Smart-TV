@@ -17,6 +17,7 @@ import { shuffled as shuffle } from '../../../utils/shuffled.js'
 import { activeSyncProfile } from '../../../state/settingsSync.js'
 import * as settings from '../../../state/settings.js'
 import { resolveOverlayColor } from '../../../theme/overlayColors.js'
+import { mediaBarTree } from '../../../state/themeTrees.js'
 
 const POOL_SIZE = 40
 const FIELDS = 'PrimaryImageAspectRatio,Overview,Genres,ProviderIds,RemoteTrailers,OfficialRating,ChildCount,Taglines,DateCreated,DateLastMediaAdded,PremiereDate'
@@ -43,7 +44,7 @@ export const featuredKey = () => {
     s.mediaBarNewReleaseDays, s.mediaBarNewMovieDays, s.recentlyReleasedSeriesType, s.hideWatchedInRecentRows === true,
     s.mediaBarLibraryIds || [], s.mediaBarCollectionIds || [], s.excludedGenres || [], s.mediaBarExternalLists || [],
     isKidsMode(s), s.syncProfile, s.hideHomeMediaDescription, s.mediaBarOverlayColor, s.mediaBarOverlayOpacity,
-    s.mediaBarFollowedFirst === true,
+    s.mediaBarFollowedFirst === true, mediaBarTree(s),
   ])
 }
 

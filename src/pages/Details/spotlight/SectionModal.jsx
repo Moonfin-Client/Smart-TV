@@ -24,13 +24,13 @@ const PANEL_Y = 81
 const WINDOW = 500
 const HEADING_CLEARANCE = 12
 const CARD_CLEARANCE = 20
-// The scroll box reaches this far past the cells on either side, so a focused card's zoom isn't cut.
+// The scroll box reaches this far past the cells on either side, so nothing a focused cell draws past its edge is cut.
 const FOCUS_ROOM = 20
 const KINDS = ['card', 'person', 'studio', 'chapter', 'review', 'track', 'chips']
 const NO_LAID = { rects: [], imgs: [], texts: [], cells: [], h: 0, fileInfo: null, spinner: null, first: -1 }
 const GONE = {
   k: '', i: -1, kind: '', x: 0, y: 0, w: 0, h: 0, r: 0, color: '#00000000', bw: 0, bc: '#00000000', src: '', text: '', size: 20, font: 'roboto',
-  lh: 33, maxw: 0, maxlines: 1, align: 'left', model: { type: 'poster' }, cardW: 0, cardH: 0, credit: '', creditY: 0, photo: '', name: '', role: '',
+  lh: 33, maxw: 0, maxlines: 1, align: 'left', model: { type: 'poster' }, cardW: 0, cardH: 0, credit: '', creditY: 0, overview: '', overviewY: 0, photo: '', name: '', role: '',
   nameLines: 1, logo: '', thumb: '', time: '', timeW: 0, initial: '', avatar: '', author: '', meta: '', preview: '', index: '', title: '', runtime: '', label: '',
 }
 const FADE = { duration: 150 }
@@ -125,11 +125,11 @@ export default function SectionModal(props) {
       actionW: action ? 2 + 36 + textWidth(action, 17, 'bold') : 0,
       headerH: action ? 88 : 70,
     })
-    const sr = state.seerr
     const tok = t()
     const next = layoutModal(card, m.expanded || {}, {
       serverUrl: state.serverUrl,
-      seerr: { ...sr, streaming: sr.overlay.streamingProviders || [], mediaType: sr.overlay.mediaType },
+      seerr: state.seerr,
+      settings: state.settings,
       ink: tok.onBackground,
       os: tok.os,
     })
@@ -399,6 +399,9 @@ export default function SectionModal(props) {
                   />
                   <text y={at(k).creditY + 2.5} fontFamily={regular()} fontSize={18} lineHeight={33} maxWidth={at(k).cardW || 1} maxLines={1} color={theme().os(0.6)}>
                     {at(k).credit}
+                  </text>
+                  <text y={at(k).overviewY} fontFamily={regular()} fontSize={18} lineHeight={25} maxWidth={at(k).cardW || 1} maxLines={2} contain="width" textAlign="center" color={theme().os(0.6)}>
+                    {at(k).overview}
                   </text>
                 </view>
               )}

@@ -1,16 +1,11 @@
 // Self-check for Quick Look's season cards:
 // node --conditions=browser src/pages/Details/quickLook/seasons.check.mjs
 import assert from 'node:assert/strict'
-import { registerHooks } from 'node:module'
+import { stubUnloadable } from '../../../../scripts/stubUnloadable.mjs'
 
-// The app's modules lean on Vite for imports without an extension.
-registerHooks({
-  resolve(spec, ctx, next) {
-    if (spec.startsWith('.') && !/\.m?js$/.test(spec)) spec += '.js'
-    return next(spec, ctx)
-  },
-})
+stubUnloadable()
 const { seasonCards, SEASON_H } = await import('./seasons.js')
+const { seerrSeasonCards } = await import('../stage/stops.js')
 
 const near = (a, b, d = 0.6) => assert.ok(Math.abs(a - b) <= d, `${a} vs ${b}`)
 const season = (id, name, total, unplayed) => ({ Id: id, Name: name, ChildCount: total, UserData: { UnplayedItemCount: unplayed } })
@@ -38,4 +33,25 @@ near(three[0].w, (872.2 - 26.8) / 3)
 assert.equal(three[0].count, '')
 near(three[0].trackY - 41.4, 1 + (SEASON_H - 2 - 33) / 2, 0.1)
 assert.deepEqual(seasonCards(bag([]), 872.2), [])
+
+// A show only in Seerr takes its seasons from seerrSeasonCards: specials left out, a missing name
+// filled in, Seerr's poster and episode count, and the season's status or null.
+const seerrShow = {
+  item: { Id: 's', Type: 'Series', _seerrMediaId: 1 }, settings: {}, lists: { seasons: [] },
+  seerr: {
+    details: { seasons: [{ seasonNumber: 0, name: 'Specials' }, { seasonNumber: 1, name: 'One', episodeCount: 8, posterPath: '/one.jpg', airDate: '2020-01-02' }, { seasonNumber: 2 }] },
+    seasonMarkers: new Map([[1, 5]]),
+  },
+}
+const seerrCards = seerrSeasonCards(seerrShow)
+assert.deepEqual(seerrCards.map((c) => [c.number, c.name, c.episodes, c.status, c.airDate]), [[1, 'One', 8, 5, '2020-01-02'], [2, 'Season 2', 0, null, undefined]])
+assert.ok(seerrCards[0].poster.endsWith('/one.jpg'))
+assert.equal(seerrCards[1].poster, '')
+assert.deepEqual([seerrCards[0].season.Name, seerrCards[0].season.ChildCount, seerrCards[0].season._seerrSeason], ['One', 8, 1])
+// A library show has none.
+assert.deepEqual(seerrSeasonCards({ ...seerrShow, item: { Id: 'x', Type: 'Series' } }), [])
+// Quick Look gives a season with a status its dot, and none once the availability badges are off.
+const dotFor = (status) => (status ? { icon: 'checkRounded' } : null)
+assert.deepEqual(seasonCards(seerrShow, 872.2, dotFor).map((c) => [c.number, c.name, Boolean(c.dot)]), [[1, 'One', true], [2, 'Season 2', false]])
+assert.ok(seasonCards({ ...seerrShow, settings: { showSeerrAvailabilityBadges: false } }, 872.2, dotFor).every((c) => !c.dot))
 console.log('quickLook seasons ok')

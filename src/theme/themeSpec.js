@@ -262,6 +262,8 @@ export const parseThemeSpec = (json) => {
 		outlinePanels: json.outlinePanels === true,
 		card: parseCard(json.card),
 		layout: json.layout && typeof json.layout === 'object' && !Array.isArray(json.layout) ? json.layout : null,
+		// Its screen layout trees as written. screenLayout.js reads and checks them where they draw.
+		screens: json.screens && typeof json.screens === 'object' && !Array.isArray(json.screens) ? json.screens : null,
 		colors,
 		borders: {
 			cardBorder: parseBorderSide(bordersSource.cardBorder, 'borders.cardBorder'),
