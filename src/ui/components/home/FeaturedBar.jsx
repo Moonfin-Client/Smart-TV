@@ -1,4 +1,3 @@
-import $L from '../../../services/i18n.js'
 import { Index, Show, createEffect, createMemo, createSignal, on, onCleanup, untrack } from 'solid-js'
 import NewReleaseLabel from './NewReleaseLabel.jsx'
 import RatingsRow from './RatingsRow.jsx'
@@ -7,14 +6,12 @@ import Frost from './Frost.jsx'
 import { cssShift, displayFont, displaySpacing, fontFor, hasDisplayFace, themeSpacing, uiFont } from '../../text.js'
 import { theme, navOnLeft } from '../../theme.js'
 import { perfTier, tier } from '../../tier.js'
-import { formatDuration } from '../../../utils/helpers.js'
 import * as settings from '../../../state/settings.js'
 import { isMdblistEnabled } from '../../../services/mdblistApi.js'
-import { focusNav } from '../../../app/focus.js'
 import { panelColor } from './featured.js'
-import { trailerHost } from './trailerHost.js'
 import { createBarContext } from './barContext.js'
-import { backdropOf, breakable, frostOf, glowOf, logoOf, shade, loadReleases, releaseOf, restartCarousel, stopCarousel } from './barKit.js'
+import { createSlideshow } from './slideshow.js'
+import { DOT_MOVE, OVERVIEW_SHADOW, TITLE_SHADOW, backdropOf, breakable, frostOf, glowOf, logoOf, metaParts, shade, releaseOf } from './barKit.js'
 import { tx } from '../../fx.js'
 import { pointerFocus } from '../../../app/pointer.js'
 
@@ -23,7 +20,6 @@ import { pointerFocus } from '../../../app/pointer.js'
 // dots fade, the box loses its fill and its details collapse, and with the peek row on the box drops
 // back to where it sits without one. bars.js says how Home holds it.
 
-const GENRES = 3
 const LOGO_W = 406
 const LOGO_H = 174
 const OVERVIEW_H = 84
@@ -33,29 +29,15 @@ const EMPTY = {}
 const SHIFT = { title: cssShift(41), meta: cssShift(17), overview: cssShift(20) }
 const COVER = { resizeMode: { type: 'cover' } }
 const FADE = { alpha: { duration: 250, easing: 'ease' } }
-const DOT_T = { duration: 200, easing: 'ease' }
-const DOT_MOVE = { x: DOT_T, y: DOT_T, width: DOT_T, height: DOT_T, color: { duration: 300, easing: 'ease' } }
-const TITLE_SHADOW = { color: '#000000e6', x: 2, y: 2, blur: 12 }
-const OVERVIEW_SHADOW = { color: '#000000e6', x: 1, y: 1, blur: 6 }
 const GLOW_NONE = { color: 0, x: 0, y: 0, blur: 0, spread: 0 }
 
-// What a slide's details line shows: the year, the rating, the runtime and its first genres.
-const metaParts = (it) => {
-  const parts = []
-  if (it.ProductionYear) parts.push({ text: String(it.ProductionYear) })
-  if (it.OfficialRating) parts.push({ text: it.OfficialRating, badge: true })
-  if (it.RunTimeTicks && it.Type !== 'Series') {
-    const dur = formatDuration(it.RunTimeTicks)
-    if (dur && dur !== '0m') parts.push({ text: dur })
-  }
-  ;(it.Genres || []).slice(0, GENRES).forEach((g) => parts.push({ text: g }))
-  return parts
-}
-
 export default function FeaturedBar(props) {
-  const { bar, relVer, holding, active } = createBarContext(props)
-  const [cur, setCur] = createSignal(0)
-  const [focused, setFocused] = createSignal(false)
+  const { bar, relVer, active } = createBarContext(props)
+  const { cur, count, focused, go, onFocusChanged, onLeft, onEnter, onEnterRelease, trailer } = createSlideshow(bar, props, {
+    trailer: { hidesChrome: true },
+    fresh: () => setBrokenLogo(''),
+    moved: (it) => slideChanged(it),
+  })
   const [backdrop, setBackdrop] = createSignal('')
   const [pending, setPending] = createSignal('')
   // The slide whose backdrop is up, which the glass blurs (the next one shows once it has loaded).
@@ -105,7 +87,6 @@ export default function FeaturedBar(props) {
       frost: perfTier() === 'high' && !tier.legacy,
     }
   })
-  const count = () => (props.items || []).length
   const item = createMemo(() => (props.items || [])[cur()] || EMPTY)
   const bannerH = () => 1080 - (props.rowPeek || 0)
   const dropped = () => props.rowPeek > 0 && active() && focused()
@@ -118,10 +99,7 @@ export default function FeaturedBar(props) {
   const boxW = () => 1920 - side() * 2
   const pad = () => (active() ? 9 : 17)
   const metaH = () => (item().OfficialRating ? 37 : 33)
-  const overview = createMemo(() => {
-    if (cfg().hideDesc) return ''
-    return item().Overview || $L('No description available.')
-  })
+  const overview = createMemo(() => (cfg().hideDesc ? '' : String(item().Overview || '').trim()))
   // The details stop at 200px, so a ratings row that wraps cuts into the overview.
   const detailsH = () => (active() ? 0 : Math.min(DETAILS_MAX, ratingsH() + (overview() ? 12 + OVERVIEW_H : 0)))
   // The theme's card border sits inside the box on both sides (2px under the pixel theme).
@@ -200,50 +178,21 @@ export default function FeaturedBar(props) {
   // A playing trailer has nothing behind the glass to blur.
   const frost = () => (cfg().frost && !active() ? frostOf(shown()) : '')
 
-  const slideChanged = () => {
-    const it = (props.items || [])[untrack(cur)]
+  // The old backdrop stays up until the next one has loaded.
+  const slideChanged = (it) => {
     if (!it) return
-    // The old backdrop stays up until the next one has loaded.
     const src = backdropOf(it, { maxWidth: 1920, quality: 85 })
     pendingItem = it
     if (src === untrack(backdrop)) {
       setPending('')
       setShown(it)
     } else setPending(src)
-    if (props.onBarSlide) props.onBarSlide(it)
-    trailer.sync()
   }
   const pendingLoaded = () => {
     if (!pending()) return
     setBackdrop(pending())
     setShown(pendingItem)
   }
-  const step = (delta) => {
-    if (count() < 2) return
-    setCur((cur() + delta + count()) % count())
-    slideChanged()
-  }
-  const restart = () => restartCarousel(bar, () => step(1))
-  const go = (delta) => {
-    if (count() < 2) return
-    step(delta)
-    restart()
-  }
-  const trailer = trailerHost(bar, { current: () => (props.items || [])[cur()], hidesChrome: true, onEnded: () => go(1) })
-
-  createEffect(
-    on(
-      () => props.items,
-      () => {
-        setCur(0)
-        setBrokenLogo('')
-        loadReleases(bar)
-        slideChanged()
-        if (bar._focused) restart()
-      },
-    ),
-  )
-  createEffect(on(holding, restart, { defer: true }))
   // Only the trailer's collapse and drop animate the box. A new slide resizes it at once.
   let boxTimer = null
   createEffect(
@@ -257,19 +206,8 @@ export default function FeaturedBar(props) {
       { defer: true },
     ),
   )
-  onCleanup(() => {
-    clearTimeout(boxTimer)
-    stopCarousel(bar)
-    trailer.destroy()
-  })
+  onCleanup(() => clearTimeout(boxTimer))
 
-  const onFocusChanged = (has) => {
-    bar._focused = has
-    setFocused(has)
-    if (has) restart()
-    else stopCarousel(bar)
-    trailer.focus(has)
-  }
   const boxT = () => {
     const ms = boxMs()
     return ms ? { duration: ms, easing: 'ease' } : undefined
@@ -295,22 +233,13 @@ export default function FeaturedBar(props) {
         pointerFocus(bar.root)
         return true
       }}
-      onLeft={() => {
-        if (cfg().left) focusNav()
-        else go(-1)
-        return true
-      }}
+      onLeft={onLeft}
       onRight={() => {
         go(1)
         return true
       }}
-      onEnter={() => {
-        const it = (props.items || [])[cur()]
-        if (!it) return true
-        trailer.stop()
-        if (props.onBarInfo) props.onBarInfo(it)
-        return true
-      }}
+      onEnter={onEnter}
+      onEnterRelease={onEnterRelease}
     >
       <view
         width={1920}
@@ -374,17 +303,20 @@ export default function FeaturedBar(props) {
       >
         {breakable(titleText())}
       </text>
-      <NewReleaseLabel
-        x={logoX()}
-        y={releaseY()}
-        kind={rel().kind}
-        season={rel().season}
-        episode={rel().episode}
-        first={rel().first}
-        count={rel().count}
-        unstarted={rel().unstarted}
-        tagline={rel().tagline}
-      />
+      {/* Until the slide's own logo loads, its height is the last logo's, so the label waits for it. */}
+      <view alpha={logoSrc() && !logoShown() ? 0.001 : 1}>
+        <NewReleaseLabel
+          x={logoX()}
+          y={releaseY()}
+          kind={rel().kind}
+          season={rel().season}
+          episode={rel().episode}
+          first={rel().first}
+          count={rel().count}
+          unstarted={rel().unstarted}
+          tagline={rel().tagline}
+        />
+      </view>
 
       <view transition={tx({ x: boxT(), y: boxT() })} x={side()} y={boxY()}>
         <view
@@ -545,10 +477,7 @@ export default function FeaturedBar(props) {
               <view
                 onPointerClick={() => {
                   pointerFocus(bar.root)
-                  if (count() < 2 || i === cur()) return
-                  setCur(i)
-                  slideChanged()
-                  restart()
+                  if (i !== cur()) go(i - cur())
                 }}
                 transition={DOT_MOVE}
                 x={d().x}

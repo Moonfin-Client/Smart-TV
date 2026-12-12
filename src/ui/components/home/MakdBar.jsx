@@ -1,6 +1,6 @@
 import $L from '../../../services/i18n.js'
 import { getRenderer } from '@solidtv/solid'
-import { For, Index, Show, createEffect, createMemo, createSignal, on, onCleanup, onMount, untrack } from 'solid-js'
+import { For, Index, Show, createMemo, createSignal, onCleanup, onMount, untrack } from 'solid-js'
 import NewReleaseLabel from './NewReleaseLabel.jsx'
 import RatingsRow from './RatingsRow.jsx'
 import { api } from '../../../services/jellyfinApi.js'
@@ -13,9 +13,9 @@ import { theme, navOnLeft } from '../../theme.js'
 import { hex } from '../../color.js'
 import { perfTier } from '../../tier.js'
 import { focusNav } from '../../../app/focus.js'
-import { backdropOf, breakable, loadReleases, logoOf, releaseOf, restartCarousel, stopCarousel } from './barKit.js'
-import { trailerHost } from './trailerHost.js'
+import { backdropOf, breakable, inScale, isExternalItem, logoOf, releaseOf } from './barKit.js'
 import { createBarContext } from './barContext.js'
+import { createSlideshow } from './slideshow.js'
 import { face, facesReady, textWidth as faceWidth, themeFace } from './faces.js'
 import { themeSpacing } from '../../text.js'
 import { activeDotIndex, fitImage, flowWrap, makdOverlay } from './makdLayout.js'
@@ -43,9 +43,6 @@ const RATINGS_W = (CONTENT_W + 10 - 10 * ZOOM) / ZOOM
 const ARCHIVO = ['archivo-narrow', 'archivo-narrow-medium', 'archivo-narrow-semibold', 'archivo-narrow-bold']
 const EMPTY = {}
 const FADE = { alpha: { duration: 250, easing: 'ease' } }
-
-// List titles that aren't in the library open in Seerr and have nothing to play or favorite.
-const isExternalItem = (item) => Boolean(item && (item._seerr || item._external) && !item._resolvedFromExternal)
 
 const rgbOf = (c) => {
   const h = String(c).replace('#', '')
@@ -128,9 +125,7 @@ function MakdLayer(props) {
 }
 
 export default function MakdBar(props) {
-  const [cur, setCur] = createSignal(0)
   const [btn, setBtn] = createSignal('info')
-  const [focused, setFocused] = createSignal(false)
   const [top, setTop] = createSignal('a')
   const [favorites, setFavorites] = createSignal({})
   const [ratings, setRatings] = createSignal({ w: 0, h: 0, empty: true })
@@ -144,12 +139,23 @@ export default function MakdBar(props) {
   const layers = {}
   let held = false
 
-  const { bar, relVer, holding, active } = createBarContext(props)
+  const { bar, relVer, active } = createBarContext(props)
+  const { cur, count, focused, go, onFocusChanged, trailer } = createSlideshow(bar, props, {
+    trailer: { hidesChrome: true },
+    fresh: () => setBrokenLogo(''),
+    moved: (it) => slideChanged(it),
+    focus: (has) => {
+      if (!has) return
+      setBtn(landOn)
+      landOn = 'info'
+    },
+  })
 
   const cfg = createMemo(() => {
     const s = settings.all()
     const t = theme()
-    const opacity = (s.mediaBarOverlayOpacity == null ? 50 : s.mediaBarOverlayOpacity) / 100
+    const saved = Number(s.mediaBarOverlayOpacity == null ? 50 : s.mediaBarOverlayOpacity)
+    const opacity = (isFinite(saved) ? saved : 50) / 100
     return {
       s,
       // Reel and Mosaic sidebars move the bar over only as far as the rail does.
@@ -160,7 +166,6 @@ export default function MakdBar(props) {
       overlay: overlayOf(makdTint(resolveOverlayColor(s.mediaBarOverlayColor)), opacity, t.background),
     }
   })
-  const count = () => (props.items || []).length
   const item = createMemo(() => (props.items || [])[cur()] || EMPTY)
   const external = () => isExternalItem(item())
   const order = () => (external() ? ['info'] : ['info', 'play', 'favorite'])
@@ -206,15 +211,17 @@ export default function MakdBar(props) {
       const m = 5 * ZOOM
       out.push({ k: 'ratings', kind: 'ratings', w: r.empty ? 0 : r.w, h: r.empty ? 0 : r.h, ml: m, mr: m, mb: 6 * ZOOM })
     } else {
-      if (it.CommunityRating && c.stars) {
-        const t = it.CommunityRating.toFixed(1)
+      const community = inScale(it.CommunityRating, 10)
+      const critic = inScale(it.CriticRating, 100)
+      if (community && c.stars) {
+        const t = community.toFixed(1)
         const f = face('archivo', 500, t)
         out.push({ k: 'stars', kind: 'stars', t, f, w: 31.5 + textWidth(t, 20, f), h: 28 })
       }
-      if (it.CriticRating != null) {
-        const t = `${Math.round(it.CriticRating)}%`
+      if (critic != null) {
+        const t = `${Math.round(critic)}%`
         const f = face('archivo', 500, t)
-        const fresh = it.CriticRating >= 60
+        const fresh = critic >= 60
         const src = `icons/ratings/rt-fallback-${fresh ? 'fresh' : 'rotten'}.webp`
         out.push({ k: 'critic', kind: 'critic', t, f, w: 23 + textWidth(t, 20, f), h: LINE, src, ratio: fresh ? 0.9823 : 1.0357 })
       }
@@ -328,9 +335,11 @@ export default function MakdBar(props) {
   })
   const arrowsOn = () => count() > 1 && focused() && !active()
 
-  // Each slide's text fades in afresh and its logo settles.
-  const slideChanged = () => {
-    const it = item()
+  // Each slide's text fades in afresh and its logo settles. Play and Favorite go away on a list title,
+  // so focus moves to Info first.
+  const slideChanged = (it) => {
+    if (!it) return
+    if (isExternalItem(it)) setBtn('info')
     const slot = top() === 'a' ? 'b' : 'a'
     const layer = layers[slot]
     if (layer) layer.play(backdropOf(it, { maxWidth: 1920, quality: 85 }), perfTier() === 'high')
@@ -343,22 +352,6 @@ export default function MakdBar(props) {
       logoFade.alpha = 0.7
       logoFade.animate({ alpha: 1 }, { duration: 1200, easing: 'cubic-bezier(0.4, 0, 0.2, 1)' }).start()
     }
-    if (props.onBarSlide) props.onBarSlide(it)
-    if (trailer) trailer.sync()
-  }
-  // Play and Favorite go away on a list title, so focus moves to Info first.
-  const goTo = (i) => {
-    const it = (props.items || [])[i]
-    if (!it) return
-    if (isExternalItem(it)) setBtn('info')
-    setCur(i)
-    slideChanged()
-  }
-  const restart = () => restartCarousel(bar, () => goTo((cur() + 1) % count()))
-  const step = (delta) => {
-    if (count() <= 1) return
-    goTo((cur() + delta + count()) % count())
-    restart()
   }
   // The art underneath is covered once the new one has settled, so it stops costing a draw.
   const onLayerSettled = (slot) => {
@@ -377,43 +370,18 @@ export default function MakdBar(props) {
     })
   }
 
-  const trailer = trailerHost(bar, {
-    current: () => (item().Id ? item() : null),
-    hidesChrome: true,
-    // A trailer outlives the carousel interval, so finishing one moves the slide on itself.
-    onEnded: () => {
-      if (count() > 1) goTo((cur() + 1) % count())
-    },
-  })
-
-  createEffect(
-    on(
-      () => props.items,
-      () => {
-        setBrokenLogo('')
-        loadReleases(bar)
-        goTo(0)
-        if (bar._focused) restart()
-      },
-    ),
-  )
   onMount(() => {
     facesReady(ARCHIVO).then(() => setFontsIn(fontsIn() + 1))
   })
-  createEffect(on(holding, restart, { defer: true }))
-  onCleanup(() => {
-    stopCarousel(bar)
-    trailer.destroy()
-  })
 
-  const onFocusChanged = (has) => {
-    bar._focused = has
-    setFocused(has)
-    if (has) {
-      setBtn('info')
-      restart()
-    } else stopCarousel(bar)
-    trailer.focus(has)
+  // A click on a button picks it, and the Enter that follows the click presses it.
+  // Focus that comes to the bar with the click lands on that button rather than on Info.
+  let landOn = 'info'
+  const clickBtn = (id) => {
+    if (!bar._focused) landOn = id
+    setBtn(id)
+    pointerFocus(bar.root)
+    return true
   }
 
   return (
@@ -442,7 +410,7 @@ export default function MakdBar(props) {
         const at = order().indexOf(focusId())
         if (at > 0) setBtn(order()[at - 1])
         else if (navOnLeft()) focusNav()
-        else step(-1)
+        else go(-1, true)
         return true
       }}
       onRight={() => {
@@ -452,7 +420,7 @@ export default function MakdBar(props) {
         }
         const at = order().indexOf(focusId())
         if (at >= 0 && at < order().length - 1) setBtn(order()[at + 1])
-        else step(1)
+        else go(1)
         return true
       }}
       onEnter={(e) => {
@@ -584,10 +552,20 @@ export default function MakdBar(props) {
           borderRadius={25}
           color="#00000073"
           border={{ width: 1, color: hex('#ffffff59') }}
+          onPointerClick={() => clickBtn('info')}
         >
           <view x={14} y={14} width={22} height={22} src="icons/infoOutline.webp" color="#ffffffff" />
         </view>
-        <view x={lay().playX} y={lay().btnY} width={playW()} height={50} borderRadius={8} color="#ffffffff" alpha={external() ? 0 : 1}>
+        <view
+          x={lay().playX}
+          y={lay().btnY}
+          width={playW()}
+          height={50}
+          borderRadius={8}
+          color="#ffffffff"
+          alpha={external() ? 0 : 1}
+          onPointerClick={() => clickBtn('play')}
+        >
           <view x={12.6} y={14} width={22} height={22} src="icons/play_arrow.webp" color="#000000ff" />
           <text x={40.6} y={16} fontFamily={playFont} fontSize={18} lineHeight={18} letterSpacing={themeSpacing()} color="#000000ff">
             {playLabel}
@@ -602,6 +580,7 @@ export default function MakdBar(props) {
           color="#00000073"
           border={{ width: 1, color: hex(isFav() ? '#ff4d4d99' : '#ffffff59') }}
           alpha={external() ? 0 : 1}
+          onPointerClick={() => clickBtn('favorite')}
         >
           <view
             x={14}
@@ -652,10 +631,34 @@ export default function MakdBar(props) {
       </view>
 
       <view transition={FADE} alpha={arrowsOn() ? 1 : 0}>
-        <view x={1688.2} y={505} width={70} height={70} borderRadius={35} color="#0a0c126b" border={{ width: 1, color: hex('#ffffff47') }}>
+        <view
+          x={1688.2}
+          y={505}
+          width={70}
+          height={70}
+          borderRadius={35}
+          color="#0a0c126b"
+          border={{ width: 1, color: hex('#ffffff47') }}
+          onPointerClick={() => {
+            pointerFocus(bar.root)
+            go(-1, true)
+          }}
+        >
           <view x={15} y={15} width={40} height={40} src="icons/chevron_left.webp" color="#ffffffff" />
         </view>
-        <view x={1773.2} y={505} width={70} height={70} borderRadius={35} color="#0a0c126b" border={{ width: 1, color: hex('#ffffff47') }}>
+        <view
+          x={1773.2}
+          y={505}
+          width={70}
+          height={70}
+          borderRadius={35}
+          color="#0a0c126b"
+          border={{ width: 1, color: hex('#ffffff47') }}
+          onPointerClick={() => {
+            pointerFocus(bar.root)
+            go(1)
+          }}
+        >
           <view x={15} y={15} width={40} height={40} src="icons/chevron_right.webp" color="#ffffffff" />
         </view>
       </view>

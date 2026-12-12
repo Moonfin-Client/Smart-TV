@@ -1285,5 +1285,10 @@
     "This theme couldn't be loaded.": "Dit thema kon niet worden geladen.",
     "Syncing playback to {groupName}": "Afspelen synchroniseren met {groupName}",
     "SyncPlay Group": "SyncPlay-groep",
-    "Options": "Opties"
+    "Options": "Opties",
+    "Replay": "Opnieuw afspelen",
+    "Born {date}": "Geboren {date}",
+    "Died {date}": "Overleden {date}",
+    "Age {age}": "Leeftijd {age}",
+    "Track {number}": "Nummer {number}"
 }

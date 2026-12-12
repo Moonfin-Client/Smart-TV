@@ -837,5 +837,9 @@
     "Go to Album": "Ir al álbum",
     "Go to Artist": "Ir al artista",
     "Syncing playback to {groupName}": "Sincronizando la reproducción con {groupName}",
-    "SyncPlay Group": "SyncPlay Grupo"
+    "SyncPlay Group": "SyncPlay Grupo",
+    "Born {date}": "Nacido {date}",
+    "Died {date}": "Murió {date}",
+    "Age {age}": "Edad {age}",
+    "Track {number}": "Pista {number}"
 }

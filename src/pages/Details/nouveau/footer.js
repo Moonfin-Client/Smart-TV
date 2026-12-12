@@ -2,14 +2,14 @@
 // streaming pieces, then the file, video, audio and subtitle groups, 26px apart. Empty groups are
 // left out, and with nothing left it draws nothing.
 import $L from '../../../services/i18n.js'
-import * as seerrApi from '../../../services/seerrApi.js'
-import { buildMediaFacts } from '../../../utils/seerrMediaFacts.js'
 import { directPlayReasonLabel, transcodeReasonLabel } from '../../../utils/directPlayReasons.js'
-import { fontFor } from '../../../ui/text.js'
+import { cssShift, fontFor } from '../../../ui/text.js'
 import { textWidth, wrapLines } from '../../../ui/components/details/measure.js'
 import { fileName, fileSizeLine, trackRows, videoLines } from './nouveauFooterFields'
 import { finish, text } from './layout.js'
 import { theme } from '../../../ui/theme.js'
+import { seerrFactsAndStreaming } from '../../../utils/seerrMediaFacts.js'
+import { seerrFactsList } from '../stage/seerrBlock.js'
 
 const GROUP_GAP = 26
 
@@ -28,11 +28,10 @@ export const layoutFooter = (d, x0, y0, width) => {
   const activeSubtitle = d.subtitle >= 0 && subtitles[d.subtitle] ? subtitles[d.subtitle].Index : undefined
   const studios = d.showsSection('studios') ? (it.Studios || []).map((x) => x && x.Name).filter(Boolean) : []
   const showsChips = Boolean(pieces.chips)
-  const showsFacts = Boolean(pieces.facts && sr.details)
-  const showsStreaming = Boolean(pieces.streaming)
+  const { facts, providers } = seerrFactsAndStreaming(sr)
   const o = { rects: [], imgs: [], texts: [] }
   const focusables = []
-  if (!studios.length && !showsChips && !showsFacts && !showsStreaming && !fileSource) return { ...finish(o), focusables, h: 0, activeAudio, activeSubtitle }
+  if (!studios.length && !showsChips && !facts && !providers && !fileSource) return { ...finish(o), focusables, h: 0, activeAudio, activeSubtitle }
 
   let y = y0
   text(o, 'title', x0, y, $L('Details'), 30, 'bold', theme().accentTitles ? theme().accent : theme().onSurface, { lh: 33 })
@@ -71,55 +70,15 @@ export const layoutFooter = (d, x0, y0, width) => {
     y += 53
   }
 
-  if (showsFacts) {
+  if (facts || providers) {
     group('')
-    const facts = buildMediaFacts(sr.details, sr.mediaType)
+    const list = seerrFactsList(facts, providers, 1142, GROUP_GAP)
     const top = y
-    let ly = y + 15
-    const box = { k: 'facts', x: x0, y: top, w: 1142, h: 0, r: 10, color: theme().os(0.06), bw: 1, bc: theme().os(0.12) }
-    o.rects.push(box)
-    for (let i = 0, li = 0; i < facts.length; i += 3, li++) {
-      if (li) {
-        ly += 10
-        o.rects.push({ k: `rule${li}`, x: x0 + 21, y: ly, w: 1100, h: 1, color: theme().os(0.1) })
-        ly += 11
-      }
-      facts.slice(i, i + 3).forEach((f, ci) => {
-        const fx = x0 + 21 + ci * 378
-        if (ci) o.rects.push({ k: `sep${li}-${ci}`, x: fx - 17, y: ly + 18, w: 1, h: 32, color: theme().os(0.1) })
-        text(o, `fl${li}-${ci}`, fx, ly, f.label, 14, 'medium', theme().os(0.6), { lh: 33 })
-        text(o, `fv${li}-${ci}`, fx, ly + 36, f.value, 16, 'bold', theme().onSurface, { lh: 33 })
-      })
-      ly += 69
-    }
-    box.h = ly + 15 - top
-    focusables.push({ k: 'facts', kind: 'facts', row: 2, x: x0, y: top, w: 1142, h: box.h })
-    y = top + box.h
-  }
-
-  if (showsStreaming) {
-    group('')
-    const top = y
-    const box = { k: 'streaming', x: x0, y: top, w: 1142, h: 0, r: 10, color: theme().os(0.06), bw: 1, bc: theme().os(0.12) }
-    o.rects.push(box)
-    text(o, 'streamLabel', x0 + 21, y + 15, $L('Streaming on'), 14, 'medium', theme().os(0.6), { lh: 33 })
-    let px = 21
-    let py = y + 15 + 33 + 10
-    let rowH = 0
-    ;(sr.streamingProviders || []).forEach((p, i) => {
-      if (px + 92 > 21 + 1100) {
-        px = 21
-        py += rowH + 10
-        rowH = 0
-      }
-      o.imgs.push({ k: `sl${i}`, x: x0 + px + 14, y: py, w: 64, h: 64, src: seerrApi.getImageUrl(p.logoPath, 'w92'), r: 12 })
-      const names = wrapLines(p.name || '', 14, 'bold', 92)
-      names.forEach((n, j) => text(o, `sn${i}-${j}`, x0 + px + (92 - textWidth(n, 14, 'bold')) / 2, py + 70 + j * 16.8, n, 14, 'bold', theme().onSurface, { lh: 16.8 }))
-      rowH = Math.max(rowH, 70 + names.length * 16.8)
-      px += 92 + 20
-    })
-    box.h = py + rowH + 10 + 15 - top
-    y = top + box.h
+    o.rects.push(...list.rects.map((r) => ({ ...r, x: x0 + r.x, y: top + r.y })))
+    o.imgs.push(...list.imgs.map((im) => ({ ...im, x: x0 + im.x, y: top + im.y })))
+    o.texts.push(...list.texts.map((t) => ({ ...t, x: Math.round((x0 + t.x) * 100) / 100, y: top + t.y + cssShift(t.size) })))
+    if (facts) focusables.push({ k: 'facts', kind: 'facts', row: 2, x: x0, y: top, w: 1142, h: list.factsH })
+    y = top + list.h
   }
 
   if (fileSource) {
@@ -127,7 +86,7 @@ export const layoutFooter = (d, x0, y0, width) => {
     const name = fileName(fileSource)
     const size = fileSizeLine(fileSource)
     if (name) {
-      const lines = wrapLines(name, 17, 'medium', width).slice(0, 2)
+      const lines = wrapLines(name, 17, 'medium', width, 2)
       lines.forEach((ln, i) => text(o, `file${i}`, x0, y + i * 22.95, ln, 17, 'medium', theme().os(0.9), { lh: 22.95 }))
       y += lines.length * 22.95
     }

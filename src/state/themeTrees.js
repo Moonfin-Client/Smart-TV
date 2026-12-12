@@ -1,0 +1,43 @@
+// Which of the active theme's layout trees draw here. A tree needs the viewer to have taken the
+// theme's layouts with Use the Theme's Layout, and Kids Mode keeps its own simpler screens.
+import { activeThemeId } from '../ui/theme.js'
+import { resolveThemeById } from '../theme/themeRegistry.js'
+import { CATALOGS, screenTree, themeTree } from '../theme/screenLayout.js'
+import { isKidsMode } from '../utils/kidsMode.js'
+
+export const SWITCH = 'themeScreenLayouts'
+
+// Each screen's tree for one theme's screens, worked out once per theme and screen
+const cache = { screens: undefined, trees: {} }
+const treeOf = (screens, screen) => {
+  if (cache.screens !== screens) {
+    cache.screens = screens
+    cache.trees = {}
+  }
+  if (!(screen in cache.trees)) cache.trees[screen] = CATALOGS[screen] ? screenTree(screens, screen, CATALOGS[screen]) : null
+  return cache.trees[screen]
+}
+
+const screensOf = (s) => resolveThemeById(activeThemeId(s)).screens
+
+// Which screens a theme lays out itself on this TV, for the pick prompt and the switch's rows
+export const themeHasTree = (spec, screen) => Boolean(spec && CATALOGS[screen] && themeTree(spec.screens, screen, CATALOGS[screen]))
+export const activeHasTree = (s, screen) => Boolean(treeOf(screensOf(s), screen))
+
+const treesTaken = (s) => s[SWITCH] === true && !isKidsMode(s)
+
+// The details tree, or null for the picked Details Screen Style
+export const detailsTree = (s) => (treesTaken(s) ? treeOf(screensOf(s), 'details') : null)
+
+// The person tree, or null for the person page of the picked Details Screen Style
+export const personTree = (s) => (treesTaken(s) ? treeOf(screensOf(s), 'person') : null)
+
+// The media bar's tree, or null for the picked style. It draws in place of any style but Off.
+export const mediaBarTree = (s) => (treesTaken(s) && s.featuredBarStyle !== 'off' ? treeOf(screensOf(s), 'mediaBar') : null)
+
+// The style the bar is drawn as. A tree is built on the Moonfin slideshow, so whatever sizes, times
+// or peeks the bar treats it as Moonfin.
+export const drawnBarStyle = (s) => (mediaBarTree(s) ? 'moonfin' : s.featuredBarStyle || 'moonfin')
+
+// The style the Details settings follow. A tree draws Stage's parts, so its settings are Stage's.
+export const detailSettingsStyle = (s) => (detailsTree(s) ? 'v6' : s.detailScreenStyle)

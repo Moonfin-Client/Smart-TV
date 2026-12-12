@@ -8,7 +8,7 @@ import StageRail from '../stage/Rail.jsx'
 import StageChips from '../stage/Chips.jsx'
 import SeerrStatusDownloads, { downloadsLayout } from '../../../ui/components/seerr/SeerrStatusDownloads.jsx'
 import { byKey } from '../../../ui/components/details/keyed.js'
-import { textWidth, wrapLines } from '../../../ui/components/details/measure.js'
+import { taglineBlock, textWidth, wrapLines } from '../../../ui/components/details/measure.js'
 import { cssShift, fontFor, uiFont } from '../../../ui/text.js'
 import { theme } from '../../../ui/theme.js'
 import { hex } from '../../../ui/color.js'
@@ -20,6 +20,8 @@ import { actionRow } from '../modern/actions.js'
 import { ACTIONS, resumeLine, stageSubtitle, trackProps } from '../stage/stageRules.js'
 import { stageMetaLine, stagePieces, stageRatings, stageTechLine } from '../stage/layout.js'
 import { collectionStops } from '../stage/stops.js'
+import { TRACKS_ID, createStopFocus, railHandlers } from '../stage/page.jsx'
+import { ROW_GAP } from '../rowSpacing.js'
 import { seerrBlock } from '../stage/seerrBlock.js'
 import { QUICK_LOOK_BUTTON_CAP, quickLookFacts, quickLookFade, quickLookNeighbour, quickLookSurface } from './quickLookRules.js'
 import { SEASON_H, seasonCards } from './seasons.js'
@@ -43,7 +45,6 @@ const FOOT_TOP = 1080 - 36.7 - 76.8 - 13.4
 const SCROLL_H = FOOT_TOP
 const SEASONS_ID = 'quick-look-seasons'
 const OPEN_ID = 'quick-look-open'
-const TRACKS_ID = 'stage-tracks'
 const SLOTS = 3
 const NONE = { x: 0, y: 0, show: false }
 // The scrolling part and its layers take this height when they're made, as views with no size of
@@ -86,16 +87,13 @@ export default function QuickLook(props) {
   // What the drawer holds outside the signals.
   let v = null
   let id = null
-  let behind = []
   let buttons = []
   let pos = {}
-  let rails = {}
   let stops = []
   let contentH = 0
   let root = null
-  let actions = null
-  let chips = null
-  const railRefs = []
+  const m = { rails: {}, behind: [] }
+  const refs = { rails: [] }
 
   const semi = () => uiFont('bold')
   const openLabel = $L('Open full page')
@@ -146,7 +144,7 @@ export default function QuickLook(props) {
           setZone('actions')
           scrollTo(0, false)
           setSeasonCur(0)
-          if (actions) actions.selectFirst()
+          if (refs.actions) refs.actions.selectFirst()
         }
         setOpen(true)
         v = bag
@@ -157,9 +155,9 @@ export default function QuickLook(props) {
         setBackdrop(s.detailsBackdropEnabled !== false && bag.backdropUrl ? bag.backdropUrl : '')
         setFade(scrimSrc(quickLookFade(rgb)))
         const row = actionRow(bag.actionInput, { omitTrackButtons: true, buttonCap: QUICK_LOOK_BUTTON_CAP, overflowAsMenu: true, longLabels: true })
-        behind = row.behind
+        m.behind = row.behind
         buttons = row.buttons
-        props.page.setBehind(behind)
+        props.page.setBehind(row.behind)
         layout()
       })
     })
@@ -179,7 +177,7 @@ export default function QuickLook(props) {
     let y = untrack(backdrop) ? HEADER_H - 56.8 : 106.9
     const origTitle = eligibleOriginalTitle(it)
     const origSub = detailOriginalTitleSubtitle(name, origTitle, s.detailOriginalTitleMode, false)
-    const title = wrapLines(formatInlineTitle(name, origTitle, s.detailOriginalTitleMode), 45, 'bold', w).slice(0, 2)
+    const title = wrapLines(formatInlineTitle(name, origTitle, s.detailOriginalTitleMode), 45, 'bold', w, 2)
     title.forEach((ln, i) => out.texts.push({ k: `t${i}`, x: PAD, y: y + i * 51.75 + cssShift(45), text: ln, size: 45, font: fontFor(ln, 'bold'), color: ink(1, '#ffffffff'), lh: 51.75 }))
     y += title.length * 51.75
     if (origSub) {
@@ -231,10 +229,14 @@ export default function QuickLook(props) {
       out.texts.push({ k: 'pl', x: PAD + 250 + 16.7, y: y + cssShift(20), text: progress.label, size: 20, font: fontFor(progress.label, 'regular'), color: ink(0.75, '#ffffffbf'), lh: 33, maxw: w - 266.7, maxlines: 1 })
       y += 33
     }
+    if (v.tagline) {
+      y += 20
+      y += taglineBlock(v.tagline, 23.4, 35.1, w).draw(out, PAD, y, ink(0.82, '#ffffffd1'))
+    }
     const overview = v.hideDescription ? '' : v.overviewText
     if (overview) {
       y += 20
-      const lines = wrapLines(overview, 23.4, 'regular', w)
+      const lines = wrapLines(overview, 23.4, 'regular', w, 4)
       const shown = lines.slice(0, 3)
       // The third line keeps its wrap and fits its "…" in by cutting characters.
       const clamped = lines.length > 3
@@ -247,7 +249,7 @@ export default function QuickLook(props) {
     }
     const nextPos = {}
     const nextStops = []
-    const chipsH = chips ? chips.draw({ props: trackProps(v), w, shareRow: true }) : 0
+    const chipsH = refs.chips ? refs.chips.draw({ props: trackProps(v), w, shareRow: true }) : 0
     if (chipsH) {
       y += 23.4
       setChipsAt({ x: PAD, y, show: true })
@@ -269,8 +271,8 @@ export default function QuickLook(props) {
     let slot = 0
     collectionStops(v).forEach((cfg) => {
       if (slot >= SLOTS || !cfg.entries.length) return
-      y += 23.4
-      const h = railRefs[slot].draw({ ...cfg, w, bleedRight: 0 })
+      y += ROW_GAP
+      const h = refs.rails[slot].draw({ ...cfg, w, bleedRight: 0 })
       placed[slot] = { x: PAD, y, show: true }
       nextRails[cfg.id] = { slot, cfg }
       nextPos[cfg.id] = { y, h }
@@ -279,7 +281,7 @@ export default function QuickLook(props) {
       slot++
     })
     for (let i = slot; i < SLOTS; i++) {
-      if (railRefs[i]) railRefs[i].draw({ id: `none${i}`, kind: 'poster', entries: [], w, gap: 0, clearance: 0, titleGap: 0 })
+      if (refs.rails[i]) refs.rails[i].draw({ id: `none${i}`, kind: 'poster', entries: [], w, gap: 0, clearance: 0, titleGap: 0 })
       placed[i] = NONE
     }
     setSlots(placed)
@@ -308,7 +310,7 @@ export default function QuickLook(props) {
       y += streaming.h
     }
     nextStops.push(OPEN_ID)
-    rails = nextRails
+    m.rails = nextRails
     pos = nextPos
     stops = nextStops
     contentH = y + 26.7
@@ -317,18 +319,7 @@ export default function QuickLook(props) {
     if (z !== 'actions' && z !== OPEN_ID && !pos[z]) setZone('actions')
   }
 
-  const refFor = (z) => {
-    if (z === 'actions') return actions
-    if (z === TRACKS_ID) return chips
-    const rail = rails[z]
-    return rail ? railRefs[rail.slot] : null
-  }
-  const focusZone = (z) => {
-    setZone(z)
-    const ref = refFor(z)
-    if (ref) ref.setFocus()
-    else if (root) root.setFocus()
-  }
+  const { refFor, focusZone, onAction, onPointerFocus } = createStopFocus({ m, refs, p: props.page, root: () => root, zone: [zone, setZone] })
   // Scrolling to the drawer's top or foot glides where smooth scrolling is on. Scrolling to show a
   // focused row happens at once.
   const scrollTo = (top, smooth) =>
@@ -343,7 +334,7 @@ export default function QuickLook(props) {
   const reveal = (target) => {
     if (target === OPEN_ID) return scrollTo(maxScroll(), true)
     const p = pos[target]
-    if (p && !rails[target]) show(p.y, p.h)
+    if (p && !m.rails[target]) show(p.y, p.h)
   }
   const go = (target) => {
     if (target === ACTIONS) {
@@ -372,10 +363,6 @@ export default function QuickLook(props) {
   const onActionsEdge = (dir) => {
     if (dir === 'down') move(ACTIONS, 'down')
   }
-  const onAction = (actionId) => {
-    if (actionId === 'more') return props.page.openMore(behind)
-    props.page.runAction(actionId)
-  }
   const onChipsEdge = (dir) => {
     if (dir === 'up' || dir === 'down') move(TRACKS_ID, dir)
   }
@@ -383,23 +370,12 @@ export default function QuickLook(props) {
     if (dir === 'up' || dir === 'down') move(railId, dir)
     return true
   }
-  const onRailSelect = (railId, raw) => {
-    if (raw && raw._seerr) return props.page.onSeerrCardSelect(raw)
-    props.page.open(raw)
-  }
-  const onRailLong = (railId, raw) => {
-    if (!raw || raw._seerr) return onRailSelect(railId, raw)
-    props.page.onCellLong({ item: raw, kind: 'card' })
-  }
+  const { onRailSelect, onRailLong, onRailNearEnd } = railHandlers(props.page, () => m.rails)
   const onRailFocus = (railId) => {
-    const rail = rails[railId]
-    const ref = rail && railRefs[rail.slot]
+    const rail = m.rails[railId]
+    const ref = rail && refs.rails[rail.slot]
     const c = ref && ref.cards()[ref.cur()]
     if (c && untrack(zone) === railId) show(pos[railId].y + ref.trackY() + c.y, c.ch)
-  }
-  const onRailNearEnd = (railId) => {
-    const rail = rails[railId]
-    if (rail && rail.cfg.nearEnd) props.page.loadMoreTitles()
   }
 
   props.ref({
@@ -412,17 +388,7 @@ export default function QuickLook(props) {
   return (
     <view
       ref={(n) => (root = n)}
-      // The part the Magic Remote's cursor focuses becomes the zone (app/pointer.js).
-      onPointerFocus={(n) => {
-        const zones = ['actions', TRACKS_ID].concat(Object.keys(rails))
-        for (let p = n; p; p = p.parent) {
-          const z = zones.find((k) => refFor(k) === p)
-          if (z === undefined) continue
-          if (untrack(zone) !== z) focusZone(z)
-          return true
-        }
-        return false
-      }}
+      onPointerFocus={onPointerFocus}
       width={1920}
       height={1080}
       alpha={open() ? 1 : 0}
@@ -460,7 +426,7 @@ export default function QuickLook(props) {
             <Draw list={list()} w={INNER_W} h={TRACK_H} />
             <SeerrStatusDownloads x={dl().x} y={dl().y} bars={dl().bars} />
             <StyledActions
-              ref={(n) => (actions = n)}
+              ref={(n) => (refs.actions = n)}
               variant="start"
               x={act().x}
               y={act().y}
@@ -473,7 +439,7 @@ export default function QuickLook(props) {
               onActionsEdge={onActionsEdge}
             />
             <StageChips
-              ref={(n) => (chips = n)}
+              ref={(n) => (refs.chips = n)}
               x={chipsAt().x}
               y={chipsAt().y}
               alpha={chipsAt().show ? 1 : 0}
@@ -556,7 +522,7 @@ export default function QuickLook(props) {
               </view>
             </view>
             <StageRail
-              ref={(n) => (railRefs[0] = n)}
+              ref={(n) => (refs.rails[0] = n)}
               x={slots()[0].x}
               y={slots()[0].y}
               tokens={props.tokens}
@@ -567,7 +533,7 @@ export default function QuickLook(props) {
               onRailNearEnd={onRailNearEnd}
             />
             <StageRail
-              ref={(n) => (railRefs[1] = n)}
+              ref={(n) => (refs.rails[1] = n)}
               x={slots()[1].x}
               y={slots()[1].y}
               tokens={props.tokens}
@@ -578,7 +544,7 @@ export default function QuickLook(props) {
               onRailNearEnd={onRailNearEnd}
             />
             <StageRail
-              ref={(n) => (railRefs[2] = n)}
+              ref={(n) => (refs.rails[2] = n)}
               x={slots()[2].x}
               y={slots()[2].y}
               tokens={props.tokens}

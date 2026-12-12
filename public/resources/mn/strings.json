@@ -1034,5 +1034,10 @@
     "This theme couldn't be loaded.": "Энэ загварыг ачаалж чадсангүй.",
     "Syncing playback to {groupName}": "{groupName} руу тоглуулахыг синк хийж байна",
     "SyncPlay Group": "SyncPlay Групп",
-    "Options": "Сонголтууд"
+    "Options": "Сонголтууд",
+    "Replay": "Дахин тоглуулах",
+    "Born {date}": "Төрсөн {date}",
+    "Died {date}": "Нас барсан {date}",
+    "Age {age}": "Нас {age}",
+    "Track {number}": "{number}-р дуу"
 }

@@ -1031,5 +1031,10 @@
     "This theme couldn't be loaded.": "Methwyd â llwytho'r thema hon.",
     "Syncing playback to {groupName}": "Wrthi'n cysoni chwarae yn ôl i {groupName}",
     "SyncPlay Group": "Grŵp SyncPlay",
-    "Options": "Opsiynau"
+    "Options": "Opsiynau",
+    "Replay": "Ailchwarae",
+    "Born {date}": "Ganwyd {date}",
+    "Died {date}": "Bu farw {date}",
+    "Age {age}": "Oedran {age}",
+    "Track {number}": "Traciwch {number}"
 }

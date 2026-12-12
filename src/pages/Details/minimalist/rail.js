@@ -16,3 +16,15 @@ export const revealScroll = (scroll, i, cw, gap, n, w, view) => {
   else if (left + cw > view - CLEARANCE) s += left + cw - (view - CLEARANCE)
   return clamp(s, n, cw, gap, w)
 }
+
+// Where a card's text sits under its still: the title, then the runtime and overview when it has
+// them, and `h`, the bottom of the last. `lines(text, size, weight, max)` counts the lines text wraps
+// to at the card's width, up to `max`, and the title and overview stop at two.
+export const cardText = (title, runtime, overview, ih, mt, lines) => {
+  let y = ih + mt.titleTop + Math.min(2, lines(title, mt.title, 'bold', 2)) * mt.title * 1.25
+  const runtimeY = y + mt.smallGap
+  if (runtime) y = runtimeY + mt.smallLh
+  const overviewY = y + mt.smallGap
+  if (overview) y = overviewY + Math.min(2, lines(overview, mt.small, 'regular', 2)) * mt.smallLh
+  return { runtime, runtimeY, overview, overviewY, h: y }
+}

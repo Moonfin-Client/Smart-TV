@@ -1033,5 +1033,10 @@
     "This theme couldn't be loaded.": "Non foi posible cargar este tema.",
     "Syncing playback to {groupName}": "Sincronizando a reprodución con {groupName}",
     "SyncPlay Group": "Grupo SyncPlay",
-    "Options": "Opcións"
+    "Options": "Opcións",
+    "Replay": "Reproducir de novo",
+    "Born {date}": "Nacido {date}",
+    "Died {date}": "Morreu {date}",
+    "Age {age}": "Idade {age}",
+    "Track {number}": "Seguimento {number}"
 }

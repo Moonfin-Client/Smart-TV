@@ -22,9 +22,10 @@ import {
   SECTION_BOOKS, SECTION_CHAPTERS, SECTION_COLLECTION, SECTION_DETAILS, SECTION_DISCOVERY, SECTION_EPISODES, SECTION_EXTRAS, SECTION_PARENT_COLLECTIONS,
   SECTION_PARTS, SECTION_PEOPLE, SECTION_REVIEWS, nouveauSectionOrder, seerrDiscoveryExpected,
 } from './nouveauSections'
+import { ROW_GAP, ROW_TITLE_GAP } from '../rowSpacing.js'
 
-const TITLE_H = 33 + 20
-const CLEARANCE = 20
+// A heading's 33px line, 3px down, then the cards. A focused card's ring stays inside it.
+const TITLE_H = 3 + 33 + ROW_TITLE_GAP
 const LANDSCAPE_DETAILS = 1 + 14 + 20.7 + 16 + 1
 
 // One card's look and size. `w` and `h` are the card's outer box, border included.
@@ -44,7 +45,7 @@ const stillCard = (key, i, w, artH, image, title, subtitle, placeholder, extra) 
 
 // The summary keeps the two lines it wraps to in its fixed box and clips the rest, with no ellipsis.
 const landscapeCard = (entry, i, w, artH, image, nextUpId, settings) => {
-  const overview = entry.Overview && !hidesMediaDescription(entry, settings) ? wrapLines(entry.Overview.replace(/\s+/g, ' '), 15, 'regular', w - 34).slice(0, 2).join('\n') : ''
+  const overview = entry.Overview && !hidesMediaDescription(entry, settings) ? wrapLines(entry.Overview.replace(/\s+/g, ' '), 15, 'regular', w - 34, 2).join('\n') : ''
   return {
     k: `l${i}-${entry.Id}`, idx: i, kind: 'landscape', item: entry, w, artW: w, artH, image: image || '', title: entry.Name || '',
     titleFont: fontFor(entry.Name || '', 'bold'), overview, overviewFont: fontFor(overview), nextUp: Boolean(nextUpId) && entry.Id === nextUpId,
@@ -59,8 +60,8 @@ const landscapeCard = (entry, i, w, artH, image, nextUpId, settings) => {
 const personCard = (person, i, w, avatar, server) => {
   const role = String(person.Role || '').split('\n').filter(Boolean).join(', ')
   const name = person.Name || ''
-  const names = wrapLines(name, 16, 'bold', w)
-  const roles = wrapLines(role, 14, 'regular', w)
+  const names = wrapLines(name, 16, 'bold', w, 2)
+  const roles = wrapLines(role, 14, 'regular', w, 2)
   const nameH = name ? (names.length > 1 ? 41.6 : 33) : 0
   const roleH = role ? (roles.length > 1 ? 36.4 : 33) : 0
   const nameY = avatar + 2 + 16
@@ -85,8 +86,8 @@ function progressOf(entry) {
   return p > 0 && p < 1 ? p : 0
 }
 
-// A rail of cards: its heading, then a track 20px clear above and below the tallest card. An
-// episode's artwork runs 2px past its card (its border), which the track scrolls to as well.
+// A rail of cards: its heading, then a track as tall as the tallest card. An episode's artwork runs
+// 2px past its card (its border), which the track scrolls to as well.
 const rail = (id, title, cards, gap, extra) => {
   if (!cards.length) return null
   let x = 0
@@ -98,7 +99,7 @@ const rail = (id, title, cards, gap, extra) => {
   const trackY = title ? TITLE_H : 0
   return {
     k: `rail:${id}`, id, node: `rail:${id}`, title: title || '', titleFont: fontFor(title || '', 'bold'), cards, gap, trackY,
-    trackH: CLEARANCE * 2 + cardH, h: trackY + CLEARANCE * 2 + cardH, total: x - gap + (cards[0].kind === 'landscape' ? 2 : 0), menu: false, nearEnd: '', startIndex: 0, ...extra,
+    trackH: cardH, h: trackY + cardH, total: x - gap + (cards[0].kind === 'landscape' ? 2 : 0), menu: false, nearEnd: '', startIndex: 0, ...extra,
   }
 }
 
@@ -151,14 +152,21 @@ export const layoutSections = (d, geo, top) => {
   const out = { sections: [], rails: [], seasonBar: null, playlistHeader: null, footerY: 0 }
   let y = top
   sections.forEach((id) => {
-    y += id === SECTION_DETAILS ? 80 : 64
+    y += id === SECTION_DETAILS ? 80 : ROW_GAP
     const sectionTop = y
+    // A rail or the playlist header right under another rail starts ROW_GAP below it.
+    let railEnd = -1
+    const spaced = () => {
+      if (y === railEnd) y += ROW_GAP
+    }
     const add = (r) => {
       if (!r) return
+      spaced()
       r.y = y
       r.sectionTop = sectionTop
       out.rails.push(r)
       y += r.h
+      railEnd = y
     }
     if (id === SECTION_DETAILS) {
       out.footerY = y
@@ -182,14 +190,18 @@ export const layoutSections = (d, geo, top) => {
       add(rail(id, $L('Collection'), collectionCards(d.collectionItems), TV_RAIL_GAP, { menu: true, nearEnd: 'titles', collection: true }))
       if (d.playlistItems.length) {
         const label = sortLabel(d.collectionSort)
+        spaced()
         out.playlistHeader = { y, title: $L('Playlist'), label, labelFont: fontFor(label, 'bold') }
-        y += 51 + 20
+        y += 51 + ROW_TITLE_GAP
         add(rail(`${id}-playlist`, '', landscapes(d.playlistItems), TV_RAIL_GAP, { menu: true, nearEnd: 'items', collection: true, playsArtwork: true }))
       }
+    } else if (id === SECTION_EPISODES && d.seerrSeasons && d.seerrSeasons.length) {
+      // A show only Seerr knows has its seasons in the episodes' place, each opening its request.
+      add(rail(id, $L('Seasons'), posters(d.seerrSeasons), TV_RAIL_GAP))
     } else if (id === SECTION_EPISODES) {
       if (isSeries && d.seasonTabs.length > 1) {
         out.seasonBar = { y, tabs: d.seasonTabs, active: String(d.activeSeason) }
-        y += 63
+        y += 63 + ROW_TITLE_GAP
       }
       add(rail(id, isSeries ? '' : $L('Episodes'), landscapes(d.seasonEpisodes), TV_RAIL_GAP, { menu: true, playsArtwork: true }))
     } else if (id === SECTION_DISCOVERY) {

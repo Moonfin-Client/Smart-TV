@@ -1577,5 +1577,10 @@
     "This theme couldn't be loaded.": "This theme couldn't be loaded.",
     "Syncing playback to {groupName}": "Syncing playback to {groupName}",
     "SyncPlay Group": "SyncPlay Group",
-    "Options": "Options"
+    "Options": "Options",
+    "Replay": "Replay",
+    "Born {date}": "Born {date}",
+    "Died {date}": "Died {date}",
+    "Age {age}": "Age {age}",
+    "Track {number}": "Track {number}"
 }

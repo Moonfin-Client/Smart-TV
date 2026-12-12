@@ -1,5 +1,5 @@
 import $L from '../../../services/i18n.js'
-import { For, batch, createSignal, onCleanup, untrack } from 'solid-js'
+import { For, batch, createSignal, untrack } from 'solid-js'
 import { activeElement } from '@solidtv/solid'
 import Draw from '../stage/Draw.jsx'
 import { emptyList, finishList } from '../stage/Draw.js'
@@ -16,14 +16,15 @@ import { navOnLeft, sideNavRoom, theme } from '../../../ui/theme.js'
 import { hex } from '../../../ui/color.js'
 import { focusNav } from '../../../app/focus.js'
 import { router } from '../../../app/router.js'
-import { getStore } from '../../../state/store.js'
-import { getLogoUrl } from '../../../utils/helpers.js'
+import { usePage } from '../../../app/PageStack.jsx'
+import { pageToolbar } from '../toolbar.js'
 import { scrimSrc } from '../../../utils/scrimImage.js'
 import { isSeerrOnlyItem } from '../../../utils/seerrTarget.js'
 import { actionRow } from '../modern/actions.js'
 import { ACTIONS, NAVBAR, trackProps } from '../stage/stageRules.js'
 import { collectionStops, rowStops, seerrSeasonsStop } from '../stage/stops.js'
 import { seerrBlock } from '../stage/seerrBlock.js'
+import { EPISODES_ID, FACTS_ID, NO_CHIP, SEERR_ID, SeerrChip, TRACKS_ID, createStopFocus, railHandlers } from '../stage/page.jsx'
 import { premiereDim, premiereNeighbour, premiereScrim } from './premiereRules.js'
 import { HERO_PAD_X, VIEW_H, layoutHero, premiereLeft, premiereSkeleton } from './layout.js'
 import { rgbTriplet } from '../../../ui/themeColor.js'
@@ -38,12 +39,6 @@ const FRAME_PAD = { top: 26.7, x: 30, bottom: 30 }
 const EPISODE_CARD = { sidebar: 418, top: 431 }
 const AUTO_BUTTONS = 6
 const SLOTS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
-const TRACKS_ID = 'stage-tracks'
-const FACTS_ID = 'stage-facts'
-const EPISODES_ID = 'minimalist-episodes'
-const SEERR_ID = 'stage-seerr'
-// Scrolled past this, the toolbar along the top fades out.
-const TOOLBAR_HIDES_AT = 24
 
 const NONE = { x: 0, y: 0, show: false }
 const NO_RING = { x: 0, y: 0, w: 0, h: 0, show: false }
@@ -59,7 +54,7 @@ const WHOLE_RING = hex('#ffffffff')
 
 export default function Premiere(props) {
   const page = props.page
-  const store = getStore()
+  const toolbar = pageToolbar(usePage())
   // Clear until the first paint, so the page's skeleton under it shows while the item loads.
   const [bg, setBg] = createSignal('#00000000')
   const [backdrop, setBackdrop] = createSignal('')
@@ -69,11 +64,10 @@ export default function Premiere(props) {
   const [tokens, setTokens] = createSignal(null)
   const [zone, setZone] = createSignal('actions')
   const [has, setHas] = createSignal(false)
-  const [logoProbe, setLogoProbe] = createSignal('')
   const [hero, setHero] = createSignal(emptyList())
   const [seerrList, setSeerrList] = createSignal(emptyList())
   const [seerrPos, setSeerrPos] = createSignal({ ...NONE, w: 0, h: 0 })
-  const [chipRing, setChipRing] = createSignal(NO_RING)
+  const [chipAt, setChipAt] = createSignal(NO_CHIP)
   const [factsRing, setFactsRing] = createSignal(NO_RING)
   // Which of Seerr's two stops has focus, its Genres and Tags chip or its facts, kept for coming back.
   const [seerrPart, setSeerrPart] = createSignal('chip')
@@ -88,13 +82,9 @@ export default function Premiere(props) {
   const frames = byKey(() => frameList().map((f) => ({ ...f, k: f.id })), GONE_FRAME)
 
   // Plain state that nothing needs to react to.
-  const m = { v: null, id: null, logos: {}, pos: {}, rails: {}, stops: [], contentH: VIEW_H, behind: [], buttons: [], laying: false }
+  const m = { v: null, id: null, pos: {}, rails: {}, stops: [], contentH: VIEW_H, behind: [], buttons: [], laying: false }
   let root
-  let actions
-  let chipsRef
-  let factsRef
-  let episodes
-  const rails = []
+  const refs = { rails: [] }
 
   const seerrOn = () => zone() === SEERR_ID && activeElement() === root
 
@@ -113,7 +103,7 @@ export default function Premiere(props) {
           setZone('actions')
           setSeerrPart('chip')
           setScrollTo(0)
-          if (actions) actions.selectFirst()
+          if (refs.actions) refs.actions.selectFirst()
         }
         m.v = v
         setTokens(v.tokens)
@@ -135,26 +125,8 @@ export default function Premiere(props) {
   }
 
   const logoFor = (v) => {
-    if (!v.logoUrl) return null
-    const url = getLogoUrl(v.server, v.item, { maxWidth: 800, quality: 90 })
-    if (!url) return null
-    const logo = m.logos[url] || (m.logos[url] = { url, w: 0, h: 0, failed: false })
-    if (logo.failed) return null
-    if (!logo.w) setLogoProbe(url)
-    return logo.w ? logo : 'pending'
-  }
-  const onLogo = (dim) => {
-    const logo = m.logos[logoProbe()]
-    if (!logo || !dim || !dim.w) return
-    logo.w = dim.w
-    logo.h = dim.h
-    layout()
-  }
-  const onLogoError = () => {
-    const logo = m.logos[logoProbe()]
-    if (!logo) return
-    logo.failed = true
-    layout()
+    const logo = v.logoAt(800)
+    return logo && !logo.w ? 'pending' : logo
   }
 
   // The sections in reading order, each with the title its frame carries. A row of cards carries
@@ -171,7 +143,11 @@ export default function Premiere(props) {
     collectionStops(v).forEach((cfg) => out.push({ id: cfg.id, rail: cfg }))
     out.push({ id: TRACKS_ID, title: $L('Audio & Subtitles') })
     out.push({ id: FACTS_ID, title: $L('Details') })
-    rowStops(v).forEach((cfg) => out.push(cfg.block ? { id: SEERR_ID, block: true } : { id: cfg.id, rail: cfg }))
+    // Seerr's tags, facts and streaming draw together as one block, where the first of them comes
+    rowStops(v).forEach((cfg) => {
+      if (!cfg.panel) out.push({ id: cfg.id, rail: cfg })
+      else if (!out.some((sec) => sec.block)) out.push({ id: SEERR_ID, block: true })
+    })
     return out
   }
 
@@ -218,15 +194,15 @@ export default function Premiere(props) {
       let h = 0
       let whole = false
       if (sec.id === EPISODES_ID) {
-        h = episodes
-          ? episodes.draw({ item: it, settings: s, serverUrl: v.server, seasons: v.lists.seasons, episodes: v.lists.episodes, seriesEpisodes: v.lists.seriesEpisodes, nextUp: v.lists.nextUp[0], w: iw })
+        h = refs.episodes
+          ? refs.episodes.draw({ item: it, settings: s, serverUrl: v.server, seasons: v.lists.seasons, episodes: v.lists.episodes, seriesEpisodes: v.lists.seriesEpisodes, nextUp: v.lists.nextUp[0], w: iw })
           : 0
         if (h) epAt = { x: ix, y: inner, show: true }
       } else if (sec.id === TRACKS_ID) {
-        h = chipsRef ? chipsRef.draw({ props: trackProps(v), w: iw, shareRow: false }) : 0
+        h = refs.chips ? refs.chips.draw({ props: trackProps(v), w: iw, shareRow: false }) : 0
         if (h) chipsAt = { x: ix, y: inner, show: true }
       } else if (sec.id === FACTS_ID) {
-        h = factsRef ? factsRef.draw({ item: it.Type === 'BoxSet' ? { ...it, People: v.lists.cast } : it, showsSection: v.showsSection, w: iw, weighByText: true }) : 0
+        h = refs.facts ? refs.facts.draw({ item: it.Type === 'BoxSet' ? { ...it, People: v.lists.cast } : it, showsSection: v.showsSection, w: iw, weighByText: true }) : 0
         if (h) factsAt = { x: ix, y: inner, show: true }
       } else if (sec.block) {
         block = seerrBlock(v.seerr, { sectionTitle: true })
@@ -235,8 +211,8 @@ export default function Premiere(props) {
           whole = !block.chip
           seerrAt = { x: ix, y: inner, show: true, w: iw, h: block.h }
         }
-      } else if (sec.rail && slot < SLOTS.length && sec.rail.entries.length && rails[slot]) {
-        h = rails[slot].draw({ ...sec.rail, w: iw, bleed: FRAME_PAD.x, bleedRight: FRAME_PAD.x, sectionTitle: true })
+      } else if (sec.rail && slot < SLOTS.length && sec.rail.entries.length && refs.rails[slot]) {
+        h = refs.rails[slot].draw({ ...sec.rail, w: iw, bleed: FRAME_PAD.x, bleedRight: FRAME_PAD.x, sectionTitle: true })
         slotPos[slot] = { x: ix, y: inner }
         railRefs[sec.id] = { slot, cfg: sec.rail }
         slot++
@@ -255,14 +231,15 @@ export default function Premiere(props) {
     setEp(epAt)
     setChips(chipsAt)
     setFacts(factsAt)
-    setSeerrList(block ? finishList(block.list) : emptyList())
-    setChipRing(block && block.chip ? { ...block.chip, show: true } : NO_RING)
+    // The chip draws on its own, so it can grow with focus in the theme's chip colors.
+    setSeerrList(block ? finishList({ ...block.list, rects: block.list.rects.filter((r) => r.k !== 'chip'), texts: block.list.texts.filter((tx) => tx.k !== 'chipText') }) : emptyList())
+    setChipAt(block && block.chip ? { ...block.chip, show: true, text: CHIP_LABEL(), font: fontFor(CHIP_LABEL(), 'regular') } : NO_CHIP)
     const factsBox = block && block.chip && block.list.rects.find((r) => r.k === 'facts')
     setFactsRing(factsBox ? { ...factsBox, show: true } : NO_RING)
     if (!factsBox) setSeerrPart('chip')
     setSeerrPos(seerrAt || { ...NONE, w: 0, h: 0 })
     for (let i = slot; i < SLOTS.length; i++) {
-      if (rails[i]) rails[i].draw({ id: `none${i}`, kind: 'poster', entries: [], w: iw, gap: 0, clearance: 0, titleGap: 0 })
+      if (refs.rails[i]) refs.rails[i].draw({ id: `none${i}`, kind: 'poster', entries: [], w: iw, gap: 0, clearance: 0, titleGap: 0 })
       slotPos[i] = NONE
     }
     setSlots(slotPos)
@@ -280,37 +257,9 @@ export default function Premiere(props) {
     if (zone() !== 'actions' && !pos[zone()]) setZone('actions')
   }
 
-  const refFor = (z) => {
-    if (z === 'actions') return actions
-    if (z === TRACKS_ID) return chipsRef
-    if (z === FACTS_ID) return factsRef
-    if (z === EPISODES_ID) return episodes
-    const rail = m.rails[z]
-    return rail ? rails[rail.slot] : null
-  }
-  const focusZone = (z) => {
-    setZone(z)
-    const c = refFor(z)
-    if (c) c.setFocus()
-    // Seerr's chip is drawn here, so this style's root holds focus for it.
-    else if (root) root.setFocus()
-  }
-  // A key that reaches the root while a part should hold focus means focus landed here instead, so
-  // it goes back where it was.
-  const lost = () => {
-    const z = zone()
-    if (z === SEERR_ID || activeElement() !== root || !refFor(z)) return false
-    focusZone(z)
-    return true
-  }
-  const showToolbar = () => {
-    if (!navOnLeft()) store.navVisible = scroll() <= TOOLBAR_HIDES_AT
-  }
-  const setScroll = (next) => {
-    const max = Math.max(0, m.contentH - VIEW_H)
-    setScrollTo(Math.max(0, Math.min(max, next)))
-    showToolbar()
-  }
+  const { focusZone, lost, setScroll, onAction, onBack, onPointerFocus } = createStopFocus({
+    m, refs, p: page, root: () => root, zone: [zone, setZone], scroll: [scroll, setScrollTo], toolbar, moreFrame: MORE_FRAME,
+  })
   // Focus lands, then the section is brought up near the top of the screen, so the page reads down
   // one section at a time.
   const focusStop = (id) => {
@@ -349,37 +298,15 @@ export default function Premiere(props) {
   }
   const vertical = (dir) => dir === 'up' || dir === 'down'
 
-  const onAction = (id) => {
-    if (id === 'more') return page.openMore(m.behind, MORE_FRAME)
-    page.runAction(id)
-  }
-  const onRailSelect = (id, raw) => {
-    if (id === 'stage-seasons') return page.onSeerrSeasonSelect(raw.seasonNumber)
-    if (id === 'stage-cast') return router.to(`/person/${raw.Id}`)
-    if (id === 'stage-extras') return page.playItem(raw, false)
-    if (raw && raw._seerr) return page.onSeerrCardSelect(raw)
-    page.open(raw)
-  }
-  const onRailLong = (id, raw) => {
-    const rail = m.rails[id]
-    if (!rail || !rail.cfg.menu || !raw || raw._seerr) return onRailSelect(id, raw)
-    page.onCellLong({ item: raw, kind: 'card' })
-  }
-  const onRailNearEnd = (id) => {
-    const rail = m.rails[id]
-    if (rail && rail.cfg.nearEnd) page.loadMoreTitles()
-  }
+  const { onRailSelect, onRailLong, onRailNearEnd } = railHandlers(page, () => m.rails)
 
   // The page focuses this style whenever it comes back to it, a closed dialog included.
   const setFocus = () => {
-    showToolbar()
+    toolbar.follow(untrack(scroll))
     if (zone() !== SEERR_ID) focusZone(zone())
     else if (root) root.setFocus()
   }
   props.ref({ paint, setFocus, skeletonBoxes })
-  onCleanup(() => {
-    if (!navOnLeft()) store.navVisible = true
-  })
 
   const here = () => activeElement() === root
   const seerrChip = () => zone() === SEERR_ID && m.pos[SEERR_ID] && !m.pos[SEERR_ID].whole
@@ -393,17 +320,7 @@ export default function Premiere(props) {
   return (
     <view
       ref={root}
-      // The part the Magic Remote's cursor focuses becomes the zone (app/pointer.js).
-      onPointerFocus={(n) => {
-        const zones = ['actions', TRACKS_ID, FACTS_ID, EPISODES_ID].concat(Object.keys(m.rails))
-        for (let p = n; p; p = p.parent) {
-          const z = zones.find((k) => refFor(k) === p)
-          if (z === undefined) continue
-          if (untrack(zone) !== z) focusZone(z)
-          return true
-        }
-        return false
-      }}
+      onPointerFocus={onPointerFocus}
       width={1920}
       height={1080}
       color={bg()}
@@ -428,21 +345,8 @@ export default function Premiere(props) {
         if (!lost() && here() && seerrChip() && seerrPart() === 'chip') page.onSeerrPiece('chips')
         return true
       }}
-      onBack={() => {
-        if (!navOnLeft()) store.navVisible = true
-        return false
-      }}
+      onBack={onBack}
     >
-      <view
-        width={1}
-        height={1}
-        alpha={0.001}
-        src={logoProbe() || undefined}
-        onEvent={{
-          loaded: (_, e) => onLogo(e && e.dimensions),
-          failed: () => onLogoError(),
-        }}
-      />
       <view transition={SMOOTH_SCROLL ? SCROLL : undefined} y={-scroll()} width={1920} height={trackH()}>
         <view alpha={backdrop() ? 1 : 0} width={1920} height={1080} src={backdrop() || undefined} textureOptions={BACKDROP_FIT} />
         <view alpha={scrim() ? 1 : 0} width={1920} height={1080} src={scrim() || undefined} />
@@ -466,7 +370,7 @@ export default function Premiere(props) {
           <Draw list={hero()} w={1920} h={1080} />
           <SeerrStatusDownloads x={dl().x} y={dl().y} bars={dl().bars} />
           <StyledActions
-            ref={(n) => (actions = n)}
+            ref={(n) => (refs.actions = n)}
             variant="centered"
             x={act().x}
             y={act().y}
@@ -480,7 +384,7 @@ export default function Premiere(props) {
             onActionsEdge={(dir) => (vertical(dir) ? move(ACTIONS, dir) : sideways(dir))}
           />
           <StageChips
-            ref={(n) => (chipsRef = n)}
+            ref={(n) => (refs.chips = n)}
             x={chips().x}
             y={chips().y}
             alpha={chips().show ? 1 : 0}
@@ -489,7 +393,7 @@ export default function Premiere(props) {
             onChipsEdge={(dir) => (vertical(dir) ? move(TRACKS_ID, dir) : sideways(dir))}
           />
           <StageFacts
-            ref={(n) => (factsRef = n)}
+            ref={(n) => (refs.facts = n)}
             x={facts().x}
             y={facts().y}
             alpha={facts().show ? 1 : 0}
@@ -499,7 +403,7 @@ export default function Premiere(props) {
             onFactsStudio={(name) => router.to('/library/all', { studioName: name })}
           />
           <Episodes
-            ref={(n) => (episodes = n)}
+            ref={(n) => (refs.episodes = n)}
             large
             cardW={cardW()}
             bleedRight={30}
@@ -516,21 +420,7 @@ export default function Premiere(props) {
           />
           <view x={seerrPos().x} y={seerrPos().y} width={seerrPos().w} height={seerrPos().h} alpha={seerrPos().show ? 1 : 0}>
             <Draw list={seerrList()} w={seerrPos().w} h={seerrPos().h} />
-            <view
-              alpha={seerrOn() && seerrPart() === 'chip' && chipRing().show ? 1 : 0}
-              x={chipRing().x}
-              y={chipRing().y}
-              width={chipRing().w}
-              height={53}
-              pivot={0.5}
-              scale={1.05}
-              borderRadius={26.5}
-              color="#4b5563ff"
-            >
-              <text x={20} y={10 + cssShift(14)} fontFamily={fontFor(CHIP_LABEL(), 'regular')} fontSize={14} lineHeight={33} color="#ffffffff">
-                {CHIP_LABEL()}
-              </text>
-            </view>
+            <SeerrChip chip={chipAt()} on={seerrOn() && seerrPart() === 'chip'} />
             <view
               alpha={seerrOn() && seerrPart() === 'facts' ? 1 : 0}
               x={factsRing().x}
@@ -544,7 +434,7 @@ export default function Premiere(props) {
           </view>
           {SLOTS.map((i) => (
             <StageRail
-              ref={(n) => (rails[i] = n)}
+              ref={(n) => (refs.rails[i] = n)}
               x={slots()[i].x}
               y={slots()[i].y}
               tokens={tokens()}

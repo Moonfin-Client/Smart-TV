@@ -9,8 +9,10 @@ import { focusNav } from '../../../app/focus.js'
 import { holdPress } from '../../../utils/longPress.js'
 import { effectiveSeason, groupEpisodesBySeason, seasonOptions } from '../nouveau/nouveauSeasons.js'
 import { minimalistCardUrl } from './minimalistRules.js'
+import { hidesMediaDescription } from '../detailsMedia.js'
+import { formatDuration } from '../../../utils/helpers.js'
 import EpisodeCard, { cardMetrics } from './EpisodeCard.jsx'
-import { railScroll, revealScroll } from './rail.js'
+import { cardText, railScroll, revealScroll } from './rail.js'
 import { pointerFocus } from '../../../app/pointer.js'
 
 // Season tabs over a rail of episode cards, and nothing else. A tab picks the season and the rail
@@ -20,8 +22,9 @@ import { pointerFocus } from '../../../app/pointer.js'
 // width, 350 by default, a small card is always 266), `bleedRight` (how far the rail runs on past
 // `w` into the margin on its right), `leftEdge` (the host has something of its own to the left,
 // which then takes Left off the first tab or card, otherwise Left goes to a sidebar or, on a card,
-// wraps), `tokens`, `x`, `y`, `alpha`.
-// Its node has draw({item, settings, serverUrl, seasons, episodes, seriesEpisodes, nextUp, w}), which lays
+// wraps), `minimalist` (Minimalist's own page, where a card shows its description, runtime and
+// progress only with the Minimalist Episode Details setting on), `tokens`, `x`, `y`, `alpha`.
+// Its node has draw({item, settings, serverUrl, seasons, episodes, seriesEpisodes, nextUp, seerrSeasons, w}), which lays
 // the section out in `w` and returns its height (0 with no episodes to show), contentHeight(), the
 // height draw() last returned, hasTabs(), enter() and setFocus() (where it last left off, else its
 // top), enterTabs(at) and enterRail().
@@ -29,7 +32,6 @@ import { pointerFocus } from '../../../app/pointer.js'
 // onEpisodeSelect(ep) on OK, onEpisodeLong(ep) on a held OK when given, onEpisodesFocus({y, h}) as
 // a part takes focus, in section pixels, onEpisodesResize(h) when a picked season changes it, and
 // onSeasonShown(number) on every draw with the season the rail shows.
-const CLEARANCE = 20
 const SMALL = { w: 266, gap: 20, barH: 63, barGap: 18 }
 const LARGE = { gap: 34, barH: 73, barGap: 10 }
 // The card title steps up a size from this width.
@@ -43,7 +45,8 @@ const largePillW = (label, on) => 25 + textWidth(label, 21.7, on ? 'bold' : 'med
 const NO_PICK = { x: 0, w: 0 }
 const GONE = {
   k: '', idx: -2, x: 0, img: '', title: '', titleFont: 'roboto', titleShift: 0, num: null, numText: '', numFont: 'roboto', numW: 0,
-  played: false, current: false, item: null,
+  played: false, current: false, item: null, progress: 0, barX: 0, runtime: '', runtimeFont: 'roboto', runtimeY: 0, overview: '',
+  overviewFont: 'roboto', overviewY: 0, smallShift: 0,
 }
 const DEFAULT_TOKENS = { accent: '#0a84ffff', onAccent: '#ffffffff', focus: '#00a4dcff', os: (a) => `#ffffff${Math.round(a * 255).toString(16)}` }
 
@@ -109,7 +112,8 @@ export default function Episodes(props) {
       const arrivedIn = m.openedIn != null ? m.openedIn : startEp ? startEp.ParentIndexNumber : undefined
       const season = effectiveSeason(numbers, m.picked, arrivedIn)
       if (props.onSeasonShown) props.onSeasonShown(season)
-      const list = groups.get(season) || []
+      // A show only Seerr knows has its seasons in the episodes' place, each opening its request.
+      const list = d.seerrSeasons && d.seerrSeasons.length ? d.seerrSeasons : groups.get(season) || []
       m.list = list
       const showsTabs = numbers.length > 1
       const large = Boolean(props.large)
@@ -146,12 +150,25 @@ export default function Episodes(props) {
         setBox({ h: 0, railY: 0, railH: 0, cardH: 0, trackW: 0, cw, ih, m: mt })
         return 0
       }
-      const lines = Math.max(...list.map((ep) => Math.min(2, wrapLines(ep.Name || '', mt.title, 'bold', cw).length)))
-      const cardH = ih + mt.titleTop + lines * mt.title * 1.25
+      // Under the still each card stacks its title, runtime and overview, and the tallest sets the rail's height.
+      const details = !props.minimalist || (d.settings && d.settings.minimalistEpisodeDetails === true)
+      const lines = (s, size, weight, max) => wrapLines(s, size, weight, cw, max).length
+      const text = list.map((ep) =>
+        cardText(
+          ep.Name || '',
+          details && ep.RunTimeTicks ? formatDuration(ep.RunTimeTicks) : '',
+          details && ep.Overview && !hidesMediaDescription(ep, d.settings) ? ep.Overview.replace(/\s+/g, ' ').trim() : '',
+          ih,
+          mt,
+          lines,
+        ),
+      )
+      const cardH = Math.max(...text.map((x) => x.h))
       const barH = large ? LARGE.barH : SMALL.barH
       const barGap = large ? LARGE.barGap : SMALL.barGap
       const railTop = showsTabs ? barH + barGap : 0
-      const railH = cardH + CLEARANCE * 2
+      // A focused card's ring stays inside it, so the rail is only as tall as its cards.
+      const railH = cardH
       m.railTop = railTop
       m.barH = barH
       const current = it.Type === 'Episode' ? it.Id : null
@@ -160,26 +177,39 @@ export default function Episodes(props) {
       setCards(
         list.map((ep, i) => {
           const num = ep.IndexNumber != null ? String(ep.IndexNumber) : null
+          const numW = num ? textWidth(num, mt.num, 'bold') : 0
+          const pct = (ep.UserData && ep.UserData.PlayedPercentage) || 0
+          const tx = text[i]
           return {
             k: ep.Id,
             idx: i,
             x: i * (cw + gap),
-            img: minimalistCardUrl(d.serverUrl, ep, url) || '',
+            img: ep._externalPosterUrl || minimalistCardUrl(d.serverUrl, ep, url) || '',
             title: ep.Name || '',
             titleFont: fontFor(ep.Name || '', 'bold'),
             titleShift: cssShift(mt.title),
             num,
             numText: num || '',
             numFont: fontFor(num || '', 'bold'),
-            numW: num ? textWidth(num, mt.num, 'bold') : 0,
+            numW,
             played: Boolean(ep.UserData && ep.UserData.Played),
             current: ep.Id === current,
             item: ep,
+            // The bar runs beside the number, clear of it by the inset.
+            progress: details && pct > 0 && pct < 100 ? pct / 100 : 0,
+            barX: num ? mt.inset + numW + mt.numPad * 2 + mt.inset : mt.inset,
+            runtime: tx.runtime,
+            runtimeFont: fontFor(tx.runtime, 'regular'),
+            runtimeY: tx.runtimeY,
+            overview: tx.overview,
+            overviewFont: fontFor(tx.overview, 'regular'),
+            overviewY: tx.overviewY,
+            smallShift: cssShift(mt.small),
           }
         }),
       )
       const h = railTop + railH
-      setBox({ h, railY: railTop + CLEARANCE, railH, cardH, trackW: list.length * (cw + gap) - gap, cw, ih, m: mt })
+      setBox({ h, railY: railTop, railH, cardH, trackW: list.length * (cw + gap) - gap, cw, ih, m: mt })
       // The start card, where the rail opens and is entered, is picked once, so a next up that moves
       // on, or lands after the viewer picked a season or entered the rail, leaves the rail be.
       if (m.openedIn == null && m.picked == null && startEp && list.some((ep) => ep.Id === startEp.Id)) {
@@ -403,10 +433,9 @@ export default function Episodes(props) {
           alpha={barFocused() ? 1 : 0}
         />
       </view>
-      <view y={box().railY - CLEARANCE} width={viewW()} height={box().railH} clipping>
+      <view y={box().railY} width={viewW()} height={box().railH} clipping>
         <view
           x={-scroll()}
-          y={CLEARANCE}
           width={Math.max(1, box().trackW)}
           height={Math.max(1, box().cardH)}
           // The rail slides to its focused episode, so the Magic Remote's cursor rings one and a click

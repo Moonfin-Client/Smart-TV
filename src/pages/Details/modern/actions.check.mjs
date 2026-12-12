@@ -2,14 +2,18 @@
 import assert from 'node:assert/strict'
 import { registerHooks } from 'node:module'
 
-// The app's modules lean on Vite for imports without an extension.
+// The app's modules lean on Vite for imports without an extension. Classic's trailer search stands
+// in for the server modules it reads.
+const STUB = `data:text/javascript,${encodeURIComponent("export const getServerType = () => 'jellyfin'; export const searchesForTrailer = (it) => it.Type === 'Movie'")}`
 registerHooks({
   resolve(spec, ctx, next) {
+    if (/services\/(jellyfinApi|youtubeTrailer)(\.js)?$/.test(spec)) return { url: STUB, shortCircuit: true }
     if (spec.startsWith('.') && !/\.m?js$/.test(spec)) spec += '.js'
     return next(spec, ctx)
   },
 })
 const { actionRow } = await import('./actions.js')
+const { classicActions } = await import('../classic/actions.js')
 
 const idle = { showsRequest: false, showsRequest4k: false, showsWatchlist: false, showsReportIssue: false, showsManageSlot: false }
 const movie = { Id: 'm', Type: 'Movie', MediaType: 'Video', UserData: {}, CanDelete: false }
@@ -73,5 +77,16 @@ assert.equal(row.buttons[2].label, 'Basement')
 row = actionRow({ ...base, serverName: 'Basement', settings: {} }, { omitTrackButtons: true, buttonCap: 5, overflowAsMenu: true })
 assert.deepEqual(ids(row).slice(0, 2), ['play', 'server'])
 assert.ok(ids(actionRow({ ...base, seerrOnly: true, serverName: 'Basement', settings: {} })).indexOf('server') < 0)
+
+// Classic draws the same catalog, with each picker's setting and the watched and favorite marks,
+// the page's trailer rule and no Change Artwork.
+const stream = (Type, DisplayTitle) => ({ Type, DisplayTitle })
+const sourced = { ...movie, LocalTrailerCount: 0, UserData: { Played: true }, MediaSources: [{ Name: '4K', MediaStreams: [stream('Audio', 'English'), stream('Audio', 'French'), stream('Subtitle', 'Danish')] }] }
+const classic = classicActions({ ...base, item: sourced, hasMultipleVersions: true, canChangeArtwork: true, settings: {} }, { version: 0, audio: 1, subtitle: -1 })
+assert.deepEqual(ids(classic), ['play', 'version', 'audio', 'subtitles', 'trailer', 'watched', 'favorite', 'personalRating', 'playlist', 'collection'])
+assert.deepEqual(classic.buttons.slice(1, 4).map((b) => b.detail), ['4K', 'French', 'Off'])
+assert.equal(classic.buttons[5].state, 'watched')
+assert.ok(ids(classicActions({ ...base, item: { ...sourced, Type: 'Series' }, settings: {} }, { version: 0, audio: 0, subtitle: 0 })).indexOf('trailer') >= 0)
+assert.ok(ids(classicActions({ ...base, hasTrailer: false, item: sourced, settings: {} }, { version: 0, audio: 0, subtitle: 0 })).indexOf('trailer') < 0)
 
 console.log('actions ok')

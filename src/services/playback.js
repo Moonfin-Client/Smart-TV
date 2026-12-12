@@ -1,6 +1,6 @@
 import * as jellyfinApi from './jellyfinApi';
 import {getDeviceProfile, getDeviceCapabilities} from './deviceProfile';
-import {getPlayMethod, getMimeType, isAudioStreamPlayable, canRenderEmbeddedPgsInBand, rendersSubtitleInHost} from './video';
+import {getPlayMethod, getMimeType, isAudioStreamPlayable, isVideoAudioPlayable, canRenderEmbeddedPgsInBand, rendersSubtitleInHost} from './video';
 import {getFromStorage} from './storage';
 import {siloServerKey} from './siloSession';
 import {selectCompatibleAlternateAudio} from '../utils/alternateAudio';
@@ -626,9 +626,12 @@ export const getPlaybackInfo = async (itemId, options = {}) => {
 	// their preferred subtitle language and SubtitleMode.
 	const sentSubtitleStreamIndex = hasExplicitSubtitle ? subtitleStreamIndex : undefined;
 	// Burning a subtitle in means encoding the video, and a transcoding profile that only offers
-	// AV1 would ask for an AV1 encode most servers can't do, so it sits those requests out.
-	if (requestedSubStream && subtitleStreamIndex >= 0 &&
-			(isBurnInSubtitleCodec(requestedSubStream.Codec) || isPgsSubtitleCodec(requestedSubStream.Codec))) {
+	// AV1 would ask for an AV1 encode most servers can't do, so it sits those requests out. It sits
+	// out a fallback from AV1 the TV refused too, since the server would only copy that AV1 into it.
+	const refusedAv1 = directRefused &&
+		(playing?.mediaSource || chosenSource)?.MediaStreams?.some((s) => s.Type === 'Video' && s.Codec === 'av1');
+	if (refusedAv1 || (requestedSubStream && subtitleStreamIndex >= 0 &&
+			(isBurnInSubtitleCodec(requestedSubStream.Codec) || isPgsSubtitleCodec(requestedSubStream.Codec)))) {
 		deviceProfile = {...deviceProfile, TranscodingProfiles: deviceProfile.TranscodingProfiles?.filter((p) => p.VideoCodec !== 'av1')};
 	}
 	if (serverType === 'silo') {
@@ -753,7 +756,8 @@ export const getPlaybackInfo = async (itemId, options = {}) => {
 	// sends to the server for conversion counts as unplayable, since with no track named the
 	// server can direct play it without ever checking the audio.
 	let audioStreamIndex = options.audioStreamIndex;
-	const playableAudio = (s) => isAudioStreamPlayable(s, capabilities, passthroughSettings, mediaSource.Container || '')
+	const inVideo = mediaSource.MediaStreams?.some((s) => s.Type === 'Video');
+	const playableAudio = (s) => (inVideo ? isVideoAudioPlayable : isAudioStreamPlayable)(s, capabilities, passthroughSettings, mediaSource.Container || '')
 		&& !transcodesAudioCodec(storedSettings, s?.Codec);
 	if (audioStreamIndex == null && mediaSource.DefaultAudioStreamIndex != null) {
 		const defaultAudioStream = mediaSource.MediaStreams?.find(
@@ -1679,7 +1683,7 @@ export const canPlayAudioStreamNatively = async (stream, options = {}) => {
 	if (!stream) return false;
 	const capabilities = currentSession?.capabilities || await getDeviceCapabilities(options);
 	const passthroughSettings = await getPlaybackAudioSettings(options);
-	return isAudioStreamPlayable(stream, capabilities, passthroughSettings);
+	return isVideoAudioPlayable(stream, capabilities, passthroughSettings);
 };
 
 // For a native track switch, which needs no reload.

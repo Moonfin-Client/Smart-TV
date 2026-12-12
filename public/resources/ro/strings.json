@@ -2362,5 +2362,10 @@
     "This theme couldn't be loaded.": "Această temă nu a putut fi încărcată.",
     "Syncing playback to {groupName}": "Se sincronizează redarea cu {groupName}",
     "SyncPlay Group": "Grup SyncPlay",
-    "Options": "Opțiuni"
+    "Options": "Opțiuni",
+    "Replay": "Redă din nou",
+    "Born {date}": "Născut {date}",
+    "Died {date}": "Decedat la {date}",
+    "Age {age}": "Vârsta {age}",
+    "Track {number}": "Piesa {number}"
 }

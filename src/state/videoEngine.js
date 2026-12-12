@@ -378,10 +378,10 @@ const openVideo = async (o) => {
   // resume waits for that frame.
   const afterFrame = startAt > 0 && !isHls && resumesAfterFirstFrame(source)
   const src = startAt > 0 && !afterFrame ? `${url}#t=${streamStart}` : url
-  // The Fire TV WebView's own HLS player keeps what it has played, so a high bitrate remux runs the
+  // The Fire TV WebView's own HLS player keeps what it has played, so a high bitrate remux or a live channel runs the
   // stick out of memory. hls.js can't read a Plex stream there though. A Silo copy grows as it's
   // copied, and webOS's own player takes it for live and can't start or seek it.
-  const nativeHlsOk = !o.forceHlsJs && !(isVega() && !o.isLive && !isPlexUrl(url)) && !!video.canPlayType('application/x-mpegURL').replace(/no/, '')
+  const nativeHlsOk = !o.forceHlsJs && !(isVega() && !isPlexUrl(url)) && !!video.canPlayType('application/x-mpegURL').replace(/no/, '')
   const growingCopy = isHls && !!source.SiloDelivery && line.viaServer
   while (video.firstChild) video.removeChild(video.firstChild)
   video.removeAttribute('src')
@@ -733,6 +733,7 @@ const openAvplay = async (o) => {
     ondrmevent: () => {},
   })
   let prepTimer
+  const prepAt = Date.now()
   try {
     await Promise.race([tz.avplayPrepare(), new Promise((_, reject) => (prepTimer = setTimeout(() => reject(new Error('Stream preparation timed out')), START_TIMEOUT_MS)))])
   } finally {
@@ -743,6 +744,7 @@ const openAvplay = async (o) => {
   // Some firmware resets the display during prepare.
   applyAvDisplay()
   const durMs = tz.avplayGetDuration() || 0
+  serverLogger.playback('Playback: stream prepared', { waitedMs: Date.now() - prepAt, durationMs: durMs })
   // A Silo copy's playlist lists only what Silo has made so far, so the title's runtime stands.
   avDuration = line.viaServer && line.runTime > 1 ? line.runTime : durMs > 0 ? durMs / 1000 + line.offset : 0
   emit('duration', avDuration)
@@ -759,10 +761,17 @@ const openAvplay = async (o) => {
     tz.avplayPlay()
     avPaused = false
     screen(true)
+    serverLogger.playback('Playback: play issued', { state: tz.avplayGetState() })
     if (!o.isLive && !isTranscode && !line.viaServer) watchStall(mine)
     later(() => {
       if (mine === gen && !moved && tz.avplayGetState() === 'PLAYING') settle()
     }, SETTLE_MS + 500)
+    // A set can take the play and never start, which would leave the spinner up for good.
+    later(() => {
+      if (mine !== gen || moved || lastError) return
+      lastError = { code: null, message: `never started, AVPlay ${tz.avplayGetState()}` }
+      emit('error', { ...lastError, kind: 'start' })
+    }, STALL_MS)
     if (pendingTracks) pendingTracks.deadline = Date.now() + 5000
     if (deferredMs != null) later(runDeferred, 1500)
     if (postPlayMs > 0 && !o.hold) {

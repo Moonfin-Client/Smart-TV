@@ -1033,5 +1033,10 @@
     "This theme couldn't be loaded.": "මෙම තේමාව පූරණය කළ නොහැකි විය.",
     "Syncing playback to {groupName}": "{groupName} වෙත ධාවනය සමමුහුර්ත කරමින්",
     "SyncPlay Group": "SyncPlay සමූහය",
-    "Options": "විකල්ප"
+    "Options": "විකල්ප",
+    "Replay": "නැවත වාදනය",
+    "Born {date}": "උපත {date}",
+    "Died {date}": "මිය ගියේ {date}",
+    "Age {age}": "වයස {age}",
+    "Track {number}": "ගීතය {number}"
 }

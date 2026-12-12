@@ -14,7 +14,7 @@ const ADULTS_ONLY = 60;
 // the explicitly unrated bucket, so an unfamiliar board still lands somewhere
 // stable.
 const UNRECOGNIZED = 500;
-const RATING_UNRATED = 999;
+export const RATING_UNRATED = 999;
 
 const EXACT_SEVERITIES = {
 	'UNRATED': RATING_UNRATED,

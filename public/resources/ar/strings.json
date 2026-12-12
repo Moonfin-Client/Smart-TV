@@ -1068,5 +1068,10 @@
     "This theme couldn't be loaded.": "تعذّر تحميل هذه السمة.",
     "Syncing playback to {groupName}": "جارٍ مزامنة التشغيل مع {groupName}",
     "SyncPlay Group": "SyncPlay المجموعة",
-    "Options": "الخيارات"
+    "Options": "الخيارات",
+    "Replay": "إعادة التشغيل",
+    "Born {date}": "ولد {date}",
+    "Died {date}": "مات {date}",
+    "Age {age}": "العمر {age}",
+    "Track {number}": "تتبع {number}"
 }

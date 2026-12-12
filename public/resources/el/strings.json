@@ -1050,5 +1050,10 @@
     "This theme couldn't be loaded.": "Δεν ήταν δυνατή η φόρτωση αυτού του θέματος.",
     "Syncing playback to {groupName}": "Συγχρονισμός αναπαραγωγής με {groupName}",
     "SyncPlay Group": "SyncPlay Ομάδα",
-    "Options": "Επιλογές"
+    "Options": "Επιλογές",
+    "Replay": "Επανάληψη",
+    "Born {date}": "Γεννήθηκε {date}",
+    "Died {date}": "Πέθανε {date}",
+    "Age {age}": "Ηλικία {age}",
+    "Track {number}": "Παρακολούθηση {number}"
 }

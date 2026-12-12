@@ -1200,5 +1200,10 @@
     "This theme couldn't be loaded.": "Dette tema kunne ikke indlæses.",
     "Syncing playback to {groupName}": "Synkroniserer afspilning til {groupName}",
     "SyncPlay Group": "SyncPlay gruppe",
-    "Options": "Indstillinger"
+    "Options": "Indstillinger",
+    "Replay": "Afspil igen",
+    "Born {date}": "Født {date}",
+    "Died {date}": "Død {date}",
+    "Age {age}": "Alder {age}",
+    "Track {number}": "Spor {number}"
 }

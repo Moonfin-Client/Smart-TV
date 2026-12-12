@@ -11,7 +11,7 @@ import * as settings from './settings.js'
 // SCHEMA.md's layout keys. Anything else in the block is ignored.
 const LAYOUT_KEYS = [
   'navbarPosition', 'topNavbarStyle', 'sidebarStyle', 'bottomNavbarStyle', 'detailScreenStyle', 'homeRowsStyle', 'libraryStyle',
-  'musicLibraryStyle', 'bookLibraryStyle', 'calendarStyle', 'mediaBarMode', 'homeBackdropStyle', 'detailsBackdropEnabled',
+  'musicLibraryStyle', 'bookLibraryStyle', 'calendarStyle', 'mediaBarMode', 'mediaBarRowPeek', 'homeBackdropStyle', 'detailsBackdropEnabled',
   'detailsScreenBlur', 'browsingBlur', 'detailExpandedTabs', 'posterSize',
 ]
 const STORAGE_KEY = 'themeLayoutSnapshots'

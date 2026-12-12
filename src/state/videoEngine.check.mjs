@@ -406,7 +406,34 @@ globalThis.__platform = 'tizen'
   av.listener.onbufferingstart()
   av.listener.onbufferingcomplete()
   Date.now = realNow
-  assert.deepEqual(globalThis.__logged, ['Playback: opening the stream', 'Playback: first buffer filled', 'Playback: buffered after a seek', 'Playback: stalled to buffer'])
+  assert.deepEqual(globalThis.__logged, [
+    'Playback: opening the stream',
+    'Playback: stream prepared',
+    'Playback: first buffer filled',
+    'Playback: play issued',
+    'Playback: buffered after a seek',
+    'Playback: stalled to buffer',
+  ])
+  await engine.stop()
+}
+
+// Tizen: a play AVPlay takes but never starts on is an error after 20 s. One that starts isn't.
+for (const starts of [false, true]) {
+  const av = makeAvplay()
+  if (!starts) av.play = () => av.calls.push(['play'])
+  globalThis.webapis = { avplay: av }
+  const realSet = globalThis.setTimeout
+  let deadline = null
+  globalThis.setTimeout = (fn, ms, ...rest) => (ms === 20000 ? ((deadline = fn), 0) : realSet(fn, ms, ...rest))
+  await engine.open({ url: 'http://s/v.mkv', playMethod: 'DirectPlay', mediaSource: {} })
+  globalThis.setTimeout = realSet
+  const errors = named('error').length
+  if (starts) {
+    av.listener.oncurrentplaytime(0)
+    av.listener.oncurrentplaytime(500)
+  }
+  deadline()
+  assert.deepEqual(named('error').slice(errors), starts ? [] : [['error', { code: null, message: 'never started, AVPlay READY', kind: 'start' }]])
   await engine.stop()
 }
 

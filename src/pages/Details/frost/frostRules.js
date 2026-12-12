@@ -1,9 +1,7 @@
 import $L from '../../../services/i18n.js';
 
-import seerrApi from '../../../services/seerrApi';
 import {formatFileSize} from '../../../utils/formatFileSize';
 import {formatDuration} from '../../../utils/helpers';
-import {buildMediaFacts} from '../../../utils/seerrMediaFacts';
 import {
 	DOWNLOAD_STATE, MEDIA_STATUS, downloadSizesLabel, downloadStateLabel, formatDownloadTimeLeft
 } from '../../../utils/seerrStatus';
@@ -11,6 +9,7 @@ import {parseServerDate} from '../../../utils/serverDate';
 import {localeDate} from '../../../utils/dateFormat';
 import {videoLines} from '../nouveau/nouveauFooterFields';
 import {ACTIONS, NAVBAR} from '../stage/stageRules';
+import {seerrFactsAndStreaming} from '../../../utils/seerrMediaFacts';
 
 const SHOW_TYPES = ['Series', 'Season', 'Episode'];
 
@@ -20,18 +19,20 @@ export const FROST_BUTTON_CAP = 6;
 
 // The tabs along the bar, in order. Each one shows only when it has something in it, and the counts
 // are already down to nothing for a section the viewer hid. A collection leads with its titles, a
-// show with its episodes and a film with its cast. Episodes waits on its section only on an
-// episode's page, where it's the rest of the show. A title only in Seerr has its seasons in place of
-// episodes, its related titles from Seerr and no Seerr tab, since the whole page is Seerr's.
-export const frostTabs = (item, {seerrOnly, showsSection, items = 0, seasons = 0, cast = 0, extras = 0, related = 0, seerr = 0}) => {
+// show with its episodes and then its cast, and a film with its cast. Episodes waits on its section
+// only on an episode's page, where it's the rest of the show. A title only in Seerr has its seasons
+// in place of episodes, its related titles from Seerr and no Seerr tab, since the whole page is Seerr's.
+export const frostTabs = (item, {seerrOnly, showsSection, items = 0, seasons = 0, cast = 0, chapters = 0, extras = 0, related = 0, seerr = 0}) => {
 	const show = SHOW_TYPES.indexOf(item.Type) >= 0;
 	if (seerrOnly) {
-		return ['overview', show ? seasons > 0 && 'seasons' : cast > 0 && 'cast', related > 0 && 'related', 'details'].filter(Boolean);
+		return ['overview', show && seasons > 0 && 'seasons', cast > 0 && 'cast', related > 0 && 'related', 'details'].filter(Boolean);
 	}
 	return [
 		'overview',
 		items > 0 && 'items',
-		show ? (item.Type !== 'Episode' || showsSection('moreEpisodes')) && 'episodes' : cast > 0 && 'cast',
+		show && (item.Type !== 'Episode' || showsSection('moreEpisodes')) && 'episodes',
+		cast > 0 && 'cast',
+		chapters > 0 && 'chapters',
 		extras > 0 && 'extras',
 		related > 0 && 'related',
 		seerr > 0 && 'seerr',
@@ -63,7 +64,7 @@ export const frostSeason = (numbers, picked, ownSeason, nextUpSeason) => {
 };
 
 // How many tiles each tab sets across a row. Overview and Details aren't grids.
-export const FROST_COLUMNS = {items: 7, episodes: 1, seasons: 1, cast: 5, extras: 3, related: 7, seerr: 7};
+export const FROST_COLUMNS = {items: 7, episodes: 1, seasons: 1, cast: 5, chapters: 3, extras: 3, related: 7, seerr: 7};
 
 // Where an arrow press takes focus from a stop. A key is `tab:<tab>` in the tab bar and
 // `<tab>:<index>` in a tab's content, with `overview:text`, `overview:track:<n>`, `<tab>:about`
@@ -217,11 +218,10 @@ const group = (title, rows) => {
 export const frostSeerrGroups = (seerr, {facts = null, genres = true} = {}) => {
 	const pieces = seerr.pieces || {};
 	const details = seerr.details || {};
+	const shown = seerrFactsAndStreaming(seerr);
 	return [
-		...(pieces.facts ? group(facts, buildMediaFacts(details, seerr.mediaType).map((fact) => [fact.label, fact.value])) : []),
-		...(pieces.streaming
-			? group($L('Streaming on'), (seerr.streamingProviders || []).map((provider) => [provider.name, '', seerrApi.getImageUrl(provider.logoPath, 'w92')]))
-			: []),
+		...(shown.facts ? group(facts, shown.facts.map((fact) => [fact.label, fact.value])) : []),
+		...(shown.providers ? group($L('Streaming on'), shown.providers.map((provider) => [provider.name, '', provider.logo])) : []),
 		...(pieces.chips
 			? group($L('Tags'), [
 				[$L('Genres'), genres ? names(details.genres || []) : ''],

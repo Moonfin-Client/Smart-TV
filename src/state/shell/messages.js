@@ -1,7 +1,6 @@
 // The admin's messages for the signed-in server and user, and which ones this viewer has read.
-// They're cached, so the list still opens offline.
-// shortcut: read once per sign-in, with no live refresh from the Moonbase settings stream (this app
-// doesn't run it yet). Load again from that stream's adminMessage event once something subscribes.
+// They're cached, so the list still opens offline. They're read at sign-in and again when the
+// plugin says an admin sent one (state/serverEvents.js).
 import * as seerrApi from '../../services/seerrApi.js'
 import { parseServerMessages } from '../../services/serverMessages.js'
 import { getFromStorage, saveToStorage } from '../../services/storage.js'

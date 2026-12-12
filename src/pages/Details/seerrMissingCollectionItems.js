@@ -48,7 +48,7 @@ const resolveCollectionTmdbId = async (boxSet, members = []) => {
 export const collectionFits = ({overlap, movieCount}) =>
 	overlap > 0 && (movieCount < 2 || overlap >= 2) && overlap * 2 >= movieCount;
 
-const makeMissingCollectionItem = (part) => {
+export const makeMissingCollectionItem = (part) => {
 	const releaseDate = part.releaseDate || part.release_date || '';
 	const year = parseInt(String(releaseDate).slice(0, 4), 10) || undefined;
 	const poster = part.posterPath || part.poster_path;

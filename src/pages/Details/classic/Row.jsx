@@ -20,7 +20,8 @@ import { pointerFocus } from '../../../app/pointer.js'
 // reveal().
 const WINDOW = 700
 const HOLD_KINDS = ['media', 'episode', 'seasonEp', 'track']
-const GROWS = { episode: 1.03, seasonEp: 1, nextup: 1.01 }
+// The cards that carry anime markers, and whether the card's info row hides what runs past its edge.
+const PILL_CLIP = { episode: true, seasonEp: false, nextup: true }
 // The anime markers' two sizes: compact 13px on 1 by 9 padding, and the default 15px on 2 by 11,
 // each with a 1px border and the text on a 1.5 line.
 const pillSize = (size) =>
@@ -44,7 +45,7 @@ const GONE = {
   k: '', idx: -1, x: 0, w: 0, h: 0, cardW: 0, cardH: 0, thumbH: 0, progress: 0, numW: 0, nameW: 0, nameX: 0, roleX: 0, runX: 0, rateX: 0, countW: 0, markY: 0,
   textW: 0, infoX: 0, infoW: 0, durX: 0, nameY: 0, ovY: 0, ctaX: 0, pills: [], pillsX: 0, pillsY: 0, name: '', item: null, dot: null,
 }
-const GONE_PILL = { k: '', x: 0, y: 0, w: 0, vw: 0, h: 0, r: 0, font: 13, tx: 0, ty: 0, fill: '#00000000', border: '#00000000', ink: '#00000000', label: '', idx: -1, grow: 1, pvx: 0, pvy: 0 }
+const GONE_PILL = { k: '', x: 0, y: 0, w: 0, vw: 0, h: 0, r: 0, font: 13, tx: 0, ty: 0, fill: '#00000000', border: '#00000000', ink: '#00000000', label: '', idx: -1 }
 const GONE_FACT = { k: '', x: 0, y: 0, w: 0, h: 0, r: 0, color: '#00000000', bw: 0, bc: '#00000000', src: '', text: '', size: 14, font: 'roboto', lh: 33 }
 
 export default function ClassicRow(props) {
@@ -91,21 +92,19 @@ export default function ClassicRow(props) {
     return cells().filter((c) => c.x + c.w >= lo && c.x <= hi)
   })
   const shownKeys = createMemo(() => shown().map((c) => c.k))
-  // The episodes' anime markers, laid flat beside the cards. On a card that grows when focused they
-  // grow about the card's middle with it, and a card's info row hides what runs past its edge.
+  // The episodes' anime markers, laid flat beside the cards.
   const pills = byKey(() => {
-    const grow = GROWS[kind()]
-    if (!grow) return []
+    if (!(kind() in PILL_CLIP)) return []
     const out = []
     shown().forEach((c) =>
       (c.pills || []).forEach((p) => {
         const z = pillSize(c.pillSize)
         const x = c.pillsX + p.x
-        const vw = grow > 1 ? Math.min(p.w, c.w - 1 - x) : p.w
+        const vw = PILL_CLIP[kind()] ? Math.min(p.w, c.w - 1 - x) : p.w
         if (vw <= 0) return
         out.push({
           k: `${c.k}:${p.key}`, x: (c.x || 0) + x, y: c.pillsY, w: p.w, vw, fill: p.fill, border: p.border, ink: p.text, label: p.label,
-          idx: c.idx, grow, pvx: (c.w / 2 - x) / vw, pvy: (c.h / 2 - c.pillsY) / z.h, ...z,
+          idx: c.idx, ...z,
         })
       }),
     )
@@ -165,7 +164,7 @@ export default function ClassicRow(props) {
   const CastCell = (p) => {
     const c = () => p.c
     return (
-      <view x={c().x} width={145} height={216} pivot={0.5} transition={GROW} scale={p.on ? 1.05 : 1}>
+      <view x={c().x} width={145} height={216}>
         <view alpha={edgeOn() ? 1 : 0} x={6} width={133} height={133} borderRadius={66.5} color="#00000000" shadow={edge().glow} />
         <view x={6} width={133} height={133} borderRadius={66.5} color={theme().os(0.05)} />
         <text letterSpacing={sp()}
@@ -210,7 +209,7 @@ export default function ClassicRow(props) {
     const c = () => p.c
     const dot = () => c().dot
     return (
-      <view x={c().x} width={224} height={375} pivot={0.5} transition={GROW} scale={p.on ? 1.05 : 1}>
+      <view x={c().x} width={224} height={375}>
         <view width={224} height={332} borderRadius={sq(12)} color="#00000000" shadow={SEASON_SHADOW} transition={FADE} alpha={p.on ? 1 : 0} />
         <view width={224} height={332} borderRadius={sq(12)} color={theme().os(0.05)} />
         <view alpha={c().img ? 0 : 1} x={3} y={3} width={218} height={326} borderRadius={sq(9)} color="#323232cc">
@@ -290,8 +289,8 @@ export default function ClassicRow(props) {
   const EpisodeCell = (p) => {
     const c = () => p.c
     return (
-      <view x={c().x} width={302} height={224} pivot={0.5} transition={GROW} scale={p.on ? 1.03 : 1}>
-        <view width={302} height={224} borderRadius={sq(8)} color={c().current ? t().accentA(0.08) : '#00000000'} />
+      <view x={c().x} width={302} height={c().h}>
+        <view width={302} height={c().h} borderRadius={sq(8)} color={c().current ? t().accentA(0.08) : '#00000000'} />
         <Still c={c()} w={300} h={169} r={sq(7)} />
         <Mark show={c().played} x={265} fill={t().badgeWatched} icon="icons/cls_check_compact.webp" />
         <Mark show={c().fav} x={9} fill={t().recordingActive} ring icon="icons/cls_heart.webp" />
@@ -309,15 +308,18 @@ export default function ClassicRow(props) {
         <text letterSpacing={sp()} x={18 + c().rateX} y={181.5} fontFamily={regular()} fontSize={14} lineHeight={33} color={theme().os(0.7)}>
           {c().rating}
         </text>
+        <text letterSpacing={sp()} x={13} y={210} fontFamily={c().overviewFont} fontSize={14} lineHeight={c().ovLh} maxWidth={c().ovW} maxLines={2} color={theme().os(0.55)}>
+          {c().overview}
+        </text>
         <view
           width={302}
-          height={224}
+          height={c().h}
           borderRadius={sq(8)}
           color="#00000001"
           border={{ width: 1, color: hex(t().accentA(0.4)) }}
           alpha={c().current && !p.on ? 1 : 0}
         />
-        <view width={302} height={224} borderRadius={sq(8)} color="#00000001" border={{ width: 1, color: hex(t().focus) }} alpha={p.on ? 1 : 0} />
+        <view width={302} height={c().h} borderRadius={sq(8)} color="#00000001" border={{ width: 1, color: hex(t().focus) }} alpha={p.on ? 1 : 0} />
       </view>
     )
   }
@@ -325,7 +327,7 @@ export default function ClassicRow(props) {
   const ChapterCell = (p) => {
     const c = () => p.c
     return (
-      <view x={c().x} width={282} height={213} pivot={0.5} transition={GROW} scale={p.on ? 1.03 : 1}>
+      <view x={c().x} width={282} height={213}>
         <view x={1} y={1} width={280} height={158} borderRadius={sq(7)} color={t().surface} />
         <view
           alpha={c().thumb ? 0 : 1}
@@ -394,7 +396,7 @@ export default function ClassicRow(props) {
   const NextCell = (p) => {
     const c = () => p.c
     return (
-      <view x={c().x} width={c().w} height={171} pivot={0.5} transition={GROW} scale={p.on ? 1.01 : 1}>
+      <view x={c().x} width={c().w} height={171}>
         <view width={c().w} height={171} borderRadius={sq(8)} color={t().os(0.06)} />
         <Still c={c()} w={300} h={169} r={sq(7)} />
         <StillLabels x={1} y={1} w={300} h={169} item={c().item} />
@@ -426,7 +428,7 @@ export default function ClassicRow(props) {
   const BannerCell = (p) => {
     const c = () => p.c
     return (
-      <view x={c().x} width={1162} height={83} pivot={0.5} transition={GROW} scale={p.on ? 1.01 : 1}>
+      <view x={c().x} width={1162} height={83}>
         <view width={1162} height={83} borderRadius={12} color={rgba(theme().surface, 1)} />
         <view alpha={c().art ? 1 : 0} x={3} y={3} width={1156} height={77} borderRadius={9} src={c().art || undefined} textureOptions={COVER} />
         <view x={3} y={3} width={1156} height={77} borderRadius={9} colorLeft="#000000d1" colorRight="#0000008c" />
@@ -633,10 +635,6 @@ export default function ClassicRow(props) {
                     width={pl().vw}
                     height={pl().h}
                     clipping={pl().vw < pl().w}
-                    pivotX={pl().pvx}
-                    pivotY={pl().pvy}
-                    transition={GROW}
-                    scale={isOn(pl().idx) ? pl().grow : 1}
                   >
                     <view width={pl().w} height={pl().h} borderRadius={pl().r} color={pl().fill} border={{ width: 1, color: hex(pl().border) }} />
                     <text x={pl().tx} y={pl().ty} fontFamily={bold()} fontSize={pl().font} lineHeight={33} letterSpacing={0.2} color={pl().ink}>

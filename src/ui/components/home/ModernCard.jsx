@@ -2,12 +2,13 @@ import { For, Index, Show, createEffect, createMemo, createSignal, on, onCleanup
 import IncompleteBadge from './IncompleteBadge.jsx'
 import LabelSet from './LabelSet.jsx'
 import SeerrBanner from './SeerrBanner.jsx'
-import { BADGE_SHADOW, DOT_SHADOW, MISSING_SHADOW, SEERR_ICONS, seerrDotLook, serverBadgeW, useMarks } from './ClassicCard.jsx'
+import { BADGE_SHADOW, DOT_SHADOW, MISSING_SHADOW, SEERR_ICONS, TypeBadge, seerrDotLook, serverBadgeW, useMarks } from './ClassicCard.jsx'
 import { labelSets } from './cardMarks.js'
 import { cssShift, uiFont } from '../../text.js'
 import { hex } from '../../color.js'
 import { theme } from '../../theme.js'
 import { tx } from '../../fx.js'
+import { shadowColor } from '../../themeColor.js'
 
 // One card of a Modern or Carousel row: the poster at rest, and while focused the wide art grown to
 // 16:9 once it has loaded. The row owns focus, the width and the focus ring, so a move only changes
@@ -20,6 +21,46 @@ const EASE = 'cubic-bezier(0.65, 0, 0.35, 1)'
 const COVER = { resizeMode: { type: 'cover' } }
 const CONTAIN = { resizeMode: { type: 'contain' } }
 const countFont = uiFont('bold')
+// A My Media band's dim backing and the shadow it casts above and below.
+const DIM = '#808080ff'
+const BAND_SHADOW = { color: shadowColor('#0000008c'), x: 0, y: 0, blur: 28, spread: 0 }
+const WASH_ANGLE = ((135 + 180) * Math.PI) / 180
+
+// A library with no art: a wide tile in its type's colors, across the middle of a poster over a dim
+// copy and filling the card once it grows to 16:9. The icon and name are laid out at that full size
+// and scaled into the band, so they ease along as the card grows.
+function LibraryTile(props) {
+  const full = () => (props.h * 16) / 9
+  const bandH = () => Math.min(props.h, (props.w * 9) / 16)
+  const wash = (alpha) => ({ angle: WASH_ANGLE, colors: props.tile.colors.map((c) => hex(c + alpha)) })
+  const icon = () => full() * 0.136
+  const font = () => Math.round(full() * 0.092)
+  const top = () => (props.h - icon() - full() * 0.026 - font() * 1.2) / 2
+  return (
+    <view>
+      <view width={props.w} height={props.h} borderRadius={props.radius} color="#000000" linearGradient={wash('80')} transition={props.morph} />
+      <view y={(props.h - bandH()) / 2} width={props.w} height={bandH()} color="#000000" shadow={BAND_SHADOW} alpha={bandH() < props.h ? 1 : 0} transition={props.morph} />
+      <view y={(props.h - bandH()) / 2} width={props.w} height={bandH()} color="#000000" linearGradient={wash('')} transition={props.morph} />
+      <view x={(props.w - full()) / 2} width={full()} height={props.h} scale={bandH() / props.h} transition={props.morph}>
+        <view x={(full() - icon()) / 2} y={top()} width={icon()} height={icon()} src={props.tile.icon} color="#ffffff" />
+        <text
+          x={full() * 0.06}
+          y={top() + icon() + full() * 0.026}
+          fontFamily={props.font}
+          fontSize={font()}
+          lineHeight={font() * 1.2}
+          maxWidth={full() * 0.88}
+          maxLines={1}
+          contain="width"
+          textAlign="center"
+          color="#ffffff"
+        >
+          {props.name}
+        </text>
+      </view>
+    </view>
+  )
+}
 
 export default function ModernCard(props) {
   const c = () => props.card
@@ -30,10 +71,12 @@ export default function ModernCard(props) {
   const glide = createMemo(() => (L().openMs ? { duration: L().openMs, easing: EASE } : undefined))
   const slide = createMemo(() => (glide() ? { x: glide() } : undefined))
   const grows = createMemo(() => (glide() ? { width: glide() } : undefined))
+  const morph = createMemo(() => (glide() ? tx({ x: glide(), y: glide(), width: glide(), height: glide(), scale: glide() }) : undefined))
   // An animated card holds its wide art to the left edge, so growing uncovers more to the right.
   const wideFit = createMemo(() => (L().openMs ? { resizeMode: { type: 'cover', clipX: 0, clipY: 0.5 } } : COVER))
   const border = () => (L().border.w ? { width: L().border.w, color: hex(L().border.color) } : undefined)
   const radius = () => L().modernRadii
+  const bandH = () => (c().w * 9) / 16
 
   // Closing, an animated card keeps its wide art while it slides shut under the poster fading back in.
   let closeTimer = null
@@ -82,7 +125,10 @@ export default function ModernCard(props) {
       onPointerClick={props.onPointerClick}
     >
       <view alpha={props.vid ? 0 : 1} transition={tx({ alpha: { duration: L().tier === 'high' ? 300 : 0 } })}>
-        <Show when={!c().rest || c().fit}>
+        <Show when={c().tile}>
+          <LibraryTile tile={c().tile} name={c().title} font={c().titleFont} w={props.w} h={c().h} radius={radius()} morph={morph()} />
+        </Show>
+        <Show when={(!c().rest || c().fit) && !c().tile}>
           <view width={props.w} height={c().h} borderRadius={radius()} color={L().placeholder} linearGradient={L().placeholderWash} />
           <Show when={c().placeholder === 'name'}>
             <text
@@ -121,7 +167,14 @@ export default function ModernCard(props) {
             />
           </Show>
         </view>
-        <Show when={c().rest}>
+        <Show when={c().band}>
+          <view alpha={props.open && wideIn() ? 0 : 1} transition={tx(glide() ? { alpha: glide() } : undefined)}>
+            <view width={c().w} height={c().h} src={c().band} textureOptions={COVER} color={DIM} borderRadius={radius()} border={border()} />
+            <view y={(c().h - bandH()) / 2} width={c().w} height={bandH()} color="#000000" shadow={BAND_SHADOW} />
+            <view y={(c().h - bandH()) / 2} width={c().w} height={bandH()} src={c().rest} textureOptions={COVER} />
+          </view>
+        </Show>
+        <Show when={c().rest && !c().band}>
           <view
             width={c().w}
             height={c().h}
@@ -285,6 +338,7 @@ export default function ModernCard(props) {
       <Show when={c().banner}>
         <SeerrBanner w={props.w} h={c().h} card={c()} inset={props.focused ? L().focusRing : L().border.w} radius={L().classicRadius} modern ms={L().openMs} />
       </Show>
+      <TypeBadge card={c()} ink={L().onBadge} />
       <view>
         <Show when={seen().incomplete}>
           <IncompleteBadge x={8} y={(c().fav ? 32 : 0) + (c().banner ? 28 : 8)} />

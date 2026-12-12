@@ -53,18 +53,14 @@ const ink = (t, a, white) => (t && t.ob ? t.ob(a) : white)
 export const stagePieces = (v) => {
   const it = v.item
   const L = v.lists
-  const pieces = metaPieces({
-    item: it.Type === 'Episode' ? { ...it, ParentIndexNumber: null } : it, settings: v.settings, year: formatDetailReleaseDate(it, { showFullDate: Boolean(v.settings?.detailShowFullDate), dateFormat: v.settings?.dateFormat }),
+  const out = metaPieces({
+    item: it, settings: v.settings, year: formatDetailReleaseDate(it, { showFullDate: Boolean(v.settings?.detailShowFullDate), dateFormat: v.settings?.dateFormat }),
     officialRating: it.OfficialRating || '', runtime: v.runtime, endsAt: v.endsAt, seasonCount: it.ChildCount || L.seasons.length || 0,
     genres: it.Genres || [], episodes: L.episodes, episodeRatings: L.episodeRatings, playlistTracks: v.playlistTracks || [],
     upcomingText: v.upcoming, seerr: v.seerr,
   })
-  const genres = (it.Genres || []).slice(0, 3)
-  const out = pieces.map((p) => {
-    if (p.kind === 'text' && genres.length && p.text === genres.join(' · ')) return { ...p, text: genres.join(' • ') }
-    if (p.kind === 'text' && it.OfficialRating && p.text === it.OfficialRating) return { ...p, rating: true }
-    return p
-  })
+    .filter((p) => p.id !== 'episode')
+    .map((p) => (p.id === 'genres' ? { ...p, text: p.genres.join(' • ') } : p.id === 'parentalRating' ? { ...p, rating: true } : p))
   if (v.techSize) out.push({ kind: 'text', text: v.techSize })
   return out
 }

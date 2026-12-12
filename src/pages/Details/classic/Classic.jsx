@@ -7,15 +7,13 @@ import { displayFont, displaySpacing, fontFor, hasDisplayFace, themeSpacing, uiF
 import { glowShadow, theme, sideNavRoom, navOnLeft } from '../../../ui/theme.js'
 import { focusNav } from '../../../app/focus.js'
 import { scrimSrc } from '../../../utils/scrimImage.js'
-import { serverBlurredUrl } from '../../../utils/serverBlur.js'
-import { softBackdrop } from '../../../services/softBackdrop.js'
+import { backdropBlur, createBlur } from '../stage/page.jsx'
 import { formatDetailReleaseDate } from '../../../utils/dateFormat.js'
 import { getImageUrl } from '../../../utils/helpers.js'
-import { checkSeerr } from '../../../state/seerr.js'
 import Draw from '../stage/Draw.jsx'
 import { detailTokens } from '../modern/tokens.js'
 import { seriesThumbUrl } from '../detailsMedia.js'
-import { loadSeerrPersonCredits, seerrPersonCards } from '../seerrPersonCredits.js'
+import { seerrPersonCards } from '../seerrPersonCredits.js'
 import ClassicButtons from './Buttons.jsx'
 import ClassicPills from './Pills.jsx'
 import ClassicRow from './Row.jsx'
@@ -25,6 +23,7 @@ import { layoutSections } from './sections.js'
 import { pageScroll } from './scroll.js'
 import { paintAudio, paintPerson, paintPlaylist, paintSeason, personTabs } from './screens.js'
 import { detailOriginalTitleSubtitle, eligibleOriginalTitle, formatInlineTitle } from '../../../utils/originalTitle.js'
+import { ratingRowStyle } from '../modern/hero.js'
 
 // The Classic details style: one scrolling page with the header, the action tiles, the metadata
 // strip and the sections. Seasons, people, playlists and tracks get their own screens from
@@ -87,7 +86,7 @@ const classicTokens = () => {
 export default function Classic(props) {
   const page = props.page
   const [painted, setPainted] = createSignal(false)
-  const [backdrop, setBackdrop] = createSignal('')
+  const { backdrop, show: showBackdrop } = createBlur()
   const [person, setPerson] = createSignal(false)
   const [randomBg, setRandomBg] = createSignal('')
   const [scrim, setScrim] = createSignal('')
@@ -104,7 +103,6 @@ export default function Classic(props) {
   const [dl, setDl] = createSignal(NO_DL)
   const [scroll, setScroll] = createSignal(0)
   const [contentH, setContentH] = createSignal(VIEW_H)
-  const [logoProbe, setLogoProbe] = createSignal('')
   const tokens = createMemo(() => classicTokens())
   const shadows = byKey(shadowList, GONE_SHADOW)
   const rowsK = byKey(rows, GONE_ROW)
@@ -113,7 +111,7 @@ export default function Classic(props) {
   // What the style holds about its item outside the signals. `comp` is the state screens.js reads
   // and writes: the tokens, the person's state, the biography box, the random backdrop and the action
   // row's overflow, which the page's More opens.
-  const m = { bag: null, itemId: null, logo: null, zones: null, z: 0, zoneKey: '', pending: false, refocus: false, personHead: null }
+  const m = { bag: null, itemId: null, zones: null, z: 0, zoneKey: '', pending: false, refocus: false, personHead: null }
   const comp = { tokens: null, _person: null, personOv: NO_OV, randomBg: '', $parent: { _behind: [] } }
   const refs = {}
   const rowRefs = {}
@@ -153,8 +151,8 @@ export default function Classic(props) {
     const castTop = tilesY + 116 + 9 + 36
     add('castT', left, castTop, 160, 32, 6)
     for (let i = 0; i < 6; i++) {
-      add(`cast${i}`, left + i * 168 + 5, castTop + 68, 135, 135, 68)
-      add(`castN${i}`, left + i * 168 + 27.5, castTop + 68 + 152, 90, 17, 4)
+      add(`cast${i}`, left + i * 168 + 5, castTop + 47, 135, 135, 68)
+      add(`castN${i}`, left + i * 168 + 27.5, castTop + 47 + 152, 90, 17, 4)
     }
     return out
   }
@@ -175,37 +173,20 @@ export default function Classic(props) {
       comp.randomBg = ''
       if (refs.buttons) refs.buttons.selectFirst()
       ;['pillsA', 'pillsB'].forEach((r) => refs[r] && refs[r].select(0))
-      if (it.Type === 'Person') loadCredits(it)
+    }
+    const raw = bag.seerrCredits
+    if (comp._person && raw && comp._person.raw !== raw) {
+      comp._person.raw = raw
+      comp._person.credits = { appearances: seerrPersonCards(raw.cast, false, s), crew: seerrPersonCards(raw.crew, true, s) }
     }
     const left = classicLeft(sideNavRoom(s))
     const contentW = 1920 - 70 - left
 
-    const blur = Number(s.backdropBlurDetail != null ? s.backdropBlurDetail : 20)
     const isPerson = it.Type === 'Person'
-    const url = isPerson ? '' : bag.backdropUrl
-    const blurred = url ? serverBlurredUrl(url, blur) : null
-    if (url && !blurred && blur > 0) {
-      // Art from outside the server is blurred here, and shows once it is.
-      const key = `${blur}|${url}`
-      if (m.soft !== key) {
-        m.soft = key
-        setBackdrop('')
-        softBackdrop(url, blur, (src) => m.soft === key && setBackdrop(src))
-      }
-    } else {
-      m.soft = ''
-      setBackdrop(blurred || url || '')
-    }
+    showBackdrop(isPerson ? '' : bag.backdropUrl, backdropBlur(s))
     setPerson(isPerson)
     setScrim(scrimSrc(classicScrim(t)))
     if (!isPerson) comp.personOv = NO_OV
-
-    // The logo's own size decides its box, so it waits on a probe of its own.
-    const logoUrl = bag.logoUrl
-    if (logoUrl && (!m.logo || m.logo.url !== logoUrl)) {
-      m.logo = { url: logoUrl, w: 0, h: 0, failed: false }
-      setLogoProbe(logoUrl)
-    }
 
     const d = model(bag, left, contentW)
     let laid
@@ -271,11 +252,11 @@ export default function Classic(props) {
   const model = (bag, left, contentW) => {
     const it = bag.item
     const t = untrack(tokens)
-    const logoLive = Boolean(bag.logoUrl && m.logo && !m.logo.failed && m.logo.w)
+    const lg = bag.logoAt(400)
     let logo = null
-    if (logoLive) {
-      const k = Math.min(1, 507 / m.logo.w, 116 / m.logo.h)
-      logo = { url: m.logo.url, w: m.logo.w * k, h: m.logo.h * k }
+    if (lg && lg.w) {
+      const k = Math.min(1, 507 / lg.w, 116 / lg.h)
+      logo = { url: lg.url, w: lg.w * k, h: lg.h * k }
     }
     return {
       ...bag,
@@ -296,7 +277,7 @@ export default function Classic(props) {
       overviewExpanded: untrack(overviewExpanded),
       // An edge-glow theme trades the poster's drop shadow for an accent glow.
       posterShadow: t.edgeGlow ? { color: t.accentA(0.2), x: 0, y: 0, blur: 14, spread: 0 } : null,
-      ratingStyle: { labels: bag.settings.showRatingLabels !== false, badges: bag.settings.showRatingBadges !== false },
+      ratingStyle: ratingRowStyle(bag.settings),
     }
   }
 
@@ -344,30 +325,6 @@ export default function Classic(props) {
       dl: dlAt,
       contentH: Math.max(VIEW_H, (sec.rows.length ? sec.bottom : y - 40) + PAD_BOTTOM),
     }
-  }
-
-  // A person's Seerr credits, for the two Seerr tabs.
-  const loadCredits = async (it) => {
-    const tmdbId = it.ProviderIds && it.ProviderIds.Tmdb
-    const seerr = await Promise.resolve(checkSeerr()).catch(() => null)
-    if (!tmdbId || !seerr || !seerr.available) return
-    const credits = await loadSeerrPersonCredits(tmdbId).catch(() => null)
-    if (!credits || m.itemId !== it.Id || !m.bag) return
-    const s = m.bag.settings
-    comp._person.credits = { appearances: seerrPersonCards(credits.cast, false, s), crew: seerrPersonCards(credits.crew, true, s) }
-    repaint()
-  }
-
-  const onLogo = (dim) => {
-    if (!m.logo || !dim || !dim.w) return
-    m.logo.w = dim.w
-    m.logo.h = dim.h
-    repaint()
-  }
-  const onLogoError = () => {
-    if (!m.logo) return
-    m.logo.failed = true
-    repaint()
   }
 
   // `entry` sends a row's focus to its entry card, else the row keeps its own card.
@@ -687,16 +644,6 @@ export default function Classic(props) {
         </view>
       </view>
 
-      <view
-        width={1}
-        height={1}
-        alpha={0.001}
-        src={logoProbe() || undefined}
-        onEvent={{
-          loaded: (_, e) => onLogo(e && e.dimensions),
-          failed: () => onLogoError(),
-        }}
-      />
     </view>
   )
 }

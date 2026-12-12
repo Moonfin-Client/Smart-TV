@@ -1033,5 +1033,10 @@
     "This theme couldn't be loaded.": "ਇਹ ਥੀਮ ਲੋਡ ਨਹੀਂ ਹੋ ਸਕੀ।",
     "Syncing playback to {groupName}": "{groupName} ਨਾਲ ਪਲੇਬੈਕ ਸਿੰਕ ਹੋ ਰਿਹਾ ਹੈ",
     "SyncPlay Group": "SyncPlay ਸਮੂਹ",
-    "Options": "ਵਿਕਲਪ"
+    "Options": "ਵਿਕਲਪ",
+    "Replay": "ਦੁਬਾਰਾ ਚਲਾਓ",
+    "Born {date}": "ਜਨਮ {date}",
+    "Died {date}": "ਮੌਤ {date}",
+    "Age {age}": "ਉਮਰ {age}",
+    "Track {number}": "ਟਰੈਕ {number}"
 }

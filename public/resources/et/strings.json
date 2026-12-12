@@ -1048,5 +1048,10 @@
     "This theme couldn't be loaded.": "Seda teemat ei õnnestunud laadida.",
     "Syncing playback to {groupName}": "Taasesituse sünkroonimine {groupName}",
     "SyncPlay Group": "SyncPlay grupp",
-    "Options": "Valikud"
+    "Options": "Valikud",
+    "Replay": "Esita uuesti",
+    "Born {date}": "Sündis {date}",
+    "Died {date}": "Suri {date}",
+    "Age {age}": "Vanus {age}",
+    "Track {number}": "Jälgi {number}"
 }

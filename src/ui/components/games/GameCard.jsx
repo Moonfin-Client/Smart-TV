@@ -3,7 +3,7 @@ import { rgba, theme } from '../../theme.js'
 
 // Box art on the surface color, or the game's seeded color with a gamepad glyph when the server has
 // no art. `card` comes from gameModels.relatedCard. Props: `card`, `focused`, `ring` (the focus
-// color), `x`, `y`.
+// color), `x`, `y`, and `still`, which keeps a focused card its own size.
 const COVER = { resizeMode: { type: 'cover' } }
 const CONTAIN = { resizeMode: { type: 'contain' } }
 
@@ -19,7 +19,7 @@ export default function GameCard(props) {
       width={c().w}
       height={c().h}
       pivot={0.5}
-      scale={props.focused ? 1.06 : 1}
+      scale={props.focused && !props.still ? 1.06 : 1}
       transition={{ scale: { duration: 120, easing: 'ease' } }}
       onPointerOver={props.onPointerOver}
       onPointerClick={props.onPointerClick}

@@ -41,6 +41,9 @@ const BACKINGS = ['#000000bf', '#00000059', '#08090bf5', '#08090be0']
 // The scrim alphas the detail styles draw at, for the blur settings a user can pick.
 const SCRIM_ALPHAS = [0, 0.16, 0.32, 0.4, 0.64, 0.8, 0.5, 0.75, 1]
 
+// Glass and 8-bit Hero draw their focus glow around every focused card.
+const GLOWS = ['glass', '8bit_hero']
+
 // What the built-ins drew when ui/theme.js, home/look.js, TopBar.jsx and the detail styles' black
 // scrims had these values fixed.
 const before = (id, t) => {
@@ -48,7 +51,7 @@ const before = (id, t) => {
   return {
     focusRing: 4,
     cardScale: 1.05,
-    cardGlow: [],
+    cardGlow: GLOWS.includes(id) ? t.cardGlow : [],
     navFill: spec.transparentNavbarSurface ? CLEAR : GRAY,
     navOverlay: GRAY,
     pillFill: spec.isGlass ? '#ffffff14' : spec.transparentNavbarSurface ? CLEAR : GRAY,
@@ -81,7 +84,8 @@ for (const id of BUILT_INS) {
   assert.equal(t.id, id)
   assert.equal(t.navSurface, SURFACES[id], `${id} navSurface`)
   assert.equal(t.cardFocusScale, null, `${id} focusScale`)
-  assert.equal(t.cardFocusEffect, 'ring', `${id} focusEffect`)
+  assert.equal(t.cardFocusEffect, GLOWS.includes(id) ? 'glow' : 'ring', `${id} focusEffect`)
+  assert.equal(t.cardGlow.length > 0, GLOWS.includes(id), `${id} glow`)
   assert.deepEqual(now(t), before(id, t), id)
   // The card ring is 4px for every built-in's width (2, 1.4, 2 and 3).
   assert.equal(t.focusRing, 4)

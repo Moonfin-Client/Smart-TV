@@ -4,27 +4,25 @@ import { byKey } from '../../../ui/components/details/keyed.js'
 import { cssShift, fontFor, themeSpacing } from '../../../ui/text.js'
 import { hex } from '../../../ui/color.js'
 import { navOnLeft, theme } from '../../../ui/theme.js'
-import { highMs } from '../../../ui/tier.js'
 import { focusNav } from '../../../app/focus.js'
 import { holdPress } from '../../../utils/longPress.js'
-import { tx } from '../../../ui/fx.js'
 import { pointerFocus } from '../../../app/pointer.js'
 
 // A titled row of Stage's cards. Kinds:
-//   poster  250x375 art, 1.12 from its foot when focused under a 5px ring, title and subtitle under it
+//   poster  250x375 art under a 5px ring when focused, title and subtitle under it
 //   extra   the same at 284x160
-//   person  a 150px round photo in a ring, name and role under it, the whole card 1.05 when focused
+//   person  a 150px round photo in a ring, name and role under it
 // The track runs `bleed` past the left edge and `bleedRight` past `w`, clipped there, and keeps the
 // focused card 50px clear of either end. Only the cards near the visible track are built.
 //
-// Props: `tokens`, `zoom` (false keeps focused cards their size), `x`, `y`, `ref`. Its node has
-// draw({id, title, kind, entries, w, gap, clearance, bleed, bleedRight, titleGap, start,
-// sectionTitle, size, ts}), which lays it out and returns its height, contentHeight(), current() (the
-// focused entry's `raw`), and cards(), cur() and trackY() for the page's scrolling. `size` ({w, h})
-// and `ts` (the title's {size, lh, ls, color, bold}) stand in for the kind's own. `small` gives
-// Marquee's smaller captions, and a person row's `size.w` is then the photo's. `entries` are {k,
-// title, subtitle, img, fav, played, progress, dot, missing, placeholder, picked} plus `raw`, the item
-// handed back. A `picked` card wears a faint ring while the rail doesn't have focus.
+// Props: `tokens`, `x`, `y`, `ref`. Its node has draw({id, title, kind, entries, w, gap, clearance,
+// bleed, bleedRight, titleGap, start, sectionTitle, size, ts}), which lays it out and returns its
+// height, contentHeight(), current() (the focused entry's `raw`), and cards(), cur() and trackY()
+// for the page's scrolling. `size` ({w, h}) and `ts` (the title's {size, lh, ls, color, bold})
+// stand in for the kind's own. `small` gives Marquee's smaller captions, and a person row's `size.w`
+// is then the photo's. `entries` are {k, title, subtitle, img, fav, played, progress, dot, missing,
+// placeholder, picked} plus `raw`, the item handed back. A `picked` card wears a faint ring while
+// the rail doesn't have focus.
 // Calls onRailEdge(id, dir) for Up, Down, and Left off the first or Right off the last card (the
 // page says whether it took the press by returning true), onRailSelect(id, raw, i), onRailLong(id,
 // raw, i) for a held Enter or the menu key, onRailFocus(id, box, i) with the focused card's {y, h}
@@ -75,9 +73,7 @@ export default function StageRail(props) {
   const t = () => props.tokens || { focus: '#00a4dcff' }
   const ring = () => hex(t().focus)
   const pickedRing = () => hex(t().focusA ? t().focusA(0.45) : t().focus)
-  const zoom = () => props.zoom !== false
   const isOn = createSelector(() => (focused() ? cur() : -1))
-  const scaleMs = () => ({ scale: { duration: highMs(150), easing: 'ease-out' } })
   // What draw() worked out that only the key handlers read.
   const m = { id: null, cfg: null, bleed: 0, lead: 0, gap: 0, n: 0, scrolled: false }
 
@@ -125,7 +121,7 @@ export default function StageRail(props) {
       m.n = n
       setLay({
         title, titleFont: fontFor(title, cfg.sectionTitle || ts.bold ? 'bold' : 'regular'), titleY: cssShift(ts.size), titleH, ts,
-        trackY: titleH, trackH: clearance + cardH + clearance, viewX: -bleed, viewW: cfg.w + bleed + bleedRight,
+        trackY: titleH, trackH: clearance + cardH, viewX: -bleed, viewW: cfg.w + bleed + bleedRight,
         contentW: Math.max(cfg.w + bleed + bleedRight, bleed + lead + n * (size.w + gap) + bleedRight), cw: size.w,
       })
       setCards(
@@ -141,8 +137,8 @@ export default function StageRail(props) {
             }
           }
           if (person) {
-            const nameLines = Math.max(1, Math.min(2, wrapLines(e.title || '', 20, 'bold', size.w).length))
-            const roleLines = e.subtitle ? Math.min(3, wrapLines(e.subtitle, 18.4, 'regular', size.w).length) : 1
+            const nameLines = Math.max(1, wrapLines(e.title || '', 20, 'bold', size.w, 2).length)
+            const roleLines = e.subtitle ? wrapLines(e.subtitle, 18.4, 'regular', size.w, 3).length : 1
             return {
               ...base, ax: 8, ay: 5, aw: 150, ah: 150, ar: 75, bg: theme().os(0.08), rx: -5, rr: 80.5, rw: 2, placeholder: '', lb: OFF, rb: OFF, progress: 0,
               title: e.title || '', titleFont: fontFor(e.title || '', 'bold'), titleSize: 20, titleLh: 27, titleLines: 2, titleY: 178 + cssShift(20),
@@ -303,26 +299,8 @@ export default function StageRail(props) {
                 const c = () => list.at(k)
                 const on = () => isOn(c().idx)
                 return (
-                  <view
-                    transition={tx(scaleMs())}
-                    x={c().x}
-                    y={c().y}
-                    width={c().cw}
-                    height={c().ch}
-                    pivotX={0.5}
-                    pivotY={0.5}
-                    scale={c().person && zoom() && on() ? 1.05 : 1}
-                  >
-                    <view
-                      transition={tx(scaleMs())}
-                      x={c().ax}
-                      y={c().ay}
-                      width={c().aw}
-                      height={c().ah}
-                      pivotX={0.5}
-                      pivotY={1}
-                      scale={!c().person && zoom() && on() ? 1.12 : 1}
-                    >
+                  <view x={c().x} y={c().y} width={c().cw} height={c().ch}>
+                    <view x={c().ax} y={c().ay} width={c().aw} height={c().ah}>
                       <view width={c().aw} height={c().ah} borderRadius={c().ar} color={c().bg} />
                       <view
                         alpha={c().img ? 1 : 0}

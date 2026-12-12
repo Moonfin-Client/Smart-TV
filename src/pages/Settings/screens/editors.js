@@ -10,9 +10,9 @@ import { ownersSupported } from '../../../services/recordingOwners.js'
 import { defaultSettings } from '../../../context/defaultSettings.js'
 import { DEFAULT_HOME_ROWS } from '../../../utils/homeLayout.js'
 import { ratingKey } from '../../../utils/ratingSources.js'
-import { findServerSection, isActiveServerRow, isPickedRow, isSectionTypeRow, isSeerrSliderRow, makePickedRow, makeSeerrSliderRow, mergeFoundRows, otherSavedServerKeys, serverKey } from '../../../utils/pickedRows.js'
+import { findServerSection, isActiveServerRow, isPickedRow, isSectionTypeRow, isSeerrSliderRow, makePickedRow, mergeFoundRows, otherSavedServerKeys, serverKey } from '../../../utils/pickedRows.js'
 import { getGenresIncludeTypes } from '../../../utils/homeRowSorting.js'
-import { isSupportedSlider, loadDiscoverSliders, reconcileSliderRows } from '../../../utils/seerrSliders.js'
+import { isSupportedSlider, loadDiscoverSliders, reconcileSliderRows, sliderRow } from '../../../utils/seerrSliders.js'
 import { getSeerrHomeRowConfigs, SEERR_CONFIG_TO_SECTION } from '../../../utils/seerrHomeRows.js'
 import { seasonalCountryLabel, seasonalTitle } from '../../../utils/seasonalTitles.js'
 import { SEASONAL_COUNTRY_OPTIONS, SEASONAL_HOLIDAYS } from '../../../utils/seasonalRow.js'
@@ -37,6 +37,7 @@ import { toggleEntry } from '../schemaEntries.js'
 import { mergesContinueWatchingNextUp } from '../../../utils/kidsMode.js'
 import { mergesLibraries } from '../../../utils/mergedCopies.js'
 import { MUSIC_ROWS, detailsFor, followedKindFor, followsAll, imageTypeFor, kindFor, rowTypesOf, skipsCarousel, withAll, withAllType, withRow, withRowType } from '../../../utils/homeRowTypes.js'
+import { detailSettingsStyle, detailsTree } from '../../../state/themeTrees.js'
 
 export const SCREENS = {}
 export const CUSTOM = {}
@@ -598,7 +599,7 @@ SCREENS.detailSections = {
     const s = settings.all()
     const ctx = page.ctx
     const shows = sectionVisibility(s.hiddenDetailSectionsTv)
-    const offered = offeredSections(s.detailScreenStyle, ctx.seerr.isEnabled)
+    const offered = offeredSections(detailSettingsStyle(s), ctx.seerr.isEnabled, Boolean(detailsTree(s)))
     const out = [
       {
         type: 'text',
@@ -882,13 +883,13 @@ SCREENS.seerrHomeRows = {
     })
     if (view.sliders.length) out.push({ type: 'section', k: 'sec-sliders', text: $L('Seerr Discover Sliders') })
     view.sliders.forEach((slider) => {
-      const entry = makeSeerrSliderRow({ serverUrl: getServerUrl(), sliderId: slider.id, sliderType: slider.type, name: slider.title }, true, 0)
+      const entry = sliderRow(slider)
       const shown = (s.homeRows || []).some((row) => row.id === entry.id && row.enabled)
       out.push(
         toggleItem('seerrslider-' + slider.id, slider.title, shown, () => {
           // A slider put on Home for the first time joins the end. One taken off keeps its entry.
           const current = Array.isArray(settings.get('homeRows')) ? settings.get('homeRows') : []
-          const made = makeSeerrSliderRow({ serverUrl: getServerUrl(), sliderId: slider.id, sliderType: slider.type, name: slider.title }, true, current.length)
+          const made = sliderRow(slider, current.length)
           const existing = current.find((row) => row.id === made.id)
           settings.set('homeRows', existing ? current.map((row) => (row.id === made.id ? { ...row, enabled: !row.enabled } : row)) : [...current, made])
         })

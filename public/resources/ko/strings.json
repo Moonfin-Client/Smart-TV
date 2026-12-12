@@ -1918,5 +1918,10 @@
     "All libraries": "모든 라이브러리",
     "Syncing playback to {groupName}": "{groupName}에 재생을 동기화하는 중",
     "SyncPlay Group": "SyncPlay 그룹",
-    "Options": "옵션"
+    "Options": "옵션",
+    "Replay": "다시 재생",
+    "Born {date}": "{date} 출생",
+    "Died {date}": "{date} 사망",
+    "Age {age}": "{age}세",
+    "Track {number}": "트랙 {number}"
 }

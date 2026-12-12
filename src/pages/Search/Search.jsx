@@ -775,6 +775,8 @@ export default function Search(props) {
     store.navSection = 'search'
     my.stopRemote = listenRemoteSearch((search) => attachRemote(search))
     attachRemote(pendingRemoteSearch())
+    // Kids Mode's Say it lands on the mic, the way into the TV's own voice input.
+    if (props.voice) setZoneSig('voice')
     focusZone()
     const stored = await getFromStorage(RECENT_SEARCHES_KEY).catch(() => null)
     if (Array.isArray(stored)) setRecent(stored)

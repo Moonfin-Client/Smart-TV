@@ -12,17 +12,7 @@ export const isPartRequestable = (part, is4k) => {
   return status === MEDIA_STATUS.UNKNOWN || status === MEDIA_STATUS.DELETED
 }
 
-export const partStatus = (part, is4k) => {
-  const info = part.mediaInfo
-  if (!info) return null
-  const status = (is4k ? info.status4k : info.status) || MEDIA_STATUS.UNKNOWN
-  if (status === MEDIA_STATUS.AVAILABLE || status === MEDIA_STATUS.PARTIALLY_AVAILABLE) return 'available'
-  if (status === MEDIA_STATUS.PROCESSING) return 'requested'
-  if (status === MEDIA_STATUS.PENDING) return 'pending'
-  return null
-}
-
-export const partYear = (part) => {
+const partYear = (part) => {
   const date = part.releaseDate || part.release_date
   return date && date.length >= 4 ? date.slice(0, 4) : null
 }

@@ -2,6 +2,7 @@
 import { MEDIA_BAR_KEYS, SEASONAL_KEYS, SUBTITLE_HDR_KEYS, sceneOfRow } from '../../../pages/Settings/previewRows.js'
 import { homeBackdropSettings } from '../../../utils/homeBackdropStyle.js'
 import { legacyFields, readRowTypes } from '../../../utils/homeRowTypes.js'
+import { detailsTree, drawnBarStyle } from '../../../state/themeTrees.js'
 
 const PLAYER_MOMENTS = {
   introAction: 'intro', nextUpCountdownStyle: 'countdown', outroAction: 'outro', replaceSkipOutroWithNextUp: 'outro', nextUpBehavior: 'end',
@@ -30,12 +31,16 @@ export const triedOverrides = (scene, trying) => {
 export const settingsPick = (scene, row, s) => {
   const focusKey = row ? row.key : null
   const stage = row && row.stage && sceneOfRow(row) === scene ? row.stage : null
-  if (scene === 'details') return { kind: 'details', variant: s.detailScreenStyle || 'v9' }
+  if (scene === 'details') {
+    // The theme's own layout, once taken, draws in place of the picked style
+    const tree = detailsTree(s)
+    return tree ? { kind: 'details', variant: 'layout', tree } : { kind: 'details', variant: s.detailScreenStyle || 'v9' }
+  }
   if (scene === 'search') return { kind: 'search' }
   if (scene === 'calendar') return { kind: 'calendar', month: focusKey === 'calendarWeekStart' }
   if (scene === 'library') return { kind: 'library', focusKey }
   if (scene === 'player') return { kind: 'player', moment: STAGE_MOMENTS[stage] || PLAYER_MOMENTS[focusKey] || 'middle', hdr: SUBTITLE_HDR_KEYS.indexOf(focusKey) >= 0 }
-  if (MEDIA_BAR_KEYS.indexOf(focusKey) >= 0) return { kind: 'mediaBar', mode: s.featuredBarStyle || 'moonfin', homeRows: true }
+  if (MEDIA_BAR_KEYS.indexOf(focusKey) >= 0) return { kind: 'mediaBar', mode: drawnBarStyle(s), homeRows: true }
   const seasonal = SEASONAL_KEYS.indexOf(focusKey) >= 0
   return {
     kind: 'home',

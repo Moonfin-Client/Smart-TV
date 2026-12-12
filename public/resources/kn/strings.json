@@ -1033,5 +1033,10 @@
     "This theme couldn't be loaded.": "ಈ ಥೀಮ್ ಅನ್ನು ಲೋಡ್ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.",
     "Syncing playback to {groupName}": "{groupName} ಗೆ ಪ್ಲೇಬ್ಯಾಕ್ ಸಿಂಕ್ ಮಾಡಲಾಗುತ್ತಿದೆ",
     "SyncPlay Group": "SyncPlay ಗುಂಪು",
-    "Options": "ಆಯ್ಕೆಗಳು"
+    "Options": "ಆಯ್ಕೆಗಳು",
+    "Replay": "ಮತ್ತೆ ಪ್ಲೇ ಮಾಡಿ",
+    "Born {date}": "ಜನನ {date}",
+    "Died {date}": "ಮರಣ {date}",
+    "Age {age}": "ವಯಸ್ಸು {age}",
+    "Track {number}": "ಟ್ರ್ಯಾಕ್ {number}"
 }

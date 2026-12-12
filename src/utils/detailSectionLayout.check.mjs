@@ -1,0 +1,29 @@
+// Self-check that a style's Details section switches match what it draws:
+// node src/utils/detailSectionLayout.check.mjs
+import assert from 'node:assert/strict'
+import { registerHooks } from 'node:module'
+
+registerHooks({
+  resolve(spec, ctx, next) {
+    if (spec.startsWith('.') && !/\.m?js$/.test(spec)) spec += '.js'
+    return next(spec, ctx)
+  },
+})
+const { offeredSections } = await import('./detailSectionLayout.js')
+
+const offers = (style, id, tree = false) => offeredSections(style, true, tree).some((s) => s.id === id)
+const stylesWith = (id, tree = false) => ['v1', 'v2', 'v3', 'v4', 'v5', 'v6', 'v7', 'v8', 'v9', 'v10'].filter((st) => offers(st, id, tree))
+
+// Stage, Premiere, Frost and the tree draw chapters, so they get the switch.
+assert.deepEqual(stylesWith('chapters'), ['v1', 'v2', 'v3', 'v4', 'v5', 'v6', 'v7', 'v8', 'v9', 'v10'])
+
+// Marquee's Details tab draws reviews. The tree follows Stage's settings and draws them too.
+assert.deepEqual(stylesWith('reviews'), ['v1', 'v2', 'v3', 'v4', 'v5', 'v8', 'v10'])
+assert.ok(offers('v6', 'reviews', true) && !offers('v6', 'reviews'), 'the tree adds Reviews to Stage\'s list')
+
+// Seerr's collection banner: Classic, Modern, Spotlight, Marquee and the tree, with Quick Look through
+// its Modern page. Minimalist draws its own movies, so it never shows the banner.
+assert.deepEqual(stylesWith('seerrCollection'), ['v1', 'v2', 'v3', 'v8', 'v10'])
+assert.ok(offers('v6', 'seerrCollection', true), 'the tree adds it to Stage\'s list')
+assert.ok(!offeredSections('v6', false, true).some((s) => s.id === 'seerrCollection'), 'a server without Seerr lists no Seerr switch, tree or not')
+console.log('detail sections ok')

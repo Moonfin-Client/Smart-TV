@@ -1033,5 +1033,10 @@
     "This theme couldn't be loaded.": "Ovu temu nije bilo moguće učitati.",
     "Syncing playback to {groupName}": "Sinkronizacija reprodukcije s grupom {groupName}",
     "SyncPlay Group": "SyncPlay Grupa",
-    "Options": "Opcije"
+    "Options": "Opcije",
+    "Replay": "Ponovi",
+    "Born {date}": "Rođenje: {date}",
+    "Died {date}": "Smrt: {date}",
+    "Age {age}": "Dob: {age}",
+    "Track {number}": "Pjesma {number}"
 }

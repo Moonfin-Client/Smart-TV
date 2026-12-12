@@ -6,7 +6,7 @@ stubUnloadable()
 globalThis.window = globalThis.window || { innerWidth: 1920 }
 const { BTN, TAG_H, tagFor, toolbarLayout } = await import('./toolbar.js')
 const { tmdbSoft } = await import('./softArt.js')
-const { frostSeason, frostSeasonNumbers } = await import('./frostRules.js')
+const { frostSeason, frostSeasonNumbers, frostTabs } = await import('./frostRules.js')
 
 // Play runs 6px over the pane's 12px padding at its 312px floor, and every icon after it sits 9px
 // from the one before, Play included.
@@ -30,4 +30,14 @@ assert.equal(frostSeason(frostSeasonNumbers([], seasons), null, null, 2), 2)
 assert.equal(frostSeason(frostSeasonNumbers([], []), null, null, null), null)
 // Once the episodes are in, their seasons are what count.
 assert.deepEqual(frostSeasonNumbers([3, 4], seasons), [3, 4])
+// Chapters get a tab of their own before the extras, and a title without them has none.
+const shows = () => true
+assert.deepEqual(frostTabs({ Type: 'Movie' }, { showsSection: shows, cast: 2, chapters: 9, extras: 3 }), ['overview', 'cast', 'chapters', 'extras', 'details'])
+assert.deepEqual(frostTabs({ Type: 'Episode' }, { showsSection: shows, chapters: 0, extras: 1 }), ['overview', 'episodes', 'extras', 'details'])
+// A show keeps its cast beside its episodes, or its seasons when only Seerr has it.
+assert.deepEqual(frostTabs({ Type: 'Series' }, { showsSection: shows, cast: 4, extras: 1 }), ['overview', 'episodes', 'cast', 'extras', 'details'])
+assert.deepEqual(frostTabs({ Type: 'Season' }, { showsSection: shows, cast: 4 }), ['overview', 'episodes', 'cast', 'details'])
+assert.deepEqual(frostTabs({ Type: 'Episode' }, { showsSection: () => false, cast: 2 }), ['overview', 'cast', 'details'])
+assert.deepEqual(frostTabs({ Type: 'Series' }, { seerrOnly: true, showsSection: shows, seasons: 3, cast: 5, related: 2 }), ['overview', 'seasons', 'cast', 'related', 'details'])
+assert.deepEqual(frostTabs({ Type: 'Series' }, { showsSection: shows, cast: 0 }), ['overview', 'episodes', 'details'])
 console.log('frost ok')
