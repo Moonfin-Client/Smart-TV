@@ -719,14 +719,11 @@ export default function Frost(props) {
               <view alpha={tab() === 'overview' ? 1 : 0} width={win().w} height={win().h}>
                 <Draw list={ovList()} />
                 <view
-                  transition={tx({ scale: { duration: fx() } })}
                   alpha={ovText().show ? 1 : 0}
                   x={ovText().x}
                   y={ovText().y}
                   width={ovText().w}
                   height={ovText().h}
-                  pivot={0.5}
-                  scale={textOn() ? 1.02 : 1}
                 >
                   <view alpha={textOn() ? 1 : 0} width={ovText().w} height={ovText().h} borderRadius={30} color={ink('platter', '#ffffff24')} />
                   <view>
