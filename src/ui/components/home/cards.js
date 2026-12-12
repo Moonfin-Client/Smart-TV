@@ -18,6 +18,7 @@ import { classicCardSize, classicShape, rowCardType, rowImageType } from './rowP
 import { classicEpisodeArtwork, modernCardImageUrl, requestedArtwork } from './cardArtwork.js'
 import { typeBadge } from '../seerr/look.js'
 import { isLiveTvProgram } from '../../../utils/liveTvLibrary.js'
+import { libraryTile } from '../../../utils/libraryLook.js'
 
 const formatRuntime = (ticks) => {
   if (!isFinite(ticks) || ticks <= 0) return ''
@@ -165,6 +166,9 @@ const overviewOf = (it) => {
 // is handed to a component as a prop.
 export const withRaw = (card, it) => Object.defineProperty(card, 'raw', { value: it, enumerable: false, writable: true })
 
+// A small copy of a library's art for the server to blur, or the art itself when it isn't the server's.
+const blurredArt = (url) => (/\/Items\/[^/?]+\/Images\//.test(url) ? url.replace(/([?&])maxHeight=\d+/, '$1maxHeight=90') + '&blur=6' : url)
+
 // One card of a Modern or Carousel row.
 export const modernCard = (it, i, { s, rowKey, carousel, hideProgress, hideCount, showServerBadge = false, posterLabels = true, typeBadges = false }) => {
   const serverUrl = it._serverUrl || getServerUrl()
@@ -176,6 +180,7 @@ export const modernCard = (it, i, { s, rowKey, carousel, hideProgress, hideCount
   const opts = { itemServerUrl: serverUrl, isStaticMyMedia: isStatic, useSeriesThumbnails: s.useSeriesThumbnails }
   const rest = modernCardImageUrl(it, false, opts) || ''
   const wide = modernCardImageUrl(it, true, { ...opts, seerrWide }) || ''
+  const myMedia = rowKey === 'library-tiles'
   const metadata = [it._calendarDate && it.Subtitle, metadataLine(it)].filter(Boolean).join(' • ')
   const overview = overviewOf(it)
   const expands =
@@ -200,6 +205,10 @@ export const modernCard = (it, i, { s, rowKey, carousel, hideProgress, hideCount
     fit: isLiveTvProgram(it) && it.PrimaryImageAspectRatio > 1,
     // A card that grows keeps its poster until the wide art is in.
     waits: expands && !!rest && !!wide && wide !== rest,
+    // A My Media poster with wide art shows it across the middle over a blurred copy, and a
+    // library with no art gets a tile drawn from its type.
+    band: myMedia && !isStatic && rest && it.PrimaryImageAspectRatio >= 1 ? blurredArt(rest) : '',
+    tile: myMedia && !rest ? libraryTile(it) : null,
     expands,
     genre: isGenre ? (it.Name || '').toUpperCase() : '',
     placeholder: rest ? '' : it.Type === 'Person' ? 'person' : carousel && !isGenre ? 'blank' : 'name',

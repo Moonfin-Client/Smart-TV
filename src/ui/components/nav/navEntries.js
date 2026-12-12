@@ -10,27 +10,9 @@ import { goHome } from '../library/goHome.js'
 import { browseRefresh } from '../../../state/browseCache.js'
 import { isKidsMode } from '../../../utils/kidsMode.js'
 import { isLiveTvLibrary, librariesForNav } from '../../../utils/liveTvLibrary.js'
-import { isGameLibrary } from '../../../utils/gameLibrary.js'
+import { libraryIcon } from '../../../utils/libraryLook.js'
 import { isInGroup, state as partyState } from '../../../state/watchParty.js'
 import { friendsState } from './friends.js'
-
-const ICON_BY_COLLECTION_TYPE = {
-  movies: 'movie_rounded',
-  tvshows: 'tv_rounded',
-  music: 'music_note_rounded',
-  books: 'menu_book_rounded',
-  audiobooks: 'menu_book_rounded',
-  livetv: 'live_tv_rounded',
-  homevideos: 'photo_library_rounded',
-  photos: 'photo_library_rounded',
-  boxsets: 'collections_bookmark_rounded',
-  playlists: 'playlist_play_rounded',
-}
-
-const libraryIcon = (lib) => {
-  if (isGameLibrary(lib.Id, lib.CollectionType, lib.Name)) return 'icons/nav_sports_esports.webp'
-  return `icons/nav_${ICON_BY_COLLECTION_TYPE[(lib.CollectionType || '').toLowerCase()] || 'video_library_rounded'}.webp`
-}
 
 // `store` is read so a computed that calls this re-runs when the libraries, Seerr or the settings
 // change, and `friendsTick` is a count the style bumps on onFriendsChange, so the Friends button
