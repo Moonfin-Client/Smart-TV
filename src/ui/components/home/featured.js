@@ -347,10 +347,13 @@ export const loadFeaturedItems = async () => {
   const followed = s.mediaBarFollowedFirst === true
   // The server only says how much of a series was watched when asked for its episode count.
   const fields = followed ? FIELDS + ',RecursiveItemCount' : FIELDS
+  // A theme's tree bar falls back to the thumb, so a title with only a thumb can go on it
+  const thumbs = Boolean(mediaBarTree(s))
+  const hasArt = (item) => !!(item.BackdropImageTags && item.BackdropImageTags.length) || (thumbs && !!(item.ImageTags && item.ImageTags.Thumb))
 
   const isUsable = (item) =>
     item.Type !== 'BoxSet' &&
-    !!(item.BackdropImageTags && item.BackdropImageTags.length) &&
+    hasArt(item) &&
     matchesContentType(item, s.featuredContentType) &&
     withoutExcludedGenres([item], s.excludedGenres).length > 0 &&
     withoutBlockedOrUnrated([item], parental).length > 0

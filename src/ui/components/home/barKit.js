@@ -37,6 +37,15 @@ export const OVERVIEW_SHADOW = { color: '#000000e6', x: 1, y: 1, blur: 6 }
 
 export const backdropOf = (item, opts) => (item ? getFeaturedBackdropUrl(serverOf(item), item, opts) || '' : '')
 
+// The art a theme's tree bar shows: the backdrop, or the thumb or banner it asks for, falling back to
+// the backdrop and then the thumb. A list title has only its backdrop.
+export const artOf = (item, opts, image) => {
+  const own = (type) => (item && !item._external && (item.ImageTags || {})[type] ? imageOf(item, type, opts) : '')
+  const backdrop = backdropOf(item, opts)
+  if (image === 'thumb') return own('Thumb') || backdrop
+  return (image === 'banner' && own('Banner')) || backdrop || own('Thumb')
+}
+
 // featured.js gives a list title its LogoUrl, and a library item falls back to the server's logo.
 export const logoOf = (item) => (item ? item.LogoUrl || getLogoUrl(serverOf(item), item, { maxWidth: 800, quality: 90 }) || '' : '')
 

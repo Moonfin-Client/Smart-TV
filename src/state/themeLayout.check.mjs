@@ -73,6 +73,7 @@ assert.deepEqual(layout.themeLayoutChanges(maximal.layout, defaultSettings), exp
 const LOCAL_KEYS = Object.keys(expected).concat('homeRowsStyle', 'musicLibraryStyle', 'homeBackdropStyle', 'showHomeBackdrop', 'detailsBackdropEnabled')
 const layoutOf = (s) => Object.fromEntries(LOCAL_KEYS.map((k) => [k, s[k]]))
 assert.deepEqual(layout.themeLayoutChanges({ tv: { someFutureSetting: 'x', bottomNavbarStyle: 'dock', foo: 1 } }, defaultSettings), null)
+assert.deepEqual(layout.themeLayoutChanges({ global: { mediaBarRowPeek: true } }, defaultSettings), { mediaBarRowPeek: true })
 
 // A value this app lacks is skipped on its own, and the rest still apply.
 assert.deepEqual(

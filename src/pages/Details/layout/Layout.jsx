@@ -21,7 +21,7 @@ import { STAGE_BUTTON_CAP, alignDelta, stageTrackChoices, trackProps } from '../
 import { collectionStops, personStops, rowStops, seerrCollectionStop, seerrSeasonsStop } from '../stage/stops.js'
 import { seerrBlock } from '../stage/seerrBlock.js'
 import { infoBlock, overviewBlock, posterBlock, titleBlock } from '../stage/blocks.js'
-import { CARD_RADIUS, CATALOGS, NARROW_ACTIONS, OPEN, arrange, blocks, indexTree, prune, screenTree, widths } from '../../../theme/screenLayout.js'
+import { CARD_RADIUS, CATALOGS, NARROW_ACTIONS, OPEN, arrange, blocks, coverAt, indexTree, prune, screenTree, widths } from '../../../theme/screenLayout.js'
 import { detailsTree, personTree } from '../../../state/themeTrees.js'
 import {
   EPISODES_ID, FACTS_ID, NO_BOX, NO_CHIP, OVERVIEW_ID, PAD_END, PAD_TOP, PAGE_H, POSTER_W, REVEAL_CLEARANCE, REVIEWS_ID, SCROLL, SLOTS, SLOT_IDS,
@@ -83,7 +83,8 @@ export default function Layout(props) {
   const shapeOf = (tree) => {
     const placed = {}
     blocks(tree).forEach((b) => (placed[b.block] = b))
-    return { tree, placed, scrimKind: placed.backdrop ? (placed.backdrop.options && placed.backdrop.options.scrim) || 'flat' : 'flat' }
+    const options = (placed.backdrop && placed.backdrop.options) || {}
+    return { tree, placed, scrimKind: options.scrim || 'flat', cover: coverAt(options.position) }
   }
   // Read again on each paint, since a kept page stays mounted when another theme with a tree comes in
   const [shape, setShape] = createSignal(shapeOf(treeNow()))
@@ -554,7 +555,7 @@ export default function Layout(props) {
             borderRadius={CARD_RADIUS}
             alpha={back().show && backdrop() ? 1 : 0}
             src={(placed().backdrop && backdrop()) || undefined}
-            textureOptions={COVER}
+            textureOptions={shape().cover}
           />
           <view {...scrimView()} alpha={back().show && backdrop() && shape().scrimKind !== 'none' ? 1 : 0} />
         </Cut>

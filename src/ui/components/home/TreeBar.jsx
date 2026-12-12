@@ -15,10 +15,10 @@ import { isMdblistEnabled } from '../../../services/mdblistApi.js'
 import { resolveOverlayColor } from '../../../theme/overlayColors.js'
 import { focusNav } from '../../../app/focus.js'
 import { pointerFocus } from '../../../app/pointer.js'
-import { CARD_RADIUS, blocks, prune } from '../../../theme/screenLayout.js'
+import { CARD_RADIUS, blocks, coverAt, prune } from '../../../theme/screenLayout.js'
 import { createBarContext } from './barContext.js'
 import { createSlideshow } from './slideshow.js'
-import { DOT_MOVE, OVERVIEW_SHADOW, TITLE_SHADOW, backdropOf, breakable, frostOf, isExternalItem, logoOf, metaParts, releaseOf } from './barKit.js'
+import { DOT_MOVE, OVERVIEW_SHADOW, TITLE_SHADOW, artOf, breakable, frostOf, isExternalItem, logoOf, metaParts, releaseOf } from './barKit.js'
 import { acrossOf, barShare, placeBar } from './barTree.js'
 
 // The media bar as the active theme's tree lays it out. It runs the Moonfin slideshow, with
@@ -46,7 +46,6 @@ const ICON_GAP = 10
 const LABEL_SIZE = 23.4
 const BAR = { w: 17, on: 27, h: 3.3, gap: 8 }
 const EMPTY = {}
-const COVER = { resizeMode: { type: 'cover' } }
 const FADE = { alpha: { duration: 250, easing: 'ease' } }
 const STEP_ASIDE = { alpha: { duration: 300, easing: 'ease' } }
 const NOWHERE = { x: 0, y: 0, w: 0, h: 0, scale: 1, shown: false }
@@ -324,7 +323,7 @@ export default function TreeBar(props) {
   const slideChanged = (it) => {
     if (!it) return
     if (isExternalItem(it)) setBtn(0)
-    const src = backdropOf(it, { maxWidth: 1920, quality: 85 })
+    const src = artOf(it, { maxWidth: 1920, quality: 85 }, optionOf('backdrop', 'image'))
     pendingItem = it
     if (src === untrack(backdrop)) {
       setPending('')
@@ -423,7 +422,7 @@ export default function TreeBar(props) {
       {/* The bar doesn't grow, so a tree too tall for it is cut off here rather than drawn over Home's rows */}
       <view width={1920} height={barH()} clipping>
         <view transition={FADE} alpha={active() ? 0 : 1}>
-          <view x={backRect().x} y={backRect().y} width={backRect().w} height={backRect().h} borderRadius={backRect().r} src={backdrop() || undefined} textureOptions={COVER} />
+          <view x={backRect().x} y={backRect().y} width={backRect().w} height={backRect().h} borderRadius={backRect().r} src={backdrop() || undefined} textureOptions={coverAt(optionOf('backdrop', 'position'))} />
           <view {...scrimProps()} alpha={placed().backdrop && scrimKind() !== 'none' ? 1 : 0} />
         </view>
 

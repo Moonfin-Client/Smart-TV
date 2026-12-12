@@ -18,6 +18,9 @@ export const NARROW_ACTIONS = 868
 const CELL_ROOM = 27
 export const OPEN = 100000
 
+const ALIGNMENTS = ['topStart', 'top', 'topEnd', 'start', 'center', 'end', 'bottomStart', 'bottom', 'bottomEnd']
+const SCRIMS = ['flat', 'bottom', 'start', 'none']
+
 // The Seerr parts each take a block of their own, so a tree can place them apart
 const SEERR_BLOCKS = ['seerrFacts', 'seerrTags', 'streaming', 'seerrCollection', 'seerrRows']
 const DETAILS_CONTENT = ['tracks', 'facts', 'episodes', 'collection', 'cast', 'extras', 'chapters', 'collections', 'similar', 'reviews'].concat(SEERR_BLOCKS)
@@ -29,7 +32,7 @@ export const DETAILS_CATALOG = {
   // The backdrop and poster are artwork a theme may leave out, and everything else is content
   appendOrder: ['title', 'info', 'overview', 'actions'].concat(DETAILS_CONTENT),
   rootType: 'column',
-  options: { backdrop: { scrim: ['flat', 'bottom', 'start', 'none'] } },
+  options: { backdrop: { scrim: SCRIMS, position: ALIGNMENTS } },
 }
 
 // A person's page, for someone in the library or from Seerr. No block is required.
@@ -39,7 +42,7 @@ export const PERSON_CATALOG = {
   required: [],
   appendOrder: ['title', 'info', 'overview', 'actions', 'filmography', 'appearances', 'crew'],
   rootType: 'column',
-  options: { backdrop: { scrim: ['flat', 'bottom', 'start', 'none'] } },
+  options: { backdrop: { scrim: SCRIMS, position: ALIGNMENTS } },
 }
 
 // The bar is one focus stop, so no block counts as focusable, and nothing a tree leaves out comes back
@@ -50,7 +53,7 @@ export const MEDIA_BAR_CATALOG = {
   appendOrder: [],
   rootType: 'overlay',
   options: {
-    backdrop: { scrim: ['flat', 'bottom', 'start', 'none'] },
+    backdrop: { scrim: SCRIMS, image: ['backdrop', 'thumb', 'banner'], position: ALIGNMENTS },
     dots: { style: ['dots', 'bars'] },
     arrows: { style: ['edges', 'pair'] },
   },
@@ -59,7 +62,6 @@ export const MEDIA_BAR_CATALOG = {
 // Each screen this app draws by a tree, by its name in a theme's screens
 export const CATALOGS = { details: DETAILS_CATALOG, person: PERSON_CATALOG, mediaBar: MEDIA_BAR_CATALOG }
 
-const ALIGNMENTS = ['topStart', 'top', 'topEnd', 'start', 'center', 'end', 'bottomStart', 'bottom', 'bottomEnd']
 const ACROSS = { topStart: -1, top: 0, topEnd: 1, start: -1, center: 0, end: 1, bottomStart: -1, bottom: 0, bottomEnd: 1 }
 const DOWN = { topStart: -1, top: -1, topEnd: -1, start: 0, center: 0, end: 0, bottomStart: 1, bottom: 1, bottomEnd: 1 }
 const CONTAINERS = ['column', 'row', 'grid', 'rail', 'overlay']
@@ -71,6 +73,12 @@ const has = (names, value) => isText(value) && names.indexOf(value) >= 0
 
 // Where a node sits in its space, as -1, 0 or 1 across and down. topStart when it says nothing.
 export const alignAt = (name) => (name && name in ACROSS ? [ACROSS[name], DOWN[name]] : [-1, -1])
+
+// A backdrop's cover texture, cropped to keep the part its position names in view, or the center
+export const coverAt = (name) => {
+  const [x, y] = has(ALIGNMENTS, name) ? alignAt(name) : [0, 0]
+  return { resizeMode: { type: 'cover', clipX: (x + 1) / 2, clipY: (y + 1) / 2 } }
+}
 
 // A theme's tree for one screen as it was written, for the TV or else the global one, or null when
 // it has none or the tree breaks a rule.

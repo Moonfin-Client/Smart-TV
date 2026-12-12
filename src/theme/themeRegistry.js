@@ -121,6 +121,7 @@ const glassTheme = parseThemeSpec({
 	displayName: 'Glass',
 	book: {background: '#CC07090F', accent: '#FF0A84FF', primaryText: '#FFFFFFFF'},
 	isGlass: true,
+	card: {focusEffect: 'glow'},
 	transparentNavbarSurface: true,
 	semantic: {
 		statusAvailable: '#FF30D158',
@@ -185,6 +186,7 @@ const eightbitHeroTheme = parseThemeSpec({
 	book: {background: '#FF1A1C2C', accent: '#FFEF7D57', primaryText: '#FFF4F4F4'},
 	fontFamily: 'EightBitHero',
 	isPixel: true,
+	card: {focusEffect: 'glow'},
 	navColorCycle: ['#FFEF7D57', '#FFFFCD75', '#FFA7F070', '#FF41A6F6'],
 	semantic: {
 		statusAvailable: '#FF38B764',
