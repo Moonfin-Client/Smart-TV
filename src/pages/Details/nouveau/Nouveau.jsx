@@ -365,7 +365,7 @@ export default function Nouveau(props) {
         logoSubtitle: detailOriginalTitleSubtitle((d.bookSeriesItem ? d.bookSeriesItem.Name : it.Name) || '', eligibleOriginalTitle(d.bookSeriesItem || it), s.detailOriginalTitleMode, true),
         fallbackSubtitle: detailOriginalTitleSubtitle((d.bookSeriesItem ? d.bookSeriesItem.Name : it.Name) || '', eligibleOriginalTitle(d.bookSeriesItem || it), s.detailOriginalTitleMode, false),
         status,
-        upcoming: (isSeries || isSeason) && shown.upcoming ? d.upcoming : '',
+        upcoming: shown.upcoming ? d.upcoming : '',
         seerrPills: shown.seerr ? d.seerr.statusPills : null,
         meta: nouveauMetaPieces({
           item: it,

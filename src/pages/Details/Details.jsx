@@ -474,7 +474,7 @@ export default function Details(props) {
       .catch(() => null)
   }
   const loadUpcoming = (item) => {
-    if (item.Type !== 'Series' && item.Type !== 'Season') return Promise.resolve('')
+    if (item.Type !== 'Series') return Promise.resolve('')
     return fetchUpcomingEpisode({ item, settings: settings(), serverUrl: m.srv, serverToken: m.token })
       .then((res) => formatUpcomingEpisode(res) || '')
       .catch(() => '')
