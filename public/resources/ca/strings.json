@@ -3800,5 +3800,12 @@
     "Nobody answered. You can ask again later.": "No ha respost ningú. Ho pots tornar a demanar més tard.",
     "The message didn't go through. Try again.": "No s'ha pogut enviar el missatge. Torna-ho a provar.",
     "Words on screen": "Paraules a la pantalla",
-    "Almost done!": "Ja gairebé està!"
+    "Almost done!": "Ja gairebé està!",
+    "Minimalist Episode Details": "Detalls dels episodis a Minimalista",
+    "Show each episode's description, runtime and progress on Minimalist's episode cards.": "Mostra la descripció, la durada i el progrés de cada episodi a les targetes d'episodi de Minimalista.",
+    "Use the Theme's Layout": "Utilitza la disposició del tema",
+    "The theme lays out this page its own way, in place of the style above": "El tema organitza aquesta pàgina a la seva manera, en lloc de l'estil de dalt",
+    "Details Page Layout": "Disposició de la pàgina de detalls",
+    "Media Bar Layout": "Disposició de la barra multimèdia",
+    "Person Page Layout": "Disposició de la pàgina de la persona"
 }
