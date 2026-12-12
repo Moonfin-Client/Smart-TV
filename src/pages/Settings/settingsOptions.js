@@ -95,6 +95,19 @@ export const getFeaturedBarStyleOptions = () => [
 	{ value: 'off', label: $L('Off') }
 ];
 
+// A length synced from another app that this list doesn't offer is kept as is
+export const getAutoAdvanceIntervalOptions = (ctx) => {
+	const stored = Number(ctx.settings.autoAdvanceInterval);
+	const options = [
+		{ value: 5, label: $L('5 seconds') },
+		{ value: 10, label: $L('10 seconds') },
+		{ value: 15, label: $L('15 seconds') },
+		{ value: 30, label: $L('30 seconds') }
+	];
+	if (stored > 0 && !options.some((o) => o.value === stored)) options.push({ value: stored, label: `${stored}s` });
+	return options.sort((a, b) => a.value - b.value);
+};
+
 export const getFeaturedItemCountOptions = () => [
 	{ value: 5, label: $L('5 items') },
 	{ value: 10, label: $L('10 items') },
