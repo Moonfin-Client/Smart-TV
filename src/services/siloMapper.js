@@ -615,6 +615,31 @@ const parentArtwork = (seriesId, images) => {
 	return out;
 };
 
+// A folded season-list row's field joined with those of the episodes folded into it, " / " between them, as
+// Jellyfin names a multi-episode file ("Boxed In / Beekeepers") and joins its overviews. Parts without one are
+// left out. Null when nothing is folded into the row, the row has none of its own, or no part adds one.
+const spannedJoin = (item, field) => {
+	const parts = item.spanned_episodes;
+	const first = text(item[field]);
+	if (!Array.isArray(parts) || !parts.length || !first) return null;
+	const values = [first, ...parts.map((part) => text(part?.[field])).filter(Boolean)];
+	return values.length > 1 ? values.join(' / ') : null;
+};
+
+// The last episode a multi-episode file covers, from an episode's own detail, which carries the
+// range only on its files. Used only when every file starts at this episode, taking the shortest.
+const multiEpisodeEnd = (item, number) => {
+	const versions = Array.isArray(item.versions) ? item.versions : [];
+	if (number == null || !versions.length) return null;
+	let end = null;
+	for (const version of versions) {
+		const fileEnd = int(version?.multi_episode_end);
+		if (int(version?.multi_episode_start) !== number || fileEnd == null || fileEnd <= number) return null;
+		if (end == null || fileEnd < end) end = fileEnd;
+	}
+	return end;
+};
+
 const seriesFields = (id, type, item, images, series) => {
 	if (type === 'series') {
 		const out = typeof item.season_count === 'number' ? {ChildCount: int(item.season_count)} : {};
@@ -633,7 +658,12 @@ const seriesFields = (id, type, item, images, series) => {
 		if (seriesId) Object.assign(out, {SeriesId: seriesId, ParentId: seriesId});
 	} else {
 		const season = int(item.season_number);
-		if (int(item.episode_number) != null) out.IndexNumber = int(item.episode_number);
+		const number = int(item.episode_number);
+		if (number != null) out.IndexNumber = number;
+		// The season list folds a multi-episode file into its first episode's row and names the
+		// last one it covers here (E01-E02 → 2).
+		const numberEnd = int(item.episode_number_end) ?? multiEpisodeEnd(item, number);
+		if (number != null && numberEnd != null && numberEnd > number) out.IndexNumberEnd = numberEnd;
 		if (season != null) Object.assign(out, {ParentIndexNumber: season, SeasonName: season === 0 ? 'Specials' : `Season ${season}`});
 		const seasonId = seriesId && season != null ? siloSeasonId(seriesId, season) : null;
 		if (seasonId) Object.assign(out, {SeasonId: seasonId, ParentId: seasonId});
@@ -770,9 +800,10 @@ export const siloItemToBaseItem = (item, {images, type, series, mediaSources} = 
 	const status = seriesStatus(item.show_status);
 	const tagline = text(item.tagline);
 	const extras = Array.isArray(item.extras) ? item.extras.filter(Boolean) : null;
+	const spanned = itemType.jellyfinType === 'Episode';
 	const dto = {
 		Id: id,
-		Name: name,
+		Name: (spanned && spannedJoin(item, 'title')) || name,
 		// Silo orders titles by the sort title, which only the detail carries. Cards get the default Silo derives.
 		SortName: text(item.sort_title) || siloDefaultSortTitle(name) || name,
 		Type: itemType.jellyfinType,
@@ -791,7 +822,8 @@ export const siloItemToBaseItem = (item, {images, type, series, mediaSources} = 
 	};
 	if (text(item.original_title)) dto.OriginalTitle = text(item.original_title);
 	if (itemType.mediaType) dto.MediaType = itemType.mediaType;
-	if (text(item.overview)) dto.Overview = text(item.overview);
+	const overview = (spanned && spannedJoin(item, 'overview')) || text(item.overview);
+	if (overview) dto.Overview = overview;
 	if (extras) {
 		dto.LocalTrailerCount = extras.filter((e) => isSiloTrailerKind(e.kind)).length;
 		dto.SpecialFeatureCount = extras.filter((e) => !isSiloTrailerKind(e.kind)).length;

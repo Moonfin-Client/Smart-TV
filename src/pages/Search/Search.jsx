@@ -41,6 +41,7 @@ import { labelsIdOf } from '../../ui/components/home/cards.js'
 import { listenRemoteSearch, pendingRemoteSearch } from './remoteSearch.js'
 import { menuHold } from '../../ui/components/modals/menuHold.js'
 import { initialCardCount } from '../../utils/rowWindow.js'
+import { episodeNumberText } from '../../utils/episodeLabel.js'
 
 // The route isn't kept alive, so coming back from a result opens a fresh Search. Recent searches
 // stay on this device.
@@ -72,7 +73,7 @@ const withinGrace = (promise, ms) => Promise.race([promise, new Promise((resolve
 const jellyfinSubtitle = (item) => {
   switch (item.Type) {
     case 'Episode':
-      return `${item.SeriesName || ''} S${item.ParentIndexNumber != null ? item.ParentIndexNumber : '?'}E${item.IndexNumber != null ? item.IndexNumber : '?'}`
+      return `${item.SeriesName || ''} S${item.ParentIndexNumber != null ? item.ParentIndexNumber : '?'}E${item.IndexNumber != null ? episodeNumberText(item) : '?'}`
     case 'Program':
       return episodeLine(item) || item.ProductionYear || ''
     case 'Person':

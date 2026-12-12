@@ -21,6 +21,7 @@ import { markerForEpisode } from '../../../services/animeMarkersApi.js'
 import { ROW_GAP, ROW_TITLE_GAP } from '../rowSpacing.js'
 import { seerrFactsAndStreaming } from '../../../utils/seerrMediaFacts.js'
 import { seerrFactsList } from '../stage/seerrBlock.js'
+import { seasonEpisodeCode, episodeNumberText } from '../../../utils/episodeLabel.js'
 
 const EPISODE_THUMB = { maxWidth: 400, quality: 80 }
 const CHAPTER_THUMB = { maxWidth: 400, quality: 90 }
@@ -71,7 +72,7 @@ export const mediaRowFor = (k, title, items, s, contentW, type = 'portrait') => 
 const nextUpRow = (k, title, ep, server, s, contentW, animeSeries) => {
   const seriesThumb = s.detailUseSeriesThumbnails ? seriesThumbUrl(server, ep, EPISODE_THUMB) : null
   const thumb = seriesThumb || (ep.ImageTags && ep.ImageTags.Primary ? getImageUrl(server, ep.Id, 'Primary', EPISODE_THUMB) : '')
-  const label = ep.ParentIndexNumber != null && ep.IndexNumber != null ? `S${ep.ParentIndexNumber}:E${ep.IndexNumber}` : ''
+  const label = seasonEpisodeCode(ep)
   const name = label ? `${label} - ${ep.Name || ''}` : ep.Name || ''
   const overview = !hidesMediaDescription(ep, s) && ep.Overview ? ep.Overview : ''
   const textW = contentW - 2 - 300 - 40 - 80
@@ -139,7 +140,7 @@ const episodeCells = (episodes, item, server, s, ratings, animeSeries) => {
 const episodeCell = (ep, i, item, server, s, ratings, animeSeries, overview, h) => {
   const seriesThumb = s.detailUseSeriesThumbnails ? seriesThumbUrl(server, ep, EPISODE_THUMB) || seriesThumbUrl(server, item, EPISODE_THUMB) : null
   const thumb = seriesThumb || (ep.ImageTags && ep.ImageTags.Primary ? getImageUrl(server, ep.Id, 'Primary', EPISODE_THUMB) : '')
-  const num = `E${ep.IndexNumber || '?'}`
+  const num = `E${episodeNumberText(ep) || '?'}`
   const runtime = ep.RunTimeTicks ? formatDuration(ep.RunTimeTicks) : ''
   const rating = ratings && ratings[ep.IndexNumber] != null ? Number(ratings[ep.IndexNumber]).toFixed(1) : ''
   const numW = textWidth(num, 15, 'bold')

@@ -14,6 +14,7 @@ import { PAD_BOTTOM, PAD_TOP, badgeDot, collapse, img, layoutButtons, list, post
 import { classicActions } from './actions.js'
 import { compactAnimePills, mediaRowFor, scrollRowFor, thumbEntries } from './sections.js'
 import { theme } from '../../../ui/theme.js'
+import { episodeNumberText } from '../../../utils/episodeLabel.js'
 
 const VIEW_H = 1080
 const BULLET = '•'
@@ -110,7 +111,7 @@ export const paintSeason = (comp, d) => {
     // The meta runs right-aligned at the card's edge and 10px apart: runtime, rating, then the
     // compact anime markers, so it lines up from one card to the next.
     const anime = compactAnimePills(d.anime && d.anime.series, ep)
-    const num = `${$L('Episode')} ${ep.IndexNumber || '?'}`.toUpperCase()
+    const num = `${$L('Episode')} ${episodeNumberText(ep) || '?'}`.toUpperCase()
     const textW = d.contentW - 2 - 340 - 40
     const right = d.contentW - 20
     const metaRight = right - (anime.w ? anime.w + 10 : 0)

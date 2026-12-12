@@ -16,6 +16,7 @@ import { emptyList } from '../stage/Draw.js'
 import { drawStatusPill, drawStatusPills, statusPillH, statusPillsW, statusPillW } from '../statusPill.js'
 import { FROST_COLUMNS } from './frostRules.js'
 import { detailOriginalTitleSubtitle, eligibleOriginalTitle, formatInlineTitle } from '../../../utils/originalTitle.js'
+import { episodeNumberText } from '../../../utils/episodeLabel.js'
 
 export const wa = (hex, a) => `${String(hex).slice(0, 7)}${Math.round(Math.max(0, Math.min(1, a)) * 255).toString(16).padStart(2, '0')}`
 
@@ -259,7 +260,7 @@ export const episodesTab = (episodes, areaW, server, c, settings) => {
     if (tag) zoom.push({ k: `si${i}`, x: 9, y: y + 9, w: 288, h: 162, r: 33, src: getImageUrl(server, ep.Id, 'Primary', { maxWidth: 400, quality: 90, tag }) })
     const textX = 330
     const textW = areaW - textX - 33 - 210
-    const caps = ep.IndexNumber != null ? $L('Episode {number}').replace('{number}', ep.IndexNumber).toUpperCase() : ''
+    const caps = ep.IndexNumber != null ? $L('Episode {number}').replace('{number}', episodeNumberText(ep)).toUpperCase() : ''
     const wrapped = ep.Overview && !hidesMediaDescription(ep, settings) ? wrapLines(ep.Overview, 22.5, 'regular', textW, 3) : []
     const overview = wrapped.slice(0, 2)
     if (wrapped.length > 2) overview[1] = `${overview[1]}…`

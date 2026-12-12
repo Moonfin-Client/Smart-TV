@@ -25,6 +25,8 @@ const FILTERED_LIST_MAX = 4;
 const READ_ALL_CHUNK = 1000;
 const LIST_READ_TTL = 10 * 1000;
 const STORED_SUBTITLES_TIMEOUT_MS = 5000;
+// How long a multi-episode file's detail waits for its season row's range, name and overview.
+const SEASON_ROW_TIMEOUT_MS = 2000;
 
 const empty = (startIndex) => ({Items: [], TotalRecordCount: 0, StartIndex: startIndex || 0});
 
@@ -507,6 +509,27 @@ export const createSiloItems = ({call, images, getConfiguration, mediaSources, g
 		if (season) episode.SeasonId = episode.ParentId = season.Id;
 	};
 
+	// A multi-episode file's detail has only its files' range and the first episode's name and overview. The season
+	// list folds the later episodes into this row only when none has a file of its own, and names the row after each
+	// one ("Boxed In / Beekeepers", overviews joined the same way), so the detail and player take its range, name and
+	// overview. A slow or failed list doesn't hold up the detail or playback: what the detail said stays, and the list
+	// read is still kept. A Silo from before folding (silo-server#5516) lists every episode as its own row, so the
+	// range is dropped only when this list shows folding; the name and overview are taken only from a folded row,
+	// so an unfolded one keeps the detail's own (possibly translated) text.
+	const matchSeasonRow = async (episode) => {
+		let timer;
+		const late = new Promise((resolve) => { timer = setTimeout(resolve, SEASON_ROW_TIMEOUT_MS, null); });
+		const listed = seasonEpisodes(episode.SeasonId).catch(() => null);
+		const list = await Promise.race([listed, late]).finally(() => clearTimeout(timer));
+		const row = list?.find((e) => e.Id === episode.Id);
+		if (!row) return;
+		if (row.IndexNumberEnd != null) episode.IndexNumberEnd = row.IndexNumberEnd;
+		else if (list.some((e) => e._silo?.episode_number_end != null)) delete episode.IndexNumberEnd;
+		if (!Array.isArray(row._silo?.spanned_episodes) || !row._silo.spanned_episodes.length) return;
+		if (row.Name) episode.Name = row.Name;
+		if (row.Overview) episode.Overview = row.Overview;
+	};
+
 	// `withStored` adds the subtitles Silo keeps beside the files, which take a request for each version.
 	const getItem = async (itemId, mediaSourceId = null, withStored = false) => {
 		const libraryId = siloLibraryIdOf(itemId);
@@ -536,6 +559,7 @@ export const createSiloItems = ({call, images, getConfiguration, mediaSources, g
 		if (!item) throw Object.assign(new Error(`Silo item ${itemId} has a type the app can't show`), {status: 404});
 		rememberSeries(item);
 		if (item.Type === 'Episode' && item.SeasonId == null) await addSeasonOf(item);
+		if (item.Type === 'Episode' && item.IndexNumberEnd != null && item.SeasonId) await matchSeasonRow(item);
 		return withKnownLibrary(item);
 	};
 

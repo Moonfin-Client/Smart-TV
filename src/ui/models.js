@@ -1,9 +1,9 @@
 // Server items mapped once into what a card draws, so templates only read plain fields.
 import { posterUrl, thumbUrl, backdropUrl } from './images.js'
 import { fontFor } from './text.js'
+import { seasonEpisodeCode } from '../utils/episodeLabel.js'
 
-const episodeLabel = (it) =>
-  it.ParentIndexNumber != null && it.IndexNumber != null ? `S${it.ParentIndexNumber}:E${it.IndexNumber}` : ''
+const episodeLabel = (it) => seasonEpisodeCode(it)
 
 const cardTitle = (it) => (it.Type === 'Episode' && it.SeriesName ? it.SeriesName : it.Name || '')
 
