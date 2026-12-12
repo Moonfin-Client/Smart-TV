@@ -3,8 +3,8 @@ import * as settings from '../../../state/settings.js'
 import { labelSettingsKey, loadReleases } from './barKit.js'
 
 // What barKit.js and trailerHost.js read and write on a bar: the slides, the root node (set
-// `bar.root`), the release labels' version, focus, the trailer's holding and active states, and the
-// carousel's timer. `hole` gives the rect Home keeps clear around a trailer that plays in a frame
+// `bar.root`), the release labels' version, focus, the trailer's holding, active and preparing states,
+// and the carousel's timer. `hole` gives the rect Home keeps clear around a trailer that plays in a frame
 // (Aya's), or nothing for a full screen one.
 export const createBarContext = (props, hole) => {
   const [relVer, setRelVer] = createSignal(0)
@@ -13,6 +13,7 @@ export const createBarContext = (props, hole) => {
   const bar = {
     root: null,
     _focused: false,
+    trailerPreparing: false,
     get items() {
       return props.items || []
     },
@@ -45,5 +46,5 @@ export const createBarContext = (props, hole) => {
   // that draws no labels (Bookshelf) never loaded any.
   const labelKey = createMemo(() => labelSettingsKey(settings.all()))
   createEffect(on(labelKey, () => bar._relLoad && loadReleases(bar), { defer: true }))
-  return { bar, relVer, holding, active }
+  return { bar, relVer, active }
 }

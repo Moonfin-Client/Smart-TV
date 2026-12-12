@@ -52,13 +52,14 @@ export const frostOf = (item) => {
   return /\/Items\/[^/]+\/Images\/Backdrop/.test(url) ? url + '&blur=3' : url
 }
 
-// The carousel only turns while the bar has focus and nothing holds it. A press restarts the countdown.
+// The carousel only turns while the bar has focus and nothing holds it, and it skips its turns while
+// the slide's trailer is on its way. A press restarts the countdown.
 export const restartCarousel = (bar, step) => {
   stopCarousel(bar)
   const ms = carouselIntervalMs(settings.get('autoAdvance'), settings.get('autoAdvanceInterval'), settings.get('carouselSpeed'))
   if (!bar._focused || shell.saver || ms <= 0 || (bar.items || []).length < 2 || bar.trailerHolding) return
   bar._timer = bar.$setInterval(() => {
-    if (onScreen(bar) && !shell.saver) step()
+    if (onScreen(bar) && !shell.saver && !bar.trailerPreparing) step()
   }, ms)
 }
 
@@ -71,11 +72,14 @@ const releaseCache = typeof WeakMap === 'function' ? new WeakMap() : null
 
 const NO_RELEASE = { kind: '', season: '', episode: '', first: '', count: '', unstarted: false, tagline: '' }
 
-// A bar keeps its release labels off its reactive state, and relVer says when they changed.
-export const loadReleases = (bar) => {
+// A bar keeps its release labels off its reactive state, and relVer says when they changed. With
+// `keep` the labels up now stay until the new ones land.
+export const loadReleases = (bar, keep) => {
   const n = (bar._relLoad = (bar._relLoad || 0) + 1)
-  bar._releases = {}
-  bar.relVer++
+  if (!keep) {
+    bar._releases = {}
+    bar.relVer++
+  }
   releasesFor(bar.items).then((r) => {
     if (n !== bar._relLoad) return
     bar._releases = r || {}

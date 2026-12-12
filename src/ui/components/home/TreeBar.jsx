@@ -1,5 +1,5 @@
 import $L from '../../../services/i18n.js'
-import { Index, Show, createEffect, createMemo, createSignal, on, onCleanup, untrack } from 'solid-js'
+import { Index, Show, createMemo, createSignal, untrack } from 'solid-js'
 import NewReleaseLabel, { releaseText } from './NewReleaseLabel.jsx'
 import RatingsRow from './RatingsRow.jsx'
 import CarouselArrow from './CarouselArrow.jsx'
@@ -16,9 +16,9 @@ import { resolveOverlayColor } from '../../../theme/overlayColors.js'
 import { focusNav } from '../../../app/focus.js'
 import { pointerFocus } from '../../../app/pointer.js'
 import { CARD_RADIUS, blocks, prune } from '../../../theme/screenLayout.js'
-import { trailerHost } from './trailerHost.js'
 import { createBarContext } from './barContext.js'
-import { DOT_MOVE, OVERVIEW_SHADOW, TITLE_SHADOW, backdropOf, breakable, frostOf, isExternalItem, logoOf, loadReleases, metaParts, releaseOf, restartCarousel, stopCarousel } from './barKit.js'
+import { createSlideshow } from './slideshow.js'
+import { DOT_MOVE, OVERVIEW_SHADOW, TITLE_SHADOW, backdropOf, breakable, frostOf, isExternalItem, logoOf, metaParts, releaseOf } from './barKit.js'
 import { acrossOf, barShare, placeBar } from './barTree.js'
 
 // The media bar as the active theme's tree lays it out. It runs the Moonfin slideshow, with
@@ -52,9 +52,18 @@ const STEP_ASIDE = { alpha: { duration: 300, easing: 'ease' } }
 const NOWHERE = { x: 0, y: 0, w: 0, h: 0, scale: 1, shown: false }
 
 export default function TreeBar(props) {
-  const { bar, relVer, holding, active } = createBarContext(props)
-  const [cur, setCur] = createSignal(0)
-  const [focused, setFocused] = createSignal(false)
+  const { bar, relVer, active } = createBarContext(props)
+  const { cur, count, current, focused, go, restart, onFocusChanged, onLeft, onEnter, onEnterRelease, trailer } = createSlideshow(bar, props, {
+    // A trailer fills the whole bar, so a tree that draws the art smaller than the bar has none.
+    trailer: { hidesChrome: true, current: () => (lay().whole ? current() : null) },
+    fresh: () => setBrokenLogo(''),
+    moved: (it) => slideChanged(it),
+    focus: (has) => {
+      if (!has) return
+      setBtn(landOn)
+      landOn = 0
+    },
+  })
   const [btn, setBtn] = createSignal(0)
   const [backdrop, setBackdrop] = createSignal('')
   const [pending, setPending] = createSignal('')
@@ -115,7 +124,6 @@ export default function TreeBar(props) {
     }
   })
 
-  const count = () => (props.items || []).length
   const item = createMemo(() => (props.items || [])[cur()] || EMPTY)
   const barH = () => Math.round(barShare(tree()) * 1080)
   const peek = () => props.rowPeek || 0
@@ -313,57 +321,21 @@ export default function TreeBar(props) {
   }
   const frost = () => (cfg().frost && !active() ? frostOf(shown()) : '')
 
-  const slideChanged = () => {
-    const it = (props.items || [])[untrack(cur)]
+  const slideChanged = (it) => {
     if (!it) return
+    if (isExternalItem(it)) setBtn(0)
     const src = backdropOf(it, { maxWidth: 1920, quality: 85 })
     pendingItem = it
     if (src === untrack(backdrop)) {
       setPending('')
       setShown(it)
     } else setPending(src)
-    if (props.onBarSlide) props.onBarSlide(it)
-    trailer.sync()
   }
   const pendingLoaded = () => {
     if (!pending()) return
     setBackdrop(pending())
     setShown(pendingItem)
   }
-  const step = (delta) => {
-    if (count() < 2) return
-    setCur((cur() + delta + count()) % count())
-    if (isExternalItem((props.items || [])[cur()])) setBtn(0)
-    slideChanged()
-  }
-  const restart = () => restartCarousel(bar, () => step(1))
-  const go = (delta) => {
-    if (count() < 2) return
-    step(delta)
-    restart()
-  }
-  // A trailer fills the whole bar, so a tree that draws the art smaller than the bar has none.
-  const trailer = trailerHost(bar, { current: () => (lay().whole ? (props.items || [])[cur()] : null), hidesChrome: true, onEnded: () => go(1) })
-
-  createEffect(
-    on(
-      () => props.items,
-      () => {
-        setCur(0)
-        if (isExternalItem((props.items || [])[0])) setBtn(0)
-        setBrokenLogo('')
-        loadReleases(bar)
-        slideChanged()
-        if (bar._focused) restart()
-      },
-    ),
-  )
-  createEffect(on(holding, restart, { defer: true }))
-  onCleanup(() => {
-    stopCarousel(bar)
-    trailer.destroy()
-  })
-
   const toggleFavorite = () => {
     const it = item()
     if (!it.Id) return
@@ -384,32 +356,23 @@ export default function TreeBar(props) {
     pointerFocus(bar.root)
     return true
   }
-  const onFocusChanged = (has) => {
-    bar._focused = has
-    setFocused(has)
-    if (has) {
-      setBtn(landOn)
-      landOn = 0
-      restart()
-    } else stopCarousel(bar)
-    trailer.focus(has)
-  }
   // With buttons, Left and Right walk them and turn the slide past either end, as MakD's do
   const sideways = (d) => {
-    if (hasButtons()) {
-      if (active()) {
-        trailer.dismiss()
-        return true
-      }
-      const next = btn() + d
-      if (next >= 0 && next < buttons().length) {
-        setBtn(next)
-        restart()
-        return true
-      }
+    if (!hasButtons() && d < 0) return onLeft()
+    if (!hasButtons()) {
+      go(1)
+      return true
     }
-    if (d < 0 && cfg().left) focusNav()
-    else go(d)
+    if (active()) {
+      trailer.dismiss()
+      return true
+    }
+    const next = btn() + d
+    if (next >= 0 && next < buttons().length) {
+      setBtn(next)
+      restart()
+    } else if (d < 0 && cfg().left) focusNav()
+    else go(d, true)
     return true
   }
 
@@ -436,11 +399,12 @@ export default function TreeBar(props) {
       onLeft={() => sideways(-1)}
       onRight={() => sideways(1)}
       onEnter={(e) => {
+        if (!hasButtons()) return onEnter(e)
         if ((e && e.repeat) || held) return true
         held = true
         const it = item()
         if (!it.Id) return true
-        const id = hasButtons() ? buttons()[btn()] : 'info'
+        const id = buttons()[btn()]
         if (id === 'favorite') {
           toggleFavorite()
           return true
@@ -452,6 +416,7 @@ export default function TreeBar(props) {
       }}
       onEnterRelease={() => {
         held = false
+        return onEnterRelease()
       }}
     >
       <view width={1} height={1} alpha={0.001} src={pending()} onEvent={{ loaded: pendingLoaded, failed: pendingLoaded }} />

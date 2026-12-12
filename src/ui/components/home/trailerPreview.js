@@ -1,7 +1,8 @@
 // The media bar's trailer preview. It plays the focused slide's trailer into the shared <video>
 // element under the canvas on both webOS and Tizen, so it never touches AVPlay and can be muted.
-// onChange({ holding, active }) says when it holds the carousel (from the first frame) and when
-// the bar should clear the way for it (three seconds later). A source that fails before playing
+// onChange({ holding, active, preparing }) says when it holds the carousel (from the first frame),
+// when the bar should clear the way for it (three seconds later) and while it's still on its way,
+// which lasts until the first frame or for 20 seconds at most. A source that fails before playing
 // gives way to the next one, and when none plays the bar just carries on. A YouTube manifest that
 // stops partway gives way to the 360p file, which carries on from the same spot. A YouTube trailer
 // skips what SponsorBlock marks, and onCaption(text) hears its captions when they're on.
@@ -9,6 +10,7 @@ import { resetVideoBox } from '../../../utils/videoCover.js'
 import { volumeLevel } from '../../../utils/volumeLevel.js'
 
 const REVEAL_MS = 3000
+const PREPARE_MS = 20000
 // The element keeps the trailer's own shape and overhangs its frame, which crops it.
 const ZOOM = 1.15
 
@@ -33,22 +35,23 @@ export const mayPlay = (g) => !!(g.enabled && g.homeReady && g.focused && g.item
 // stream that gave up, skipSegments(video, segments) jumps past SponsorBlock's segments,
 // captions(stream) resolves to its cues or null, followCaptions(video, cues, onText) shows them,
 // and video() is the mounted element.
-export const createTrailerPreview = ({ load, rect, onChange, onEnded, onCaption, revealMs = REVEAL_MS }) => {
+export const createTrailerPreview = ({ load, rect, onChange, onEnded, onCaption, revealMs = REVEAL_MS, prepareMs = PREPARE_MS }) => {
   let gen = 0
   let wanted = null
   let video = null
   let src = ''
   let timer = null
+  let prepTimer = null
   let releaseStream = null
   let stopWatch = null
   let stopSkip = null
   let stopCaptions = null
   let attempt = 0
-  let shown = { holding: false, active: false }
+  let shown = { holding: false, active: false, preparing: false }
 
-  const report = (holding, active) => {
-    if (shown.holding === holding && shown.active === active) return
-    shown = { holding, active }
+  const report = (holding, active, preparing = false) => {
+    if (shown.holding === holding && shown.active === active && shown.preparing === preparing) return
+    shown = { holding, active, preparing }
     onChange(shown)
   }
 
@@ -94,6 +97,7 @@ export const createTrailerPreview = ({ load, rect, onChange, onEnded, onCaption,
 
   const stop = () => {
     gen++
+    clearTimeout(prepTimer)
     release()
     report(false, false)
   }
@@ -129,6 +133,7 @@ export const createTrailerPreview = ({ load, rect, onChange, onEnded, onCaption,
         // A seek or a stall fires it again.
         if (playing || id !== gen) return
         playing = true
+        clearTimeout(prepTimer)
         report(true, shown.active)
         timer = setTimeout(() => {
           if (id === gen) report(true, true)
@@ -184,6 +189,8 @@ export const createTrailerPreview = ({ load, rect, onChange, onEnded, onCaption,
   const play = async (item, prefs) => {
     const id = gen
     const stale = () => id !== gen
+    report(false, false, true)
+    prepTimer = setTimeout(() => report(false, false), prepareMs)
     const deps = await load()
     if (stale()) return
     const sources = ((await deps.resolve(item).catch(() => [])) || []).slice()

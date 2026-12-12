@@ -986,14 +986,15 @@ function FullHome(props) {
         }
         return false
       }}
-      // Up from the first row goes back to the bar, or to a top navbar when there's no bar.
+      // Up from the first row goes back to the bar, and Up from the bar, or from the rows with no bar,
+      // goes to the nav.
       onUp={() => {
         if (mode() === 'rows' && featured().length && barEnabled()) {
           setMode('bar')
           // Picking from the bar comes back to the bar, and the info area lets go of the title.
           if (detail) detail.clear()
           focusZone()
-        } else if (!look().left) focusNav()
+        } else focusNav()
         return true
       }}
       onDown={() => {

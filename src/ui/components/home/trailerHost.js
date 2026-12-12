@@ -1,8 +1,10 @@
 // Attaches the trailer preview to a media bar. A bar creates one as it mounts, reports its focus and
-// slide changes, and gets two fields set on the context it passes: trailerHolding (the carousel
-// waits, from the first frame) and trailerActive (the bar clears the way, three seconds later), with
-// Home told through the context's onBarTrailer(active). Home calls sync() when the screensaver, Time's
-// up or the route changes, so a trailer never outlives the page or fights the player.
+// slide changes, and gets three fields set on the context it passes: trailerHolding (the carousel
+// waits, from the first frame), trailerActive (the bar clears the way, three seconds later) and
+// trailerPreparing (the carousel skips its turns while the trailer is on its way, for 20 seconds at
+// most), with Home told through the context's onBarTrailer(active). Home calls sync() when the
+// screensaver, Time's up or the route changes, so a trailer never outlives the page or fights the
+// player.
 // rect is the video's frame in 1920x1080 pixels. Anything outside it is the bar's to keep opaque.
 // The trailer's captions draw over that frame and show once the trailer does.
 import { createSignal } from 'solid-js'
@@ -28,7 +30,8 @@ export const trailerHost = (bar, { current, hidesChrome = false, rect = () => FU
   const [caption, setCaption] = createSignal('')
   const [captionShown, setCaptionShown] = createSignal(false)
 
-  const onChange = ({ holding, active }) => {
+  const onChange = ({ holding, active, preparing }) => {
+    bar.trailerPreparing = preparing
     bar.trailerHolding = holding
     bar.trailerActive = active
     setCaptionShown(active)

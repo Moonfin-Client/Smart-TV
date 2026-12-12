@@ -1,4 +1,4 @@
-import { For, Show, createEffect, createMemo, createSignal, on, onCleanup, untrack } from 'solid-js'
+import { For, Show, createMemo, createSignal, untrack } from 'solid-js'
 import NewReleaseLabel from './NewReleaseLabel.jsx'
 import RatingsRow from './RatingsRow.jsx'
 import { cssShift, fontFor, themeSpacing } from '../../text.js'
@@ -8,10 +8,10 @@ import { formatDuration } from '../../../utils/helpers.js'
 import { seerrThumbUrl } from '../../../utils/tmdbThumb.js'
 import { isMdblistEnabled } from '../../../services/mdblistApi.js'
 import * as settings from '../../../state/settings.js'
-import { focusNav } from '../../../app/focus.js'
 import { createBarContext } from './barContext.js'
+import { createSlideshow } from './slideshow.js'
 import { roundedZoom } from './zoomShader.js'
-import { backdropOf, glowOf, imageOf, logoOf, loadReleases, releaseOf, restartCarousel, stopCarousel, toNum } from './barKit.js'
+import { backdropOf, glowOf, imageOf, logoOf, releaseOf, toNum } from './barKit.js'
 import { pointerFocus } from '../../../app/pointer.js'
 
 // The Banner media bar: a card across the top with Home's rows under it. The slide's banner art
@@ -50,8 +50,7 @@ const metaOf = (item) => {
 
 export default function BannerBar(props) {
   const { bar, relVer } = createBarContext(props)
-  const [cur, setCur] = createSignal(0)
-  const [focused, setFocused] = createSignal(false)
+  const { cur, count, focused, go, onFocusChanged, onLeft, onEnter, onEnterRelease } = createSlideshow(bar, props, { fresh: () => setBrokenLogo('') })
   const [failedBanner, setFailedBanner] = createSignal('')
   const [art, setArt] = createSignal(null)
   const [logo, setLogo] = createSignal(null)
@@ -83,7 +82,6 @@ export default function BannerBar(props) {
       inner: t.isPixel ? 0 : 23,
     }
   })
-  const count = () => (props.items || []).length
   const item = createMemo(() => (props.items || [])[cur()] || EMPTY)
   const card = createMemo(() => {
     const x = cfg().left ? 134 : 40
@@ -162,43 +160,6 @@ export default function BannerBar(props) {
     return { keys, map }
   })
 
-  const slideChanged = () => {
-    const it = (props.items || [])[untrack(cur)]
-    if (it && props.onBarSlide) props.onBarSlide(it)
-  }
-  const step = (delta) => {
-    if (count() < 2) return
-    setCur((cur() + delta + count()) % count())
-    slideChanged()
-  }
-  const restart = () => restartCarousel(bar, () => step(1))
-  const go = (delta) => {
-    if (count() < 2) return
-    step(delta)
-    restart()
-  }
-
-  createEffect(
-    on(
-      () => props.items,
-      () => {
-        setCur(0)
-        setBrokenLogo('')
-        loadReleases(bar)
-        slideChanged()
-        if (bar._focused) restart()
-      },
-    ),
-  )
-  onCleanup(() => stopCarousel(bar))
-
-  const onFocusChanged = (has) => {
-    bar._focused = has
-    setFocused(has)
-    if (has) restart()
-    else stopCarousel(bar)
-  }
-
   return (
     <view
       ref={(n) => {
@@ -216,20 +177,13 @@ export default function BannerBar(props) {
         return true
       }}
       onFocusChanged={onFocusChanged}
-      onLeft={() => {
-        if (cfg().left && cur() === 0) focusNav()
-        else go(-1)
-        return true
-      }}
+      onLeft={onLeft}
       onRight={() => {
         go(1)
         return true
       }}
-      onEnter={() => {
-        const it = (props.items || [])[cur()]
-        if (it && props.onBarInfo) props.onBarInfo(it)
-        return true
-      }}
+      onEnter={onEnter}
+      onEnterRelease={onEnterRelease}
     >
       <view transition={RING_FADE} alpha={focused() ? 1 : 0}>
         <view

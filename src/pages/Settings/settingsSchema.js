@@ -168,7 +168,8 @@ export const resolve = (value, ctx) => (typeof value === 'function' ? value(ctx)
 // has no episode ratings.
 const ratingsRows = (prefix, rowWhen) => {
 	const key = (name) => ratingKey(prefix, name);
-	const lookWhen = prefix === 'mediaBar' ? whenMediaBarRatingLook : null;
+	const labelsWhen = prefix === 'mediaBar' ? whenMediaBarRatingLabels : null;
+	const badgesWhen = prefix === 'mediaBar' ? whenMediaBarRatingBadges : null;
 	const rows = [
 		{kind: KIND.SECTION, id: key('ratings'), label: () => $L('Ratings')},
 		{kind: KIND.TOGGLE, key: key('mdblistEnabled'), label: () => $L('Additional Ratings'), desc: () => $L('Show MDBList and TMDB ratings'), icon: 'star'},
@@ -181,8 +182,8 @@ const ratingsRows = (prefix, rowWhen) => {
 			action: (ctx) => ctx.actions.openRatingSources(prefix)
 		},
 		prefix !== 'mediaBar' && {kind: KIND.TOGGLE, key: key('tmdbEpisodeRatingsEnabled'), label: () => $L('Episode Ratings'), desc: () => $L('Show ratings on individual episodes'), icon: 'stars'},
-		{kind: KIND.TOGGLE, key: key('showRatingLabels'), label: () => $L('Rating Labels'), desc: () => $L('Show labels next to rating icons'), icon: 'label', when: lookWhen},
-		{kind: KIND.TOGGLE, key: key('showRatingBadges'), label: () => $L('Rating Badges'), desc: () => $L('Show decorative badges behind ratings'), icon: 'style', when: lookWhen},
+		{kind: KIND.TOGGLE, key: key('showRatingLabels'), label: () => $L('Rating Labels'), desc: () => $L('Show labels next to rating icons'), icon: 'label', when: labelsWhen},
+		{kind: KIND.TOGGLE, key: key('showRatingBadges'), label: () => $L('Rating Badges'), desc: () => $L('Show decorative badges behind ratings'), icon: 'style', when: badgesWhen},
 		{
 			kind: KIND.NAV,
 			id: key('resetRatings'),
@@ -241,8 +242,10 @@ const whenMediaPreview = (ctx) => mediaPreviewMode(ctx.settings) !== 'off';
 const themeLayoutRow = (...screens) => ({kind: KIND.TOGGLE, key: 'themeScreenLayouts', label: () => $L("Use the Theme's Layout"), desc: () => $L('The theme lays out this page its own way, in place of the style above'), icon: 'dashboard_customize_outlined', when: (ctx) => screens.some((screen) => activeHasTree(ctx.settings, screen))});
 // Aya, Bookshelf and Off draw no ratings, so their media bar has nothing for these to change.
 const whenMediaBarRatings = (ctx) => ['moonfin', 'makd', 'gallery', 'banner'].includes(drawnBarStyle(ctx.settings));
-// MakD and Banner draw their ratings without labels or badges, so those two switches do nothing there.
-const whenMediaBarRatingLook = (ctx) => ['moonfin', 'gallery'].indexOf(drawnBarStyle(ctx.settings)) >= 0;
+// MakD and Banner draw their ratings without labels or badges, and Gallery without badges, so those
+// switches do nothing there.
+const whenMediaBarRatingLabels = (ctx) => ['moonfin', 'gallery'].indexOf(drawnBarStyle(ctx.settings)) >= 0;
+const whenMediaBarRatingBadges = (ctx) => drawnBarStyle(ctx.settings) === 'moonfin';
 // Banner and Bookshelf never play a trailer.
 const whenMediaBarTrailers = (ctx) => ['banner', 'bookshelf'].indexOf(drawnBarStyle(ctx.settings)) < 0;
 const whenScreensaverLibrary = (ctx) => ctx.settings.screensaverEnabled && ctx.settings.screensaverBackdrop === 'library';

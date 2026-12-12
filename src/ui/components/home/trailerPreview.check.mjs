@@ -34,6 +34,9 @@ const fakeVideo = () => ({
 const setup = (sources, opts = {}) => {
   const video = fakeVideo()
   const log = []
+  // Whether the trailer was on its way at each change, while log keeps what holds and shows.
+  const waits = []
+  let last = '-/-'
   const t = createTrailerPreview({
     load: async () => ({
       resolve: opts.resolve || (async () => sources),
@@ -55,10 +58,15 @@ const setup = (sources, opts = {}) => {
     onCaption: (t) => log.push(`caption ${t}`),
     rect: null,
     revealMs: 20,
-    onChange: (s) => log.push(`${s.holding ? 'hold' : '-'}/${s.active ? 'show' : '-'}`),
+    prepareMs: opts.prepareMs || 200,
+    onChange: (s) => {
+      waits.push(s.preparing)
+      const k = `${s.holding ? 'hold' : '-'}/${s.active ? 'show' : '-'}`
+      if (k !== last) log.push((last = k))
+    },
     onEnded: () => log.push('ended'),
   })
-  return { t, video, log }
+  return { t, video, log, waits }
 }
 
 {
@@ -297,6 +305,40 @@ const manifestStream = async (s) =>
   t.want(null)
   land()
   await tick()
+}
+
+{
+  // The carousel waits while the trailer is on its way, until its first frame.
+  const { t, video, waits } = setup([{ url: 'local' }])
+  t.want({ Id: 'a' }, {})
+  assert.deepEqual(waits, [true])
+  await tick()
+  video.onplaying()
+  assert.deepEqual(waits, [true, false])
+  t.want(null)
+  assert.deepEqual(waits, [true, false, false])
+}
+
+{
+  // A trailer that takes too long to come stops holding the carousel, and holds it again once it plays.
+  let land
+  const slow = new Promise((r) => (land = r))
+  const { t, video, log, waits } = setup(null, { resolve: () => slow, prepareMs: 20 })
+  t.want({ Id: 'a' }, {})
+  await new Promise((r) => setTimeout(r, 40))
+  assert.deepEqual(waits, [true, false])
+  land([{ url: 'local' }])
+  await tick()
+  video.onplaying()
+  assert.deepEqual(log, ['hold/-'])
+}
+
+{
+  // A slide with nothing to play lets the carousel go on.
+  const { t, waits } = setup([])
+  t.want({ Id: 'a' }, {})
+  await tick()
+  assert.deepEqual(waits, [true, false])
 }
 
 assert.deepEqual(coverRect(1920, 1080, { x: 0, y: 0, w: 1920, h: 1080 }, 1), { x: 0, y: 0, w: 1920, h: 1080 })
