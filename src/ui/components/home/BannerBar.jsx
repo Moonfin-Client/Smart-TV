@@ -55,6 +55,7 @@ export default function BannerBar(props) {
   const [failedBanner, setFailedBanner] = createSignal('')
   const [art, setArt] = createSignal(null)
   const [logo, setLogo] = createSignal(null)
+  const [brokenLogo, setBrokenLogo] = createSignal('')
   const [labelH, setLabelH] = createSignal(0)
   const [ratingsH, setRatingsH] = createSignal(0)
 
@@ -109,7 +110,7 @@ export default function BannerBar(props) {
     const s = Math.min(w / a.w, h / a.h)
     return { x: (w - a.w * s) / 2, y: (h - a.h * s) / 2, w: a.w * s, h: a.h * s, shown: true }
   })
-  const logoSrc = () => (banner() ? '' : logoOf(item()))
+  const logoSrc = () => (banner() || item().Id === brokenLogo() ? '' : logoOf(item()))
   const logoBox = createMemo(() => {
     const l = logo()
     if (!l || l.src !== logoSrc()) return { w: LOGO_W, h: LOGO_H, y: 0, shown: false }
@@ -182,6 +183,7 @@ export default function BannerBar(props) {
       () => props.items,
       () => {
         setCur(0)
+        setBrokenLogo('')
         loadReleases(bar)
         slideChanged()
         if (bar._focused) restart()
@@ -275,6 +277,7 @@ export default function BannerBar(props) {
                 const d = e && e.dimensions
                 if (d && d.w && d.h) setLogo({ src: untrack(logoSrc), w: d.w, h: d.h })
               },
+              failed: () => setBrokenLogo(untrack(item).Id),
             }}
           />
           <text

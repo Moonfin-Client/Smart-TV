@@ -34,7 +34,8 @@ import { playThemeMusic, releaseThemeMusic } from '../state/themeMusic.js'
 import { shell, shellApp } from '../state/shell/shellState.js'
 import * as seerrApi from '../services/seerrApi.js'
 import { api, getApiKey, getServerUrl, getUserId } from '../services/jellyfinApi.js'
-import { getBlockedRatings } from '../services/parentalControls.js'
+import { getActiveParentalFilter, getBlockedRatings } from '../services/parentalControls.js'
+import { withoutBlockedOrUnrated } from '../utils/parentalFilter.js'
 import * as gamesApi from '../services/gamesApi.js'
 import { mediaPreviewAllowedOnDevice } from '../services/mediaPreviewSource.js'
 import { getDeviceCapabilities } from '../services/deviceProfile.js'
@@ -360,19 +361,26 @@ function FullHome(props) {
   // Otherwise the draw starts and the last set stored for these settings shows while it runs. Silo's
   // artwork is signed per session, so a stored set would come back without pictures.
   const primeFeatured = async (remembered, rememberedKey) => {
+    // A set stored before every slide went through the strict filter, or before a rating was blocked, can
+    // still hold a blocked or unrated title. It shows without them and a full set is drawn again.
+    const kept = withoutBlockedOrUnrated(remembered, getActiveParentalFilter())
+    const redraw = kept !== remembered
+    remembered = kept
     if (remembered && remembered.length) {
       cache.memoryCache.featuredItems = remembered
       cache.memoryCache.featuredConfigKey = rememberedKey
       showBar(remembered)
-      fetchFreshFeatured(remembered)
+      fetchFreshFeatured(remembered, redraw)
       return
     }
+    // Every remembered title is now blocked, so none of them stays up while the new set is drawn
+    if (redraw) showBar(remembered)
     const mem = cache.memoryCache
     const held = {}
-    const fresh = fetchFreshFeatured(remembered, false, held)
+    const fresh = fetchFreshFeatured(remembered, redraw, held)
     const key = cache.featuredConfigKey(settings.all())
-    const stored = isSiloServer(getServerUrl()) ? null : await cache.loadMediaBarCache(cache.mediaBarCacheKey(key, owner(), getBlockedRatings()))
-    if (stored && drawKey === key && !(mem.featuredItems && mem.featuredItems.length)) {
+    const stored = isSiloServer(getServerUrl()) ? null : withoutBlockedOrUnrated(await cache.loadMediaBarCache(cache.mediaBarCacheKey(key, owner(), getBlockedRatings())), getActiveParentalFilter())
+    if (stored && stored.length && drawKey === key && !(mem.featuredItems && mem.featuredItems.length)) {
       held.items = stored
       mem.featuredItems = stored
       mem.featuredConfigKey = key
@@ -787,7 +795,8 @@ function FullHome(props) {
       party.setActive(now)
       if (!now || was === undefined) return
       store.navSection = 'home'
-      if (stale) applySettings(true)
+      // Blocking a rating doesn't change any setting, so the bar's own key is compared too.
+      if (stale || featuredKey() !== barKey) applySettings(true)
       // The catch-up reads go out once Home has drawn again.
       if (catchUp) catchUp()
       catchUp = afterDraw(getRenderer(), () => {

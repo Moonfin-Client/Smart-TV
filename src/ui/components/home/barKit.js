@@ -14,6 +14,9 @@ export const serverOf = (item) => (item && item._serverUrl) || getServerUrl()
 // List titles that aren't in the library open in Seerr and have nothing to play or favorite.
 export const isExternalItem = (item) => Boolean(item && (item._seerr || item._external) && !item._resolvedFromExternal)
 
+// A score of 0 or less, or past the top of its scale, means the source has no score for the title.
+export const inScale = (score, max) => (score > 0 && score <= max ? score : null)
+
 // What a slide's details line shows: the year, the rating, the runtime and its first genres, in that
 // order whatever the details Metadata Row says.
 export const metaParts = (it) => {
@@ -79,6 +82,10 @@ export const loadReleases = (bar) => {
     bar.relVer++
   })
 }
+
+// The settings that change the labels but not the slides. The day windows and Hide Watched change the
+// slides too, so they reach a bar with a new set.
+export const labelSettingsKey = (s) => [!!s.mediaBarNewReleaseBanner, s.mediaBarNewReleaseKinds, s.mediaBarNewMovieDetail !== false].join('|')
 
 // One slide's label as plain fields for NewReleaseLabel.
 export const releaseOf = (bar, id) => {

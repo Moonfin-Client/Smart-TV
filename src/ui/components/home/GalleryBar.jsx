@@ -9,6 +9,7 @@ import { theme, navOnLeft } from '../../theme.js'
 import { perfTier } from '../../tier.js'
 import { formatDuration } from '../../../utils/helpers.js'
 import { api } from '../../../services/jellyfinApi.js'
+import { getApiForItem } from '../../../services/connectionPool.js'
 import { isMdblistEnabled } from '../../../services/mdblistApi.js'
 import * as settings from '../../../state/settings.js'
 import { focusNav } from '../../../app/focus.js'
@@ -248,7 +249,7 @@ export default function GalleryBar(props) {
       // A failed ask shows an empty card this time and asks again next time.
       let key = 'failed:' + it.Id
       try {
-        const full = await api.getItem(it.Id)
+        const full = await (getApiForItem(it) || api).getItem(it.Id)
         const people = full && Array.isArray(full.People) ? full.People : []
         const director = people.find((p) => p.Type === 'Director')
         key = it.Id

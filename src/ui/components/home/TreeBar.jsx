@@ -172,6 +172,15 @@ export default function TreeBar(props) {
     return m.length ? m[m.length - 1].end : 0
   }
   const overview = createMemo(() => (cfg().hideDesc ? '' : String(item().Overview || '').trim()))
+  // Measured once a slide instead of wrapped on every layout pass. Spaces collapse the way wrapping does
+  // them and a line break always wraps. Reading cfg() measures again when a theme face lands.
+  const overviewW = createMemo(() => {
+    cfg()
+    const text = overview()
+    const flat = text.split(/\s+/).join(' ')
+    const w = textWidth(text, 20, 'regular')
+    return { w, line: text.indexOf('\n') >= 0 ? Infinity : flat === text ? w : textWidth(flat, 20, 'regular') }
+  })
   const playLabel = $L('Play')
   const buttonList = createMemo(() => {
     let x = 0
@@ -193,8 +202,8 @@ export default function TreeBar(props) {
     if (id === 'ratings') return ratingsBox().empty ? [0, 0] : [Math.min(W, ratingsBox().w), ratingsBox().h]
     if (id === 'overview') {
       const room = Math.min(W, OVERVIEW_W)
-      const lines = wrapLines(overview(), 20, 'regular', room)
-      return [lines.length > 1 ? room : Math.min(room, textWidth(overview(), 20, 'regular')), OVERVIEW_H]
+      const o = overviewW()
+      return [o.line > room ? room : Math.min(room, o.w), OVERVIEW_H]
     }
     if (id === 'buttons') return [Math.min(W, buttonsW()), BUTTON_H]
     if (id === 'dots') {
@@ -245,12 +254,10 @@ export default function TreeBar(props) {
     // The backdrop right under the top overlay, or none placed at all, is the art across the whole bar
     laid.whole = !placed().backdrop || pruned.children.some((c) => c.block === 'backdrop')
     laid.edgeArrows = onBar
+    for (const id in laid.blocks) laid.blocks[id].shown = true
     return laid
   })
-  const at = (id) => {
-    const b = lay().blocks[id]
-    return b ? { ...b, shown: true } : NOWHERE
-  }
+  const at = (id) => lay().blocks[id] || NOWHERE
   const backRect = createMemo(() => {
     const l = lay()
     if (l.whole) return { x: 0, y: 0, w: 1920, h: barH(), r: 0 }
@@ -335,13 +342,15 @@ export default function TreeBar(props) {
     step(delta)
     restart()
   }
-  const trailer = trailerHost(bar, { current: () => (props.items || [])[cur()], hidesChrome: true, onEnded: () => go(1) })
+  // A trailer fills the whole bar, so a tree that draws the art smaller than the bar has none.
+  const trailer = trailerHost(bar, { current: () => (lay().whole ? (props.items || [])[cur()] : null), hidesChrome: true, onEnded: () => go(1) })
 
   createEffect(
     on(
       () => props.items,
       () => {
         setCur(0)
+        if (isExternalItem((props.items || [])[0])) setBtn(0)
         setBrokenLogo('')
         loadReleases(bar)
         slideChanged()
@@ -366,11 +375,21 @@ export default function TreeBar(props) {
   const hasButtons = () => Boolean(lay().blocks.buttons)
   const ringOn = (i) => focused() && hasButtons() && btn() === i
 
+  // A click on a button picks it, and the Enter that follows the click presses it.
+  // Focus that comes to the bar with the click lands on that button rather than on Info.
+  let landOn = 0
+  const clickBtn = (i) => {
+    if (!bar._focused) landOn = i
+    setBtn(i)
+    pointerFocus(bar.root)
+    return true
+  }
   const onFocusChanged = (has) => {
     bar._focused = has
     setFocused(has)
     if (has) {
-      setBtn(0)
+      setBtn(landOn)
+      landOn = 0
       restart()
     } else stopCarousel(bar)
     trailer.focus(has)
@@ -585,6 +604,7 @@ export default function TreeBar(props) {
                   borderRadius={b().id === 'play' ? 20 : BUTTON_H / 2}
                   color={ringOn(i) ? theme().buttonFocused : theme().buttonNormal}
                   border={ringOn(i) ? { width: 4, color: hex(theme().focus) } : undefined}
+                  onPointerClick={() => clickBtn(i)}
                 >
                   <view
                     x={b().id === 'play' ? PILL_PAD : (BUTTON_H - ICON) / 2}

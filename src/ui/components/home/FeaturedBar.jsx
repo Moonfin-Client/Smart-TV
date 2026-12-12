@@ -1,4 +1,3 @@
-import $L from '../../../services/i18n.js'
 import { Index, Show, createEffect, createMemo, createSignal, on, onCleanup, untrack } from 'solid-js'
 import NewReleaseLabel from './NewReleaseLabel.jsx'
 import RatingsRow from './RatingsRow.jsx'
@@ -99,10 +98,7 @@ export default function FeaturedBar(props) {
   const boxW = () => 1920 - side() * 2
   const pad = () => (active() ? 9 : 17)
   const metaH = () => (item().OfficialRating ? 37 : 33)
-  const overview = createMemo(() => {
-    if (cfg().hideDesc) return ''
-    return item().Overview || $L('No description available.')
-  })
+  const overview = createMemo(() => (cfg().hideDesc ? '' : String(item().Overview || '').trim()))
   // The details stop at 200px, so a ratings row that wraps cuts into the overview.
   const detailsH = () => (active() ? 0 : Math.min(DETAILS_MAX, ratingsH() + (overview() ? 12 + OVERVIEW_H : 0)))
   // The theme's card border sits inside the box on both sides (2px under the pixel theme).
@@ -355,17 +351,20 @@ export default function FeaturedBar(props) {
       >
         {breakable(titleText())}
       </text>
-      <NewReleaseLabel
-        x={logoX()}
-        y={releaseY()}
-        kind={rel().kind}
-        season={rel().season}
-        episode={rel().episode}
-        first={rel().first}
-        count={rel().count}
-        unstarted={rel().unstarted}
-        tagline={rel().tagline}
-      />
+      {/* Until the slide's own logo loads, its height is the last logo's, so the label waits for it. */}
+      <view alpha={logoSrc() && !logoShown() ? 0.001 : 1}>
+        <NewReleaseLabel
+          x={logoX()}
+          y={releaseY()}
+          kind={rel().kind}
+          season={rel().season}
+          episode={rel().episode}
+          first={rel().first}
+          count={rel().count}
+          unstarted={rel().unstarted}
+          tagline={rel().tagline}
+        />
+      </view>
 
       <view transition={tx({ x: boxT(), y: boxT() })} x={side()} y={boxY()}>
         <view

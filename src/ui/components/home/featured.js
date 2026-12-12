@@ -5,7 +5,7 @@ import * as seerrApi from '../../../services/seerrApi.js'
 import { fetchTmdbDetails } from '../../../services/externalRowsApi.js'
 import { retainPermitted } from '../../../services/libraryScope.js'
 import { bareId } from '../../../utils/libraryScopeRules.js'
-import { getActiveParentalFilter, withoutBlockedItems } from '../../../services/parentalControls.js'
+import { getActiveParentalFilter, getBlockedRatings } from '../../../services/parentalControls.js'
 import { IMDB_PRESETS, fetchCustomHomeRow, fetchExternalPresetRow } from '../../../utils/externalHomeRows.js'
 import { withoutBlockedOrUnrated } from '../../../utils/parentalFilter.js'
 import { isKidsMode } from '../../../utils/kidsMode.js'
@@ -35,7 +35,7 @@ export const panelColor = () => {
 // Kids Mode has no media bar, so Home leads with the My Shows, My Movies and My Games buttons.
 export const barEnabled = () => settings.get('featuredBarStyle') !== 'off' && !isKidsMode(settings.all())
 
-// The settings that decide what the bar holds or how it draws. Home reloads the bar when one changes.
+// The settings and blocked ratings that decide what the bar holds or how it draws. Home reloads the bar when one changes.
 export const featuredKey = () => {
   const s = settings.all()
   return JSON.stringify([
@@ -44,7 +44,7 @@ export const featuredKey = () => {
     s.mediaBarNewReleaseDays, s.mediaBarNewMovieDays, s.recentlyReleasedSeriesType, s.hideWatchedInRecentRows === true,
     s.mediaBarLibraryIds || [], s.mediaBarCollectionIds || [], s.excludedGenres || [], s.mediaBarExternalLists || [],
     isKidsMode(s), s.syncProfile, s.hideHomeMediaDescription, s.mediaBarOverlayColor, s.mediaBarOverlayOpacity,
-    s.mediaBarFollowedFirst === true, mediaBarTree(s),
+    s.mediaBarFollowedFirst === true, mediaBarTree(s), getBlockedRatings(),
   ])
 }
 
@@ -341,6 +341,7 @@ const withExternalSlides = async (libraryItems, listIds, s, dated) => {
 export const loadFeaturedItems = async () => {
   const s = settings.all()
   const count = s.featuredItemCount || 10
+  const parental = getActiveParentalFilter()
   const sourceType = s.mediaBarSourceType || 'random'
   // The saved picks sync across servers, so only what this server still offers and allows is trusted.
   const picked = s.mediaBarLibraryIds || []
@@ -359,7 +360,7 @@ export const loadFeaturedItems = async () => {
     !!(item.BackdropImageTags && item.BackdropImageTags.length) &&
     matchesContentType(item, s.featuredContentType) &&
     withoutExcludedGenres([item], s.excludedGenres).length > 0 &&
-    withoutBlockedItems([item]).length > 0
+    withoutBlockedOrUnrated([item], parental).length > 0
   const pickFrom = (pool) => followedFirst(shuffle(pool.filter(isUsable)), followed).slice(0, count)
 
   let items = []
@@ -368,9 +369,11 @@ export const loadFeaturedItems = async () => {
 
   const dated = DATED_SOURCES.indexOf(sourceType) >= 0
   if (!items.length && s.useMoonfinPlugin && !dated) {
-    // The plugin answers from the synced picks of the profile this TV syncs with.
+    // The plugin answers from the synced picks of the profile this TV syncs with. It takes no count, so
+    // a set the blocked ratings leave empty falls back to the draws below.
     const res = await seerrApi.getMoonfinMediaBar(getServerUrl(), getApiKey(), activeSyncProfile(s.syncProfile)).catch(() => null)
-    if (res && res.Items && res.Items.length) items = await withBarFields(res.Items)
+    const allowed = withoutBlockedOrUnrated(itemsOf(res), parental)
+    if (allowed.length) items = await withBarFields(allowed)
   }
 
   if (!items.length && dated) {
@@ -393,7 +396,8 @@ export const loadFeaturedItems = async () => {
       const readSource = (id) => (collectionIds.indexOf(id) >= 0 ? api.getCollectionItems(id, 50) : api.getRandomItems(s.featuredContentType, count * 2, id, null, fields))
       items = pickFrom(await readFeaturedSources(sourceIds, readSource, isUsable, count))
     } else {
-      items = itemsOf(await api.getRandomItems(s.featuredContentType, count, null, null, fields))
+      // Enough titles that the blocked ratings and the other filters still leave a full bar.
+      items = pickFrom(itemsOf(await api.getRandomItems(s.featuredContentType, Math.max(POOL_SIZE, count * 2), null, null, fields)))
     }
   }
 

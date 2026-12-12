@@ -2,7 +2,7 @@
 // next up, episodes, similar items and search would all go unfiltered, and it can't let unrated
 // items through.
 
-import {parentalRatingSeverity, isRankedRatingSeverity} from './parentalRatingSeverity';
+import {parentalRatingSeverity, isRankedRatingSeverity, RATING_UNRATED} from './parentalRatingSeverity';
 
 const normalizeRating = (rating) => (rating == null ? '' : String(rating).trim().toUpperCase());
 
@@ -84,7 +84,9 @@ export const withoutBlockedOrUnrated = (items, filter, strict = true) => {
 	if (!filter?.isActive || !Array.isArray(items)) return items;
 	const kept = items.filter((item) => {
 		const own = normalizeRating(item?.OfficialRating);
-		if (!own) return !(strict || item?._strictRating);
+		// NR, Not Rated and Unrated say no more than a missing rating does
+		if ((strict || item?._strictRating) && parentalRatingSeverity(own) === RATING_UNRATED) return false;
+		if (!own) return true;
 		return !filter.isBlockedRating(own);
 	});
 	return kept.length === items.length ? items : kept;

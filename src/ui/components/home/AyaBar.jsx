@@ -148,7 +148,8 @@ export default function AyaBar(props) {
   // A trailer only plays while the frame has focus, so it fills the frame as focus scales it.
   const trailerFrame = () => {
     const f = frame()
-    return { x: f.x - f.w * 0.003, y: f.y - f.h * 0.003, w: f.w * 1.006, h: f.h * 1.006 }
+    const g = cfg().grow
+    return { x: f.x - (f.w * (g - 1)) / 2, y: f.y - (f.h * (g - 1)) / 2, w: f.w * g, h: f.h * g }
   }
   const { bar, relVer, holding, active } = createBarContext(props, trailerFrame)
   const [cur, setCur] = createSignal(0)
@@ -165,6 +166,7 @@ export default function AyaBar(props) {
     const glow = t.focusGlow.length ? t.focusGlow : [{ color: t.accentA(0.3), x: 0, y: 0, blur: 18, spread: 1 }]
     return {
       left: navOnLeft(settings.all()),
+      grow: settings.get('cardFocusZoom') !== false ? 1.006 : 1,
       bg: t.background,
       onSurface: t.onSurface,
       bar: t.os(0.3),
@@ -316,7 +318,7 @@ export default function AyaBar(props) {
         height={frame().h}
         pivot={0.5}
         transition={{ scale: { duration: 220, easing: EASE } }}
-        scale={focused() ? 1.006 : 1}
+        scale={focused() ? cfg().grow : 1}
       >
         <view width={frame().w} height={frame().h} borderRadius={18} color="#00000000" shadow={cfg().drop} alpha={focused() ? 1 : 0} />
         <view width={frame().w} height={frame().h} clipping>

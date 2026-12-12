@@ -16,7 +16,7 @@ export const VOLATILE_REFRESH_COOLDOWN_MS = 60 * 1000
 const CACHE_SAVE_DEBOUNCE_MS = 3000
 
 // The settings that decide what the media bar holds. A setting missing here won't redraw the bar
-// when it changes. Kids Mode leaves the outside lists out.
+// when it changes. Kids Mode leaves the outside lists out, and the plugin's picks follow the sync profile.
 export const featuredConfigKey = (s = {}) =>
   JSON.stringify([
     false,
@@ -35,6 +35,7 @@ export const featuredConfigKey = (s = {}) =>
     s.mediaBarExternalLists || [],
     isKidsMode(s),
     s.mediaBarFollowedFirst === true,
+    s.syncProfile || null,
   ])
 
 // The recent rows come out per library or merged by type, and Recently Released holds series,
