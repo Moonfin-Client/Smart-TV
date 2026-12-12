@@ -72,6 +72,7 @@ import {
 	getNextUpMaxDaysOptions,
 	getOledModeOptions,
 	getSeerrBadgeStyleOptions,
+	getMediaTypeBadgeOptions,
 	getOverlayColorOptions,
 	getPassthroughModeOptions,
 	getPerformanceModeOptions,
@@ -610,7 +611,8 @@ export const SETTINGS_SCHEMA = [
 						icon: 'tune_outlined',
 						action: (ctx) => ctx.actions.openExternalCustomRows(),
 						when: whenPlugin
-					}
+					},
+					{kind: KIND.OPTION, key: 'mediaTypeBadgeBehavior', label: () => $L('Media Type Badges'), desc: () => $L('Show MOVIE / SERIES labels on external home-row cards'), options: getMediaTypeBadgeOptions, fallback: () => $L('Always'), icon: 'info_outline', when: whenPlugin}
 				]
 			},
 			{

@@ -598,6 +598,12 @@ export const getSeerrBadgeStyleOptions = () => [
 	{ value: 'banner', label: $L('Banner') }
 ];
 
+export const getMediaTypeBadgeOptions = () => [
+	{ value: 'always', label: $L('Always') },
+	{ value: 'mixedRowsOnly', label: $L('Mixed Rows Only') },
+	{ value: 'never', label: $L('Never') }
+];
+
 export const getOledModeOptions = () => [
 	{ value: 'off', label: $L('Off') },
 	{ value: 'subtle', label: $L('Subtle') },

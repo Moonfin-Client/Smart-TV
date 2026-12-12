@@ -16,6 +16,7 @@ import { luminance } from './posterLabels.js'
 import { getCardDisplayTitle, getEpisodeLabels, isCarouselRow, isStaticLibraryCard, modernCardMetrics } from './modernCardLayout.js'
 import { classicCardSize, classicShape, rowCardType, rowImageType } from './rowPeek.js'
 import { classicEpisodeArtwork, modernCardImageUrl, requestedArtwork } from './cardArtwork.js'
+import { typeBadge } from '../seerr/look.js'
 import { isLiveTvProgram } from '../../../utils/liveTvLibrary.js'
 
 const formatRuntime = (ticks) => {
@@ -144,6 +145,15 @@ export const animeOf = (it, s, serverUrl) => {
   return null
 }
 
+// Whether a row's outside titles wear their MOVIE or SERIES pill under mediaTypeBadgeBehavior.
+// With Mixed Rows Only they show only on a row holding both a movie and a show.
+export const showsMediaTypeBadges = (behavior, items) => {
+  if (behavior === 'never') return false
+  if (behavior !== 'mixedRowsOnly') return true
+  const outside = (items || []).filter(isUnownedSeerrTitle)
+  return outside.some((it) => it._seerrMediaType === 'movie') && outside.some((it) => it._seerrMediaType === 'tv')
+}
+
 const overviewOf = (it) => {
   if (['Movie', 'Series', 'Episode'].indexOf(it.Type) < 0) return ''
   const raw = typeof it.Overview === 'string' ? it.Overview.trim() : ''
@@ -156,7 +166,7 @@ const overviewOf = (it) => {
 export const withRaw = (card, it) => Object.defineProperty(card, 'raw', { value: it, enumerable: false, writable: true })
 
 // One card of a Modern or Carousel row.
-export const modernCard = (it, i, { s, rowKey, carousel, hideProgress, hideCount, showServerBadge = false, posterLabels = true }) => {
+export const modernCard = (it, i, { s, rowKey, carousel, hideProgress, hideCount, showServerBadge = false, posterLabels = true, typeBadges = false }) => {
   const serverUrl = it._serverUrl || getServerUrl()
   const isStatic = isStaticLibraryCard(rowKey === 'library-tiles', s)
   const isSquare = it.Type === 'MusicAlbum' || it.Type === 'Audio'
@@ -204,13 +214,14 @@ export const modernCard = (it, i, { s, rowKey, carousel, hideProgress, hideCount
     overviewFont: fontFor(overview),
     ...ind,
     ...corner(it, s, showServerBadge, ind, { modern: true }),
+    typeBadge: typeBadges && isUnownedSeerrTitle(it) ? typeBadge(it._seerrMediaType) : null,
     labelsId: labelsIdOf(it, s, serverUrl, posterLabels),
     anime: animeOf(it, s, serverUrl),
   }, it)
 }
 
 // One card of a Classic row, sized by its shape and the row's image type.
-export const classicCard = (it, i, { s, cardType, imageType, hideProgress, hideCount, showServerBadge = false, plain = false, seerrSeason = null, posterLabels = true, scale = 1 }) => {
+export const classicCard = (it, i, { s, cardType, imageType, hideProgress, hideCount, showServerBadge = false, plain = false, seerrSeason = null, posterLabels = true, typeBadges = false, scale = 1 }) => {
   const serverUrl = it._serverUrl || getServerUrl()
   const type = imageType || 'poster'
   const artItem = (it.Type === 'Genre' && it._representative) || it
@@ -304,6 +315,7 @@ export const classicCard = (it, i, { s, cardType, imageType, hideProgress, hideC
     seerrLeft: seerrBadgeStyle(s) === 'badge' ? SEERR_DOTS[seerrSeason] || '' : '',
     ...ind,
     ...corner(it, s, showServerBadge, ind, { season: seerrSeason }),
+    typeBadge: typeBadges && isUnownedSeerrTitle(it) ? typeBadge(it._seerrMediaType) : null,
     labelsId: labelsIdOf(it, s, serverUrl, posterLabels),
     anime: animeOf(it, s, serverUrl),
   }, it)
@@ -319,36 +331,12 @@ export const placeCards = (cards, gap = 24) => {
   return cards
 }
 
-// Wide art that has already come in, so a card focused after its art arrived opens straight away.
-const ART_MEMORY = 200
-const loadedArt = []
-const loadedSet = {}
-const warming = {}
-export const artLoaded = (url) => !!loadedSet[url]
-export const noteArt = (url) => {
-  if (!url || loadedSet[url]) return
-  loadedSet[url] = true
-  loadedArt.push(url)
-  if (loadedArt.length > ART_MEMORY) delete loadedSet[loadedArt.shift()]
-}
-// The cards beside the focused one fetch their wide art ahead, so moving along a row opens each one at once.
-export const warmArt = (url) => {
-  if (!url || loadedSet[url] || warming[url] || typeof Image === 'undefined') return
-  warming[url] = true
-  const img = new Image()
-  img.onload = () => {
-    delete warming[url]
-    noteArt(url)
-  }
-  img.onerror = () => delete warming[url]
-  img.src = url
-}
-
 // The cards a row draws in the current look, and the See All card a library's row ends in.
 export const shapeRow = (row, look, s) => {
   // Every row but Seerr's, the online recommendations and Genres gets the poster labels.
   const posterLabels = !row.isSeerrRow && !row.isOnlineRecoRow && !row.isGenreRow
-  const opts = { s, rowKey: row.key, hideProgress: look.hideProgress, hideCount: look.hideCount, plain: !!look.plain, posterLabels }
+  const typeBadges = showsMediaTypeBadges(s.mediaTypeBadgeBehavior, row.items)
+  const opts = { s, rowKey: row.key, hideProgress: look.hideProgress, hideCount: look.hideCount, plain: !!look.plain, posterLabels, typeBadges }
   const type = rowCardType(row, s)
   const cardType = type === 'poster' ? 'portrait' : type
   let cards

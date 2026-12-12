@@ -10,7 +10,7 @@ const POSTER_SIZE_MULTIPLIERS = {small: 0.8, default: 1, large: 1.2, xlarge: 1.4
 export const isStaticLibraryCard = (isLibraryRow, settings) =>
 	isLibraryRow === true && settings?.modernCardsOnMyMediaRow !== true;
 
-export const posterSizeScale = (posterSize) => POSTER_SIZE_MULTIPLIERS[posterSize] || 1;
+const posterSizeScale = (posterSize) => POSTER_SIZE_MULTIPLIERS[posterSize] || 1;
 
 const BASE_IMAGE_HEIGHT = 360;
 

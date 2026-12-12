@@ -29,8 +29,9 @@ import { studioRowSortBy } from '../utils/studioRowSort.js'
 import { studioLogoIndex } from '../pages/Details/studioLogos.js'
 import { pickRepresentative } from './genreSamples.js'
 import { loadCollectionRowItems } from '../utils/collectionRowItems.js'
-import { SEERR_SECTION_TO_CONFIG, fetchSeerrHomeRow, getSeerrHomeRowConfigs, normalizeMediaItem } from '../utils/seerrHomeRows.js'
-import { loadSliderHomeRow } from '../utils/seerrSliders.js'
+import { SEERR_SECTION_TO_CONFIG, fetchSeerrHomeRow, getSeerrHomeRowConfigs, seerrTitleRow } from '../utils/seerrHomeRows.js'
+import { homeRowSlider, loadSliderPage } from '../utils/seerrSliders.js'
+import seerrApi from '../services/seerrApi.js'
 import { seasonalCountryParam } from '../utils/seasonalRow.js'
 import { setTmdbThumbsAvailable } from '../utils/tmdbThumb.js'
 import { resolveDeviceCountry } from '../utils/deviceCountry.js'
@@ -590,15 +591,25 @@ const seerrSignedIn = async (ctx) => {
   return seerr && seerr.enabled && seerr.authenticated ? seerr : null
 }
 
+const seerrSort = (ctx) => (items) => sortExternalItems(items, ctx.s.seerrRowsSortBy, ctx.s.seerrRowsSortOrder)
+// Seerr's account, read once for the rows that check its permissions.
+const seerrUser = (ctx) => ctx.seerrUser || (ctx.seerrUser = seerrApi.getUser().catch(() => null))
+
+// `ctx.withoutDiscover` leaves the Discover tile off the shortcuts, for Discover's own rows.
 const loadSeerr = async (ctx, section) => {
   const seerr = await seerrSignedIn(ctx)
   const cfg = seerr && getSeerrHomeRowConfigs().find((c) => c.id === SEERR_SECTION_TO_CONFIG[section.id])
   if (!cfg) return []
-  const items = await fetchSeerrHomeRow(cfg.id, { userId: seerr.user && seerr.user.seerrUserId })
-  const sorted = cfg.type === 'shortcut' ? items : sortExternalItems(items, ctx.s.seerrRowsSortBy, ctx.s.seerrRowsSortOrder)
+  const got = await fetchSeerrHomeRow(cfg.id, {
+    userId: seerr.user && seerr.user.seerrUserId,
+    user: () => seerrUser(ctx),
+    sort: seerrSort(ctx),
+    withoutDiscover: !!ctx.withoutDiscover,
+  })
   const tiles = cfg.type === 'genre' || cfg.type === 'studio' || cfg.type === 'network' || cfg.type === 'shortcut'
   const type = cfg.cardType === 'portrait' ? 'poster' : cfg.cardType === 'logo' ? 'logo' : 'landscape'
-  return [row(section.id, cfg.title, sorted, type, { isSeerrRow: true, isTileRow: tiles })]
+  const r = row(section.id, cfg.title, got.items, type, { isSeerrRow: true, isTileRow: tiles })
+  return [got.readHead ? pageable(r, got.result, ROW_LIMIT, got.readHead) : r]
 }
 
 // MDBList's Watching Now chart. Owned titles become library items so they open and play without Seerr.
@@ -613,9 +624,11 @@ const loadWatchingNow = async (ctx) => {
 
 const loadSlider = async (ctx, section) => {
   if (!(await seerrSignedIn(ctx))) return []
-  const loaded = await loadSliderHomeRow(section).catch(() => null)
-  if (!loaded || !loaded.results.length) return []
-  return [row(section.id, loaded.slider.title, sortExternalItems(loaded.results.map(normalizeMediaItem), ctx.s.seerrRowsSortBy, ctx.s.seerrRowsSortOrder), 'poster', { isSeerrRow: true })]
+  const slider = await homeRowSlider(section).catch(() => null)
+  if (!slider) return []
+  const got = await seerrTitleRow((page) => loadSliderPage(slider, page), seerrSort(ctx)).catch(() => null)
+  if (!got || !got.items.length) return []
+  return [pageable(row(section.id, slider.title, got.items, 'poster', { isSeerrRow: true }), got.result, ROW_LIMIT, got.readHead)]
 }
 
 // A collection, genre, playlist or Silo section picked as a row of its own (the Moonbase plugin sections).

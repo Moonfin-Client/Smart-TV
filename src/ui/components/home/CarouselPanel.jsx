@@ -2,10 +2,13 @@ import { Index, Show, createEffect, createMemo, createSignal, on, onCleanup } fr
 import RatingsRow from './RatingsRow.jsx'
 import { api, getServerUrl } from '../../../services/jellyfinApi.js'
 import { isMdblistEnabled } from '../../../services/mdblistApi.js'
+import { keptTitleDetails, outsideTitleDetails } from '../../../services/mediaPreviewSource.js'
+import { outsideTitleIds } from '../../../utils/tmdbThumb.js'
 import { formatDuration, getBackdropId, getBackdropTag, getImageUrl, toAbsoluteImageUrl, videoResolutionLabel } from '../../../utils/helpers.js'
 import { channelLayout, videoCodecName } from '../../../utils/mediaStreamFacts.js'
 import { videoRangeLabel } from '../../../utils/videoRange.js'
 import { scrimSrc } from '../../../utils/scrimImage.js'
+import { withTmdbDetails } from '../../../utils/tmdbDetails.js'
 import * as settings from '../../../state/settings.js'
 import { cssShift, fontFor, textWidth, uiFont } from '../../text.js'
 import { rgba, shadowColor, theme } from '../../theme.js'
@@ -23,7 +26,7 @@ import { tx } from '../../fx.js'
 const H = 556
 
 // Home's rows don't ask for media streams, so the panel fetches them once focus rests on a title,
-// and keeps what came back.
+// and keeps what came back. An outside title's genres and runtime come from TMDB the same way.
 const MEDIA_FETCH_DELAY_MS = 300
 const MEDIA_MEMORY = 200
 const mediaCache = new Map()
@@ -105,14 +108,16 @@ export default function CarouselPanel(props) {
   const [ratingsH, setRatingsH] = createSignal(0)
   const mdb = createMemo(() => isMdblistEnabled(settings.all(), 'homeRows'))
   const m = createMemo(() => {
-    const it = props.item
-    if (!it) return null
+    const raw = props.item
+    if (!raw) return null
+    fetched()
+    const details = keptTitleDetails(raw)
+    const it = details ? withTmdbDetails(raw, details) : raw
     const title = getCardDisplayTitle(it) || ''
     const labels = getEpisodeLabels(it)
     const ep = it.Type === 'Episode' ? (labels && labels.full) || it.Name || '' : ''
     const own = panelMediaPills(it)
     const key = `${it._serverUrl || ''}|${it.Id}`
-    fetched()
     const pills = own.length ? own : mediaCache.get(key) || []
     const overview = !props.hideOverview && typeof it.Overview === 'string' ? it.Overview.trim() : ''
     return {
@@ -126,6 +131,7 @@ export default function CarouselPanel(props) {
       info: infoParts(it),
       pills: pillsOf(pills),
       wantsPills: !own.length && !!it.Id && it.MediaType === 'Video' && !it._external && !it._seerr && !mediaCache.has(key),
+      wantsDetails: !details && !!outsideTitleIds(raw),
       overview,
       overviewFont: fontFor(overview),
     }
@@ -161,13 +167,18 @@ export default function CarouselPanel(props) {
 
   let timer = null
   let pillsFor = ''
-  const queuePills = () => {
+  const queueFetch = () => {
     const v = m()
-    if (!v || !v.wantsPills || !props.rowFocused || (timer && pillsFor === v.key)) return
+    if (!v || !(v.wantsPills || v.wantsDetails) || !props.rowFocused || (timer && pillsFor === v.key)) return
     clearTimeout(timer)
     pillsFor = v.key
+    const item = props.item
     timer = setTimeout(() => {
       timer = null
+      if (v.wantsDetails) {
+        outsideTitleDetails(item).then((details) => details && setFetched(fetched() + 1))
+        return
+      }
       api
         .getItemMediaInfo(v.id)
         .then((full) => {
@@ -184,7 +195,7 @@ export default function CarouselPanel(props) {
         clearTimeout(timer)
         timer = null
       }
-      queuePills()
+      queueFetch()
     }),
   )
   onCleanup(() => clearTimeout(timer))

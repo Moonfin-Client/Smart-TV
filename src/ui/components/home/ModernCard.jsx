@@ -2,7 +2,7 @@ import { For, Index, Show, createEffect, createMemo, createSignal, on, onCleanup
 import IncompleteBadge from './IncompleteBadge.jsx'
 import LabelSet from './LabelSet.jsx'
 import SeerrBanner from './SeerrBanner.jsx'
-import { BADGE_SHADOW, DOT_SHADOW, MISSING_SHADOW, SEERR_ICONS, seerrDotLook, serverBadgeW, useMarks } from './ClassicCard.jsx'
+import { BADGE_SHADOW, DOT_SHADOW, MISSING_SHADOW, SEERR_ICONS, TypeBadge, seerrDotLook, serverBadgeW, useMarks } from './ClassicCard.jsx'
 import { labelSets } from './cardMarks.js'
 import { cssShift, uiFont } from '../../text.js'
 import { hex } from '../../color.js'
@@ -285,6 +285,7 @@ export default function ModernCard(props) {
       <Show when={c().banner}>
         <SeerrBanner w={props.w} h={c().h} card={c()} inset={props.focused ? L().focusRing : L().border.w} radius={L().classicRadius} modern ms={L().openMs} />
       </Show>
+      <TypeBadge card={c()} ink={L().onBadge} />
       <view>
         <Show when={seen().incomplete}>
           <IncompleteBadge x={8} y={(c().fav ? 32 : 0) + (c().banner ? 28 : 8)} />

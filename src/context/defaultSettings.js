@@ -367,6 +367,7 @@ export const defaultSettings = {
 	hideHomeMediaDescription: false,
 	hideHomeWatchProgress: false,
 	hideHomeUnwatchedCount: false,
+	mediaTypeBadgeBehavior: 'always',
 	homeRowOverlay: true,
 	excludedGenres: [],
 	autoAdvance: true,

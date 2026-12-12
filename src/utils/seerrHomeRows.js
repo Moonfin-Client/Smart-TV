@@ -7,9 +7,11 @@ import {libraryIdOf} from './seerrTarget';
 import {shuffled} from './shuffled';
 
 const HOME_ROW_LIMIT = 20;
+// One read stops after this many pages, so a row whose pages the filter keeps emptying doesn't read on.
+const MAX_PAGES_PER_READ = 5;
 
 // The networks and studios the other Moonfin clients show, in their order.
-export const STREAMING_NETWORKS = [
+const STREAMING_NETWORKS = [
 	{id: 213, name: 'Netflix', logo: 'wwemzKWzjKYJFfCeiB57q3r4Bcm.png'},
 	{id: 2739, name: 'Disney+', logo: 'gJ8VX6JSu3ciXHuC2dDGAo2lvwM.png'},
 	{id: 1024, name: 'Prime Video', logo: 'ifhbNuuVnlwYy5oXA5VIb2YR8AZ.png'},
@@ -34,7 +36,7 @@ export const STREAMING_NETWORKS = [
 	{id: 3353, name: 'Peacock', logo: 'gIAcGTjKKr0KOHL5s4O36roJ8p7.png'}
 ];
 
-export const MOVIE_STUDIOS = [
+const MOVIE_STUDIOS = [
 	{id: 2, name: 'Disney', logo: 'wdrCwmRnLFJhEoH8GSfymY85KHT.png'},
 	{id: 127928, name: '20th Century Studios', logo: 'h0rjX5vjW5r8yEnUBStFarjcLT4.png'},
 	{id: 34, name: 'Sony Pictures', logo: 'GagSvqWlyPdkFHMfQ3pNq6ix9P.png'},
@@ -48,9 +50,31 @@ export const MOVIE_STUDIOS = [
 	{id: 41077, name: 'A24', logo: '1ZXsGaFPgrgS6ZZGS37AqD5uU12.png'}
 ];
 
+// TMDB's logo tinted white, so it reads on any tile.
+export const seerrLogoUrl = (file) => seerrApi.getImageUrl('/' + file, 'w780_filter(duotone,ffffff,bababa)');
+
+// Adult titles, going by TMDB's flag or these words.
+const NSFW_PATTERNS = [
+	/\bsex\b/i, /sexual/i, /\bporn\b/i, /erotic/i, /\bnude\b/i, /nudity/i,
+	/\bxxx\b/i, /adult film/i, /prostitute/i, /stripper/i, /\bescort\b/i,
+	/seduction/i, /\baffair\b/i, /threesome/i, /\borgy\b/i, /kinky/i,
+	/fetish/i, /\bbdsm\b/i, /dominatrix/i
+];
+const isNsfw = (item) =>
+	!!item?.adult || NSFW_PATTERNS.some((p) => p.test(`${item?.title || item?.name || ''} ${item?.overview || ''}`));
+
+// The discovery rows leave out what's already in the library and what Seerr blocks. Recently Added,
+// the requests and the watchlist are there to show what the viewer has, so they keep it. No row
+// shows adult titles.
+export const filterSeerrItems = (items = [], keepAvailable = false) =>
+	items.filter((item) => {
+		const status = item?.mediaInfo?.status;
+		return (keepAvailable || (status !== 4 && status !== 5 && status !== 6)) && !isNsfw(item);
+	});
+
 // Silo isn't Seerr, and its issues show only while they're on.
 const onSilo = () => getServerType() === 'silo';
-export const seerrBrowseTitle = () => (onSilo() ? $L('Browse') : $L('Seerr Browse'));
+const seerrBrowseTitle = () => (onSilo() ? $L('Browse') : $L('Seerr Browse'));
 
 export const getSeerrHomeRowConfigs = () => [
 	{id: 'shortcuts', title: seerrBrowseTitle(), type: 'shortcut', cardType: 'landscape'},
@@ -125,7 +149,8 @@ const normalizeRequestItem = (request) => {
 	const poster = media.posterPath || media.poster_path;
 	const backdrop = media.backdropPath || media.backdrop_path;
 	return {
-		Id: `seerr-${mediaType}-${media.tmdbId}`,
+		// Per request, since a title asked for twice keeps a card for each.
+		Id: `seerr-request-${request.id}`,
 		Name: media.title || media.name || $L('Unknown'),
 		Type: mediaType === 'movie' ? 'Movie' : 'Series',
 		ProductionYear: yearOf(media),
@@ -153,7 +178,7 @@ const SEERR_SHORTCUTS = [
 	{key: 'issues', name: () => $L('Issues')}
 ];
 
-export const seerrShortcuts = () => (onSilo() && !seerrApi.siloIssuesShown() ? SEERR_SHORTCUTS.filter((shortcut) => shortcut.key !== 'issues') : SEERR_SHORTCUTS);
+const seerrShortcuts = () => (onSilo() && !seerrApi.siloIssuesShown() ? SEERR_SHORTCUTS.filter((shortcut) => shortcut.key !== 'issues') : SEERR_SHORTCUTS);
 
 // A tile is a fraction of the screen, so it asks for a still cut to its own size.
 // The full size one is kept alongside, since focusing a tile is what paints the
@@ -174,7 +199,7 @@ const normalizeShortcutItem = (shortcut, backdrop) => ({
 // Picks one still per shortcut so the tiles carry artwork rather than a flat
 // color. Movies and TV Shows get one of their own kind, the rest take what's
 // left, and nothing repeats while there's still art to go round.
-export const pickShortcutBackdrops = (shortcuts, results) => {
+const pickShortcutBackdrops = (shortcuts, results) => {
 	const pathOf = (item) => item.backdrop_path || item.backdropPath;
 	const ofType = (type) => results
 		.filter((item) => (item.media_type || item.mediaType) === type && pathOf(item))
@@ -234,7 +259,7 @@ const normalizeGenreItem = (genre, mediaType) => {
 const normalizeStudioItem = (studio) => ({
 	Id: `seerr-studio-${studio.id}`,
 	Name: studio.name,
-	_externalLogoUrl: seerrApi.getImageUrl('/' + studio.logo, 'w185'),
+	_externalLogoUrl: seerrLogoUrl(studio.logo),
 	_seerr: true,
 	_seerrType: 'studio',
 	_seerrRaw: {studioId: studio.id, studioName: studio.name}
@@ -243,62 +268,116 @@ const normalizeStudioItem = (studio) => ({
 const normalizeNetworkItem = (network) => ({
 	Id: `seerr-network-${network.id}`,
 	Name: network.name,
-	_externalLogoUrl: seerrApi.getImageUrl('/' + network.logo, 'w185'),
+	_externalLogoUrl: seerrLogoUrl(network.logo),
 	_seerr: true,
 	_seerrType: 'network',
 	_seerrRaw: {networkId: network.id, networkName: network.name}
 });
 
-export const fetchSeerrHomeRow = async (rowId, {userId} = {}) => {
+// A paged Seerr list as a row's readHead (utils/rowPaging.js). A longer head reads only the pages
+// it hasn't yet, and `prepare` turns each page into cards, sorted on their own so the cards already
+// drawn keep their places. A title an earlier page had is left out. It hands back every card read
+// so far, so a page is never cut in two.
+export const seerrPagedHead = (readPage, prepare) => {
+	const got = [];
+	const seen = new Set();
+	let page = 0;
+	let pages = 1;
+	return async (limit) => {
+		for (let n = 0; got.length < limit && page < pages && n < MAX_PAGES_PER_READ; n++) {
+			const body = await readPage(page + 1);
+			const cards = await prepare(body?.results || []);
+			page += 1;
+			pages = Math.max(page, body?.totalPages || body?.pageInfo?.pages || page);
+			cards.forEach((card) => {
+				if (seen.has(card.Id)) return;
+				seen.add(card.Id);
+				got.push(card);
+			});
+		}
+		return {Items: got.slice(), hasMore: page < pages};
+	};
+};
+
+// A paged Seerr list as a row: its first page, and its readHead for the pages after.
+export const pagedSeerrRow = async (readPage, prepare) => {
+	const readHead = seerrPagedHead(readPage, prepare);
+	const result = await readHead(1);
+	return {items: result.Items, readHead, result};
+};
+
+// A paged list of Seerr titles as a row, filtered and then put in `sort`'s order a page at a time.
+export const seerrTitleRow = (readPage, sort, {keepAvailable = false, hydrate = null} = {}) =>
+	pagedSeerrRow(readPage, async (results) => sort(filterSeerrItems(hydrate ? await hydrate(results) : results, keepAvailable).map(normalizeMediaItem)));
+
+// Seerr's own pages for Recently Added check this permission, so it's checked here too. An account
+// that couldn't be read keeps the row.
+const canViewRecentlyAdded = (user) =>
+	user?.permissions == null || seerrApi.hasPermission(user.permissions, seerrApi.PERMISSIONS.RECENT_VIEW);
+const canViewAllRequests = (user) =>
+	seerrApi.hasPermission(user?.permissions, seerrApi.PERMISSIONS.MANAGE_REQUESTS) ||
+	seerrApi.hasPermission(user?.permissions, seerrApi.PERMISSIONS.REQUEST_VIEW);
+
+// A row's cards from Seerr as {items}, with {readHead, result} too for a row that pages. `user()`
+// gives Seerr's account for the permission gates, `userId` the account the status call knows,
+// `sort` orders each page's cards, and `withoutDiscover` leaves the Discover tile off the shortcuts
+// for Discover itself.
+export const fetchSeerrHomeRow = async (rowId, {userId, user = async () => null, sort = (items) => items, withoutDiscover = false} = {}) => {
+	const media = (readPage, opts) => seerrTitleRow(readPage, sort, opts);
 	try {
 		switch (rowId) {
 			case 'shortcuts': {
 				// Artwork is the only thing the read adds, so a failure still
 				// leaves a usable row.
+				const shortcuts = seerrShortcuts().filter((shortcut) => !withoutDiscover || shortcut.key !== 'discover');
 				const trending = await seerrApi.trending(1).catch(() => ({results: []}));
-				const results = shuffled(trending.results || []);
-				const backdrops = pickShortcutBackdrops(seerrShortcuts(), results);
-				return seerrShortcuts().map((shortcut) => normalizeShortcutItem(shortcut, backdrops[shortcut.key]));
+				const backdrops = pickShortcutBackdrops(shortcuts, shuffled(trending.results || []));
+				return {items: shortcuts.map((shortcut) => normalizeShortcutItem(shortcut, backdrops[shortcut.key]))};
 			}
 			case 'trending':
-				return ((await seerrApi.trending(1)).results || []).slice(0, HOME_ROW_LIMIT).map(normalizeMediaItem);
-			case 'recentlyAdded':
-				return (await hydrateRecentlyAddedItems((await seerrApi.getRecentlyAdded(HOME_ROW_LIMIT)).results || [])).map(normalizeMediaItem);
-			case 'yourWatchlist': {
-				const results = ((await seerrApi.getWatchlist(1)).results || []).slice(0, HOME_ROW_LIMIT);
-				return (await hydrateWatchlistItems(results)).map(normalizeMediaItem);
-			}
+				return await media(seerrApi.trending);
 			case 'popularMovies':
-				return ((await seerrApi.trendingMovies(1)).results || []).slice(0, HOME_ROW_LIMIT).map(normalizeMediaItem);
+				return await media(seerrApi.trendingMovies);
 			case 'popularTv':
-				return ((await seerrApi.trendingTv(1)).results || []).slice(0, HOME_ROW_LIMIT).map(normalizeMediaItem);
+				return await media(seerrApi.trendingTv);
 			case 'upcomingMovies':
-				return ((await seerrApi.upcomingMovies(1)).results || []).slice(0, HOME_ROW_LIMIT).map(normalizeMediaItem);
+				return await media(seerrApi.upcomingMovies);
 			case 'upcomingTv':
-				return ((await seerrApi.upcomingTv(1)).results || []).slice(0, HOME_ROW_LIMIT).map(normalizeMediaItem);
+				return await media(seerrApi.upcomingTv);
+			case 'yourWatchlist':
+				return await media(seerrApi.getWatchlist, {keepAvailable: true, hydrate: hydrateWatchlistItems});
+			case 'recentlyAdded':
+				if (!canViewRecentlyAdded(await user())) return {items: []};
+				return await media(
+					(page) => seerrApi.getRecentlyAdded(HOME_ROW_LIMIT, (page - 1) * HOME_ROW_LIMIT),
+					{keepAvailable: true, hydrate: hydrateRecentlyAddedItems}
+				);
 			case 'genreMovies':
-				return ((await seerrApi.getGenreSliderMovies()) || []).map((g) => normalizeGenreItem(g, 'movie'));
+				return {items: sort(((await seerrApi.getGenreSliderMovies()) || []).map((g) => normalizeGenreItem(g, 'movie')))};
 			case 'genreTv':
-				return ((await seerrApi.getGenreSliderTv()) || []).map((g) => normalizeGenreItem(g, 'tv'));
+				return {items: sort(((await seerrApi.getGenreSliderTv()) || []).map((g) => normalizeGenreItem(g, 'tv')))};
 			case 'studios':
-				return MOVIE_STUDIOS.map(normalizeStudioItem);
+				return {items: sort(MOVIE_STUDIOS.map(normalizeStudioItem))};
 			case 'networks':
-				return STREAMING_NETWORKS.map(normalizeNetworkItem);
+				return {items: sort(STREAMING_NETWORKS.map(normalizeNetworkItem))};
 			case 'myRequests': {
-				let resolvedUserId = userId;
-				if (!resolvedUserId) {
-					const apiUser = await seerrApi.getUser().catch(() => null);
-					resolvedUserId = apiUser?.id;
-				}
-				if (!resolvedUserId) return [];
-				const data = await seerrApi.getMyRequests(resolvedUserId, HOME_ROW_LIMIT);
-				const hydrated = await hydrateRequestMediaItems(data.results || []);
-				return hydrated.filter((r) => r?.media?.tmdbId).map(normalizeRequestItem);
+				// Everyone's requests for an account allowed to see them, otherwise its own.
+				const account = await user();
+				const everyone = canViewAllRequests(account);
+				const by = everyone ? null : account?.id ?? userId;
+				if (!everyone && by == null) return {items: []};
+				return await pagedSeerrRow(
+					(page) => seerrApi.getRecentRequests(by, HOME_ROW_LIMIT, (page - 1) * HOME_ROW_LIMIT),
+					async (requests) => {
+						const hydrated = await hydrateRequestMediaItems(requests.filter((r) => r?.media?.tmdbId));
+						return sort(hydrated.filter((r) => !isNsfw(r.media)).map(normalizeRequestItem));
+					}
+				);
 			}
 			default:
-				return [];
+				return {items: []};
 		}
 	} catch {
-		return [];
+		return {items: []};
 	}
 };

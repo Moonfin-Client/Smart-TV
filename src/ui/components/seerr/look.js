@@ -83,7 +83,8 @@ export const statusBanner = (status, width) => {
   }
 }
 
-const typeBadge = (mediaType) => {
+// The MOVIE or SERIES pill on a title's art, which Home's cards draw for outside titles too.
+export const typeBadge = (mediaType) => {
   const isMovie = String(mediaType || '').toLowerCase() === 'movie'
   const label = (isMovie ? $L('Movie') : $L('Series')).toUpperCase()
   return {

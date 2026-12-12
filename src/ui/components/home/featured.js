@@ -3,6 +3,7 @@
 import { api, getServerUrl, getApiKey } from '../../../services/jellyfinApi.js'
 import * as seerrApi from '../../../services/seerrApi.js'
 import { fetchTmdbDetails } from '../../../services/externalRowsApi.js'
+import { tmdbDetailFields } from '../../../utils/tmdbDetails.js'
 import { retainPermitted } from '../../../services/libraryScope.js'
 import { bareId } from '../../../utils/libraryScopeRules.js'
 import { getActiveParentalFilter, getBlockedRatings } from '../../../services/parentalControls.js'
@@ -291,15 +292,7 @@ const titleKey = (item) => {
 const toExternalSlide = (item, details) => {
   const backdrop = details && details.backdropPath ? seerrApi.getImageUrl(details.backdropPath, 'w1280') : item._externalBackdropUrl
   if (!backdrop) return null
-  return {
-    ...item,
-    Overview: (details && details.overview) || item.Overview,
-    CommunityRating: details && details.rating != null ? details.rating : item.CommunityRating,
-    Genres: details && details.genres && details.genres.length ? details.genres : item.Genres,
-    RunTimeTicks: details && details.runTimeTicks != null ? details.runTimeTicks : item.RunTimeTicks,
-    LogoUrl: details && details.logoPath ? seerrApi.getImageUrl(details.logoPath, 'w500') : null,
-    _externalBackdropUrl: backdrop,
-  }
+  return { ...item, ...tmdbDetailFields(details), _externalBackdropUrl: backdrop }
 }
 
 // Up to a bar's worth of list titles shuffled in with the library picks. Only the ones that make
