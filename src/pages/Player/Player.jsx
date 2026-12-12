@@ -489,6 +489,7 @@ export default function Player(props) {
     s.buffering = true
     s.loading = true
     my.stopped = false
+    my.leaveFinished = false
     my.startReported = false
     my.reReport = false
     my.burnIn = null
@@ -747,7 +748,7 @@ export default function Player(props) {
         isPaused: () => engine.isPaused(),
         stop: () => exit(),
         open: async (id, ticks, groupPicks) => {
-          await stopSession()
+          await stopSession(my.leaveFinished)
           await start(id, ticks, groupPicks || {})
           showOsd()
         },
@@ -2836,8 +2837,14 @@ export default function Player(props) {
     }
     await my.liveStop
   }
+  // The host's Next moves the room, which then reopens this player. Moving on from the credits still leaves the item done.
+  function stepRoom(step, finished) {
+    if (!party.stepInRoom(step)) return false
+    if (step > 0 && finished && party.state().party.room?.isHost) my.leaveFinished = true
+    return true
+  }
   async function playAdjacent(item, step, finished) {
-    if (!item) return
+    if (stepRoom(step, finished) || !item) return
     await stopSession(finished)
     if (my.list.length > 1) my.listPos += step
     my.cues = null
@@ -2875,6 +2882,8 @@ export default function Player(props) {
   async function autoAdvance(finished) {
     my.popups.dismissNextUp()
     setNextUp(false)
+    // A room moves on for everyone, so nobody is asked whether they're still watching.
+    if (stepRoom(1, finished)) return
     if (!s.preroll) {
       if (shouldAskStillWatching(my.consecutive, settings.get('stillWatchingBehavior'))) {
         engine.pause()
@@ -3073,7 +3082,13 @@ export default function Player(props) {
     if (my.closing) return
     my.closing = true
     my.recovery.abandon('the viewer left the player')
+    const gen = my.startGen
     await stopSession(finished)
+    // A room that opened its next item while this closed keeps the player for it.
+    if (my.startGen !== gen) {
+      my.closing = false
+      return
+    }
     // Leaving a slideshow's own video leaves the slideshow too.
     if (props.slideshow) props.slideshow.onExit()
     else router.back()
