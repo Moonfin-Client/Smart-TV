@@ -2,6 +2,71 @@
 
 const MAX_DOTS = 5
 
+export const INSET = 76.8
+const RAIL = 78
+export const CONTENT_W = 883.2
+const LOGO_H = 237.6
+const MAX_H = 648
+export const BUTTON_H = 50
+// The room each piece keeps above or under it. Neighbors add theirs up.
+const ABOVE = { release: 13, overview: 18, buttons: 26 }
+const BELOW = { logo: 8 }
+const DOTS_RIGHT = 1920 - 57.6
+
+// Reel and Mosaic sidebars move the bar over only as far as the rail does
+export const makdLeft = (left) => INSET + (left ? RAIL : 0)
+
+export const makdGap = (before, after) => (BELOW[before] || 0) + (ABOVE[after] || 0)
+
+// The logo's box is the one part that gives way when the slide would pass 60% of the screen. factsH
+// is the info line's height and the genres' together.
+export const makdLogoBox = (labelH, factsH, plotH) => {
+  const below = BELOW.logo + (labelH ? ABOVE.release + labelH : 0) + factsH + (plotH ? ABOVE.overview + plotH : 0)
+  return Math.max(0, Math.min(LOGO_H, MAX_H - below - ABOVE.buttons - BUTTON_H))
+}
+
+// Where each part sits, stacked up from the buttons on the bottom edge of a bar barH tall
+export const makdStack = (barH, labelH, factsH, plotH) => {
+  const btnY = barH - 85
+  let y = btnY - ABOVE.buttons
+  const plotY = y - plotH
+  if (plotH) y = plotY - ABOVE.overview
+  const infoY = y - factsH
+  y = infoY
+  const labelY = y - labelH
+  if (labelH) y = labelY - ABOVE.release
+  return { btnY, plotY, infoY, labelY, logoBottom: y - BELOW.logo }
+}
+
+// Info, Play and Favorite in a row from x, Play playW wide. A list title has only Info.
+export const makdButtons = (x, playW, external) => {
+  const play = x + 65
+  return { info: x, play, favorite: play + playW + 15, w: external ? BUTTON_H : play + playW + 15 + BUTTON_H - x }
+}
+
+// The dots' strip, 20px for each dot, ending 57.6px in from the right edge
+export const makdDotsSpot = (barH, n) => ({ x: DOTS_RIGHT - n * 20, y: barH - 45, w: n * 20, h: 10 })
+
+export const MAKD_ARROWS = { x: 1688.2, step: 85 }
+
+// Each piece's rect as the bar draws it on a bar barH tall, from sizes of [w, h]: the info as the facts
+// and the genres together
+export const makdPieces = ({ left, barH, sizes }) => {
+  const size = (id) => sizes[id] || [0, 0]
+  const h = (id) => size(id)[1]
+  const L = makdLeft(left)
+  const at = makdStack(barH, h('release'), h('info'), h('overview'))
+  const rect = (id, y) => ({ x: L, y, w: size(id)[0], h: h(id) })
+  return {
+    logo: rect('logo', at.logoBottom - h('logo')),
+    release: rect('release', at.labelY),
+    info: rect('info', at.infoY),
+    overview: rect('overview', at.plotY),
+    buttons: rect('buttons', at.btnY),
+    dots: makdDotsSpot(barH, size('dots')[0] / 20),
+  }
+}
+
 // At most five dots. With more titles than that, a dot stands for a share of the run.
 export const activeDotIndex = (index, total) =>
   total <= MAX_DOTS ? index : Math.min(MAX_DOTS - 1, Math.floor((index / total) * MAX_DOTS))

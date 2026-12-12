@@ -35,9 +35,12 @@ export const personTree = (s) => (treesTaken(s) ? treeOf(screensOf(s), 'person')
 // The media bar's tree, or null for the picked style. It draws in place of any style but Off.
 export const mediaBarTree = (s) => (treesTaken(s) && s.featuredBarStyle !== 'off' ? treeOf(screensOf(s), 'mediaBar') : null)
 
-// The style the bar is drawn as. A tree is built on the Moonfin slideshow, so whatever sizes, times
-// or peeks the bar treats it as Moonfin.
-export const drawnBarStyle = (s) => (mediaBarTree(s) ? 'moonfin' : s.featuredBarStyle || 'moonfin')
+// The style the bar is drawn as. A tree with a look draws as that look's bar, and one without runs on
+// the Moonfin slideshow, so the code that sizes, times or peeks the bar treats it as that style.
+export const drawnBarStyle = (s) => {
+  const tree = mediaBarTree(s)
+  return tree ? tree.look || 'moonfin' : s.featuredBarStyle || 'moonfin'
+}
 
 // The style the Details settings follow. A tree draws Stage's parts, so its settings are Stage's.
 export const detailSettingsStyle = (s) => (detailsTree(s) ? 'v6' : s.detailScreenStyle)

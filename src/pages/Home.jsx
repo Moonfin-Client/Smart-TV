@@ -868,7 +868,7 @@ function FullHome(props) {
       />
 
       <view>
-        <Show when={barComponent(barEnabled() ? (barTree() ? 'tree' : barStyle()) : 'off')} keyed>
+        <Show when={barComponent(barEnabled() ? barStyle() : 'off', barTree())} keyed>
           {(Bar) => (
             <Dynamic
               component={Bar}

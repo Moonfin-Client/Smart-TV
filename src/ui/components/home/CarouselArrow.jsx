@@ -4,14 +4,6 @@ import Frost from './Frost.jsx'
 // Props: ax, ay, icon, frost (the blurred backdrop, or '' for none), ink and radius.
 const BORDER = { width: 1, color: 0xffffff59 }
 
-// The arrows halfway down a bar `h` tall, without the left one beside a sidebar.
-export const arrowSpots = (count, h, left) => {
-  if (count < 2) return []
-  const y = Math.round(h / 2) - 35
-  const list = [{ x: 1830, y, icon: 'chevron_right' }]
-  if (!left) list.unshift({ x: 20, y, icon: 'chevron_left' })
-  return list
-}
 
 export default function CarouselArrow(props) {
   return (
