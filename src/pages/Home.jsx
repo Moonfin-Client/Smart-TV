@@ -18,7 +18,7 @@ import { onScreen } from '../ui/components/home/onScreen.js'
 import { backdropFor, createBackdropFocus, createRowLooks, createRowPreview, infoBand, sameBand, shapeRows } from '../ui/components/home/rowStack.js'
 import { setNavFeatured } from '../ui/components/nav/navEntries.js'
 import { uiFont } from '../ui/text.js'
-import { forgetSharedReads, homeRowsKey, isExternalItem, loadHomeSection, pageRow, placeholderRow, planHomeRows, readHomeSection, serverLibraries } from '../state/homeRows.js'
+import { forgetSharedReads, homeRowsKey, isExternalItem, loadHomeSection, pageRow, parseHiddenMap, placeholderRow, planHomeRows, readHomeSection, serverLibraries, withHiddenLists } from '../state/homeRows.js'
 import * as cache from '../state/browseCache.js'
 import * as storage from '../services/storage.js'
 import * as userDataSync from '../services/userDataSync.js'
@@ -60,7 +60,10 @@ const VOLATILE = { resume: true, nextup: true, 'continue-nextup': true, onnow: t
 const RECENT = { 'latest-media': true, 'recently-released': true }
 // The rows a reread may empty. Their failed reads come back as null, while the other loaders turn a
 // failure into an empty list, so those keep their cards when a reread comes back empty.
-const CLEARABLE = { resume: true, nextup: true, 'continue-nextup': true }
+const CLEARABLE = { resume: true, nextup: true, 'continue-nextup': true, resumeaudio: true }
+// What a hide reads again: Continue Watching and Next Up, and Continue Listening, which the server
+// empties as the hide clears an audio item's play state.
+const HIDE_REREAD = { ...VOLATILE, resumeaudio: true }
 // Rows the load just read aren't read again when Home first shows.
 const LOAD_FRESH_MS = 10000
 const SETTINGS_DEBOUNCE_MS = 400
@@ -397,6 +400,11 @@ function FullHome(props) {
           cache.settleSections([slot.section.id], slot.rows)
           publish()
           remember()
+          // A hide while this was loading reads it again, so a card it took in before the hide goes.
+          if (slot.rereadAfterLoad) {
+            slot.rereadAfterLoad = false
+            reloadSections({ [slot.section.id]: true })
+          }
         })
       }),
     )
@@ -554,18 +562,27 @@ function FullHome(props) {
   // leaves the rows as they were.
   let lastVolatile = 0
   let lastRecent = 0
+  let hides = 0
   const reloadSections = (pick) => {
+    slots.forEach((slot) => {
+      if (slot.started && !slot.loaded && pick[slot.section.id]) slot.rereadAfterLoad = true
+    })
     const due = slots.filter((slot) => slot.loaded && pick[slot.section.id])
     if (!due.length) return Promise.resolve(false)
     const g = gen
     forgetSharedReads(ctx)
-    return Promise.all(due.map((slot) => readHomeSection(slot.section, ctx).then((got) => ({ slot, got })))).then((answers) => {
+    // A row keeps the newest read that came back, so an older one still waiting on another row (from
+    // before a hide, say) can't put its cards back, and a newer one that failed doesn't drop it.
+    const reads = due.map((slot) => ({ slot, read: (slot.reads = (slot.reads || 0) + 1) }))
+    return Promise.all(reads.map(({ slot, read }) => readHomeSection(slot.section, ctx).then((got) => ({ slot, read, got })))).then((answers) => {
       if (g !== gen) return false
       let changed = false
-      answers.forEach(({ slot, got }) => {
+      answers.forEach(({ slot, read, got }) => {
         // A failed read keeps its rows, and an empty one clears only a CLEARABLE row (the last Continue
         // Watching card finished, say).
-        if (!got || (!CLEARABLE[slot.section.id] && !got.length)) return
+        if (!got || read < (slot.applied || 0)) return
+        slot.applied = read
+        if (!CLEARABLE[slot.section.id] && !got.length) return
         heardFromServer(got)
         // A row that reads back as it was keeps its object, so Back from Details doesn't build its
         // cards again (on webOS that held the keys a few hundred ms after every Back).
@@ -716,6 +733,26 @@ function FullHome(props) {
     if (!hidden) refreshVolatileData()
   })
   const offRefresh = cache.onBrowseRefresh((detail) => {
+    // A card hidden from Continue Watching or Next Up comes off Home right away. The rows read again
+    // in place with this device's hidden lists, rather than Home building again, so focus stays put.
+    if (detail.continueWatching) {
+      // Another row setting waiting out the debounce still builds the rows again.
+      if (!ctx || withHiddenLists(rowsKey) !== homeRowsKey()) return
+      ctx.hiddenCW = parseHiddenMap(settings.get('hiddenContinueWatchingItems'))
+      ctx.hiddenNU = parseHiddenMap(settings.get('hiddenNextUpSeries'))
+      rowsKey = homeRowsKey()
+      // Taken now, so a setting that syncs in during the read doesn't label rows it didn't build, and
+      // only the latest hide labels them.
+      const configKey = cache.rowConfigKey(settings.all())
+      const hide = ++hides
+      reloadSections(HIDE_REREAD).then((done) => {
+        if (!done || hide !== hides) return
+        // The rows kept now answer to the new lists.
+        cache.memoryCache.rowConfigKey = configKey
+        remember()
+      })
+      return
+    }
     if (detail.played) afterPlayback = true
     if (detail.newMediaBar) {
       refreshVolatileData(true)
