@@ -11,6 +11,7 @@ import { stageScrimAlpha } from '../../../pages/Details/stage/stageRules.js'
 import { hex2 } from '../../themeColor.js'
 import { itemAt } from './kit.js'
 import { detailMeta, detailPreviewYear, detailTech, detailWash, detailActions, MORE_ICON } from './detailRules.js'
+import { CARD_RADIUS, NARROW_ACTIONS, OVERVIEW_W, arrange, blocks, prune } from '../../../theme/screenLayout.js'
 
 const LH = 33
 // The text shadow on Classic's title, overview, headings and poster titles.
@@ -732,9 +733,150 @@ const marquee = (o, ctx) => {
   for (let i = 0; i < 7; i++) circle(o, x0 + i * 92, y, 75, t.onSurfaceA(0.12))
 }
 
-const VARIANTS = { v1: classic, v2: modernHero, v3: modernHero, v4: nouveau, v5: minimalist, v6: stage, v7: premiere, v8: quickLook, v9: frost, v10: marquee }
+// A theme's tree (layout): Stage's parts where the tree puts them, laid out at the TV's size as the
+// page lays them out and drawn at half of it.
+// shortcut: a block isn't cut off where its cell meets the next here, as the page does. Clip it if a theme's preview spills.
+const treeScene = (o, ctx) => {
+  const { s, t, item } = ctx
+  const root = ctx.tree
+  if (!root) return stage(o, ctx)
+  const hidden = [].concat(s.hiddenDetailSectionsTv || [])
+  const present = { title: true, info: true, actions: true, poster: true, backdrop: true, tracks: true }
+  if (item.overview) present.overview = true
+  const shows = (id) => hidden.indexOf(id) < 0
+  if (shows('cast')) present.cast = true
+  if (shows('moreLikeThis')) present.similar = true
+  // Reviews come through the plugin, and Seerr's parts only with Seerr (ctx.seerr)
+  if (s.useMoonfinPlugin === true && shows('reviews')) present.reviews = true
+  if (ctx.seerr) {
+    if (shows('seerrStats')) present.seerrFacts = true
+    if (shows('seerrGenresTags')) present.seerrTags = true
+    if (shows('seerrStreaming')) present.streaming = true
+    if (shows('seerrCollection')) present.seerrCollection = true
+    if (shows('seerrRecommendations') || shows('seerrSimilar')) present.seerrRows = true
+  }
+  const pruned = prune(root, present)
+  const back = blocks(pruned).find((b) => b.block === 'backdrop')
+  const left = s.navbarPosition === 'left' ? (s.sidebarStyle === 'reel' || s.sidebarStyle === 'mosaic' ? 120 : 200) : 80
+  const icons = circleIcons(detailActions('v6', s))
+  const meta = detailMeta(item, s).map((piece) => piece.text).join(' · ')
+  // Each block at the TV's size in the width it gets
+  const size = (id, W) => {
+    const w = W / 2
+    if (id === 'poster') return [Math.min(W, 388), Math.min(W, 388) * 1.5]
+    if (id === 'backdrop') return [W, (W * 9) / 16]
+    if (id === 'title') return [Math.min(W, 600), 172]
+    if (id === 'info') return [W, 2 * ((meta ? wrap(meta, 13, 400, Math.min(w, 652), 9).length * LH : 0) + 6 + ctx.ratingsH)]
+    if (id === 'actions') return [W, W < NARROW_ACTIONS ? 200 : 90]
+    if (id === 'overview') return [Math.min(W, OVERVIEW_W), 2 * wrap(item.overview, 13, 400, Math.min(w, 718), 4).length * 18.85]
+    if (id === 'tracks' || id === 'seerrTags') return [W, 60]
+    if (id === 'cast' || id === 'similar' || id === 'seerrRows' || id === 'seerrCollection') return [W, 2 * (LH + 6 + 90)]
+    if (id === 'reviews') return [W, 2 * (LH + 6 + 80)]
+    if (id === 'seerrFacts') return [W, 140]
+    if (id === 'streaming') return [W, 128]
+    return [0, 0]
+  }
+  const laid = arrange(pruned, left, 172, 1920 - left - 80, size)
+  const k = 0.5
+  const r = CARD_RADIUS * k
+  const backdropIn = (x, y, w, h) => {
+    if (s.detailsBackdropEnabled !== false) art(o, x, y, w, h, item.backdropUrl, t, 0.5, 0.5, r)
+    const kind = (back.options && back.options.scrim) || 'flat'
+    if (kind === 'flat') box(o, x, y, w, h, t.backgroundA(stageScrimAlpha(s.backdropBlurDetail)), r)
+    else if (kind === 'bottom') linear(o, x, y, w, h, 'bottom', [[0, t.backgroundA(0)], [1, t.backgroundA(1)]], r)
+    else if (kind === 'start') linear(o, x, y, w, h, 'right', [[0, t.backgroundA(1)], [1, t.backgroundA(0)]], r)
+  }
+  // Without a placed backdrop the page keeps Stage's picture and wash behind it
+  if (!back) {
+    heroBackdrop(o, ctx, 0.5, 0.5)
+    box(o, 0, 0, 960, 540, black(stageScrimAlpha(s.backdropBlurDetail)))
+  }
+  // A card that holds the backdrop draws under it, and every other card over it
+  const cards = Object.keys(laid.cards).filter((path) => laid.cards[path][3] > 0)
+  const under = (path) => Boolean(back) && back.path.indexOf(path + '.') === 0
+  const card = (path) => {
+    const [x, y, w, h] = laid.cards[path]
+    box(o, x * k, y * k, w * k, h * k, t.surfaceA(0.75), r)
+  }
+  cards.filter(under).forEach(card)
+  const fill = laid.fills.backdrop
+  if (fill) backdropIn(fill.rect[0] * k, fill.rect[1] * k, fill.rect[2] * k, fill.rect[3] * k)
+  cards.filter((path) => !under(path)).forEach(card)
+  Object.keys(laid.blocks).forEach((id) => {
+    const b = laid.blocks[id]
+    const x = b.x * k
+    const y = b.y * k
+    const w = b.size[0] * k
+    if (id === 'backdrop') backdropIn(x, y, w, b.size[1] * k)
+    else if (id === 'poster') art(o, x, y, w, b.size[1] * k, item.posterUrl || item.backdropUrl, t, 0.5, 0.5, 6.5)
+    else if (id === 'title') logoOrTitle(o, ctx, x, y, w, 86, 'topLeft', { size: 31.5, weight: 700, color: t.onSurface })
+    else if (id === 'info') {
+      const h = meta ? para(o, x, y, meta, 13, 400, t.onSurfaceA(0.75), Math.min(w, 652), 9, LH) : 0
+      ratings(o, ctx, x, y + h + 6, w)
+    } else if (id === 'overview') para(o, x, y, item.overview, 13, 400, t.onSurfaceA(0.85), Math.min(w, 718), 4, 18.85)
+    else if (id === 'actions') {
+      // Play spans a narrow cell with the circles under it, or leads a line of them in a wide one
+      const wide = b.size[0] >= NARROW_ACTIONS
+      const label = $L('Play')
+      const content = 20 + 6 + tw(label, 12, 700)
+      const pw = wide ? Math.max(120, content + 40) : w
+      pill(o, x, y, pw, 43, t.accent)
+      const cx = x + (pw - content) / 2
+      icon(o, cx, y + 11.5, 20, ICON.playArrow, t.onAccent)
+      text(o, cx + 26, y + 5, label, 12, 700, t.onAccent)
+      let px = wide ? x + pw + 7.3 : x
+      const py = wide ? y - 1 : y + 43 + 12
+      icons.forEach((src) => {
+        if (px + 45 > x + w) return
+        box(o, px, py, 45, 45, white(0.06), 22.5)
+        ring(o, px, py, 45, 45, 1, t.onSurfaceA(0.35), 22.5)
+        icon(o, px + 12.5, py + 12.5, 20, src, t.onSurface)
+        px += 45 + 7.3
+      })
+    } else if (id === 'tracks' || id === 'seerrTags') {
+      let chipX = x
+      ;(id === 'tracks' ? [$L('Audio'), $L('Subtitle')] : [$L('Genres and Tags')]).forEach((chip) => {
+        const cw = tw(chip, 11) + 26
+        box(o, chipX, y, cw, 30, white(0.06), 15)
+        ring(o, chipX, y, cw, 30, 1, t.onSurfaceA(0.22), 15)
+        text(o, chipX + 13, y + 1 - 2.5, chip, 11, 400, t.onSurfaceA(0.7))
+        chipX += cw + 6
+      })
+    } else if (id === 'cast' || id === 'similar' || id === 'seerrRows' || id === 'seerrCollection') {
+      const title = { cast: $L('Cast'), similar: $L('More Like This'), seerrRows: $L('Recommendations'), seerrCollection: $L('Part of') }[id]
+      const first = { cast: 1, similar: 4, seerrRows: 2, seerrCollection: 3 }[id]
+      text(o, x, y, title, 16, 400, t.onSurface)
+      // A title belongs to one collection, so that row has a single card
+      for (let i = 0, px = x; px + 60 <= x + w + 30 && i < (id === 'seerrCollection' ? 1 : 12); i++, px += 68) {
+        const it = itemAt(ctx.items, i + first)
+        art(o, px, y + LH + 6, 60, 90, it && it.posterUrl, t, 0.5, 0.5, id === 'cast' ? 30 : 4)
+      }
+    } else if (id === 'reviews') {
+      text(o, x, y, $L('Reviews'), 16, 400, t.onSurface)
+      for (let px = x; px + 180 <= x + w; px += 188) {
+        box(o, px, y + LH + 6, 180, 80, white(0.06), 8)
+        ring(o, px, y + LH + 6, 180, 80, 1, t.onSurfaceA(0.12), 8)
+        ;[120, 160, 100].forEach((bw, j) => box(o, px + 10, y + LH + 18 + j * 18, bw, 6, t.onSurfaceA(0.16), 3))
+      }
+    } else if (id === 'seerrFacts') {
+      box(o, x, y, w, 70, white(0.06), 5)
+      ring(o, x, y, w, 70, 1, t.onSurfaceA(0.12), 5)
+      for (let c = 0; c < 3; c++) {
+        box(o, x + 10 + (c * w) / 3, y + 20, 50, 6, t.onSurfaceA(0.3), 3)
+        box(o, x + 10 + (c * w) / 3, y + 38, 70, 8, t.onSurfaceA(0.7), 4)
+      }
+    } else if (id === 'streaming') {
+      box(o, x, y, w, 64, white(0.06), 5)
+      ring(o, x, y, w, 64, 1, t.onSurfaceA(0.12), 5)
+      text(o, x + 10, y + 1, $L('Streaming on'), 11, 400, t.onSurfaceA(0.6))
+      for (let i = 0; i < 3; i++) box(o, x + 10 + i * 42, y + 24, 32, 32, t.onSurfaceA(0.16), 6)
+    }
+  })
+}
 
-// [ctx]: { s, t, item, items, variant, logoDim, ratingsH, strip, premiereScrim, quickLookSurface }.
+const VARIANTS = { v1: classic, v2: modernHero, v3: modernHero, v4: nouveau, v5: minimalist, v6: stage, v7: premiere, v8: quickLook, v9: frost, v10: marquee, layout: treeScene }
+
+// [ctx]: { s, t, item, items, variant, tree, seerr, logoDim, ratingsH, strip, premiereScrim, quickLookSurface }. seerr says Seerr is on, for a tree's Seerr blocks.
 export const detailScene = (ctx) => {
   const o = newOut()
   const draw = VARIANTS[ctx.variant] || modernHero
@@ -851,7 +993,7 @@ export const detailFallback = (variant, t) => {
   const o = newOut()
   const strong = t.onSurfaceA(0.78)
   const weak = t.onSurfaceA(0.3)
-  ;(FALLBACKS[variant] || FALLBACKS.v2)(o, t, strong, weak)
+  ;(FALLBACKS[variant === 'layout' ? 'v6' : variant] || FALLBACKS.v2)(o, t, strong, weak)
   o.boxes = o.boxes.filter((b) => b.y < 200)
   const k = Math.min(960 / 320, 540 / 200)
   const ox = (960 - 320 * k) / 2

@@ -50,7 +50,7 @@ export default function PreviewStage(props) {
               <MediaBarPreview s={s()} t={t()} items={items()} mode={p().mode} homeRows={rows()} />
             </Match>
             <Match when={kind() === 'details'}>
-              <DetailPreview s={s()} t={t()} items={items()} variant={p().variant} />
+              <DetailPreview s={s()} t={t()} items={items()} variant={p().variant} tree={p().tree} />
             </Match>
             <Match when={kind() === 'player'}>
               <PlayerPreview s={s()} t={t()} items={items()} moment={p().moment} hdr={p().hdr} />

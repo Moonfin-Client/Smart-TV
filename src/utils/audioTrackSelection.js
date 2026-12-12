@@ -1,4 +1,4 @@
-import {languageMatches} from './audioLanguage';
+import {languageMatches, normalizeLanguageCode} from './audioLanguage';
 import {streamTitleText} from './streamTitle';
 
 // Picks the audio track a fresh playback starts on: an explicit pick, then commentary and
@@ -119,4 +119,18 @@ export const selectPreferredAudioStream = (audioStreams, settings = {}) => {
 	}
 
 	return rankAudioCandidates(candidates, prefs);
+};
+
+// Kids Mode's language button steps through one track per spoken language, leaving out commentary and
+// described audio. It only shows when there are two or more to choose from.
+export const kidsAudioChoices = (audioStreams) => {
+	const seen = {};
+	const choices = (audioStreams || []).filter((stream) => {
+		const key = normalizeLanguageCode(stream?.language);
+		if (typeof stream?.index !== 'number' || !key || seen[key]) return false;
+		if (isCommentaryAudioStream(stream) || isAudioDescriptionAudioStream(stream)) return false;
+		seen[key] = true;
+		return true;
+	});
+	return choices.length < 2 ? [] : choices;
 };

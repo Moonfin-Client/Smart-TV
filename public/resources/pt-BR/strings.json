@@ -2624,5 +2624,10 @@
     "All libraries": "Excluir de todas as bibliotecas",
     "Syncing playback to {groupName}": "Sincronizando a reprodução com {groupName}",
     "SyncPlay Group": "Grupo SyncPlay",
-    "Options": "Opções"
+    "Options": "Opções",
+    "Replay": "Reproduzir novamente",
+    "Born {date}": "Nasceu {date}",
+    "Died {date}": "Morreu {date}",
+    "Age {age}": "Idade {age}",
+    "Track {number}": "Faixa {number}"
 }

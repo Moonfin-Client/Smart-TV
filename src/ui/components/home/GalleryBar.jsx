@@ -1,5 +1,5 @@
 import $L from '../../../services/i18n.js'
-import { For, Index, Show, createEffect, createMemo, createSignal, on, onCleanup, onMount, untrack } from 'solid-js'
+import { For, Index, Show, createEffect, createMemo, createSignal, onCleanup, onMount, untrack } from 'solid-js'
 import NewReleaseLabel from './NewReleaseLabel.jsx'
 import RatingsRow from './RatingsRow.jsx'
 import CarouselArrow, { arrowSpots } from './CarouselArrow.jsx'
@@ -9,15 +9,15 @@ import { theme, navOnLeft } from '../../theme.js'
 import { perfTier } from '../../tier.js'
 import { formatDuration } from '../../../utils/helpers.js'
 import { api } from '../../../services/jellyfinApi.js'
+import { getApiForItem } from '../../../services/connectionPool.js'
 import { isMdblistEnabled } from '../../../services/mdblistApi.js'
 import * as settings from '../../../state/settings.js'
-import { focusNav } from '../../../app/focus.js'
-import { trailerHost } from './trailerHost.js'
 import { createBarContext } from './barContext.js'
+import { createSlideshow } from './slideshow.js'
 import { genreGlowRgb } from './galleryGlow.js'
 import { onScreen } from './onScreen.js'
 import { galleryPanels, wrapPills } from './barMath.js'
-import { backdropOf, breakable, glowOf, shade, padIndex, loadReleases, releaseOf, restartCarousel, rgbA, stopCarousel } from './barKit.js'
+import { backdropOf, breakable, glowOf, shade, padIndex, releaseOf, rgbA } from './barKit.js'
 import { pointerFocus } from '../../../app/pointer.js'
 
 // The Gallery media bar: five slides at a time as tall panels on a glowing page. The active one opens
@@ -54,8 +54,14 @@ const SHADOWS = {
 }
 
 export default function GalleryBar(props) {
-  const { bar, relVer, holding, active } = createBarContext(props)
-  const [cur, setCur] = createSignal(0)
+  const { bar, relVer, active } = createBarContext(props)
+  const { cur, count, go, onFocusChanged, onLeft, onEnter, onEnterRelease, trailer } = createSlideshow(bar, props, {
+    trailer: { rect: () => trailerRect() },
+    fresh: () => {
+      detailCache = {}
+    },
+    moved: (it) => slideChanged(it),
+  })
   const [detailId, setDetailId] = createSignal('')
   const [detailVer, setDetailVer] = createSignal(0)
   const [pulse, setPulse] = createSignal(false)
@@ -102,19 +108,18 @@ export default function GalleryBar(props) {
       pillRadius: t.isPixel ? 0 : 8,
     }
   })
-  const count = () => (props.items || []).length
-  const safe = () => Math.min(cur(), Math.max(0, count() - 1))
-  const item = createMemo(() => (props.items || [])[safe()] || EMPTY)
-  // The glow keeps the default tone whatever the genre, and the genre pills take the plain pill fill.
-  const glow = genreGlowRgb(null)
+  const item = createMemo(() => (props.items || [])[cur()] || EMPTY)
+  // The page's glow, the active panel's and its genre pills take the slide's genre color, and each idle
+  // panel's lines take its own.
+  const glow = createMemo(() => genreGlowRgb(item().Genres))
   const rowX = () => (cfg().left ? 102 : 24)
   const rowW = () => 1920 - rowX() - 24
   const rowH = () => 1080 - (props.rowPeek || 0) - ROW_Y - 32.4
-  const pageStart = () => Math.floor(safe() / PAGE) * PAGE
+  const pageStart = () => Math.floor(cur() / PAGE) * PAGE
   const panels = createMemo(() => {
     const start = pageStart()
     const list = (props.items || []).slice(start, start + PAGE)
-    const geo = galleryPanels(rowW(), list.length, safe() - start, GROW, GAP)
+    const geo = galleryPanels(rowW(), list.length, cur() - start, GROW, GAP)
     const idleTitleW = props.rowPeek ? 0.66 * (918 - props.rowPeek) : 626.4
     const map = {}
     const keys = list.map((it, i) => {
@@ -124,12 +129,13 @@ export default function GalleryBar(props) {
       map[k] = {
         x: geo[i].x,
         w: geo[i].w,
-        active: idx === safe(),
+        active: idx === cur(),
         img: backdropOf(it, { maxWidth: 1000, quality: 80 }),
         num: padIndex(idx),
         title,
         titleFont: fontFor(title, 'bold'),
         titleW: idleTitleW,
+        line: rgbA(genreGlowRgb(it.Genres), 0.7),
       }
       return k
     })
@@ -234,8 +240,7 @@ export default function GalleryBar(props) {
   }
   const hole = createMemo(() => (active() ? trailerRect() : { x: 0, y: 0, w: 0, h: 0 }))
   const arrows = createMemo(() => arrowSpots(count(), 1080 - (props.rowPeek || 0), cfg().left))
-  const glowLine = rgbA(glow, 0.7)
-  const panelShadow = glowOf({ color: rgbA(glow, 0.55), x: 0, y: 0, blur: 26, spread: 0 }).shadow
+  const panelShadow = createMemo(() => glowOf({ color: rgbA(glow(), 0.55), x: 0, y: 0, blur: 26, spread: 0 }).shadow)
 
   // The director and cast, asked for once the slide has stayed a moment.
   const loadDetail = (it) => {
@@ -248,7 +253,7 @@ export default function GalleryBar(props) {
       // A failed ask shows an empty card this time and asks again next time.
       let key = 'failed:' + it.Id
       try {
-        const full = await api.getItem(it.Id)
+        const full = await (getApiForItem(it) || api).getItem(it.Id)
         const people = full && Array.isArray(full.People) ? full.People : []
         const director = people.find((p) => p.Type === 'Director')
         key = it.Id
@@ -267,8 +272,7 @@ export default function GalleryBar(props) {
       setDetailVer(detailVer() + 1)
     }, DETAIL_DELAY)
   }
-  const slideChanged = () => {
-    const it = (props.items || [])[untrack(safe)]
+  const slideChanged = (it) => {
     if (!it) return
     // The active panel's details fade in again for every slide.
     if (fadeNode) {
@@ -276,35 +280,7 @@ export default function GalleryBar(props) {
       fadeNode.animate({ alpha: 1 }, { duration: 500, delay: 180, easing: 'ease' }).start()
     }
     loadDetail(it)
-    if (props.onBarSlide) props.onBarSlide(it)
-    trailer.sync()
   }
-  const step = (delta) => {
-    if (count() < 2) return
-    setCur((safe() + delta + count()) % count())
-    slideChanged()
-  }
-  const restart = () => restartCarousel(bar, () => step(1))
-  const go = (delta) => {
-    if (count() < 2) return
-    step(delta)
-    restart()
-  }
-  const trailer = trailerHost(bar, { current: () => (props.items || [])[safe()], rect: trailerRect, onEnded: () => go(1) })
-
-  createEffect(
-    on(
-      () => props.items,
-      () => {
-        detailCache = {}
-        setCur(0)
-        loadReleases(bar)
-        slideChanged()
-        if (bar._focused) restart()
-      },
-    ),
-  )
-  createEffect(on(holding, restart, { defer: true }))
   onMount(() => {
     // The pills are measured on a canvas in the same faces, once they have loaded.
     textReady().then(() => setFacesIn(facesIn() + 1))
@@ -329,16 +305,7 @@ export default function GalleryBar(props) {
   onCleanup(() => {
     clearTimeout(detailTimer)
     stopPulse()
-    stopCarousel(bar)
-    trailer.destroy()
   })
-
-  const onFocusChanged = (has) => {
-    bar._focused = has
-    if (has) restart()
-    else stopCarousel(bar)
-    trailer.focus(has)
-  }
 
   return (
     <view
@@ -357,24 +324,15 @@ export default function GalleryBar(props) {
         return true
       }}
       onFocusChanged={onFocusChanged}
-      onLeft={() => {
-        if (cfg().left && safe() === 0) focusNav()
-        else go(-1)
-        return true
-      }}
+      onLeft={onLeft}
       onRight={() => {
         go(1)
         return true
       }}
-      onEnter={() => {
-        const it = (props.items || [])[safe()]
-        if (!it) return true
-        trailer.stop()
-        if (props.onBarInfo) props.onBarInfo(it)
-        return true
-      }}
+      onEnter={onEnter}
+      onEnterRelease={onEnterRelease}
     >
-      <GalleryGround glow={glow} bg={cfg().bg} hx={hole().x} hy={hole().y} hw={hole().w} hh={hole().h} hr={14} />
+      <GalleryGround glow={glow()} bg={cfg().bg} hx={hole().x} hy={hole().y} hw={hole().w} hh={hole().h} hr={14} />
 
       <view x={rowX()} y={ROW_Y}>
         <view>
@@ -389,7 +347,7 @@ export default function GalleryBar(props) {
                   height={rowH()}
                   borderRadius={14}
                   color="#00000000"
-                  shadow={panelShadow}
+                  shadow={panelShadow()}
                   alpha={p().active ? 1 : 0}
                 />
               )
@@ -442,7 +400,7 @@ export default function GalleryBar(props) {
                       width={2}
                       height={lines().line}
                       borderRadius={1}
-                      color={glowLine}
+                      color={p().line}
                     />
                     <text
                       transition={{ x: PANEL_T }}
@@ -471,7 +429,7 @@ export default function GalleryBar(props) {
                       width={2}
                       height={lines().line}
                       borderRadius={1}
-                      color={glowLine}
+                      color={p().line}
                     />
                   </view>
                 </view>
@@ -517,7 +475,7 @@ export default function GalleryBar(props) {
                       width={p().w}
                       height={p().h}
                       borderRadius={cfg().pillRadius}
-                      color={p().kind === 'outlined' ? '#00000000' : cfg().pill}
+                      color={p().kind === 'outlined' ? '#00000000' : p().kind === 'tinted' ? rgbA(glow(), 0.22) : cfg().pill}
                       border={p().kind === 'outlined' ? cfg().outline : NO_OUTLINE}
                     >
                       <text
@@ -540,6 +498,7 @@ export default function GalleryBar(props) {
                   <RatingsRow
                     item={item()}
                     compact
+                    badges={false}
                     surface="mediaBar"
                     pluginEnabled={cfg().mdb}
                     maxW={cols().leftW}

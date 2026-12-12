@@ -1034,5 +1034,10 @@
     "This theme couldn't be loaded.": "Не ўдалося загрузіць гэтую тэму.",
     "Syncing playback to {groupName}": "Сінхранізацыя прайгравання з {groupName}",
     "SyncPlay Group": "SyncPlay Група",
-    "Options": "Параметры"
+    "Options": "Параметры",
+    "Replay": "Прайграць зноў",
+    "Born {date}": "Нарадзіўся {date}",
+    "Died {date}": "Памёр {date}",
+    "Age {age}": "Узрост {age}",
+    "Track {number}": "Трэк {number}"
 }

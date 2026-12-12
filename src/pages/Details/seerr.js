@@ -14,6 +14,7 @@ import { hasMediaFacts } from '../../utils/seerrMediaFacts.js'
 import { normalizeMediaItem } from '../../utils/seerrHomeRows.js'
 import { streamingProviders as providersFor, streamingRegion } from '../../utils/seerrStreaming.js'
 import { IDLE, bestSearchMatch, isSeerrOnlyItem, isSeriesPart, seerrTargetFor, seriesTargetFrom } from '../../utils/seerrTarget.js'
+import { isPartRequestable } from '../Seerr/collectionParts.js'
 
 const IDLE_OVERLAY = {
   isActive: false, loading: false, details: null, statusPills: [], seasonMarkers: new Map(), similarCards: [], recommendationCards: [],
@@ -79,9 +80,34 @@ export const loadSeerrOverlay = async (item, showsSection) => {
   return { ...overlay, showsReportIssue: Boolean(siloIssues), siloIssues }
 }
 
+// A collection only Seerr knows offers Request Collection while the viewer may ask for movies and a
+// part is left to ask for. Its sheet gets the parts, the viewer's permissions and movie quota, and
+// the Radarr servers for a viewer allowed to pick where requests go.
+const collectionOverlay = async (item, seerr) => {
+  const user = await seerrApi.getUser().catch(() => null)
+  const perms = user ? (user.permissions != null ? user.permissions : 0) : null
+  const parts = item._seerrParts || []
+  const open = (is4k) => parts.some((p) => isPartRequestable(p, is4k))
+  const idle = { ...idleSeerr(), displayName: seerr.displayName }
+  if (!seerrApi.canRequestMovies(perms) || !(open(false) || (seerrApi.canRequest4kMovies(perms) && open(true)))) return idle
+  const picks = seerrApi.hasAdvancedRequestPermission(perms)
+  const [quota, servers] = await Promise.all([
+    user.id != null ? seerrApi.getUserQuota(user.id).catch(() => null) : null,
+    picks ? seerrApi.getRadarrServers().catch(() => null) : null,
+  ])
+  return {
+    ...idle,
+    showsRequest: true,
+    offersRequest: true,
+    requestLabel: $L('Request Collection'),
+    collectionRequest: { parts, permissions: perms, quota: (quota && quota.movie) || null, servers: picks && Array.isArray(servers) ? servers : null },
+  }
+}
+
 const loadSeerrSide = async (item, showsSection) => {
   const seerr = await Promise.resolve(checkSeerr()).catch(() => null)
   if (!seerr || !seerr.available || item.Type === 'Person') return idleSeerr()
+  if (item._seerrMediaType === 'collection') return collectionOverlay(item, seerr)
   const target = await resolveTarget(item)
   if (!target.mediaId) return { ...idleSeerr(), displayName: seerr.displayName }
   const mediaType = target.mediaType

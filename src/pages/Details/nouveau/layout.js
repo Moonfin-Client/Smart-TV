@@ -1,10 +1,10 @@
 // Nouveau's page laid out at 1920x1080 as plain lists the page draws. One column: the hero, then a
 // band per section, each 64px apart and the details footer 80px down, with 80px under the last.
 import { cssShift, fontFor } from '../../../ui/text.js'
-import { textWidth, wrapLines } from '../../../ui/components/details/measure.js'
+import { taglineBlock, textWidth } from '../../../ui/components/details/measure.js'
 import { ratingsRow } from '../modern/hero.js'
 import { drawStatusPill, seerrPill, statusPillH, statusPillW, upcomingPill } from '../statusPill.js'
-import { OVERVIEW_W, overviewHeight, shrinkRow } from './geometry.js'
+import { overviewHeight, shrinkRow } from './geometry.js'
 
 export const HERO_W = 680
 const BADGE_SIZE = 12
@@ -40,17 +40,6 @@ const wrapSpaced = (str, size, weight, spacing, maxW) => {
   })
   if (line) lines.push(line)
   return lines
-}
-
-// The overview box: three lines of plain copy, or a focusable box with Read More under it. Its 2px
-// focus border takes a pixel of padding off each side, so the page under it moves up 2px while it
-// holds focus.
-export const overviewBox = (prose) => {
-  const plain = wrapLines(prose, 18, 'regular', OVERVIEW_W).length
-  const canToggle = plain > 3
-  const textW = canToggle ? OVERVIEW_W - 36 : OVERVIEW_W
-  const lines = canToggle ? wrapLines(prose, 18, 'regular', textW).length : plain
-  return { canToggle, textW, lines }
 }
 
 // The hero column. `d` is what the page worked out about the item, and the result is the draw
@@ -165,6 +154,11 @@ export const layoutHero = (d, t) => {
   if (!d.isPerson && d.ratings.length) {
     y += 15
     y += ratingsRow(o, d.ratings, x0, y, HERO_W, d.ratingStyle, t)
+  }
+
+  if (d.tagline) {
+    y += 20
+    y += taglineBlock(d.tagline, 19, 27, HERO_W).draw(o, x0, y, ink(0.82, '#ffffffd1'))
   }
 
   let overview = null

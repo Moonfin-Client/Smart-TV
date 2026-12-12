@@ -1034,5 +1034,10 @@
     "This theme couldn't be loaded.": "Šo tēmu neizdevās ielādēt.",
     "Syncing playback to {groupName}": "Notiek atskaņošanas sinhronizēšana ar {groupName}",
     "SyncPlay Group": "SyncPlay grupa",
-    "Options": "Opcijas"
+    "Options": "Opcijas",
+    "Replay": "Atskaņot no jauna",
+    "Born {date}": "Dzimis {date}",
+    "Died {date}": "Miris {date}",
+    "Age {age}": "Vecums {age}",
+    "Track {number}": "Izsekot {number}"
 }

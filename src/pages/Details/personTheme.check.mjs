@@ -7,7 +7,7 @@ import { registerHooks } from 'node:module'
 const stub = (src) => `data:text/javascript,${encodeURIComponent(src)}`
 const STUBS = {
   text: stub("export const cssShift = (s) => Math.round(0.0918 * s * 2) / 2; export const fontFor = () => 'roboto'; export const uiFont = () => 'roboto'"),
-  measure: stub('export const textWidth = (s, size) => String(s).length * size * 0.5; export const wrapLines = (s) => [String(s)]'),
+  measure: stub('export const textWidth = (s, size) => String(s).length * size * 0.5; export const wrapLines = (s) => [String(s)]; export const overviewBox = (s, size, width) => ({ canToggle: false, textW: width, lines: 1, width }); export const taglineBlock = () => ({ lines: [], h: 0, draw: () => 0 })'),
   i18n: stub("export default (s) => s; export const currentLocale = () => 'en'"),
   detailMarks: stub('export const drawAnimePills = () => ({ w: 0, h: 0 })'),
 }

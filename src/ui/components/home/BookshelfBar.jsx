@@ -1,11 +1,9 @@
-import { For, Index, createEffect, createMemo, createSignal, on, onCleanup, untrack } from 'solid-js'
-import { navOnLeft } from '../../theme.js'
+import { For, Index, createMemo } from 'solid-js'
 import { cssShift, fontFor, uiFont } from '../../text.js'
-import * as settings from '../../../state/settings.js'
-import { focusNav } from '../../../app/focus.js'
 import { createBarContext } from './barContext.js'
+import { createSlideshow } from './slideshow.js'
 import { genreGlowRgb } from './galleryGlow.js'
-import { glowOf, imageOf, padIndex, restartCarousel, rgbA, stopCarousel } from './barKit.js'
+import { glowOf, imageOf, padIndex, rgbA } from './barKit.js'
 import { pointerFocus } from '../../../app/pointer.js'
 
 // The Bookshelf media bar: the slide's poster as a book standing in a lit alcove, between up to
@@ -109,17 +107,15 @@ function Spine(props) {
 
 export default function BookshelfBar(props) {
   const { bar } = createBarContext(props)
-  const [cur, setCur] = createSignal(0)
-  const left = () => navOnLeft(settings.all())
-  const count = () => (props.items || []).length
-  const safe = () => Math.min(cur(), Math.max(0, count() - 1))
-  const item = createMemo(() => (props.items || [])[safe()] || EMPTY)
+  // The shelf stops at its ends rather than wrapping.
+  const { cur, go, onFocusChanged, onLeft, onEnter, onEnterRelease } = createSlideshow(bar, props, { ends: true, labels: false })
+  const item = createMemo(() => (props.items || [])[cur()] || EMPTY)
   const bannerH = () => 1080 - (props.rowPeek || 0)
   // The shelf is laid out at full height and shrunk from its top middle to what the peek leaves.
   const shelfScale = () => (props.rowPeek ? bannerH() / 1080 : 1)
   const spines = createMemo(() => {
     const list = props.items || []
-    const at = safe()
+    const at = cur()
     const keys = []
     const map = {}
     const add = (it, idx, x) => {
@@ -143,38 +139,6 @@ export default function BookshelfBar(props) {
   })
   const numFont = () => uiFont('bold')
 
-  const slideChanged = () => {
-    const it = (props.items || [])[untrack(safe)]
-    if (it && props.onBarSlide) props.onBarSlide(it)
-  }
-  const restart = () =>
-    restartCarousel(bar, () => {
-      if (count() < 2) return
-      setCur((safe() + 1) % count())
-      slideChanged()
-    })
-  // The shelf stops at its ends rather than wrapping.
-  const go = (delta) => {
-    const next = Math.max(0, Math.min(count() - 1, safe() + delta))
-    if (next !== safe()) {
-      setCur(next)
-      slideChanged()
-    }
-    restart()
-  }
-
-  createEffect(
-    on(
-      () => props.items,
-      () => {
-        setCur(0)
-        slideChanged()
-        if (bar._focused) restart()
-      },
-    ),
-  )
-  onCleanup(() => stopCarousel(bar))
-
   return (
     <view
       ref={(n) => {
@@ -190,25 +154,14 @@ export default function BookshelfBar(props) {
         pointerFocus(n)
         return true
       }}
-      onFocusChanged={(has) => {
-        bar._focused = has
-        if (has) restart()
-        else stopCarousel(bar)
-      }}
-      onLeft={() => {
-        if (safe() === 0 && left()) focusNav()
-        else go(-1)
-        return true
-      }}
+      onFocusChanged={onFocusChanged}
+      onLeft={onLeft}
       onRight={() => {
         go(1)
         return true
       }}
-      onEnter={() => {
-        const it = (props.items || [])[safe()]
-        if (it && props.onBarInfo) props.onBarInfo(it)
-        return true
-      }}
+      onEnter={onEnter}
+      onEnterRelease={onEnterRelease}
     >
       <view>
         <Index each={GROUND}>{(g) => <view x={g().x} width={g().w} height={bannerH()} colorLeft={g().l} colorRight={g().rc} />}</Index>

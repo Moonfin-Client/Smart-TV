@@ -70,6 +70,22 @@ export const serverBadgeW = (c) => {
   return Math.min(c.source ? 120 : 180, c.serverName.length * size * 0.55 + (c.source ? 16 : 20))
 }
 
+// An outside title's MOVIE or SERIES pill in the top left corner, under the Seerr banner when there
+// is one. Props: `card`, `ink` (the badge text color).
+export const TypeBadge = (props) => (
+  <view>
+    <Show when={props.card.typeBadge}>
+      {(b) => (
+        <view x={8} y={props.card.topY} width={b().w} height={28} borderRadius={7} color={b().color}>
+          <text x={10} y={3} fontFamily={countFont} fontSize={17} letterSpacing={1} lineHeight={22} color={props.ink}>
+            {b().label}
+          </text>
+        </view>
+      )}
+    </Show>
+  </view>
+)
+
 export default function ClassicCard(props) {
   const c = () => props.card
   const L = () => props.look
@@ -323,6 +339,7 @@ export default function ClassicCard(props) {
       <Show when={c().banner}>
         <SeerrBanner w={c().w} h={c().h} card={c()} inset={props.focused ? L().focusRing : L().border.w} radius={radius()} ms={0} />
       </Show>
+      <TypeBadge card={c()} ink={L().onBadge} />
       {/* Marks arrive after the card has drawn, so each keeps its place in a container of its own. */}
       <view>
         <Show when={seen().incomplete}>

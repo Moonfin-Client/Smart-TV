@@ -1033,5 +1033,10 @@
     "This theme couldn't be loaded.": "இந்தத் தீமை ஏற்ற முடியவில்லை.",
     "Syncing playback to {groupName}": "{groupName} உடன் இயக்கத்தை ஒத்திசைக்கிறது",
     "SyncPlay Group": "SyncPlay குழு",
-    "Options": "விருப்பங்கள்"
+    "Options": "விருப்பங்கள்",
+    "Replay": "மீண்டும் இயக்கு",
+    "Born {date}": "பிறப்பு {date}",
+    "Died {date}": "இறப்பு {date}",
+    "Age {age}": "வயது {age}",
+    "Track {number}": "தடம் {number}"
 }

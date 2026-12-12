@@ -1048,5 +1048,10 @@
     "This theme couldn't be loaded.": "Tento motiv se nepodařilo načíst.",
     "Syncing playback to {groupName}": "Synchronizace přehrávání s {groupName}",
     "SyncPlay Group": "Skupina SyncPlay",
-    "Options": "Možnosti"
+    "Options": "Možnosti",
+    "Replay": "Přehrát znovu",
+    "Born {date}": "Narozen {date}",
+    "Died {date}": "Zemřel {date}",
+    "Age {age}": "Věk {age}",
+    "Track {number}": "Sledovat {number}"
 }

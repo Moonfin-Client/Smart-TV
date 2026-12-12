@@ -33,6 +33,32 @@ import { MAX_SUBTITLE_DOWNLOAD_LANGUAGES } from '../../ui/components/modals/remo
 
 const pickedIds = (ids) => (Array.isArray(ids) ? ids.map(bareId).filter((id, i, all) => all.indexOf(id) === i) : [])
 const asOptions = (items) => items.map((item) => ({ value: item.Id, label: item.Name }))
+// Libraries new media can come from, so music and books aren't offered. Moonbase for Plex knows a
+// library by its bare section key.
+const NEW_MEDIA_LIBRARY_TYPES = ['movies', 'tvshows', 'mixed', '']
+const newMediaLibrariesOf = (libraries) =>
+  libraries
+    .filter((lib) => NEW_MEDIA_LIBRARY_TYPES.indexOf(String(lib.CollectionType || '').toLowerCase()) >= 0)
+    .map((lib) => ({ value: String(lib.Id).replace(/^section-/, ''), label: lib.Name }))
+const notificationCenterOn = (data) => !!(data.seerr && data.seerr.pluginInfo && data.seerr.pluginInfo.notificationCenter === true)
+const countLabel = (count, one, many) => (count === 1 ? one : many.replace('{count}', String(count)))
+// What a test send says it did: the in-app alert always goes, each phone answers for itself.
+const testResultLabel = (result) => {
+  if (!result || !result.success) return $L('Failed to send test notification')
+  if (!result.pushEnabled) return $L('In-app notification sent. Server push is not enabled.')
+  const devices = Array.isArray(result.devices) ? result.devices : []
+  if (!devices.length) return $L('In-app notification sent. No devices are registered for push.')
+  const sent = devices.filter((d) => d.ok).length
+  const removed = devices.filter((d) => !d.ok && d.dead).length
+  const unreachable = devices.length - sent - removed
+  return [
+    sent > 0 && countLabel(sent, $L('Sent to 1 device.'), $L('Sent to {count} devices.')),
+    removed > 0 && countLabel(removed, $L('1 device is no longer registered and was removed.'), $L('{count} devices are no longer registered and were removed.')),
+    unreachable > 0 && countLabel(unreachable, $L("1 device couldn't be reached."), $L("{count} devices couldn't be reached.")),
+  ]
+    .filter(Boolean)
+    .join(' ')
+}
 const listOf = (value) => (Array.isArray(value) ? value : [])
 // A mixed library names no collection type, so the bar takes it for either kind. Folders and
 // recordings name none either, so they go out by name.
@@ -89,6 +115,8 @@ const blank = () => ({
   libraries: [],
   calendarLibraries: [],
   notificationPrefs: NOTIFICATION_PREF_DEFAULTS,
+  notificationUnread: 0,
+  notificationTest: '',
   achievements: { available: false, socialAvailable: false },
   romm: null,
   watchParties: { moonbase: false, needsMoonbase: false, turnedOff: false },
@@ -106,6 +134,14 @@ const seerrCtx = (state) => ({
   user: state.user,
   api: seerrApi,
 })
+
+const loadNotificationUnread = (data) =>
+  seerrApi
+    .getMoonfinNotificationHistory(getServerUrl(), getApiKey(), 1)
+    .then((history) => {
+      data.notificationUnread = (history && history.unreadCount) || 0
+    })
+    .catch(() => {})
 
 export const loadCtx = (page) => {
   const data = page._ctxData || (page._ctxData = blank())
@@ -138,6 +174,7 @@ export const loadCtx = (page) => {
       page.$store.seerrAvailable = !!state.available
       page.$store.seerrName = state.displayName || 'Seerr'
       done()
+      if (notificationCenterOn(data)) loadNotificationUnread(data).then(done)
     })
     .catch(() => {})
   api
@@ -233,6 +270,9 @@ export const buildCtx = (page, s, version) => {
     calendarLibraries: data.calendarLibraries,
     watchParties: data.watchParties,
     notificationPrefs: data.notificationPrefs,
+    notificationUnread: data.notificationUnread,
+    notificationTest: data.notificationTest,
+    newMediaLibraries: newMediaLibrariesOf(data.libraries),
     accounts: data.accounts,
     activeServer: data.active,
     hasMultipleServers: !!data.hasMultipleServers,
@@ -246,6 +286,12 @@ const makeActions = (page, data) => {
   const s = () => settings.all()
   const push = (view) => page.push(view)
   const checklist = (list) => page.openChecklist(list)
+  // A notification choice shows at once and goes up to the server behind it.
+  const saveNotificationPref = (key, value) => {
+    data.notificationPrefs = { ...data.notificationPrefs, [key]: value }
+    page.refresh()
+    setNotificationPref(getServerUrl(), getApiKey(), getUserId(), key, value, notificationCenterOn(data))
+  }
   return {
     setSetting: (key, value) => settings.set(key, value),
     setSettings: (patch) => settings.update(patch),
@@ -424,12 +470,29 @@ const makeActions = (page, data) => {
       settings.set('xboxDolbyVision', s().xboxDolbyVision === false)
       clearCapabilitiesCache()
     },
-    // A Seerr notification choice shows at once and goes up to the server behind it.
-    toggleNotificationPref: (key) => {
-      const value = !data.notificationPrefs[key]
-      data.notificationPrefs = { ...data.notificationPrefs, [key]: value }
+    setNotificationPref: saveNotificationPref,
+    openNewMediaLibraries: () =>
+      checklist({
+        title: $L('Libraries'),
+        options: newMediaLibrariesOf(data.libraries),
+        picked: listOf(data.notificationPrefs.newMediaLibraryIds),
+        onSave: (picked) => saveNotificationPref('newMediaLibraryIds', picked),
+        returnFocusTo: 'setting-newMediaLibraries',
+      }),
+    openNotificationHistory: () => push({ view: 'notificationHistory', returnFocusTo: 'setting-notificationHistory' }),
+    sendTestNotification: () => {
+      if (data.testSending) return
+      data.testSending = true
+      data.notificationTest = $L('Sending')
       page.refresh()
-      setNotificationPref(getServerUrl(), getApiKey(), getUserId(), key, value)
+      seerrApi
+        .sendMoonfinTestNotification(getServerUrl(), getApiKey())
+        .catch(() => null)
+        .then((result) => {
+          data.testSending = false
+          data.notificationTest = testResultLabel(result)
+          page.refresh()
+        })
     },
     refreshPlugin: () => {
       checkSeerr(true)

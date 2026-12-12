@@ -114,6 +114,7 @@ export const SCENE_BY_KEY = {
 	...sceneFor(FOCUSED_CARD_KEYS, 'home'),
 	...sceneFor([...ROW_OPTION_KEYS, ...HOME_LOOK_KEYS], 'home'),
 	detailScreenStyle: 'details',
+	themeScreenLayouts: 'details',
 	personalRatingStyle: 'details',
 	personalRatingIntervals: 'details',
 	detailsBackdropEnabled: 'details',

@@ -1,7 +1,7 @@
 import {buildQueryString} from '../utils/urlCompat';
 import {selectPreferredAudioStream} from '../utils/audioTrackSelection';
 import {getPerfTier} from '../utils/perfTier';
-import {isUnownedSeerrTitle} from '../utils/tmdbThumb';
+import {isUnownedSeerrTitle, outsideTitleIds} from '../utils/tmdbThumb';
 import {fetchTmdbDetails} from './externalRowsApi';
 import {createApiForServer, getApiKey, getServerType, getServerUrl, getTokenParam} from './jellyfinApi';
 import {moonfinPing} from './seerrApi';
@@ -98,17 +98,60 @@ const trailerSubjectId = (item) => {
 	return null;
 };
 
-// An outside title's trailer is the one TMDB lists for it, through Moonbase, when the plugin
-// can look titles up there.
-const outsideTrailerSource = async (item, extractYouTubeId) => {
+// Whether a server's plugin can look titles up on TMDB, asked once per server. A ping that failed
+// is asked again next time.
+const detailsSupport = new Map();
+const supportsDetails = (serverUrl, token) => {
+	const key = `${serverUrl}|${token}`;
+	if (!detailsSupport.has(key)) {
+		const asked = moonfinPing(serverUrl, token).then((ping) => ping?.tmdbDetailsSupported === true);
+		asked.catch(() => detailsSupport.delete(key));
+		detailsSupport.set(key, asked);
+	}
+	return detailsSupport.get(key);
+};
+
+// The last outside titles looked up, answered or on their way, so a card's trailer and the info
+// above the rows share one read. A read that failed or found nothing is asked again next time.
+const DETAILS_KEPT = 40;
+const keptDetails = new Map();
+const keptKey = (item, ids) => `${previewServerOf(item).serverUrl}|${ids.type}:${ids.tmdbId || ''}:${ids.imdbId || ''}`;
+
+// What TMDB holds for an outside title, through Moonbase, when the plugin can look titles up there.
+export const outsideTitleDetails = (item) => {
+	const ids = outsideTitleIds(item);
+	if (!ids) return Promise.resolve(null);
+	const key = keptKey(item, ids);
+	const kept = keptDetails.get(key);
+	if (kept) {
+		keptDetails.delete(key);
+		keptDetails.set(key, kept);
+		return kept.read;
+	}
 	const {serverUrl, token} = previewServerOf(item);
-	const ping = await moonfinPing(serverUrl, token).catch(() => null);
-	if (!ping || ping.tmdbDetailsSupported !== true) return null;
-	const details = await fetchTmdbDetails({
-		type: item._seerrMediaType,
-		tmdbId: item._seerrRaw?.mediaId ?? item.ProviderIds?.Tmdb,
-		imdbId: item._seerrRaw?.imdbId ?? item.ProviderIds?.Imdb
-	});
+	const entry = {details: null};
+	entry.read = supportsDetails(serverUrl, token)
+		.then((supported) => (supported ? fetchTmdbDetails(ids) : null))
+		.catch(() => null)
+		.then((details) => {
+			if (details) entry.details = details;
+			else if (keptDetails.get(key) === entry) keptDetails.delete(key);
+			return details || null;
+		});
+	keptDetails.set(key, entry);
+	if (keptDetails.size > DETAILS_KEPT) keptDetails.delete(keptDetails.keys().next().value);
+	return entry.read;
+};
+
+// What outsideTitleDetails already has for a title, without asking.
+export const keptTitleDetails = (item) => {
+	const ids = outsideTitleIds(item);
+	return (ids && keptDetails.get(keptKey(item, ids))?.details) || null;
+};
+
+// An outside title's trailer is the one TMDB lists for it.
+const outsideTrailerSource = async (item, extractYouTubeId) => {
+	const details = await outsideTitleDetails(item);
 	const youTubeId = details?.trailerUrl ? extractYouTubeId({RemoteTrailers: [{Url: details.trailerUrl}]}) : null;
 	return youTubeId ? {youTubeId} : null;
 };

@@ -1032,5 +1032,10 @@
     "This theme couldn't be loaded.": "Hindi ma-load ang theme na ito.",
     "Syncing playback to {groupName}": "Nagsi-sync ng playback sa {groupName}",
     "SyncPlay Group": "SyncPlay Pangkat",
-    "Options": "Mga Opsyon"
+    "Options": "Mga Opsyon",
+    "Replay": "I-replay",
+    "Born {date}": "Ipinanganak {date}",
+    "Died {date}": "Namatay {date}",
+    "Age {age}": "Edad {age}",
+    "Track {number}": "Subaybayan ang {number}"
 }

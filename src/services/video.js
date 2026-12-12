@@ -22,6 +22,8 @@ export const getPlayMethod = (...args) => impl.getPlayMethod(...args);
 export const getMimeType = (...args) => impl.getMimeType(...args);
 export const canRenderEmbeddedPgsInBand = (...args) => impl.canRenderEmbeddedPgsInBand(...args);
 export const isAudioStreamPlayable = (...args) => impl.isAudioStreamPlayable(...args);
+// Tizen holds some audio back inside a video, and the other platforms answer as they do for audio alone.
+export const isVideoAudioPlayable = (...args) => (impl.isVideoAudioPlayable || impl.isAudioStreamPlayable)(...args);
 export const setDisplayWindow = (...args) => impl.setDisplayWindow(...args);
 export const registerAppStateObserver = (...args) => impl.registerAppStateObserver(...args);
 export const keepScreenOn = (...args) => impl.keepScreenOn(...args);

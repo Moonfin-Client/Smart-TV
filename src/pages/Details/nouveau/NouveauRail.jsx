@@ -18,7 +18,7 @@ import { rgba, theme } from '../../../ui/theme.js'
 // onRailLong(rail, card). Every move calls onRailFocus(rail, card). Only the cards near the visible
 // track are built. Its node has current(), count(), go(i), wrap(), half() and reset().
 const WINDOW = 600
-const NO_RAIL = { cards: [], title: '', titleFont: 'roboto', trackY: 0, trackH: 40, h: 0, total: 0, startIndex: 0 }
+const NO_RAIL = { cards: [], title: '', titleFont: 'roboto', trackY: 0, trackH: 0, h: 0, total: 0, startIndex: 0 }
 const GONE = {
   k: '',
   idx: -1,
@@ -80,7 +80,7 @@ export default function NouveauRail(props) {
   const [half, setHalf] = createSignal('art')
   const wide = () => r().cards.length > 0 && r().cards[0].kind === 'landscape'
   const trackW = () => Math.max(r().total, w())
-  const cardH = () => Math.max(0, r().trackH - 40)
+  const cardH = () => r().trackH
 
   const shown = createMemo(() => {
     const from = shift() - WINDOW
@@ -204,7 +204,7 @@ export default function NouveauRail(props) {
         {r().title}
       </text>
       <view y={r().trackY} width={w()} height={r().trackH} clipping>
-        <view transition={SLIDE} x={-shift()} y={20} width={trackW()} height={cardH()}>
+        <view transition={SLIDE} x={-shift()} width={trackW()} height={cardH()}>
           <view width={trackW()} height={cardH()} pointerChildRing onPointerChildClick={(i) => pick(posters, i)}>
             <For each={posters.keys()}>
               {(k) => {

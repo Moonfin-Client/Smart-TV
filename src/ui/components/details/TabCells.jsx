@@ -57,9 +57,10 @@ export default function TabCells(props) {
   })
   const focusIdx = () => (focused() ? cur() : -1)
   const isFocus = createSelector(focusIdx)
-  // Cards keep the default poster size, which the tab grids are laid out for.
+  // Cards keep the default poster size, which the tab grids are laid out for. A focused card keeps
+  // its size here, whatever Home does with its own.
   const cardSettings = () => ({ ...settings.all(), homeRowsPosterSize: 'default' })
-  const look = createMemo(() => ({ ...homeLook({ ...cardSettings(), homeRowsStyle: 'v1' }), plain: true }))
+  const look = createMemo(() => ({ ...homeLook({ ...cardSettings(), homeRowsStyle: 'v1' }), plain: true, zoom: false }))
   const regular = () => uiFont('regular')
   const bold = () => uiFont('bold')
   const medium = () => uiFont('medium')
@@ -242,7 +243,7 @@ export default function TabCells(props) {
         <For each={groups().person}>
           {(k) => (
             <view x={at(k).x} y={at(k).y} width={160} height={at(k).h}>
-              <view x={10} width={140} height={140} pivot={0.5} scale={isFocus(at(k).idx) ? 1.08 : 1} transition={{ scale: FADE }}>
+              <view x={10} width={140} height={140}>
                 <view x={-4} y={-4} width={148} height={148} borderRadius={74} color={t().focusA(0.6)} alpha={isFocus(at(k).idx) ? 1 : 0} transition={{ alpha: FADE }} />
                 <view width={140} height={140} borderRadius={70} color={theme().os(0.1)} />
                 <view alpha={at(k).photo ? 0 : 0.4} x={40} y={40} width={60} height={60} src="icons/d/series.webp" color={theme().onSurface} />
@@ -264,7 +265,7 @@ export default function TabCells(props) {
         <For each={groups().chapter}>
           {(k) => (
             <view x={at(k).x} y={at(k).y} width={300} height={at(k).h}>
-              <view width={300} height={168.75} pivot={0.5} scale={isFocus(at(k).idx) ? 1.05 : 1} transition={{ scale: FADE }}>
+              <view width={300} height={168.75}>
                 <view x={-4} y={-4} width={308} height={176.75} borderRadius={14} color={t().focusA(0.6)} alpha={isFocus(at(k).idx) ? 1 : 0} transition={{ alpha: FADE }} />
                 <view width={300} height={168.75} borderRadius={10} color={rgba(theme().surface, 0.6)} />
                 <view
@@ -293,7 +294,7 @@ export default function TabCells(props) {
         <For each={groups().studio}>
           {(k) => (
             <view x={at(k).x} y={at(k).y} width={240} height={at(k).h}>
-              <view width={240} height={130} pivot={0.5} scale={isFocus(at(k).idx) ? 1.05 : 1} transition={{ scale: FADE }}>
+              <view width={240} height={130}>
                 <view x={-4} y={-4} width={248} height={138} borderRadius={16} color={t().focusA(0.6)} alpha={isFocus(at(k).idx) ? 1 : 0} transition={{ alpha: FADE }} />
                 <view width={240} height={130} borderRadius={12} color={theme().os(0.1)} />
                 <view
@@ -357,15 +358,7 @@ export default function TabCells(props) {
       <view>
         <For each={groups().episode}>
           {(k) => (
-            <view
-              x={at(k).x}
-              y={at(k).y}
-              width={at(k).w}
-              height={at(k).h}
-              pivot={0.5}
-              scale={isFocus(at(k).idx) ? 1.01 : 1}
-              transition={{ scale: FADE }}
-            >
+            <view x={at(k).x} y={at(k).y} width={at(k).w} height={at(k).h}>
               <view width={at(k).w} height={at(k).h} borderRadius={14} color={theme().os(0.04)} />
               <view width={at(k).w} height={at(k).h} borderRadius={14} color={theme().os(0.1)} alpha={isFocus(at(k).idx) ? 1 : 0} transition={{ alpha: FADE }} />
               <view
@@ -477,11 +470,23 @@ export default function TabCells(props) {
                 fontFamily={at(k).titleFont || regular()}
                 fontSize={22}
                 lineHeight={33}
-                maxWidth={Math.max(1, (at(k).durationX || 0) - 100)}
+                maxWidth={Math.max(1, (at(k).artist ? at(k).artistX : at(k).durationX || 0) - 100)}
                 maxLines={1}
                 color={theme().onSurface}
               >
                 {at(k).title || ''}
+              </text>
+              <text
+                x={at(k).artistX || 0}
+                y={16}
+                fontFamily={at(k).artistFont || regular()}
+                fontSize={20}
+                lineHeight={33}
+                maxWidth={Math.max(1, (at(k).durationX || 0) - 40 - (at(k).artistX || 0))}
+                maxLines={1}
+                color={theme().os(0.6)}
+              >
+                {at(k).artist || ''}
               </text>
               <text x={at(k).durationX || 0} y={16} fontFamily={regular()} fontSize={20} lineHeight={33} color={theme().os(0.6)}>
                 {at(k).duration || ''}

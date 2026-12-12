@@ -1033,5 +1033,10 @@
     "This theme couldn't be loaded.": "Mandhari hii haikuweza kupakiwa.",
     "Syncing playback to {groupName}": "Inasawazisha uchezaji na {groupName}",
     "SyncPlay Group": "SyncPlay Kikundi",
-    "Options": "Chaguo"
+    "Options": "Chaguo",
+    "Replay": "Cheza Tena",
+    "Born {date}": "Alizaliwa {date}",
+    "Died {date}": "Alifariki {date}",
+    "Age {age}": "Umri {age}",
+    "Track {number}": "Wimbo {number}"
 }

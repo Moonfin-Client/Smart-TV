@@ -1034,5 +1034,10 @@
     "This theme couldn't be loaded.": "Tema ini tidak dapat dimuat.",
     "Syncing playback to {groupName}": "Menyinkronkan pemutaran ke {groupName}",
     "SyncPlay Group": "Grup SyncPlay",
-    "Options": "Opsi"
+    "Options": "Opsi",
+    "Replay": "Putar Ulang",
+    "Born {date}": "Lahir {date}",
+    "Died {date}": "Meninggal {date}",
+    "Age {age}": "Usia {age}",
+    "Track {number}": "Trek {number}"
 }

@@ -603,6 +603,43 @@ export const saveMoonfinNotificationPrefs = async (prefs, serverUrl, token) => {
 	return true;
 };
 
+// The notification history, read state and test send, on a plugin with the notification center.
+const notificationCall = async (serverUrl, token, method, path, body) => {
+	const result = await moonbaseFetch(serverUrl, token, `/Moonfin/Notifications${path}`, {
+		method,
+		headers: body ? {'Content-Type': 'application/json', 'Accept': 'application/json'} : {'Accept': 'application/json'},
+		body: body ? JSON.stringify(body) : undefined,
+		timeout: 15000
+	});
+	if (!result.success) throw new Error(result.error || 'Network error');
+	if (result.status >= 400) {
+		const error = new Error(`Moonfin notifications ${method} ${path} failed: ${result.status}`);
+		error.status = result.status;
+		throw error;
+	}
+	return result.body ? JSON.parse(result.body) : null;
+};
+
+// { items: [{id, category, title, body, route, createdUtc}], unreadCount, lastReadUtc }, newest first.
+export const getMoonfinNotificationHistory = (serverUrl, token, limit = 50) => notificationCall(serverUrl, token, 'GET', `/History?limit=${limit}`);
+export const markMoonfinNotificationsRead = (serverUrl, token) => notificationCall(serverUrl, token, 'POST', '/History/Read');
+export const clearMoonfinNotificationHistory = (serverUrl, token) => notificationCall(serverUrl, token, 'DELETE', '/History');
+// { success, pushEnabled, devicesCount, devices: [{ok, dead}] }
+export const sendMoonfinTestNotification = (serverUrl, token) => notificationCall(serverUrl, token, 'POST', '/Test');
+
+// A Kids Mode ask to this account's grown-ups: { id, kidName, status, answeredBy }, with status pending, approved or
+// denied. A 404 means no grown-ups are set or the ask ended, and comes back as status ended.
+const kidsAsk = (serverUrl, token, method, path, body) =>
+	notificationCall(serverUrl, token, method, `/KidsAsk${path}`, body).then(
+		(state) => state || {status: 'ended'},
+		(err) => {
+			if (err.status === 404) return {status: 'ended'};
+			throw err;
+		}
+	);
+export const openKidsAsk = (serverUrl, token, profile) => kidsAsk(serverUrl, token, 'POST', '', {profile});
+export const getKidsAsk = (serverUrl, token, id) => kidsAsk(serverUrl, token, 'GET', `/${encodeURIComponent(id)}`);
+
 export const getMoonfinMediaBar = async (serverUrl, token, profile = 'tv') => {
 	const sUrl = serverUrl || jellyfinServerUrl;
 	const sToken = token || jellyfinAccessToken;
@@ -951,17 +988,12 @@ export const removeFailedRequest = async (requestId) => {
 	return request(`/request/${requestId}/remove`, {method: 'POST'});
 };
 
-export const getMyRequests = async (requestedByUserId, take = 50, skip = 0) => {
-	const result = await request(`/request?filter=all&requestedBy=${requestedByUserId}&take=${take}&skip=${skip}&sort=modified`);
-	return result;
-};
-
 // The Recent Requests read, everyone's or just the one user's.
-export const getRecentRequests = async (requestedBy, take = 15) =>
-	request(`/request?skip=0&take=${take}${requestedBy != null ? `&requestedBy=${requestedBy}` : ''}`);
+export const getRecentRequests = async (requestedBy, take = 15, skip = 0) =>
+	request(`/request?skip=${skip}&take=${take}${requestedBy != null ? `&requestedBy=${requestedBy}` : ''}`);
 
-export const getRecentlyAdded = async (take = 20) => {
-	return request(`/media?filter=allavailable&sort=mediaAdded&take=${take}`);
+export const getRecentlyAdded = async (take = 20, skip = 0) => {
+	return request(`/media?filter=allavailable&sort=mediaAdded&take=${take}&skip=${skip}`);
 };
 
 // The watchlist response needs reshaping before anything downstream can use it.
@@ -1168,7 +1200,6 @@ export default {
 	declineRequest,
 	retryRequest,
 	removeFailedRequest,
-	getMyRequests,
 	getRecentRequests,
 	getRecentlyAdded,
 	getWatchlist,

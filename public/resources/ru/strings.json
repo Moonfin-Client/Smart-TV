@@ -2614,5 +2614,13 @@
     "Rating Intervals": "Шаг оценки",
     "Whole (1)": "Целые (1)",
     "Half (0.5)": "Половины (0.5)",
-    "Quarter (0.25)": "Четверти (0.25)"
+    "Quarter (0.25)": "Четверти (0.25)",
+    "Replay": "Смотреть заново",
+    "Born {date}": "Дата рождения: {date}",
+    "Died {date}": "Дата смерти: {date}",
+    "Age {age}": "Возраст: {age}",
+    "Track {number}": "Трек {number}",
+    "Send Test Notification": "Отправить тестовое уведомление",
+    "Failed to send test notification": "Не удалось отправить тестовое уведомление",
+    "In-app notification sent. Server push is not enabled.": "Уведомление внутри приложения отправлено. Push-уведомления на сервере отключены."
 }

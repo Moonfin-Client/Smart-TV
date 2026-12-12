@@ -3,6 +3,9 @@ import { Index, Show, createMemo, createSignal, onCleanup } from 'solid-js'
 import RatingsRow from './RatingsRow.jsx'
 import { api, getServerUrl } from '../../../services/jellyfinApi.js'
 import { isMdblistEnabled } from '../../../services/mdblistApi.js'
+import { keptTitleDetails, outsideTitleDetails } from '../../../services/mediaPreviewSource.js'
+import { outsideTitleIds } from '../../../utils/tmdbThumb.js'
+import { withTmdbDetails } from '../../../utils/tmdbDetails.js'
 import { formatDuration, getImageUrl, videoResolutionLabel } from '../../../utils/helpers.js'
 import * as settings from '../../../state/settings.js'
 import { fontFor, textWidth, uiFont } from '../../text.js'
@@ -13,8 +16,10 @@ import { seasonEpisodeCode } from '../../../utils/episodeLabel.js'
 // The info area above Classic rows: the focused title's logo or name, one line of episode, year,
 // certification, runtime, resolution and genres, the ratings and the overview. It follows focus
 // 400ms after it settles and reads the full item when the row's copy has no backdrop or provider
-// ids. Props: `visible`, `left` (a docked sidebar), `ref`, and onFocusedItemChange(item), which
-// feeds the backdrop. Its node has focusItem(item), cancel(), which drops a title still on its way
+// ids. An outside title gets its logo, genres and runtime from TMDB through the plugin instead.
+// Props: `visible`, `left` (a docked sidebar), `titleRight` (room the title leaves at the
+// right, 60 unless the page has buttons there), `ref`, and onFocusedItemChange(item), which feeds
+// the backdrop. Its node has focusItem(item), cancel(), which drops a title still on its way
 // without touching the backdrop, and clear().
 
 const FOCUS_ITEM_DEBOUNCE_MS = 400
@@ -46,6 +51,7 @@ const buildInfoParts = (item) => {
 const detailTitleFor = (item) => (item.Type === 'Episode' && item.SeriesName) || item.Name || ''
 
 const logoUrlFor = (item) => {
+  if (item.LogoUrl) return item.LogoUrl
   const serverUrl = item._serverUrl || getServerUrl()
   if (item.Type === 'Episode') {
     const id = item.ParentLogoItemId || item.SeriesId
@@ -57,6 +63,7 @@ const logoUrlFor = (item) => {
 export default function DetailSection(props) {
   const [item, setItem] = createSignal(null)
   const [failedLogo, setFailedLogo] = createSignal('')
+  const [loadedLogo, setLoadedLogo] = createSignal('')
   const [logoW, setLogoW] = createSignal(640)
   const [ratingsH, setRatingsH] = createSignal(0)
   const t = () => theme()
@@ -92,6 +99,12 @@ export default function DetailSection(props) {
     }
   })
 
+  // A TMDB logo leaves the name up until it has loaded.
+  const logoWaits = () => {
+    const it = item()
+    return !!(it && it.LogoUrl) && loadedLogo() !== m().logo
+  }
+
   let timer = null
   let reading = null
   let shownLogo = ''
@@ -112,7 +125,16 @@ export default function DetailSection(props) {
   const focusItem = (it) => {
     cancel()
     timer = setTimeout(() => {
-      show(it)
+      const kept = keptTitleDetails(it)
+      show(kept ? withTmdbDetails(it, kept) : it)
+      if (outsideTitleIds(it)) {
+        if (kept) return
+        const id = (reading = it.Id)
+        outsideTitleDetails(it).then((details) => {
+          if (reading === id && details) show(withTmdbDetails(it, details))
+        })
+        return
+      }
       if (it._seerr || it._external || it._resolvedFromExternal || it.isGame) return
       const needsBackdrop = !(it.BackdropImageTags && it.BackdropImageTags.length) && !(it.ParentBackdropImageTags && it.ParentBackdropImageTags.length)
       if (needsBackdrop || !it.ProviderIds) {
@@ -154,24 +176,22 @@ export default function DetailSection(props) {
         }
       >
         <view>
-          <Show
-            when={m().logo}
-            fallback={
-              <text
-                x={x()}
-                y={170.5}
-                fontFamily={m().titleFont}
-                fontSize={48}
-                lineHeight={60}
-                maxWidth={1920 - x() - 60}
-                maxLines={1}
-                color={t().onBackground}
-              >
-                {m().title}
-              </text>
-            }
-          >
-            {/* The logo sits bottom left in its 640 by 96 band. */}
+          <Show when={!m().logo || logoWaits()}>
+            <text
+              x={x()}
+              y={170.5}
+              fontFamily={m().titleFont}
+              fontSize={48}
+              lineHeight={60}
+              maxWidth={1920 - x() - (props.titleRight || 60)}
+              maxLines={1}
+              color={t().onBackground}
+            >
+              {m().title}
+            </text>
+          </Show>
+          <Show when={m().logo}>
+            {/* The logo sits bottom left in its 640 by 96 band. While it waits it stays just above 0 alpha, since the renderer doesn't load a fully hidden node's picture. */}
             <view
               x={x()}
               y={130}
@@ -179,10 +199,12 @@ export default function DetailSection(props) {
               height={96}
               src={m().logo}
               textureOptions={CONTAIN}
+              alpha={logoWaits() ? 0.001 : 1}
               onEvent={{
                 loaded: (_, e) => {
                   const d = e && e.dimensions
                   if (d && d.w && d.h) setLogoW(Math.min(640, (d.w / d.h) * 96))
+                  setLoadedLogo(m().logo)
                 },
                 failed: () => setFailedLogo(m().logo),
               }}

@@ -1033,5 +1033,10 @@
     "This theme couldn't be loaded.": "Оваа тема не можеше да се вчита.",
     "Syncing playback to {groupName}": "Синхронизирање на репродукцијата со {groupName}",
     "SyncPlay Group": "SyncPlay Група",
-    "Options": "Опции"
+    "Options": "Опции",
+    "Replay": "Пушти повторно",
+    "Born {date}": "Роден/а {date}",
+    "Died {date}": "Починал/а {date}",
+    "Age {age}": "Возраст {age}",
+    "Track {number}": "Песна {number}"
 }

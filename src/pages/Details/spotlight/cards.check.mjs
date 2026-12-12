@@ -34,6 +34,12 @@ assert.deepEqual(ids(spotlightCardsFor(state({
 const person = { Id: 'p1', Name: 'A' }
 assert.equal(spotlightCardsFor(state({ cast: [person], crew: [person] }))[0].subtitle, '1 person')
 
+// A person or a collection only Seerr knows gets its own kind's cards, not a Seerr title's.
+const seerrPerson = spotlightCardsFor(state({ seerrOnly: true, item: { Id: 'seerr-person-1', Type: 'Person' }, seerrAppearances: [child('a1')], seerr: { recommendations: [child('r1')] } }))
+assert.deepEqual(ids(seerrPerson), ['appearances'])
+const seerrSet = spotlightCardsFor(state({ seerrOnly: true, item: { Id: 'seerr-collection-1', Type: 'BoxSet' }, collectionItems: [child('m1')], seerr: { recommendations: [child('r1')] }, showsSection: (id) => id !== 'playlistOrder' }))
+assert.deepEqual(ids(seerrSet), ['boxset_items'])
+
 // A series leads with its seasons, named for the show once open.
 const series = spotlightCardsFor(state({ item: { Id: 'item-1', Type: 'Series', Name: 'Deadwood' }, seasons: [child('season-1', 'Season')] }))
 assert.equal(series[0].id, 'seasons')

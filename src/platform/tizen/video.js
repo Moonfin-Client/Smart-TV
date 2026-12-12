@@ -87,6 +87,12 @@ export const isAudioStreamPlayable = (stream, capabilities, passthroughOptions =
 	return supported.includes(codec);
 };
 
+// Opus in a video goes silent a few seconds in through AVPlay on sets before Tizen 6.5, so there it's
+// converted by the server like a track the set can't decode.
+export const isVideoAudioPlayable = (stream, capabilities, passthroughOptions = {}) =>
+	!(capabilities.tizenVersion < 6.5 && (stream?.Codec || '').toLowerCase() === 'opus') &&
+	isAudioStreamPlayable(stream, capabilities, passthroughOptions);
+
 export const getPlayMethod = (mediaSource, capabilities, _options, passthroughOptions = {}) => {
 	if (!mediaSource) return 'Transcode';
 
@@ -105,8 +111,8 @@ export const getPlayMethod = (mediaSource, capabilities, _options, passthroughOp
 	// FLAC inside a video container plays with an audio delay and the device
 	// profile makes the server transcode it, so the local decision has to agree.
 	const audioPlayableHere = (s) => {
-		if (videoStream && (s?.Codec || '').toLowerCase() === 'flac') return false;
-		return isAudioStreamPlayable(s, capabilities, passthroughOptions);
+		if (!videoStream) return isAudioStreamPlayable(s, capabilities, passthroughOptions);
+		return (s?.Codec || '').toLowerCase() !== 'flac' && isVideoAudioPlayable(s, capabilities, passthroughOptions);
 	};
 
 	// AVPlay always decodes the file's default audio track and ignores the AudioStreamIndex

@@ -1034,5 +1034,10 @@
     "This theme couldn't be loaded.": "Ĉi tiu temo ne povis esti ŝargita.",
     "Syncing playback to {groupName}": "Sinkronigante reproduktadon al {groupName}",
     "SyncPlay Group": "SyncPlay Grupo",
-    "Options": "Opcioj"
+    "Options": "Opcioj",
+    "Replay": "Reludi",
+    "Born {date}": "Naskita {date}",
+    "Died {date}": "Mortis {date}",
+    "Age {age}": "Aĝo {age}",
+    "Track {number}": "Spuri {number}"
 }

@@ -8,7 +8,7 @@ import { pointerFocus } from '../../../app/pointer.js'
 // box with Read More under it. Enter opens it in place to 319px, where Up and Down page through it
 // 58px at a time until it runs out, and Back or Enter closes it again.
 //
-// Props: `text`, `font`, `box` ({canToggle, textW, lines, width} from modern/hero.js), `expanded`,
+// Props: `text`, `font`, `box` ({canToggle, textW, lines, width} from measure.js's overviewBox), `expanded`,
 // `tokens`, `x`, `y`, `alpha`, `variant` ('stage' for Stage's 23.4px copy or 'classic' for
 // Classic's tighter, dimmer copy), `spacing`, the theme's letter spacing (Neon Pulse's 0.6px), and
 // `person`, which writes a biography in the theme's text colour (Core's onSurface); a film's overview

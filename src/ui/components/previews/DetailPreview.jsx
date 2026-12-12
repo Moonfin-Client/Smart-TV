@@ -17,6 +17,7 @@ import { gradientUrl, toBottomRight } from './mediaBarKit.js'
 import { SAMPLE_RATINGS, SAMPLE_USER_DATA, ratedSample } from './sampleRatings.js'
 import { detailScene, detailFallback } from './detailLayout.js'
 import { rgbTriplet } from '../../themeColor.js'
+import { seerrState } from '../../../state/seerr.js'
 
 // The detail style preview: the sample film on the details screen in [variant] (v1 Classic to v9
 // Frost), drawn from detailLayout.js on the 960 by 540 design screen, or the style's drawn stand-in
@@ -99,6 +100,8 @@ export default function DetailPreview(props) {
       item: it,
       items: shown(),
       variant,
+      tree: props.tree,
+      seerr: seerrState().available,
       logoDim: it.logoUrl && logoFor() === it.logoUrl ? logoDim() : null,
       ratingsH: ratingsH(),
       strip: variant === 'v9' ? stripEntries(props.s, it, plugin()) : [],

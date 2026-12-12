@@ -1,11 +1,12 @@
 // Frost's tabs laid out as display lists in the glass window's own pixels, from what Details hands
-// the page. Each tab gives back what never changes with focus (`list`), the pictures that grow when
-// their tile is focused (`zoom`), and each focus key's box (`keys`), with `clipY` where a picture
-// sits off center in its box. The scrolling tabs also say how tall they run (`h`).
+// the page. Each tab gives back its display list (`list`), the pictures drawn on views of their own
+// (`zoom`), and each focus key's box (`keys`), with `clipY` where a picture sits off center in its
+// box. The scrolling tabs also say how tall they run (`h`).
 import $L from '../../../services/i18n.js'
-import { textWidth, wrapLines } from '../../../ui/components/details/measure.js'
+import { taglineBlock, textWidth, wrapLines } from '../../../ui/components/details/measure.js'
 import { cssShift, fontFor, themeSpacing } from '../../../ui/text.js'
 import { formatDuration, getImageUrl } from '../../../utils/helpers.js'
+import { formatPlaybackDuration } from '../../../utils/playbackTimeLabels.js'
 import { castPhotoUrl, hidesMediaDescription } from '../detailsMedia.js'
 import { spotlightItemImageUrl } from '../spotlight/spotlightImages.js'
 import { ratingEntries } from '../modern/hero.js'
@@ -112,7 +113,7 @@ export const overviewTab = (v, ww, wh, c, { tracks, credits, resume, status, wat
   const origMode = v.settings && v.settings.detailOriginalTitleMode
   const origTitle = eligibleOriginalTitle(v.item)
   const origSub = detailOriginalTitleSubtitle(v.item.Name || '', origTitle, origMode, false)
-  const title = wrapLines(formatInlineTitle(v.item.Name || '', origTitle, origMode), 96, 'bold', cw).slice(0, 2)
+  const title = wrapLines(formatInlineTitle(v.item.Name || '', origTitle, origMode), 96, 'bold', cw, 2)
   parts.push({ gap: 0, h: title.length * 105, draw: (y) => title.forEach((ln, i) => T(out, `t${i}`, x0, y + i * 105, ln, 96, 'bold', c.ink(1), { lh: 105, ls: -2.4 })) })
   if (origSub) {
     parts.push({ gap: 6, h: 34, draw: (y) => T(out, 'origTitle', x0, y, origSub, 26, 'medium', c.ink(0.72), { lh: 34, maxw: cw, maxlines: 1 }) })
@@ -125,7 +126,7 @@ export const overviewTab = (v, ww, wh, c, { tracks, credits, resume, status, wat
   }
   // A title only in Seerr: where it stands, with a bar while it downloads and the arr's reason under it.
   if (status) {
-    const reason = status.reason ? wrapLines(status.reason, 21, 'regular', cw).slice(0, 3) : []
+    const reason = status.reason ? wrapLines(status.reason, 21, 'regular', cw, 3) : []
     parts.push({
       gap: 21, h: 33 + (reason.length ? 6 + reason.length * 26.25 : 0),
       draw: (y) => {
@@ -154,8 +155,10 @@ export const overviewTab = (v, ww, wh, c, { tracks, credits, resume, status, wat
   }
   const stripH = strip(emptyList(), v, 0, 0, cw, c)
   if (stripH) parts.push({ gap: 21, h: 150, draw: (y) => strip(out, v, x0, y, cw, c) })
+  const tagline = taglineBlock(v.tagline, 27, 39, cw)
+  if (tagline.h) parts.push({ gap: 21, h: tagline.h, draw: (y) => tagline.draw(out, x0, y, c.ink(0.82), { ls: themeSpacing() }) })
   const overview = v.hideDescription ? '' : v.overviewText
-  const body = overview ? wrapLines(overview, 27, 'regular', 960) : []
+  const body = overview ? wrapLines(overview, 27, 'regular', 960, 4) : []
   // The last line shown keeps where it wrapped and takes an ellipsis after it, and its maxLines cuts
   // characters only when the ellipsis doesn't fit.
   const shown = body.slice(0, 3)
@@ -254,11 +257,11 @@ export const episodesTab = (episodes, areaW, server, c, settings) => {
     const tag = ep.ImageTags && ep.ImageTags.Primary
     keys[`episodes:${i}`] = { x: 0, y, w: areaW, h: 180, r: 42 }
     out.rects.push({ k: `sb${i}`, x: 9, y: y + 9, w: 288, h: 162, r: 33, color: c.surface(1) })
-    if (tag) zoom.push({ k: `si${i}`, fk: `episodes:${i}`, x: 9, y: y + 9, w: 288, h: 162, r: 33, src: getImageUrl(server, ep.Id, 'Primary', { maxWidth: 400, quality: 90, tag }), zoom: 1.05 })
+    if (tag) zoom.push({ k: `si${i}`, x: 9, y: y + 9, w: 288, h: 162, r: 33, src: getImageUrl(server, ep.Id, 'Primary', { maxWidth: 400, quality: 90, tag }) })
     const textX = 330
     const textW = areaW - textX - 33 - 210
     const caps = ep.IndexNumber != null ? $L('Episode {number}').replace('{number}', episodeNumberText(ep)).toUpperCase() : ''
-    const wrapped = ep.Overview && !hidesMediaDescription(ep, settings) ? wrapLines(ep.Overview, 22.5, 'regular', textW) : []
+    const wrapped = ep.Overview && !hidesMediaDescription(ep, settings) ? wrapLines(ep.Overview, 22.5, 'regular', textW, 3) : []
     const overview = wrapped.slice(0, 2)
     if (wrapped.length > 2) overview[1] = `${overview[1]}…`
     const blockH = (caps ? 24 + 4.5 : 0) + 39 + (overview.length ? 4.5 + overview.length * 30 : 0)
@@ -292,8 +295,8 @@ export const episodesTab = (episodes, areaW, server, c, settings) => {
   return { list: out, zoom, keys, h: y + 6 }
 }
 
-// A show only in Seerr: each season with its poster, its numbers and where it stands.
-export const seasonsTab = (seasons, areaW, c, statusOf, posterOf) => {
+// A show only in Seerr: each season (seerrSeasonCards) with its poster, its numbers and where it stands.
+export const seasonsTab = (seasons, areaW, c, statusOf) => {
   const out = emptyList()
   const zoom = []
   const keys = {}
@@ -301,8 +304,7 @@ export const seasonsTab = (seasons, areaW, c, statusOf, posterOf) => {
   seasons.forEach((season, i) => {
     keys[`seasons:${i}`] = { x: 0, y, w: areaW, h: 180, r: 42 }
     out.rects.push({ k: `sp${i}`, x: 9, y: y + 9, w: 108, h: 162, r: 24, color: c.surface(1) })
-    const poster = posterOf(season)
-    if (poster) zoom.push({ k: `spi${i}`, fk: `seasons:${i}`, x: 9, y: y + 9, w: 108, h: 162, r: 24, src: poster, zoom: 1.05 })
+    if (season.poster) zoom.push({ k: `spi${i}`, x: 9, y: y + 9, w: 108, h: 162, r: 24, src: season.poster })
     const status = statusOf(season)
     const pillW = 24 + 15 + 13.5 + width(status.label, 24, 'bold') + 24
     const pillX = areaW - 39 - pillW
@@ -311,15 +313,15 @@ export const seasonsTab = (seasons, areaW, c, statusOf, posterOf) => {
     T(out, `spl${i}`, pillX + 24 + 15 + 13.5, y + (180 - 33) / 2, status.label, 24, 'bold', c.ink(1), { lh: 33 })
     const textX = 9 + 108 + 33
     const textW = pillX - 24 - textX
-    const number = $L('Season {number}').replace('{number}', season.seasonNumber)
+    const number = $L('Season {number}').replace('{number}', season.number)
     const year = season.airDate ? String(season.airDate).slice(0, 4) : ''
     const caps = [number, year].filter(Boolean).join(' · ').toUpperCase()
-    const count = season.episodeCount > 0 ? $L('{count} episodes').replace('{count}', season.episodeCount) : ''
+    const count = season.episodes > 0 ? $L('{count} episodes').replace('{count}', season.episodes) : ''
     const blockH = 24 + 4.5 + 42 + (count ? 4.5 + 30 : 0)
     let ty = y + 9 + (162 - blockH) / 2
     T(out, `sc${i}`, textX, ty, caps, 19.5, 'bold', c.ink(0.62), { lh: 24, ls: 0.9, maxw: textW, maxlines: 1 })
     ty += 24 + 4.5
-    T(out, `sn${i}`, textX, ty, season.name || number, 33, 'bold', c.ink(1), { lh: 42, maxw: textW, maxlines: 1 })
+    T(out, `sn${i}`, textX, ty, season.name, 33, 'bold', c.ink(1), { lh: 42, maxw: textW, maxlines: 1 })
     ty += 42 + 4.5
     if (count) T(out, `so${i}`, textX, ty, count, 22.5, 'regular', c.ink(0.65), { lh: 30, maxw: textW, maxlines: 1 })
     y += 180
@@ -331,7 +333,7 @@ export const castTab = (cast, areaW, server, c) => gridOf('cast', cast, areaW, {
   const ax = x + (tw - 174) / 2
   out.rects.push({ k: `cb${i}`, x: ax, y: y + 21, w: 174, h: 174, r: 87, color: c.surface(1) })
   const photo = castPhotoUrl(person, server, 240)
-  if (photo) zoom.push({ k: `ci${i}`, fk: `cast:${i}`, x: ax, y: y + 21, w: 174, h: 174, r: 87, src: photo, zoom: 1.06, clipY: 0.2 })
+  if (photo) zoom.push({ k: `ci${i}`, x: ax, y: y + 21, w: 174, h: 174, r: 87, src: photo, clipY: 0.2 })
   else out.imgs.push({ k: `cp${i}`, x: ax + 57, y: y + 21 + 57, w: 60, h: 60, src: 'icons/d/core_person.webp', color: c.ink(0.62) })
   const name = person.Name || ''
   const nw = Math.min(tw - 24, width(name, 27, 'bold'))
@@ -347,21 +349,30 @@ export const castTab = (cast, areaW, server, c) => gridOf('cast', cast, areaW, {
 export const extrasTab = (extras, areaW, server, c) => gridOf('extras', extras, areaW, { tileW: (w) => (w - 30) / 3, gap: 15, rowGap: 15, radius: 45 }, (out, zoom, extra, i, x, y, tw) => {
   out.rects.push({ k: `xb${i}`, x: x + 15, y: y + 15, w: tw - 30, h: 288, r: 30, color: c.surface(1) })
   const url = spotlightItemImageUrl(server, extra)
-  if (url) zoom.push({ k: `xi${i}`, fk: `extras:${i}`, x: x + 15, y: y + 15, w: tw - 30, h: 288, r: 30, src: url, zoom: 1.04 })
+  if (url) zoom.push({ k: `xi${i}`, x: x + 15, y: y + 15, w: tw - 30, h: 288, r: 30, src: url })
   T(out, `xn${i}`, x + 21, y + 15 + 288 + 21, extra.Name || '', 27, 'bold', c.ink(1), { lh: 34.5, maxw: tw - 42, maxlines: 1 })
   return 15 + 288 + 21 + 34.5 + 24
 })
 
+// A chapter's tile is an extra's with its start time under its name.
+export const chaptersTab = (item, areaW, server, c) => gridOf('chapters', item.Chapters, areaW, { tileW: (w) => (w - 30) / 3, gap: 15, rowGap: 15, radius: 45 }, (out, zoom, ch, i, x, y, tw) => {
+  out.rects.push({ k: `hb${i}`, x: x + 15, y: y + 15, w: tw - 30, h: 288, r: 30, color: c.surface(1) })
+  if (ch.ImageTag) zoom.push({ k: `hi${i}`, x: x + 15, y: y + 15, w: tw - 30, h: 288, r: 30, src: getImageUrl(server, item.Id, `Chapter/${i}`, { maxWidth: 600, tag: ch.ImageTag }) })
+  T(out, `hn${i}`, x + 21, y + 15 + 288 + 21, `${i + 1} · ${ch.Name || ''}`, 27, 'bold', c.ink(1), { lh: 34.5, maxw: tw - 42, maxlines: 1 })
+  T(out, `ht${i}`, x + 21, y + 15 + 288 + 21 + 34.5, formatPlaybackDuration((ch.StartPositionTicks || 0) / 10000000), 22.5, 'regular', c.ink(0.65), { lh: 28.5 })
+  return 15 + 288 + 21 + 34.5 + 28.5 + 24
+})
+
 // The poster tiles sit flush, so a row ends 54px short. A Seerr title's dot (or its banner across
-// the top) sits in the poster's thumb and grows with it on focus, so it rides on the zoomed picture:
-// `marksOf(entry, w)` gives {dot, banner} for a poster `w` wide, or null.
+// the top) rides on the poster's picture: `marksOf(entry, w)` gives {dot, banner} for a poster `w`
+// wide, or null.
 export const postersTab = (name, posters, areaW, server, c, statusOf, marksOf) => gridOf(name, posters, areaW, { tileW: (w) => (w - 54) / 7, gap: 0, rowGap: 9, radius: 36 }, (out, zoom, entry, i, x, y, tw) => {
   const th = (tw - 24) * 1.5
   out.rects.push({ k: `pb${i}`, x: x + 12, y: y + 12, w: tw - 24, h: th, r: 24, color: c.surface(1) })
   const url = spotlightItemImageUrl(server, entry)
   const marks = marksOf ? marksOf(entry, tw - 24) : null
   if (url || marks) {
-    zoom.push({ k: `pi${i}`, fk: `${name}:${i}`, x: x + 12, y: y + 12, w: tw - 24, h: th, r: 24, src: url || '', zoom: 1.05, dot: marks && marks.dot, banner: marks && marks.banner })
+    zoom.push({ k: `pi${i}`, x: x + 12, y: y + 12, w: tw - 24, h: th, r: 24, src: url || '', dot: marks && marks.dot, banner: marks && marks.banner })
   }
   T(out, `pt${i}`, x + 15, y + 12 + th + 15, entry.Name || '', 22.5, 'bold', c.ink(0.9), { lh: 28.5, maxw: tw - 30, maxlines: 1 })
   const status = statusOf ? statusOf(entry) : null
@@ -394,7 +405,7 @@ export const groupsTab = (groups, ww, c) => {
         }
         const labelW = width(label, 24, 'regular')
         const valueW = colW - 27 - 27 - (logo ? 69 : 0) - labelW - 24
-        const lines = value ? wrapLines(String(value), 24, 'regular', valueW).slice(0, 2) : []
+        const lines = value ? wrapLines(String(value), 24, 'regular', valueW, 2) : []
         const rh = 27 + Math.max(logo ? 45 : 33, lines.length * 33)
         if (logo) {
           out.imgs.push({ k: `gl${cx}-${gi}-${ri}`, x: lx, y: y + (rh - 45) / 2, w: 45, h: 45, src: logo, r: 12 })

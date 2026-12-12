@@ -15,10 +15,10 @@ import { theme } from '../../../ui/theme.js'
 //
 // Props: `variant` ('stacked', 'centered' or 'start'), `buttons` [{id, icon, label, primary,
 // active, long}], `w`, `held` (laid out but hidden until the page's loads settle), `tokens`, `x`,
-// `y`, `ref`. Calls onAction(id), onActionLong(id), onActionFocus(id), and onActionsEdge(dir) for
-// a press that leaves the row: Up and Down always, Left off the first button, Right off the last,
-// and in the stacked column Right off Play too. Its node has current(), cur(), select(id),
-// selectFirst() and go(i).
+// `y`, `ref`, and `leadW`, the stacked Play's width when it isn't 388px. Calls onAction(id),
+// onActionLong(id), onActionFocus(id), and onActionsEdge(dir) for a press that leaves the row: Up
+// and Down always, Left off the first button, Right off the last, and in the stacked column Right
+// off Play too. Its node has current(), cur(), select(id), selectFirst() and go(i).
 const STACKED = { leadW: 388, h: 86, gap: 14.66, rowGap: 24 }
 const CENTERED = { h: 90, circle: 86.8, margin: 6.7 }
 const LABEL_SHADOW = { color: '#00000080', x: 0, y: 1, blur: 4 }
@@ -28,11 +28,11 @@ const GONE = { k: '', i: -1, x: 0, y: 0, w: 0, h: 0, r: 0, lead: false, fill: '#
 const lightColor = (b, t) => (b.id === 'favorite' ? '#e50914ff' : t.accent || '#00a4dcff')
 const tint = (b, t) => (b.id === 'favorite' ? '#ff47572e' : t.accentA ? t.accentA(0.18) : '#00a4dc2e')
 
-export const layoutActions = (buttons, variant, w) => {
+export const layoutActions = (buttons, variant, w, leadW) => {
   const list = buttons || []
   if (variant === 'stacked') {
     return list.map((b, i) => (i === 0
-      ? { b, i, x: 0, y: 0, w: STACKED.leadW, h: STACKED.h, lead: true }
+      ? { b, i, x: 0, y: 0, w: leadW || STACKED.leadW, h: STACKED.h, lead: true }
       : { b, i, x: (i - 1) * (STACKED.h + STACKED.gap), y: STACKED.h + STACKED.rowGap, w: STACKED.h, h: STACKED.h, lead: false }))
   }
   let x = 0
@@ -58,7 +58,7 @@ export default function StyledActions(props) {
   const placed = createMemo(() => {
     const tk = t()
     const st = stacked()
-    return layoutActions(buttons(), props.variant, props.w).map((p) => {
+    return layoutActions(buttons(), props.variant, props.w, props.leadW).map((p) => {
       const b = p.b
       const iconSize = 40
       const labelSize = p.lead ? (st ? 23.4 : 21.7) : 20

@@ -59,6 +59,7 @@ import { setSiloPlaybackControlHandlers } from './services/siloPlaybackControl.j
 import { offerRemoteSearch } from './pages/Search/remoteSearch.js'
 import { startPointer } from './app/pointer.js'
 import PointerRing from './ui/components/PointerRing.jsx'
+import { detailSettingsStyle } from './state/themeTrees.js'
 
 if (import.meta.env.VITE_LAB) import('./ui/components/shell/lab/Lab.jsx')
 
@@ -249,8 +250,7 @@ const Shell = (props) => {
     showEndedOnServer(reason) {
       setNote('remoteNote', { key: Date.now(), title: $L('Playback was ended on the Silo server.'), body: reason })
     },
-    // shortcut: there's no Seerr settings stream (state/seerr.js), so nothing calls this. Call it with
-    // the stream's seerrNotification events once there is one.
+    // The plugin's notifications as they arrive (state/serverEvents.js).
     showStreamNotification(event) {
       const title = event && typeof event.title === 'string' ? event.title : ''
       const body = event && typeof event.body === 'string' ? event.body : ''
@@ -340,7 +340,7 @@ const Shell = (props) => {
     // A title only in Seerr (/seerr/item/:mediatype/:id) opens in the drawer too. A book opened from
     // its series is never drawn there, and keeps the series for its page.
     const seerr = /^\/seerr\/item\/(tv|movie)\/(\d+)/.exec(path)
-    if ((!seerr && path.indexOf('/details/') !== 0) || s.detailScreenStyle !== 'v8' || isKidsMode(s) || (to.data && to.data.bookSeries)) return false
+    if ((!seerr && path.indexOf('/details/') !== 0) || detailSettingsStyle(s) !== 'v8' || isKidsMode(s) || (to.data && to.data.bookSeries)) return false
     if (/^\/(details|person|player|seerr\/item)/.test(routePath())) return false
     const id = seerr ? seerr[2] : to.params && to.params.id
     if (!id) return false
@@ -384,6 +384,8 @@ const Shell = (props) => {
         return false
       }
       if (KIDS_BLOCKED.test(to.path) && isKidsMode(settings.all())) return '/home'
+      // In Kids Mode the nav's Search opens My Shows. A query or Say it still means search.
+      if (to.path === '/search' && !(to.data && Object.keys(to.data).length) && isKidsMode(settings.all())) return { path: '/kids/shows', data: { fromSearch: true } }
       // Silo with requests off has nothing to discover, only its issues.
       if (to.path === '/seerr' && seerrState().issuesOnly) return '/seerr/requests'
     },
@@ -480,7 +482,7 @@ const Shell = (props) => {
           if (!store.authenticated || shellBusy()) return search.close()
           offerRemoteSearch(search)
           store.navSection = 'search'
-          router.to('/search')
+          router.to('/search', { remote: true })
         },
         // shortcut: playing and queueing sent from another client do nothing. Wire these to the
         // player and audioPlayer to support remote play.

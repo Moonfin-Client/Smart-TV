@@ -22,6 +22,7 @@ import { router } from '../../app/router.js'
 import { coreChoices, coreLabel } from './coreChoices.js'
 import { decodeParam, gamePath, playPath, playersLabel, relatedCard } from './gameModels.js'
 import { placeButtons } from './placeButtons.js'
+import { ROW_TITLE_GAP } from '../Details/rowSpacing.js'
 
 const ROW_W = 820
 const POSTER_H = 132
@@ -30,6 +31,8 @@ const POSTER_SHADOW = { color: shadowColor('#00000099'), x: 0, y: 12, blur: 32, 
 const BUTTON_SHADOW = { color: shadowColor('#0000004d'), x: 0, y: 18, blur: 18, spread: 0 }
 const SAVE_RING = { width: 2, color: hex('#ffffff8c') }
 const COVER = { resizeMode: { type: 'cover' } }
+// The related cards start under the heading's 33px line, clear of a focused card's 4px ring.
+const CARDS_Y = 33 + 4 + ROW_TITLE_GAP
 
 const metaLine = (game) => [game.year, game.genre, playersLabel(game.players)].filter(Boolean).join('  ·  ')
 
@@ -164,7 +167,7 @@ export default function GameDetails(props) {
     return last ? last.x + last.w + 24 : 1920
   }
   const rowH = () => relatedPlaced().reduce((h, c) => Math.max(h, c.h), 0)
-  const contentH = () => Math.max(1080, pos().related + 53 + rowH() + 40)
+  const contentH = () => Math.max(1080, pos().related + CARDS_Y + rowH() + 40)
 
   const focusZone = () => {
     if (st.zone === 'related' && !st.related.length) st.zone = 'actions'
@@ -220,7 +223,7 @@ export default function GameDetails(props) {
   const revealRelated = () => {
     const c = relatedPlaced()[st.rcur]
     if (!c) return
-    const bottom = pos().related + 53 + c.h
+    const bottom = pos().related + CARDS_Y + c.h
     if (bottom - st.scrollY > 1080) st.scrollY = bottom - 1080
     const right = 96 + c.x + c.w + 12
     const left = 96 + c.x - 12
@@ -358,7 +361,7 @@ export default function GameDetails(props) {
     const c = relatedPlaced()[i]
     if (blocked() || !c) return false
     const x = 96 + c.x - st.rowX
-    const bottom = pos().related + 53 + c.h - st.scrollY
+    const bottom = pos().related + CARDS_Y + c.h - st.scrollY
     const whole = x >= 0 && x + c.w <= 1920 && bottom <= 1080
     if (!click && (!whole || (st.zone === 'related' && st.rcur === i))) return false
     st.zone = 'related'
@@ -487,13 +490,13 @@ export default function GameDetails(props) {
           </For>
         </view>
 
-        <view y={pos().related} width={1920} height={53 + rowH()} alpha={st.related.length ? 1 : 0}>
+        <view y={pos().related} width={1920} height={CARDS_Y + rowH()} alpha={st.related.length ? 1 : 0}>
           <text x={96} y={1.5} fontFamily={uiFont('medium')} fontSize={26} lineHeight={33} color="#ffffff">
             {$L('More in {system}').replace('{system}', (st.current && st.current.system) || '')}
           </text>
-          <view y={53} width={rowW()} height={rowH()} x={-st.rowX} transition={{ x: { duration: 200, easing: 'ease-out' } }}>
+          <view y={CARDS_Y} width={rowW()} height={rowH()} x={-st.rowX} transition={{ x: { duration: 200, easing: 'ease-out' } }}>
             <For each={relatedPlaced()}>
-              {(c) => <GameCard x={c.x} card={c} focused={relatedFocus(c.i)} onPointerOver={() => pointRelated(c.i, false)} onPointerClick={() => pointRelated(c.i, true)} />}
+              {(c) => <GameCard x={c.x} card={c} focused={relatedFocus(c.i)} still onPointerOver={() => pointRelated(c.i, false)} onPointerClick={() => pointRelated(c.i, true)} />}
             </For>
           </view>
         </view>

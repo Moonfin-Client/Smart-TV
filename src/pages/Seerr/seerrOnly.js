@@ -1,20 +1,74 @@
 // A title the library doesn't hold opens on the Details page as Seerr's details dressed up as an
 // item, with the action row cut to Seerr's buttons and the trailer, one Request control for both
-// quality tracks, and cast that opens Seerr's person page. A title Seerr says the library holds
-// opens as itself.
+// quality tracks, and cast that opens as Seerr people. A title Seerr says the library holds opens as
+// itself. Seerr's people and collections open the same way.
 import * as seerrApi from '../../services/seerrApi.js'
 import { checkSeerr } from '../../state/seerr.js'
 import { buildSeerrDetailItem } from '../../utils/seerrDetailItem.js'
 import { discoverRegion } from '../../utils/seerrStreaming.js'
 import { libraryIdOf } from '../../utils/seerrTarget.js'
 import { loadRecord } from '../Details/load.js'
+import { makeMissingCollectionItem } from '../Details/seerrMissingCollectionItems.js'
+import { MEDIA_STATUS } from '../../utils/seerrStatus.js'
 
-// The record Details shows for /seerr/item/:mediatype/:id. A title Seerr has nothing to say about,
-// such as when it isn't set up, shows as blocked, with no retry.
+const HELD = [MEDIA_STATUS.AVAILABLE, MEDIA_STATUS.PARTIALLY_AVAILABLE]
+
+// A person only Seerr knows, as a person item.
+export const seerrPersonItem = (d) => ({
+  Id: `seerr-person-${d.id}`,
+  Name: d.name || '',
+  Type: 'Person',
+  Overview: d.biography || '',
+  PremiereDate: d.birthday || null,
+  EndDate: d.deathday || null,
+  ProductionLocations: d.placeOfBirth ? [d.placeOfBirth] : [],
+  ProviderIds: { Tmdb: String(d.id) },
+  _externalPosterUrl: d.profilePath ? seerrApi.getImageUrl(d.profilePath, 'h632') : null,
+  UserData: {},
+  MediaSources: [],
+  _seerrMediaId: Number(d.id),
+  _seerrMediaType: 'person',
+})
+
+// A collection only Seerr knows, as a collection item whose titles are its parts. Every part shows
+// whatever the missing titles setting says, and the ones the library holds don't read as missing.
+export const seerrCollectionItem = (c) => {
+  const parts = (c.parts || []).filter((p) => !(p.mediaInfo && p.mediaInfo.status === MEDIA_STATUS.BLOCKLISTED))
+  const held = (p) => HELD.indexOf(p.mediaInfo && p.mediaInfo.status) >= 0
+  return {
+    Id: `seerr-collection-${c.id}`,
+    Name: c.name || '',
+    Type: 'BoxSet',
+    Overview: c.overview || '',
+    ChildCount: parts.length,
+    ProviderIds: { Tmdb: String(c.id) },
+    _externalPosterUrl: c.posterPath ? seerrApi.getImageUrl(c.posterPath, 'w500') : null,
+    _externalBackdropUrl: c.backdropPath ? seerrApi.getImageUrl(c.backdropPath, 'w1280') : null,
+    UserData: {},
+    MediaSources: [],
+    _seerrMediaId: Number(c.id),
+    _seerrMediaType: 'collection',
+    _seerrAvailable: { count: parts.filter(held).length, total: parts.length },
+    _seerrParts: parts,
+    _seerrTitles: parts.map((p) => ({ ...makeMissingCollectionItem(p), _seerrMissing: !held(p) })),
+  }
+}
+
+// The record Details shows for /seerr/item/:mediatype/:id, where mediatype is movie, tv, person or
+// collection. One Seerr has nothing to say about, such as when it isn't set up, shows as blocked,
+// with no retry.
 export const loadSeerrOnlyRecord = async (mediaType, mediaId) => {
-  const type = mediaType === 'tv' ? 'tv' : 'movie'
   const seerr = await Promise.resolve(checkSeerr()).catch(() => null)
   if (!seerr || !seerr.available) return { blocked: true }
+  if (mediaType === 'person') {
+    const person = await seerrApi.getPerson(mediaId).catch((e) => console.error('[seerr] person failed', e))
+    return person ? { item: seerrPersonItem(person) } : { blocked: true }
+  }
+  if (mediaType === 'collection') {
+    const collection = await seerrApi.getCollection(mediaId).catch((e) => console.error('[seerr] collection failed', e))
+    return collection ? { item: seerrCollectionItem(collection) } : { blocked: true }
+  }
+  const type = mediaType === 'tv' ? 'tv' : 'movie'
   const [details, user, publicSettings] = await Promise.all([
     (type === 'tv' ? seerrApi.getTv(mediaId) : seerrApi.getMovie(mediaId)).catch(() => null),
     seerrApi.getUser().catch(() => null),

@@ -48,13 +48,13 @@ const STUBS = {
     export const siloServerKey = (u) => u
     export const loadSiloSessions = async () => { globalThis.__sessionsLoaded = true }
     export const siloSessionFor = (server, token) => (globalThis.__siloSessions || []).find((s) => s.server === server && (s.tokens.accessToken === token || s.aliases.includes(token))) || null`,
-  'services/notificationPrefs.js': `export const syncNotificationPrefs = async () => {}`,
   'utils/signInPin.js': noop(['noteProvedSignIn']),
   'state/settingsSync.js': `export const flushes = (globalThis.__flushes = [])
     export const flushSettingsPush = async () => { flushes.push(globalThis.__auth.token) }`,
   'state/store.js': `const s = (globalThis.__store = {}); export const getStore = () => s`,
   'state/audioPlayer.js': `export const audio = { active: false }\nexport const stop = () => {}`,
   'state/shell/access.js': noop(['stopAccess']),
+  'state/serverEvents.js': noop(['stopServerEvents']),
   'app/router.js': `export const router = {}`,
 }
 

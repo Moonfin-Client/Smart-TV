@@ -1064,5 +1064,10 @@
     "This theme couldn't be loaded.": "Dette temaet kunne ikke lastes inn.",
     "Syncing playback to {groupName}": "Synkroniserer avspilling til {groupName}",
     "SyncPlay Group": "SyncPlay-gruppe",
-    "Options": "Alternativer"
+    "Options": "Alternativer",
+    "Replay": "Spill av på nytt",
+    "Born {date}": "Født {date}",
+    "Died {date}": "Død {date}",
+    "Age {age}": "Alder {age}",
+    "Track {number}": "Spor {number}"
 }

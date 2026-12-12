@@ -1034,5 +1034,10 @@
     "This theme couldn't be loaded.": "ഈ തീം ലോഡ് ചെയ്യാൻ കഴിഞ്ഞില്ല.",
     "Syncing playback to {groupName}": "{groupName} എന്നതിലേക്ക് പ്ലേബാക്ക് സമന്വയിപ്പിക്കുന്നു",
     "SyncPlay Group": "SyncPlay ഗ്രൂപ്പ്",
-    "Options": "ഓപ്ഷനുകൾ"
+    "Options": "ഓപ്ഷനുകൾ",
+    "Replay": "വീണ്ടും പ്ലേ ചെയ്യുക",
+    "Born {date}": "ജനനം {date}",
+    "Died {date}": "മരണം {date}",
+    "Age {age}": "വയസ്സ് {age}",
+    "Track {number}": "ട്രാക്ക് {number}"
 }

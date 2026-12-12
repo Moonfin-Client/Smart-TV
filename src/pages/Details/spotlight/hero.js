@@ -3,8 +3,8 @@
 // a person's photo beside theirs), the facts line, the technical line, the ratings, the overview and
 // the action row.
 import { cssShift, fontFor } from '../../../ui/text.js'
-import { textWidth } from '../../../ui/components/details/measure.js'
-import { overviewBox, overviewHeight, ratingsRow } from '../modern/hero.js'
+import { overviewBox, textWidth } from '../../../ui/components/details/measure.js'
+import { overviewHeight, ratingsRow } from '../modern/hero.js'
 import { drawStatusPill, drawStatusPills, seerrPill, statusPillH, statusPillsW, statusPillW } from '../statusPill.js'
 
 const GAP = 10
@@ -214,7 +214,7 @@ export const layoutSpotlightHero = (d, t) => {
   let overview = null
   if (d.overview) {
     const top = at()
-    const box = overviewBox(d.overview, Math.min(800, W))
+    const box = overviewBox(d.overview, 20, Math.min(800, W), 4, d.overviewExpanded)
     overview = { x: x0, y: top, box }
     y = top + overviewHeight(box, d.overviewExpanded)
   }

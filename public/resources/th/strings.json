@@ -1034,5 +1034,10 @@
     "This theme couldn't be loaded.": "โหลดธีมนี้ไม่สำเร็จ",
     "Syncing playback to {groupName}": "กำลังซิงค์การเล่นไปที่ {groupName}",
     "SyncPlay Group": "SyncPlay กลุ่ม",
-    "Options": "ตัวเลือก"
+    "Options": "ตัวเลือก",
+    "Replay": "เล่นอีกครั้ง",
+    "Born {date}": "เกิด {date}",
+    "Died {date}": "เสียชีวิต {date}",
+    "Age {age}": "อายุ {age}",
+    "Track {number}": "ติดตาม {number}"
 }

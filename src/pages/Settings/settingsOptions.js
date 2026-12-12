@@ -1,6 +1,7 @@
 import $L from '../../services/i18n.js';
 import {isRoku} from '../../platform.js';
 import {SUBTITLE_FONTS} from '../../services/subtitleFonts';
+import {languageTag, normalizeLanguageCode} from '../../utils/audioLanguage';
 
 import {PLAYBACK_TIME_DISPLAYS, PLAYBACK_TIME_SLOTS} from '../../utils/playbackTimeLabels';
 import {NEW_EPISODES, NEW_MOVIE, NEW_SEASON, NEW_SERIES} from '../../utils/mediaBarNewRelease';
@@ -93,6 +94,19 @@ export const getFeaturedBarStyleOptions = () => [
 	{ value: 'aya', label: $L('Aya') },
 	{ value: 'off', label: $L('Off') }
 ];
+
+// A length synced from another app that this list doesn't offer is kept as is
+export const getAutoAdvanceIntervalOptions = (ctx) => {
+	const stored = Number(ctx.settings.autoAdvanceInterval);
+	const options = [
+		{ value: 5, label: $L('5 seconds') },
+		{ value: 10, label: $L('10 seconds') },
+		{ value: 15, label: $L('15 seconds') },
+		{ value: 30, label: $L('30 seconds') }
+	];
+	if (stored > 0 && !options.some((o) => o.value === stored)) options.push({ value: stored, label: `${stored}s` });
+	return options.sort((a, b) => a.value - b.value);
+};
 
 export const getFeaturedItemCountOptions = () => [
 	{ value: 5, label: $L('5 items') },
@@ -584,6 +598,12 @@ export const getSeerrBadgeStyleOptions = () => [
 	{ value: 'banner', label: $L('Banner') }
 ];
 
+export const getMediaTypeBadgeOptions = () => [
+	{ value: 'always', label: $L('Always') },
+	{ value: 'mixedRowsOnly', label: $L('Mixed Rows Only') },
+	{ value: 'never', label: $L('Never') }
+];
+
 export const getOledModeOptions = () => [
 	{ value: 'off', label: $L('Off') },
 	{ value: 'subtle', label: $L('Subtle') },
@@ -778,6 +798,15 @@ export const getUiLanguageOptions = () => [
 	{ value: 'yue-HK', label: '粵語 (繁體)' },
 	{ value: 'ko', label: '한국어' }
 ];
+
+// A track's language in its own name, like Español, for Kids Mode's language button.
+export const languageOwnName = (code) => {
+	const two = languageTag(code);
+	const own = two && getUiLanguageOptions().find((o) => o.value.split('-')[0] === two);
+	if (own) return own.label.replace(/\s*\(.*\)$/, '');
+	const english = getAudioLanguageOptions().find((o) => o.value && o.value === normalizeLanguageCode(code));
+	return english ? english.label : code;
+};
 
 export const getNextUpCountdownStyleOptions = () => [
 	{ value: 'progressBar', label: $L('Progress Bar') },

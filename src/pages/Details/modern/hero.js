@@ -2,7 +2,7 @@
 // 1920x1080. A piece that waits on something, like the logo's size, is laid out again when it lands.
 import $L from '../../../services/i18n.js'
 import { cssShift, fontFor } from '../../../ui/text.js'
-import { textWidth, wrapLines } from '../../../ui/components/details/measure.js'
+import { overviewBox, taglineBlock, textWidth, wrapLines } from '../../../ui/components/details/measure.js'
 import { LOGO_WIDTHS } from '../../../ui/components/details/ratingLogos.js'
 import { drawAnimePills } from '../detailMarks.js'
 import { drawStatusPill, drawStatusPills, statusPillH, statusPillsW, statusPillW } from '../statusPill.js'
@@ -149,6 +149,9 @@ export const ratingEntries = ({ personal, community, critic, plugin }) => {
   return out
 }
 
+// What ratingsRow draws under and around each rating, from the Rating Labels and Rating Badges switches.
+export const ratingRowStyle = (s) => ({ labels: s.showRatingLabels !== false, badges: s.showRatingBadges !== false })
+
 // `center` centers each line in maxW, for Premiere.
 export const ratingsRow = (out, entries, x0, y0, maxW, { labels, badges }, t, center = false) => {
   const items = entries.map((e) => {
@@ -200,13 +203,6 @@ export const ratingsRow = (out, entries, x0, y0, maxW, { labels, badges }, t, ce
 // The overview box: plain copy when it fits four lines, otherwise a
 // focusable box with Read More under it that opens in place to 319px and scrolls.
 export const OVERVIEW_LH = 29
-export const overviewBox = (prose, width) => {
-  const plainLines = wrapLines(prose, 20, 'regular', width).length
-  const canToggle = plainLines > 4
-  const textW = canToggle ? width - 36 : width
-  const lines = canToggle ? wrapLines(prose, 20, 'regular', textW).length : plainLines
-  return { canToggle, textW, lines, width }
-}
 
 export const overviewHeight = (box, expanded) => {
   if (!box.canToggle) return box.lines * OVERVIEW_LH
@@ -305,21 +301,13 @@ export const layoutHero = (d, t) => {
     y = titleBlock(out, d, x0, PAD_TOP, mainW, t)
   }
   let overview = null
+  if (d.tagline) {
+    const ty = y + 20
+    y = ty + taglineBlock(d.tagline, 20, 33, mainW, 'medium').draw(out, x0, ty, t.os(0.9), { maxw: 0, maxlines: 0, ls: 0 })
+  }
   if (!d.hideDescription) {
-    if (d.tagline) {
-      const ty = y + 20
-      const lines = wrapLines(d.tagline, 20, 'medium', mainW)
-      lines.forEach((ln, i) => {
-        // Italic needs a canvas face. A theme's own face (Neon Pulse, 8-bit Hero) only has its atlas,
-        // so it draws upright there.
-        const face = fontFor(ln, 'medium')
-        const font = /^roboto/.test(face) ? 'roboto-medium-web' : face
-        out.texts.push({ k: `tag${i}`, x: x0, y: ty + i * 33 + cssShift(20), text: `[i]${ln.replace(/\[/g, '(')}[/i]`, rich: true, size: 20, font, color: t.os(0.9), lh: 33, maxw: 0, maxlines: 0, ls: 0 })
-      })
-      y = ty + lines.length * 33
-    }
     if (d.overview) {
-      const box = overviewBox(d.overview, Math.min(1160, mainW))
+      const box = overviewBox(d.overview, 20, Math.min(1160, mainW), 4, d.overviewExpanded)
       const oy = y + 12
       overview = { x: x0, y: oy, box }
       y = oy + overviewHeight(box, d.overviewExpanded)

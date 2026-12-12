@@ -16,7 +16,9 @@ import { sectionVisibility } from '../../utils/detailSectionLayout.js'
 import { loadTmdbReviews, reviewsQuery } from '../../utils/tmdbReviews.js'
 import * as playback from '../../services/playback.js'
 import { all } from '../../state/settings.js'
+import { kidsModeSettings } from '../../utils/kidsMode.js'
 import { checkSeerr } from '../../state/seerr.js'
+import { loadSeerrPersonCredits } from './seerrPersonCredits.js'
 import { detailsSubtitlePosition } from '../Player/initialSubtitle.js'
 import { findParentCollections } from './parentCollection.js'
 import { compareFeatures } from './extraCategories.js'
@@ -29,6 +31,7 @@ import { trailerChoicesFor } from './trailerChoices.js'
 import { getApiForItem } from '../../services/connectionPool.js'
 import { withServer } from '../../state/libraryRoutes.js'
 import { searchedTrailers, searchesForTrailer } from '../../services/youtubeTrailer.js'
+import { detailSettingsStyle } from '../../state/themeTrees.js'
 
 const SIMILAR_LIMIT = 20
 const COLLECTION_PAGE_SIZE = 50
@@ -40,7 +43,7 @@ export const emptyLists = () => ({
   seasons: [], episodes: [], seriesEpisodes: [], seriesEpisodesFailed: false, similar: [], similarLoaded: false, playListsLoaded: false, extras: [], seasonExtras: [], cast: [],
   nextUp: [], nextEpisode: null, collectionItems: [], collectionMembers: [], missingCollectionItems: [], parentCollections: [],
   similarSource: 'jellyfin', albumTracks: [], artistAlbums: [], playlistItems: [], collectionSort: DEFAULT_SORT,
-  collectionPlaylistLoading: false, episodeRatings: {}, reviews: [],
+  collectionPlaylistLoading: false, episodeRatings: {}, reviews: [], seerrCredits: null,
 })
 
 // An item from another server is read, with everything under it, through that server.
@@ -167,12 +170,13 @@ export const loadLists = async (data, { set, get, alive, collection, wantsCollec
   const api = apiFor(data)
   const id = data.Id
   const t = data.Type
-  const s = all()
+  // Kids Mode swaps in its own details style, so what to fetch follows the style the page draws.
+  const s = kidsModeSettings(all())
   const fallbackRating = data.OfficialRating
   let boxSetMembers = []
 
   if (t === 'Series') {
-    const style = s.detailScreenStyle
+    const style = detailSettingsStyle(s)
     // Frost reads them once its Episodes tab opens (loadSeriesEpisodes in Details.jsx).
     const wantsEpisodes = ['v4', 'v5', 'v6', 'v7', 'v10'].indexOf(style) >= 0
     const [seasonsData, nextUpData, episodesData] = await Promise.all([
@@ -204,7 +208,7 @@ export const loadLists = async (data, { set, get, alive, collection, wantsCollec
 
   if (t === 'Episode') {
     const seasonId = data.SeasonId || data.ParentId
-    const wantsWholeSeries = Boolean(data.SeriesId) && ['v3', 'v5', 'v6', 'v7'].indexOf(s.detailScreenStyle) >= 0 &&
+    const wantsWholeSeries = Boolean(data.SeriesId) && ['v3', 'v5', 'v6', 'v7'].indexOf(detailSettingsStyle(s)) >= 0 &&
       sectionVisibility(s.hiddenDetailSectionsTv)('moreEpisodes')
     resolveParentCast({ apiClient: api, seasonId, seriesId: data.SeriesId }).then((parentActors) => {
       if (alive() && parentActors && parentActors.length) set({ cast: mergeEpisodePeople({ episodePeople: data.People || [], parentActors }) })
@@ -397,7 +401,10 @@ export const loadEpisodeRatings = async (item) => {
   if (!tmdbId) return {}
   const data = await fetchTmdbSeasonRatings(item._serverUrl || getServerUrl(), tmdbId, season).catch(() => null)
   const out = {}
-  ;((data && data.episodes) || []).forEach((ep) => (out[ep.episodeNumber] = ep.voteAverage))
+  // TMDB gives an episode nobody has rated yet a 0, which isn't a rating.
+  ;((data && data.episodes) || []).forEach((ep) => {
+    if (ep.voteAverage > 0) out[ep.episodeNumber] = ep.voteAverage
+  })
   return out
 }
 
@@ -410,6 +417,16 @@ export const loadReviews = async (item) => {
   if (!seerr || !seerr.pluginInfo || seerr.pluginInfo.tmdbReviewsSupported !== true) return []
   const query = reviewsQuery(item)
   return query ? loadTmdbReviews(api, query).catch(() => []) : []
+}
+
+// A person's Seerr credits, loaded once for whichever page draws them. Seerr is an extra, so a
+// failure leaves the page with the library's titles.
+export const loadPersonCredits = async (item, showsSection) => {
+  const tmdbId = item.Type === 'Person' && item.ProviderIds && item.ProviderIds.Tmdb
+  if (!tmdbId || (!showsSection('seerrPersonAppearances') && !showsSection('seerrPersonCrew'))) return null
+  const seerr = await Promise.resolve(checkSeerr()).catch(() => null)
+  if (!seerr || !seerr.available) return null
+  return loadSeerrPersonCredits(tmdbId).catch(() => null)
 }
 
 // What the Trailer button can play: the server's own trailers, then each YouTube one once. A title on

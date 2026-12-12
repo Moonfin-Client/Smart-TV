@@ -3,11 +3,10 @@ import NewReleaseLabel from './NewReleaseLabel.jsx'
 import { cssShift, fontFor } from '../../text.js'
 import { theme, navOnLeft } from '../../theme.js'
 import * as settings from '../../../state/settings.js'
-import { focusNav } from '../../../app/focus.js'
-import { trailerHost } from './trailerHost.js'
 import { createBarContext } from './barContext.js'
+import { createSlideshow } from './slideshow.js'
 import { roundedZoom } from './zoomShader.js'
-import { backdropOf, breakable, glowOf, imageOf, loadReleases, releaseOf, restartCarousel, stopCarousel, toNum } from './barKit.js'
+import { backdropOf, breakable, glowOf, imageOf, releaseOf, toNum } from './barKit.js'
 import { pointerFocus } from '../../../app/pointer.js'
 
 // The Aya media bar: one slide at a time in a rounded frame, with Home's own backdrop around it
@@ -148,11 +147,18 @@ export default function AyaBar(props) {
   // A trailer only plays while the frame has focus, so it fills the frame as focus scales it.
   const trailerFrame = () => {
     const f = frame()
-    return { x: f.x - f.w * 0.003, y: f.y - f.h * 0.003, w: f.w * 1.006, h: f.h * 1.006 }
+    const g = cfg().grow
+    return { x: f.x - (f.w * (g - 1)) / 2, y: f.y - (f.h * (g - 1)) / 2, w: f.w * g, h: f.h * g }
   }
-  const { bar, relVer, holding, active } = createBarContext(props, trailerFrame)
-  const [cur, setCur] = createSignal(0)
-  const [focused, setFocused] = createSignal(false)
+  const { bar, relVer, active } = createBarContext(props, trailerFrame)
+  const { cur, count, focused, go, onFocusChanged, onLeft, onEnter, onEnterRelease, trailer } = createSlideshow(bar, props, {
+    trailer: { rect: trailerFrame },
+    fresh: () => {
+      setBaseId('')
+      setIncomingId('')
+    },
+    moved: (it) => slideChanged(it),
+  })
   // Slide ids: the one showing, and the one fading in over it.
   const [baseId, setBaseId] = createSignal('')
   const [incomingId, setIncomingId] = createSignal('')
@@ -164,7 +170,7 @@ export default function AyaBar(props) {
     const t = theme()
     const glow = t.focusGlow.length ? t.focusGlow : [{ color: t.accentA(0.3), x: 0, y: 0, blur: 18, spread: 1 }]
     return {
-      left: navOnLeft(settings.all()),
+      grow: settings.get('cardFocusZoom') !== false ? 1.006 : 1,
       bg: t.background,
       onSurface: t.onSurface,
       bar: t.os(0.3),
@@ -175,8 +181,6 @@ export default function AyaBar(props) {
       titleShadow: { color: t.scrim.slice(0, 7) + 'b8', x: 0, y: 0, blur: 20 },
     }
   })
-  const count = () => (props.items || []).length
-  const safe = () => Math.min(cur(), Math.max(0, count() - 1))
   const byId = (id) => (props.items || []).find((it) => it.Id === id)
   const slideIds = createMemo(() => {
     const out = []
@@ -191,11 +195,11 @@ export default function AyaBar(props) {
   const bars = createMemo(() => {
     const n = count() < 2 ? 0 : count()
     let total = 0
-    for (let i = 0; i < n; i++) total += (i === safe() ? 16 : 10) + 5
+    for (let i = 0; i < n; i++) total += (i === cur() ? 16 : 10) + 5
     let x = frame().w - 24 - total
     const out = []
     for (let i = 0; i < n; i++) {
-      const on = i === safe()
+      const on = i === cur()
       x += 5
       out.push({ x, w: on ? 16 : 10, on })
       x += on ? 16 : 10
@@ -205,12 +209,9 @@ export default function AyaBar(props) {
 
   // The next slide waits for its artwork, so the fade never shows half an image, and a load the
   // carousel has moved past is dropped.
-  const slideChanged = () => {
-    const it = (props.items || [])[untrack(safe)]
+  const slideChanged = (it) => {
     if (!it) return
     want = it
-    if (props.onBarSlide) props.onBarSlide(it)
-    trailer.sync()
     if (!untrack(baseId)) {
       setBaseId(it.Id)
       return
@@ -230,49 +231,10 @@ export default function AyaBar(props) {
       setBaseId(incomingId())
       setIncomingId('')
       // The slide that came in may not be the one wanted any more.
-      if (want && want.Id !== baseId()) slideChanged()
+      if (want && want.Id !== baseId()) slideChanged(want)
     }, SLIDE_MS + 80)
   }
-  const step = (delta) => {
-    if (count() < 2) return
-    setCur((safe() + delta + count()) % count())
-    slideChanged()
-  }
-  const restart = () => restartCarousel(bar, () => step(1))
-  const go = (delta) => {
-    if (count() < 2) return
-    step(delta)
-    restart()
-  }
-  const trailer = trailerHost(bar, { current: () => (props.items || [])[safe()], rect: trailerFrame, onEnded: () => go(1) })
-
-  createEffect(
-    on(
-      () => props.items,
-      () => {
-        setCur(0)
-        setBaseId('')
-        setIncomingId('')
-        loadReleases(bar)
-        slideChanged()
-        if (bar._focused) restart()
-      },
-    ),
-  )
-  createEffect(on(holding, restart, { defer: true }))
-  onCleanup(() => {
-    clearTimeout(settle)
-    stopCarousel(bar)
-    trailer.destroy()
-  })
-
-  const onFocusChanged = (has) => {
-    bar._focused = has
-    setFocused(has)
-    if (has) restart()
-    else stopCarousel(bar)
-    trailer.focus(has)
-  }
+  onCleanup(() => clearTimeout(settle))
 
   return (
     <view
@@ -291,22 +253,13 @@ export default function AyaBar(props) {
         return true
       }}
       onFocusChanged={onFocusChanged}
-      onLeft={() => {
-        if (cfg().left && safe() === 0) focusNav()
-        else go(-1)
-        return true
-      }}
+      onLeft={onLeft}
       onRight={() => {
         go(1)
         return true
       }}
-      onEnter={() => {
-        const it = (props.items || [])[safe()]
-        if (!it) return true
-        trailer.stop()
-        if (props.onBarInfo) props.onBarInfo(it)
-        return true
-      }}
+      onEnter={onEnter}
+      onEnterRelease={onEnterRelease}
     >
       <view width={1} height={1} alpha={0.001} src={preload()} onEvent={{ loaded: preloaded, failed: preloaded }} />
       <view
@@ -316,7 +269,7 @@ export default function AyaBar(props) {
         height={frame().h}
         pivot={0.5}
         transition={{ scale: { duration: 220, easing: EASE } }}
-        scale={focused() ? 1.006 : 1}
+        scale={focused() ? cfg().grow : 1}
       >
         <view width={frame().w} height={frame().h} borderRadius={18} color="#00000000" shadow={cfg().drop} alpha={focused() ? 1 : 0} />
         <view width={frame().w} height={frame().h} clipping>

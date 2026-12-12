@@ -1080,5 +1080,10 @@
     "This theme couldn't be loaded.": "ఈ థీమ్‌ను లోడ్ చేయడం సాధ్యపడలేదు.",
     "Syncing playback to {groupName}": "{groupName}కి ప్లేబ్యాక్‌ను సింక్ చేస్తోంది",
     "SyncPlay Group": "SyncPlay గ్రూప్",
-    "Options": "ఎంపికలు"
+    "Options": "ఎంపికలు",
+    "Replay": "మళ్లీ ప్లే చేయండి",
+    "Born {date}": "జననం {date}",
+    "Died {date}": "మరణం {date}",
+    "Age {age}": "వయస్సు {age}",
+    "Track {number}": "ట్రాక్ {number}"
 }

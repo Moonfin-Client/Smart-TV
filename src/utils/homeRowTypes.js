@@ -251,12 +251,15 @@ export const anyRowIs = (rt, test) =>
 // Whether row [id] shows its focused item's details in the band at the top of Home.
 export const showsBand = (rt, id) => kindFor(rt, id) === 'classic' && detailsFor(rt, id)
 
+// Whether All rows are Classic with details, which puts the info area above them.
+export const allRowsBand = (rt) => rt.all.type === 'classic' && rt.all.details
+
 // Whether every row on Home shows the band, so the space between rows is the band's. With no row
 // on, All rows' look decides.
 export const everyRowShowsBand = (s) => {
   const rt = rowTypesOf(s)
   const on = (s.homeRows || []).filter((r) => r.enabled)
-  return on.length ? on.every((r) => showsBand(rt, r.id)) : rt.all.type === 'classic' && rt.all.details
+  return on.length ? on.every((r) => showsBand(rt, r.id)) : allRowsBand(rt)
 }
 
 // Whether a row on Home gets its padding from the slider All rows don't use: a Classic row on a

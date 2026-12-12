@@ -27,6 +27,14 @@ const decodeEntity = (whole, entity) => {
 	return NAMED_ENTITIES[key] || whole;
 };
 
+// The tagline a details page shows for an item, or '' when it has none or the Tagline section is
+// off. Hide Media Description leaves it alone.
+export const detailTagline = (item, showsSection) => {
+	if (!showsSection('tagline')) return '';
+	const tagline = item && item.Taglines && item.Taglines[0];
+	return tagline ? String(tagline).trim() : '';
+};
+
 // Entities are decoded after the tags come out, so an escaped "&lt;b&gt;" survives as the text
 // it was meant to be, and before the spaces are tidied, so a run of "&nbsp;" collapses too.
 export const cleanOverview = (input) => {

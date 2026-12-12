@@ -2,6 +2,7 @@
 // with its subtitle, facts, tagline, as much overview as fits and Seerr's download bars, then the
 // buttons, the ratings and the arrow pointing to the sections further down.
 import { textWidth } from '../../../ui/components/details/measure.js'
+import { clampLines } from '../../../ui/components/music/musicGrid.js'
 import { cssShift, fontFor, themeSpacing } from '../../../ui/text.js'
 import { stageMetaLine, stagePieces, stageRatings, stageTechLine } from '../stage/layout.js'
 import { stageSubtitle } from '../stage/stageRules.js'
@@ -173,11 +174,12 @@ export const layoutHero = (out, v, { L, logo, arrow, bars }) => {
   }
   if (v.tagline) {
     const w = wrapSpaced(v.tagline, 26.7, 'regular', heroW, 0.83)
+    const lines = clampLines(w.lines, 2, (s) => w.width(s) <= heroW).split('\n')
     parts.push({
       gap: 20,
-      h: w.lines.length * 40.05,
+      h: lines.length * 40.05,
       draw: (top) =>
-        w.lines.forEach((ln, i) =>
+        lines.forEach((ln, i) =>
           out.texts.push({ k: `tag${i}`, x: cx - w.width(ln) / 2, y: top + i * 40.05 + cssShift(26.7), text: `[i]${ln.replace(/\[/g, '(')}[/i]`, rich: true, size: 26.7, font: italicFace(ln), color: ink(0.82, '#ffffffd1'), lh: 40.05, ls: 0.83 }),
         ),
     })

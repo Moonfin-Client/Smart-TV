@@ -1033,5 +1033,10 @@
     "This theme couldn't be loaded.": "Kjo temë nuk u ngarkua dot.",
     "Syncing playback to {groupName}": "Po sinkronizohet luajtja me {groupName}",
     "SyncPlay Group": "Grupi SyncPlay",
-    "Options": "Opsionet"
+    "Options": "Opsionet",
+    "Replay": "Luaj sërish",
+    "Born {date}": "Lindur më {date}",
+    "Died {date}": "Vdiq më {date}",
+    "Age {age}": "Mosha {age}",
+    "Track {number}": "Pista {number}"
 }

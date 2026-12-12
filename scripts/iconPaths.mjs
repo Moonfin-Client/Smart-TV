@@ -727,7 +727,7 @@ export const SETTINGS_ICON_NAMES = [
   'lock_open', 'memory', 'menu_book_rounded', 'merge_type', 'military_tech', 'more_horiz', 'more_time', 'motion_photos_on',
   'motion_photos_on_outlined', 'movie', 'movie_creation_outlined', 'movie_filter', 'movie_filter_outlined', 'movie_outlined',
   'movie_rounded', 'movies', 'music', 'music_note', 'music_note_rounded', 'music_video_outlined', 'network_check',
-  'new_releases_outlined', 'notifications_active', 'ondemand_video', 'opacity', 'palette', 'palette_outlined',
+  'new_releases_outlined', 'notifications', 'notifications_active', 'ondemand_video', 'opacity', 'palette', 'palette_outlined',
   'pause_circle_outline', 'people_alt_rounded', 'people_outline', 'people_outline_rounded', 'person', 'person_add_alt_outlined',
   'photo', 'photo_library_outlined', 'photo_library_rounded', 'photo_size_select_actual_outlined', 'photo_size_select_large',
   'photo_size_select_large_outlined', 'pin', 'place_outlined', 'play', 'play_arrow', 'play_circle', 'play_circle_filled',

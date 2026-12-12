@@ -1033,5 +1033,10 @@
     "This theme couldn't be loaded.": "載入唔到呢個主題。",
     "Syncing playback to {groupName}": "同步緊播放去 {groupName}",
     "SyncPlay Group": "SyncPlay 組",
-    "Options": "選項"
+    "Options": "選項",
+    "Replay": "重播",
+    "Born {date}": "{date} 出世",
+    "Died {date}": "{date} 逝世",
+    "Age {age}": "{age} 歲",
+    "Track {number}": "曲目 {number}"
 }

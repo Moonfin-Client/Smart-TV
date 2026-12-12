@@ -26,6 +26,13 @@ const detailOf = (kind, p) => {
   return p.first === '' || p.first == null ? `S${p.season}:E${p.episode}` : `S${p.season}:E${p.first}–${p.episode}`
 }
 
+// What the label says for a slide's release (releaseOf in barKit.js): the uppercase kind, the detail
+// line and a new movie's tagline, or null when there's nothing to show.
+export const releaseText = (p) => {
+  if (!p.kind || !LABELS[p.kind]) return null
+  return { label: LABELS[p.kind](p).toUpperCase(), detail: detailOf(p.kind, p), quote: p.kind === NEW_MOVIE ? p.tagline || '' : '' }
+}
+
 const LABEL_LH = 23 * 1.2
 const SHIFT = { label: cssShift(23), line: cssShift(40) }
 const LINE_LH = 40 * 1.15
@@ -33,12 +40,8 @@ const LINE_LH = 40 * 1.15
 export default function NewReleaseLabel(props) {
   const [quoteH, setQuoteH] = createSignal(0)
   const model = createMemo(() => {
-    const kind = props.kind
-    if (!kind || !LABELS[kind]) return null
-    const label = LABELS[kind](props).toUpperCase()
-    const quote = kind === NEW_MOVIE ? props.tagline || '' : ''
-    const detail = detailOf(kind, props)
-    return { label, labelFont: uiFont('bold'), quote, quoteFont: fontFor(quote, 'bold'), detail, detailFont: uiFont('bold') }
+    const t = releaseText(props)
+    return t && { ...t, labelFont: uiFont('bold'), quoteFont: fontFor(t.quote, 'bold'), detailFont: uiFont('bold') }
   })
   const height = createMemo(() => {
     const m = model()

@@ -26,7 +26,7 @@ const NAME_GAP = 13.4
 const NO_CELL = { key: '', i: -1, x: 0, w: 0, title: '', titleX: 0, titleY: 0, radius: 0 }
 const NO_NAME = { k: '', cell: '', j: -1, x: 0, y: 0, w: 0, name: '', font: 'roboto', textY: 0, row: 0, cx: 0 }
 
-const factGroups = (item, showsSection) => {
+export const factGroups = (item, showsSection) => {
   const people = showsSection('crew') ? item.People || [] : []
   const directors = people.filter((p) => p.Type === 'Director')
   const writers = people.filter((p) => p.Type === 'Writer')

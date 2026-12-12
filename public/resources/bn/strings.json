@@ -1034,5 +1034,10 @@
     "This theme couldn't be loaded.": "এই থিমটি লোড করা যায়নি।",
     "Syncing playback to {groupName}": "{groupName} এ প্লেব্যাক সিঙ্ক করা হচ্ছে",
     "SyncPlay Group": "SyncPlay গ্রুপ",
-    "Options": "অপশন"
+    "Options": "অপশন",
+    "Replay": "আবার চালান",
+    "Born {date}": "জন্ম {date}",
+    "Died {date}": "মারা গেছেন {date}",
+    "Age {age}": "বয়স {age}",
+    "Track {number}": "{number} ট্র্যাক করুন"
 }

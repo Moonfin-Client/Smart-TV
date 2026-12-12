@@ -3,14 +3,14 @@
 import $L from '../../../services/i18n.js'
 import { fontFor, uiFont } from '../../../ui/text.js'
 import { textWidth, wrapLines } from '../../../ui/components/details/measure.js'
-import { formatDetailReleaseDate } from '../../../utils/dateFormat.js'
 import { formatDuration, getImageUrl } from '../../../utils/helpers.js'
 import { personDateLines } from '../../../utils/personCredits.js'
 import { offersFavorite } from '../personFavorite.js'
+import { isSeerrOnlyItem } from '../../../utils/seerrTarget.js'
 import { contrastRatio } from '../../../theme/themeSpec.js'
 import { hidesMediaDescription } from '../detailsMedia.js'
 import { ratingsRow } from '../modern/hero.js'
-import { PAD_BOTTOM, PAD_TOP, badgeDot, collapse, img, layoutButtons, list, poster, rect, text } from './layout.js'
+import { PAD_BOTTOM, PAD_TOP, badgeDot, collapse, img, layoutButtons, list, poster, rect, seasonMetaLine, text } from './layout.js'
 import { classicActions } from './actions.js'
 import { compactAnimePills, mediaRowFor, scrollRowFor, thumbEntries } from './sections.js'
 import { theme } from '../../../ui/theme.js'
@@ -83,13 +83,9 @@ export const paintSeason = (comp, d) => {
     const lines = wrapLines(it.Name || '', 48, 'bold', w)
     lines.forEach((ln, i) => text(o, `title${i}`, x0, y + i * 55.2, ln, 48, 'bold', t.onSurface, { lh: 55.2 }))
     y += lines.length * 55.2
-    const facts = []
-    const releaseDate = formatDetailReleaseDate(it, { showFullDate: Boolean(d.settings?.detailShowFullDate), dateFormat: d.settings?.dateFormat })
-    if (releaseDate) facts.push({ text: releaseDate })
-    if (it.OfficialRating) facts.push({ text: it.OfficialRating, badge: true })
-    facts.push({ text: `${episodes.length} ${episodes.length !== 1 ? $L('Episodes') : $L('Episode')}` })
-    if (it.Genres && it.Genres.length) facts.push({ text: it.Genres.slice(0, 3).join(' • ') })
-    y += 4 + bulletLine(o, 'facts', facts, x0, y + 4, t)
+    // The facts follow the Metadata Row's order and switches, as on the main screen.
+    const factsH = seasonMetaLine(o, d, x0, y + 4, w, t)
+    if (factsH) y += 4 + factsH
     if (d.ratings.length) y += 4 + ratingsRow(o, d.ratings, x0, y + 4, w, d.ratingStyle, t)
     return y + 8 - top
   })
@@ -112,15 +108,12 @@ export const paintSeason = (comp, d) => {
     const ud = ep.UserData || {}
     const rateW = rating ? 17 + textWidth(rating, 14) : 0
     const runW = runtime ? textWidth(runtime, 16) : 0
-    // The meta runs right-aligned and 10px apart: runtime, rating, then the compact anime markers.
+    // The meta runs right-aligned at the card's edge and 10px apart: runtime, rating, then the
+    // compact anime markers, so it lines up from one card to the next.
     const anime = compactAnimePills(d.anime && d.anime.series, ep)
-    // The text column takes only the width its widest line asks, so a short overview pulls the
-    // meta in from the card's edge.
     const num = `${$L('Episode')} ${episodeNumberText(ep) || '?'}`.toUpperCase()
-    const textW = d.contentW - 2 - 340 - 20
-    const metaW = [runW, rateW, anime.w].filter(Boolean).reduce((sum, w, j) => sum + (j ? 10 : 0) + w, 0)
-    const bodyW = Math.min(textW, Math.max(textWidth(num, 16, 'bold') + 0.5 * num.length + metaW, textWidth(ep.Name || '', 24, 'bold'), overview ? textWidth(overview, 20) : 0))
-    const right = 1 + 340 + 20 + bodyW
+    const textW = d.contentW - 2 - 340 - 40
+    const right = d.contentW - 20
     const metaRight = right - (anime.w ? anime.w + 10 : 0)
     rows.push({
       k: `sep${i}-${ep.Id}`, kind: 'seasonEp', title: '', x: d.left, y, h, cardsY: 0, clipX: 0, clipW: d.contentW, mode: 'none', entry: 0, container: false,
@@ -167,7 +160,8 @@ const personHead = (comp, d) => {
   // rings it in its accent and trades the shadow for an accent glow.
   const shadow = t.edgeGlow ? { color: t.accentA(0.2), x: 0, y: 0, blur: 14, spread: 0 } : { color: '#00000080', x: 0, y: 8, blur: 32, spread: 0 }
   rect(out, { k: 'photoShadow', x: left, y: PAD_TOP, w: 226, h: 226, r: 113, color: '#00000001', shadow })
-  if (it.ImageTags && it.ImageTags.Primary) img(out, { k: 'photo', x: left + 3, y: PAD_TOP + 3, w: 220, h: 220, r: 110, src: getImageUrl(d.server, it.Id, 'Primary', { maxHeight: 450, quality: 90 }) })
+  const photo = it.ImageTags && it.ImageTags.Primary ? getImageUrl(d.server, it.Id, 'Primary', { maxHeight: 450, quality: 90 }) : it._externalPosterUrl
+  if (photo) img(out, { k: 'photo', x: left + 3, y: PAD_TOP + 3, w: 220, h: 220, r: 110, src: photo })
   else {
     rect(out, { k: 'photoPh', x: left + 3, y: PAD_TOP + 3, w: 220, h: 220, r: 110, color: t.os(0.08) })
     img(out, { k: 'photoIcon', x: left + 81, y: PAD_TOP + 81, w: 64, h: 64, src: 'icons/cls_person.webp', color: t.os(0.25) })
@@ -200,8 +194,7 @@ const personHead = (comp, d) => {
   const bio = d.showsSection('biography') && it.Overview ? it.Overview.replace(/\s+/g, ' ').trim() : ''
   if (bio) {
     y += collapse(mb, 8)
-    const all = wrapLines(bio, 20, 'regular', w - 24)
-    const shown = st.expanded ? all.length : Math.min(3, all.length)
+    const shown = wrapLines(bio, 20, 'regular', w - 24, st.expanded ? 0 : 3).length
     const h = 8 + shown * 29 + 4 + 33 + 8
     comp.personOv = { show: true, x: x0, y, w, h, text: bio, font: fontFor(bio), lines: st.expanded ? 0 : 3, hint: st.expanded ? $L('Less') : $L('More'), hintY: 8 + shown * 29 + 4 }
     ovZone = { kind: 'personOv' }
@@ -222,7 +215,8 @@ const personHead = (comp, d) => {
     px += pw + 16
   }
   const fav = Boolean(it.UserData && it.UserData.IsFavorite)
-  if (offersFavorite(true, d.server)) actionPill('favorite', 'icons/d/favorite.webp', fav ? $L('Favorited') : $L('Favorite'))
+  // A person only Seerr knows isn't in the library to favorite
+  if (offersFavorite(true, d.server) && !isSeerrOnlyItem(it)) actionPill('favorite', 'icons/d/favorite.webp', fav ? $L('Favorited') : $L('Favorite'))
   actionPill('personDisplay', 'icons/d/tune.webp', $L('Display'))
   y += 55
   const headerBottom = Math.max(PAD_TOP + 232, y)
@@ -306,7 +300,7 @@ export const paintPlaylist = (comp, d) => {
       y += 4 + 33
     }
     if (it.Overview) {
-      const ov = wrapLines(it.Overview, 20, 'regular', w).slice(0, 4)
+      const ov = wrapLines(it.Overview, 20, 'regular', w, 4)
       ov.forEach((ln, i) => text(o, `ov${i}`, x0, y + 4 + i * 28, ln, 20, 'regular', t.os(0.8), { lh: 28 }))
       y += 4 + ov.length * 28
     }
@@ -421,7 +415,7 @@ export const paintAudio = (comp, d) => {
       y += Math.max(h, rh) + 12
     }
     if (it.Overview) {
-      const ov = wrapLines(it.Overview, 20, 'regular', infoW).slice(0, 4)
+      const ov = wrapLines(it.Overview, 20, 'regular', infoW, 4)
       ov.forEach((ln, i) => text(o, `ov${i}`, x0, y + i * 28, ln, 20, 'regular', t.os(0.8), { lh: 28 }))
       y += ov.length * 28
     }

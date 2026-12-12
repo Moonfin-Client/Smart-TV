@@ -1034,5 +1034,10 @@
     "This theme couldn't be loaded.": "این تم بارگذاری نشد.",
     "Syncing playback to {groupName}": "همگام سازی پخش با {groupName}",
     "SyncPlay Group": "SyncPlay گروه",
-    "Options": "گزینه‌ها"
+    "Options": "گزینه‌ها",
+    "Replay": "پخش دوباره",
+    "Born {date}": "متولد {date}",
+    "Died {date}": "درگذشت {date}",
+    "Age {age}": "سن {age}",
+    "Track {number}": "پیگیری {number}"
 }
