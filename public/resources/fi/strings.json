@@ -3801,5 +3801,12 @@
     "New": "Uusi",
     "Clear History": "Tyhjennä historia",
     "Words on screen": "Näytöllä näkyvät sanat",
-    "Almost done!": "Melkein valmis!"
+    "Almost done!": "Melkein valmis!",
+    "Minimalist Episode Details": "Minimalistiset jakson tiedot",
+    "Show each episode's description, runtime and progress on Minimalist's episode cards.": "Näytä kunkin jakson kuvaus, kesto ja katselun eteneminen Minimalistin jaksokorteissa.",
+    "Use the Theme's Layout": "Käytä teeman asettelua",
+    "The theme lays out this page its own way, in place of the style above": "Teema muotoilee tämän sivun omalla tavallaan edellä esitetyn tyylin sijaan",
+    "Details Page Layout": "Tietosivun ulkoasu",
+    "Media Bar Layout": "Media palkin Asettelu",
+    "Person Page Layout": "Henkilön sivun asettelu"
 }
