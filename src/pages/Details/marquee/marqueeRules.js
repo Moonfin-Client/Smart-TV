@@ -120,14 +120,40 @@ export const marqueeStub = (item, { next, runtime } = {}) => {
 export const marqueeAlbumResumeIndex = (tracks) =>
   (tracks || []).findIndex((x) => !played(x) && (started(x) || ((x.UserData && x.UserData.PlayedPercentage) || 0) > 0))
 
+// The line under a playlist entry's title: a film's year, an episode's show and number, a track's
+// artist and album.
+export const marqueeEntryLine = (item) => {
+  const t = item && item.Type
+  const year = item && item.ProductionYear ? String(item.ProductionYear) : ''
+  let parts
+  if (t === 'Movie') parts = [$L('Movie'), year]
+  else if (t === 'Episode') parts = [item.SeriesName || '', marqueeEpisodeCode(item) || (item.IndexNumber != null ? $L('E{episode}').replace('{episode}', item.IndexNumber) : '')]
+  else if (t === 'Audio') parts = [(marqueeAlbumArtist(item) || {}).name || '', item.Album || '']
+  else parts = [year]
+  return parts.filter(Boolean).join(' · ')
+}
+
+// The shape of a playlist entry's thumbnail, width over height.
+export const marqueeEntryAspect = (item) => {
+  const t = item && item.Type
+  if (t === 'Movie' || t === 'Series' || t === 'BoxSet') return 2 / 3
+  if (t === 'Episode' || t === 'Video' || t === 'MusicVideo' || t === 'TvChannel') return 16 / 9
+  return 1
+}
+
+// The track an album that's been started resumes on, marked in its list, or -1.
+export const marqueeAlbumCurrent = (album, tracks) => {
+  const ud = (album && album.UserData) || {}
+  return ud.PlaybackPositionTicks > 0 || ud.PlayedPercentage > 0 ? marqueeAlbumResumeIndex(tracks) : -1
+}
+
 // On a music or playlist page the stub shows the track an album resumes on or its track count, an
 // artist's album count, or a playlist's item count.
 export const marqueeMusicStub = (item, { tracks = [], albums = [] } = {}) => {
   const t = item && item.Type
   if (t === 'MusicAlbum') {
     if (!tracks.length) return null
-    const ud = item.UserData || {}
-    const at = ud.PlaybackPositionTicks > 0 || ud.PlayedPercentage > 0 ? marqueeAlbumResumeIndex(tracks) : -1
+    const at = marqueeAlbumCurrent(item, tracks)
     return at >= 0 ? $L('Track {number}').replace('{number}', at + 1) : counted(tracks.length, '1 track', '{count} tracks')
   }
   if (t === 'MusicArtist') return albums.length ? counted(albums.length, '1 album', '{count} albums') : null

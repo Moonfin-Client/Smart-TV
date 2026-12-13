@@ -39,7 +39,7 @@ import { frostInfo, frostSeerrGroups, frostSeerrStatus } from '../frost/frostRul
 import { frostColors, groupsTab, wa } from '../frost/layout.js'
 import { reviewMeta, reviewPreview } from '../../../utils/tmdbReviews.js'
 import {
-  MARQUEE_BUTTON_CAP, marqueeAlbumArtist, marqueeByline, marqueeDefaultPick, marqueeEpisodeCode, marqueeEpisodeTitle, marqueeFilmStub,
+  MARQUEE_BUTTON_CAP, marqueeAlbumArtist, marqueeAlbumCurrent, marqueeByline, marqueeEntryAspect, marqueeEntryLine, marqueeDefaultPick, marqueeEpisodeCode, marqueeEpisodeTitle, marqueeFilmStub,
   marqueeHasCover, marqueeKicker, marqueeKickerNote, marqueeMusicStub, marqueePersonLine, marqueePersonTitleCount, marqueePersonTitles,
   marqueePlaylistKinds, marqueeSeasonEpisodes, marqueeSeasonTabs, marqueeSeerrCredits, marqueeSeerrStatusParts, marqueeSeerrStub, marqueeStub,
   marqueeTabLabel, marqueeTabsFor, marqueeVisibleTabs, takeMarqueeOpenOn,
@@ -64,6 +64,10 @@ const OVERVIEW_ID = 'marquee-overview'
 const GROUPS_ID = 'marquee-groups'
 const RETRY_ID = 'marquee-retry'
 const TRACKS_ID = 'marquee-tracks'
+// A playlist entry's row, and its thumbnail's height inside a 16:9 slot.
+const ENTRY_H = 96
+const ENTRY_THUMB_H = 80
+const ENTRY_SLOT = Math.round((ENTRY_THUMB_H * 16) / 9)
 const BIO_ID = 'marquee-bio'
 const SEASONS_ID = 'marquee-seasons'
 const EPISODES_PREFIX = 'marquee-eps-'
@@ -174,6 +178,8 @@ export default function Marquee(props) {
         m.artistAlbums = []
         m.artistFor = null
         if (refs.cells) refs.cells.resetCur()
+        // The list starts on its marked track the first time it's entered.
+        m.cellsFresh = true
         // A season or episode page sent here opens on its season with the episode picked.
         const openOn = it.Type === 'Series' ? takeMarqueeOpenOn(it.Id) : null
         if (openOn && openOn.seasonId) {
@@ -265,15 +271,31 @@ export default function Marquee(props) {
     const name = m.artist ? m.artist.Name : (marqueeAlbumArtist(it) || {}).name
     return titlesRow(v, 'marquee-artist', name || '', list, SQUARE, (x) => (x.Type === 'MusicAlbum' ? yearLine(x) : ''), { start: at < 0 ? 0 : at + (m.artist ? 1 : 0) })
   }
-  // Uses Modern's track rows, split into two columns that read down for an album.
+  // Uses Modern's track rows, split into two columns that read down for an album. A started album
+  // marks the track Play resumes on, and the list is entered there.
   const trackCells = (it, tracks, W, columns) => {
     if (!tracks.length) return []
-    const laid = layoutTab('tracks', { contentW: W, tracks, item: it, playlistBar: null }).cells
+    const at = it.Type === 'MusicAlbum' ? marqueeAlbumCurrent(it, tracks) : -1
+    const laid = layoutTab('tracks', { contentW: W, tracks, item: it, playlistBar: null }).cells.map((c) => (c.idx === at ? { ...c, current: true } : c))
     if (columns < 2) return laid
     const rows = Math.ceil(laid.length / 2)
     const w = (W - 36) / 2
     return laid.map((c, i) => ({ ...c, x: i < rows ? 0 : w + 36, y: (i % rows) * (c.h + 4), row: i % rows, w, durationX: c.durationX - c.w + w }))
   }
+  // A playlist lists its entries one to a row, each with its thumbnail (a track without its own art
+  // takes its album's cover) and a line under its title.
+  const playlistCells = (v, tracks, W) =>
+    trackCells(v.item, tracks, W, 1).map((c, i) => {
+      const x = c.item
+      const art = (id, tag) => getImageUrl(x._serverUrl || v.server, id, 'Primary', { maxHeight: 160, quality: 80, tag })
+      const tag = x.ImageTags && x.ImageTags.Primary
+      const thumb = tag ? art(x.Id, tag) : x.AlbumId && x.AlbumPrimaryImageTag ? art(x.AlbumId, x.AlbumPrimaryImageTag) : ''
+      const line = marqueeEntryLine(x)
+      return {
+        ...c, y: i * (ENTRY_H + 4), h: ENTRY_H, artist: '', thumb, thumbW: ENTRY_SLOT, thumbH: ENTRY_THUMB_H,
+        imgW: Math.min(ENTRY_THUMB_H * marqueeEntryAspect(x), ENTRY_SLOT), line, lineFont: fontFor(line),
+      }
+    })
   // Places the synopsis, which opens in place once it runs past `lines`, and returns the height it takes.
   const putSynopsis = (text, x, at, w, lines) => {
     if (!text) {
@@ -615,7 +637,7 @@ export default function Marquee(props) {
         } else if (type === 'Person') add(titlesRow(v, 'marquee-films', $L('Filmography'), sortFilmography(marqueePersonTitles(lists.similar, mv), s.personPageSortOption), POSTER, roleLine))
         else if (type === 'MusicArtist') add(titlesRow(v, 'marquee-albums', $L('Albums'), byYear(lists.artistAlbums), SQUARE, yearLine))
         else if (type === 'MusicAlbum') listing = { title: $L('Tracks'), cells: trackCells(it, lists.albumTracks, W, 2) }
-        else if (type === 'Playlist') listing = { title: $L('Items'), cells: trackCells(it, playlist, W, 1) }
+        else if (type === 'Playlist') listing = { title: $L('Items'), cells: playlistCells(v, playlist, W) }
         else if (type === 'Book' || type === 'AudioBook') {
           add(seriesBooksRow(v))
           if (type === 'AudioBook') add(byId(CHAPTERS_ID))
@@ -783,6 +805,10 @@ export default function Marquee(props) {
     if (id === OVERVIEW_ID && !(ov().show && ov().box && ov().box.canToggle)) return false
     if (id !== 'tabs' && id !== 'strip' && id !== OVERVIEW_ID && !m.pos[id]) return false
     if (id === 'strip' && !untrack(strip).buttons.length && m.v && m.v.seerrDone) return false
+    if (id === TRACKS_ID && m.cellsFresh && refs.cells) {
+      m.cellsFresh = false
+      refs.cells.setCur(refs.cells.entry())
+    }
     focusZone(id)
     if (id === 'tabs' || id === 'strip' || id === OVERVIEW_ID) {
       setScroll(0)
