@@ -43,6 +43,7 @@ import { freshOtherOwners, ownersCoverServer, sharedDeleteText } from '../../../
 import * as settings from '../../../state/settings.js'
 import { parseHiddenMap } from '../../../state/homeRows.js'
 import { router } from '../../../app/router.js'
+import { detailsData } from '../../../state/libraryRoutes.js'
 import { collectionSortOptions } from '../../../pages/Details/nouveau/nouveauCollectionSort.js'
 import { TRANSCODE_QUALITIES } from '../../../pages/Details/detailsMedia.js'
 import { fetchItem, loadTrailerChoices } from '../../../pages/Details/load.js'
@@ -238,6 +239,7 @@ export default function DetailModals(props) {
         h.openIdentify(tvChild ? { Id: item.SeriesId, Type: 'Series', Name: item.SeriesName, ProductionYear: null } : item)
       } else if (id === 'changeArtwork') h.openArtwork(item)
       else if (id === 'goToSeries') router.to(`/details/${item.SeriesId}`)
+      else if (id === 'goToSeason') router.to(`/details/${item.SeasonId}`, detailsData(item))
     } catch (e) {
       toast($L('Action failed: {err}').replace('{err}', (e && e.message) || ''))
     }

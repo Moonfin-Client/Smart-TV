@@ -56,4 +56,16 @@ assert.deepEqual(nouveauMetaPieces({ ...movie, order: ['runtimeAndSeasons', 'yea
 // Every type but a series says when it would end.
 assert.deepEqual(nouveauMetaPieces({ ...movie, endsAt: 'Ends at 21:34' }), ['2020', 'PG', '2h', 'Ends at 21:34'])
 assert.deepEqual(nouveauMetaPieces({ ...movie, item: { Type: 'Series' }, seasonCount: 2, endsAt: 'Ends at 21:34' }), ['2020', 'PG', '2 Seasons'])
+// A season page opens from the seasons, from an episode before they're read, and never on itself.
+const { seasonPageId } = await import('./nouveauSeasons.js')
+const ep = (season) => ({ ParentIndexNumber: season, SeasonId: `s${season}` })
+const show = { Id: 'show', Type: 'Series' }
+const lists = { seasons: [{ Id: 's1', IndexNumber: 1 }, { Id: 's2', IndexNumber: 2 }], seriesEpisodes: [ep(1), ep(2)] }
+assert.equal(seasonPageId(show, lists, 2), 's2')
+assert.equal(seasonPageId(show, { ...lists, seasons: [] }, 2), 's2')
+assert.equal(seasonPageId(show, lists, 3), null)
+assert.equal(seasonPageId(show, lists, null), null)
+assert.equal(seasonPageId({ Id: 's2', Type: 'Season' }, { seasons: [], episodes: [ep(2)] }, 2), null)
+// An episode with no season number counts as a special, the way the tabs group it.
+assert.equal(seasonPageId(show, { seasons: [], seriesEpisodes: [{ SeasonId: 's0' }] }, 0), 's0')
 console.log('nouveau ok')

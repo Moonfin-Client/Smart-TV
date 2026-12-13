@@ -676,8 +676,7 @@ export default function Nouveau(props) {
     if (want && want !== id && seasonsRef) seasonsRef.select(want)
   }
   const onTabEnter = (id) => {
-    // Picking the open season again leaves its rail where it is.
-    if (id === untrack(season).active) return
+    if (id === untrack(season).active) return p.openSeason(Number(id))
     m.picked = Number(id)
     layout()
     const r = railOf('rail:episodes')

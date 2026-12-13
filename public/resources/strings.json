@@ -3504,5 +3504,6 @@
     "The server is converting the video to stay under the streaming limit.": "The server is converting the video to stay under the streaming limit.",
     "The server is converting the audio to stay under the streaming limit.": "The server is converting the audio to stay under the streaming limit.",
     "The server is converting this file to stay under the streaming limit.": "The server is converting this file to stay under the streaming limit.",
-    "Still searching {sources}": "Still searching {sources}"
+    "Still searching {sources}": "Still searching {sources}",
+    "Go to Season": "Go to Season"
 }

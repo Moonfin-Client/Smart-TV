@@ -69,6 +69,7 @@ export const itemMenuActions = (item, {
   if (((artworkType && isJellyfin) || (isSilo && SILO_ADMIN_TYPES.indexOf(type) >= 0)) && isAdmin) {
     out.push({ id: 'changeArtwork', icon: 'artwork', label: $L('Change Artwork') })
   }
+  if (type === 'Episode' && item.SeasonId) out.push({ id: 'goToSeason', icon: 'videoLibraryOutlined', label: $L('Go to Season') })
   if (type === 'Episode' && hasSeries) out.push({ id: 'goToSeries', icon: 'series', label: $L('Go to Series') })
   return out
 }

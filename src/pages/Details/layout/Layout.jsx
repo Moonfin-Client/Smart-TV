@@ -639,6 +639,7 @@ export default function Layout(props) {
             tokens={tokens()}
             onEpisodesEdge={onPartEdge}
             onSeasonShown={p.pickSeason}
+            onSeasonOpen={p.openSeason}
             onEpisodeSelect={(e) => p.onCellSelect({ kind: 'episode', item: e })}
             onEpisodeLong={(e) => p.onCellLong({ item: e, kind: 'card' })}
             onEpisodesResize={() => layout()}

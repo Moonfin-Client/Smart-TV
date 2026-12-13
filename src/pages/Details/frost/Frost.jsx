@@ -593,8 +593,9 @@ export default function Frost(props) {
     if (key.indexOf(':pill:') > 0) {
       const pill = untrack(pills)[Number(key.split(':')[2])]
       if (!pill) return
-      if (pill.season != null) season = pill.season
-      else segment = pill.segment
+      if (pill.season == null) segment = pill.segment
+      else if (pill.selected) return props.page.openSeason(pill.season)
+      else season = pill.season
       delete memory[m.tab]
       drawTab()
       return

@@ -30,8 +30,9 @@ import { pointerFocus } from '../../../app/pointer.js'
 // top), enterTabs(at) and enterRail().
 // Calls onEpisodesEdge(dir) ('up' off the top part, 'down' off the rail, 'left' as above),
 // onEpisodeSelect(ep) on OK, onEpisodeLong(ep) on a held OK when given, onEpisodesFocus({y, h}) as
-// a part takes focus, in section pixels, onEpisodesResize(h) when a picked season changes it, and
-// onSeasonShown(number) on every draw with the season the rail shows.
+// a part takes focus, in section pixels, onEpisodesResize(h) when a picked season changes it,
+// onSeasonShown(number) on every draw with the season the rail shows, and onSeasonOpen(number) when
+// OK lands on the season that's already showing.
 const SMALL = { w: 266, gap: 20, barH: 63, barGap: 18 }
 const LARGE = { gap: 34, barH: 73, barGap: 10 }
 // The card title steps up a size from this width.
@@ -291,6 +292,10 @@ export default function Episodes(props) {
     const h = m.d ? draw(m.d) : 0
     if (props.onEpisodesResize) props.onEpisodesResize(h)
   }
+  const enterTab = (id) => {
+    if (id !== active()) return pick(id)
+    if (props.onSeasonOpen) props.onSeasonOpen(Number(id))
+  }
 
   // A held OK opens the card's menu, so a card acts on release.
   const hold = holdPress()
@@ -349,7 +354,11 @@ export default function Episodes(props) {
         return true
       }}
       onEnter={() => {
-        if (m.part !== 'rail') return true
+        if (m.part !== 'rail') {
+          const tab = props.large && tabs()[tabCur()]
+          if (tab) enterTab(tab.id)
+          return true
+        }
         const ep = m.list[cur()]
         if (!ep) return true
         if (!props.onEpisodeLong) {
@@ -380,7 +389,7 @@ export default function Episodes(props) {
         maxW={rw()}
         tokens={props.tokens}
         onTabFocus={(id) => (m.lastTab = Math.max(0, tabs().findIndex((tab) => tab.id === id)))}
-        onTabEnter={pick}
+        onTabEnter={enterTab}
       />
       <view alpha={props.large && tabs().length ? 1 : 0} width={barW()} height={73}>
         <view width={barW()} height={73} borderRadius={square() ? 0 : 36.5} color={t().os(0.08)} />
@@ -431,6 +440,7 @@ export default function Episodes(props) {
           color="#00000001"
           border={{ width: 4, color: hex(t().focus) }}
           alpha={barFocused() ? 1 : 0}
+          pointerSkip
         />
       </view>
       <view y={box().railY} width={viewW()} height={box().railH} clipping>

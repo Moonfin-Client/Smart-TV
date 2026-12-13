@@ -93,6 +93,7 @@ import { drawsStage } from './stage/stageRules.js'
 import { seerrSeasonCards } from './stage/stops.js'
 import { marqueeSeasonEpisodes, setMarqueeOpenOn } from './marquee/marqueeRules.js'
 import { frostSeason } from './frost/frostRules.js'
+import { seasonPageId } from './nouveau/nouveauSeasons.js'
 import { STYLES, MODALS } from './parts.js'
 import { detailSettingsStyle, detailsTree, personTree } from '../../state/themeTrees.js'
 import { pickScreen, routeType } from './screenPick.js'
@@ -1449,6 +1450,10 @@ export default function Details(props) {
     // What this page lists lives on its server.
     router.to(`/${kind}/${it.Id}`, kind === 'details' ? detailsData(it._serverUrl ? it : props.server) : {})
   }
+  const openSeason = (number) => {
+    const id = seasonPageId(m.item, m.lists, number)
+    if (id) open({ Id: id })
+  }
   const playItem = (target, resume, extra) => {
     const ticks = resume ? (target.UserData && target.UserData.PlaybackPositionTicks) || 0 : 0
     router.to(`/player/${target.Id}`, { startPositionTicks: ticks, resume: !!resume, ...(extra || {}), ...detailsData(props.server) })
@@ -1662,6 +1667,7 @@ export default function Details(props) {
     pickView,
     pickSeason,
     open,
+    openSeason,
     playItem,
     playCard,
     removeCard,
