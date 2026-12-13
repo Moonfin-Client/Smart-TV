@@ -2608,5 +2608,6 @@
     "{title} said yes": "{title} evet dedi",
     "{title} said not now": "{title} şimdi olmaz dedi",
     "Nobody answered. You can ask again later.": "Kimse cevap vermedi. Daha sonra tekrar sorabilirsin.",
-    "The message didn't go through. Try again.": "Mesaj gitmedi. Tekrar dene."
+    "The message didn't go through. Try again.": "Mesaj gitmedi. Tekrar dene.",
+    "Couldn't update the profile picture": "Profil resmi güncellenemedi"
 }
