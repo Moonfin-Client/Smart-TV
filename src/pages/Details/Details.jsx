@@ -1605,12 +1605,12 @@ export default function Details(props) {
     }
   }
   // A list plays on from the picked entry, with only what the same player can take. A playlist's entries go along,
-  // so the player can list its queue.
+  // so the player can list its queue. A started video picks up where it was left, a song starts at the top.
   const playFromList = (list, entry) => {
     if (!entry) return
     const audio = entry.MediaType === 'Audio'
     const queue = list.filter((x) => (x.MediaType === 'Audio') === audio).map((x) => x.Id)
-    playItem(entry, false, { queue: queue.slice(queue.indexOf(entry.Id)), ...(m.item.Type === 'Playlist' ? { queueItems: list } : null) })
+    playItem(entry, !audio && shouldResumeTarget(entry), { queue: queue.slice(queue.indexOf(entry.Id)), ...(m.item.Type === 'Playlist' ? { queueItems: list } : null) })
   }
   const shuffle = async (target) => {
     const it = target || m.item
