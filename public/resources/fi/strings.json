@@ -3808,5 +3808,6 @@
     "The theme lays out this page its own way, in place of the style above": "Teema muotoilee tämän sivun omalla tavallaan edellä esitetyn tyylin sijaan",
     "Details Page Layout": "Tietosivun ulkoasu",
     "Media Bar Layout": "Media palkin Asettelu",
-    "Person Page Layout": "Henkilön sivun asettelu"
+    "Person Page Layout": "Henkilön sivun asettelu",
+    "Couldn't update the profile picture": "Profiilikuvaa ei voitu päivittää"
 }
