@@ -229,6 +229,7 @@ export default function FileInfo(props) {
               Container: src.Container != null ? src.Container : ms.Container,
               Bitrate: src.Bitrate != null ? src.Bitrate : ms.Bitrate,
               MediaStreams: src.MediaStreams && src.MediaStreams.length ? src.MediaStreams : ms.MediaStreams,
+              TranscodingUrl: src.TranscodingUrl,
             },
             deviceProfile: result.deviceProfile,
             settings: s,

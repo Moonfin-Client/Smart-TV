@@ -3497,5 +3497,11 @@
     "Nobody answered. You can ask again later.": "Nobody answered. You can ask again later.",
     "The message didn't go through. Try again.": "The message didn't go through. Try again.",
     "Words on screen": "Words on screen",
-    "Almost done!": "Almost done!"
+    "Almost done!": "Almost done!",
+    "File bitrate ({fileBitrate}) exceeds the streaming limit set on the server ({maxBitrate}).": "File bitrate ({fileBitrate}) exceeds the streaming limit set on the server ({maxBitrate}).",
+    "File bitrate exceeds the streaming limit.": "File bitrate exceeds the streaming limit.",
+    "The server is converting the video and audio to stay under the streaming limit.": "The server is converting the video and audio to stay under the streaming limit.",
+    "The server is converting the video to stay under the streaming limit.": "The server is converting the video to stay under the streaming limit.",
+    "The server is converting the audio to stay under the streaming limit.": "The server is converting the audio to stay under the streaming limit.",
+    "The server is converting this file to stay under the streaming limit.": "The server is converting this file to stay under the streaming limit."
 }
