@@ -2,7 +2,7 @@
 // server items, so the templates only read plain fields.
 import $L from '../../../services/i18n.js'
 import { getImageUrl, toAbsoluteImageUrl } from '../../../utils/helpers.js'
-import { showsWatchedCheck } from '../../../utils/playedState.js'
+import { showsProgressBar, showsWatchedCheck } from '../../../utils/playedState.js'
 import { serverCountOf } from '../../../utils/mergedCopies.js'
 import { isUnownedSeerrTitle, seerrThumbUrl, seerrWideArtUrl } from '../../../utils/tmdbThumb.js'
 import { getServerUrl } from '../../../services/jellyfinApi.js'
@@ -57,7 +57,7 @@ const indicators = (it, s, hideProgress, hideCount) => {
   const progress = hideProgress ? 0 : ud.PlayedPercentage || 0
   const unplayed = hideCount ? 0 : ud.UnplayedItemCount
   return {
-    progress: show && progress > 0 ? Math.min(100, progress) / 100 : 0,
+    progress: show && showsProgressBar(progress) ? progress / 100 : 0,
     played: show && showsWatchedCheck(it),
     count: show && behavior !== 'hideCount' && !ud.Played && unplayed > 0 ? String(unplayed) : '',
     fav: !!ud.IsFavorite,

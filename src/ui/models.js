@@ -1,6 +1,7 @@
 // Server items mapped once into what a card draws, so templates only read plain fields.
 import { posterUrl, thumbUrl, backdropUrl } from './images.js'
 import { fontFor } from './text.js'
+import { showsProgressBar } from '../utils/playedState.js'
 
 const episodeLabel = (it) =>
   it.ParentIndexNumber != null && it.IndexNumber != null ? `S${it.ParentIndexNumber}:E${it.IndexNumber}` : ''
@@ -16,7 +17,7 @@ const cardSubtitle = (it) => {
 
 const progressOf = (it) => {
   const ud = it.UserData || {}
-  if (ud.PlayedPercentage) return Math.max(0, Math.min(1, ud.PlayedPercentage / 100))
+  if (ud.PlayedPercentage) return showsProgressBar(ud.PlayedPercentage) ? ud.PlayedPercentage / 100 : 0
   if (ud.PlaybackPositionTicks && it.RunTimeTicks) return Math.min(1, ud.PlaybackPositionTicks / it.RunTimeTicks)
   return 0
 }
