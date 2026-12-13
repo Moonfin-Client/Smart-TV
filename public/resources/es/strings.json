@@ -2681,5 +2681,20 @@
     "Lithuanian": "Lituano",
     "Loadout": "Carga",
     "Loading genres...": "Cargando géneros...",
-    "Loading lyrics...": "Cargando la letra..."
+    "Loading lyrics...": "Cargando la letra...",
+    "Loading themes…": "Cargando temas…",
+    "Loading users...": "Cargando usuarios...",
+    "Local Account": "Cuenta local",
+    "Local Language Only": "Solo en Idioma Local",
+    "Local username or email": "Nombre de usuario o correo electrónico local",
+    "Locked": "Bloqueado",
+    "Login failed. Please try again.": "Error al iniciar sesión. Inténtalo de nuevo.",
+    "Longest single item": "Elemento individual más largo",
+    "Lossless": "Sin pérdidas",
+    "Lost connection to server": "Se perdió la conexión con el servidor",
+    "MDBList": "Lista MDB",
+    "Macedonian": "Macedonio",
+    "Make sure the media folders are writable by the Jellyfin system user on your host.": "Asegúrese de que el usuario del sistema Jellyfin de su equipo tenga permisos de escritura en las carpetas multimedia.",
+    "Malayalam": "Malasio",
+    "Mark all as read": "Marcar todo como leído"
 }
