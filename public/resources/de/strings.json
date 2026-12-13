@@ -3676,5 +3676,12 @@
     "The theme lays out this page its own way, in place of the style above": "Das Theme gestaltet diese Seite auf eigene Weise, anstelle des oben gewählten Stils",
     "Use the Theme's Layout": "Layout des Themes verwenden",
     "Details Page Layout": "Layout der Detailseite",
-    "Person Page Layout": "Layout der Personenseite"
+    "Person Page Layout": "Layout der Personenseite",
+    "Choose an avatar": "Avatar auswählen",
+    "Animals": "Tiere",
+    "Use this avatar": "Diesen Avatar verwenden",
+    "Keep your current picture": "Aktuelles Bild behalten",
+    "Your picture now": "Dein aktuelles Bild",
+    "Profile picture updated": "Profilbild aktualisiert",
+    "Couldn't update the profile picture": "Profilbild konnte nicht aktualisiert werden"
 }
