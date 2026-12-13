@@ -3579,5 +3579,6 @@
     "The message didn't go through. Try again.": "El mensaje no se pudo enviar. Intentá de nuevo.",
     "Words on screen": "Palabras en pantalla",
     "Almost done!": "¡Casi terminamos!",
-    "{count} devices are no longer registered and were removed.": "{count} dispositivos ya no están registrados y se quitaron."
+    "{count} devices are no longer registered and were removed.": "{count} dispositivos ya no están registrados y se quitaron.",
+    "Couldn't update the profile picture": "No se pudo actualizar la foto de perfil"
 }
