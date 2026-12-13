@@ -245,14 +245,15 @@ export default function Marquee(props) {
     items.length
       ? { id, title, kind: 'poster', ...shape, menu: true, ...extra, entries: items.map((x, i) => ({ ...poster(v.server, v.settings, Boolean(x._seerr))(x, i), subtitle: sub ? sub(x) : '' })) }
       : null
-  // A book's series row opens on the book itself. An audiobook's series has square covers.
+  // A book's series row opens on the book itself. An audiobook's series has square covers. A book
+  // opened on its own has the series Details looked up for it.
   const seriesBooksRow = (v) => {
     const series = v.bookSeriesItem
-    const books = (series && series.Members) || []
+    const books = (series && series.Members) || v.lists.seriesBooks || []
     if (books.length < 2) return null
     const it = v.item
     const at = books.findIndex((b) => b.Id === it.Id)
-    const row = titlesRow(v, 'marquee-books', it.SeriesName || series.Name || '', books, it.Type === 'AudioBook' ? SQUARE : POSTER, yearLine, { start: Math.max(0, at) })
+    const row = titlesRow(v, 'marquee-books', it.SeriesName || (series && series.Name) || '', books, it.Type === 'AudioBook' ? SQUARE : POSTER, yearLine, { start: Math.max(0, at) })
     row.entries.forEach((e) => (e.picked = e.raw.Id === it.Id))
     return row
   }

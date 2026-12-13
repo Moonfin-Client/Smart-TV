@@ -361,6 +361,8 @@ export default function Details(props) {
     // Minimalist only outside Kids Mode, so the scan for them is skipped there.
     const sty = styleOf(item)
     ctx.wantsCollections = !props.quickLook && showsSection('collections') && ['v9', 'kids'].indexOf(sty) < 0 && !(sty === 'v5' && isKidsMode(s))
+    // Marquee finds a book's series itself when the page wasn't opened from it.
+    ctx.wantsBookSeries = sty === 'v10' && !m.bookSeries
     // The ratings line, and a show's next episode badge, come in with the rest rather than a moment after.
     let lateLines = item.Type === 'Series' ? 2 : 1
     const lateLineIn = () => {
