@@ -9,6 +9,7 @@ import { getUserImageUrl, refreshSavedSiloAvatars } from '../../../services/jell
 import * as multiServerManager from '../../../services/multiServerManager.js'
 import * as settings from '../../../state/settings.js'
 import { loadServers } from '../../../state/auth.js'
+import { avatarsAvailable } from '../../../state/avatars.js'
 import { getStore } from '../../../state/store.js'
 
 const BRAND_NAMES = { jellyfin: 'Jellyfin', emby: 'Emby', plex: 'Plex', silo: 'Silo' }
@@ -26,9 +27,10 @@ const sorted = (list) => {
 
 // The account menu, opened from the nav's avatar: Switch User over a dark scrim, every saved
 // account in the profile carousel (the active one ticked and marked Active), and Add User, Select
-// Server, Sign Out and, when anyone else is saved, Sign Out All Users. It's drawn in the theme's
-// accent. It loads the accounts and takes focus as it mounts, keeps every key, and tells the
-// holder what was picked through onAccountMenu(action, account), Back being 'close'.
+// Server, Choose an avatar when the server offers it, Sign Out and, when anyone else is saved,
+// Sign Out All Users. It's drawn in the theme's accent. It loads the accounts and takes focus as it
+// mounts, keeps every key, and tells the holder what was picked through
+// onAccountMenu(action, account), Back being 'close'.
 // shortcut: there's no Remove User here, since earlier versions only offered it to a pointer.
 export default function AccountMenu(props) {
   const store = getStore()
@@ -36,6 +38,7 @@ export default function AccountMenu(props) {
   const [start, setStart] = createSignal(0)
   const [signedIn, setSignedIn] = createSignal('')
   const [others, setOthers] = createSignal(false)
+  const [canAvatar, setCanAvatar] = createSignal(false)
   const colors = switcherColors()
   let carousel
   let pills
@@ -45,8 +48,9 @@ export default function AccountMenu(props) {
     const list = [
       { id: 'addUser', label: $L('Add User'), icon: 'person' },
       { id: 'addServer', label: $L('Select Server'), icon: 'home' },
-      { id: 'signOut', label: $L('Sign Out') },
     ]
+    if (canAvatar()) list.push({ id: 'avatar', label: $L('Choose an avatar') })
+    list.push({ id: 'signOut', label: $L('Sign Out') })
     if (others()) list.push({ id: 'signOutAll', label: $L('Sign Out All Users'), danger: true })
     return list
   }
@@ -93,6 +97,8 @@ export default function AccountMenu(props) {
     // offered for more than that.
     setOthers(me ? list.some((s) => s !== me && !multiServerManager.sameSiloHousehold(s, me)) : list.length > 1)
     setSignedIn(me ? $L('Signed in as {user} on {server}').replace('{user}', me.username || '').replace('{server}', me.name || '') : '')
+    // Slow or failed, Choose an avatar just stays out of the pills.
+    avatarsAvailable().then(setCanAvatar, () => setCanAvatar(false))
     open = true
     carousel.setIndex(start())
     if (items().length) carousel.setFocus()

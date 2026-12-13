@@ -195,16 +195,19 @@ export default function Reel(props) {
           </text>
         </view>
         <view>
-          <Show when={avatar()}>
-            <view
-              x={42}
-              y={39}
-              width={57}
-              height={57}
-              borderRadius={28.5}
-              src={avatar()}
-              textureOptions={{ resizeMode: { type: 'cover' } }}
-            />
+          {/* A fresh node per picture, since webOS once left a swapped src loaded but never drawn. */}
+          <Show when={avatar()} keyed>
+            {(src) => (
+              <view
+                x={42}
+                y={39}
+                width={57}
+                height={57}
+                borderRadius={28.5}
+                src={src}
+                textureOptions={{ resizeMode: { type: 'cover' } }}
+              />
+            )}
           </Show>
         </view>
         <text
