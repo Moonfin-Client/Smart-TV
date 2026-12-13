@@ -63,6 +63,9 @@ const CARET_BLINK_MS = 530
 const TABS_Y = 268
 const CONTENT_Y = 355
 const GRID_Y = 383
+// The "Still searching" line under the tabs, and the room it takes above the results.
+const STILL_H = 36
+const STILL_ROOM = STILL_H + 12
 const ROW_GAP = 40
 const CARD_GAP = 20
 const CHIPS_Y = 365
@@ -237,6 +240,13 @@ export default function Search(props) {
   const totalCount = () =>
     groups().reduce((sum, g) => sum + g.items.length, 0) + seerrResults().length + gameResults().length + smartItems().length + smartSeerr().length
   const hasResults = () => totalCount() > 0
+  // Names the sources still out, the way their rows and tabs do.
+  const stillSearching = createMemo(() => {
+    const pending = [seerrPending() && seerrLabel(), gamesPending() && $L('Games')].filter(Boolean)
+    return pending.length ? $L('Still searching {sources}').replace('{sources}', pending.join(' · ')) : ''
+  })
+  const stillLine = () => (hasResults() ? stillSearching() : '')
+  const stillRoom = () => (stillLine() ? STILL_ROOM : 0)
   const tabs = createMemo(() => {
     const list = []
     if (seerrResults().length) list.push({ id: 'seerr', label: `${seerrLabel()}: ${seerrResults().length}` })
@@ -302,7 +312,7 @@ export default function Search(props) {
   const rowTops = createMemo(() => {
     const active = activeRow()
     const heights = rowHeights()
-    let y = CONTENT_Y
+    let y = CONTENT_Y + stillRoom()
     return rows().map((r) => {
       const top = y
       y += (Math.abs(r.i - active) <= 1 ? heights[r.i] : r.ph) + ROW_GAP
@@ -328,7 +338,7 @@ export default function Search(props) {
     const cellW = (cards[0] ? cards[0].w : 157) + CARD_GAP
     const columns = Math.max(1, Math.floor((1920 - lft - 120 + CARD_GAP) / cellW))
     // Each wrapped line is as tall as its tallest card, 30 apart.
-    let y = GRID_Y
+    let y = GRID_Y + stillRoom()
     for (let at = 0; at < cards.length; at += columns) {
       const line = cards.slice(at, at + columns)
       const lineH = line.reduce((m, c) => Math.max(m, c.h), 0)
@@ -924,6 +934,16 @@ export default function Search(props) {
           alpha={hasResults() ? 1 : 0}
           onTabSelect={onTabSelect}
         />
+        <view>
+          <Show when={stillLine()}>
+            <view x={left() + 60} y={CONTENT_Y}>
+              <Spinner size={STILL_H} />
+              <text fontFamily={font} fontSize={18} lineHeight={33} x={STILL_H + 10} y={(STILL_H - 33) / 2 + shift18} color={theme().os(0.7)}>
+                {stillLine()}
+              </text>
+            </view>
+          </Show>
+        </view>
         <view onCaptureEnter={hold.down} onCaptureEnterRelease={hold.up} onMenu={hold.menu}>
           <For each={rowsKeyed.keys()}>
             {(k) => {
@@ -994,7 +1014,7 @@ export default function Search(props) {
           <Show when={searching() && !hasResults()}>
             <Spinner x={middle() - 36} y={348} size={72} />
             <text fontFamily={font} fontSize={18} lineHeight={33} x={middle()} y={440 + shift18} mountX={0.5} color={theme().os(0.7)}>
-              {$L('Searching...')}
+              {(!loading() && stillSearching()) || $L('Searching...')}
             </text>
           </Show>
         </view>
