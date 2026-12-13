@@ -264,6 +264,13 @@ export const switchUser = async (serverId, userId) => {
   try {
     user = await jellyfinApi.api.getUserConfiguration()
   } catch (e) {
+    // A PIN set on another device after this one saved the profile: Silo asks for it, so the profile is saved as locked.
+    if (active.serverType === 'silo' && e?.code === 'profile_verification_required' && !active.siloHasPin) {
+      active.siloHasPin = true
+      lockedHere.add(lockKey(active.serverId, active.userId))
+      await multiServerManager.updateServer(active.serverId, null, active.userId, { siloHasPin: true })
+        .catch((err) => console.warn('[auth] the PIN was not saved', err))
+    }
     // A Silo profile with a PIN answers nothing until the PIN gate, next, unlocks it.
     if (active.serverType !== 'silo' || !active.siloHasPin) {
       jellyfinApi.setAuth(null, null)
@@ -274,6 +281,22 @@ export const switchUser = async (serverId, userId) => {
   }
   setSignedIn({ url: active.url, name: active.name, type: active.serverType, user })
   return true
+}
+
+// Silo profiles known to have a PIN. The app keeps this list until it closes, in case saving the flag failed.
+const lockedHere = new Set()
+const lockKey = (serverId, userId) => `${serverId}|${userId}`
+// Whether the saved profile is a Silo profile with a PIN.
+export const siloProfileLocked = (saved) => !!saved && saved.serverType === 'silo' && (saved.siloHasPin || lockedHere.has(lockKey(saved.serverId, saved.userId)))
+
+// Saves whether Silo says the signed-in profile has a PIN, so a PIN set or removed on another device counts here too.
+export const saveSiloHasPin = async (serverId, userId, has) => {
+  const active = await multiServerManager.getActiveServer().catch(() => null)
+  if (typeof has !== 'boolean' || active?.serverType !== 'silo' || active.serverId !== serverId || active.userId !== userId) return
+  if (!has) lockedHere.delete(lockKey(serverId, userId))
+  if (active.siloHasPin === has) return
+  await multiServerManager.updateServer(active.serverId, null, userId, { siloHasPin: has })
+    .catch((err) => console.warn('[auth] the PIN was not saved', err))
 }
 
 // Leaves the account without forgetting it, so it can be picked again (Time's up, Forgot PIN).

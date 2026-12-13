@@ -6,11 +6,11 @@ import {
   PIN_ACCEPTED, isSignInPinEnabled, markPinForgotten, refreshSignInPin, resetForgottenPin, signInPinChanges,
   signInPinFor, signInPinMessage, takeForgottenPin, takeProvedSignIn, verifySignInPin,
 } from '../../utils/signInPin.js'
-import { signInPinStillUnlocked } from '../../services/serverPinApi.js'
+import { getServerPinStatus, signInPinStillUnlocked } from '../../services/serverPinApi.js'
 import { deferThisLaunch, shouldRun } from '../../utils/setupWizardGate.js'
 import * as settings from '../settings.js'
 import { getStore } from '../store.js'
-import { forgetPrevious, leaveSession, readUser, returnToPrevious } from '../auth.js'
+import { forgetPrevious, leaveSession, readUser, returnToPrevious, saveSiloHasPin, siloProfileLocked } from '../auth.js'
 import { afterSignIn, settingsRead } from '../session.js'
 import { shellApp } from './shellState.js'
 
@@ -38,13 +38,17 @@ const checkPin = async () => {
   const proved = takeProvedSignIn(s.serverUrl, s.userId)
   const forgotten = takeForgottenPin(s.serverUrl, s.userId) && proved
   proof = { userId: s.userId, proved }
-  const before = pinRecord()
+  const saved = acct && acct.serverType === 'silo' ? await getActiveServer().catch(() => null) : null
+  if (saved) getServerPinStatus(acct).then((has) => saveSiloHasPin(saved.serverId, acct.userId, has)).catch(() => {})
+  const stored = pinRecord()
+  // The PIN prompt shows for a Silo profile known to have a PIN, even when Silo can't be reached now.
+  const before = siloProfileLocked(saved) && !isSignInPinEnabled(stored) ? { ...stored, server: true } : stored
   if (await signInPinStillUnlocked(acct)) {
-    refreshSignInPin(before, acct).then((next) => next !== before && savePin(next))
+    refreshSignInPin(before, acct).then((next) => next !== stored && savePin(next))
     return { gate: false }
   }
   const next = await refreshSignInPin(before, acct)
-  if (next !== before) savePin(next)
+  if (next !== stored) savePin(next)
   if (!isSignInPinEnabled(next)) return { gate: false }
   if (forgotten) {
     const outcome = await resetForgottenPin(next, acct, s.userId)
@@ -104,7 +108,7 @@ export const enterApp = async (router, picking = null) => {
   // The PIN check runs alongside the libraries' read, except for a Silo profile with a PIN.
   const pinCheck = checkPin()
   const active = await getActiveServer().catch(() => null)
-  startAfterPin = !!active && active.serverType === 'silo' && active.siloHasPin
+  startAfterPin = siloProfileLocked(active)
   if (!startAfterPin) await startAccount()
   const pin = await pinCheck
   if (pin.gate) router.to('/pin', { error: pin.error || '' }, { inHistory: false })

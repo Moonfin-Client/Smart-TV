@@ -166,6 +166,41 @@ await test('Adding a Silo household leaves the signed-in user active until the p
   assert.equal((await msm.getActiveServer()).userId, 'jf')
 })
 
+await test('A switch to a Silo profile whose PIN was set on another device leads to the PIN, not the sign-in', async () => {
+  const ids = await seed()
+  const { api } = await import('../services/jellyfinApi.js')
+  const read = api.getUserConfiguration
+  // Silo refuses to give out a locked profile's settings until its PIN is entered.
+  api.getUserConfiguration = async () => {
+    throw Object.assign(new Error('locked'), { code: 'profile_verification_required' })
+  }
+  try {
+    await signInAs(ids.silo, 'kid')
+    assert.equal((await msm.getActiveServer()).siloHasPin, true)
+    // Found locked even when saving that fails.
+    const saved = { ...(await msm.getActiveServer()), siloHasPin: false }
+    assert.equal(auth.siloProfileLocked(saved), true)
+    assert.equal(auth.siloProfileLocked({ ...saved, serverId: 'another server' }), false)
+  } finally {
+    api.getUserConfiguration = read
+  }
+})
+
+await test('A Silo profile follows a PIN removed on another device, and keeps its flag when Silo does not answer', async () => {
+  const ids = await seed()
+  await signInAs(ids.silo, 'kid')
+  await auth.saveSiloHasPin(ids.silo, 'kid', true)
+  assert.equal((await msm.getActiveServer()).siloHasPin, true)
+  await auth.saveSiloHasPin(ids.silo, 'kid', null)
+  assert.equal((await msm.getActiveServer()).siloHasPin, true)
+  await auth.saveSiloHasPin(ids.silo, 'other', false)
+  assert.equal((await msm.getActiveServer()).siloHasPin, true)
+  await auth.saveSiloHasPin('another server', 'kid', false)
+  assert.equal((await msm.getActiveServer()).siloHasPin, true)
+  await auth.saveSiloHasPin(ids.silo, 'kid', false)
+  assert.equal((await msm.getActiveServer()).siloHasPin, false)
+})
+
 await test('Back from a locked profile returns to the account from before, once', async () => {
   const ids = await seed()
   await signInAs(ids.jf, 'jf')
