@@ -3809,5 +3809,15 @@
     "Details Page Layout": "Tietosivun ulkoasu",
     "Media Bar Layout": "Media palkin Asettelu",
     "Person Page Layout": "Henkilön sivun asettelu",
-    "Couldn't update the profile picture": "Profiilikuvaa ei voitu päivittää"
+    "Couldn't update the profile picture": "Profiilikuvaa ei voitu päivittää",
+    "Choose an avatar": "Valitse avatar",
+    "Profile picture": "Profiilikuva",
+    "Animals": "Eläimet",
+    "Use this avatar": "Käytä tätä avataria",
+    "Keep your current picture": "Säilytä nykyinen kuvasi",
+    "Your picture now": "Kuvasi nyt",
+    "Profile picture updated": "Profiilikuva päivitetty",
+    "Media Type Badges": "Mediatyyppimerkit",
+    "Show MOVIE / SERIES labels on external home-row cards": "Näytä ELOKUVA / SARJA merkinnät ulkoisissa kotirivin korteissa",
+    "Mixed Rows Only": "Vain sekarivit"
 }
