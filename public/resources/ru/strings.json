@@ -2622,5 +2622,6 @@
     "Track {number}": "Трек {number}",
     "Send Test Notification": "Отправить тестовое уведомление",
     "Failed to send test notification": "Не удалось отправить тестовое уведомление",
-    "In-app notification sent. Server push is not enabled.": "Уведомление внутри приложения отправлено. Push-уведомления на сервере отключены."
+    "In-app notification sent. Server push is not enabled.": "Уведомление внутри приложения отправлено. Push-уведомления на сервере отключены.",
+    "Couldn't update the profile picture": "Не удалось обновить фото профиля"
 }
