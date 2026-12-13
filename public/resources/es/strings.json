@@ -1783,7 +1783,7 @@
     "Details Screen Style": "Estilo de la pantalla de detalles",
     "Docked": "Acoplado",
     "Download subtitles...": "Descargar subtítulos...",
-    "Grandparents": "Abuelos",
+    "Grandparents": "Extragrande",
     "Featurettes": "Reportajes",
     "Failed to cancel recording": "Error al cancelar la grabación",
     "Failed to cancel series recording": "Error al cancelar la grabación de serie",
@@ -2641,5 +2641,8 @@
     "Top": "Arriba",
     "Home View": "Vista de Inicio",
     "Home row title": "Título de la fila de inicio",
-    "How long a show stays in Next Up after you last watched it": "Cuánto tiempo permanece un programa en \"Siguiente\" después de que lo hayas visto por última vez"
+    "How long a show stays in Next Up after you last watched it": "Cuánto tiempo permanece un programa en \"Siguiente\" después de que lo hayas visto por última vez",
+    "Include Movies": "Incluir Películas",
+    "Include Previously Watched": "Incluir lo Visto Anteriormente",
+    "Include Shows": "Incluir Programas"
 }
