@@ -3379,6 +3379,11 @@ export default function Player(props) {
     if (gone) return
     setupLifecycle()
     every(checkSiloToken, SILO_RENEWAL_CHECK_MS)
+    // A paused live stream sends no time updates, but its rewind window keeps growing, so the
+    // rewind buttons can come up while it waits.
+    every(() => {
+      if (s.isLive && s.paused && !s.loading && !my.stopped) updateLiveWindow(my.pos)
+    }, 1000)
     // A route without a start position starts where the item was left.
     const given = props.startPositionTicks != null && props.startPositionTicks !== ''
     const ticks = props.resume === false ? 0 : given ? Number(props.startPositionTicks) || 0 : null
