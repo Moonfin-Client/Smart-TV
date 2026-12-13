@@ -574,34 +574,31 @@ function FullHome(props) {
     // A row keeps the newest read that came back, so an older one still waiting on another row (from
     // before a hide, say) can't put its cards back, and a newer one that failed doesn't drop it.
     const reads = due.map((slot) => ({ slot, read: (slot.reads = (slot.reads || 0) + 1) }))
-    return Promise.all(reads.map(({ slot, read }) => readHomeSection(slot.section, ctx).then((got) => ({ slot, read, got })))).then((answers) => {
-      if (g !== gen) return false
-      let changed = false
-      answers.forEach(({ slot, read, got }) => {
-        // A failed read keeps its rows, and an empty one clears only a CLEARABLE row (the last Continue
-        // Watching card finished, say).
-        if (!got || read < (slot.applied || 0)) return
-        slot.applied = read
-        if (!CLEARABLE[slot.section.id] && !got.length) return
-        heardFromServer(got)
-        // A row that reads back as it was keeps its object, so Back from Details doesn't build its
-        // cards again (on webOS that held the keys a few hundred ms after every Back).
-        const next = got.map((r) => {
-          const fresh = { ...r, _section: slot.section.id }
-          const old = slot.rows.find((o) => o.key === fresh.key)
-          return old && sameRow(old, fresh) ? old : fresh
-        })
-        if (next.length === slot.rows.length && next.every((r, i) => r === slot.rows[i])) return
-        changed = true
-        slot.rows = next
-        cache.settleSections([slot.section.id], slot.rows)
+    // Each row goes up as its read lands, so a slow row (On Now, say) doesn't hold a hidden card on
+    // another row. The promise settles once every read has.
+    const apply = (slot, read, got) => {
+      // A failed read keeps its rows, and an empty one clears only a CLEARABLE row (the last Continue
+      // Watching card finished, say).
+      if (g !== gen || !got || read < (slot.applied || 0)) return
+      slot.applied = read
+      if (!CLEARABLE[slot.section.id] && !got.length) return
+      heardFromServer(got)
+      // A row that reads back as it was keeps its object, so Back from Details doesn't build its
+      // cards again (on webOS that held the keys a few hundred ms after every Back).
+      const next = got.map((r) => {
+        const fresh = { ...r, _section: slot.section.id }
+        const old = slot.rows.find((o) => o.key === fresh.key)
+        return old && sameRow(old, fresh) ? old : fresh
       })
-      if (changed) {
-        publish()
-        remember()
-      }
-      return true
-    })
+      if (next.length === slot.rows.length && next.every((r, i) => r === slot.rows[i])) return
+      slot.rows = next
+      cache.settleSections([slot.section.id], slot.rows)
+      publish()
+      remember()
+    }
+    return Promise.all(reads.map(({ slot, read }) => readHomeSection(slot.section, ctx).then((got) => apply(slot, read, got)))).then(
+      () => g === gen
+    )
   }
   const refreshRecentRows = () => {
     if (Date.now() - lastRecent < cache.VOLATILE_REFRESH_COOLDOWN_MS) return

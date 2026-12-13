@@ -65,9 +65,12 @@ const describeError = (err) => {
 // nothing is kept on this device. When Silo can't hide it, the hide on this device stands in.
 const hiddenBySilo = async (serverType, hide) => {
   if (serverType !== 'silo') return false
+  const account = `${getUserId()}@${getServerUrl()}`
   try {
     await hide()
   } catch (e) {
+    // Another account signed in meanwhile: its hidden lists aren't the ones this hide was for.
+    if (`${getUserId()}@${getServerUrl()}` !== account) return true
     console.warn('[menu] Silo hide failed, hiding on this device:', describeError(e))
     return false
   }
