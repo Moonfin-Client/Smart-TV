@@ -97,7 +97,7 @@ const rows = [{ id: 'resume', readHead: () => {}, hasMore: true, items: [{ Id: '
 saveBrowseCache(rows, [{ Id: 'lib1' }], [{ Id: 'f' }], { serverUrl: 'http://s', userId: 'u' })
 memoryCache.featuredConfigKey = 'later'
 await timers.shift()()
-const saved = store.browse_cache_v6
+const saved = store.browse_cache_v7
 assert.equal(saved.featuredConfigKey, 'bar-key')
 assert.equal(saved.rowConfigKey, 'merged-recent')
 assert.equal(saved.recentAt, 1234)
@@ -112,9 +112,9 @@ assert.equal(timers.length, 0)
 globalThis.setTimeout = realSet
 
 // Rows saved before episodes kept their poster fields are dropped on load, so poster rows are fetched again.
-store.browse_cache_v5 = { userId: 'u' }
+store.browse_cache_v6 = { userId: 'u' }
 await loadBrowseCache('http://s', 'u')
-assert.equal(store.browse_cache_v5, undefined)
+assert.equal(store.browse_cache_v6, undefined)
 // Another server's or user's copy is no answer, and clearing drops it.
 assert.equal(await loadBrowseCache('http://s', 'other'), null)
 assert.equal((await loadBrowseCache('http://s', 'u')).userId, 'u')
