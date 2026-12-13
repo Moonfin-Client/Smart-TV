@@ -3580,5 +3580,15 @@
     "Words on screen": "Palabras en pantalla",
     "Almost done!": "¡Casi terminamos!",
     "{count} devices are no longer registered and were removed.": "{count} dispositivos ya no están registrados y se quitaron.",
-    "Couldn't update the profile picture": "No se pudo actualizar la foto de perfil"
+    "Couldn't update the profile picture": "No se pudo actualizar la foto de perfil",
+    "Choose an avatar": "Elegí un avatar",
+    "Profile picture": "Foto de perfil",
+    "Animals": "Animales",
+    "Use this avatar": "Usar este avatar",
+    "Keep your current picture": "Mantener tu foto actual",
+    "Your picture now": "Tu foto actual",
+    "Profile picture updated": "Foto de perfil actualizada",
+    "Media Type Badges": "Insignias de tipo de contenido",
+    "Show MOVIE / SERIES labels on external home-row cards": "Mostrar etiquetas MOVIE / SERIES en las tarjetas externas de filas del inicio",
+    "Mixed Rows Only": "Solo filas mixtas"
 }
