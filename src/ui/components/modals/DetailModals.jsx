@@ -204,9 +204,9 @@ export default function DetailModals(props) {
     const s = settings.all()
     const hide = (stored, key) => JSON.stringify({ ...parseHiddenMap(stored), [key]: new Date().toISOString() })
     try {
-      if (id === 'play') p.playCard(item)
+      if (id === 'play' || id === 'restart') p.playCard(item, id === 'restart')
       else if (id === 'viewDetails') p.open(item)
-      else if (id === 'watched') await api.setWatched(item.Id, !ud.Played)
+      else if (id === 'markWatched' || id === 'markUnwatched') await api.setWatched(item.Id, id === 'markWatched')
       else if (id === 'favorite') await api.setFavorite(item.Id, !ud.IsFavorite)
       else if (id === 'hideContinueWatching') {
         settings.set('hiddenContinueWatchingItems', hide(s.hiddenContinueWatchingItems, item.SeriesId || item.Id))

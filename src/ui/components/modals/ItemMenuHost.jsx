@@ -27,8 +27,8 @@ export default function ItemMenuHost() {
   const page = {
     open,
     // The title's page opens and starts it, so Back from the player lands there.
-    playCard: (it) => {
-      const [path, data] = playRoute(it)
+    playCard: (it, fromStart) => {
+      const [path, data] = playRoute(it, fromStart)
       router.to(path, data)
     },
     removeCard: () => Promise.resolve(),

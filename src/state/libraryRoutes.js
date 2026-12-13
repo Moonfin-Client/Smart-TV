@@ -93,8 +93,10 @@ export const routeForItem = (item) => {
 
 // For Play on a card's menu, Default Action Play and a Smart Hub tile: a title opens its page with
 // autoPlay, which starts it there, so Back from the player lands on that page. A song plays straight away, and whatever has no page opens as a pick would.
-export const playRoute = (item) => {
-  if (item && item.Type === 'Audio') return [`/player/${item.Id}`, detailsData(item)]
+// The menu's Restart passes `fromStart`, so the song or the title starts at the top.
+export const playRoute = (item, fromStart = false) => {
+  const restart = fromStart ? { resume: false } : null
+  if (item && item.Type === 'Audio') return [`/player/${item.Id}`, { ...detailsData(item), ...restart }]
   const [path, data] = routeForItem(item)
-  return /^\/(details|album)\//.test(path) ? [path, { ...data, autoPlay: true }] : [path, data]
+  return /^\/(details|album)\//.test(path) ? [path, { ...data, autoPlay: true, ...restart }] : [path, data]
 }

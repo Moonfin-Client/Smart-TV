@@ -177,7 +177,7 @@ export default function Details(props) {
   let seerrPoll = null
   // A title opened to play (a card menu's Play, Default Action Play, a Smart Hub tile) starts once
   // its record and the lists it plays from are in, as its own Play or Resume would, and stays under
-  // the player, so Back lands here. It plays once per page.
+  // the player, so Back lands here. It plays once per page, from the top when `resume` is false.
   let autoPlay = Boolean(props.autoPlay)
   // The record is asked for before the page builds, which takes a TV a few hundred ms of its own.
   let early = props.mediatype ? null : { id: props.id, rec: loadRecord(props.id, props.card, props.server) }
@@ -433,7 +433,7 @@ export default function Details(props) {
     if (!autoPlay || !it || isSeerrOnlyItem(it)) return
     autoPlay = false
     if (props.onAutoPlayed) props.onAutoPlayed()
-    if (it.UserData && it.UserData.PlaybackPositionTicks > 0) playOwn(true)
+    if (props.resume !== false && it.UserData && it.UserData.PlaybackPositionTicks > 0) playOwn(true)
     else play()
   }
   const maybeSettle = (ctx) => {
@@ -1301,9 +1301,9 @@ export default function Details(props) {
     modal('openItemMenu', it, { isAdmin, playlist, collection: t === 'BoxSet' && cell.kind === 'card' ? m.item : null })
   }
   // A menu's Play opens the title under the player. A playlist's own rows play where they are.
-  const playCard = (it) => {
-    if (m.item && m.item.Type === 'Playlist') return playItem(it, shouldResumeTarget(it))
-    const [path, data] = playRoute(it)
+  const playCard = (it, fromStart) => {
+    if (m.item && m.item.Type === 'Playlist') return playItem(it, !fromStart && shouldResumeTarget(it))
+    const [path, data] = playRoute(it, fromStart)
     router.to(path, it._serverUrl ? data : { ...data, ...detailsData(props.server) })
   }
   const removeCard = async (it) => {

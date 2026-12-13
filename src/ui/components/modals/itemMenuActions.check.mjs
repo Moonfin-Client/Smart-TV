@@ -22,4 +22,19 @@ assert.equal(hides({ ...rewatch, Type: 'Audio' }, { isJellyfin: false }), true)
 // No position, nothing to hide.
 assert.equal(hides({ ...rewatch, UserData: { Played: true } }, { isSilo: true, isJellyfin: false }), false)
 
+// Restart only with a position. A rewatch can be marked watched and unwatched, a finished one
+// only unwatched, a fresh one only watched.
+const ids = (item, opts) => itemMenuActions(item, opts).map((a) => a.id)
+const has = (item, id, opts) => ids(item, opts).indexOf(id) >= 0
+assert.equal(has(rewatch, 'restart'), true)
+assert.equal(has(rewatch, 'restart', { isContinueWatchingOrNextUp: true, playImmediately: true }), true)
+assert.equal(has({ ...rewatch, UserData: { Played: true } }, 'restart'), false)
+assert.equal(has(rewatch, 'markWatched'), true)
+assert.equal(has(rewatch, 'markUnwatched'), true)
+assert.equal(has({ ...rewatch, UserData: { Played: true } }, 'markWatched'), false)
+assert.equal(has({ ...rewatch, UserData: { Played: true } }, 'markUnwatched'), true)
+assert.equal(has(inProgress, 'markWatched'), true)
+assert.equal(has(inProgress, 'markUnwatched'), false)
+assert.deepEqual(ids(rewatch).slice(0, 4), ['play', 'restart', 'markWatched', 'markUnwatched'])
+
 console.log('itemMenuActions ok')

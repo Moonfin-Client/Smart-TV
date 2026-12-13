@@ -347,7 +347,7 @@ const Shell = (props) => {
     if (/^\/(details|person|player|seerr\/item)/.test(routePath())) return false
     const id = seerr ? seerr[2] : to.params && to.params.id
     if (!id) return false
-    setQl({ id, mt: seerr ? seerr[1] : '', server: to.data && to.data.server, autoPlay: Boolean(to.data && to.data.autoPlay), entry: current(), previous: untrack(ql) })
+    setQl({ id, mt: seerr ? seerr[1] : '', server: to.data && to.data.server, autoPlay: Boolean(to.data && to.data.autoPlay), resume: to.data && to.data.resume, entry: current(), previous: untrack(ql) })
     return true
   }
   const closeQuickLook = () => {
@@ -568,6 +568,7 @@ const Shell = (props) => {
                 server={q.server}
                 quickLook
                 autoPlay={q.autoPlay}
+                resume={q.resume}
                 onAutoPlayed={() => (q.autoPlay = false)}
                 onQuickLookClose={closeQuickLook}
                 onQuickLookFull={quickLookFullPage}

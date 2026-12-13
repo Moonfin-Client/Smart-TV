@@ -47,6 +47,8 @@ assert.deepEqual(playRoute({ Id: 'a1', Type: 'MusicAlbum' }), ['/album/a1', { au
 assert.deepEqual(playRoute({ Id: 't1', Type: 'Audio' }), ['/player/t1', {}])
 assert.deepEqual(playRoute({ Id: 'c1', Type: 'TvChannel' }), ['/player/c1', { live: true }])
 assert.deepEqual(playRoute({ Id: 'b1', Type: 'Book' }), ['/read/b1', {}])
+assert.deepEqual(playRoute({ Id: 'e1', Type: 'Episode' }, true), ['/details/e1', { card: { Id: 'e1', Type: 'Episode' }, autoPlay: true, resume: false }])
+assert.deepEqual(playRoute({ Id: 't1', Type: 'Audio' }, true), ['/player/t1', { resume: false }])
 
 // Lists are tagged one level down, entries holding items too, and anything else is left alone.
 const out = withServer(tags, [{ Id: 'e1' }, { id: 'col', items: [{ Id: 'm2' }] }, 'x', null])
