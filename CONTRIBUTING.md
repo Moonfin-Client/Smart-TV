@@ -45,6 +45,8 @@ npm run package:xbox      # Xbox .msix, on Windows
 4. Include screenshots or a recording for anything visual. A photo of the TV is fine.
 5. CI builds the webOS, Tizen, Vega and Xbox packages and runs the test suite. A bot comment on the pull request shows how each part went and updates with every push. Check it before asking for a review.
 
+Every pull request has to be tested before it's submitted. Fill in the Testing section of the template with the TV you tested on and its make, model and OS version. A pull request with **Not tested** ticked is closed automatically, with a comment pointing back to this page. Test the change, then open a new pull request.
+
 Reviews happen in the pull request. If something is asked of you, reply there, even if it's to disagree.
 
 ## Reporting bugs
