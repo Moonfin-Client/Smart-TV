@@ -633,6 +633,7 @@ export default function Layout(props) {
             large
             bleedRight={ep().bleed || 0}
             leftEdge
+            rightEdge
             x={ep().x - ep().wx}
             y={ep().y}
             alpha={ep().show ? 1 : 0}
