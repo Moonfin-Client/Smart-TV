@@ -9,6 +9,7 @@
 // opkg on the TV installs relative to /APPS/pkgs, so the package holds:
 //
 //   jellyfin-moonfin/www/       the built web app and its icon
+//   jellyfin-moonfin/build-id   the version and a hash of www, which serve.js puts in every URL
 //   jellyfin-moonfin/serve.js   static server for 127.0.0.1:8099
 //   jellyfin-moonfin/setup.js   install/uninstall helper, run by postinst and prerm
 //   jellyfin-moonfin/service/   boot service for the vendor service manager
@@ -16,10 +17,11 @@
 // Install on the TV, as root, with the vendor library path:
 //   opkg install /tmp/jellyfin-moonfin_<version>_<arch>.ipk
 import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync, copyFileSync } from 'node:fs'
-import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { join, relative, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
+import { ustarGz } from './ustar.mjs'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 const args = process.argv.slice(2)
@@ -40,14 +42,19 @@ const listFiles = (dir) => readdirSync(dir, { withFileTypes: true, recursive: tr
 
 const dirSize = (dir) => listFiles(dir).reduce((sum, f) => sum + statSync(join(dir, f)).size, 0)
 
-// Root-owned, metadata-free gzipped ustar of the files under dir, paths as ./...
+// Root-owned gzipped ustar of the files under dir, paths as ./...
 // No directory entries: a "./" entry would make opkg re-own and re-mode /APPS/pkgs itself.
-const tarGz = (dir, file) => {
-  const list = file + '.list'
-  writeFileSync(list, listFiles(dir).join('\n') + '\n')
-  execFileSync('tar', ['--format', 'ustar', '--uid', '0', '--gid', '0', '--uname', 'root', '--gname', 'root',
-    '--no-xattrs', '--no-mac-metadata', '-n', '-czf', file, '-C', dir, '-T', list],
-  { stdio: 'inherit', env: { ...process.env, COPYFILE_DISABLE: '1' } })
+const tarGz = (dir) => ustarGz(listFiles(dir).map((path) => {
+  const file = join(dir, path)
+  return { path, data: readFileSync(file), mode: statSync(file).mode & 0o111 ? 0o755 : 0o644 }
+}))
+
+// Names the files a build serves, so a rebuilt or reinstalled package gets its own URLs and one
+// packaged twice from the same build keeps them.
+const buildId = (dir) => {
+  const hash = createHash('sha256')
+  for (const path of listFiles(dir)) hash.update(path + '\0').update(readFileSync(join(dir, path))).update('\0')
+  return `${version.replace(/[^A-Za-z0-9._-]/g, '_')}-${hash.digest('hex').slice(0, 12)}`
 }
 
 // ar(1) archive in the layout opkg reads: member names without the GNU trailing slash.
@@ -72,6 +79,7 @@ try {
   copyFileSync(join(root, 'packaging', 'webos', 'icon-130.png'), join(home, 'www', 'icon-130.png'))
   cpSync(join(meta, 'service'), join(home, 'service'), { recursive: true })
   for (const f of ['package.json', 'serve.js', 'setup.js']) copyFileSync(join(meta, f), join(home, f))
+  writeFileSync(join(home, 'build-id'), buildId(join(home, 'www')) + '\n')
 
   mkdirSync(control)
   writeFileSync(join(control, 'control'), [
@@ -96,17 +104,12 @@ try {
     chmodSync(join(control, script), 0o755)
   }
 
-  const controlTar = join(stage, 'control.tar.gz')
-  const dataTar = join(stage, 'data.tar.gz')
-  tarGz(control, controlTar)
-  tarGz(data, dataTar)
-
   mkdirSync(out, { recursive: true })
   const ipk = join(out, `${PKG}_${version}_${arch}.ipk`)
   writeAr(ipk, [
     { name: 'debian-binary', data: Buffer.from('2.0\n') },
-    { name: 'control.tar.gz', data: readFileSync(controlTar) },
-    { name: 'data.tar.gz', data: readFileSync(dataTar) }
+    { name: 'control.tar.gz', data: tarGz(control) },
+    { name: 'data.tar.gz', data: tarGz(data) }
   ])
   console.log(`Built ${relative(root, ipk)} (${(statSync(ipk).size / 1048576).toFixed(1)} MB)`)
 } finally {
