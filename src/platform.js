@@ -28,6 +28,15 @@ export const isXbox = () => {
 	return typeof window.__MOONFIN_XBOX__ !== 'undefined';
 };
 
+// Hisense VIDAA's browser names itself in the user agent, and its user scripts add
+// Hisense_* calls to the window.
+export const isVidaa = () => {
+	if (process.env.REACT_APP_PLATFORM === 'vidaa') return true;
+	if (typeof window === 'undefined') return false;
+	return typeof window.Hisense_GetModelName === 'function' ||
+		/VIDAA/i.test(navigator.userAgent || '');
+};
+
 export const isRoku = () => process.env.REACT_APP_PLATFORM === 'roku';
 
 export const getPlatform = () => {
@@ -36,6 +45,7 @@ export const getPlatform = () => {
 	if (isTizen()) return 'tizen';
 	if (isVega()) return 'vega';
 	if (isXbox()) return 'xbox';
+	if (isVidaa()) return 'vidaa';
 	return 'unknown';
 };
 

@@ -7,7 +7,7 @@ import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { eagerParens } from './scripts/eagerParens.mjs'
 
-// PLATFORM picks the platform module set (webos, tizen, vega, xbox). TARGET picks the bundle:
+// PLATFORM picks the platform module set (webos, tizen, vega, xbox, vidaa). TARGET picks the bundle:
 // - legacy: SystemJS ES5 bundle for Chrome 38 and up (webOS 3 to 22, Tizen 3 to 6.5).
 // - modern: one classic-script bundle for Chrome 94 and up (Tizen 7+). TV apps load from file://,
 //   where Chrome refuses module scripts, so it can't be an ES module.
@@ -34,7 +34,7 @@ const shared = {
   resolve: {
     alias: [
       { find: /^@moonfin\/app\/src\//, replacement: `${src('')}/` },
-      { find: /^@moonfin\/platform-(webos|tizen|vega|xbox)/, replacement: `${src('platform')}/$1` },
+      { find: /^@moonfin\/platform-(webos|tizen|vega|xbox|vidaa)/, replacement: `${src('platform')}/$1` },
     ],
     dedupe: ['solid-js', '@solidtv/solid', '@solidtv/renderer', '@solidjs/router'],
   },

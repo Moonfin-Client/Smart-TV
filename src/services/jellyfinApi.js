@@ -21,7 +21,8 @@ const PLATFORM_IDENTITY = {
 	roku: {appName: 'Moonfin for Roku', deviceName: 'Roku', tag: 'roku'},
 	vega: {appName: 'Moonfin for Fire TV', deviceName: 'Fire TV', tag: 'vega'},
 	webos: {appName: 'Moonfin for webOS', deviceName: 'LG Smart TV', tag: 'webos'},
-	xbox: {appName: 'Moonfin for Xbox', deviceName: 'Xbox', tag: 'xbox'}
+	xbox: {appName: 'Moonfin for Xbox', deviceName: 'Xbox', tag: 'xbox'},
+	vidaa: {appName: 'Moonfin for VIDAA', deviceName: 'Hisense VIDAA TV', tag: 'vidaa'}
 };
 const {appName: APP_NAME, deviceName: DEVICE_NAME, tag: platformTag} = PLATFORM_IDENTITY[getPlatform()] || PLATFORM_IDENTITY.webos;
 
