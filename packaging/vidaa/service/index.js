@@ -4,12 +4,17 @@
  * Loaded at every boot by tv.vidaa.jsservice.basic's service manager
  * (serviceList.json -> autoStart), which runs as UhisPhoenix (uid 314).
  *
- * It does two things:
+ * It does three things:
  *   1. starts the static file server (serve.js) as a detached child process,
  *      so a crash in it can never take the vendor service manager down, and
- *      starts it again if it dies (at most MAX_RESTARTS times in RESTART_WINDOW_MS,
- *      never after a plain SIGTERM, which is how setup.js stops it on upgrade);
- *   2. makes sure the "Jellyfin" web-app entry is still in websdk/Appinfo.json.
+ *      starts it again if it dies or can't be started (at most MAX_RESTARTS
+ *      times in RESTART_WINDOW_MS, never after a plain SIGTERM, which is how
+ *      setup.js stops it on upgrade);
+ *   2. looks at the port every WATCH_MS and starts the server when nothing
+ *      listens there, which covers the server setup.js starts after an
+ *      upgrade, since that one is no child of this service. setup.js leaves
+ *      the file STOPPED while it has the server down on purpose;
+ *   3. makes sure the "Jellyfin" web-app entry is still in websdk/Appinfo.json.
  *
  * Everything is wrapped so that a failure here only means "no Jellyfin app",
  * never a broken TV.
@@ -34,9 +39,14 @@ const { spawn } = require("child_process");
 const HOME = "/APPS/pkgs/jellyfin-moonfin";
 const PORT = 8099;
 const LOG = "/tmp/jellyfind.log";
+const STOPPED = "/tmp/jellyfind.stopped";
 const MAX_RESTARTS = 5;
 const RESTART_WINDOW_MS = 10 * 60 * 1000;
+const WATCH_MS = 30 * 1000;
 const restarts = [];
+let restartTimer = null;
+let gaveUp = false;
+let watching = false;
 
 function log(msg) {
     try { fs.appendFileSync(LOG, new Date().toISOString() + " " + msg + "\n"); } catch (_) {}
@@ -53,31 +63,69 @@ function listening(port) {
     return false;
 }
 
+/* Starts the server again after a pause that grows with each try. Once it has
+ * been started MAX_RESTARTS times in RESTART_WINDOW_MS it is left alone until
+ * the next boot. */
+function scheduleRestart() {
+    if (restartTimer || gaveUp) return;
+    const now = Date.now();
+    while (restarts.length && now - restarts[0] > RESTART_WINDOW_MS) restarts.shift();
+    if (restarts.length >= MAX_RESTARTS) {
+        gaveUp = true;
+        log("server keeps dying; not restarting it again");
+        return;
+    }
+    restarts.push(now);
+    restartTimer = setTimeout(() => {
+        restartTimer = null;
+        try { startServer(); } catch (e) { log("restart error: " + e); }
+    }, 2000 * restarts.length);
+    restartTimer.unref();
+}
+
 function startServer() {
     if (listening(PORT)) { log("server already listening on " + PORT); return; }
     let out = "ignore";
     try { out = fs.openSync(LOG, "a"); } catch (_) {}
-    const child = spawn(process.execPath, [HOME + "/serve.js", HOME + "/www", String(PORT)], {
-        detached: true,
-        stdio: ["ignore", out, out],
-        env: Object.assign({}, process.env, {
-            LD_LIBRARY_PATH: "/lib:/usr/local/lib:/basic/lib:/3rd/lib:/vendor/lib:/vendor/lib/utopia"
-        })
-    });
-    child.on("error", (e) => log("server spawn error: " + e));
-    child.on("exit", (code, signal) => {
-        log("server pid=" + child.pid + " exited code=" + code + " signal=" + signal);
-        if (signal === "SIGTERM") return;
-        const now = Date.now();
-        while (restarts.length && now - restarts[0] > RESTART_WINDOW_MS) restarts.shift();
-        if (restarts.length >= MAX_RESTARTS) { log("server keeps dying; not restarting it again"); return; }
-        restarts.push(now);
-        setTimeout(() => {
-            try { startServer(); } catch (e) { log("restart error: " + e); }
-        }, 2000 * restarts.length).unref();
-    });
+    let child;
+    try {
+        child = spawn(process.execPath, [HOME + "/serve.js", HOME + "/www", String(PORT)], {
+            detached: true,
+            stdio: ["ignore", out, out],
+            env: Object.assign({}, process.env, {
+                LD_LIBRARY_PATH: "/lib:/usr/local/lib:/basic/lib:/3rd/lib:/vendor/lib:/vendor/lib/utopia"
+            })
+        });
+    } finally {
+        /* The child holds its own copy of the log by now. */
+        if (typeof out === "number") try { fs.closeSync(out); } catch (_) {}
+    }
+    /* A child that can't be started raises "error", and may raise "exit" too. */
+    let ended = false;
+    const end = (msg, retry) => {
+        if (ended) return;
+        ended = true;
+        log(msg);
+        if (retry) scheduleRestart();
+    };
+    child.on("error", (e) => end("server spawn error: " + e, true));
+    child.on("exit", (code, signal) => end(
+        "server pid=" + child.pid + " exited code=" + code + " signal=" + signal, signal !== "SIGTERM"));
     child.unref();
-    log("server started pid=" + child.pid);
+    if (child.pid) log("server started pid=" + child.pid);
+}
+
+function watchServer() {
+    if (watching) return;
+    watching = true;
+    setInterval(() => {
+        try {
+            if (restartTimer || gaveUp || listening(PORT)) return;
+            if (fs.existsSync(STOPPED) || !fs.existsSync(HOME + "/serve.js")) return;
+            log("nothing listening on " + PORT + "; starting the server");
+            scheduleRestart();
+        } catch (e) { log("watch error: " + e); }
+    }, WATCH_MS).unref();
 }
 
 function ensureAppEntry() {
@@ -95,6 +143,7 @@ class Jellyfind extends BaseService {
         await super.start();
         log("jellyfind start pid=" + process.pid + " uid=" + process.getuid());
         try { startServer(); } catch (e) { log("start error: " + e); }
+        watchServer();
         ensureAppEntry();
     }
 }
