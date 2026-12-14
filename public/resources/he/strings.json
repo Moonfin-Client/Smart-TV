@@ -3589,5 +3589,12 @@
     "No games here yet": "אין כאן משחקים עדיין",
     "Pick a letter": "בחר אות",
     "Nothing called “{letters}”": "לא נמצא כלום בשם “{letters}”",
-    "Try another letter, or pick one of these": "נסה אות אחרת, או בחר אחת מאלה"
+    "Try another letter, or pick one of these": "נסה אות אחרת, או בחר אחת מאלה",
+    "File bitrate ({fileBitrate}) exceeds the streaming limit set on the server ({maxBitrate}).": "קצב הסיביות של הקובץ ({fileBitrate}) חורג ממגבלת ההזרמה שהוגדרה בשרת ({maxBitrate}).",
+    "File bitrate exceeds the streaming limit.": "קצב הסיביות של הקובץ חורג ממגבלת ההזרמה.",
+    "The server is converting the video and audio to stay under the streaming limit.": "השרת ממיר את הווידאו והשמע כדי להישאר מתחת למגבלת ההזרמה.",
+    "The server is converting the video to stay under the streaming limit.": "השרת ממיר את הווידאו כדי להישאר מתחת למגבלת ההזרמה.",
+    "The server is converting the audio to stay under the streaming limit.": "השרת ממיר את השמע כדי להישאר מתחת למגבלת ההזרמה.",
+    "The server is converting this file to stay under the streaming limit.": "השרת ממיר קובץ זה כדי להישאר מתחת למגבלת ההזרמה.",
+    "Still searching {sources}": "עדיין מחפש ב-{sources}"
 }
