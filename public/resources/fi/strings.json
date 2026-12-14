@@ -3819,5 +3819,13 @@
     "Profile picture updated": "Profiilikuva päivitetty",
     "Media Type Badges": "Mediatyyppimerkit",
     "Show MOVIE / SERIES labels on external home-row cards": "Näytä ELOKUVA / SARJA merkinnät ulkoisissa kotirivin korteissa",
-    "Mixed Rows Only": "Vain sekarivit"
+    "Mixed Rows Only": "Vain sekarivit",
+    "File bitrate ({fileBitrate}) exceeds the streaming limit set on the server ({maxBitrate}).": "Tiedoston bittinopeus ({fileBitrate}) ylittää palvelimella asetetun suoratoistorajan ({maxBitrate}).",
+    "File bitrate exceeds the streaming limit.": "Tiedoston bittinopeus ylittää soittimen suoratoistorajan.",
+    "The server is converting the video and audio to stay under the streaming limit.": "Palvelin muuntaa videon ja äänen, jotta ne mahtuvat suoratoistorajaan.",
+    "The server is converting the video to stay under the streaming limit.": "Palvelin muuntaa videon, jotta se pysyy suoratoistorajan alapuolella.",
+    "The server is converting the audio to stay under the streaming limit.": "Palvelin muuntaa äänen, jotta se pysyy suoratoistorajan alapuolella.",
+    "The server is converting this file to stay under the streaming limit.": "Palvelin muuntaa tämän tiedoston, jotta se mahtuu suoratoistorajaan.",
+    "Still searching {sources}": "Etsitään edelleen {sources}",
+    "Go to Season": "Siirry kauteen"
 }
