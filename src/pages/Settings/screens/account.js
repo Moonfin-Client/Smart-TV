@@ -30,7 +30,7 @@ import { buttonsBlock, inputBlock, spinnerBlock, cancelSave } from '../../../ui/
 import { BORDER_REST as REST, dp, lineCount, over, textWidth } from '../../../ui/components/settings/look.js'
 import { lc, previewTheme } from '../../../ui/theme.js'
 import { applyThemeLayout, hasLayoutSnapshot, layoutSnapshotsLoaded, loadLayoutSnapshots, restoreThemeLayout, themeLayoutChanges } from '../../../state/themeLayout.js'
-import { SWITCH, themeHasTree } from '../../../state/themeTrees.js'
+import { MEDIA_BAR_SWITCH, SWITCH, themeHasTree } from '../../../state/themeTrees.js'
 import { SETTINGS_SCHEMA, resolve } from '../settingsSchema.js'
 import { COLUMN_W } from '../../../ui/components/settings/layoutRows.js'
 import { navEntry } from '../schemaEntries.js'
@@ -1164,12 +1164,17 @@ const pickTheme = (page, id) => {
   if (!spec) return
   selectThemeById(id)
   const changes = themeLayoutChanges(spec.layout, settings.all()) || {}
-  // The theme's own screen layouts are offered until they're taken, and the answer stays on this TV
-  const screens = settings.get(SWITCH) ? [] : [['details', $L('Details Page Layout')], ['person', $L('Person Page Layout')], ['mediaBar', $L('Media Bar Layout')]].filter(([screen]) => themeHasTree(spec, screen)).map(([, label]) => label)
-  if (screens.length) changes[SWITCH] = true
+  const layoutKeys = Object.keys(changes)
+  // The theme's own screen layouts are offered until each switch is on, and the answer stays on this TV
+  const offer = (key, screens) => {
+    const labels = settings.get(key) ? [] : screens.filter(([screen]) => themeHasTree(spec, screen)).map(([, label]) => label)
+    if (labels.length) changes[key] = true
+    return labels
+  }
+  const screens = offer(SWITCH, [['details', $L('Details Page Layout')], ['person', $L('Person Page Layout')]]).concat(offer(MEDIA_BAR_SWITCH, [['mediaBar', $L('Media Bar Layout')]]))
   if (!Object.keys(changes).length || !page.openConfirm) return
   const after = { ...page.ctx, settings: { ...settings.all(), ...changes } }
-  const list = Object.keys(changes).filter((key) => key !== SWITCH).map((key) => settingLabel(key, after)).concat(screens).join(', ')
+  const list = layoutKeys.map((key) => settingLabel(key, after)).concat(screens).join(', ')
   page.openConfirm({
     title: $L('{name} has its own layout').replace('{name}', () => spec.displayName),
     message: $L('Use its layout on this device too? It changes: {list}.').replace('{list}', () => list),
