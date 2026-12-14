@@ -103,6 +103,8 @@ assert.equal(`${laid.blocks.overview.x} ${laid.blocks.overview.y}`, '250 50', 'a
 const cast = laid.blocks.cast
 const similar = laid.blocks.similar
 assert.equal(`${cast.x} ${cast.y} ${cast.clip[1]} ${similar.x} ${similar.clip[0]} ${similar.clip[1]} ${laid.blocks.extras.clip[0]}`, '-446 217 54 27 0 527 473', "A rail slides inside its card, and its viewport isn't cut off")
+const railBox = laid.rails['0.1']
+assert.equal(`${railBox.x} ${railBox.w} ${railBox.h} ${railBox.reach}`, '27 946 100 473', 'A rail keeps its box and how far it can slide')
 const card = laid.cards['0.1']
 assert.equal(`${card.join(' ')} ${laid.size[1]}`, '0 197 1000 140 484', 'A card wraps its padded content')
 const overlay = parse({ type: 'column', children: [{ type: 'overlay', gap: 'none', height: 0.5, children: ['backdrop', { block: 'title', align: 'bottomEnd' }] }, 'actions'] }, details).root.children[0]

@@ -404,9 +404,10 @@ const isFill = (node) => node.block === 'backdrop'
 // Lays a tree out from x and y in width. measure(id, width) gives a block's [width, height] in the
 // width it gets, and a block narrower than that sits by its alignment. shifts holds how far each rail
 // has slid, by path. Returns each block's spot with the width it got and the span its cell cuts it
-// to, each card's rect by path, each block filling an overlay, and the size of the whole.
+// to, each card's rect by path, each block filling an overlay, each rail's box and how far it can
+// slide, and the size of the whole.
 export const arrange = (root, x, y, width, measure, shifts = {}) => {
-  const laid = { blocks: {}, cards: {}, fills: {}, sizes: {}, shifts }
+  const laid = { blocks: {}, cards: {}, fills: {}, rails: {}, sizes: {}, shifts }
   laid.size = placeNode(laid, root, x, y, width, [-OPEN, OPEN], measure)
   return laid
 }
@@ -483,6 +484,7 @@ const placeLine = (laid, node, x, y, width, gap, clip, measure) => {
       column = 0
     }
   })
+  if (node.type === 'rail') laid.rails[node.path] = { x, y, w: width, h: lineTop + lineHeight, reach: Math.max(0, across - gap - width) }
   return lineTop + lineHeight
 }
 

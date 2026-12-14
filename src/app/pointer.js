@@ -36,6 +36,9 @@ const SAME_PRESS_MS = 300
 const [ring, setRing] = createSignal(null)
 // The hover ring's box on the stage, or null.
 export { ring as pointerRing }
+const [shown, setShown] = createSignal(false)
+// Whether the cursor is up, for controls only the pointer can use.
+export { shown as cursorShown }
 
 let hovered = null
 let lastX = -1
@@ -129,6 +132,7 @@ const press = (t) => {
 // The cursor left the canvas or hid: the next move counts even at the same spot.
 const forgetCursor = () => {
   cursorAt = null
+  setShown(false)
   lastX = -1
   lastY = -1
 }
@@ -156,6 +160,7 @@ const onMove = (e) => {
   lastY = e.clientY
   wake()
   cursorAt = toStage(e)
+  setShown(true)
   if (!moveFrame) moveFrame = requestAnimationFrame(moved)
 }
 

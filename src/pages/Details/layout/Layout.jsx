@@ -1,4 +1,4 @@
-import { batch, createSignal, mergeProps, untrack } from 'solid-js'
+import { Index, Show, batch, createSignal, mergeProps, untrack } from 'solid-js'
 import { activeElement } from '@solidtv/solid'
 import Draw from '../stage/Draw.jsx'
 import { emptyList, finishList } from '../stage/Draw.js'
@@ -14,6 +14,8 @@ import SeerrStatusDownloads, { downloadsLayout } from '../../../ui/components/se
 import { themeSpacing } from '../../../ui/text.js'
 import { navOnLeft, rgba, sideNavRoom, theme } from '../../../ui/theme.js'
 import { focusNav } from '../../../app/focus.js'
+import { cursorShown } from '../../../app/pointer.js'
+import { hex } from '../../../ui/color.js'
 import { usePage } from '../../../app/PageStack.jsx'
 import { all } from '../../../state/settings.js'
 import { actionRow } from '../modern/actions.js'
@@ -37,6 +39,7 @@ import { treeFocus } from './treeFocus.js'
 const COVER = { resizeMode: { type: 'cover' } }
 // Moonfin Core's sizes, scaled by the 1.67 that takes its TV layout to this screen
 const PART_GAP = 47
+const RAIL_ARROW = 73
 const WIDE_ACTIONS_H = 90 + 37
 // Down past the last part shows the rest of the page this much at a time
 const READ_STEP = 270
@@ -113,13 +116,14 @@ export default function Layout(props) {
   const [facts, setFacts] = createSignal(NONE)
   const [ep, setEp] = createSignal(NONE)
   const [slots, setSlots] = createSignal(SLOT_IDS.map(() => NONE))
+  const [railArrows, setRailArrows] = createSignal([])
   const [painted, setPainted] = createSignal(false)
   const tokens = () => props.tokens
 
   // What layout() worked out that placing and the key handlers read
   const m = {
     id: null, v: null, root: untrack(shape).tree, parents: {}, blocks: {}, boxes: {}, shift: {}, bleeds: {}, memory: {}, sizes: {}, parts: {}, rails: {},
-    pieces: [], pos: {}, buttons: [], behind: [], actionsRect: null, contentH: VIEW_H, L: 80, pageW: 1760, slot: 0, build: null, panels: {},
+    pieces: [], pos: {}, railBoxes: {}, buttons: [], behind: [], actionsRect: null, contentH: VIEW_H, L: 80, pageW: 1760, slot: 0, build: null, panels: {},
   }
   const refs = { rails: [] }
   let root = null
@@ -420,6 +424,18 @@ export default function Layout(props) {
     })
     setSlots(railSpots)
 
+    // The Magic Remote can't scroll sideways, so a rail of blocks gets an arrow at each end with more past it
+    m.railBoxes = laid.rails
+    const arrows = []
+    Object.keys(laid.rails).forEach((path) => {
+      const r = laid.rails[path]
+      const shift = m.shift[path] || 0
+      const y = r.y + (r.h - RAIL_ARROW) / 2
+      if (shift > 1) arrows.push({ path, dir: -1, x: r.x, y })
+      if (shift < r.reach - 1) arrows.push({ path, dir: 1, x: r.x + r.w - RAIL_ARROW, y })
+    })
+    setRailArrows(arrows)
+
     // Seerr's chip grows with focus, so it draws on its own rather than in the panel's list
     setPanels(PANEL_IDS.map((id) => (pos[id] && m.panels[id] ? { ...pos[id], ...m.panels[id], show: true } : NO_PANEL)))
     setReviewsAt(pos[REVIEWS_ID] && m.reviews ? { ...pos[REVIEWS_ID], show: true, row: m.reviews } : NO_REVIEWS)
@@ -432,6 +448,14 @@ export default function Layout(props) {
     // The root holds focus while the buttons aren't there yet. It passes focus to them once they
     // are, or to the first part down the page once Seerr has answered without any.
     else if (z === 'actions' && root && activeElement() === root && (m.actionsRect || v.seerrDone)) enterPage()
+  }
+
+  // A press moves the rail most of its width
+  const pageRail = (a) => {
+    const r = m.railBoxes[a.path]
+    if (!r) return
+    m.shift[a.path] = Math.max(0, Math.min(r.reach, (m.shift[a.path] || 0) + a.dir * r.w * 0.8))
+    batch(place)
   }
 
   const { focusZone, canFocus, setScroll, focusStop, lost, onAction, onOverviewToggle, onBack, onPointerFocus } = createStopFocus({
@@ -680,6 +704,25 @@ export default function Layout(props) {
             />
           </Cut>
         ))}
+        <Show when={cursorShown()}>
+          <Index each={railArrows()}>
+            {(a) => (
+              <view
+                x={a().x}
+                y={a().y}
+                width={RAIL_ARROW}
+                height={RAIL_ARROW}
+                borderRadius={RAIL_ARROW / 2}
+                color={theme().scrimA(0.6)}
+                border={{ width: theme().cardBorder.w, color: hex(theme().cardBorder.color) }}
+                pointerRing={RAIL_ARROW / 2}
+                onPointerClick={() => pageRail(a())}
+              >
+                <view x={RAIL_ARROW * 0.2} y={RAIL_ARROW * 0.2} width={RAIL_ARROW * 0.6} height={RAIL_ARROW * 0.6} src={a().dir < 0 ? 'icons/chevron_left.webp' : 'icons/chevron_right.webp'} color={theme().os(0.9)} />
+              </view>
+            )}
+          </Index>
+        </Show>
       </view>
     </view>
   )
