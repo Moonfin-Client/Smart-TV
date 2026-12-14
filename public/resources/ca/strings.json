@@ -3808,5 +3808,15 @@
     "Details Page Layout": "Disposició de la pàgina de detalls",
     "Media Bar Layout": "Disposició de la barra multimèdia",
     "Person Page Layout": "Disposició de la pàgina de la persona",
-    "Couldn't update the profile picture": "No s'ha pogut actualitzar la imatge de perfil"
+    "Couldn't update the profile picture": "No s'ha pogut actualitzar la imatge de perfil",
+    "Choose an avatar": "Tria un avatar",
+    "Profile picture": "Imatge de perfil",
+    "Animals": "Animals",
+    "Use this avatar": "Fes servir aquest avatar",
+    "Keep your current picture": "Conserva la teva imatge actual",
+    "Your picture now": "La teva imatge actual",
+    "Profile picture updated": "Imatge de perfil actualitzada",
+    "Media Type Badges": "Insígnies de tipus de mitjà",
+    "Show MOVIE / SERIES labels on external home-row cards": "Mostra les etiquetes PEL·LÍCULA / SÈRIE a les targetes externes de les files d'inici",
+    "Mixed Rows Only": "Només files mixtes"
 }
