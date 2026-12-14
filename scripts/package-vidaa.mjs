@@ -3,8 +3,9 @@
 //
 //   node scripts/package-vidaa.mjs [--dist <dir>] [--arch <opkg architecture>]
 //
-// The dist defaults to dist/vidaa-modern (npm run build:vidaa). The architecture defaults to
-// mtk9655, the one opkg accepts on MT5896 sets; `opkg print-architecture` on the TV names its own.
+// The dist defaults to dist/vidaa-modern (npm run build:vidaa). The package holds no compiled
+// code, only the web app and scripts for the TV's own Node, so its architecture defaults to all,
+// which opkg accepts beside the chip's own name (`opkg print-architecture` lists both).
 // opkg on the TV installs relative to /APPS/pkgs, so the package holds:
 //
 //   jellyfin-moonfin/www/       the built web app and its icon
@@ -24,7 +25,7 @@ const root = fileURLToPath(new URL('..', import.meta.url))
 const args = process.argv.slice(2)
 const option = (name, fallback) => (args.includes(name) ? args[args.indexOf(name) + 1] : fallback)
 const dist = resolve(root, option('--dist', 'dist/vidaa-modern'))
-const arch = option('--arch', 'mtk9655')
+const arch = option('--arch', 'all')
 const meta = join(root, 'packaging', 'vidaa')
 const out = join(root, 'out')
 const PKG = 'jellyfin-moonfin'
