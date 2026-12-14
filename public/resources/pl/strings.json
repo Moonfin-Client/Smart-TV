@@ -2469,5 +2469,8 @@
     "Born {date}": "Data urodzenia {date}",
     "Died {date}": "Data śmierci {date}",
     "Age {age}": "Wiek {age}",
-    "Track {number}": "Utwór {number}"
+    "Track {number}": "Utwór {number}",
+    "Or scan this with a phone that's signed in to your server": "Lub zeskanuj ten kod telefonem zalogowanym na Twoim serwerze",
+    "This account isn't available right now.": "To konto jest teraz niedostępne.",
+    "Time's up": "Czas minął"
 }
