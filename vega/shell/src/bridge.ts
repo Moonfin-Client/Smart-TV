@@ -47,6 +47,7 @@ export interface HttpRequest {
 	headers: Record<string, string>;
 	body: string | null;
 	timeoutMs: number;
+	binary?: boolean;
 }
 
 export interface HttpAnswer {

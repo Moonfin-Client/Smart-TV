@@ -1691,4 +1691,76 @@ patch(
         if (this.fontHandlers['sdf']?.canRenderFont(trProps) === true) {`
 )
 
+// Vega (file://) and Xbox (http://moonfin.internal) enforce CORS on ImageWorker XHR and SVG
+// img.crossOrigin loads. When a remote image fails directly (e.g. Silo's /profile-avatars/* which
+// carries no Access-Control-Allow-Origin), fall back to fetching its bytes through the shell bridge.
+patch(
+  core + 'textures/ImageTexture.js',
+  '/* moonfin: shell fallback for CORS-blocked images */',
+  `    async loadImage(src) {
+        const { premultiplyAlpha, sx, sy, sw, sh } = this.props;
+        const isBase64 = isBase64Image(src);
+        if (this.txManager.hasCreateImageBitmap === true) {
+            if (isBase64 === false &&
+                this.txManager.hasWorker === true &&
+                this.txManager.imageWorkerManager !== null &&
+                this.txManager.imageWorkerManager.isAvailable() === true) {
+                return this.txManager.imageWorkerManager.getImage(src, premultiplyAlpha, sx, sy, sw, sh);
+            }
+            const blob = isBase64
+                ? dataURIToBlob(src)
+                : (await fetchResource(src, 'blob'));
+            return this.createImageBitmap(blob, premultiplyAlpha, sx, sy, sw, sh);
+        }
+        return this.loadImageFallback(src, premultiplyAlpha ?? true);
+    }`,
+  `    async loadImage(src) {
+        const { premultiplyAlpha, sx, sy, sw, sh } = this.props;
+        const isBase64 = isBase64Image(src);
+        /* moonfin: shell fallback for CORS-blocked images */
+        try {
+            if (this.txManager.hasCreateImageBitmap === true) {
+                if (isBase64 === false &&
+                    this.txManager.hasWorker === true &&
+                    this.txManager.imageWorkerManager !== null &&
+                    this.txManager.imageWorkerManager.isAvailable() === true) {
+                    return await this.txManager.imageWorkerManager.getImage(src, premultiplyAlpha, sx, sy, sw, sh);
+                }
+                const blob = isBase64
+                    ? dataURIToBlob(src)
+                    : (await fetchResource(src, 'blob'));
+                return await this.createImageBitmap(blob, premultiplyAlpha, sx, sy, sw, sh);
+            }
+            return await this.loadImageFallback(src, premultiplyAlpha ?? true);
+        }
+        catch (err) {
+            const shellFetch = !isBase64 && this.txManager.stage?.fetchImageThroughShell;
+            const dataUrl = shellFetch && /^https?:\\/\\//i.test(src) ? await shellFetch(src) : null;
+            if (dataUrl) {
+                return this.loadImage(dataUrl);
+            }
+            throw err;
+        }
+    }`
+)
+
+patch(
+  core + 'textures/ImageTexture.js',
+  '/* moonfin: shell fallback for CORS-blocked SVGs */',
+  `        if (type === 'svg' || isSvgImage(src) === true) {
+            return loadSvg(absoluteSrc, this.props.w, this.props.h, this.props.sx, this.props.sy, this.props.sw, this.props.sh, this.txManager.pixelRatio);
+        }`,
+  `        if (type === 'svg' || isSvgImage(src) === true) {
+            /* moonfin: shell fallback for CORS-blocked SVGs */
+            return loadSvg(absoluteSrc, this.props.w, this.props.h, this.props.sx, this.props.sy, this.props.sw, this.props.sh, this.txManager.pixelRatio).catch(async (err) => {
+                const shellFetch = !isBase64Image(absoluteSrc) && this.txManager.stage?.fetchImageThroughShell;
+                const dataUrl = shellFetch && /^https?:\\/\\//i.test(absoluteSrc) ? await shellFetch(absoluteSrc) : null;
+                if (dataUrl) {
+                    return loadSvg(dataUrl, this.props.w, this.props.h, this.props.sx, this.props.sy, this.props.sw, this.props.sh, this.txManager.pixelRatio);
+                }
+                throw err;
+            });
+        }`
+)
+
 if (failed) process.exit(1)

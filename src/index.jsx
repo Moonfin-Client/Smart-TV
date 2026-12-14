@@ -9,7 +9,8 @@ import { loadStrings } from './services/i18n.js'
 import { initStorage, getFromStorage } from './services/storage.js'
 import { loadSettings } from './state/settings.js'
 import { paceArrowKeys, registerKeys } from './utils/keys.js'
-import { isTizen, isWebOS, isXbox } from './platform.js'
+import { isTizen, isVega, isWebOS, isXbox } from './platform.js'
+import { fetchImageThroughShell } from './services/secureFetch.js'
 import { installGamepadKeys } from './platform/xbox/keys.js'
 import { legacy } from './ui/tier.js'
 import { measureFonts, onThemeFonts } from './ui/text.js'
@@ -151,6 +152,11 @@ const boot = async () => {
     askedFonts[family] = true
     const font = fontOnDemand(family)
     if (font) loadFonts([font]).catch((e) => console.warn('[boot] font', family, e))
+  }
+  // Vega (file://) and Xbox (http://moonfin.internal) enforce CORS on images; when a direct image
+  // load fails (e.g. Silo's /profile-avatars/*), the renderer falls back to the shell bridge.
+  if (isVega() || isXbox()) {
+    renderer.stage.fetchImageThroughShell = fetchImageThroughShell
   }
 
   // A handle for DevTools, tools/cdp.mjs and the component lab.

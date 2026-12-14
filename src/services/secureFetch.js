@@ -192,3 +192,49 @@ export const corsFreeFetch = async (url, options = {}, timeoutMs) => {
 		throw err;
 	});
 };
+
+const IMAGE_MIMES = {
+	svg: 'image/svg+xml',
+	png: 'image/png',
+	webp: 'image/webp',
+	jpg: 'image/jpeg',
+	jpeg: 'image/jpeg',
+	gif: 'image/gif',
+	avif: 'image/avif'
+};
+
+const imageMimeOf = (url, contentType) => {
+	const header = String(contentType || '').split(';')[0].trim().toLowerCase();
+	if (header.startsWith('image/')) return header;
+	if (header && header !== 'application/octet-stream') return null;
+	const clean = String(url || '').split(/[?#]/)[0].toLowerCase();
+	if (clean.endsWith('/svg')) return 'image/svg+xml';
+	const ext = clean.split('.').pop();
+	return IMAGE_MIMES[ext] || null;
+};
+
+const inflightShellImages = new Map();
+
+// Fetches an image through the Vega or Xbox shell when the WebView refused it on CORS
+// (for example Silo's /profile-avatars/* from file:// or http://moonfin.internal).
+export const fetchImageThroughShell = (url, timeoutMs = 15000) => {
+	if (!/^https?:\/\//i.test(String(url || '')) || (!isVega() && !isXbox())) return Promise.resolve(null);
+	if (inflightShellImages.has(url)) return inflightShellImages.get(url);
+	const pending = (async () => {
+		const bridge = await loadShellBridge();
+		if (!bridge?.requestThroughShell) return null;
+		const options = {method: 'GET', binary: true, quiet: true};
+		let answer = await bridge.requestThroughShell(url, options, timeoutMs);
+		if (!answer.status && answer.failure === 'certificate' && !answer.redirected && (shellAllowedHosts.has(httpsHostOf(url)) || await allowHostInShell(url))) {
+			answer = await bridge.requestThroughShell(url, options, timeoutMs);
+		}
+		if (answer.status < 200 || answer.status >= 300 || !answer.body) return null;
+		const mime = imageMimeOf(url, answer.headers?.['content-type']);
+		if (!mime) return null;
+		return `data:${mime};base64,${answer.body}`;
+	})().catch(() => null).finally(() => {
+		inflightShellImages.delete(url);
+	});
+	inflightShellImages.set(url, pending);
+	return pending;
+};

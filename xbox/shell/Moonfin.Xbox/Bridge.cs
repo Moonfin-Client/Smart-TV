@@ -45,8 +45,8 @@ namespace Moonfin.Xbox
     //   SOCKET_OPEN          {id, url, protocols}, a WebSocket the host opens (SocketRelay)
     //   SOCKET_SEND          {id, data}
     //   SOCKET_CLOSE         {id, code, reason}
-    //   HTTP_REQUEST         {id, url, method, headers, body, timeoutMs, quiet}, a request the host makes (HttpRelay),
-    //                        where quiet keeps a failure out of the log during a network scan
+    //   HTTP_REQUEST         {id, url, method, headers, body, timeoutMs, quiet, binary}, a request the host makes (HttpRelay),
+    //                        where quiet keeps a failure out of the log during a network scan and binary base64-encodes the answer
     //
     // Host to page:
     //   APP_STATE    {state: "active" | "background"}
