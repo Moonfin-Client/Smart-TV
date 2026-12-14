@@ -1737,6 +1737,9 @@ patch(
             const shellFetch = !isBase64 && this.txManager.stage?.fetchImageThroughShell;
             const dataUrl = shellFetch && /^https?:\\/\\//i.test(src) ? await shellFetch(src) : null;
             if (dataUrl) {
+                if (dataUrl.startsWith('data:image/svg+xml;')) {
+                    return loadSvg(dataUrl, this.props.w, this.props.h, this.props.sx, this.props.sy, this.props.sw, this.props.sh, this.txManager.pixelRatio);
+                }
                 return this.loadImage(dataUrl);
             }
             throw err;

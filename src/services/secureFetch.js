@@ -205,7 +205,7 @@ const IMAGE_MIMES = {
 
 const imageMimeOf = (url, contentType) => {
 	const header = String(contentType || '').split(';')[0].trim().toLowerCase();
-	if (header.startsWith('image/')) return header;
+	if (/^image\/[a-z0-9.+-]+$/.test(header)) return header;
 	if (header && header !== 'application/octet-stream') return null;
 	const clean = String(url || '').split(/[?#]/)[0].toLowerCase();
 	if (clean.endsWith('/svg')) return 'image/svg+xml';

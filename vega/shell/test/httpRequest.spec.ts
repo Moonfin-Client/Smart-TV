@@ -72,6 +72,42 @@ describe('httpRequest', () => {
 		})).resolves.toEqual({id: 3, status: 0, body: ''});
 	});
 
+	it('base64-encodes binary responses via FileReader when blob is available', async () => {
+		const origFileReader = (globalThis as Record<string, unknown>).FileReader;
+		class FakeFileReader {
+			result: string | null = null;
+			onloadend: (() => void) | null = null;
+			readAsDataURL () {
+				this.result = 'data:image/png;base64,iVBORw==';
+				this.onloadend?.();
+			}
+		}
+		(globalThis as Record<string, unknown>).FileReader = FakeFileReader;
+		try {
+			jest.spyOn(globalThis, 'fetch').mockResolvedValue({
+				status: 200,
+				headers: headersOf({'content-type': 'image/png'}),
+				blob: () => Promise.resolve({size: 4})
+			} as never);
+			await expect(httpRequest({
+				id: 5,
+				url: 'http://silo.local/profile-avatars/farm-pig.png',
+				method: 'GET',
+				headers: {},
+				body: null,
+				timeoutMs: 5000,
+				binary: true
+			})).resolves.toEqual({
+				id: 5,
+				status: 200,
+				headers: {'content-type': 'image/png'},
+				body: 'iVBORw=='
+			});
+		} finally {
+			(globalThis as Record<string, unknown>).FileReader = origFileReader;
+		}
+	});
+
 	it('refuses non-http URLs without fetching', async () => {
 		const spy = jest.spyOn(globalThis, 'fetch');
 		await expect(httpRequest({

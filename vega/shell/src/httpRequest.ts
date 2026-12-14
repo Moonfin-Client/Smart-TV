@@ -44,7 +44,10 @@ export const httpRequest = async ({id, url, method, headers, body, timeoutMs, bi
 		});
 		if (binary) {
 			const encoded = await readBase64(response);
-			if (encoded === null) return {id, status: 0, body: ''};
+			if (encoded === null) {
+				abort.abort();
+				return {id, status: 0, body: ''};
+			}
 			return {id, status: response.status, headers: answerHeaders, body: encoded};
 		}
 		return {id, status: response.status, headers: answerHeaders, body: await response.text()};

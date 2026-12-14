@@ -129,6 +129,46 @@ const run = async () => {
 	assert.equal(decodedBlob.type, 'image/png')
 	assert.equal(decodedBlob.size, 4)
 
+	// 8b. Verify extensionless / fragmented SVG returned via loadImage routes to loadSvg (not createImageBitmap).
+	const origImage = globalThis.Image
+	const origDocument = globalThis.document
+	let svgImgSrc = null
+	globalThis.Image = class FakeImage {
+		set src (v) {
+			svgImgSrc = v
+			this.naturalWidth = 64
+			this.naturalHeight = 64
+			queueMicrotask(() => this.onload?.())
+		}
+	}
+	globalThis.document = {
+		createElement: () => ({
+			width: 0,
+			height: 0,
+			getContext: () => ({ drawImage () {}, getImageData: () => ({ data: new Uint8ClampedArray(4) }) })
+		})
+	}
+	const svgTex = new ImageTexture({
+		stage: { fetchImageThroughShell: async () => 'data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=' },
+		platform: {},
+		pixelRatio: 1,
+		hasCreateImageBitmap: true,
+		hasWorker: true,
+		imageWorkerManager: {
+			isAvailable: () => true,
+			getImage: async () => { throw new Error('Network error') }
+		}
+	}, {
+		src: 'http://silo.local/avatar#v=1',
+		premultiplyAlpha: true,
+		w: 64, h: 64, sx: null, sy: null, sw: null, sh: null
+	})
+	const svgRes = await svgTex.loadImage('http://silo.local/avatar#v=1')
+	assert.equal(svgImgSrc, 'data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=')
+	assert.ok(svgRes.data)
+	globalThis.Image = origImage
+	globalThis.document = origDocument
+
 	// 9. Verify Xbox shell bridge passes binary: true and decodes the response.
 	delete globalThis.window.__MOONFIN_VEGA__
 	globalThis.window.__MOONFIN_XBOX__ = {v: 1}
