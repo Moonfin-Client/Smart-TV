@@ -13,7 +13,8 @@
  *   2. looks at the port every WATCH_MS and starts the server when nothing
  *      listens there, which covers the server setup.js starts after an
  *      upgrade, since that one is no child of this service. setup.js leaves
- *      the file STOPPED while it has the server down on purpose;
+ *      the file STOPPED while it has the server down on purpose, and nothing
+ *      here starts a server while that file is there;
  *   3. makes sure the "Jellyfin" web-app entry is still in websdk/Appinfo.json.
  *
  * Everything is wrapped so that a failure here only means "no Jellyfin app",
@@ -63,6 +64,11 @@ function listening(port) {
     return false;
 }
 
+/* Not while setup.js has the server down on purpose, nor once the package is gone. */
+function mayStart() {
+    return !fs.existsSync(STOPPED) && fs.existsSync(HOME + "/serve.js");
+}
+
 /* Starts the server again after a pause that grows with each try. Once it has
  * been started MAX_RESTARTS times in RESTART_WINDOW_MS it is left alone until
  * the next boot. */
@@ -83,7 +89,10 @@ function scheduleRestart() {
     restartTimer.unref();
 }
 
+/* Asks mayStart() itself: a restart is set up seconds before it runs, and
+ * setup.js may have stopped the server in between. */
 function startServer() {
+    if (!mayStart()) { log("server left stopped: setup.js has it down, or the package is gone"); return; }
     if (listening(PORT)) { log("server already listening on " + PORT); return; }
     let out = "ignore";
     try { out = fs.openSync(LOG, "a"); } catch (_) {}
@@ -120,8 +129,7 @@ function watchServer() {
     watching = true;
     setInterval(() => {
         try {
-            if (restartTimer || gaveUp || listening(PORT)) return;
-            if (fs.existsSync(STOPPED) || !fs.existsSync(HOME + "/serve.js")) return;
+            if (restartTimer || gaveUp || listening(PORT) || !mayStart()) return;
             log("nothing listening on " + PORT + "; starting the server");
             scheduleRestart();
         } catch (e) { log("watch error: " + e); }

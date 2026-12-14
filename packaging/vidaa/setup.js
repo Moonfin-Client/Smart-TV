@@ -15,12 +15,13 @@
  * Appinfo.json leaves the home screen black on some VIDAA builds.
  *
  * An install counts as done only once the server answers on its port. When a
- * step fails, what the run added is taken out again and the script exits 1.
+ * step fails, what the run added or wrote over is put back as it was and the
+ * script exits 1.
  */
 const fs = require('fs');
 const http = require('http');
 const path = require('path');
-const {execSync} = require('child_process');
+const {spawn} = require('child_process');
 
 const HOME = '/APPS/pkgs/jellyfin-moonfin';
 const BACKUP_DIR = '/APPS/jellyfin-moonfin-backup';
@@ -30,11 +31,14 @@ const APP_URL = `http://127.0.0.1:${PORT}/`;
 const SERVICES = '/APPS/pkgs/tv.vidaa.jsservice.basic/current/services';
 const SERVICE_LIST = SERVICES + '/serviceList.json';
 const SERVICE_ID = 'jellyfind';
+const SERVICE_FILES = ['index.js', 'package.json'];
 const APPINFO = '/APPS/websdk/Appinfo.json';
 const APP_ID = 'jellyfin-moonfin';
 // While this file is there the boot service leaves a stopped server stopped.
 const STOPPED = '/tmp/jellyfind.stopped';
+const LOG = '/tmp/jellyfind.log';
 const START_TIMEOUT_MS = 5000;
+const PROBE_TIMEOUT_MS = 1000;
 
 const say = (msg) => console.log('[moonfin] ' + msg);
 
@@ -47,10 +51,11 @@ function backupOnce(file) {
 	}
 }
 
-// Replaces the file with one rename, keeping its owner and mode.
+// Replaces the file with one rename, keeping its owner and mode. The temporary
+// file is named after this process, so two writers never share one.
 function writeAtomic(file, text) {
 	const st = fs.statSync(file);
-	const tmp = path.join(path.dirname(file), '.' + path.basename(file) + '.moonfin-tmp');
+	const tmp = path.join(path.dirname(file), '.' + path.basename(file) + '.moonfin-tmp-' + process.pid);
 	let fd = null;
 	try {
 		fd = fs.openSync(tmp, 'w', st.mode & 0o7777);
@@ -133,20 +138,24 @@ function removeAppEntry() {
 	say('removed the Jellyfin app entry');
 }
 
-function ownLike(target, reference) {
+function ownLike(targets, reference) {
 	const st = fs.statSync(reference);
-	execSync(`chown -R ${st.uid}:${st.gid} ${JSON.stringify(target)}`);
+	for (const target of targets) fs.chownSync(target, st.uid, st.gid);
 }
 
-// Notes in `added` what wasn't there before, as it goes, for rollback().
+// Notes in `added` what wasn't there before, and keeps the service files it
+// writes over, as it goes, for rollback().
 function registerService(added = {}) {
 	const dir = path.join(SERVICES, SERVICE_ID);
 	if (!fs.existsSync(dir)) added.serviceDir = true;
-	fs.mkdirSync(dir, {recursive: true});
-	for (const f of ['index.js', 'package.json']) {
-		fs.copyFileSync(path.join(HOME, 'service', f), path.join(dir, f));
+	else {
+		added.serviceFiles = SERVICE_FILES.map((f) => {
+			try { return [f, fs.readFileSync(path.join(dir, f))]; } catch (_) { return [f, null]; }
+		});
 	}
-	ownLike(dir, SERVICES);
+	fs.mkdirSync(dir, {recursive: true});
+	for (const f of SERVICE_FILES) fs.copyFileSync(path.join(HOME, 'service', f), path.join(dir, f));
+	ownLike([dir].concat(SERVICE_FILES.map((f) => path.join(dir, f))), SERVICES);
 	fs.chmodSync(dir, 0o755);
 
 	const list = JSON.parse(fs.readFileSync(SERVICE_LIST, 'utf8'));
@@ -174,6 +183,15 @@ function removeServiceDir() {
 	fs.rmSync(path.join(SERVICES, SERVICE_ID), {recursive: true, force: true});
 }
 
+// Puts back the service files an install wrote over; one that wasn't there goes again.
+function restoreServiceFiles(saved) {
+	const dir = path.join(SERVICES, SERVICE_ID);
+	for (const [f, bytes] of saved) {
+		if (bytes) fs.writeFileSync(path.join(dir, f), bytes);
+		else fs.rmSync(path.join(dir, f), {force: true});
+	}
+}
+
 function unregisterService() {
 	removeServiceEntry();
 	removeServiceDir();
@@ -193,15 +211,38 @@ function serverPids() {
 
 const sleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 
+// A process that has ended keeps its /proc entry, without a command line, until
+// its parent collects it, and this script doesn't get to that while it waits.
+const running = (pid) => {
+	try { return fs.readFileSync(`/proc/${pid}/cmdline`).length > 0; } catch (_) { return false; }
+};
+
+// /tmp is open to every user, so either name there could be somebody's link to
+// another file. The marker is made as a new file each time, and the log is
+// opened only when it is no link, so neither write goes through one.
+function markStopped() {
+	try { fs.unlinkSync(STOPPED); } catch (_) {}
+	try { fs.writeFileSync(STOPPED, '', {flag: 'wx'}); } catch (_) {}
+}
+
+function clearStopped() {
+	try { fs.unlinkSync(STOPPED); } catch (_) {}
+}
+
+function openLog() {
+	const c = fs.constants;
+	try { return fs.openSync(LOG, c.O_WRONLY | c.O_APPEND | c.O_CREAT | c.O_NOFOLLOW, 0o644); } catch (_) { return 'ignore'; }
+}
+
 // Signals the running servers and waits, up to five seconds, for them to let go of the port.
 function stopServer() {
-	try { fs.writeFileSync(STOPPED, ''); } catch (_) {}
+	markStopped();
 	const pids = serverPids();
 	for (const pid of pids) {
 		try { process.kill(pid); say('stopped server pid ' + pid); } catch (_) {}
 	}
-	for (let waited = 0; waited < 5000 && pids.some((pid) => fs.existsSync('/proc/' + pid)); waited += 100) sleep(100);
-	const left = pids.filter((pid) => fs.existsSync('/proc/' + pid));
+	for (let waited = 0; waited < 5000 && pids.some(running); waited += 100) sleep(100);
+	const left = pids.filter(running);
 	if (left.length) throw new Error('server still running: ' + left.join(', '));
 }
 
@@ -212,40 +253,61 @@ function isOurBuild(location) {
 	return id ? location === `/b/${id}/` : /^\/b\/[^/]+\/$/.test(location);
 }
 
-// The Location a server on the port gives for "/", or '' when none answers with a redirect.
+// The Location a server on the port gives for "/", or '' when none answers with
+// a redirect inside PROBE_TIMEOUT_MS, however slowly it sends what it does send.
 const askServer = () => new Promise((resolve) => {
-	const req = http.get({host: '127.0.0.1', port: PORT, path: '/', agent: false, timeout: 1000}, (res) => {
-		res.resume();
-		resolve(res.statusCode === 302 ? String(res.headers.location || '') : '');
+	let timer = null;
+	let req = null;
+	const done = (location) => {
+		clearTimeout(timer);
+		resolve(location);
+		if (req) req.destroy();
+	};
+	req = http.get({host: '127.0.0.1', port: PORT, path: '/', agent: false}, (res) => {
+		done(res.statusCode === 302 ? String(res.headers.location || '') : '');
 	});
-	req.on('timeout', () => req.destroy());
-	req.on('error', () => resolve(''));
+	req.on('error', () => done(''));
+	timer = setTimeout(() => done(''), PROBE_TIMEOUT_MS);
 });
 
-// The shell returns at once whether or not the server came up, so the port is asked.
+// The server runs on in a session of its own after this script ends, and a
+// start says nothing of whether it came up, so the port is asked.
 async function startServer() {
 	stopServer();
-	execSync(`/usr/local/bin/busybox setsid ${JSON.stringify(process.execPath)} ${HOME}/serve.js ${HOME}/www ${PORT} ` +
-		'>>/tmp/jellyfind.log 2>&1 </dev/null &', {shell: '/bin/sh', env: process.env});
+	const out = openLog();
+	try {
+		const child = spawn(process.execPath, [HOME + '/serve.js', HOME + '/www', String(PORT)],
+			{detached: true, stdio: ['ignore', out, out], env: process.env});
+		child.on('error', (e) => say('could not start the server: ' + (e && e.message || e)));
+		child.unref();
+	} finally {
+		if (typeof out === 'number') try { fs.closeSync(out); } catch (_) {}
+	}
 	const deadline = Date.now() + START_TIMEOUT_MS;
 	let location = await askServer();
 	while (!isOurBuild(location) && Date.now() < deadline) {
 		await new Promise((resolve) => setTimeout(resolve, 200));
 		location = await askServer();
 	}
-	if (!isOurBuild(location)) throw new Error('the server did not come up on ' + APP_URL + '; see /tmp/jellyfind.log');
-	try { fs.unlinkSync(STOPPED); } catch (_) {}
+	if (!isOurBuild(location)) throw new Error('the server did not come up on ' + APP_URL + '; see ' + LOG);
+	clearStopped();
 	say('server started on ' + APP_URL);
 }
 
-// Takes out what a failed install added. What was on the TV before it stays.
+// Takes out what a failed install added. What was on the TV before it stays:
+// a server the run never got to replacing is left running, and a boot service
+// that was registered before may start its server again.
 function rollback(added) {
 	const undo = (what, fn) => {
 		try { fn(); } catch (e) { say('could not undo ' + what + ': ' + (e && e.message || e)); }
 	};
-	undo('the server start', stopServer);
+	if (added.server) {
+		undo('the server start', stopServer);
+		if (!added.serviceEntry) clearStopped();
+	}
 	if (added.serviceEntry) undo('the boot service entry', removeServiceEntry);
 	if (added.serviceDir) undo('the boot service files', removeServiceDir);
+	else if (added.serviceFiles) undo('the boot service files', () => restoreServiceFiles(added.serviceFiles));
 	if (added.app && added.app.added) undo('the app entry', removeAppEntry);
 	else if (added.app) undo('the app entry change', () => restoreStoreType(added.app.storeType));
 }
@@ -255,6 +317,7 @@ async function install() {
 	try {
 		registerService(added);
 		added.app = ensureAppEntry();
+		added.server = true;
 		await startServer();
 	} catch (e) {
 		say('install failed; undoing it');
@@ -265,9 +328,15 @@ async function install() {
 }
 
 function uninstall() {
-	stopServer();
-	unregisterService();
-	removeAppEntry();
+	try {
+		stopServer();
+		unregisterService();
+		removeAppEntry();
+	} catch (e) {
+		// The package stays, so its boot service may bring the server back.
+		clearStopped();
+		throw e;
+	}
 	say('uninstalled. Backups of the original files stay in ' + BACKUP_DIR);
 }
 
