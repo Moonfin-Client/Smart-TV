@@ -4,6 +4,8 @@ import { scrimSrc } from '../../../utils/scrimImage.js'
 import { theme } from '../../theme.js'
 import { rgbTriplet } from '../../themeColor.js'
 import { shownColor } from './pageColor.js'
+import { backdropFill } from './backdropFill.js'
+import { setClearFill } from '../../clearFill.js'
 
 // Two layers that cross fade to the focused title's backdrop half a second after focus settles,
 // placed full screen, in the top right corner or along the top, under the theme's scrim. The corner
@@ -15,7 +17,11 @@ import { shownColor } from './pageColor.js'
 // Home also passes `bg` and `scrim` (the page color and the scrim, the theme's by default),
 // `instant` to show the picture at once for a copy joining one already showing it, and `flat`: the
 // page color under the scrim as one opaque color, which the backdrop then draws itself, as one
-// layer where the page and the scrim were two.
+// layer where the page and the scrim were two. With `fill` too (the backdrop covers the whole screen
+// and nothing plays under it), the canvas's clear paints the color under the picture instead of a
+// quad (ui/clearFill.js), and a black scrim over a full-screen picture becomes a darker tint on the
+// picture: page color under the scrim as the clear, the picture times (1 - the scrim's alpha) over
+// it, which is the same color at every step of a fade. That leaves one layer of fill, or none.
 const DEBOUNCE_MS = 500
 // The edge fade's stops, as the cover's strength at each offset.
 const FADE = [[0, 1], [0.12, 0.85], [0.3, 0.5], [0.48, 0.15], [0.6, 0], [1, 0]]
@@ -117,10 +123,16 @@ export default function BackdropLayer(props) {
   })
   const picture = () => !!(a() || b())
 
+  const look = () =>
+    backdropFill({ fill: props.fill, flat: props.flat, picture: picture(), cover: box() === BOXES.fullScreen, bg: bg(), scrim: scrim() })
+  const owner = {}
+  createEffect(() => setClearFill(owner, look().clear))
+  onCleanup(() => setClearFill(owner, null))
+
   return (
     <view width={1920} height={1080}>
       <view>
-        <Show when={props.flat && picture()}>
+        <Show when={props.flat && picture() && !look().clear}>
           <view width={1920} height={1080} color={bg()} />
         </Show>
       </view>
@@ -132,6 +144,7 @@ export default function BackdropLayer(props) {
         height={layer().h}
         src={a()}
         textureOptions={COVER}
+        color={look().tint}
         alpha={shown() && showA() ? 1 : 0}
         transition={{ alpha: CROSS }}
       />
@@ -142,6 +155,7 @@ export default function BackdropLayer(props) {
         height={layer().h}
         src={b()}
         textureOptions={COVER}
+        color={look().tint}
         alpha={shown() && !showA() ? 1 : 0}
         transition={{ alpha: CROSS }}
       />
@@ -160,7 +174,7 @@ export default function BackdropLayer(props) {
           <view y={540} width={1920} height={540} color={bg()} />
         </Show>
       </view>
-      <view width={1920} height={1080} color={props.flat && !picture() ? props.flat : scrim()} />
+      <view width={1920} height={1080} color={props.flat && !picture() ? props.flat : scrim()} alpha={look().scrim ? 1 : 0} />
     </view>
   )
 }
