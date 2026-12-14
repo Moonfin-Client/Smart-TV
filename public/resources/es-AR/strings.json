@@ -3590,5 +3590,13 @@
     "Profile picture updated": "Foto de perfil actualizada",
     "Media Type Badges": "Insignias de tipo de contenido",
     "Show MOVIE / SERIES labels on external home-row cards": "Mostrar etiquetas MOVIE / SERIES en las tarjetas externas de filas del inicio",
-    "Mixed Rows Only": "Solo filas mixtas"
+    "Mixed Rows Only": "Solo filas mixtas",
+    "File bitrate ({fileBitrate}) exceeds the streaming limit set on the server ({maxBitrate}).": "La tasa de bits del archivo ({fileBitrate}) supera el límite de transmisión configurado en el servidor ({maxBitrate}).",
+    "File bitrate exceeds the streaming limit.": "La tasa de bits del archivo supera el límite de transmisión del reproductor.",
+    "The server is converting the video and audio to stay under the streaming limit.": "El servidor está convirtiendo el video y el audio para mantenerse por debajo del límite de transmisión.",
+    "The server is converting the video to stay under the streaming limit.": "El servidor está convirtiendo el video para mantenerse por debajo del límite de transmisión.",
+    "The server is converting the audio to stay under the streaming limit.": "El servidor está convirtiendo el audio para mantenerse por debajo del límite de transmisión.",
+    "The server is converting this file to stay under the streaming limit.": "El servidor está convirtiendo este archivo para mantenerse por debajo del límite de transmisión.",
+    "Still searching {sources}": "Todavía buscando en {sources}",
+    "Go to Season": "Ir a la temporada"
 }
