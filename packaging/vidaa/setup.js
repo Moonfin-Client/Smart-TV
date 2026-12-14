@@ -13,8 +13,12 @@
  * then replace it with one rename, so a failed write or a power cut leaves
  * either the old file or the new one, never an empty one. An empty
  * Appinfo.json leaves the home screen black on some VIDAA builds.
+ *
+ * An install counts as done only once the server answers on its port. When a
+ * step fails, what the run added is taken out again and the script exits 1.
  */
 const fs = require('fs');
+const http = require('http');
 const path = require('path');
 const {execSync} = require('child_process');
 
@@ -28,6 +32,9 @@ const SERVICE_LIST = SERVICES + '/serviceList.json';
 const SERVICE_ID = 'jellyfind';
 const APPINFO = '/APPS/websdk/Appinfo.json';
 const APP_ID = 'jellyfin-moonfin';
+// While this file is there the boot service leaves a stopped server stopped.
+const STOPPED = '/tmp/jellyfind.stopped';
+const START_TIMEOUT_MS = 5000;
 
 const say = (msg) => console.log('[moonfin] ' + msg);
 
@@ -87,16 +94,29 @@ function readAppInfo() {
 
 // The launcher opens StoreType 'hisense' (99) web apps in a 1920x1080 page and
 // 'custom' ones in a 1280x720 one. Moonfin draws a fixed 1920x1080 page.
+// Returns false when the entry was right already, else what it changed:
+// {added: true}, or {storeType} with the value an entry had before.
 function ensureAppEntry(log = say) {
 	const list = readAppInfo();
 	const existing = list.AppInfo.find((a) => a && a.Id === APP_ID);
 	if (existing && existing.StoreType === 'hisense') return false;
 	backupOnce(APPINFO);
+	const change = existing ? {storeType: existing.StoreType} : {added: true};
 	if (existing) existing.StoreType = 'hisense';
 	else list.AppInfo.push(appEntry());
 	writeAtomic(APPINFO, JSON.stringify(list));
 	log((existing ? 'set StoreType of ' : 'added ') + 'the Jellyfin app entry in ' + APPINFO);
-	return true;
+	return change;
+}
+
+function restoreStoreType(storeType) {
+	const list = readAppInfo();
+	const existing = list.AppInfo.find((a) => a && a.Id === APP_ID);
+	if (!existing) return;
+	if (storeType === undefined) delete existing.StoreType;
+	else existing.StoreType = storeType;
+	writeAtomic(APPINFO, JSON.stringify(list));
+	say('put back the StoreType of the Jellyfin app entry');
 }
 
 function removeAppEntry() {
@@ -118,8 +138,10 @@ function ownLike(target, reference) {
 	execSync(`chown -R ${st.uid}:${st.gid} ${JSON.stringify(target)}`);
 }
 
-function registerService() {
+// Notes in `added` what wasn't there before, as it goes, for rollback().
+function registerService(added = {}) {
 	const dir = path.join(SERVICES, SERVICE_ID);
+	if (!fs.existsSync(dir)) added.serviceDir = true;
 	fs.mkdirSync(dir, {recursive: true});
 	for (const f of ['index.js', 'package.json']) {
 		fs.copyFileSync(path.join(HOME, 'service', f), path.join(dir, f));
@@ -133,11 +155,12 @@ function registerService() {
 		backupOnce(SERVICE_LIST);
 		list.push({id: SERVICE_ID, autoStart: true, isKeepAlive: true});
 		writeAtomic(SERVICE_LIST, JSON.stringify(list, null, 4) + '\n');
+		added.serviceEntry = true;
 		say('registered boot service ' + SERVICE_ID);
 	}
 }
 
-function unregisterService() {
+function removeServiceEntry() {
 	const list = JSON.parse(fs.readFileSync(SERVICE_LIST, 'utf8'));
 	if (!Array.isArray(list)) throw new Error('unexpected serviceList.json shape');
 	const kept = list.filter((s) => !(s && s.id === SERVICE_ID));
@@ -145,7 +168,15 @@ function unregisterService() {
 		writeAtomic(SERVICE_LIST, JSON.stringify(kept, null, 4) + '\n');
 		say('unregistered boot service');
 	}
+}
+
+function removeServiceDir() {
 	fs.rmSync(path.join(SERVICES, SERVICE_ID), {recursive: true, force: true});
+}
+
+function unregisterService() {
+	removeServiceEntry();
+	removeServiceDir();
 }
 
 function serverPids() {
@@ -164,6 +195,7 @@ const sleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 
 
 // Signals the running servers and waits, up to five seconds, for them to let go of the port.
 function stopServer() {
+	try { fs.writeFileSync(STOPPED, ''); } catch (_) {}
 	const pids = serverPids();
 	for (const pid of pids) {
 		try { process.kill(pid); say('stopped server pid ' + pid); } catch (_) {}
@@ -173,17 +205,62 @@ function stopServer() {
 	if (left.length) throw new Error('server still running: ' + left.join(', '));
 }
 
-function startServer() {
+// Where "/" should redirect: the build the packager named, or any build when the package names none.
+function isOurBuild(location) {
+	let id = '';
+	try { id = fs.readFileSync(HOME + '/build-id', 'utf8').trim(); } catch (_) {}
+	return id ? location === `/b/${id}/` : /^\/b\/[^/]+\/$/.test(location);
+}
+
+// The Location a server on the port gives for "/", or '' when none answers with a redirect.
+const askServer = () => new Promise((resolve) => {
+	const req = http.get({host: '127.0.0.1', port: PORT, path: '/', agent: false, timeout: 1000}, (res) => {
+		res.resume();
+		resolve(res.statusCode === 302 ? String(res.headers.location || '') : '');
+	});
+	req.on('timeout', () => req.destroy());
+	req.on('error', () => resolve(''));
+});
+
+// The shell returns at once whether or not the server came up, so the port is asked.
+async function startServer() {
 	stopServer();
 	execSync(`/usr/local/bin/busybox setsid ${JSON.stringify(process.execPath)} ${HOME}/serve.js ${HOME}/www ${PORT} ` +
 		'>>/tmp/jellyfind.log 2>&1 </dev/null &', {shell: '/bin/sh', env: process.env});
+	const deadline = Date.now() + START_TIMEOUT_MS;
+	let location = await askServer();
+	while (!isOurBuild(location) && Date.now() < deadline) {
+		await new Promise((resolve) => setTimeout(resolve, 200));
+		location = await askServer();
+	}
+	if (!isOurBuild(location)) throw new Error('the server did not come up on ' + APP_URL + '; see /tmp/jellyfind.log');
+	try { fs.unlinkSync(STOPPED); } catch (_) {}
 	say('server started on ' + APP_URL);
 }
 
-function install() {
-	registerService();
-	ensureAppEntry();
-	startServer();
+// Takes out what a failed install added. What was on the TV before it stays.
+function rollback(added) {
+	const undo = (what, fn) => {
+		try { fn(); } catch (e) { say('could not undo ' + what + ': ' + (e && e.message || e)); }
+	};
+	undo('the server start', stopServer);
+	if (added.serviceEntry) undo('the boot service entry', removeServiceEntry);
+	if (added.serviceDir) undo('the boot service files', removeServiceDir);
+	if (added.app && added.app.added) undo('the app entry', removeAppEntry);
+	else if (added.app) undo('the app entry change', () => restoreStoreType(added.app.storeType));
+}
+
+async function install() {
+	const added = {};
+	try {
+		registerService(added);
+		added.app = ensureAppEntry();
+		await startServer();
+	} catch (e) {
+		say('install failed; undoing it');
+		rollback(added);
+		throw e;
+	}
 	say('installed. Restart the TV once for the Jellyfin tile to appear.');
 }
 
@@ -197,13 +274,10 @@ function uninstall() {
 module.exports = {ensureAppEntry};
 
 if (require.main === module) {
-	const cmd = process.argv[2];
-	try {
-		if (cmd === 'install') install();
-		else if (cmd === 'uninstall') uninstall();
-		else { say('usage: setup.js install|uninstall'); process.exit(2); }
-	} catch (e) {
+	const run = {install, uninstall}[process.argv[2]];
+	if (!run) { say('usage: setup.js install|uninstall'); process.exit(2); }
+	Promise.resolve().then(run).catch((e) => {
 		say('FAILED: ' + (e && e.stack || e));
 		process.exit(1);
-	}
+	});
 }
