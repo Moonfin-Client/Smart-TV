@@ -22,12 +22,25 @@ const TYPES = {
 	'.ico': 'image/x-icon', '.txt': 'text/plain; charset=utf-8', '.mp3': 'audio/mpeg'
 };
 
-// Each install is served under its own path, /b/<build>/, so the browser can
+// Each build is served under its own path, /b/<build>/, so the browser can
 // never mix files from two versions. "/" redirects to the current build and is
-// never cached; everything under /b/<build>/ is. A page still open from an
-// earlier install asks under its own build id and gets an uncached 410, so it
-// can't cache this build's bytes under the old URL; reopening the app loads "/".
-const BUILD = String(Math.floor(fs.statSync(path.join(ROOT, 'index.html')).mtimeMs));
+// never cached; everything under /b/<build>/ is, for good. A page still open
+// from an earlier install asks under its own build id and gets an uncached 410,
+// so it can't cache this build's bytes under the old URL; reopening the app
+// loads "/". Files asked for outside /b/, like the launcher's icon, keep their
+// URL from one build to the next, so the browser checks those every time.
+//
+// The packager writes the build id, the version and a hash of the app's files,
+// beside this script. A checkout has none, and there the time index.html last
+// changed stands in.
+const buildId = () => {
+	try {
+		const id = fs.readFileSync(path.join(__dirname, 'build-id'), 'utf8').trim();
+		if (/^[A-Za-z0-9._-]{1,64}$/.test(id)) return id;
+	} catch (e) {}
+	return String(Math.floor(fs.statSync(path.join(ROOT, 'index.html')).mtimeMs));
+};
+const BUILD = buildId();
 const BUILD_PREFIX = /^\/b\/([^/]+)(\/.*)?$/;
 
 const server = http.createServer((req, res) => {
@@ -57,7 +70,7 @@ const server = http.createServer((req, res) => {
 			if (err2) { res.writeHead(404, {'Cache-Control': 'no-store'}); return res.end('not found'); }
 			res.writeHead(200, {
 				'Content-Type': TYPES[path.extname(file).toLowerCase()] || 'application/octet-stream',
-				'Cache-Control': 'public, max-age=31536000, immutable'
+				'Cache-Control': versioned ? 'public, max-age=31536000, immutable' : 'no-cache'
 			});
 			res.end(data);
 		});
