@@ -1730,5 +1730,10 @@
     "Open full page": "Atidaryti visą puslapį",
     "Back to close": "Atgal, kad uždaryti",
     "Go Back": "Grįžti atgal",
-    "Background Opacity": "Fono nepermatomumas"
+    "Background Opacity": "Fono nepermatomumas",
+    "Size": "Didis",
+    "The poster up front, with play under it and the details beside it.": "Plakatas priekyje, po juo paleidimo mygtukas, o šalia jo išsami informacija.",
+    "New password": "Naujas slaptažodis",
+    "New Series": "Naujas serialas",
+    "File bitrate exceeds the streaming limit.": "Failo bitų sparta viršija srautinio perdavimo ribą."
 }
