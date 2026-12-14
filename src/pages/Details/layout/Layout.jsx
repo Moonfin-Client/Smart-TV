@@ -290,11 +290,11 @@ export default function Layout(props) {
       })
       if (wantsEpisodes) present.episodes = true
       Object.keys(groups).forEach((id) => (present[id] = true))
-      // A person's only button is Favorite, which one only Seerr knows doesn't have
+      // A person's buttons are Favorite and Display
       let personRow = null
       if (personPage) {
         const row = actionRow(v.actionInput)
-        personRow = row.buttons.concat(row.behind).filter((btn) => btn.id === 'favorite')
+        personRow = row.buttons.concat(row.behind).filter((btn) => btn.id === 'favorite' || btn.id === 'personDisplay')
         if (!personRow.length) delete present.actions
       }
 

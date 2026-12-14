@@ -144,9 +144,10 @@ export const withUnknownIds = (catalogue, saved, stored) => {
 };
 
 // With nothing in the library to play, mark or add anywhere, the actions left worth offering are
-// the ones that ask Seerr for the title, and the trailer, which Seerr supplies along with them.
+// the ones that ask Seerr for the title, and the trailer, which Seerr supplies along with them. A
+// person keeps Display, which sorts and groups their Seerr credits.
 export const seerrOnlyRow = (buttons) =>
-	buttons.filter((item) => item.id.startsWith('seerr') || item.id === 'trailer');
+	buttons.filter((item) => item.id.startsWith('seerr') || item.id === 'trailer' || item.id === 'personDisplay');
 
 // A slot the viewer arranges as one can show more than one button, and each counts toward the
 // row's limit and its overflow menu on its own.
