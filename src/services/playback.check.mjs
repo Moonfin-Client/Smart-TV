@@ -168,13 +168,15 @@ state.streams = []
 await movie()
 const SRT = '1\n00:00:40,416 --> 00:00:41,584\n<i>Hello</i>\n'
 const cue = [{ StartPositionTicks: 404160000, EndPositionTicks: 415840000, Text: 'Hello' }]
+const realFetch = globalThis.fetch
 const served = (routes) => {
   const asked = []
   globalThis.fetch = async (url) => {
-    const path = new URL(url).pathname
-    asked.push(path.split('/').pop())
-    const body = routes[path.split('/').pop()]
-    return { ok: body != null, status: body == null ? 404 : 200, text: async () => body, json: async () => JSON.parse(body) }
+    const name = new URL(url).pathname.split('/').pop()
+    asked.push(name)
+    const body = routes[name]
+    const status = typeof body === 'number' ? body : body == null ? 404 : 200
+    return { ok: status === 200, status, text: async () => body, json: async () => JSON.parse(body) }
   }
   return asked
 }
@@ -188,10 +190,21 @@ assert.deepEqual(asked, ['Stream.js'])
 asked = served({ 'Stream.srt': SRT })
 assert.deepEqual((await subs()).TrackEvents, cue)
 assert.deepEqual(asked, ['Stream.js', 'Stream.srt'])
-served({})
+asked = served({ 'Stream.js': JSON.stringify({ Error: 'no' }), 'Stream.srt': SRT })
+assert.deepEqual((await subs()).TrackEvents, cue)
+assert.deepEqual(asked, ['Stream.js', 'Stream.srt'])
+// Nothing to show is a failure, so the player can say so or draw the track from the file.
 const error = console.error
 console.error = () => {}
+served({})
 assert.equal(await subs(), null)
+served({ 'Stream.srt': '<html>error</html>' })
+assert.equal(await subs(), null)
+// A server that failed to extract the track isn't asked to do it again.
+asked = served({ 'Stream.js': 500, 'Stream.srt': SRT })
+assert.equal(await subs(), null)
+assert.deepEqual(asked, ['Stream.js'])
 console.error = error
+globalThis.fetch = realFetch
 
 console.log('playback.check: ok')

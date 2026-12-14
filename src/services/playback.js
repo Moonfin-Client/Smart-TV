@@ -1175,24 +1175,36 @@ export const fetchSubtitleData = async (subtitleStream) => {
 	const base = `${serverUrl}/Videos/${itemId}/${mediaSourceId}/Subtitles/${subtitleStream.index}`;
 	const auth = `${jellyfinApi.getTokenParam(serverCredentials?.serverType)}=${apiKey}`;
 
+	const cuesOf = (text) => {
+		const events = parseSubtitleText(text);
+		return events.length ? {TrackEvents: events} : null;
+	};
+
 	try {
 		const response = await fetch(`${base}/Stream.js?${auth}`);
 		if (response.ok) {
 			const text = await response.text();
+			let parsed = null;
 			try {
-				return JSON.parse(text.replace(/^\uFEFF/, ''));
+				parsed = JSON.parse(text.replace(/^\uFEFF/, ''));
 			} catch {
 				// Some Emby-compatible servers (ZSpace) send the file as it is, whatever format is asked for.
-				const events = parseSubtitleText(text);
-				if (events.length) return {TrackEvents: events};
+				const cues = cuesOf(text);
+				if (cues) return cues;
 			}
+			if (Array.isArray(parsed?.TrackEvents)) return parsed;
+		} else if (response.status >= 500) {
+			// The server tried and failed to extract the track, and asking again in another format would only repeat that.
+			throw new Error(`Failed to fetch subtitles: ${response.status}`);
 		}
 		// A server that can't convert to .js at all may still serve the file itself.
 		const file = await fetch(`${base}/Stream.srt?${auth}`);
-		if (!file.ok) {
-			throw new Error(`Failed to fetch subtitles: ${response.status}, then ${file.status}`);
+		const cues = file.ok ? cuesOf(await file.text()) : null;
+		if (!cues) {
+			const first = response.ok ? 'an unreadable .js' : `.js ${response.status}`;
+			throw new Error(`Failed to fetch subtitles: ${first}, then .srt ${file.ok ? 'without cues' : file.status}`);
 		}
-		return {TrackEvents: parseSubtitleText(await file.text())};
+		return cues;
 	} catch (err) {
 		console.error('[Playback] Failed to fetch subtitle data:', err);
 		return null;
