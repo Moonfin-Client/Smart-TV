@@ -1182,9 +1182,9 @@ export const fetchSubtitleData = async (subtitleStream) => {
 
 	try {
 		const response = await fetch(`${base}/Stream.js?${auth}`);
+		let parsed = null;
 		if (response.ok) {
 			const text = await response.text();
-			let parsed = null;
 			try {
 				parsed = JSON.parse(text.replace(/^\uFEFF/, ''));
 			} catch {
@@ -1193,7 +1193,7 @@ export const fetchSubtitleData = async (subtitleStream) => {
 				if (cues) return cues;
 			}
 			if (Array.isArray(parsed?.TrackEvents)) return parsed;
-		} else if (response.status >= 500) {
+		} else if (response.status === 500) {
 			// The server tried and failed to extract the track, and asking again in another format would only repeat that.
 			throw new Error(`Failed to fetch subtitles: ${response.status}`);
 		}
@@ -1201,7 +1201,7 @@ export const fetchSubtitleData = async (subtitleStream) => {
 		const file = await fetch(`${base}/Stream.srt?${auth}`);
 		const cues = file.ok ? cuesOf(await file.text()) : null;
 		if (!cues) {
-			const first = response.ok ? 'an unreadable .js' : `.js ${response.status}`;
+			const first = !response.ok ? `.js ${response.status}` : parsed ? `.js without TrackEvents (${JSON.stringify(parsed).slice(0, 120)})` : 'an unreadable .js';
 			throw new Error(`Failed to fetch subtitles: ${first}, then .srt ${file.ok ? 'without cues' : file.status}`);
 		}
 		return cues;

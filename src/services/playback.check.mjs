@@ -196,15 +196,22 @@ assert.deepEqual(asked, ['Stream.js', 'Stream.srt'])
 // Nothing to show is a failure, so the player can say so or draw the track from the file.
 const error = console.error
 console.error = () => {}
-served({})
-assert.equal(await subs(), null)
-served({ 'Stream.srt': '<html>error</html>' })
-assert.equal(await subs(), null)
-// A server that failed to extract the track isn't asked to do it again.
-asked = served({ 'Stream.js': 500, 'Stream.srt': SRT })
-assert.equal(await subs(), null)
-assert.deepEqual(asked, ['Stream.js'])
-console.error = error
-globalThis.fetch = realFetch
+try {
+  served({})
+  assert.equal(await subs(), null)
+  served({ 'Stream.srt': '<html>error</html>' })
+  assert.equal(await subs(), null)
+  // A server that failed to extract the track isn't asked to do it again.
+  asked = served({ 'Stream.js': 500, 'Stream.srt': SRT })
+  assert.equal(await subs(), null)
+  assert.deepEqual(asked, ['Stream.js'])
+  // A proxy's 502 or a 501 for the .js conversion still leaves the file itself.
+  asked = served({ 'Stream.js': 502, 'Stream.srt': SRT })
+  assert.deepEqual((await subs()).TrackEvents, cue)
+  assert.deepEqual(asked, ['Stream.js', 'Stream.srt'])
+} finally {
+  console.error = error
+  globalThis.fetch = realFetch
+}
 
 console.log('playback.check: ok')
