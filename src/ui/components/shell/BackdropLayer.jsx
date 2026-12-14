@@ -170,7 +170,8 @@ export default function BackdropLayer(props) {
         </Show>
       </view>
       <view>
-        <Show when={props.placement === 'top'}>
+        {/* With no picture the flat color covers this half anyway, and the clear may be standing in for it. */}
+        <Show when={props.placement === 'top' && picture()}>
           <view y={540} width={1920} height={540} color={bg()} />
         </Show>
       </view>
