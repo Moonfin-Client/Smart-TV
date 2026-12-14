@@ -130,7 +130,8 @@ import {overlaySwatchColor} from '../../theme/overlayColors.js';
 import {getKeyboardStyleOptions} from '../../ui/components/account/keyboardStyles.js';
 import {MAX_SUBTITLE_DOWNLOAD_LANGUAGES} from '../../ui/components/modals/remoteSubtitleUtils.js';
 import {anyRowIs, everyRowShowsBand, mixesSpacing, rowTypesOf} from '../../utils/homeRowTypes.js';
-import {MEDIA_BAR_SWITCH, SWITCH, activeHasTree, detailSettingsStyle, drawnBarStyle, mediaBarTree} from '../../state/themeTrees.js';
+import {MEDIA_BAR_SWITCH, SWITCH, activeHasTree, detailSettingsStyle, detailsTree, drawnBarStyle, mediaBarTree} from '../../state/themeTrees.js';
+import {resolveThemeById} from '../../theme/themeRegistry.js';
 
 // Every settings screen as data. Settings.jsx draws it and the search index reads it, so a
 // row only has to be written once.
@@ -806,7 +807,7 @@ export const SETTINGS_SCHEMA = [
 				description: () => $L('Layout, buttons, sections, ratings, and theme music'),
 				rows: [
 					{kind: KIND.SECTION, id: 'detailsDisplay', label: () => $L('Display')},
-					{kind: KIND.OPTION, key: 'detailScreenStyle', label: () => $L('Details Screen Style'), desc: () => $L('How a movie or show looks when you open it.'), options: getDetailScreenStyleOptions, fallback: () => $L('Modern'), icon: 'movie_outlined'},
+					{kind: KIND.OPTION, key: 'detailScreenStyle', label: () => $L('Details Screen Style'), desc: (ctx) => (detailsTree(ctx.settings) ? $L("Used for music, books and playlists while {name}'s layout is on").replace('{name}', () => resolveThemeById(ctx.activeThemeId).displayName) : $L('How a movie or show looks when you open it.')), options: getDetailScreenStyleOptions, fallback: () => $L('Modern'), icon: 'movie_outlined'},
 					themeLayoutRow(SWITCH, 'details', 'person'),
 					{
 						kind: KIND.OPTION,

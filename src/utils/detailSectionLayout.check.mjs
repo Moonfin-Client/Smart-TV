@@ -27,6 +27,10 @@ assert.deepEqual(stylesWith('seerrCollection'), ['v1', 'v2', 'v3', 'v8', 'v10'])
 assert.ok(offers('v6', 'seerrCollection', true), 'the tree adds it to Stage\'s list')
 assert.ok(!offeredSections('v6', false, true).some((s) => s.id === 'seerrCollection'), 'a server without Seerr lists no Seerr switch, tree or not')
 
+// With the tree on, the picked style still draws playlists, so Modern keeps Playlist order next to Stage's list.
+assert.ok(offers('v2', 'playlistOrder', true) && offers('v2', 'reviews', true) && offers('v2', 'chapters', true))
+assert.ok(!offers('v6', 'playlistOrder', true), 'and Stage picked lists only what the tree and Stage draw')
+
 // Every style draws the collections a title is in, Minimalist behind its button and Frost in a tab.
 assert.deepEqual(stylesWith('collections'), ['v1', 'v2', 'v3', 'v4', 'v5', 'v6', 'v7', 'v8', 'v9', 'v10'])
 console.log('detail sections ok')
