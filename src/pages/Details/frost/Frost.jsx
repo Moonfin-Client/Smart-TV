@@ -55,6 +55,7 @@ const TABS = {
   chapters: { label: () => $L('Chapters'), src: 'icons/cls_chapter.webp' },
   extras: { label: () => $L('Extras'), icon: 'core_video_library_outlined' },
   related: { label: () => $L('More Like This'), icon: 'core_grid_view' },
+  collections: { label: () => $L('Collections'), icon: 'core_collections_bookmark_outlined' },
   details: { label: () => $L('Details'), icon: 'core_info_outline' },
 }
 const SEGMENT_LABELS = { recommendations: () => $L('Recommendations'), similar: () => $L('Similar'), about: () => $L('About') }
@@ -247,9 +248,10 @@ export default function Frost(props) {
     // A single chapter is the whole title, so it takes two to make a tab.
     const chapters = v.showsSection('chapters') && !seerrOnly && (it.Chapters || NONE).length > 1 ? it.Chapters.length : 0
     const similar = v.similar || NONE
+    const parentPosters = (v.collectionSections || NONE).reduce((acc, section) => acc.concat(section.items), [])
     const tabList = frostTabs(it, {
       seerrOnly, showsSection: v.showsSection, items: collectionPosters.length, seasons: seerrSeasons.length, cast: cast.length,
-      chapters, extras: extras.length, related: seerrOnly ? segments.length : similar.length, seerr: segments.length,
+      chapters, extras: extras.length, related: seerrOnly ? segments.length : similar.length, collections: parentPosters.length, seerr: segments.length,
     })
     const cur = untrack(tab)
     const shownTab = tabList.indexOf(cur) >= 0 ? cur : 'overview'
@@ -258,6 +260,7 @@ export default function Frost(props) {
     let posters = NONE
     if (shownTab === 'items') posters = collectionPosters
     else if (shownTab === 'related' && !seerrOnly) posters = similar
+    else if (shownTab === 'collections') posters = parentPosters
     else if (shownSegment === 'recommendations') posters = v.seerr.recommendationCards || NONE
     else if (shownSegment === 'similar') posters = v.seerr.similarCards || NONE
     let pillList = NONE
@@ -427,7 +430,7 @@ export default function Frost(props) {
     ctx = {
       tab: m.tab, tabs: m.tabs, navbarTop: !untrack(navOnLeft), hasText: Boolean(next['overview:text']), tracks: trackList.length, pills: m.pills.length,
       shownPill: m.shownPill, start: m.start,
-      counts: { items: posters, episodes: m.seasonEpisodes.length, seasons: m.seerrSeasons.length, cast: m.cast.length, chapters: m.chapters, extras: m.extras.length, related: posters, seerr: posters },
+      counts: { items: posters, episodes: m.seasonEpisodes.length, seasons: m.seerrSeasons.length, cast: m.cast.length, chapters: m.chapters, extras: m.extras.length, related: posters, collections: posters, seerr: posters },
     }
     // The window's scroll holds until its content is too short for it, as an element's scrollTop does.
     setWscroll(Math.min(untrack(wscroll), windowMax()))

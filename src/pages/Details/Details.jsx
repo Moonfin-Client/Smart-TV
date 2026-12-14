@@ -358,10 +358,10 @@ export default function Details(props) {
     }, 0)
 
     const showsSection = sectionVisibility(s.hiddenDetailSectionsTv)
-    // Quick Look, Frost and the kids screen never draw the collections a title belongs to, and
-    // Minimalist only outside Kids Mode, so the scan for them is skipped there.
+    // Quick Look and the kids screen never draw the collections a title belongs to, and Minimalist
+    // only outside Kids Mode, so the scan for them is skipped there.
     const sty = styleOf(item)
-    ctx.wantsCollections = !props.quickLook && showsSection('collections') && ['v9', 'kids'].indexOf(sty) < 0 && !(sty === 'v5' && isKidsMode(s))
+    ctx.wantsCollections = !props.quickLook && showsSection('collections') && sty !== 'kids' && !(sty === 'v5' && isKidsMode(s))
     // Marquee finds a book's series itself when the page wasn't opened from it.
     ctx.wantsBookSeries = sty === 'v10' && !m.bookSeries
     // The ratings line, and a show's next episode badge, come in with the rest rather than a moment after.

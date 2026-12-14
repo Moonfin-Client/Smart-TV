@@ -26,4 +26,7 @@ assert.ok(offers('v6', 'reviews', true) && !offers('v6', 'reviews'), 'the tree a
 assert.deepEqual(stylesWith('seerrCollection'), ['v1', 'v2', 'v3', 'v8', 'v10'])
 assert.ok(offers('v6', 'seerrCollection', true), 'the tree adds it to Stage\'s list')
 assert.ok(!offeredSections('v6', false, true).some((s) => s.id === 'seerrCollection'), 'a server without Seerr lists no Seerr switch, tree or not')
+
+// Every style draws the collections a title is in, Minimalist behind its button and Frost in a tab.
+assert.deepEqual(stylesWith('collections'), ['v1', 'v2', 'v3', 'v4', 'v5', 'v6', 'v7', 'v8', 'v9', 'v10'])
 console.log('detail sections ok')

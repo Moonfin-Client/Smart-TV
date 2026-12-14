@@ -16,6 +16,7 @@ const PREMIERE = 'v7';
 const QUICK_LOOK = 'v8';
 const FROST = 'v9';
 const MARQUEE = 'v10';
+const ALL_PAGE_STYLES = [CLASSIC, MODERN, SPOTLIGHT, NOUVEAU, MINIMALIST, STAGE, PREMIERE, FROST, MARQUEE];
 
 // Where a section sits on the settings screen. The Seerr group takes the Seerr display name.
 export const DETAIL_SECTION_GROUPS = [
@@ -34,7 +35,7 @@ export const DETAIL_SECTION_GROUPS = [
 // Labels are plain English and get translated where they're shown, with $L(section.label).
 const DETAIL_SECTIONS = [
 	{id: 'logo', label: 'Logo', subtitle: 'Shows the title as text when off', group: 'header', styles: [CLASSIC, MODERN, SPOTLIGHT, NOUVEAU, MINIMALIST, STAGE, PREMIERE, MARQUEE]},
-	{id: 'tagline', label: 'Tagline', group: 'header', styles: [CLASSIC, MODERN, SPOTLIGHT, NOUVEAU, MINIMALIST, STAGE, PREMIERE, FROST, MARQUEE]},
+	{id: 'tagline', label: 'Tagline', group: 'header', styles: ALL_PAGE_STYLES},
 	{id: 'poster', label: 'Poster', group: 'header', styles: [CLASSIC]},
 	{id: 'versionBadge', label: 'Version badge', group: 'header', styles: [SPOTLIGHT, MARQUEE]},
 	{id: 'upNext', label: 'Next Up', group: 'header', styles: [CLASSIC, MODERN]},
@@ -43,7 +44,7 @@ const DETAIL_SECTIONS = [
 	{id: 'studios', label: 'Studios', group: 'sections', styles: [CLASSIC, MODERN, SPOTLIGHT, NOUVEAU, STAGE, PREMIERE, FROST, MARQUEE]},
 	{id: 'chapters', label: 'Chapters', group: 'sections', styles: [CLASSIC, MODERN, SPOTLIGHT, NOUVEAU, STAGE, PREMIERE, FROST, MARQUEE]},
 	{id: 'extras', label: 'Extras', group: 'sections', styles: [CLASSIC, MODERN, SPOTLIGHT, NOUVEAU, STAGE, PREMIERE, FROST, MARQUEE]},
-	{id: 'collections', label: 'Collections', group: 'sections', styles: [CLASSIC, MODERN, SPOTLIGHT, NOUVEAU, STAGE, PREMIERE, MARQUEE]},
+	{id: 'collections', label: 'Collections', group: 'sections', styles: ALL_PAGE_STYLES},
 	{id: 'moreLikeThis', label: 'More Like This', subtitle: 'Also similar albums and artists', group: 'sections', styles: [CLASSIC, MODERN, SPOTLIGHT, NOUVEAU, STAGE, PREMIERE, FROST, MARQUEE]},
 	{id: 'reviews', label: 'Reviews', group: 'sections', styles: [CLASSIC, MODERN, SPOTLIGHT, NOUVEAU, MARQUEE]},
 	{id: 'moreEpisodes', label: 'More episodes', subtitle: 'On episode pages', group: 'sections', styles: [CLASSIC, MODERN, SPOTLIGHT, STAGE, PREMIERE, FROST]},
