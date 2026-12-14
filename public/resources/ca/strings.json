@@ -3818,5 +3818,13 @@
     "Profile picture updated": "Imatge de perfil actualitzada",
     "Media Type Badges": "Insígnies de tipus de mitjà",
     "Show MOVIE / SERIES labels on external home-row cards": "Mostra les etiquetes PEL·LÍCULA / SÈRIE a les targetes externes de les files d'inici",
-    "Mixed Rows Only": "Només files mixtes"
+    "Mixed Rows Only": "Només files mixtes",
+    "File bitrate ({fileBitrate}) exceeds the streaming limit set on the server ({maxBitrate}).": "La taxa de bits del fitxer ({fileBitrate}) supera el límit de transmissió definit al servidor ({maxBitrate}).",
+    "File bitrate exceeds the streaming limit.": "La taxa de bits del fitxer supera el límit de transmissió.",
+    "The server is converting the video and audio to stay under the streaming limit.": "El servidor està convertint el vídeo i l'àudio per no superar el límit de transmissió.",
+    "The server is converting the video to stay under the streaming limit.": "El servidor està convertint el vídeo per no superar el límit de transmissió.",
+    "The server is converting the audio to stay under the streaming limit.": "El servidor està convertint l'àudio per no superar el límit de transmissió.",
+    "The server is converting this file to stay under the streaming limit.": "El servidor està convertint aquest fitxer per no superar el límit de transmissió.",
+    "Still searching {sources}": "Encara s'està cercant a {sources}",
+    "Go to Season": "Ves a la temporada"
 }
