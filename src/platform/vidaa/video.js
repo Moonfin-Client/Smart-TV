@@ -7,7 +7,7 @@
 // remuxed by the server to fMP4 HLS for hls.js.
 import {videoRangeTypeOf} from '@moonfin/app/src/utils/videoRange';
 import {getSharedVideoElement as sharedVideoElement} from '@moonfin/platform-webos/video';
-import {MAX_BITRATE, resolvePassthroughSettings} from './deviceProfile';
+import {DEFAULT_PASSTHROUGH_SETTINGS, MAX_BITRATE} from './deviceProfile';
 
 export {
 	getMimeType,
@@ -28,6 +28,13 @@ export const registerAppStateObserver = (onForeground, onBackground) => {
 	document.addEventListener('visibilitychange', onVisibility);
 	return () => document.removeEventListener('visibilitychange', onVisibility);
 };
+
+// The playback service hands the passthrough switches over as they are, not
+// under passthroughSettings the way the device profile gets them.
+const resolvePassthroughSettings = (options = {}) => ({
+	...DEFAULT_PASSTHROUGH_SETTINGS,
+	...(options || {})
+});
 
 // The codecs the TV plays, less the ones the viewer switched off under passthrough.
 const getSupportedAudioCodecs = (capabilities, passthroughOptions = {}) => {

@@ -50,7 +50,7 @@ export const clearCapabilitiesCache = () => {
 
 // The viewer's passthrough switches, as the webOS profile reads them: a codec
 // switched off there is neither direct played nor asked of the server.
-const DEFAULT_PASSTHROUGH_SETTINGS = {
+export const DEFAULT_PASSTHROUGH_SETTINGS = {
 	passthroughEnabled: true,
 	ac3Passthrough: true,
 	eac3Passthrough: true,
