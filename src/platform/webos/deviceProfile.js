@@ -613,12 +613,16 @@ export const getJellyfinDeviceProfile = async (options = {}) => {
 
 	if (caps.hasNativeHls) {
 		const hlsAudioCodecs = caps.eac3 ? 'aac,mp2,ac3,eac3' : (caps.ac3 ? 'aac,mp2,ac3' : 'aac,mp2');
-		// One profile with h264 last, not a separate hevc one. The server takes the first
-		// workable profile and picks the codec within it, so a lone hevc profile demands
-		// an HEVC encode from servers that don't allow one.
-		const hlsVideoCodec = caps.hevc
+		// One profile with h264 last (and av1 trailing on fMP4), not a separate profile.
+		// The server takes the first workable profile and picks the codec within it, so a lone
+		// hevc or av1 profile demands an encode from servers that don't allow one, and Emby
+		// ignores a second HLS profile when the first already matches.
+		const baseHlsVideoCodec = caps.hevc
 			? (caps.dolbyVision ? 'hevc,dvh1,dvhe,h264' : 'hevc,h264')
 			: 'h264';
+		const hlsVideoCodec = caps.nativeHlsFmp4 && caps.av1
+			? `${baseHlsVideoCodec},av1`
+			: baseHlsVideoCodec;
 		transcodingProfiles = [
 			{
 				Container: hlsContainer,

@@ -632,7 +632,14 @@ export const getPlaybackInfo = async (itemId, options = {}) => {
 		(playing?.mediaSource || chosenSource)?.MediaStreams?.some((s) => s.Type === 'Video' && s.Codec === 'av1');
 	if (refusedAv1 || (requestedSubStream && subtitleStreamIndex >= 0 &&
 			(isBurnInSubtitleCodec(requestedSubStream.Codec) || isPgsSubtitleCodec(requestedSubStream.Codec)))) {
-		deviceProfile = {...deviceProfile, TranscodingProfiles: deviceProfile.TranscodingProfiles?.filter((p) => p.VideoCodec !== 'av1')};
+		deviceProfile = {
+			...deviceProfile,
+			TranscodingProfiles: deviceProfile.TranscodingProfiles?.map((p) => {
+				if (!p.VideoCodec) return p;
+				const codecs = p.VideoCodec.split(',').filter((c) => c.trim().toLowerCase() !== 'av1');
+				return codecs.length ? {...p, VideoCodec: codecs.join(',')} : null;
+			}).filter(Boolean)
+		};
 	}
 	if (serverType === 'silo') {
 		// eslint-disable-next-line no-use-before-define

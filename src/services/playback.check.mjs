@@ -161,4 +161,12 @@ await movie()
 await movie({ directRefused: true })
 assert.deepEqual(offered(), ['hevc,h264', 'av1'])
 
+// A combined fMP4 HLS profile (webOS 5+) also drops av1 on directRefused while keeping hevc,h264.
+const combined = { TranscodingProfiles: [{ Container: 'mp4', VideoCodec: 'hevc,h264,av1' }] }
+state.streams = [{ Type: 'Video', Codec: 'av1' }]
+await playback.getPlaybackInfo('movie', { deviceProfile: combined })
+assert.deepEqual(offered(), ['hevc,h264,av1'])
+await playback.getPlaybackInfo('movie', { deviceProfile: combined, directRefused: true })
+assert.deepEqual(offered(), ['hevc,h264'])
+
 console.log('playback.check: ok')
