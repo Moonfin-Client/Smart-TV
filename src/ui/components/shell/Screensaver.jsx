@@ -9,6 +9,7 @@ import { shuffled } from '../../../utils/shuffled.js'
 import { logoUrl } from '../../images.js'
 import { fontFor, cssShift, normalLine, normalShift } from '../../text.js'
 import Runner from './saver/Runner.jsx'
+import { stepBounce } from './saver/bounce.js'
 import { gradientFrame, gradientImages, isGradientBackdrop } from './saver/gradient.js'
 import { logoCrop, sizerDims } from './saver/logo.js'
 
@@ -127,6 +128,8 @@ export default function Screensaver(props) {
   const box = COMPONENT_SIZE[component] || null
   const level = s.screensaverDimmingLevel == null ? 50 : Number(s.screensaverDimmingLevel) || 0
   const dim = Math.max(0, Math.min(100, level)) / 100
+  const dimByte = Math.round(255 * (1 - dim)).toString(16).padStart(2, '0')
+  const dimTint = `#${dimByte}${dimByte}${dimByte}ff`
   const boxW = box ? Math.round(box.w * scale) : 0
   const boxH = box ? Math.round(box.h * scale) : 0
   const clockSize = Math.round(CLOCK_FONT_SIZE * scale)
@@ -182,34 +185,40 @@ export default function Screensaver(props) {
     timers.push(id)
   }
 
-  // A drift at 30px a second times the movement setting, turning at the walls 20px in. Each leg
-  // runs as one linear animation to the next wall.
+  // A drift at 30px a second times the movement setting, turning at the walls 20px in.
+  // Driven on rAF with clamped dt rather than chained setTimeout + animate legs so dropped frames
+  // can't leave overlapping animations fighting over mover.x / mover.y.
+  let bounceRaf = 0
   const bounce = () => {
     const pxs = SPEED * speed
     const maxX = 1920 - boxW - BOUNCE_MARGIN
     const maxY = 1080 - boxH - BOUNCE_MARGIN
     if (maxX <= BOUNCE_MARGIN || maxY <= BOUNCE_MARGIN) return
-    let x = BOUNCE_MARGIN + Math.random() * (maxX - BOUNCE_MARGIN)
-    let y = BOUNCE_MARGIN + Math.random() * (maxY - BOUNCE_MARGIN)
-    let dx = Math.random() > 0.5 ? 1 : -1
-    let dy = Math.random() > 0.5 ? 1 : -1
-    mover.x = Math.round(x)
-    mover.y = Math.round(y)
-    setLeft(dx < 0)
-    const leg = () => {
-      const toX = dx > 0 ? maxX - x : x - BOUNCE_MARGIN
-      const toY = dy > 0 ? maxY - y : y - BOUNCE_MARGIN
-      const dist = Math.max(1, Math.min(toX, toY))
-      x += dx * dist
-      y += dy * dist
-      const ms = Math.round((dist / pxs) * 1000)
-      setLeft(dx < 0)
-      mover.animate({ x, y }, { duration: ms, easing: 'linear' }).start()
-      if (toX <= toY) dx = -dx
-      if (toY <= toX) dy = -dy
-      later(leg, ms)
+    const state = {
+      x: BOUNCE_MARGIN + Math.random() * (maxX - BOUNCE_MARGIN),
+      y: BOUNCE_MARGIN + Math.random() * (maxY - BOUNCE_MARGIN),
+      dx: Math.random() > 0.5 ? 1 : -1,
+      dy: Math.random() > 0.5 ? 1 : -1,
     }
-    later(leg, 50)
+    const node = (mover && mover.lng) || mover
+    if (!node) return
+    node.x = state.x
+    node.y = state.y
+    setLeft(state.dx < 0)
+    let last = 0
+    const frame = (now) => {
+      bounceRaf = requestAnimationFrame(frame)
+      const dt = last ? now - last : 0
+      last = now
+      if (!dt || !mover || !mover.rendered) return
+      const target = mover.lng || mover
+      if (stepBounce(state, dt, BOUNCE_MARGIN, maxX, BOUNCE_MARGIN, maxY, pxs)) {
+        setLeft(state.dx < 0)
+      }
+      target.x = state.x
+      target.y = state.y
+    }
+    bounceRaf = requestAnimationFrame(frame)
   }
 
   // The gradient's keyframes, sampled every frame onto the layers' nodes. A screenshot test can
@@ -293,6 +302,10 @@ export default function Screensaver(props) {
 
   // What it drops as it starts to hide: the timers, the title on show and the batch.
   const stop = () => {
+    if (bounceRaf) {
+      cancelAnimationFrame(bounceRaf)
+      bounceRaf = 0
+    }
     timers.forEach((id) => {
       clearTimeout(id)
       clearInterval(id)
@@ -338,7 +351,7 @@ export default function Screensaver(props) {
         <Show when={library}>
           <view width={1920} height={1080}>
             <view width={1} height={1} alpha={0.001} src={back()} />
-            <view width={1920} height={1080} src={back()} textureOptions={COVER} alpha={backOn() ? 1 : 0} transition={{ alpha: FADE }} />
+            <view width={1920} height={1080} src={back()} textureOptions={COVER} color={dimTint} alpha={backOn() ? 1 : 0} transition={{ alpha: FADE }} />
             <view width={1920} height={1080} src={vignette} />
             <view
               width={1}
@@ -351,7 +364,7 @@ export default function Screensaver(props) {
               }}
             />
             <view x={50} y={logoBox().y} width={logoBox().w} height={logoBox().h} clipping alpha={logoShown() ? 1 : 0}>
-              <view x={logoBox().ix} y={logoBox().iy} width={logoBox().iw} height={logoBox().ih} src={logo()} />
+              <view x={logoBox().ix} y={logoBox().iy} width={logoBox().iw} height={logoBox().ih} src={logo()} color={dimTint} />
             </view>
             <text
               x={50}
@@ -362,7 +375,7 @@ export default function Screensaver(props) {
               lineHeight={50.4}
               maxWidth={672}
               maxLines={2}
-              color="#ffffffff"
+              color={dimTint}
               alpha={titleShown() ? 1 : 0}
             >
               {name()}
@@ -373,10 +386,10 @@ export default function Screensaver(props) {
       <view>
         <Show when={gradient}>
           <view width={1920} height={1080} clipping>
-            <view ref={orbit} x={-1536} y={-864} width={4992} height={2808} src={gradient.orbit} />
-            <view ref={flash} x={-1536} y={-864} width={4992} height={2808} src={gradient.flash} alpha={neon ? 0.5 : 0} />
+            <view ref={orbit} x={-1536} y={-864} width={4992} height={2808} src={gradient.orbit} color={dimTint} />
+            <view ref={flash} x={-1536} y={-864} width={4992} height={2808} src={gradient.flash} color={dimTint} alpha={neon ? 0.5 : 0} />
             <view ref={accent} width={1920} height={1080}>
-              <view ref={accentInner} width={1920} height={1080} src={gradient.accent} />
+              <view ref={accentInner} width={1920} height={1080} src={gradient.accent} color={dimTint} />
             </view>
           </view>
         </Show>
@@ -388,13 +401,9 @@ export default function Screensaver(props) {
         height={200}
         src="resources/banner-dark.webp"
         textureOptions={CONTAIN}
+        color={dimTint}
         alpha={library && !back() ? 1 : 0}
       />
-      <view>
-        <Show when={dim > 0}>
-          <view width={1920} height={1080} color="#000000ff" alpha={dim} />
-        </Show>
-      </view>
       <view ref={mover} x={spot[0]} y={spot[1]} width={boxW} height={boxH}>
         <view>
           <Show when={component === 'moonfinLogo'}>

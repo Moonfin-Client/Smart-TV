@@ -96,6 +96,7 @@ const Shell = (props) => {
   const routePath = createMemo(() => router.state.path || '/')
   const [overlay, setOverlay] = createSignal('')
   const [saverBuilt, setSaverBuilt] = createSignal(false)
+  const [saverOpaque, setSaverOpaque] = createSignal(false)
   const [notes, setNotes] = createSignal({ streamNote: null, remoteNote: null, badgeNote: null, chatNote: null })
   const refs = {}
   let toNav = false
@@ -119,18 +120,29 @@ const Shell = (props) => {
   createEffect(on(pageBackground, paintPage))
   const seasonalOn = () => overlay() !== 'shuffle' && !shell.saver && routePath() === '/home'
   let saverTimer = null
+  let saverOpaqueTimer = null
   createEffect(
     on(
       () => shell.saver,
       (on) => {
         clearTimeout(saverTimer)
-        if (on) setSaverBuilt(true)
-        else saverTimer = setTimeout(() => setSaverBuilt(false), SAVER_FADE_MS)
+        clearTimeout(saverOpaqueTimer)
+        if (on) {
+          setSaverBuilt(true)
+          // Two rAFs start the fade in Screensaver.jsx, then SAVER_FADE_MS reaches alpha 1.
+          saverOpaqueTimer = setTimeout(() => setSaverOpaque(true), SAVER_FADE_MS + 150)
+        } else {
+          setSaverOpaque(false)
+          saverTimer = setTimeout(() => setSaverBuilt(false), SAVER_FADE_MS)
+        }
       },
       { defer: true },
     ),
   )
-  onCleanup(() => clearTimeout(saverTimer))
+  onCleanup(() => {
+    clearTimeout(saverTimer)
+    clearTimeout(saverOpaqueTimer)
+  })
 
   // A gate, a dialog or Time's up is on screen. The screensaver keeps its own list (state/shell/idle.js).
   const shellBusy = () => GATE_ROUTES.indexOf(routePath()) >= 0 || !!overlay() || shell.timesUp
@@ -537,12 +549,13 @@ const Shell = (props) => {
       onPlayPause={() => audioPlayer.toggle()}
       onStop={() => audioPlayer.audio.active && audioPlayer.stop()}
     >
-      {props.children}
-      <SeasonalTheme layer="particles" on={seasonalOn()} />
-      <NavBar show={chrome()} hidden={!store.navVisible} />
-      <SeasonalTheme layer="follower" on={seasonalOn()} />
-      <view id="overNav" width={1920} height={1080} />
-      <PartyLayer atPlayer={routePath().indexOf('/player') === 0} />
+      <view width={1920} height={1080} alpha={saverOpaque() ? 0 : 1}>
+        {props.children}
+        <SeasonalTheme layer="particles" on={seasonalOn()} />
+        <NavBar show={chrome()} hidden={!store.navVisible} />
+        <SeasonalTheme layer="follower" on={seasonalOn()} />
+        <view id="overNav" width={1920} height={1080} />
+        <PartyLayer atPlayer={routePath().indexOf('/player') === 0} />
       {/* Quick Look's drawer. It holds focus while its title loads, so presses that land under the
           drawer stay in it, and Back closes it. */}
       <view>
@@ -659,7 +672,8 @@ const Shell = (props) => {
       <NotificationToast lane="remoteNote" note={notes().remoteNote} onNoteDone={app.onNoteDone} />
       <NotificationToast lane="badgeNote" note={notes().badgeNote} onNoteDone={app.onNoteDone} />
       <NotificationToast lane="chatNote" note={notes().chatNote} onNoteDone={app.onNoteDone} />
-      <PointerRing />
+        <PointerRing />
+      </view>
       <view>
         <Show when={shell.saver || saverBuilt()}>
           <Screensaver visible={shell.saver} />
