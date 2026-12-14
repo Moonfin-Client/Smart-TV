@@ -8,7 +8,7 @@ import {serverLogger} from './serverLogger';
 import {TEXT_SUBTITLE_CODECS, isAssSubtitleCodec, isPgsSubtitleCodec, isBurnInSubtitleCodec, isInBandSubtitleTrack, isEmbedDeliveredText, isMatroskaContainer} from '../utils/subtitleCodecs';
 import {applyProfileTuning, preferMpegTsHlsForLive, transcodesAudioCodec} from '../utils/deviceProfileTuning';
 import {findNextInSeason, findNextSeason, firstPlayableEpisode} from '../utils/nextEpisode';
-import {videoRangeTypeOf} from '../utils/videoRange';
+import {isVideoCopiedTranscode, videoRangeTypeOf} from '../utils/videoRange';
 import {getVolumeState, lastVolumeState} from './systemVolume';
 import {loadShellBridge} from './shellBridge';
 import {linkBitrate} from './linkBitrate';
@@ -54,18 +54,6 @@ const findSubtitleStreamByIndex = (index, ...streamSets) => {
 		if (found) return found;
 	}
 	return null;
-};
-
-// The TranscodeKillr plugin kills an audio-only remux after 10 seconds unless it's tagged, so it's spotted here.
-const isAudioOnlyRemuxTranscode = (mediaSource) => {
-	if (!mediaSource?.TranscodingUrl) return false;
-	const videoStream = (mediaSource.MediaStreams || []).find((s) => s.Type === 'Video');
-	if (!videoStream?.Codec) return false;
-	const match = mediaSource.TranscodingUrl.match(/[?&]VideoCodec=([^&]+)/i);
-	if (!match) return false;
-	const allowed = decodeURIComponent(match[1]).toLowerCase().split(',').map((c) => c.trim());
-	const sourceCodec = videoStream.Codec.toLowerCase();
-	return allowed.includes('copy') || allowed.includes(sourceCodec);
 };
 
 let currentSession = null;
@@ -917,7 +905,8 @@ export const getPlaybackInfo = async (itemId, options = {}) => {
 	const subtitleStreams = extractSubtitleStreams(mediaSource, itemId, creds, storedSettings.assDirectPlay === false, url, playMethod, storedSettings.enablePgsRendering === false, embedTextSubtitles);
 	const chapters = extractChapters(mediaSource);
 
-	const audioOnlyRemux = playMethod === PlayMethod.Transcode && isAudioOnlyRemuxTranscode(mediaSource);
+	// The TranscodeKillr plugin kills an audio-only remux after 10 seconds unless it's tagged as DirectStream.
+	const audioOnlyRemux = playMethod === PlayMethod.Transcode && isVideoCopiedTranscode(mediaSource);
 	const reportedPlayMethod = audioOnlyRemux ? PlayMethod.DirectStream : playMethod;
 
 	replaceSession({
