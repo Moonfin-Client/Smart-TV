@@ -22,13 +22,14 @@ import { pointerFocus } from '../../../app/pointer.js'
 // width, 350 by default, a small card is always 266), `bleedRight` (how far the rail runs on past
 // `w` into the margin on its right), `leftEdge` (the host has something of its own to the left,
 // which then takes Left off the first tab or card, otherwise Left goes to a sidebar or, on a card,
-// wraps), `minimalist` (Minimalist's own page, where a card shows its description, runtime and
-// progress only with the Minimalist Episode Details setting on), `tokens`, `x`, `y`, `alpha`.
+// wraps), `rightEdge` (the same for Right off the last tab or card), `minimalist` (Minimalist's own
+// page, where a card shows its description, runtime and progress only with the Minimalist Episode
+// Details setting on), `tokens`, `x`, `y`, `alpha`.
 // Its node has draw({item, settings, serverUrl, seasons, episodes, seriesEpisodes, nextUp, seerrSeasons, w}), which lays
 // the section out in `w` and returns its height (0 with no episodes to show), contentHeight(), the
 // height draw() last returned, hasTabs(), enter() and setFocus() (where it last left off, else its
 // top), enterTabs(at) and enterRail().
-// Calls onEpisodesEdge(dir) ('up' off the top part, 'down' off the rail, 'left' as above),
+// Calls onEpisodesEdge(dir) ('up' off the top part, 'down' off the rail, 'left' and 'right' as above),
 // onEpisodeSelect(ep) on OK, onEpisodeLong(ep) on a held OK when given, onEpisodesFocus({y, h}) as
 // a part takes focus, in section pixels, onEpisodesResize(h) when a picked season changes it,
 // onSeasonShown(number) on every draw with the season the rail shows, and onSeasonOpen(number) when
@@ -282,6 +283,7 @@ export default function Episodes(props) {
       return
     }
     if (d < 0 && props.leftEdge) return edge('left')
+    if (d > 0 && props.rightEdge) return edge('right')
     if (d < 0 && navOnLeft()) return focusNav()
     // With nothing out to the side the rail wraps rather than letting focus fall off its end.
     setCur(d < 0 ? n - 1 : 0)
@@ -350,7 +352,7 @@ export default function Episodes(props) {
         else if (props.large && tabCur() < tabs().length - 1) {
           setTabCur(tabCur() + 1)
           pick(tabs()[tabCur()].id)
-        }
+        } else if (props.rightEdge) edge('right')
         return true
       }}
       onEnter={() => {
