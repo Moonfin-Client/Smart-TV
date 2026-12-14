@@ -3683,5 +3683,12 @@
     "Keep your current picture": "Aktuelles Bild behalten",
     "Your picture now": "Dein aktuelles Bild",
     "Profile picture updated": "Profilbild aktualisiert",
-    "Couldn't update the profile picture": "Profilbild konnte nicht aktualisiert werden"
+    "Couldn't update the profile picture": "Profilbild konnte nicht aktualisiert werden",
+    "File bitrate ({fileBitrate}) exceeds the streaming limit set on the server ({maxBitrate}).": "Die Bitrate der Datei ({fileBitrate}) überschreitet das auf dem Server eingestellte Streaming-Limit ({maxBitrate}).",
+    "File bitrate exceeds the streaming limit.": "Die Dateibitrate überschreitet das Streaming-Limit.",
+    "The server is converting the video and audio to stay under the streaming limit.": "Der Server konvertiert Video und Audio, um unter dem Streaming-Limit zu bleiben.",
+    "The server is converting the video to stay under the streaming limit.": "Der Server konvertiert das Video, um unter dem Streaming-Limit zu bleiben.",
+    "The server is converting the audio to stay under the streaming limit.": "Der Server konvertiert das Audio, um unter dem Streaming-Limit zu bleiben.",
+    "The server is converting this file to stay under the streaming limit.": "Der Server konvertiert diese Datei, um unter dem Streaming-Limit zu bleiben.",
+    "Still searching {sources}": "{sources} werden noch durchsucht"
 }
