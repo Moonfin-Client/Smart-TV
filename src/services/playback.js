@@ -635,7 +635,7 @@ export const getPlaybackInfo = async (itemId, options = {}) => {
 		deviceProfile = {
 			...deviceProfile,
 			TranscodingProfiles: deviceProfile.TranscodingProfiles?.map((p) => {
-				if (!p.VideoCodec) return p;
+				if (typeof p?.VideoCodec !== 'string') return p;
 				const codecs = p.VideoCodec.split(',').filter((c) => c.trim().toLowerCase() !== 'av1');
 				return codecs.length ? {...p, VideoCodec: codecs.join(',')} : null;
 			}).filter(Boolean)

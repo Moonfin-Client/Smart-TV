@@ -13,6 +13,7 @@ registerHooks({
 })
 
 const { clearCapabilitiesCache, getJellyfinDeviceProfile, getH264FallbackProfile } = await import('./deviceProfile.js')
+const { preferMpegTsHlsForLive } = await import('../../utils/deviceProfileTuning.js')
 const origNavigator = Object.getOwnPropertyDescriptor(globalThis, 'navigator')
 
 const setupWebOS = ({ chromeVersion, nativeHls }) => {
@@ -48,6 +49,12 @@ try {
   // H.264 fallback profile must not carry AV1.
   const fallback6 = await getH264FallbackProfile()
   assert.equal(fallback6.TranscodingProfiles.some((p) => (p.VideoCodec || '').includes('av1')), false)
+
+  // Emby Live TV TS clone must strip av1 because MPEG-TS cannot carry AV1.
+  const live6 = preferMpegTsHlsForLive(webos6)
+  const liveHls6 = live6.TranscodingProfiles.filter((p) => p.Type === 'Video' && p.Protocol === 'hls')
+  assert.equal(liveHls6[0].Container, 'ts')
+  assert.equal(liveHls6[0].VideoCodec.includes('av1'), false)
 
   // webOS 5 (Chrome 68) with native HLS also includes trailing av1 in its fMP4 HLS profile.
   setupWebOS({ chromeVersion: 68, nativeHls: true })

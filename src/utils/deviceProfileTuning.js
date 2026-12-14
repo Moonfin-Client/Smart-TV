@@ -177,9 +177,13 @@ export const preferMpegTsHlsForLive = (profile) => {
 	const first = entries.findIndex(isVideoHls);
 	if (first === -1 || isTsVideoHls(entries[first])) return profile;
 	const tsEntries = entries.filter(isTsVideoHls);
+	const tsVideoCodec = typeof entries[first].VideoCodec === 'string'
+		? entries[first].VideoCodec.split(',').filter((codec) => codec.trim().toLowerCase() !== 'av1').join(',')
+		: entries[first].VideoCodec;
 	const lead = tsEntries.length ? tsEntries : [{
 		...entries[first],
 		Container: 'ts',
+		...(tsVideoCodec ? {VideoCodec: tsVideoCodec} : {}),
 		...(Number(entries[first].MaxAudioChannels) > 6 ? {MaxAudioChannels: '6'} : {})
 	}];
 	const others = entries.filter((entry) => !isTsVideoHls(entry));
