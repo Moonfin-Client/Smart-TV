@@ -16,7 +16,7 @@ import {canRetryWithoutMediaSourceId, isStreamlessStaticSource, isUnprobedPlaceh
 import {withPlexToken} from '../utils/plexUrls';
 import {parseSubtitleText} from '../utils/subtitleText';
 import {corsFreeFetch} from './secureFetch';
-import {isTizen} from '../platform';
+import {isTizen, isWebOS} from '../platform';
 import {siloEndedOnServer} from './siloPlayback';
 import {growingEmbyRecordingHls} from '../utils/growingRecording';
 
@@ -32,7 +32,7 @@ const reportsLiveStream = (creds) => ['jellyfin', 'emby'].includes(creds?.server
 // Plex and Silo hand subtitles out as files at their own addresses, which are parsed here.
 const servesSidecars = (creds) => isPlexCreds(creds) || isSiloCreds(creds);
 
-const isHlsTranscode = (url, mediaSource, serverType) => url.includes('/master.m3u8') || url.includes('TranscodingProtocol=hls') ||
+const isHlsTranscode = (url, mediaSource, serverType) => url.includes('/master.m3u8') || url.includes('/main.m3u8') || url.includes('TranscodingProtocol=hls') ||
 	(serverType === 'plex' && mediaSource.TranscodingSubProtocol === 'hls');
 
 // Plex can't take a track out of a file, so on Plex a track the TV can't read from the file it plays only shows burned
@@ -66,6 +66,19 @@ const isAudioOnlyRemuxTranscode = (mediaSource) => {
 	const allowed = decodeURIComponent(match[1]).toLowerCase().split(',').map((c) => c.trim());
 	const sourceCodec = videoStream.Codec.toLowerCase();
 	return allowed.includes('copy') || allowed.includes(sourceCodec);
+};
+
+// Jellyfin's master.m3u8 pairs an av01 variant with an avc1 AllowVideoStreamCopy=false fallback.
+// LG's Starfish HLS parser ignores CODECS="av01.*" in the master playlist and silently picks the
+// avc1 transcode, even though Starfish plays the main.m3u8 AV1 copy playlist directly.
+const isJellyfinAv1VideoCopyHls = (mediaSource, transcodeUrl, serverType) => {
+	if (!isWebOS() || serverType !== 'jellyfin' || !transcodeUrl.includes('/master.m3u8')) return false;
+	const videoStream = (mediaSource?.MediaStreams || []).find((s) => s.Type === 'Video');
+	if (videoStream?.Codec?.toLowerCase() !== 'av1') return false;
+	if (!isAudioOnlyRemuxTranscode(mediaSource)) return false;
+	const reasons = transcodeUrl.match(/[?&]TranscodeReasons=([^&]+)/i);
+	if (reasons && /(?:Video|Bitrate|Resolution|Subtitle)/i.test(decodeURIComponent(reasons[1]))) return false;
+	return true;
 };
 
 let currentSession = null;
@@ -397,6 +410,10 @@ const buildPlaybackUrl = (itemId, mediaSource, playSessionId, playMethod, creden
 
 	if (mediaSource.TranscodingUrl) {
 		let transcodeUrl = mediaSource.TranscodingUrl;
+
+		if (isJellyfinAv1VideoCopyHls(mediaSource, transcodeUrl, serverType)) {
+			transcodeUrl = transcodeUrl.replace('/master.m3u8', '/main.m3u8');
+		}
 
 		transcodeUrl = transcodeUrl.replace(/\?&/g, '?').replace(/&&/g, '&');
 

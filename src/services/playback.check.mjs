@@ -19,7 +19,7 @@ const STUBS = {
       getPlaybackInfo: async (_id, body) => {
         state.profile = body.DeviceProfile
         return { PlaySessionId: 'p' + ++state.plays, MediaSources: [
-          { Id: 'm', LiveStreamId: state.stream, SupportsDirectPlay: true, Container: 'ts', MediaStreams: state.streams || [] }] }
+          { Id: 'm', LiveStreamId: state.stream, SupportsDirectPlay: state.transcodingUrl ? false : true, SupportsTranscoding: !!state.transcodingUrl, TranscodingUrl: state.transcodingUrl || undefined, Container: 'ts', MediaStreams: state.streams || [] }] }
       },
       reportPlaybackStart: report('start'),
       reportPlaybackProgress: report('progress'),
@@ -36,7 +36,7 @@ const STUBS = {
     export const getAuthHeaderFor = () => ''`,
   'services/deviceProfile.js': `export const getDeviceProfile = async () => ({})
     export const getDeviceCapabilities = async () => ({})`,
-  'services/video.js': `export const getPlayMethod = () => 'DirectPlay'
+  'services/video.js': `export const getPlayMethod = (ms) => ms?.TranscodingUrl ? 'Transcode' : 'DirectPlay'
     export const getMimeType = () => 'video/mp2t'
     export const isAudioStreamPlayable = () => true
     export const isVideoAudioPlayable = () => true
@@ -51,7 +51,8 @@ const STUBS = {
   'services/secureFetch.js': `export const corsFreeFetch = async () => null`,
   'services/siloSession.js': `export const siloServerKey = (u) => u`,
   'services/siloPlayback.js': `export const siloEndedOnServer = () => new Error('ended')`,
-  'platform.js': `export const isTizen = () => false`,
+  'platform.js': `export const isTizen = () => false
+    export const isWebOS = () => !!globalThis.__webos`,
 }
 registerHooks({
   resolve(spec, ctx, next) {
@@ -168,5 +169,31 @@ await playback.getPlaybackInfo('movie', { deviceProfile: combined })
 assert.deepEqual(offered(), ['hevc,h264,av1', undefined])
 await playback.getPlaybackInfo('movie', { deviceProfile: combined, directRefused: true })
 assert.deepEqual(offered(), ['hevc,h264', undefined])
+
+// On webOS + Jellyfin, an AV1 audio-only remux opens /main.m3u8 directly so Starfish doesn't skip
+// CODECS="av01.*" in master.m3u8 and fall back to Jellyfin's avc1 transcode variant.
+globalThis.__webos = true
+state.type = 'jellyfin'
+state.streams = [{ Type: 'Video', Codec: 'av1' }]
+state.transcodingUrl = '/videos/1/master.m3u8?VideoCodec=hevc,h264,av1&AudioCodec=aac,ac3&TranscodeReasons=AudioCodecNotSupported'
+let res = await playback.getPlaybackInfo('movie', { deviceProfile: combined })
+assert.ok(res.url.includes('/videos/1/main.m3u8?'), `expected /main.m3u8, got ${res.url}`)
+
+// Bitrate-limited AV1, non-AV1, and Emby all keep /master.m3u8.
+state.transcodingUrl = '/videos/1/master.m3u8?VideoCodec=hevc,h264,av1&AudioCodec=aac&TranscodeReasons=AudioCodecNotSupported,ContainerBitrateExceedsLimit'
+res = await playback.getPlaybackInfo('movie', { deviceProfile: combined })
+assert.ok(res.url.includes('/videos/1/master.m3u8?'), 'bitrate-limited AV1 keeps master.m3u8')
+
+state.streams = [{ Type: 'Video', Codec: 'hevc' }]
+state.transcodingUrl = '/videos/1/master.m3u8?VideoCodec=hevc,h264,av1&AudioCodec=aac&TranscodeReasons=AudioCodecNotSupported'
+res = await playback.getPlaybackInfo('movie', { deviceProfile: combined })
+assert.ok(res.url.includes('/videos/1/master.m3u8?'), 'HEVC keeps master.m3u8')
+
+state.type = 'emby'
+state.streams = [{ Type: 'Video', Codec: 'av1' }]
+res = await playback.getPlaybackInfo('movie', { deviceProfile: combined })
+assert.ok(res.url.includes('/videos/1/master.m3u8?'), 'Emby keeps master.m3u8')
+state.transcodingUrl = null
+delete globalThis.__webos
 
 console.log('playback.check: ok')
