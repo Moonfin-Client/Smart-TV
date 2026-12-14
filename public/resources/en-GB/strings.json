@@ -1582,5 +1582,6 @@
     "Born {date}": "Born {date}",
     "Died {date}": "Died {date}",
     "Age {age}": "Age {age}",
-    "Track {number}": "Track {number}"
+    "Track {number}": "Track {number}",
+    "File bitrate exceeds the streaming limit.": "File bitrate exceeds the streaming limit."
 }
