@@ -31,16 +31,21 @@ const TYPES = {
 // URL from one build to the next, so the browser checks those every time.
 //
 // The packager writes the build id, the version and a hash of the app's files,
-// beside this script. A checkout has none, and there the time index.html last
-// changed stands in.
-const buildId = () => {
+// beside this script, and it names the www beside this script and nothing
+// else. Any other root, a checkout's dist say, has no id of its own: it is
+// served under the time this server started, and the browser checks its files
+// every time, since nothing says they stay the same.
+const packagedId = () => {
 	try {
+		if (fs.realpathSync(ROOT) !== fs.realpathSync(path.join(__dirname, 'www'))) return '';
 		const id = fs.readFileSync(path.join(__dirname, 'build-id'), 'utf8').trim();
-		if (/^[A-Za-z0-9._-]{1,64}$/.test(id)) return id;
-	} catch (e) {}
-	return String(Math.floor(fs.statSync(path.join(ROOT, 'index.html')).mtimeMs));
+		return /^[A-Za-z0-9._-]{1,64}$/.test(id) ? id : '';
+	} catch (e) {
+		return '';
+	}
 };
-const BUILD = buildId();
+const PACKAGED = packagedId();
+const BUILD = PACKAGED || String(Date.now());
 const BUILD_PREFIX = /^\/b\/([^/]+)(\/.*)?$/;
 
 const server = http.createServer((req, res) => {
@@ -70,7 +75,7 @@ const server = http.createServer((req, res) => {
 			if (err2) { res.writeHead(404, {'Cache-Control': 'no-store'}); return res.end('not found'); }
 			res.writeHead(200, {
 				'Content-Type': TYPES[path.extname(file).toLowerCase()] || 'application/octet-stream',
-				'Cache-Control': versioned ? 'public, max-age=31536000, immutable' : 'no-cache'
+				'Cache-Control': versioned && PACKAGED ? 'public, max-age=31536000, immutable' : 'no-cache'
 			});
 			res.end(data);
 		});

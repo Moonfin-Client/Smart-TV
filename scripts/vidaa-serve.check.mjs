@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import http from 'node:http'
 import net from 'node:net'
 import { spawn } from 'node:child_process'
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -26,8 +26,8 @@ const freePort = () => new Promise((resolve) => {
     probe.close(() => resolve(port))
   })
 })
-const start = (port) => new Promise((resolve, reject) => {
-  const child = spawn(process.execPath, [join(home, 'serve.js'), www, String(port)], { stdio: ['ignore', 'pipe', 'pipe'] })
+const start = (port, root = www) => new Promise((resolve, reject) => {
+  const child = spawn(process.execPath, [join(home, 'serve.js'), root, String(port)], { stdio: ['ignore', 'pipe', 'pipe'] })
   child.stdout.once('data', () => resolve(child))
   child.once('exit', (code) => reject(Object.assign(new Error(`serve.js exited ${code}`), { code })))
 })
@@ -59,15 +59,31 @@ try {
   // A second server on the same port ends with an error for whoever started it.
   await assert.rejects(start(port), { code: 1 })
 
-  // A checkout has no build id; the time index.html changed stands in. So does it for an id that
-  // would not sit in a URL.
+  // The build id names the www beside the server and nothing else. A root from somewhere else, a
+  // checkout's dist say, is served under the time the server started and is never kept for good,
+  // even with the same index.html, changed at the same moment, as the packaged one.
+  const dist = join(home, 'dist')
+  mkdirSync(dist)
+  copyFileSync(join(www, 'index.html'), join(dist, 'index.html'))
+  const then = statSync(join(www, 'index.html')).mtime
+  utimesSync(join(dist, 'index.html'), then, then)
+  writeFileSync(join(dist, 'main.js'), '2')
+  const unnamed = async (root) => {
+    const before = Date.now()
+    const other = await freePort()
+    servers.push(await start(other, root))
+    const { location } = await get(other, '/')
+    const [, started] = /^\/b\/(\d+)\/$/.exec(location) || []
+    assert.ok(Number(started) >= before && Number(started) <= Date.now(), `${location} names the start time`)
+    assert.equal((await get(other, location)).cache, 'no-cache')
+    assert.equal((await get(other, `${location}main.js`)).cache, 'no-cache')
+  }
+  await unnamed(dist)
+
+  // So is the packaged www when the id beside it is missing, or would not sit in a URL.
   for (const write of [() => rmSync(join(home, 'build-id')), () => writeFileSync(join(home, 'build-id'), '../x\n')]) {
     write()
-    const other = await freePort()
-    servers.push(await start(other))
-    const byTime = `/b/${Math.floor(statSync(join(www, 'index.html')).mtimeMs)}/`
-    assert.equal((await get(other, '/')).location, byTime)
-    assert.equal((await get(other, byTime)).cache, FOREVER)
+    await unnamed(www)
   }
 } finally {
   for (const child of servers) child.kill()
