@@ -8,8 +8,10 @@
 // profile 5 and 8.1 in MP4 and profile 8.1 in MKV, the ones tried. Profile 7,
 // or Dolby Vision that reaches it through an HLS remux, plays as HDR10.
 //
-// The browser is asked first. Where it gives no answer, the measured facts
-// stand in, since this build only ships to VIDAA sets of that generation.
+// The browser is asked only about what differs from set to set: Dolby Vision,
+// AV1, VP9 and DTS. 4K, HEVC, HDR10, HDR10+ and HLG are fixed, since this
+// build only ships to 4K VIDAA sets of that generation, and anything the
+// profile turns down goes to an HLS remux, where Dolby Vision is lost.
 //
 // The page is drawn at 1920x1080 while video goes out on its own 4K plane,
 // so the screen size says nothing about what the panel can show.
