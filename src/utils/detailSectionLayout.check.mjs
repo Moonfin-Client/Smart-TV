@@ -17,8 +17,9 @@ const stylesWith = (id, tree = false) => ['v1', 'v2', 'v3', 'v4', 'v5', 'v6', 'v
 // Stage, Premiere, Frost and the tree draw chapters, so they get the switch.
 assert.deepEqual(stylesWith('chapters'), ['v1', 'v2', 'v3', 'v4', 'v5', 'v6', 'v7', 'v8', 'v9', 'v10'])
 
-// Marquee's Details tab draws reviews. The tree follows Stage's settings and draws them too.
-assert.deepEqual(stylesWith('reviews'), ['v1', 'v2', 'v3', 'v4', 'v5', 'v8', 'v10'])
+// Marquee's Details tab draws reviews, and Minimalist draws its own movies and shows without them.
+// The tree follows Stage's settings and draws them too.
+assert.deepEqual(stylesWith('reviews'), ['v1', 'v2', 'v3', 'v4', 'v8', 'v10'])
 assert.ok(offers('v6', 'reviews', true) && !offers('v6', 'reviews'), 'the tree adds Reviews to Stage\'s list')
 
 // Seerr's collection banner: Classic, Modern, Spotlight, Marquee and the tree, with Quick Look through
@@ -30,6 +31,13 @@ assert.ok(!offeredSections('v6', false, true).some((s) => s.id === 'seerrCollect
 // With the tree on, the picked style still draws playlists, so Modern keeps Playlist order next to Stage's list.
 assert.ok(offers('v2', 'playlistOrder', true) && offers('v2', 'reviews', true) && offers('v2', 'chapters', true))
 assert.ok(!offers('v6', 'playlistOrder', true), 'and Stage picked lists only what the tree and Stage draw')
+
+// Minimalist keeps only the Spotlight sections of the pages it hands over.
+assert.deepEqual(offeredSections('v3', true).filter((s) => !offers('v5', s.id)).map((s) => s.id), ['reviews', 'moreEpisodes', 'seerrGenresTags', 'seerrStats', 'seerrStreaming', 'seerrRecommendations', 'seerrSimilar', 'seerrCollection', 'playlistOrder'])
+assert.ok(offers('v5', 'versionBadge') && offers('v5', 'logo') && !offers('v5', 'poster'))
+
+// Stage, Premiere and Frost hand people, music and books to Modern, which draws the logo and media info.
+for (const style of ['v6', 'v7', 'v9']) assert.ok(['mediaInfo', 'logo', 'collections'].every((id) => offers(style, id)), style)
 
 // Every style draws the collections a title is in, Minimalist behind its button and Frost in a tab.
 assert.deepEqual(stylesWith('collections'), ['v1', 'v2', 'v3', 'v4', 'v5', 'v6', 'v7', 'v8', 'v9', 'v10'])

@@ -64,19 +64,23 @@ const DETAIL_SECTIONS = [
 	{id: 'playlistOrder', label: 'Playlist order', group: 'collection', styles: [MODERN, SPOTLIGHT, NOUVEAU]}
 ];
 
-// Whether picking `style` can put a section on screen. Minimalist only draws video and collection
-// pages and hands every other page to Spotlight, so it also shows whatever Spotlight does on those.
-// Stage, Premiere and Frost hand people to Modern the same way, and Quick Look's full page is Modern.
-// Marquee draws people itself. The pages Minimalist hands over never have a playlist order or a
-// Seerr collection.
-const DRAWN_BY_MODERN = ['seerrPersonAppearances', 'seerrPersonCrew'];
-const NOT_HANDED_TO_SPOTLIGHT = ['playlistOrder', 'seerrCollection'];
-const isAvailableIn = (section, style) =>
-	section.styles.includes(style) ||
-	(style === MINIMALIST && !NOT_HANDED_TO_SPOTLIGHT.includes(section.id) && section.styles.includes(SPOTLIGHT)) ||
-	(style === QUICK_LOOK && section.styles.includes(MODERN)) ||
-	((style === STAGE || style === PREMIERE || style === FROST) && section.styles.includes(MODERN) &&
-		(section.group === 'person' || DRAWN_BY_MODERN.includes(section.id)));
+const isPersonSection = (section) =>
+	section.group === 'person' || section.id === 'seerrPersonAppearances' || section.id === 'seerrPersonCrew';
+
+// Whether picking `style` can put a section on screen, counting the pages it hands to another style.
+// Minimalist hands people, music and books to Spotlight, and Stage, Premiere and Frost hand them to
+// Modern, so only the sections those pages use come along. Quick Look's full page is Modern.
+const isAvailableIn = (section, style) => {
+	if (section.styles.includes(style)) return true;
+	if (style === MINIMALIST) {
+		return section.styles.includes(SPOTLIGHT) && !['playlistOrder', 'moreEpisodes', 'reviews'].includes(section.id) &&
+			(section.group !== 'seerr' || isPersonSection(section));
+	}
+	if (style === STAGE || style === PREMIERE || style === FROST) {
+		return section.styles.includes(MODERN) && (isPersonSection(section) || section.id === 'mediaInfo' || section.id === 'logo');
+	}
+	return style === QUICK_LOOK && section.styles.includes(MODERN);
+};
 
 // A theme's details tree follows Stage's settings, and also draws these two.
 const DRAWN_BY_TREE = ['reviews', 'seerrCollection'];
