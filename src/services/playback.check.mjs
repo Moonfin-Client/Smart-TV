@@ -193,6 +193,13 @@ assert.deepEqual(asked, ['Stream.js', 'Stream.srt'])
 asked = served({ 'Stream.js': JSON.stringify({ Error: 'no' }), 'Stream.srt': SRT })
 assert.deepEqual((await subs()).TrackEvents, cue)
 assert.deepEqual(asked, ['Stream.js', 'Stream.srt'])
+// An empty cue list from .js tries the file, and is kept when the file has no cues either.
+asked = served({ 'Stream.js': JSON.stringify({ TrackEvents: [] }), 'Stream.srt': SRT })
+assert.deepEqual((await subs()).TrackEvents, cue)
+assert.deepEqual(asked, ['Stream.js', 'Stream.srt'])
+asked = served({ 'Stream.js': JSON.stringify({ TrackEvents: [] }), 'Stream.srt': '' })
+assert.deepEqual((await subs()).TrackEvents, [])
+assert.deepEqual(asked, ['Stream.js', 'Stream.srt'])
 // Nothing to show is a failure, so the player can say so or draw the track from the file.
 const error = console.error
 console.error = () => {}

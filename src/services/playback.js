@@ -1192,7 +1192,7 @@ export const fetchSubtitleData = async (subtitleStream) => {
 				const cues = cuesOf(text);
 				if (cues) return cues;
 			}
-			if (Array.isArray(parsed?.TrackEvents)) return parsed;
+			if (parsed?.TrackEvents?.length) return parsed;
 		} else if (response.status === 500) {
 			// The server tried and failed to extract the track, and asking again in another format would only repeat that.
 			throw new Error(`Failed to fetch subtitles: ${response.status}`);
@@ -1200,6 +1200,8 @@ export const fetchSubtitleData = async (subtitleStream) => {
 		// A server that can't convert to .js at all may still serve the file itself.
 		const file = await fetch(`${base}/Stream.srt?${auth}`);
 		const cues = file.ok ? cuesOf(await file.text()) : null;
+		// A .js with an empty cue list is kept when the file has none either.
+		if (!cues && Array.isArray(parsed?.TrackEvents)) return parsed;
 		if (!cues) {
 			const first = !response.ok ? `.js ${response.status}` : parsed ? `.js without TrackEvents (${JSON.stringify(parsed).slice(0, 120)})` : 'an unreadable .js';
 			throw new Error(`Failed to fetch subtitles: ${first}, then .srt ${file.ok ? 'without cues' : file.status}`);
