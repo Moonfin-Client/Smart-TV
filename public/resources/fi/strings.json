@@ -580,7 +580,7 @@
     "Show Genres rows in Home Sections.": "Näytä Genres-rivit Koti-osioissa.",
     "Show Individual Episodes": "Näytä yksittäiset jaksot",
     "Show Less": "Näytä vähemmän",
-    "Show Libraries Button": "Näytä kirjastot työkalupalkissa",
+    "Show Libraries Button": "Näytä kirjastot painike",
     "Show MDBList and TMDB ratings": "Näytä MDBList- ja TMDB-luokitukset",
     "Show Media Details": "Näytä median tiedot",
     "Show More": "Näytä lisää",
@@ -3827,5 +3827,6 @@
     "The server is converting the audio to stay under the streaming limit.": "Palvelin muuntaa äänen, jotta se pysyy suoratoistorajan alapuolella.",
     "The server is converting this file to stay under the streaming limit.": "Palvelin muuntaa tämän tiedoston, jotta se mahtuu suoratoistorajaan.",
     "Still searching {sources}": "Etsitään edelleen {sources}",
-    "Go to Season": "Siirry kauteen"
+    "Go to Season": "Siirry kauteen",
+    "Used for music, books and playlists while {name}'s layout is on": "Käytetään musiikin, kirjojen ja soittolistojen kuunteluun, kun {name}:n asettelu on käytössä"
 }
