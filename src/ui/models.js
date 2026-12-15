@@ -4,12 +4,10 @@ import { fontFor } from './text.js'
 import { seasonEpisodeCode } from '../utils/episodeLabel.js'
 import { showsProgressBar } from '../utils/playedState.js'
 
-const episodeLabel = (it) => seasonEpisodeCode(it)
-
 const cardTitle = (it) => (it.Type === 'Episode' && it.SeriesName ? it.SeriesName : it.Name || '')
 
 const cardSubtitle = (it) => {
-  if (it.Type === 'Episode') return [episodeLabel(it), it.Name].filter(Boolean).join(' ')
+  if (it.Type === 'Episode') return [seasonEpisodeCode(it), it.Name].filter(Boolean).join(' ')
   if (it.Type === 'MusicAlbum') return it.AlbumArtist || (it.Artists && it.Artists[0]) || ''
   if (it.ProductionYear) return String(it.ProductionYear)
   return ''

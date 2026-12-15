@@ -109,6 +109,10 @@ const kept = saved.rowData[0].items[1]
 assert.deepEqual([kept.SeriesPrimaryImageTag, kept.ParentPrimaryImageItemId, kept.ParentPrimaryImageTag], ['tag', 'season1', 'seasonTag'])
 saveBrowseCache(rows, [{ Id: 'lib1' }], [], { serverUrl: 'http://s', userId: 'u' })
 assert.equal(timers.length, 0)
+// An episode's range changing is a new set of rows even when nothing else moved.
+episode.IndexNumberEnd = 5
+saveBrowseCache(rows, [{ Id: 'lib1' }], [], { serverUrl: 'http://s', userId: 'u' })
+assert.equal(timers.length, 1)
 globalThis.setTimeout = realSet
 
 // Rows saved before episodes kept their poster fields are dropped on load, so poster rows are fetched again.

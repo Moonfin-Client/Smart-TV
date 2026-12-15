@@ -523,9 +523,10 @@ export const createSiloItems = ({call, images, getConfiguration, mediaSources, g
 		const list = await Promise.race([listed, late]).finally(() => clearTimeout(timer));
 		const row = list?.find((e) => e.Id === episode.Id);
 		if (!row) return;
+		const spanned = row._silo?.spanned_episodes;
 		if (row.IndexNumberEnd != null) episode.IndexNumberEnd = row.IndexNumberEnd;
 		else if (list.some((e) => e._silo?.episode_number_end != null)) delete episode.IndexNumberEnd;
-		if (!Array.isArray(row._silo?.spanned_episodes) || !row._silo.spanned_episodes.length) return;
+		if (!Array.isArray(spanned) || !spanned.length) return;
 		if (row.Name) episode.Name = row.Name;
 		if (row.Overview) episode.Overview = row.Overview;
 	};

@@ -228,7 +228,8 @@ const stripItemForCache = (item) => ({
 })
 
 // Enough of the rows to tell whether a write is worth making. Resume and Next Up also fold in how
-// far through each item is, since that's the part that moves while nothing else does.
+// far through each item is, since that's the part that moves while nothing else does. An episode's
+// range counts too, since it can change without the row's shape moving.
 const cacheSignature = (rowData) =>
   rowData
     .map((row) => {
@@ -238,7 +239,7 @@ const cacheSignature = (rowData) =>
           progressSum += (item.UserData && item.UserData.PlayedPercentage) || 0
         })
       }
-      return `${row.id}:${row.items.length}:${(row.items[0] && row.items[0].Id) || ''}:${Math.round(progressSum)}`
+      return `${row.id}:${row.items.length}:${(row.items[0] && row.items[0].Id) || ''}:${Math.round(progressSum)}:${row.items.map((item) => item.IndexNumberEnd ?? '').join(',')}`
     })
     .join('|')
 
