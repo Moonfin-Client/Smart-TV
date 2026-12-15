@@ -3826,5 +3826,6 @@
     "The server is converting the audio to stay under the streaming limit.": "El servidor està convertint l'àudio per no superar el límit de transmissió.",
     "The server is converting this file to stay under the streaming limit.": "El servidor està convertint aquest fitxer per no superar el límit de transmissió.",
     "Still searching {sources}": "Encara s'està cercant a {sources}",
-    "Go to Season": "Ves a la temporada"
+    "Go to Season": "Ves a la temporada",
+    "Used for music, books and playlists while {name}'s layout is on": "S'utilitza per a la música, els llibres i les llistes de reproducció mentre el disseny de {name} està activat"
 }
