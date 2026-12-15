@@ -100,16 +100,20 @@ const getSupportedAudioCodecs = (capabilities, container = '', passthroughOption
 
 // An empty container accepts a codec any container plays. Jellyfin sends some containers as a list, like
 // mov,mp4,m4a, and any name in it counts.
-// webOS 25 and 26 bitstream 5.1 E-AC-3, Atmos included, and decode a 7.1 E-AC-3 JOC track to
-// stereo PCM. The TV badge still says Atmos. The server is asked for a 5.1 Dolby encode instead.
-const EAC3_PASSTHROUGH_CHANNELS = 6;
+// webOS 25 and 26 bitstream E-AC-3 5.1, and E-AC-3 7.1 up to 768 kbps. A 7.1 track at Blu-ray
+// bitrate (about 1 Mbps and up, Mad Max is 1536) comes out of the TV's own player as stereo PCM.
+// The Atmos flag is not what fails. A track with no reported bitrate is treated as too wide.
+const EAC3_WIDE_CHANNELS = 6;
+const EAC3_WIDE_MAX_BITRATE = 768000;
 
 const eac3ExceedsPassthrough = (stream, capabilities) => {
 	const codec = (stream?.Codec || '').toLowerCase();
 	if (codec !== 'eac3' && codec !== 'ec3') return false;
 	if ((capabilities?.webosVersion || 0) < 25) return false;
 	const channels = Number(stream.Channels);
-	return Number.isFinite(channels) && channels > EAC3_PASSTHROUGH_CHANNELS;
+	if (!Number.isFinite(channels) || channels <= EAC3_WIDE_CHANNELS) return false;
+	const bitrate = Number(stream.BitRate);
+	return !Number.isFinite(bitrate) || bitrate > EAC3_WIDE_MAX_BITRATE;
 };
 
 export const isAudioStreamPlayable = (stream, capabilities, passthroughOptions = {}, container = '') => {
@@ -141,7 +145,7 @@ export const getPlayMethod = (mediaSource, capabilities, options = {}, passthrou
 	const isAudioOnly = !videoStream && audioStreams.length > 0;
 
 	// Any playable track will do, so TrueHD with an AC3 second track still direct plays on the AC3.
-	// isAudioStreamPlayable also refuses 7.1 E-AC-3, which this set decodes to stereo PCM.
+	// isAudioStreamPlayable also refuses Blu-ray-bitrate E-AC-3 7.1, which this set decodes to stereo PCM.
 	const hasCompatibleAudio = audioStreams.length === 0 || audioStreams.some((s) => isAudioStreamPlayable(s, capabilities, passthroughOptions, container));
 
 	const containerParts = container.split(',').map(c => c.trim());
