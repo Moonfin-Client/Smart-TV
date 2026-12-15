@@ -144,13 +144,20 @@ function ownLike(targets, reference) {
 }
 
 // Notes in `added` what wasn't there before, and keeps the service files it
-// writes over, as it goes, for rollback().
+// writes over, as it goes, for rollback(). A file that is there but can't be
+// read stops the run before anything is changed, so rollback never takes one
+// for a file that wasn't there.
 function registerService(added = {}) {
 	const dir = path.join(SERVICES, SERVICE_ID);
 	if (!fs.existsSync(dir)) added.serviceDir = true;
 	else {
 		added.serviceFiles = SERVICE_FILES.map((f) => {
-			try { return [f, fs.readFileSync(path.join(dir, f))]; } catch (_) { return [f, null]; }
+			try {
+				return [f, fs.readFileSync(path.join(dir, f))];
+			} catch (e) {
+				if (e.code !== 'ENOENT') throw e;
+				return [f, null];
+			}
 		});
 	}
 	fs.mkdirSync(dir, {recursive: true});

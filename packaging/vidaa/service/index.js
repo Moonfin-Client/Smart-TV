@@ -122,6 +122,13 @@ function startServer() {
         "server pid=" + child.pid + " exited code=" + code + " signal=" + signal, signal !== "SIGTERM"));
     child.unref();
     if (child.pid) log("server started pid=" + child.pid);
+    /* setup.js writes its marker before it looks for servers to stop. One
+     * written since the check above is there by now, and setup.js may have
+     * looked before this server existed, so the server is ended here. */
+    if (child.pid && !mayStart()) {
+        log("server pid=" + child.pid + " ended again: setup.js stopped the server meanwhile");
+        try { child.kill(); } catch (_) {}
+    }
 }
 
 function watchServer() {
