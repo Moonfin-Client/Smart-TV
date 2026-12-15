@@ -46,17 +46,20 @@ export default function NavAvatar(props) {
         </text>
       </view>
       <view>
-        <Show when={avatar()}>
-          <view
-            x={4}
-            y={4}
-            width={64}
-            height={64}
-            borderRadius={32}
-            src={avatar()}
-            textureOptions={{ resizeMode: { type: 'cover' } }}
-            alpha={props.opacity}
-          />
+        {/* A fresh node per picture. Swapping src on a live node once left a new avatar loaded but never drawn on webOS. */}
+        <Show when={avatar()} keyed>
+          {(src) => (
+            <view
+              x={4}
+              y={4}
+              width={64}
+              height={64}
+              borderRadius={32}
+              src={src}
+              textureOptions={{ resizeMode: { type: 'cover' } }}
+              alpha={props.opacity}
+            />
+          )}
         </Show>
       </view>
     </view>

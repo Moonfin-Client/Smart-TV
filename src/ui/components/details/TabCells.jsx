@@ -28,6 +28,10 @@ const GONE = {
   k: '', x: 0, y: 0, w: 0, h: 0, idx: -2, name: [], role: [], pills: [], card: { type: 'poster' }, font: 'roboto', nameFont: 'roboto',
   authorFont: 'roboto', previewFont: 'roboto', overviewFont: 'roboto', iconFont: 'roboto', t: '', text: '', label: '', fill: '#00000000', color: '#00000000',
 }
+// A row with a thumbnail centers its number and duration, and starts its title past the thumbnail.
+const trackTextY = (c) => (c.thumbW ? (c.h - 33) / 2 : 16)
+const trackTitleX = (c) => (c.thumbW ? 80 + c.thumbW + 18 : 80)
+
 const KINDS = ['card', 'person', 'chapter', 'studio', 'review', 'episode', 'track', 'pill', 'clear', 'empty']
 const CLEAR_EDGE = hex('#ffffff33')
 const FADE = { duration: 150 }
@@ -461,20 +465,50 @@ export default function TabCells(props) {
                 alpha={at(k).kind === 'track' && isFocus(at(k).idx) ? 1 : 0}
                 transition={{ alpha: FADE }}
               />
-              <text x={20} y={16} fontFamily={regular()} fontSize={22} lineHeight={33} color={theme().os(0.6)}>
+              <text x={20} y={trackTextY(at(k))} fontFamily={regular()} fontSize={22} lineHeight={33} color={at(k).current ? t().accent : theme().os(0.6)}>
                 {at(k).index || ''}
               </text>
+              <view
+                alpha={at(k).thumbW ? 1 : 0}
+                x={80 + ((at(k).thumbW || 0) - (at(k).imgW || 0)) / 2}
+                y={(at(k).h - (at(k).thumbH || 0)) / 2}
+                width={at(k).imgW || 0}
+                height={at(k).thumbH || 0}
+                borderRadius={6}
+                color={theme().os(0.08)}
+                clipping
+              >
+                <view
+                  alpha={at(k).thumb ? 1 : 0}
+                  width={at(k).imgW || 0}
+                  height={at(k).thumbH || 0}
+                  src={at(k).thumb || undefined}
+                  textureOptions={{ resizeMode: { type: 'cover' } }}
+                />
+              </view>
               <text
-                x={80}
-                y={16}
+                x={trackTitleX(at(k))}
+                y={at(k).line ? 18 : trackTextY(at(k))}
                 fontFamily={at(k).titleFont || regular()}
                 fontSize={22}
                 lineHeight={33}
-                maxWidth={Math.max(1, (at(k).artist ? at(k).artistX : at(k).durationX || 0) - 100)}
+                maxWidth={Math.max(1, (at(k).artist ? at(k).artistX : at(k).durationX || 0) - 20 - trackTitleX(at(k)))}
                 maxLines={1}
                 color={theme().onSurface}
               >
                 {at(k).title || ''}
+              </text>
+              <text
+                x={trackTitleX(at(k))}
+                y={51}
+                fontFamily={at(k).lineFont || regular()}
+                fontSize={18}
+                lineHeight={27}
+                maxWidth={Math.max(1, (at(k).durationX || 0) - 20 - trackTitleX(at(k)))}
+                maxLines={1}
+                color={theme().os(0.6)}
+              >
+                {at(k).line || ''}
               </text>
               <text
                 x={at(k).artistX || 0}
@@ -488,7 +522,7 @@ export default function TabCells(props) {
               >
                 {at(k).artist || ''}
               </text>
-              <text x={at(k).durationX || 0} y={16} fontFamily={regular()} fontSize={20} lineHeight={33} color={theme().os(0.6)}>
+              <text x={at(k).durationX || 0} y={trackTextY(at(k))} fontFamily={regular()} fontSize={20} lineHeight={33} color={theme().os(0.6)}>
                 {at(k).duration || ''}
               </text>
               <view alpha={at(k).kind === 'sort' ? 1 : 0} width={at(k).w} height={at(k).h}>

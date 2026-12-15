@@ -130,7 +130,9 @@ import {overlaySwatchColor} from '../../theme/overlayColors.js';
 import {getKeyboardStyleOptions} from '../../ui/components/account/keyboardStyles.js';
 import {MAX_SUBTITLE_DOWNLOAD_LANGUAGES} from '../../ui/components/modals/remoteSubtitleUtils.js';
 import {anyRowIs, everyRowShowsBand, mixesSpacing, rowTypesOf} from '../../utils/homeRowTypes.js';
-import {activeHasTree, detailSettingsStyle, drawnBarStyle} from '../../state/themeTrees.js';
+import {MEDIA_BAR_SWITCH, SWITCH, activeHasTree, detailSettingsStyle, detailsTree, drawnBarStyle, mediaBarTree} from '../../state/themeTrees.js';
+import {resolveThemeById} from '../../theme/themeRegistry.js';
+import {pickScreen} from '../Details/screenPick.js';
 
 // Every settings screen as data. Settings.jsx draws it and the search index reads it, so a
 // row only has to be written once.
@@ -240,10 +242,14 @@ const getNewMediaScopeOptions = () => [
 const whenCalendar = (ctx) => ctx.seerr.pluginInfo?.calendarAvailable === true;
 const whenScreensaver = (ctx) => ctx.settings.screensaverEnabled;
 const whenMediaPreview = (ctx) => mediaPreviewMode(ctx.settings) !== 'off';
-// One switch takes every tree the theme has, and it shows under each screen's style while the theme lays that screen out.
-const themeLayoutRow = (...screens) => ({kind: KIND.TOGGLE, key: 'themeScreenLayouts', label: () => $L("Use the Theme's Layout"), desc: () => $L('The theme lays out this page its own way, in place of the style above'), icon: 'dashboard_customize_outlined', when: (ctx) => screens.some((screen) => activeHasTree(ctx.settings, screen))});
+// Each switch shows under its screen's style while the theme lays that screen out.
+const themeLayoutRow = (key, ...screens) => ({kind: KIND.TOGGLE, key, label: () => $L("Use the Theme's Layout"), desc: () => $L('The theme lays out this page its own way, in place of the style above'), icon: 'dashboard_customize_outlined', when: (ctx) => screens.some((screen) => activeHasTree(ctx.settings, screen))});
+// A theme's tree never draws playlists, so the picked style decides whether Modern does.
+const whenModernTabs = (ctx) => pickScreen({type: 'Playlist', style: ctx.settings.detailScreenStyle, has: () => true}) === 'v2';
 // Aya, Bookshelf and Off draw no ratings, so their media bar has nothing for these to change.
 const whenMediaBarRatings = (ctx) => ['moonfin', 'makd', 'gallery', 'banner'].includes(drawnBarStyle(ctx.settings));
+// The Moonfin and MakD bars draw the overlay, and so do a theme's own cards on any bar.
+const whenMediaBarOverlay = (ctx) => Boolean(mediaBarTree(ctx.settings)) || ['moonfin', 'makd'].includes(drawnBarStyle(ctx.settings));
 // MakD and Banner draw their ratings without labels or badges, and Gallery without badges, so those
 // switches do nothing there.
 const whenMediaBarRatingLabels = (ctx) => ['moonfin', 'gallery'].indexOf(drawnBarStyle(ctx.settings)) >= 0;
@@ -683,13 +689,13 @@ export const SETTINGS_SCHEMA = [
 				rows: [
 					{kind: KIND.SECTION, id: 'mediaBarGeneral', label: () => $L('General')},
 					{kind: KIND.OPTION, key: 'featuredBarStyle', label: () => $L('Media Bar Style'), desc: () => $L('Choose between various media bar styles, or turn the media bar off'), options: getFeaturedBarStyleOptions, fallback: () => $L('Moonfin'), icon: 'featured_play_list', padded: true},
-					themeLayoutRow('mediaBar'),
+					themeLayoutRow(MEDIA_BAR_SWITCH, 'mediaBar'),
 					{kind: KIND.TOGGLE, key: 'mediaBarRowPeek', label: () => $L('Peek Home Rows'), desc: () => $L('Show the top half of the first row along the bottom of the media bar'), icon: 'vertical_align_bottom', when: (ctx) => ['banner', 'off'].indexOf(drawnBarStyle(ctx.settings)) < 0},
 					{kind: KIND.OPTION, key: 'featuredContentType', label: () => $L('Content Type'), options: getContentTypeOptions, fallback: () => $L('Movies & TV Shows'), icon: 'category', padded: true},
 					{kind: KIND.OPTION, key: 'featuredItemCount', label: () => $L('Item Count'), options: getFeaturedItemCountOptions, fallback: () => $L('10 items'), icon: 'format_list_numbered', padded: true},
 					{kind: KIND.OPTION, key: 'mediaBarSortOrder', label: () => $L('Sort Order'), desc: () => $L('Order in which selected media bar slides are displayed'), options: getMediaBarSortOrderOptions, fallback: () => $L('Source Default'), icon: 'sort', keywords: () => ['sort', 'order', 'random', 'date added', 'release date', 'newest', 'oldest'], padded: true},
-					{kind: KIND.OPTION, key: 'mediaBarOverlayColor', label: () => $L('Overlay Color'), options: getOverlayColorOptions, fallback: () => $L('Gray'), icon: 'palette'},
-					{kind: KIND.SLIDER, key: 'mediaBarOverlayOpacity', label: () => $L('Overlay Opacity'), min: 0, max: 100, step: 5, format: percent, icon: 'opacity'},
+					{kind: KIND.OPTION, key: 'mediaBarOverlayColor', label: () => $L('Overlay Color'), options: getOverlayColorOptions, fallback: () => $L('Gray'), icon: 'palette', when: whenMediaBarOverlay},
+					{kind: KIND.SLIDER, key: 'mediaBarOverlayOpacity', label: () => $L('Overlay Opacity'), min: 0, max: 100, step: 5, format: percent, icon: 'opacity', when: whenMediaBarOverlay},
 					{kind: KIND.SECTION, id: 'mediaSources', label: () => $L('Media Sources')},
 					{kind: KIND.OPTION, key: 'mediaBarSourceType', label: () => $L('Source'), options: getMediaBarSourceOptions, fallback: () => $L('Random'), icon: 'source', keywords: () => ['random', 'recently added', 'recently released', 'newest', 'new seasons', 'new episodes', 'new movies'], padded: true},
 					{
@@ -804,8 +810,8 @@ export const SETTINGS_SCHEMA = [
 				description: () => $L('Layout, buttons, sections, ratings, and theme music'),
 				rows: [
 					{kind: KIND.SECTION, id: 'detailsDisplay', label: () => $L('Display')},
-					{kind: KIND.OPTION, key: 'detailScreenStyle', label: () => $L('Details Screen Style'), desc: () => $L('How a movie or show looks when you open it.'), options: getDetailScreenStyleOptions, fallback: () => $L('Modern'), icon: 'movie_outlined'},
-					themeLayoutRow('details', 'person'),
+					{kind: KIND.OPTION, key: 'detailScreenStyle', label: () => $L('Details Screen Style'), desc: (ctx) => (detailsTree(ctx.settings) ? $L("Used for music, books and playlists while {name}'s layout is on").replace('{name}', () => resolveThemeById(ctx.activeThemeId).displayName) : $L('How a movie or show looks when you open it.')), options: getDetailScreenStyleOptions, fallback: () => $L('Modern'), icon: 'movie_outlined'},
+					themeLayoutRow(SWITCH, 'details', 'person'),
 					{
 						kind: KIND.OPTION,
 						key: 'personalRatingStyle',
@@ -878,7 +884,7 @@ export const SETTINGS_SCHEMA = [
 					{kind: KIND.SECTION, id: 'mediaDetailsAndSpoilers', label: () => $L('Media Details and Spoilers')},
 					{kind: KIND.NAV, id: 'detailMetadata', label: () => $L('Metadata Row'), desc: () => $L('Choose and reorder what metadata the details screen shows'), icon: 'view_headline_outlined', action: (ctx) => ctx.actions.openDetailMetadata()},
 					{kind: KIND.NAV, id: 'detailSections', label: () => $L('Sections'), desc: () => $L('Choose which parts of the Details screen to show'), icon: 'dashboard_customize_outlined', keywords: () => ['sections', 'hide', 'logo', 'tagline', 'cast', 'crew', 'studios', 'chapters', 'extras', 'collections', 'similar', 'more like this', 'episodes', 'media info', 'seerr', 'recommendations', 'biography'], action: (ctx) => ctx.actions.openDetailSections()},
-					{kind: KIND.TOGGLE, key: 'detailExpandedTabs', label: () => $L('Expanded Tabs'), desc: () => $L('Automatically show tab content while browsing tabs. Turn off to open and close each tab manually.'), icon: 'tab', when: (ctx) => detailSettingsStyle(ctx.settings) === 'v2'},
+					{kind: KIND.TOGGLE, key: 'detailExpandedTabs', label: () => $L('Expanded Tabs'), desc: () => $L('Automatically show tab content while browsing tabs. Turn off to open and close each tab manually.'), icon: 'tab', when: whenModernTabs},
 					{kind: KIND.TOGGLE, key: 'detailShowTechnicalDetails', label: () => $L('Show Technical Details'), desc: () => $L('Show codec, resolution, and stream information in banner summary'), icon: 'info_outline'},
 					{kind: KIND.TOGGLE, key: 'minimalistEpisodeDetails', label: () => $L('Minimalist Episode Details'), desc: () => $L("Show each episode's description, runtime and progress on Minimalist's episode cards."), icon: 'description_outlined', keywords: () => ['episode', 'description', 'runtime', 'progress'], when: (ctx) => detailSettingsStyle(ctx.settings) === 'v5'},
 					{kind: KIND.TOGGLE, key: 'detailShowFullDate', label: () => $L('Show Full Date'), desc: () => $L('Show the full release or air date instead of only the year on details pages'), icon: 'calendar_today_outlined'},

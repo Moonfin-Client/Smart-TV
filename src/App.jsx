@@ -8,6 +8,7 @@ import NavBar from './ui/components/NavBar.jsx'
 import Toast from './ui/components/Toast.jsx'
 import Dialog from './ui/components/Dialog.jsx'
 import AccountMenu from './ui/components/shell/AccountMenu.jsx'
+import AvatarPicker from './ui/components/shell/AvatarPicker.jsx'
 import ServerMessages from './ui/components/shell/ServerMessages.jsx'
 import ShuffleOverlay from './ui/components/library/ShuffleOverlay.jsx'
 import UpdateNotification from './ui/components/shell/UpdateNotification.jsx'
@@ -206,6 +207,8 @@ const Shell = (props) => {
       app.openMessages(false)
     },
     async onAccountMenu(action, account) {
+      // The avatar picker replaces the account menu, and Back in it returns focus to the nav.
+      if (action === 'avatar') return openOverlay('avatar', true)
       closeOverlay()
       if (action === 'close') return
       if (action === 'addUser' || action === 'addServer') return router.to('/login', { mode: action }, { inHistory: false })
@@ -344,7 +347,7 @@ const Shell = (props) => {
     if (/^\/(details|person|player|seerr\/item)/.test(routePath())) return false
     const id = seerr ? seerr[2] : to.params && to.params.id
     if (!id) return false
-    setQl({ id, mt: seerr ? seerr[1] : '', server: to.data && to.data.server, autoPlay: Boolean(to.data && to.data.autoPlay), entry: current(), previous: untrack(ql) })
+    setQl({ id, mt: seerr ? seerr[1] : '', server: to.data && to.data.server, autoPlay: Boolean(to.data && to.data.autoPlay), resume: to.data && to.data.resume, entry: current(), previous: untrack(ql) })
     return true
   }
   const closeQuickLook = () => {
@@ -565,6 +568,7 @@ const Shell = (props) => {
                 server={q.server}
                 quickLook
                 autoPlay={q.autoPlay}
+                resume={q.resume}
                 onAutoPlayed={() => (q.autoPlay = false)}
                 onQuickLookClose={closeQuickLook}
                 onQuickLookFull={quickLookFullPage}
@@ -576,6 +580,11 @@ const Shell = (props) => {
       <view>
         <Show when={overlay() === 'account'}>
           <AccountMenu ref={keep('account')} onAccountMenu={app.onAccountMenu} />
+        </Show>
+      </view>
+      <view>
+        <Show when={overlay() === 'avatar'}>
+          <AvatarPicker ref={keep('avatar')} onClose={closeOverlay} />
         </Show>
       </view>
       <view>

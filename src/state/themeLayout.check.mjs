@@ -3,7 +3,8 @@
 // The layout merges global then tv and maps through the sync mapping, skipping what this app lacks.
 // A sync that picks the theme leaves the layout alone. Use its layout keeps a snapshot, writes the
 // values the way a manual change does, so they go out in one push, and Restore puts them back.
-// Preview draws a theme without touching settings, and Revert draws what was there before.
+// Preview draws a theme without touching settings, and Revert draws what was there before. The media
+// bar's switch starts from the screens switch for settings saved before it, and each draws only its trees.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { registerHooks } from 'node:module'
@@ -51,7 +52,11 @@ const { activeThemeId, lc, previewTheme, theme } = await import('../ui/theme.js'
 const { parseThemeSpec } = await import('../theme/themeSpec.js')
 const { getAvailableThemes } = await import('../theme/themeRegistry.js')
 const { defaultSettings } = await import('../context/defaultSettings.js')
+const { detailsTree, mediaBarTree } = await import('./themeTrees.js')
+// Settings saved before the media bar had its own switch take it from the screens switch.
+globalThis.__storage.settings = JSON.stringify({ blurScale: 25, themeScreenLayouts: true })
 await settings.loadSettings()
+assert.equal(settings.get('themeMediaBarLayout'), true)
 
 // Global, then tv over it. Mobile and desktop never count, and bottomNavbarStyle and keys outside
 // SCHEMA.md's list drop out. Values come out in this app's local names and forms.
@@ -169,6 +174,14 @@ previewTheme(null)
 const back = theme()
 for (const k of ['id', 'accent', 'background', 'surface', 'focus', 'fontFamily', 'navSurface', 'cardRadius']) assert.deepEqual(back[k], drawn[k], k)
 assert.equal(settings.all(), saved)
+
+// The media bar's tree draws by its own switch, apart from the one the details and person pages share.
+previewTheme(parseThemeSpec(fixture('fixture_v2_screens')))
+const pagesOnly = { ...settings.all(), themeScreenLayouts: true, themeMediaBarLayout: false }
+assert.ok(detailsTree(pagesOnly) && !mediaBarTree(pagesOnly), 'the pages switch leaves the media bar alone')
+const barOnly = { ...settings.all(), themeScreenLayouts: false, themeMediaBarLayout: true }
+assert.ok(!detailsTree(barOnly) && mediaBarTree(barOnly), 'and the media bar switch leaves the pages alone')
+previewTheme(null)
 
 console.log('themeLayout checks passed')
 process.exit(0)

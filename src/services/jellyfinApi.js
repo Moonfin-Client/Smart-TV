@@ -267,7 +267,8 @@ const request = async (endpoint, options = {}) => {
 				'Content-Type': 'application/json',
 				...options.headers
 			},
-			body: options.body ? JSON.stringify(options.body) : undefined
+			// rawBody goes out as is, for the picture upload's base64 text.
+			body: options.rawBody !== undefined ? options.rawBody : options.body ? JSON.stringify(options.body) : undefined
 		}, options.timeoutMs || DEFAULT_TIMEOUT_MS);
 	} catch (err) {
 		const typed = new Error(err.message);
@@ -630,6 +631,13 @@ export const api = {
 	getMediaSegments: (itemId) => request(`/MediaSegments/${itemId}`),
 
 	getUserConfiguration: () => readCurrentUser(),
+
+	// Jellyfin and Emby read the picture as base64 text. Always the signed-in user's own, since Emby quietly changes the
+	// caller's picture when a non-admin names someone else. The user is read fresh afterwards for the new image tag.
+	uploadUserImage: async (base64, contentType) => {
+		await request(`/Users/${currentUser}/Images/Primary`, {method: 'POST', rawBody: base64, headers: {'Content-Type': contentType}});
+		userRead = null;
+	},
 
 	getCurrentUser: () => request('/Users/Me'),
 

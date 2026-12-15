@@ -57,6 +57,7 @@ export const MEDIA_BAR_CATALOG = {
     dots: { style: ['dots', 'bars'] },
     arrows: { style: ['edges', 'pair'] },
   },
+  looks: ['moonfin', 'makd', 'aya', 'banner'],
 }
 
 // Each screen this app draws by a tree, by its name in a theme's screens
@@ -116,7 +117,7 @@ export const blocks = (container) => {
 
 // The tree, or null with the reasons it breaks a rule. A block is { block, path, flex, align,
 // options } and a container { type, children, path, flex, align, gap, columns, itemWidth, height,
-// surface }. Each path is where the node sits as the theme wrote it, such as 0.2.1.
+// surface, look }. Each path is where the node sits as the theme wrote it, such as 0.2.1.
 export const parse = (raw, catalog, where = 'tree') => {
   const optionKeys = []
   Object.keys(catalog.options).forEach((owner) => {
@@ -161,6 +162,13 @@ const readNode = (state, raw, path, at, depth, inRail) => {
     if (has(ALIGNMENTS, node.align)) align = node.align
     else state.errors.push(`${at}.align must be one of ${ALIGNMENTS.join(', ')}`)
   }
+  const looks = state.catalog.looks || []
+  let look = ''
+  if ('look' in node) {
+    if (path !== '0' || !looks.length) state.errors.push(`${at}.look only applies to the top box of a media bar tree`)
+    else if (has(looks, node.look)) look = node.look
+    else state.errors.push(`${at}.look must be one of ${looks.join(', ')}`)
+  }
   if ('block' in node) return readBlock(state, node, path, at, flex, align)
 
   const type = node.type
@@ -199,7 +207,7 @@ const readNode = (state, raw, path, at, depth, inRail) => {
     if (hasFocusable(child, state.catalog)) focusable++
   })
   if (type === 'overlay' && focusable > 1) state.errors.push(`${at} holds more than one part that takes focus`)
-  return { type, children, path, flex, align, gap, columns, itemWidth, height, surface }
+  return { type, children, path, flex, align, gap, columns, itemWidth, height, surface, look }
 }
 
 const readBlock = (state, node, path, at, flex, align) => {
@@ -396,9 +404,10 @@ const isFill = (node) => node.block === 'backdrop'
 // Lays a tree out from x and y in width. measure(id, width) gives a block's [width, height] in the
 // width it gets, and a block narrower than that sits by its alignment. shifts holds how far each rail
 // has slid, by path. Returns each block's spot with the width it got and the span its cell cuts it
-// to, each card's rect by path, each block filling an overlay, and the size of the whole.
+// to, each card's rect by path, each block filling an overlay, each rail's box and how far it can
+// slide, and the size of the whole.
 export const arrange = (root, x, y, width, measure, shifts = {}) => {
-  const laid = { blocks: {}, cards: {}, fills: {}, sizes: {}, shifts }
+  const laid = { blocks: {}, cards: {}, fills: {}, rails: {}, sizes: {}, shifts }
   laid.size = placeNode(laid, root, x, y, width, [-OPEN, OPEN], measure)
   return laid
 }
@@ -475,6 +484,7 @@ const placeLine = (laid, node, x, y, width, gap, clip, measure) => {
       column = 0
     }
   })
+  if (node.type === 'rail') laid.rails[node.path] = { x, y, w: width, h: lineTop + lineHeight, reach: Math.max(0, across - gap - width) }
   return lineTop + lineHeight
 }
 

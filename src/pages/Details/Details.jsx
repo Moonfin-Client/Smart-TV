@@ -93,6 +93,7 @@ import { drawsStage } from './stage/stageRules.js'
 import { seerrSeasonCards } from './stage/stops.js'
 import { marqueeSeasonEpisodes, setMarqueeOpenOn } from './marquee/marqueeRules.js'
 import { frostSeason } from './frost/frostRules.js'
+import { seasonPageId } from './nouveau/nouveauSeasons.js'
 import { STYLES, MODALS } from './parts.js'
 import { detailSettingsStyle, detailsTree, personTree } from '../../state/themeTrees.js'
 import { pickScreen, routeType } from './screenPick.js'
@@ -178,7 +179,7 @@ export default function Details(props) {
   let seerrPoll = null
   // A title opened to play (a card menu's Play, Default Action Play, a Smart Hub tile) starts once
   // its record and the lists it plays from are in, as its own Play or Resume would, and stays under
-  // the player, so Back lands here. It plays once per page.
+  // the player, so Back lands here. It plays once per page, from the top when `resume` is false.
   let autoPlay = Boolean(props.autoPlay)
   // The record is asked for before the page builds, which takes a TV a few hundred ms of its own.
   let early = props.mediatype ? null : { id: props.id, rec: loadRecord(props.id, props.card, props.server) }
@@ -358,10 +359,12 @@ export default function Details(props) {
     }, 0)
 
     const showsSection = sectionVisibility(s.hiddenDetailSectionsTv)
-    // Quick Look, Frost and the kids screen never draw the collections a title belongs to, and
-    // Minimalist only outside Kids Mode, so the scan for them is skipped there.
+    // Quick Look and the kids screen never draw the collections a title belongs to, and Minimalist
+    // only outside Kids Mode, so the scan for them is skipped there.
     const sty = styleOf(item)
-    ctx.wantsCollections = !props.quickLook && showsSection('collections') && ['v9', 'kids'].indexOf(sty) < 0 && !(sty === 'v5' && isKidsMode(s))
+    ctx.wantsCollections = !props.quickLook && showsSection('collections') && sty !== 'kids' && !(sty === 'v5' && isKidsMode(s))
+    // Marquee finds a book's series itself when the page wasn't opened from it.
+    ctx.wantsBookSeries = sty === 'v10' && !m.bookSeries
     // The ratings line, and a show's next episode badge, come in with the rest rather than a moment after.
     let lateLines = item.Type === 'Series' ? 2 : 1
     const lateLineIn = () => {
@@ -434,7 +437,7 @@ export default function Details(props) {
     if (!autoPlay || !it || isSeerrOnlyItem(it)) return
     autoPlay = false
     if (props.onAutoPlayed) props.onAutoPlayed()
-    if (it.UserData && it.UserData.PlaybackPositionTicks > 0) playOwn(true)
+    if (props.resume !== false && it.UserData && it.UserData.PlaybackPositionTicks > 0) playOwn(true)
     else play()
   }
   const maybeSettle = (ctx) => {
@@ -1302,9 +1305,9 @@ export default function Details(props) {
     modal('openItemMenu', it, { isAdmin, playlist, collection: t === 'BoxSet' && cell.kind === 'card' ? m.item : null })
   }
   // A menu's Play opens the title under the player. A playlist's own rows play where they are.
-  const playCard = (it) => {
-    if (m.item && m.item.Type === 'Playlist') return playItem(it, shouldResumeTarget(it))
-    const [path, data] = playRoute(it)
+  const playCard = (it, fromStart) => {
+    if (m.item && m.item.Type === 'Playlist') return playItem(it, !fromStart && shouldResumeTarget(it))
+    const [path, data] = playRoute(it, fromStart)
     router.to(path, it._serverUrl ? data : { ...data, ...detailsData(props.server) })
   }
   const removeCard = async (it) => {
@@ -1447,6 +1450,10 @@ export default function Details(props) {
     const kind = { Person: 'person', MusicAlbum: 'album', MusicArtist: 'artist' }[it.Type] || 'details'
     // What this page lists lives on its server.
     router.to(`/${kind}/${it.Id}`, kind === 'details' ? detailsData(it._serverUrl ? it : props.server) : {})
+  }
+  const openSeason = (number) => {
+    const id = seasonPageId(m.item, m.lists, number)
+    if (id) open({ Id: id })
   }
   const playItem = (target, resume, extra) => {
     const ticks = resume ? (target.UserData && target.UserData.PlaybackPositionTicks) || 0 : 0
@@ -1606,12 +1613,12 @@ export default function Details(props) {
     }
   }
   // A list plays on from the picked entry, with only what the same player can take. A playlist's entries go along,
-  // so the player can list its queue.
+  // so the player can list its queue. A started video picks up where it was left, a song starts at the top.
   const playFromList = (list, entry) => {
     if (!entry) return
     const audio = entry.MediaType === 'Audio'
     const queue = list.filter((x) => (x.MediaType === 'Audio') === audio).map((x) => x.Id)
-    playItem(entry, false, { queue: queue.slice(queue.indexOf(entry.Id)), ...(m.item.Type === 'Playlist' ? { queueItems: list } : null) })
+    playItem(entry, !audio && shouldResumeTarget(entry), { queue: queue.slice(queue.indexOf(entry.Id)), ...(m.item.Type === 'Playlist' ? { queueItems: list } : null) })
   }
   const shuffle = async (target) => {
     const it = target || m.item
@@ -1661,6 +1668,7 @@ export default function Details(props) {
     pickView,
     pickSeason,
     open,
+    openSeason,
     playItem,
     playCard,
     removeCard,

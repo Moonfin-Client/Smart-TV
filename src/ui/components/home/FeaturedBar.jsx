@@ -1,32 +1,31 @@
 import { Index, Show, createEffect, createMemo, createSignal, on, onCleanup, untrack } from 'solid-js'
 import NewReleaseLabel from './NewReleaseLabel.jsx'
 import RatingsRow from './RatingsRow.jsx'
-import CarouselArrow, { arrowSpots } from './CarouselArrow.jsx'
-import Frost from './Frost.jsx'
-import { cssShift, displayFont, displaySpacing, fontFor, hasDisplayFace, themeSpacing, uiFont } from '../../text.js'
+import CarouselArrow from './CarouselArrow.jsx'
+import { MoonfinBox, MoonfinMeta, SHIFT } from './MoonfinPieces.jsx'
+import { displayFont, displaySpacing, fontFor, hasDisplayFace, themeSpacing } from '../../text.js'
 import { theme, navOnLeft } from '../../theme.js'
 import { perfTier, tier } from '../../tier.js'
 import * as settings from '../../../state/settings.js'
 import { isMdblistEnabled } from '../../../services/mdblistApi.js'
-import { panelColor } from './featured.js'
 import { createBarContext } from './barContext.js'
 import { createSlideshow } from './slideshow.js'
-import { DOT_MOVE, OVERVIEW_SHADOW, TITLE_SHADOW, backdropOf, breakable, frostOf, glowOf, logoOf, metaParts, shade, releaseOf } from './barKit.js'
+import { DOT_MOVE, OVERVIEW_SHADOW, TITLE_SHADOW, backdropOf, breakable, frostOf, glowOf, logoOf, shade, releaseOf } from './barKit.js'
+import {
+  BOX_INSET, DOTS_H, DETAILS_GAP, FACTS_GAP, LOGO_DESCENT, LOGO_H, LOGO_W,
+  arrowSpots, boxBottom, boxHeight, boxPad, boxSide, detailsHeight, dotsSpot, dotsWidth, logoSpot, releaseTop,
+} from './moonfinLayout.js'
 import { tx } from '../../fx.js'
 import { pointerFocus } from '../../../app/pointer.js'
 
 // The default Moonfin media bar: the slide's backdrop over the whole screen, its logo or title in
 // the corner and a frosted info box along the bottom. While a trailer shows, the backdrop and the
 // dots fade, the box loses its fill and its details collapse, and with the peek row on the box drops
-// back to where it sits without one. bars.js says how Home holds it.
+// back to where it sits without one. bars.js says how Home holds it. moonfinLayout.js holds where each
+// piece goes.
 
-const LOGO_W = 406
-const LOGO_H = 174
-const OVERVIEW_H = 84
-const DETAILS_MAX = 200
 const BOX_MS = 250
 const EMPTY = {}
-const SHIFT = { title: cssShift(41), meta: cssShift(17), overview: cssShift(20) }
 const COVER = { resizeMode: { type: 'cover' } }
 const FADE = { alpha: { duration: 250, easing: 'ease' } }
 const GLOW_NONE = { color: 0, x: 0, y: 0, blur: 0, spread: 0 }
@@ -48,8 +47,6 @@ export default function FeaturedBar(props) {
   const [titleH, setTitleH] = createSignal(43)
   const [ratingsH, setRatingsH] = createSignal(0)
   const [boxMs, setBoxMs] = createSignal(0)
-  const [metaW, setMetaW] = createSignal({})
-  const [bulletW, setBulletW] = createSignal(9)
 
   const cfg = createMemo(() => {
     const s = settings.all()
@@ -65,20 +62,13 @@ export default function FeaturedBar(props) {
       titleShadow: glow ? { color: glow.color, x: glow.x, y: glow.y, blur: glow.blur } : TITLE_SHADOW,
       dotOn: t.edgeGlow ? t.accent : t.onSurface,
       dotGlow: t.edgeGlow ? glowOf({ color: t.accentA(0.5), x: 0, y: 0, blur: 6, spread: 0 }).shadow : null,
-      // The pixel theme squares the box and the dots' pill.
-      radius: t.isPixel ? 0 : 16,
+      // The pixel theme squares the dots' pill.
       pillRadius: t.isPixel ? 0 : 17,
-      bold: uiFont('bold'),
       mdb: isMdblistEnabled(s, 'mediaBar'),
-      fill: panelColor(),
       border: shade(t.cardBorder),
-      badgeBorder: shade({ w: 1, color: t.os(0.4) }),
-      glowA: glowOf(t.focusGlow[0]),
-      glowB: glowOf(t.focusGlow[1]),
       onBg: t.onBackground,
       onSurface: t.onSurface,
       text: t.accentTitles ? t.accentSecondary : t.os(0.9),
-      sep: t.os(0.5),
       dot: t.os(0.5),
       pill: t.scrim.slice(0, 7) + '8c',
       arrowInk: t.onButtonNormal,
@@ -90,24 +80,19 @@ export default function FeaturedBar(props) {
   const item = createMemo(() => (props.items || [])[cur()] || EMPTY)
   const bannerH = () => 1080 - (props.rowPeek || 0)
   const dropped = () => props.rowPeek > 0 && active() && focused()
-  // The box's sides: 104 beside the sidebar, 36 under a top bar, 106 clear of the arrows with the
-  // peek row on, and back out when a trailer drops the box.
-  const side = () => {
-    if (props.rowPeek > 0 && !dropped()) return 106
-    return cfg().left ? 104 : 36
-  }
+  const side = () => boxSide(cfg().left, props.rowPeek, dropped())
   const boxW = () => 1920 - side() * 2
-  const pad = () => (active() ? 9 : 17)
+  const pad = () => boxPad(active())
   const metaH = () => (item().OfficialRating ? 37 : 33)
   const overview = createMemo(() => (cfg().hideDesc ? '' : String(item().Overview || '').trim()))
-  // The details stop at 200px, so a ratings row that wraps cuts into the overview.
-  const detailsH = () => (active() ? 0 : Math.min(DETAILS_MAX, ratingsH() + (overview() ? 12 + OVERVIEW_H : 0)))
+  const detailsH = () => (active() ? 0 : detailsHeight(ratingsH(), !!overview()))
   // The theme's card border sits inside the box on both sides (2px under the pixel theme).
   const edge = () => cfg().border.w || 0
-  const boxH = () => edge() * 2 + pad() * 2 + metaH() + 9 + detailsH()
-  const boxY = () => (dropped() ? 1028 : bannerH() - 52) - boxH()
-  const logoX = () => (cfg().left ? 186 : 58)
-  const logoY = () => (cfg().left ? 81 : 130)
+  const boxH = () => boxHeight(edge(), pad(), metaH(), detailsH())
+  const detailsW = () => boxW() - BOX_INSET * 2 - edge() * 2
+  const boxY = () => boxBottom(bannerH(), dropped()) - boxH()
+  const logoX = () => logoSpot(cfg().left).x
+  const logoY = () => logoSpot(cfg().left).y
   const logoSrc = createMemo(() => {
     const it = item()
     return it.Id && it.Id !== brokenLogo() ? logoOf(it) : ''
@@ -120,49 +105,7 @@ export default function FeaturedBar(props) {
     relVer()
     return releaseOf(bar, item().Id)
   })
-  // The logo is an inline image, so its line keeps 6px of descent under it.
-  const releaseY = () => logoY() + (logoSrc() ? logoNat().h + 6 : titleH()) + 13
-  const meta = createMemo(() => {
-    const parts = metaParts(item())
-    return parts.map((p, i) => ({ text: p.text, font: fontFor(p.text, 'bold'), badge: !!p.badge, last: i === parts.length - 1 }))
-  })
-  // New slides drop the widths measured for texts none of them show, so they don't pile up as Home
-  // reloads the bar.
-  createEffect(
-    on(
-      () => props.items,
-      (items) => {
-        const known = untrack(metaW)
-        const kept = {}
-        ;(items || []).forEach((it) => metaParts(it || EMPTY).forEach((p) => known[p.text] && (kept[p.text] = known[p.text])))
-        setMetaW(kept)
-      },
-      { defer: true },
-    ),
-  )
-  // Laid out from the measured text: a badge keeps 7px and a 1px border either side, and a dot
-  // sits 9px out from the items around it.
-  const metaRow = createMemo(() => {
-    const h = metaH()
-    const widths = metaW()
-    let x = 0
-    return meta().map((m) => {
-      const w = widths[m.text] || 0
-      const out = {
-        ...m,
-        size: m.badge ? 16 : 17,
-        sep: m.last ? '' : '•',
-        bx: x,
-        bw: w + 16,
-        x: m.badge ? x + 8 : x,
-        y: (m.badge ? 2 : h / 2 - 16.5) + cssShift(m.badge ? 16 : 17),
-      }
-      x += m.badge ? w + 16 : w
-      out.sx = x + 9
-      if (!m.last) x += 18 + bulletW()
-      return out
-    })
-  })
+  const releaseY = () => releaseTop(logoY(), logoSrc() ? logoNat().h + LOGO_DESCENT : titleH())
   const dots = createMemo(() => {
     const out = []
     let x = 17
@@ -173,7 +116,7 @@ export default function FeaturedBar(props) {
     }
     return out
   })
-  const dotsW = () => (count() ? 48 + (count() - 1) * 24 : 0)
+  const dotsW = () => dotsWidth(count())
   const arrows = createMemo(() => arrowSpots(count(), bannerH(), cfg().left))
   // A playing trailer has nothing behind the glass to blur.
   const frost = () => (cfg().frost && !active() ? frostOf(shown()) : '')
@@ -212,7 +155,6 @@ export default function FeaturedBar(props) {
     const ms = boxMs()
     return ms ? { duration: ms, easing: 'ease' } : undefined
   }
-  const sized = () => ({ width: boxT(), height: boxT() })
 
   return (
     <view
@@ -295,7 +237,7 @@ export default function FeaturedBar(props) {
         fontSize={41}
         lineHeight={43.05}
         letterSpacing={cfg().titleSpacing}
-        maxWidth={406}
+        maxWidth={LOGO_W}
         maxLines={2}
         color={cfg().titleInk}
         textShadow={cfg().titleShadow}
@@ -319,104 +261,13 @@ export default function FeaturedBar(props) {
       </view>
 
       <view transition={tx({ x: boxT(), y: boxT() })} x={side()} y={boxY()}>
-        <view
-          transition={tx(sized())}
-          width={boxW()}
-          height={boxH()}
-          borderRadius={cfg().radius}
-          color="#00000000"
-          shadow={cfg().glowB.shadow}
-          alpha={!active() && cfg().glowB.on ? 1 : 0}
-        />
-        <view
-          transition={tx(sized())}
-          width={boxW()}
-          height={boxH()}
-          borderRadius={cfg().radius}
-          color="#00000000"
-          shadow={cfg().glowA.shadow}
-          alpha={!active() && cfg().glowA.on ? 1 : 0}
-        />
-        <Frost img={frost()} sx={side()} sy={boxY()} fw={boxW()} fh={boxH()} radius={cfg().radius} ms={boxMs()} />
-        <view
-          transition={tx({ ...sized(), ...FADE })}
-          width={boxW()}
-          height={boxH()}
-          borderRadius={cfg().radius}
-          color={cfg().fill}
-          alpha={active() ? 0 : 1}
-        />
-        <view transition={tx(sized())} width={boxW()} height={boxH()} borderRadius={cfg().radius} color="#00000000" border={cfg().border} />
-
-        <view x={23 + edge()} y={edge() + pad()}>
-          <view>
-            <Index each={metaRow()}>
-              {(m) => (
-                <view
-                  x={m().bx}
-                  width={m().bw}
-                  height={37}
-                  borderRadius={4}
-                  color="#00000000"
-                  border={cfg().badgeBorder}
-                  alpha={m().badge ? 1 : 0}
-                />
-              )}
-            </Index>
-          </view>
-          <view>
-            <Index each={metaRow()}>
-              {(m) => (
-                <text
-                  x={m().x}
-                  y={m().y}
-                  fontFamily={m().font}
-                  fontSize={m().size}
-                  lineHeight={33}
-                  letterSpacing={cfg().spacing}
-                  color={cfg().text}
-                  onEvent={{
-                    loaded: (_, e) => {
-                      const w = e && e.dimensions && e.dimensions.w
-                      const text = untrack(m).text
-                      if (w && untrack(metaW)[text] !== w) setMetaW({ ...untrack(metaW), [text]: w })
-                    },
-                  }}
-                >
-                  {m().text}
-                </text>
-              )}
-            </Index>
-          </view>
-          <view>
-            <Index each={metaRow()}>
-              {(m) => (
-                <text
-                  x={m().sx}
-                  y={metaH() / 2 - 16.5 + SHIFT.meta}
-                  fontFamily={cfg().bold}
-                  fontSize={17}
-                  lineHeight={33}
-                  letterSpacing={cfg().spacing}
-                  color={cfg().sep}
-                  onEvent={{
-                    loaded: (_, e) => {
-                      const w = e && e.dimensions && e.dimensions.w
-                      if (w > 1 && w !== untrack(bulletW)) setBulletW(w)
-                    },
-                  }}
-                >
-                  {m().sep}
-                </text>
-              )}
-            </Index>
-          </view>
-        </view>
+        <MoonfinBox w={boxW()} h={boxH()} sx={side()} sy={boxY()} frost={frost()} ms={boxMs()} active={active()} />
+        <MoonfinMeta x={BOX_INSET + edge()} y={edge() + pad()} item={item()} items={props.items} />
 
         <view
-          x={23 + edge()}
-          y={edge() + 9 + pad() + metaH()}
-          width={boxW() - 46 - edge() * 2}
+          x={BOX_INSET + edge()}
+          y={edge() + FACTS_GAP + pad() + metaH()}
+          width={detailsW()}
           transition={tx({ height: boxT(), ...FADE })}
           height={detailsH()}
           clipping
@@ -429,18 +280,18 @@ export default function FeaturedBar(props) {
                 compact
                 surface="mediaBar"
                 pluginEnabled={cfg().mdb}
-                maxW={boxW() - 46 - edge() * 2}
+                maxW={detailsW()}
                 onLayout={(box) => setRatingsH(box && !box.empty ? box.h : 0)}
               />
             </Show>
           </view>
           <text
-            y={ratingsH() + 12 + SHIFT.overview}
+            y={ratingsH() + DETAILS_GAP + SHIFT.overview}
             fontFamily={fontFor(overview())}
             fontSize={20}
             lineHeight={28}
             letterSpacing={cfg().spacing}
-            maxWidth={boxW() - 46 - edge() * 2}
+            maxWidth={detailsW()}
             maxLines={3}
             color={cfg().text}
             textShadow={OVERVIEW_SHADOW}
@@ -451,10 +302,10 @@ export default function FeaturedBar(props) {
       </view>
 
       <view
-        x={960 - dotsW() / 2}
-        y={bannerH() - 44}
+        x={dotsSpot(bannerH(), dotsW()).x}
+        y={dotsSpot(bannerH(), dotsW()).y}
         width={dotsW()}
-        height={32}
+        height={DOTS_H}
         borderRadius={cfg().pillRadius}
         color={cfg().pill}
         transition={FADE}

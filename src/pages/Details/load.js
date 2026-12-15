@@ -32,6 +32,8 @@ import { getApiForItem } from '../../services/connectionPool.js'
 import { withServer } from '../../state/libraryRoutes.js'
 import { searchedTrailers, searchesForTrailer } from '../../services/youtubeTrailer.js'
 import { detailSettingsStyle } from '../../state/themeTrees.js'
+import { BOOK_FIELDS, loadBookSeries } from '../../ui/components/books/bookLibraryData.js'
+import { readingOrder } from '../../ui/components/books/bookScreens.js'
 
 const SIMILAR_LIMIT = 20
 const COLLECTION_PAGE_SIZE = 50
@@ -43,7 +45,7 @@ export const emptyLists = () => ({
   seasons: [], episodes: [], seriesEpisodes: [], seriesEpisodesFailed: false, similar: [], similarLoaded: false, playListsLoaded: false, extras: [], seasonExtras: [], cast: [],
   nextUp: [], nextEpisode: null, collectionItems: [], collectionMembers: [], missingCollectionItems: [], parentCollections: [],
   similarSource: 'jellyfin', albumTracks: [], artistAlbums: [], playlistItems: [], collectionSort: DEFAULT_SORT,
-  collectionPlaylistLoading: false, episodeRatings: {}, reviews: [], seerrCredits: null,
+  collectionPlaylistLoading: false, episodeRatings: {}, reviews: [], seerrCredits: null, seriesBooks: [],
 })
 
 // An item from another server is read, with everything under it, through that server.
@@ -164,9 +166,21 @@ export const readCollectionTitles = async (titles, id, item) => {
   return withoutBlockedItems(page)
 }
 
+// A book opened on its own finds its series: under its SeriesId when the server names one, else
+// every book in its library carrying its series name.
+const loadSeriesBooks = async (api, book) => {
+  if (book.SeriesId) {
+    const res = await api.getItems({ ParentId: book.SeriesId, Fields: BOOK_FIELDS }).catch(() => null)
+    const books = ((res && res.Items) || []).filter((x) => x.Type === 'Book' || x.Type === 'AudioBook')
+    if (books.length) return books
+  }
+  const series = await loadBookSeries(api, book).catch(() => null)
+  return (series && series.Members) || []
+}
+
 // The page's lists. `set(patch)` merges into the page and `get()` reads the lists back, for the
 // pieces that append.
-export const loadLists = async (data, { set, get, alive, collection, wantsCollections }) => {
+export const loadLists = async (data, { set, get, alive, collection, wantsCollections, wantsBookSeries }) => {
   const api = apiFor(data)
   const id = data.Id
   const t = data.Type
@@ -192,6 +206,13 @@ export const loadLists = async (data, { set, get, alive, collection, wantsCollec
     // Marquee's season tabs offer a retry when this fails.
     else if (wantsEpisodes) patch.seriesEpisodesFailed = true
     set(patch)
+  }
+
+  if ((t === 'Book' || t === 'AudioBook') && wantsBookSeries) {
+    loadSeriesBooks(api, data).then((books) => {
+      const shown = withoutBlockedItems(books, fallbackRating)
+      if (alive() && shown.length > 1) set({ seriesBooks: readingOrder(shown) })
+    })
   }
 
   if (t === 'Season') {

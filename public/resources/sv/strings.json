@@ -3495,5 +3495,6 @@
     "Track {number}": "Spår {number}",
     "Send Test Notification": "Skicka testmeddelande",
     "Failed to send test notification": "Det gick inte att skicka testmeddelandet",
-    "In-app notification sent. Server push is not enabled.": "En avisering har skickats via appen. Serverpush är inte aktiverat."
+    "In-app notification sent. Server push is not enabled.": "En avisering har skickats via appen. Serverpush är inte aktiverat.",
+    "Couldn't update the profile picture": "Det gick inte att uppdatera profilbilden"
 }

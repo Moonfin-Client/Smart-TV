@@ -41,6 +41,12 @@ export const resolveSiloUrl = (url, baseUrl) => {
 	return trimmed.startsWith('/') ? `${base}${trimmed}` : `${base}/${trimmed}`;
 };
 
+// Silo can put a new uploaded avatar at the same address, so the profile's updated_at rides along as a fragment the server
+// never sees, and the renderer loads the new picture instead of the one it holds.
+export const siloAvatarUrl = (profile) => (profile.avatar_source === 'upload' && profile.updated_at && typeof profile.avatar_url === 'string'
+	? `${profile.avatar_url}#v=${encodeURIComponent(profile.updated_at)}`
+	: profile.avatar_url);
+
 const keyOf = (serverUrl, itemId, type, index = 0) => `${trimSlash(serverUrl)}|${itemId}|${type}|${index}`;
 
 // Records a picture of `itemId` and answers its tag, or null when there's no picture.

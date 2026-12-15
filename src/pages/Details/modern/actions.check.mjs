@@ -49,8 +49,11 @@ row = actionRow({ ...base, settings: { detailButtonsMaxVisible: 3 } })
 assert.deepEqual(ids(row), ['play', 'audio', 'subtitles', 'more'])
 assert.equal(row.behind[0].id, 'trailer')
 // A person has nothing to play.
-row = actionRow({ ...base, item: { Id: 'p', Type: 'Person', UserData: {} }, hasMultipleAudio: false, supportsMediaSourceSelection: false, hasTrailer: false, canAddToCollection: false, showsPersonalRating: false, settings: {} })
+const person = { ...base, item: { Id: 'p', Type: 'Person', UserData: {} }, hasMultipleAudio: false, supportsMediaSourceSelection: false, hasTrailer: false, canAddToCollection: false, showsPersonalRating: false, settings: {} }
+row = actionRow(person)
 assert.equal(ids(row)[0], 'favorite')
+// One only Seerr knows keeps Display, with no heart.
+assert.deepEqual(ids(actionRow({ ...person, seerrOnly: true })), ['personDisplay'])
 
 // The other styles' options. Stage's cap of five with the track pickers left out keeps Play, three
 // circles and More.

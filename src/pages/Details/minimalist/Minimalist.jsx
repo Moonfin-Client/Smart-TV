@@ -356,6 +356,7 @@ export default function Minimalist(props) {
           onEpisodesFocus={() => (m.zone = 'episodes')}
           onEpisodesResize={repaint}
           onSeasonShown={page.pickSeason}
+          onSeasonOpen={page.openSeason}
           onEpisodeSelect={(e) => page.onCellSelect({ kind: 'episode', item: e })}
           onEpisodeLong={(e) => page.onCellLong({ kind: 'episode', item: e })}
         />

@@ -47,3 +47,14 @@ export const effectiveSeason = (numbers = [], selected, nextUpSeason) => {
 	if (numbers.includes(nextUpSeason)) return nextUpSeason;
 	return numbers[0];
 };
+
+// The season's id comes from the seasons once they're read, else from one of its episodes. It's
+// null when the page is already that season's own.
+export const seasonPageId = (item, lists, number) => {
+	if (!item || number == null) return null;
+	const season = (lists.seasons || []).find((s) => s.IndexNumber === number);
+	const episodes = (item.Type === 'Season' ? lists.episodes : lists.seriesEpisodes) || [];
+	const episode = episodes.find((e) => seasonOf(e) === number && e.SeasonId);
+	const id = season?.Id || episode?.SeasonId || null;
+	return id === item.Id ? null : id;
+};

@@ -339,16 +339,19 @@ export default function Sidebar(props) {
             </text>
           </view>
           <view>
-            <Show when={avatar()}>
-              <view
-                x={15}
-                y={15}
-                width={50}
-                height={50}
-                borderRadius={25}
-                src={avatar()}
-                textureOptions={{ resizeMode: { type: 'cover' } }}
-              />
+            {/* A fresh node per picture, since webOS once left a swapped src loaded but never drawn. */}
+            <Show when={avatar()} keyed>
+              {(src) => (
+                <view
+                  x={15}
+                  y={15}
+                  width={50}
+                  height={50}
+                  borderRadius={25}
+                  src={src}
+                  textureOptions={{ resizeMode: { type: 'cover' } }}
+                />
+              )}
             </Show>
           </view>
           <text

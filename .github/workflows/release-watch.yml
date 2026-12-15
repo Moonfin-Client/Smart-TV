@@ -1,0 +1,18 @@
+name: Release watch
+
+on:
+  schedule:
+    - cron: '23 * * * *'
+  workflow_dispatch:
+  release:
+    types: [published, unpublished, edited, deleted]
+  gollum:
+
+permissions:
+  contents: write
+  attestations: read
+  actions: read
+
+jobs:
+  watch:
+    uses: Moonfin-Client/Moonfin-Core/.github/workflows/release-watch.yml@main

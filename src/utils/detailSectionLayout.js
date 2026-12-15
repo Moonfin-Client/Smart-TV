@@ -16,6 +16,7 @@ const PREMIERE = 'v7';
 const QUICK_LOOK = 'v8';
 const FROST = 'v9';
 const MARQUEE = 'v10';
+const ALL_PAGE_STYLES = [CLASSIC, MODERN, SPOTLIGHT, NOUVEAU, MINIMALIST, STAGE, PREMIERE, FROST, MARQUEE];
 
 // Where a section sits on the settings screen. The Seerr group takes the Seerr display name.
 export const DETAIL_SECTION_GROUPS = [
@@ -34,7 +35,7 @@ export const DETAIL_SECTION_GROUPS = [
 // Labels are plain English and get translated where they're shown, with $L(section.label).
 const DETAIL_SECTIONS = [
 	{id: 'logo', label: 'Logo', subtitle: 'Shows the title as text when off', group: 'header', styles: [CLASSIC, MODERN, SPOTLIGHT, NOUVEAU, MINIMALIST, STAGE, PREMIERE, MARQUEE]},
-	{id: 'tagline', label: 'Tagline', group: 'header', styles: [CLASSIC, MODERN, SPOTLIGHT, NOUVEAU, MINIMALIST, STAGE, PREMIERE, FROST, MARQUEE]},
+	{id: 'tagline', label: 'Tagline', group: 'header', styles: ALL_PAGE_STYLES},
 	{id: 'poster', label: 'Poster', group: 'header', styles: [CLASSIC]},
 	{id: 'versionBadge', label: 'Version badge', group: 'header', styles: [SPOTLIGHT, MARQUEE]},
 	{id: 'upNext', label: 'Next Up', group: 'header', styles: [CLASSIC, MODERN]},
@@ -43,7 +44,7 @@ const DETAIL_SECTIONS = [
 	{id: 'studios', label: 'Studios', group: 'sections', styles: [CLASSIC, MODERN, SPOTLIGHT, NOUVEAU, STAGE, PREMIERE, FROST, MARQUEE]},
 	{id: 'chapters', label: 'Chapters', group: 'sections', styles: [CLASSIC, MODERN, SPOTLIGHT, NOUVEAU, STAGE, PREMIERE, FROST, MARQUEE]},
 	{id: 'extras', label: 'Extras', group: 'sections', styles: [CLASSIC, MODERN, SPOTLIGHT, NOUVEAU, STAGE, PREMIERE, FROST, MARQUEE]},
-	{id: 'collections', label: 'Collections', group: 'sections', styles: [CLASSIC, MODERN, SPOTLIGHT, NOUVEAU, STAGE, PREMIERE, MARQUEE]},
+	{id: 'collections', label: 'Collections', group: 'sections', styles: ALL_PAGE_STYLES},
 	{id: 'moreLikeThis', label: 'More Like This', subtitle: 'Also similar albums and artists', group: 'sections', styles: [CLASSIC, MODERN, SPOTLIGHT, NOUVEAU, STAGE, PREMIERE, FROST, MARQUEE]},
 	{id: 'reviews', label: 'Reviews', group: 'sections', styles: [CLASSIC, MODERN, SPOTLIGHT, NOUVEAU, MARQUEE]},
 	{id: 'moreEpisodes', label: 'More episodes', subtitle: 'On episode pages', group: 'sections', styles: [CLASSIC, MODERN, SPOTLIGHT, STAGE, PREMIERE, FROST]},
@@ -63,27 +64,32 @@ const DETAIL_SECTIONS = [
 	{id: 'playlistOrder', label: 'Playlist order', group: 'collection', styles: [MODERN, SPOTLIGHT, NOUVEAU]}
 ];
 
-// Whether picking `style` can put a section on screen. Minimalist only draws video and collection
-// pages and hands every other page to Spotlight, so it also shows whatever Spotlight does on those.
-// Stage, Premiere and Frost hand people to Modern the same way, and Quick Look's full page is Modern.
-// Marquee draws people itself. The pages Minimalist hands over never have a playlist order or a
-// Seerr collection.
-const DRAWN_BY_MODERN = ['seerrPersonAppearances', 'seerrPersonCrew'];
-const NOT_HANDED_TO_SPOTLIGHT = ['playlistOrder', 'seerrCollection'];
-const isAvailableIn = (section, style) =>
-	section.styles.includes(style) ||
-	(style === MINIMALIST && !NOT_HANDED_TO_SPOTLIGHT.includes(section.id) && section.styles.includes(SPOTLIGHT)) ||
-	(style === QUICK_LOOK && section.styles.includes(MODERN)) ||
-	((style === STAGE || style === PREMIERE || style === FROST) && section.styles.includes(MODERN) &&
-		(section.group === 'person' || DRAWN_BY_MODERN.includes(section.id)));
+const isPersonSection = (section) =>
+	section.group === 'person' || section.id === 'seerrPersonAppearances' || section.id === 'seerrPersonCrew';
+
+// Whether picking `style` can put a section on screen, counting the pages it hands to another style.
+// Minimalist hands people, music and books to Spotlight, and Stage, Premiere and Frost hand them to
+// Modern, so only the sections those pages use come along. Quick Look's full page is Modern.
+const isAvailableIn = (section, style) => {
+	if (section.styles.includes(style)) return true;
+	if (style === MINIMALIST) {
+		return section.styles.includes(SPOTLIGHT) && !['playlistOrder', 'moreEpisodes', 'reviews'].includes(section.id) &&
+			(section.group !== 'seerr' || isPersonSection(section));
+	}
+	if (style === STAGE || style === PREMIERE || style === FROST) {
+		return section.styles.includes(MODERN) && (isPersonSection(section) || section.id === 'mediaInfo' || section.id === 'logo');
+	}
+	return style === QUICK_LOOK && section.styles.includes(MODERN);
+};
 
 // A theme's details tree follows Stage's settings, and also draws these two.
 const DRAWN_BY_TREE = ['reviews', 'seerrCollection'];
 
-// The sections the settings screen lists for a style, and for the theme's details tree when one is
-// on. The Seerr ones only make sense once the server offers Seerr at all.
+// The sections the settings screen lists for the picked style, and for the theme's details tree when
+// one is on. The picked style still draws music, books and playlists then, so its sections stay
+// listed. The Seerr ones only make sense once the server offers Seerr at all.
 export const offeredSections = (style, seerrAvailable, tree = false) =>
-	DETAIL_SECTIONS.filter((section) => (isAvailableIn(section, style) || (tree && DRAWN_BY_TREE.includes(section.id))) && (section.group !== 'seerr' || seerrAvailable));
+	DETAIL_SECTIONS.filter((section) => (isAvailableIn(section, style) || (tree && (isAvailableIn(section, STAGE) || DRAWN_BY_TREE.includes(section.id)))) && (section.group !== 'seerr' || seerrAvailable));
 
 // Reads the stored list once and answers for every section, so one render agrees with itself
 // on what's hidden. Other clients store ids this app has no switch for, and those pass

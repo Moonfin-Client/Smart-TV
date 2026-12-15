@@ -24,12 +24,16 @@ const POOL_SIZE = 40
 const FIELDS = 'PrimaryImageAspectRatio,Overview,Genres,ProviderIds,RemoteTrailers,OfficialRating,ChildCount,Taglines,DateCreated,DateLastMediaAdded,PremiereDate'
 const INCLUDE_TYPES = { movies: 'Movie', tv: 'Series' }
 
+// The Media Bar Overlay Opacity setting as a fraction, 50% when it isn't set or isn't a number.
+export const overlayOpacity = (saved) => {
+  const opacity = Number(saved == null ? 50 : saved)
+  return (isFinite(opacity) ? opacity : 50) / 100
+}
+
 // The info box takes the overlay color at three quarters of its opacity.
 export const panelColor = () => {
   const hex = resolveOverlayColor(settings.get('mediaBarOverlayColor'))
-  const saved = settings.get('mediaBarOverlayOpacity')
-  const opacity = Number(saved == null ? 50 : saved)
-  const a = Math.round(((isFinite(opacity) ? opacity : 50) / 100) * 0.75 * 255)
+  const a = Math.round(overlayOpacity(settings.get('mediaBarOverlayOpacity')) * 0.75 * 255)
   return hex + (a < 16 ? '0' : '') + a.toString(16)
 }
 
@@ -347,8 +351,10 @@ export const loadFeaturedItems = async () => {
   const followed = s.mediaBarFollowedFirst === true
   // The server only says how much of a series was watched when asked for its episode count.
   const fields = followed ? FIELDS + ',RecursiveItemCount' : FIELDS
-  // A theme's tree bar falls back to the thumb, so a title with only a thumb can go on it
-  const thumbs = Boolean(mediaBarTree(s))
+  // A theme's tree bar falls back to the thumb, so a title with only a thumb can go on it. A look draws
+  // its bar's own art, so it takes the same titles that bar does.
+  const tree = mediaBarTree(s)
+  const thumbs = Boolean(tree && !tree.look)
   const hasArt = (item) => !!(item.BackdropImageTags && item.BackdropImageTags.length) || (thumbs && !!(item.ImageTags && item.ImageTags.Thumb))
 
   const isUsable = (item) =>

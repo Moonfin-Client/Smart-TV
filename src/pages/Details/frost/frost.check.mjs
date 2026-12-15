@@ -40,4 +40,7 @@ assert.deepEqual(frostTabs({ Type: 'Season' }, { showsSection: shows, cast: 4 })
 assert.deepEqual(frostTabs({ Type: 'Episode' }, { showsSection: () => false, cast: 2 }), ['overview', 'cast', 'details'])
 assert.deepEqual(frostTabs({ Type: 'Series' }, { seerrOnly: true, showsSection: shows, seasons: 3, cast: 5, related: 2 }), ['overview', 'seasons', 'cast', 'related', 'details'])
 assert.deepEqual(frostTabs({ Type: 'Series' }, { showsSection: shows, cast: 0 }), ['overview', 'episodes', 'details'])
+// The collections a title is in follow More Like This, and a title only in Seerr has none.
+assert.deepEqual(frostTabs({ Type: 'Movie' }, { showsSection: shows, related: 4, collections: 3, seerr: 2 }), ['overview', 'related', 'collections', 'seerr', 'details'])
+assert.deepEqual(frostTabs({ Type: 'Movie' }, { seerrOnly: true, showsSection: shows, related: 2, collections: 3 }), ['overview', 'related', 'details'])
 console.log('frost ok')

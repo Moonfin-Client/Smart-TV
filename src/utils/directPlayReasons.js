@@ -1,6 +1,7 @@
 import $L from '../services/i18n.js';
 import {isVega, isXbox} from '../platform';
 import {lower} from './mediaStreamFacts';
+import {transcodeTargetBitrate} from './playbackInfo';
 
 // Why a file can't direct play, in words, with a hint about the setting that would change it.
 //
@@ -262,7 +263,8 @@ export const directPlayReasonLabel = (reason) => reason === 'VideoRangeTypeNotSu
 const mbps = (bitrate) => `${(bitrate / 1000000).toFixed(1)} Mbps`;
 
 // The sentence for one reason, and the hint when a setting on this set would change it.
-const formatDirectPlayReason = (detail, settings = {}) => {
+// `transcodeTarget` is the bitrate the server would transcode to, 0 when unknown.
+const formatDirectPlayReason = (detail, settings = {}, transcodeTarget = 0) => {
 	const reason = detail.reason;
 	const codec = detail.codec ? detail.codec.toUpperCase() : null;
 	const key = lower(reason);
@@ -321,11 +323,25 @@ const formatDirectPlayReason = (detail, settings = {}) => {
 	}
 
 	if (BITRATE_REASONS.indexOf(key) !== -1) {
+		const fileBitrate = detail.sourceBitrate;
+		const appLimit = detail.maxStreamingBitrate;
+		// The app's own limit lets this file through, so the server has a lower one and raising the
+		// app's setting wouldn't help.
+		const overLimit = key === 'containerbitrateexceedslimit' || key === 'videobitrateexceedslimit';
+		if (overLimit && (appLimit == null || (fileBitrate != null && fileBitrate <= appLimit))) {
+			return {
+				description: fileBitrate != null && transcodeTarget > 0 && transcodeTarget < fileBitrate
+					? $L('File bitrate ({fileBitrate}) exceeds the streaming limit set on the server ({maxBitrate}).')
+						.replace('{fileBitrate}', mbps(fileBitrate))
+						.replace('{maxBitrate}', mbps(transcodeTarget))
+					: $L('File bitrate exceeds the streaming limit.')
+			};
+		}
 		let description;
-		if (detail.sourceBitrate != null && detail.maxStreamingBitrate != null) {
+		if (fileBitrate != null && appLimit != null) {
 			description = $L('File bitrate ({fileBitrate}) exceeds the configured streaming limit ({maxBitrate}).')
-				.replace('{fileBitrate}', mbps(detail.sourceBitrate))
-				.replace('{maxBitrate}', mbps(detail.maxStreamingBitrate));
+				.replace('{fileBitrate}', mbps(fileBitrate))
+				.replace('{maxBitrate}', mbps(appLimit));
 		} else {
 			description = key === 'containerbitrateexceedslimit'
 				? $L('File bitrate exceeds player streaming limit.')
@@ -376,4 +392,4 @@ export const buildDirectPlayReasonItems = ({
 	audioStreamIndex,
 	subtitleStreamIndex,
 	deviceProfile
-}).map((detail) => formatDirectPlayReason(detail, settings));
+}).map((detail) => formatDirectPlayReason(detail, settings, transcodeTargetBitrate(mediaSource?.TranscodingUrl)));

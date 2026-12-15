@@ -38,7 +38,7 @@ const indicators = (out, k, item, progress, x, y, w, h, s, t) => {
   const behavior = s.watchedIndicatorBehavior || 'always'
   if (!(behavior === 'always' || behavior === 'hideCount' || (behavior === 'episodesOnly' && item.type === 'Episode'))) return
   const count = behavior !== 'hideCount' && !s.hideHomeUnwatchedCount && !item.played && item.unplayedCount > 0
-  if (progress > 0 && !s.hideHomeWatchProgress) {
+  if (progress > 0 && progress < 1 && !s.hideHomeWatchProgress) {
     const bw = w - 12
     out.bars.push({ k: k + 'p', x: x + 6, y: y + h - 12, w: bw, fill: (bw * Math.round(progress * 100)) / 100, fillColor: t.accent, rest: t.scrimA(0.54) })
   }
