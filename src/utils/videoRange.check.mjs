@@ -45,7 +45,8 @@ assert.equal(isHdrOutput(source(dvStream, {TranscodingUrl: '/videos/1/master.m3u
 // Real video transcodes drop HDR metadata and resolve to SDR.
 assert.equal(isHdrOutput(source(dvStream, {TranscodingUrl: '/videos/1/master.m3u8?VideoCodec=h264&AudioCodec=aac'}), true), false, 'codec change drops HDR')
 assert.equal(isHdrOutput(source(dvStream, {TranscodingUrl: '/videos/1/master.m3u8?VideoCodec=hevc,h264&TranscodeReasons=VideoRangeTypeNotSupported'}), true), false, 'HDR range transcode drops HDR')
-assert.equal(isHdrOutput(source(dvStream, {TranscodingUrl: '/videos/1/master.m3u8?VideoCodec=hevc,h264&TranscodeReasons=ContainerBitrateExceedsLimit'}), true), false, 'bitrate limit transcode drops HDR')
+assert.equal(isHdrOutput(source(dvStream, {TranscodingUrl: '/videos/1/master.m3u8?VideoCodec=hevc,h264&VideoBitrate=3616000&TranscodeReasons=ContainerBitrateExceedsLimit'}), true), false, 'bitrate limit transcode drops HDR')
+assert.equal(isHdrOutput(source(dvStream, {TranscodingUrl: '/videos/1/master.m3u8?VideoCodec=hevc,h264&AudioCodec=aac&VideoBitrate=15000000&TranscodeReasons=ContainerBitrateExceedsLimit'}), true), true, 'a container bitrate limit met by converting only the audio keeps HDR')
 assert.equal(isHdrOutput(source(dvStream, {TranscodingUrl: '/videos/1/master.m3u8?VideoCodec=hevc,h264&TranscodeReasons=SubtitleCodecNotSupported'}), true), false, 'subtitle burn reason drops HDR')
 assert.equal(isHdrOutput(source(dvStream, {TranscodingUrl: '/videos/1/master.m3u8?VideoCodec=hevc,h264&SubtitleMethod=Encode&SubtitleStreamIndex=3'}), true), false, 'subtitle burn params drop HDR')
 assert.equal(isHdrOutput(source(dvStream, {TranscodingUrl: '/videos/1/master.m3u8?VideoCodec=hevc,h264&VideoBitrate=4000000'}), true), false, 'video bitrate cap drops HDR')

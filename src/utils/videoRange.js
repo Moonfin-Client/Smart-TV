@@ -99,12 +99,13 @@ const VIDEO_CODEC_ALIASES = {h265: 'hevc', avc: 'h264', dvhe: 'hevc', dvh1: 'hev
 const sameVideoCodec = (a, b) => (VIDEO_CODEC_ALIASES[a] || a) === (VIDEO_CODEC_ALIASES[b] || b);
 
 // Reasons that make Jellyfin or Emby re-encode video even when the source codec is listed on the url.
+// A container bitrate limit isn't one: converting only the audio can bring the total under it, so
+// the video's own VideoBitrate on the url decides that case below.
 const VIDEO_TRANSCODE_REASONS = [
 	'videocodecnotsupported', 'videoprofilenotsupported', 'videolevelnotsupported', 'videoresolutionnotsupported',
 	'videobitdepthnotsupported', 'videoframeratenotsupported', 'refframesnotsupported', 'anamorphicvideonotsupported',
 	'interlacedvideonotsupported', 'videocodectagnotsupported', 'videorangetypenotsupported', 'videorangenotsupported',
-	'videobitratenotsupported', 'videobitrateexceedslimit', 'containerbitrateexceedslimit', 'containerbitratenotsupported',
-	'bitratelimitexceeded', 'unknownvideostreaminfo', 'subtitlecodecnotsupported'
+	'videobitratenotsupported', 'videobitrateexceedslimit', 'unknownvideostreaminfo', 'subtitlecodecnotsupported'
 ];
 
 const transcodeParams = (url) => {
