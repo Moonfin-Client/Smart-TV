@@ -580,6 +580,33 @@ const makeVideo = (audioTracks) => {
   await engine.stop()
 }
 {
+  // One audio stream is already playing. audioTracks stays unread, which is what keeps an
+  // E-AC-3 Atmos direct play on the bitstream instead of stereo PCM.
+  let read = false
+  const tracks = []
+  const v = makeVideo(tracks)
+  Object.defineProperty(v, 'audioTracks', {
+    configurable: true,
+    get() {
+      read = true
+      return tracks
+    },
+  })
+  globalThis.__video = v
+  events.length = 0
+  await engine.open({
+    url: 'http://s/atmos.mkv',
+    playMethod: 'DirectPlay',
+    audio: { streamIndex: 2, audioStreams: [{ index: 2, language: 'eng', codec: 'eac3', isDefault: true }] },
+  })
+  v.fire('timeupdate')
+  assert.equal(read, false)
+  v.currentTime = 1
+  v.fire('timeupdate')
+  assert.equal(read, false)
+  await engine.stop()
+}
+{
   // A list that can't be matched has the server send the track instead.
   const v = makeVideo([{ language: 'eng' }, { language: 'eng' }, { language: 'eng' }])
   globalThis.__video = v
