@@ -71,3 +71,11 @@ const firstLoad = { ...ctx, resume: null, nextUp: null, reread: false }
 assert.deepEqual(ids(await loadHomeSection({ id: 'nextup' }, firstLoad)), [['ep4']])
 assert.deepEqual(ids(await loadHomeSection({ id: 'continue-nextup' }, firstLoad)), [['ep4']])
 console.log('homeRowsReread ok')
+
+// A hide on this device goes into ctx in place, and the read again leaves the card out.
+api.getResumeItems = async () => ({ Items: [{ Id: 'ep2' }, { Id: 'ep3' }], TotalRecordCount: 2 })
+ctx.hiddenCW = { ep2: new Date().toISOString() }
+forgetSharedReads(ctx)
+assert.deepEqual(ids(await readHomeSection({ id: 'resume' }, ctx)), [['ep3']])
+
+console.log('homeRowsReread hide ok')
