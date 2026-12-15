@@ -4,7 +4,22 @@ import type {HttpAnswer, HttpRequest} from './bridge';
 
 const MAX_BINARY_BYTES = 16 * 1024 * 1024;
 
-const readBase64 = async (response: Response): Promise<string | null> => {
+// The shell's typings have no btoa, and the engine may not either.
+const BASE64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+const toBase64 = (bytes: Uint8Array): string => {
+	let out = '';
+	for (let i = 0; i < bytes.length; i += 3) {
+		const n = bytes[i] * 65536 + (bytes[i + 1] ?? 0) * 256 + (bytes[i + 2] ?? 0);
+		out += BASE64[Math.floor(n / 262144)] + BASE64[Math.floor(n / 4096) % 64];
+		out += i + 1 < bytes.length ? BASE64[Math.floor(n / 64) % 64] : '=';
+		out += i + 2 < bytes.length ? BASE64[n % 64] : '=';
+	}
+	return out;
+};
+
+type FetchResponse = Awaited<ReturnType<typeof fetch>>;
+
+const readBase64 = async (response: FetchResponse): Promise<string | null> => {
 	const announced = Number(response.headers.get('content-length'));
 	if (Number.isFinite(announced) && announced > MAX_BINARY_BYTES) return null;
 	if (typeof response.blob === 'function' && typeof FileReader !== 'undefined') {
@@ -24,11 +39,7 @@ const readBase64 = async (response: Response): Promise<string | null> => {
 	}
 	const bytes = new Uint8Array(await response.arrayBuffer());
 	if (bytes.length > MAX_BINARY_BYTES) return null;
-	let raw = '';
-	for (let i = 0; i < bytes.length; i += 0x8000) {
-		raw += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-	}
-	return btoa(raw);
+	return toBase64(bytes);
 };
 
 export const httpRequest = async ({id, url, method, headers, body, timeoutMs, binary}: HttpRequest): Promise<HttpAnswer> => {
