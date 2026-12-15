@@ -613,8 +613,8 @@ export const getJellyfinDeviceProfile = async (options = {}) => {
 	let transcodingProfiles;
 
 	if (caps.hasNativeHls) {
-		// AC3 first so a 7.1 E-AC-3 track comes back as Dolby Digital 5.1, which eARC bitstreams,
-		// instead of AAC that the set folds down to stereo PCM.
+		// AC3 first so a Blu-ray 7.1 E-AC-3 track comes back as Dolby Digital 5.1. Another 7.1
+		// E-AC-3 above about 1 Mbps would just be stereo PCM again.
 		const hlsAudioCodecs = caps.webosVersion >= 25
 			? 'ac3,eac3,aac'
 			: (caps.eac3 ? 'aac,mp2,ac3,eac3' : (caps.ac3 ? 'aac,mp2,ac3' : 'aac,mp2'));
@@ -802,17 +802,25 @@ export const getJellyfinDeviceProfile = async (options = {}) => {
 			]
 		},
 		...(caps.webosVersion >= 25 ? [{
-			// A 7.1 E-AC-3 JOC track direct plays and the soundbar gets stereo PCM, while the badge
-			// still says Atmos (#855). 5.1 E-AC-3, Atmos included, still direct plays. Wider tracks
-			// are converted to a 5.1 Dolby encode the set bitstreams.
+			// E-AC-3 7.1 at Blu-ray bitrate direct plays and the soundbar gets stereo PCM (#855).
+			// 5.1, and 7.1 at 768 kbps or below, still direct play. The cap only applies once the
+			// track is 7 channels or more, so a loud 5.1 track is left alone.
 			Type: 'VideoAudio',
 			Codec: 'eac3',
+			ApplyConditions: [
+				{
+					Condition: 'GreaterThanEqual',
+					Property: 'AudioChannels',
+					Value: '7',
+					IsRequired: true
+				}
+			],
 			Conditions: [
 				{
 					Condition: 'LessThanEqual',
-					Property: 'AudioChannels',
-					Value: '6',
-					IsRequired: false
+					Property: 'AudioBitrate',
+					Value: '768000',
+					IsRequired: true
 				}
 			]
 		}] : []),
