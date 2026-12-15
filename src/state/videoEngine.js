@@ -277,7 +277,7 @@ const firstTimes = () => {
   // Reading audioTracks on webOS takes the pipeline out of bitstream passthrough. An E-AC-3
   // Atmos track then still badges as Atmos on the TV and arrives at the soundbar as stereo
   // PCM (#855). One audio stream is already the one playing, so the list stays closed.
-  if (!p.mustApply && (p.audioStreams || []).length < 2) {
+  if (!p.mustApply && (p.audioStreams || []).length === 1) {
     pendingAudio = null
     return
   }

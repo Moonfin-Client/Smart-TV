@@ -605,14 +605,19 @@ export const getJellyfinDeviceProfile = async (options = {}) => {
 	const directPlayProfiles = buildDirectPlayProfiles(caps);
 
 	const maxStreamingBitrate = 120_000_000;
-	const maxAudioChannels = caps.dolbyAtmos || caps.dtshd || caps.truehd ? '8' : '6';
+	// webOS 25+ downmixes an 8-channel encode to stereo PCM on eARC. 6 is what it bitstreams.
+	const maxAudioChannels = caps.webosVersion >= 25 ? '6' : (caps.dolbyAtmos || caps.dtshd || caps.truehd ? '8' : '6');
 
 	// fMP4 keeps the Dolby Vision RPU metadata that TS strips
 	const hlsContainer = caps.nativeHlsFmp4 ? 'mp4' : 'ts';
 	let transcodingProfiles;
 
 	if (caps.hasNativeHls) {
-		const hlsAudioCodecs = caps.eac3 ? 'aac,mp2,ac3,eac3' : (caps.ac3 ? 'aac,mp2,ac3' : 'aac,mp2');
+		// AC3 first so a 7.1 E-AC-3 track comes back as Dolby Digital 5.1, which eARC bitstreams,
+		// instead of AAC that the set folds down to stereo PCM.
+		const hlsAudioCodecs = caps.webosVersion >= 25
+			? 'ac3,eac3,aac'
+			: (caps.eac3 ? 'aac,mp2,ac3,eac3' : (caps.ac3 ? 'aac,mp2,ac3' : 'aac,mp2'));
 		// One profile with h264 last, not a separate hevc one. The server takes the first
 		// workable profile and picks the codec within it, so a lone hevc profile demands
 		// an HEVC encode from servers that don't allow one.
@@ -796,6 +801,21 @@ export const getJellyfinDeviceProfile = async (options = {}) => {
 				}
 			]
 		},
+		...(caps.webosVersion >= 25 ? [{
+			// A 7.1 E-AC-3 JOC track direct plays and the soundbar gets stereo PCM, while the badge
+			// still says Atmos (#855). 5.1 E-AC-3, Atmos included, still direct plays. Wider tracks
+			// are converted to a 5.1 Dolby encode the set bitstreams.
+			Type: 'VideoAudio',
+			Codec: 'eac3',
+			Conditions: [
+				{
+					Condition: 'LessThanEqual',
+					Property: 'AudioChannels',
+					Value: '6',
+					IsRequired: false
+				}
+			]
+		}] : []),
 		{
 			// Multichannel FLAC plays only its front left and right channels, so the centre (dialogue),
 			// LFE and surrounds are silent. The server converts a FLAC track with more than 2 channels
