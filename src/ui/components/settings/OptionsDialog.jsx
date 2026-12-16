@@ -1,6 +1,7 @@
 import { For, createMemo, createSelector, createSignal } from 'solid-js'
 import { hex } from '../../color.js'
 import { theme } from '../../theme.js'
+import { fontScale } from '../../text.js'
 import { rowFont } from './rowFont.js'
 import { dialogTitleLook } from './faces.js'
 import { dp, textWidth } from './look.js'
@@ -71,7 +72,7 @@ export default function OptionsDialog(props) {
     return Math.min(COLUMN_W - 2 * PAD_X, Math.max(MIN_W, Math.ceil((natural - 1) / STEP) * STEP))
   })
   // The pixel face's title is 60 percent, line height and all.
-  const titleLH = () => TITLE_LH * theme().textScale
+  const titleLH = () => TITLE_LH * fontScale(look().font)
   const headH = () => TITLE_TOP + titleLH() + TITLE_BOTTOM
   const height = () => Math.min(colH() - 2 * PAD_Y, headH() + listH() + LIST_BOTTOM)
   const viewH = () => height() - headH() - LIST_BOTTOM

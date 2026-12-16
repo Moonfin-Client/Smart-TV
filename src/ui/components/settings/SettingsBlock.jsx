@@ -10,7 +10,7 @@ import EditorBlock from './EditorBlock.jsx'
 import SocialBlock from './SocialBlock.jsx'
 import { fx } from './fx.js'
 import { COLUMN_W } from './layoutRows.js'
-import { themeSpacing, uiFont } from '../../text.js'
+import { fontScale, themeSpacing, uiFont } from '../../text.js'
 
 // The parts of a settings screen that aren't rows (see blocks.js): the About header, an editor's
 // buttons, a text field and a spinner, plus the blocks each area draws in its own component,
@@ -21,7 +21,7 @@ export default function SettingsBlock(props) {
   const m = () => props.m
   const p = () => props.p
   const kind = () => m().block || ''
-  const px = () => theme().textScale
+  const px = () => fontScale(uiFont())
   const sq = (r) => (theme().isPixel ? 0 : r)
   const inputOn = () => props.focusSid === m().sid
   const buttons = keyed(() => (kind() === 'buttons' ? m().buttons || [] : []), (b) => b.k)
@@ -36,11 +36,11 @@ export default function SettingsBlock(props) {
           <view x={(COLUMN_W - 532.8) / 2} y={40.07} width={532.8} height={120.2} src="images/settings/logo-and-text.webp" />
           <text
             fontFamily={rowUiFont()}
-            fontSize={23.37 * px()}
+            fontSize={23.37}
             lineHeight={33.39}
             letterSpacing={0.42}
             x={0}
-            y={175.62 + reDy(23.37, 23.37 * px(), rowUiFont())}
+            y={175.62 + reDy(23.37, 23.37, rowUiFont())}
             maxWidth={COLUMN_W}
             contain="width"
             textAlign="center"
@@ -68,12 +68,12 @@ export default function SettingsBlock(props) {
                   />
                   <text
                     fontFamily={rowUiFont('medium')}
-                    fontSize={23.37 * px()}
+                    fontSize={23.37}
                     letterSpacing={0.17}
                     lineHeight={27.39}
                     x={b().w / 2}
                     mountX={0.5}
-                    y={21.69 + reDy(23.37, 23.37 * px(), rowUiFont('medium'))}
+                    y={21.69 + reDy(23.37, 23.37, rowUiFont('medium'))}
                     color={b().sid === props.focusSid ? p().strong : b().primary ? p().onButtonNormal : p().accent}
                   >
                     {b().label || ' '}
@@ -90,10 +90,10 @@ export default function SettingsBlock(props) {
           <view x={26.71} y={m().fieldY} width={COLUMN_W - 53.42} height={m().fieldH} borderRadius={sq(20.03)} color={inputOn() ? p().tileFocusFill : p().surfaceVariant} />
           <text
             fontFamily={rowFont(m().shown || '')}
-            fontSize={23.37 * px()}
+            fontSize={23.37}
             lineHeight={27.39}
             x={50.08}
-            y={m().fieldY + 24.82 + reDy(23.37, 23.37 * px(), rowFont(m().shown || ''))}
+            y={m().fieldY + 24.82 + reDy(23.37, 23.37, rowFont(m().shown || ''))}
             maxWidth={COLUMN_W - 100.2}
             maxLines={1}
             color={m().empty ? p().os55 : inputOn() ? p().onButtonFocused : p().onSurface}

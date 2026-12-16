@@ -46,7 +46,7 @@ export default function SettingsList(props) {
   const dividers = keyed(() => shown().filter((r) => r.type === 'divider'), (r) => r.k)
   const texts = keyed(() => shown().filter((r) => r.type === 'text'), (r) => r.k)
   const lit = () => (active() ? sid() : '')
-  const faces = createMemo(() => settingsFaces(props.clean))
+  const faces = createMemo(() => settingsFaces(props.clean, props.title || ''))
   const titleX = () => (props.root ? BAR.titleRootX : BAR.titleX)
 
   const stopBySid = (s) => stops().find((x) => x.sid === s) || null
@@ -263,7 +263,7 @@ export default function SettingsList(props) {
       <view width={COLUMN_W} height={93.5} borderRadius={[corners()[0], corners()[1], 0, 0]} color={p().bar} alpha={top() ? 1 : 0} />
       <view width={COLUMN_W} height={93.5} borderRadius={[corners()[0], corners()[1], 0, 0]} color={p().barTint} alpha={props.tinted && scroll() > 0 ? 1 : 0} />
       <text
-        fontFamily={faces().title(props.title || '')}
+        fontFamily={faces().title}
         fontSize={faces().titleSize}
         lineHeight={46.75}
         x={titleX()}

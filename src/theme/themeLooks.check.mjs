@@ -73,7 +73,7 @@ const newLook = (t) => {
     edgeGlow: t.edgeGlow,
     bodySpacing: text.themeSpacing(),
     titleSpacing: text.displaySpacing(),
-    textScale: t.textScale,
+    textScale: text.fontScale(text.uiFont()),
     glass: t.isGlass,
     dialogTitle: { color: dialog.color, spacing: dialog.spacing, size: dialog.size, glow: !!dialog.shadow },
     sectionSpacing: settingsFaces(false).sectionSpacing,

@@ -6,7 +6,7 @@ import { OverNav } from '../../ui/layers.jsx'
 import { getStore } from '../../state/store.js'
 import * as settings from '../../state/settings.js'
 import { pageTimers } from '../../ui/components/library/pageKit.js'
-import { uiFont, faceDy, textReady, textWidth as uiWidth, themeSpacing } from '../../ui/text.js'
+import { fontScale, uiFont, faceDy, textReady, textWidth as uiWidth, themeSpacing } from '../../ui/text.js'
 import { theme } from '../../ui/theme.js'
 import { highMs, perfTier } from '../../ui/tier.js'
 import Keyboard from '../../ui/components/Keyboard.jsx'
@@ -134,7 +134,6 @@ export default function Settings(props) {
     return SETTINGS_SCHEMA.filter((c) => !c.when || c.when({ settings: all })).map((c) => ({ id: c.id, label: resolve(c.label) }))
   })
   const heading = $L('Settings')
-  const t = () => theme()
   // The title, the pill and the search field across the top, laid out as a flex row would: the
   // search gives up its width well before the pill does. They take the theme's face.
   const top = createMemo(() => {
@@ -908,7 +907,7 @@ export default function Settings(props) {
   const titleFont = () => uiFont('bold')
   const pillFont = () => uiFont('bold')
   const searchFont = () => uiFont()
-  const searchSize = () => 23.37 * t().textScale
+  const searchSize = () => 23.37 * fontScale(searchFont())
   const overlayView = () => (isOverlay(current()) ? current() : null)
   // The list column: the screen, the copy of the one being left, and the pickers over them.
   const column = (x, y, corners) => (

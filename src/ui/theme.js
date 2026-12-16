@@ -106,8 +106,6 @@ const build = (s) => {
     isPixel: theme.isPixel,
     fontFamily: theme.fontFamily,
     bodyFontFamily: theme.bodyFontFamily,
-    // The pixel face draws at 60 percent wherever a theme sets text in it.
-    textScale: theme.fontFamily === 'EightBitHero' || theme.bodyFontFamily === 'EightBitHero' ? 0.6 : 1,
     transparentNavbarSurface: theme.transparentNavbarSurface,
     accentTitles: theme.accentTitles,
     edgeGlow: theme.edgeGlow,

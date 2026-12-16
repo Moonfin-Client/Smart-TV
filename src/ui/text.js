@@ -72,6 +72,8 @@ const displayFaces = () => {
   return name !== bodyFontName() && FONT_FACES[name] ? name : null
 }
 export const hasDisplayFace = () => !!displayFaces()
+// The pixel face draws at 60 percent wherever text is set in it.
+export const fontScale = (font) => (font === 'eightbit' || font === 'eightbit-web' ? 0.6 : 1)
 const faceCovers = (family, str) => {
   const gaps = MSDF_GAPS[THEME_TTF[family]]
   if (!gaps || !str) return true

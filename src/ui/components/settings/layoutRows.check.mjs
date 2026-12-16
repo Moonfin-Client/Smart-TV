@@ -31,12 +31,10 @@ near(d.h, 211.2, 'a slider')
 assert.equal(d.ticks.length, 25, 'a slider of 24 steps draws 25 ticks')
 assert.ok(height > d.y + d.h, 'the list keeps its bottom padding')
 
-// A pixel theme sets the text at 60 percent in the same rows, its two-line body 25 units down.
-const pixel = layoutRows([{ type: 'card', sid: 'c', title: 'PIN Code', sub: 'Require a PIN to access your account', icon: 'pin', trail: 'chevron' }], false, { px: 0.6 }).rows[0]
-near(pixel.h, c.h, 'a pixel row keeps its height')
-near(pixel.titleSize, 23.37 * 0.6, 'its title shrinks')
-near(pixel.titleY - c.titleY, (25 - 19) * 1.66957, 'and sits lower')
-near(layoutRows([{ type: 'card', sid: 'a', tight: true, title: 'Auto Login', trail: 'bubble', bubble: 'Last User' }], false, { px: 0.6, bubble: { width: () => 100 } }).rows[0].bubbleW, 100 + 2 * (10 * 1.66957 + 0.66957) + 2, 'a bubble measures in the theme face')
+// A themed bubble doesn't change the row's Roboto metrics.
+const themed = layoutRows([{ type: 'card', sid: 'a', tight: true, title: 'Auto Login', trail: 'bubble', bubble: 'Last User' }], false, { bubble: { width: () => 100 } }).rows[0]
+near(themed.titleSize, c.titleSize, 'Roboto stays full size')
+near(themed.bubbleW, 100 + 2 * (10 * 1.66957 + 0.66957) + 2, 'a bubble measures in the theme face')
 
 // Focus moves to the nearest stop in a direction, and a near tie goes to the earlier one.
 const grid = [
