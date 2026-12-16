@@ -689,7 +689,7 @@ export default function Details(props) {
     // and the logo sits in it left aligned and centered, scaled to fit.
     let logo = null
     if (logoLive) {
-      const max = isEpisode ? { w: 522, h: 131 } : { w: 435, h: 109 }
+      const max = isEpisode ? { w: 522, h: 131 } : t === 'Season' ? { w: 218, h: 73 } : { w: 435, h: 109 }
       const nw = logo400.w
       const nh = logo400.h
       const boxH = nw ? Math.min(max.h, (max.w * nh) / nw) : 0
@@ -787,8 +787,10 @@ export default function Details(props) {
         avatar: posterUrl,
         seriesLabel: isEpisode && !logoLive && it.SeriesName ? it.SeriesName : '',
         logo,
+        seasonName: t === 'Season' && logoLive ? it.Name || '' : '',
         title: isEpisode || !logoLive ? formatInlineTitle((m.bookSeries ? m.bookSeries.Name : it.Name) || '', eligibleOriginalTitle(m.bookSeries || it), s.detailOriginalTitleMode) : '',
         originalSubtitle: detailOriginalTitleSubtitle((m.bookSeries ? m.bookSeries.Name : it.Name) || '', eligibleOriginalTitle(m.bookSeries || it), s.detailOriginalTitleMode, Boolean(logoLive && !isEpisode)),
+        version: supportsSelection && it.MediaSources.length > 1 && showsSection('versionBadge') ? ms.Name || $L('Default') : '',
         born,
         person: isPerson,
         meta,

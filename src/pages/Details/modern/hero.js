@@ -211,12 +211,20 @@ export const overviewHeight = (box, expanded) => {
   return Math.min(319, 36 + box.lines * OVERVIEW_LH + 12 + 33)
 }
 
+// The name of the version that plays, after the logo or title it's centered on.
+const versionW = (label, maxW) => Math.min(maxW / 2, 28 + textWidth(label, 17, 'bold'))
+const versionBadge = (out, label, x, midY, w, t) => {
+  out.rects.push({ k: 'ver', x, y: midY - 17.5, w, h: 35, r: 6, color: t.accentA(0.15), bw: 1.5, bc: t.accentA(0.4) })
+  text(out, 'verT', x + 14, midY - 11.5, label, 17, 'bold', t.accent, { lh: 23, maxw: w - 26, maxlines: 1 })
+}
+
 // The title block: a person's photo, the logo or name (an episode leads with its series), when a
 // person was born, the facts line, the technical line and the ratings.
 const titleBlock = (out, d, x0, y0, maxW, t) => {
   let y = y0
   const gap = () => (y > y0 ? 9 : 0)
   const at = () => y + gap()
+  const verW = d.version ? versionW(d.version, maxW) : 0
   if (d.avatar) {
     const ay = at()
     out.imgs.push({ k: 'avatar', x: x0 + 4, y: ay + 4, w: 180, h: 180, src: d.avatar, r: 90, fit: 'cover', color: '#ffffffff' })
@@ -237,14 +245,26 @@ const titleBlock = (out, d, x0, y0, maxW, t) => {
     LOGO_SHADOW.forEach(([dx, dy, a], i) => out.imgs.push({ k: `logoS${i}`, x: lx + dx, y: lyy + dy, w: d.logo.w, h: d.logo.h, src: d.logo.url, color: a, logo: true }))
     out.imgs.push({ k: 'logo', x: lx, y: lyy, w: d.logo.w, h: d.logo.h, src: d.logo.url, color: '#ffffffff', logo: true })
     y = ly + boxH
+    if (d.version && d.logo.w) versionBadge(out, d.version, x0 + d.logo.w + 23, ly + boxH / 2, verW, t)
+    if (d.seasonName) {
+      const rowH = Math.max(boxH, 63.44)
+      const ink = t.accentTitles ? t.accent : t.onBackground
+      text(out, 'seasonName', lx + d.logo.w + 27, ly + (rowH - 63.44) / 2, d.seasonName, 52, 'bold', ink, { lh: 63.44, maxw: maxW - d.logo.w - 27, maxlines: 1 })
+      out.imgs.forEach((im) => {
+        if (im.logo) im.y += (rowH - boxH) / 2
+      })
+      y = ly + rowH
+    }
   }
   if (d.title) {
     const ty = at()
-    const lines = wrapLines(d.title, 52, 'bold', maxW)
+    const badged = d.version && !d.logo
+    const lines = wrapLines(d.title, 52, 'bold', badged ? maxW - verW - 23 : maxW)
     // A person's name and birth line take the theme's text colour, as Core's person header does.
     const ink = d.person ? t.onSurface : t.accentTitles ? t.accent : t.onBackground
     lines.forEach((ln, i) => text(out, `title${i}`, x0, ty + i * 63.44, ln, 52, 'bold', ink, { lh: 63.44 }))
     y = ty + lines.length * 63.44
+    if (badged) versionBadge(out, d.version, x0 + Math.max(...lines.map((ln) => textWidth(ln, 52, 'bold'))) + 23, (ty + y) / 2, verW, t)
   }
   if (d.originalSubtitle) {
     const oy = y + 4

@@ -55,23 +55,28 @@ export const layoutHero = (d, t) => {
     y += 14.5 + 17
   } else if (d.reserveGenres) y += 31.5
 
-  // The branding: the title, the logo, or a season's series logo with its own name beside it.
-  if (!d.logo) {
-    const lines = wrapSpaced(d.name, 41, 'bold', -0.9, HERO_W)
+  // Up to two lines, the second cut short when there are more.
+  const twoLines = (k, lines, x, top, size, lh, ls, maxw) =>
     lines.slice(0, 2).forEach((ln, i) => {
       const last = i === 1 && lines.length > 2
-      text(o, `title${i}`, x0, y + i * 41.82, ln, 41, 'bold', ink(1, '#ffffffff'), { lh: 41.82, ls: -0.9, maxw: last ? HERO_W : 0, ellipsis: last })
+      text(o, `${k}${i}`, x, top + i * lh, ln, size, 'bold', ink(1, '#ffffffff'), { lh, ls, maxw: last ? maxw : 0, ellipsis: last })
     })
+  // The branding: the title, the logo, or a season's or episode's series logo with its own name beside it.
+  if (!d.logo) {
+    const lines = wrapSpaced(d.name, 41, 'bold', -0.9, HERO_W)
+    twoLines('title', lines, x0, y, 41, 41.82, -0.9, HERO_W)
     y += Math.min(2, lines.length) * 41.82
   } else {
     const L = d.logo
-    if (d.isSeason) {
+    if (d.companion) {
       const k = L.w ? Math.min(1, 201 / L.w, 80 / L.h) : 0
       const w = L.w * k
       const h = L.h * k
       if (w) o.imgs.push({ k: 'logo', x: x0, y: y + (106 - h) / 2, w, h, src: L.url, fit: 'contain' })
       const tx = x0 + (w ? w + 18 : 0)
-      text(o, 'companion', tx, y + (106 - 31.5) / 2, d.name, 30, 'bold', ink(1, '#ffffffff'), { lh: 31.5, ls: -0.6, maxw: 480 - (tx - x0), ellipsis: true })
+      const maxw = 480 - (tx - x0)
+      const lines = wrapSpaced(d.name, 30, 'bold', -0.6, maxw)
+      twoLines('companion', lines, tx, y + (106 - Math.min(2, lines.length) * 31.5) / 2, 30, 31.5, -0.6, maxw)
     } else if (L.w) {
       const k = Math.min(1, 480 / L.w, 106 / L.h)
       const w = L.w * k

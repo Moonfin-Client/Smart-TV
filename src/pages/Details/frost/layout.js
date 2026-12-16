@@ -14,7 +14,7 @@ import { emptyList } from '../stage/Draw.js'
 import { drawStatusPill, drawStatusPills, statusPillH, statusPillsW, statusPillW } from '../statusPill.js'
 import { FROST_COLUMNS } from './frostRules.js'
 import { detailOriginalTitleSubtitle, eligibleOriginalTitle, formatInlineTitle } from '../../../utils/originalTitle.js'
-import { episodeNumberText } from '../../../utils/episodeLabel.js'
+import { episodeNumberText, seasonEpisodeCode } from '../../../utils/episodeLabel.js'
 
 export const wa = (hex, a) => `${String(hex).slice(0, 7)}${Math.round(Math.max(0, Math.min(1, a)) * 255).toString(16).padStart(2, '0')}`
 
@@ -102,6 +102,13 @@ const strip = (out, v, x0, y0, w, c) => {
   return 150
 }
 
+// The show a season or an episode belongs to, for the line over its title, with an episode's number.
+export const showLine = (it) => {
+  if (it.Type !== 'Season' && it.Type !== 'Episode') return ''
+  const code = it.Type === 'Episode' ? seasonEpisodeCode(it) : ''
+  return [String(it.SeriesName || '').trim(), code].filter(Boolean).join(' · ')
+}
+
 // The overview tab, laid out up from the window's foot.
 export const overviewTab = (v, ww, wh, c, { tracks, credits, resume, status, watch }) => {
   const out = emptyList()
@@ -112,7 +119,9 @@ export const overviewTab = (v, ww, wh, c, { tracks, credits, resume, status, wat
   const origTitle = eligibleOriginalTitle(v.item)
   const origSub = detailOriginalTitleSubtitle(v.item.Name || '', origTitle, origMode, false)
   const title = wrapLines(formatInlineTitle(v.item.Name || '', origTitle, origMode), 96, 'bold', cw, 2)
-  parts.push({ gap: 0, h: title.length * 105, draw: (y) => title.forEach((ln, i) => T(out, `t${i}`, x0, y + i * 105, ln, 96, 'bold', c.ink(1), { lh: 105, ls: -2.4 })) })
+  const show = showLine(v.item)
+  if (show) parts.push({ gap: 0, h: 42, draw: (y) => T(out, 'show', x0, y, show, 33, 'bold', c.ink(0.6), { lh: 42, maxw: cw, maxlines: 1 }) })
+  parts.push({ gap: show ? 6 : 0, h: title.length * 105, draw: (y) => title.forEach((ln, i) => T(out, `t${i}`, x0, y + i * 105, ln, 96, 'bold', c.ink(1), { lh: 105, ls: -2.4 })) })
   if (origSub) {
     parts.push({ gap: 6, h: 34, draw: (y) => T(out, 'origTitle', x0, y, origSub, 26, 'medium', c.ink(0.72), { lh: 34, maxw: cw, maxlines: 1 }) })
   }

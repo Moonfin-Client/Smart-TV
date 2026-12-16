@@ -43,4 +43,10 @@ assert.deepEqual(frostTabs({ Type: 'Series' }, { showsSection: shows, cast: 0 })
 // The collections a title is in follow More Like This, and a title only in Seerr has none.
 assert.deepEqual(frostTabs({ Type: 'Movie' }, { showsSection: shows, related: 4, collections: 3, seerr: 2 }), ['overview', 'related', 'collections', 'seerr', 'details'])
 assert.deepEqual(frostTabs({ Type: 'Movie' }, { seerrOnly: true, showsSection: shows, related: 2, collections: 3 }), ['overview', 'related', 'details'])
+// A season and an episode name their show over the title, an episode with its number.
+const { showLine } = await import('./layout.js')
+assert.equal(showLine({ Type: 'Season', SeriesName: 'The Office' }), 'The Office')
+assert.equal(showLine({ Type: 'Episode', SeriesName: 'The Office', ParentIndexNumber: 2, IndexNumber: 5 }), 'The Office · S2:E5')
+assert.equal(showLine({ Type: 'Episode', SeriesName: 'The Office', ParentIndexNumber: 2, IndexNumber: 5, IndexNumberEnd: 6 }), 'The Office · S2:E5-6')
+assert.equal(showLine({ Type: 'Movie', SeriesName: 'x' }), '')
 console.log('frost ok')

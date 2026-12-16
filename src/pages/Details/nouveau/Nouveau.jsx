@@ -358,7 +358,7 @@ export default function Nouveau(props) {
         genreLine,
         reserveGenres: !genreLine && (ty === 'Episode' || isSeason),
         logo,
-        isSeason,
+        companion: isSeason || ty === 'Episode',
         isPerson,
         name: formatInlineTitle((d.bookSeriesItem ? d.bookSeriesItem.Name : it.Name) || '', eligibleOriginalTitle(d.bookSeriesItem || it), s.detailOriginalTitleMode),
         logoSubtitle: detailOriginalTitleSubtitle((d.bookSeriesItem ? d.bookSeriesItem.Name : it.Name) || '', eligibleOriginalTitle(d.bookSeriesItem || it), s.detailOriginalTitleMode, true),

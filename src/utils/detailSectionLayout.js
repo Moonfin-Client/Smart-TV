@@ -38,7 +38,7 @@ const DETAIL_SECTIONS = [
 	{id: 'logo', label: 'Logo', subtitle: 'Shows the title as text when off', group: 'header', styles: [CLASSIC, MODERN, SPOTLIGHT, NOUVEAU, MINIMALIST, STAGE, PREMIERE, MARQUEE]},
 	{id: 'tagline', label: 'Tagline', group: 'header', styles: ALL_PAGE_STYLES},
 	{id: 'poster', label: 'Poster', group: 'header', styles: [CLASSIC]},
-	{id: 'versionBadge', label: 'Version badge', group: 'header', styles: [SPOTLIGHT, MARQUEE]},
+	{id: 'versionBadge', label: 'Version badge', group: 'header', styles: [MODERN, SPOTLIGHT, MARQUEE]},
 	{id: 'upNext', label: 'Next Up', group: 'header', styles: [CLASSIC, MODERN]},
 	{id: 'cast', label: 'Cast', subtitle: 'Also on collection pages', group: 'sections', styles: [CLASSIC, MODERN, SPOTLIGHT, NOUVEAU, STAGE, PREMIERE, FROST, MARQUEE]},
 	{id: 'crew', label: 'Directors & writers', group: 'sections', styles: [CLASSIC, MODERN, SPOTLIGHT, NOUVEAU, STAGE, PREMIERE, FROST, MARQUEE]},

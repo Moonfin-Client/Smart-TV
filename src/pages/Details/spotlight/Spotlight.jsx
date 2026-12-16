@@ -176,7 +176,7 @@ export default function Spotlight(props) {
     let logo = null
     const lg = isPerson ? null : bag.logoAt(400)
     if (lg) {
-      const max = it.Type === 'Episode' ? { w: 360, h: 72 } : { w: 480, h: 120 }
+      const max = it.Type === 'Episode' ? { w: 360, h: 72 } : it.Type === 'Season' ? { w: 240, h: 80 } : { w: 480, h: 120 }
       const k = lg.w ? Math.min(1, max.w / lg.w, max.h / lg.h) : 0
       logo = { url: lg.url, w: lg.w * k, h: lg.h * k }
     }
@@ -195,7 +195,7 @@ export default function Spotlight(props) {
       x0, y0, W: HERO_W, person: isPerson, avatar: bag.posterUrl, born: bag.born, ringColor: t.focus,
       title: formatInlineTitle((bag.bookSeriesItem ? bag.bookSeriesItem.Name : it.Name) || '', eligibleOriginalTitle(bag.bookSeriesItem || it), s.detailOriginalTitleMode),
       originalSubtitle: detailOriginalTitleSubtitle((bag.bookSeriesItem ? bag.bookSeriesItem.Name : it.Name) || '', eligibleOriginalTitle(bag.bookSeriesItem || it), s.detailOriginalTitleMode, Boolean(logo && logo.w && it.Type !== 'Episode')),
-      tagline: bag.tagline, episode: it.Type === 'Episode', seriesLabel: it.SeriesName || '', logo, version,
+      tagline: bag.tagline, episode: it.Type === 'Episode', seriesLabel: it.SeriesName || '', logo, version, seasonName: it.Type === 'Season' ? it.Name || '' : '',
       meta, seerrPills: seerrPillsOf(bag.seerr), techSize: bag.techSize, techChips: bag.techChips, ratings: bag.ratings,
       ratingStyle: ratingRowStyle(s),
       overview: overviewText, overviewExpanded: untrack(overviewExpanded), hasActions: row.buttons.length > 0, incomplete: bag.incomplete, downloadsH: bars.h,

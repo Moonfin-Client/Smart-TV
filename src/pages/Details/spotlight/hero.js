@@ -175,9 +175,11 @@ export const layoutSpotlightHero = (d, t) => {
     } else if (d.logo) {
       if (d.logo.w) {
         const top = at()
-        out.imgs.push({ k: 'logo', x: x0, y: top, w: d.logo.w, h: d.logo.h, src: d.logo.url, color: '#ffffffff', fit: 'contain', logo: true })
-        if (d.version) versionBadge(out, d.version, x0 + d.logo.w + 14, top, d.logo.h, t)
-        y = top + d.logo.h
+        const rowH = d.seasonName ? Math.max(d.logo.h, 59.8) : d.logo.h
+        out.imgs.push({ k: 'logo', x: x0, y: top + (rowH - d.logo.h) / 2, w: d.logo.w, h: d.logo.h, src: d.logo.url, color: '#ffffffff', fit: 'contain', logo: true })
+        if (d.seasonName) text(out, 'seasonName', x0 + d.logo.w + 27, top + (rowH - 59.8) / 2, d.seasonName, 52, 'bold', title, { lh: 59.8, maxw: W - d.logo.w - 27, maxlines: 1 })
+        else if (d.version) versionBadge(out, d.version, x0 + d.logo.w + 14, top, d.logo.h, t)
+        y = top + rowH
       }
     } else {
       const top = at()
