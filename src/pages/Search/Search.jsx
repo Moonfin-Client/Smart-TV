@@ -40,7 +40,6 @@ import { audio } from '../../state/audioPlayer.js'
 import { labelsIdOf } from '../../ui/components/home/cards.js'
 import { listenRemoteSearch, pendingRemoteSearch } from './remoteSearch.js'
 import { menuHold } from '../../ui/components/modals/menuHold.js'
-import { itemMenuOpen } from '../../ui/components/modals/ItemMenuHost.jsx'
 import { initialCardCount } from '../../utils/rowWindow.js'
 
 // The route isn't kept alive, so coming back from a result opens a fresh Search. Recent searches
@@ -200,7 +199,7 @@ export default function Search(props) {
   const [grown, setGrown] = createSignal({})
   const [smartItems, setSmartItems] = createSignal([])
   const [smartSeerr, setSmartSeerr] = createSignal([])
-  const [smartNo, setSmartNo] = createSignal(0)
+  const [smartQuery, setSmartQuery] = createSignal('')
   const [activeTab, setActiveTab] = createSignal('all')
   const [zone, setZoneSig] = createSignal('field')
   const [rowIndex, setRowIndex] = createSignal(0)
@@ -227,8 +226,6 @@ export default function Search(props) {
   const rowRefs = {}
   // The result card focus is on, for the menu a held OK opens.
   let heldCard = null
-  // Where the held card is: its row (or grid) and its place there.
-  let heldAt = null
 
   const t = () => theme()
   const left = () => (navOnLeft() ? 78 : 0)
@@ -253,11 +250,11 @@ export default function Search(props) {
   // The All tab: Smart Search first, then the type groups, then Seerr, then games.
   const rows = createMemo(() => {
     const raw = []
-    if (smartItems().length) raw.push({ id: 'smart', title: $L('Smart Search'), items: smartItems(), kind: 'jellyfin' })
+    if (smartItems().length) raw.push({ id: 'smart', title: $L('Smart Search'), items: smartItems(), kind: 'jellyfin', from: smartQuery() })
     if (smartSeerr().length) {
-      raw.push({ id: 'smartSeerr', title: $L('Smart Search on {name}').replace('{name}', seerrLabel()), items: smartSeerr(), kind: 'seerr' })
+      raw.push({ id: 'smartSeerr', title: $L('Smart Search on {name}').replace('{name}', seerrLabel()), items: smartSeerr(), kind: 'seerr', from: smartQuery() })
     }
-    groups().forEach((g) => raw.push({ id: g.key, title: g.title, items: g.items, kind: 'jellyfin' }))
+    groups().forEach((g) => raw.push({ id: g.key, title: g.title, items: g.items, kind: 'jellyfin', from: searchNo() }))
     if (seerrResults().length) raw.push({ id: 'seerr', title: seerrLabel(), items: seerrResults(), kind: 'seerr' })
     if (gameResults().length) raw.push({ id: 'games', title: $L('Games'), items: gameResults(), kind: 'game' })
     const serverUrl = getServerUrl()
@@ -281,9 +278,9 @@ export default function Search(props) {
       // title and subtitle are both a blank line.
       const shape = r.kind === 'jellyfin' ? SHAPES[aspectClassForType(r.items[0] && r.items[0].Type)] : SHAPES.poster
       return {
-        // The key changes with each search and each Smart Search answer, so new results get new
-        // rows, which start at their first card.
-        key: `${r.id.startsWith('smart') ? 's' + smartNo() : searchNo()}-${r.id}`,
+        key: r.id,
+        // The search these results came from. The row goes back to its first card when it changes.
+        from: r.from || r.items,
         i,
         h,
         hs,
@@ -299,6 +296,7 @@ export default function Search(props) {
       }
     })
   })
+  const rowOf = (node) => rows().find((r) => rowRefs[r.key] === node)
   // Where each row starts, with the rows near focus at their own height and the rest at their
   // placeholder's.
   const activeRow = () => Math.min(rowIndex(), Math.max(0, rows().length - 1))
@@ -408,7 +406,7 @@ export default function Search(props) {
     if (kbOpen()) return kb && kb.setFocus()
     if (zone() === 'tabs' && hasResults() && tabsRef) return tabsRef.setFocus()
     if (zone() === 'content' && hasResults()) {
-      const row = rows()[rowIndex()]
+      const row = rows()[activeRow()]
       const el = activeTab() === 'all' ? row && rowRefs[row.key] : gridRef
       if (el) return el.setFocus()
     }
@@ -557,11 +555,7 @@ export default function Search(props) {
       batch(() => {
         setUnified(uni)
         showResults(people || [])
-        setSearchNo(searchNo() + 1)
-        rowsReplaced()
-        // Seerr and games are still searching, so the last search's results go now.
-        setSeerrResults([])
-        setGameResults([])
+        setSearchNo(id)
         setGrown({})
         setRowIndex(0)
         setScroll(0)
@@ -638,16 +632,29 @@ export default function Search(props) {
     const s = settings.all()
     const info = seerrState().pluginInfo
     const enabled = !!s.useMoonfinPlugin && !!info && info.smartSearchEnabled === true
-    const none = () => setSmart([], [], q)
+    const none = () => setSmart(q, [], [])
     if (!enabled || q.split(/\s+/).length < 2 || q.toLowerCase().indexOf('studio:') === 0) return none()
     api.smartSearch(q, SMART_SEARCH_LIMIT).then((res) => {
       if (id !== my.smartReq) return
       if (!res || res.Ready !== true) return none()
-      setSmart(withoutBlockedItems(res.Items || []), seerrState().enabled && !isKidsMode(s) ? res.Seerr || [] : [], q)
+      setSmart(q, withoutBlockedItems(res.Items || []), seerrState().enabled && !isKidsMode(s) ? res.Seerr || [] : [])
     }).catch(() => {
       if (id === my.smartReq) none()
     })
   }
+  // Smart Search's rows go above the others, so a focused row moves and the page scrolls with it.
+  const setSmart = (q, items, seerr) =>
+    batch(() => {
+      const was = rowOf(activeElement())
+      const top = was && rowTops()[was.i]
+      setSmartQuery(q)
+      setSmartItems(items)
+      setSmartSeerr(seerr)
+      const row = was && rowOf(activeElement())
+      if (!row) return
+      setRowIndex(row.i)
+      setScroll(Math.max(0, scroll() + rowTops()[row.i] - top))
+    })
   // Recorded once a search returns, so the half-typed prefixes never reach the list.
   const remember = (q) => {
     const lower = q.toLowerCase()
@@ -749,43 +756,6 @@ export default function Search(props) {
   const keepLayout = () => {
     oldLayout = { tops: rowTops(), contentH: contentH() }
   }
-  // New rows replace the old ones, so focus in an old row moves to the new row in its place.
-  // An open card menu keeps focus. When the menu closes, focus goes to the new row.
-  const refocusRows = () => later(() => !itemMenuOpen() && focusZone(), 0)
-  const rowsReplaced = () => {
-    if (zone() === 'content' && activeTab() === 'all') refocusRows()
-  }
-  // Smart Search rows sit above the others, so the focused row keeps its place as they come and go.
-  // Focus in a Smart Search row moves to the new row in its place.
-  const smartRowCount = () => (smartItems().length ? 1 : 0) + (smartSeerr().length ? 1 : 0)
-  // Smart Search can answer the same query twice. The rows only get new keys for a new query, so focus stays on its
-  // card.
-  let smartQuery = null
-  const setSmart = (items, seerr, query) => {
-    const was = smartRowCount()
-    const onSmart = activeTab() === 'all' && rowIndex() < was
-    const topBefore = rowTops()[rowIndex()]
-    batch(() => {
-      if (query !== smartQuery) setSmartNo(smartNo() + 1)
-      smartQuery = query
-      setSmartItems(items)
-      setSmartSeerr(seerr)
-      if (activeTab() !== 'all') return
-      const now = smartRowCount()
-      setRowIndex(onSmart ? Math.min(rowIndex(), Math.max(0, now - 1)) : Math.max(0, rowIndex() + now - was))
-      // The focused row moved down or up, so the page scrolls by the same amount and the row stays put
-      // on screen.
-      if (!onSmart && zone() === 'content' && topBefore !== undefined) setScroll(Math.max(0, scroll() + rowTops()[rowIndex()] - topBefore))
-    })
-    if (onSmart && zone() === 'content') refocusRows()
-  }
-  // The held card while it's still in its place: new results can replace the card that had focus.
-  const shownHeldCard = () => {
-    if (!heldCard || !heldAt) return null
-    const list = activeTab() === 'all' ? rows().find((r) => r.key === heldAt.key) : grid() && grid().key === heldAt.key && grid()
-    const card = list && list.cards[heldAt.index]
-    return card && card.key === heldCard.key ? card : null
-  }
   const onRowFocus = (index, cardIndex) => {
     const old = oldLayout
     oldLayout = null
@@ -793,7 +763,6 @@ export default function Search(props) {
     const row = rows()[index]
     const card = row && row.cards[cardIndex]
     heldCard = card || null
-    heldAt = card ? { key: row.key, index: cardIndex } : null
     if (!card) return
     const top = (old ? old.tops : rowTops())[index] + 77
     setScroll(focusScroll(scroll(), top + musicTop(), top + card.h + musicTop(), old ? old.contentH : contentH()))
@@ -809,14 +778,8 @@ export default function Search(props) {
   }
   // Holding OK on a library result opens its menu. A Seerr or game result has none.
   const hold = menuHold(
-    () => {
-      const card = shownHeldCard()
-      return card && card.kind === 'jellyfin' ? card.raw : null
-    },
-    () => {
-      const card = shownHeldCard()
-      if (card) openCard(card)
-    },
+    () => (heldCard && heldCard.kind === 'jellyfin' ? heldCard.raw : null),
+    () => heldCard && openCard(heldCard),
   )
   const navLeft = () => navOnLeft() && focusNav()
   const firstLine = () => recentChips().filter((c) => c.y === CHIPS_Y)
@@ -951,9 +914,9 @@ export default function Search(props) {
         for (let p = n; p; p = p.parent) {
           if (p === tabsRef) return setZone('tabs') || true
           if (p === gridRef) return setZone('content') || true
-          const at = rows().findIndex((r) => rowRefs[r.key] === p)
-          if (at >= 0) {
-            setRowIndex(at)
+          const row = rowOf(p)
+          if (row) {
+            setRowIndex(row.i)
             setZone('content')
             return true
           }
@@ -978,7 +941,8 @@ export default function Search(props) {
           <For each={rowsKeyed.keys()}>
             {(k) => {
               const row = rowsKeyed.item(k)
-              onCleanup(() => delete rowRefs[k])
+              // A focused row that goes away hands focus to the one in its place.
+              onCleanup(() => rowRefs[k] === activeElement() && later(focusZone, 0))
               return (
                 <SearchRow
                   ref={(n) => (rowRefs[k] = n)}
@@ -1010,7 +974,6 @@ export default function Search(props) {
                   onGridFocus={(index) => {
                     const card = grid() && grid().cards[index]
                     heldCard = card || null
-                    heldAt = card ? { key: grid().key, index } : null
                     if (card) revealY(card.y, card.y + card.h)
                   }}
                   onGridSelect={(index) => {
