@@ -14,6 +14,7 @@ registerHooks({
 })
 const { actionRow } = await import('./actions.js')
 const { classicActions } = await import('../classic/actions.js')
+const { retainedIndex } = await import('../../../ui/components/details/keyed.js')
 
 const idle = { showsRequest: false, showsRequest4k: false, showsWatchlist: false, showsReportIssue: false, showsManageSlot: false }
 const movie = { Id: 'm', Type: 'Movie', MediaType: 'Video', UserData: {}, CanDelete: false }
@@ -44,6 +45,14 @@ for (const Type of ['Book', 'Photo', 'Person']) {
 row = actionRow({ ...base, item: { ...movie, UserData: { PlaybackPositionTicks: 5 } }, resumeTimeText: '1m', settings: {} })
 assert.deepEqual(ids(row).slice(0, 2), ['resume', 'play'])
 assert.equal(row.buttons[1].label, 'Restart')
+// Focus on Play moves to Resume once there's a position, and on Restart it stays there.
+const unwatched = actionRow({ ...base, item: movie, settings: {} }).buttons
+assert.equal(unwatched[0].id, 'play')
+assert.equal(retainedIndex(row.buttons, unwatched, 0), 0, 'Play gives way to Resume')
+assert.equal(retainedIndex(row.buttons, row.buttons, 1), 1, 'Restart keeps focus')
+assert.equal(retainedIndex(unwatched, row.buttons, 0), 0, 'and Resume gives way to Play')
+assert.equal(retainedIndex(unwatched, unwatched.slice(1), 0), 0, 'Play takes focus when it comes in late')
+assert.equal(retainedIndex(unwatched, unwatched.slice(1), 1), 2, 'but not from a button the viewer moved to')
 // A cap of three keeps three on screen and folds the rest behind More Actions.
 row = actionRow({ ...base, settings: { detailButtonsMaxVisible: 3 } })
 assert.deepEqual(ids(row), ['play', 'audio', 'subtitles', 'more'])
@@ -60,6 +69,11 @@ assert.deepEqual(ids(actionRow({ ...person, seerrOnly: true })), ['personDisplay
 row = actionRow({ ...base, settings: {} }, { omitTrackButtons: true, buttonCap: 5, overflowAsMenu: true })
 assert.deepEqual(ids(row), ['play', 'trailer', 'watched', 'favorite', 'more'])
 assert.deepEqual(row.behind.map((b) => b.id), ['personalRating', 'playlist', 'collection'])
+const late = actionRow({ ...base, settings: {}, seerr: { ...idle, showsRequest: true, offersRequest: true } }, { omitTrackButtons: true, buttonCap: 5, overflowAsMenu: true })
+assert.equal(late.buttons[1].id, 'seerrRequest')
+assert.equal(late.buttons[retainedIndex(late.buttons, row.buttons, 1)].id, 'trailer')
+assert.equal(retainedIndex(row.buttons, late.buttons, 2), 1, 'the trailer stays focused when Request goes away')
+assert.equal(retainedIndex(row.buttons.slice(0, 2), row.buttons, 4), 1, 'a removed control falls back to the closest slot')
 // The viewer's own count lowers a cap but never lifts it.
 row = actionRow({ ...base, settings: { detailButtonsMaxVisible: 2 } }, { omitTrackButtons: true, buttonCap: 5 })
 assert.deepEqual(ids(row), ['play', 'trailer', 'more'])

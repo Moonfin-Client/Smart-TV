@@ -1,4 +1,4 @@
-import { createSignal, onCleanup, untrack } from 'solid-js'
+import { For, createSignal, onCleanup, untrack } from 'solid-js'
 import { activeElement } from '@solidtv/solid'
 import $L from '../../../services/i18n.js'
 import Draw from '../stage/Draw.jsx'
@@ -47,7 +47,7 @@ import {
 } from './marqueeRules.js'
 import { PAD_RIGHT, STRIP_H, TAB_H, marqueeLeft, marqueeTop, mediaPieces, stripLayout } from './layout.js'
 import { ROW_GAP, ROW_TITLE_GAP } from '../rowSpacing.js'
-import { backdropBlur, createStopFocus, railCardBox, railHandlers } from '../stage/page.jsx'
+import { backdropBlur, createStopFocus, railCardBox, railHandlers, railPool } from '../stage/page.jsx'
 
 // The Marquee details style: a bar of tabs over the title, the picked one lit by bulbs, then the
 // title, its facts and a strip with Play as a ticket. Each part of the page sits behind its own tab,
@@ -57,7 +57,6 @@ import { backdropBlur, createStopFocus, railCardBox, railHandlers } from '../sta
 const VIEW_H = 1080
 const PAGE_H = 100000
 const SLOTS = 8
-const SLOT_IDS = Array.from({ length: SLOTS }, (_, i) => i)
 const HERO_W = 840
 const SETTLE_MS = 150
 const SCROLL = { y: { duration: 300, easing: 'ease-out' } }
@@ -125,7 +124,7 @@ export default function Marquee(props) {
   const [retry, setRetry] = createSignal(NONE)
   const [ov, setOv] = createSignal(NO_OV)
   const [overviewExpanded, setOverviewExpanded] = createSignal(false)
-  const [slots, setSlots] = createSignal(SLOT_IDS.map(() => NONE))
+  const [slots, setSlots] = createSignal([])
   const [cells, setCells] = createSignal(NO_CELLS)
   const [painted, setPainted] = createSignal(false)
   const tokens = () => props.tokens
@@ -136,6 +135,8 @@ export default function Marquee(props) {
     artist: null, artistAlbums: [], artistFor: null, cellsY: 0,
   }
   const refs = { rails: [], cells: null }
+  const pool = railPool(SLOTS, () => layout())
+  const slotAt = (i) => slots()[i] || NONE
   let root = null
   let settle = null
 
@@ -682,7 +683,7 @@ export default function Marquee(props) {
       const railRefs = {}
       const placed = []
       const ts = { size: ROW_TITLE, lh: ROW_LH, ls: 0, color: theme().onSurface, bold: true }
-      let slot = 0
+      pool.begin()
       bottom += 36
       if (status === 'loading' || status === 'empty') {
         txt(out, 'status', L, bottom, status === 'loading' ? $L('Loading...') : $L('No episodes found'), 21, 'medium', ink(0.62), { lh: 29 })
@@ -696,19 +697,16 @@ export default function Marquee(props) {
         bottom += 54 + 36
       } else setRetry(NONE)
       sections.forEach((cfg) => {
-        if (slot >= SLOTS) return
-        const h = refs.rails[slot].draw({ ...cfg, ts, w: W, bleedRight: PAD_RIGHT })
-        placed[slot] = { x: L, y: bottom, show: true }
-        railRefs[cfg.id] = { slot, cfg }
+        const at = pool.slot(cfg.id)
+        if (!pool.has(refs.rails, at)) return
+        const h = refs.rails[at].draw({ ...cfg, ts, w: W, bleedRight: PAD_RIGHT })
+        placed[at] = { x: L, y: bottom, show: true }
+        railRefs[cfg.id] = { slot: at, cfg }
         pos[cfg.id] = { y: bottom, h }
         stops.push(cfg.id)
         bottom += h + ROW_GAP
-        slot++
       })
-      for (let i = slot; i < SLOTS; i++) {
-        refs.rails[i].draw({ id: `none${i}`, kind: 'poster', entries: [], w: W, gap: 0, clearance: 0, titleGap: 0 })
-        placed[i] = NONE
-      }
+      pool.clear(refs.rails)
       if (showPills.length && pos[SEASONS_ID]) {
         const title = railRefs[SEASONS_ID].cfg.title
         const py = pos[SEASONS_ID].y + (ROW_LH - statusPillH()) / 2
@@ -1032,19 +1030,21 @@ export default function Marquee(props) {
             else if (dir === 'left' && navOnLeft()) focusNav()
           }}
         />
-        {SLOT_IDS.map((i) => (
-          <StageRail
-            ref={(n) => (refs.rails[i] = n)}
-            x={slots()[i].x}
-            y={slots()[i].y}
-            tokens={tokens()}
-            onRailEdge={onRailEdge}
-            onRailSelect={onRailSelect}
-            onRailLong={onRailLong}
-            onRailFocus={onRailFocus}
-            onRailNearEnd={onRailNearEnd}
-          />
-        ))}
+        <For each={pool.ids()}>
+          {(i) => (
+            <StageRail
+              ref={(n) => (refs.rails[i] = n)}
+              x={slotAt(i).x}
+              y={slotAt(i).y}
+              tokens={tokens()}
+              onRailEdge={onRailEdge}
+              onRailSelect={onRailSelect}
+              onRailLong={onRailLong}
+              onRailFocus={onRailFocus}
+              onRailNearEnd={onRailNearEnd}
+            />
+          )}
+        </For>
       </view>
     </view>
   )

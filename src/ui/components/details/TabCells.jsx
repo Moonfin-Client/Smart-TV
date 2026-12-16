@@ -1,5 +1,5 @@
 import $L from '../../../services/i18n.js'
-import { For, createMemo, createSelector, createSignal } from 'solid-js'
+import { For, createEffect, createMemo, createSelector, createSignal, on } from 'solid-js'
 import ClassicCard from '../home/ClassicCard.jsx'
 import { classicCard } from '../home/cards.js'
 import { homeLook } from '../home/look.js'
@@ -112,6 +112,22 @@ export default function TabCells(props) {
     if (c && props.onCellFocus) props.onCellFocus(c)
   }
   const rowOf = (row) => focusable().filter((c) => c.row === row)
+  // Focus follows a playlist entry that moves, stays on the list when cells go, and goes up to the
+  // tabs when the last one does.
+  const entryOf = (c) => c && c.item && c.item.PlaylistItemId
+  createEffect(
+    on(focusable, (list, before) => {
+      const was = entryOf(before && before.find((c) => c.idx === cur()))
+      const moved = was && list.find((c) => entryOf(c) === was)
+      if (moved && moved.idx !== cur()) {
+        setCur(moved.idx)
+        if (focused()) notify()
+      } else if (!moved && list.length && !cell(cur())) {
+        setCur(list.reduce((to, c) => (c.idx <= cur() && c.idx > to ? c.idx : to), list[0].idx))
+        if (focused()) notify()
+      } else if (!list.length && before && before.length && focused() && props.onCellsEdge) props.onCellsEdge('up')
+    }),
+  )
   const vertical = (d) => {
     const c = current()
     if (!c) return false

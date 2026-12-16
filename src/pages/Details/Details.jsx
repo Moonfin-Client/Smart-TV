@@ -980,8 +980,8 @@ export default function Details(props) {
     if (m.nextUp) open(m.nextUp)
   }
   const openTab = (id) => {
-    if (untrack(tb).active === id) return
     m.activeTab = id
+    if (untrack(tb).active === id) return
     m.focusedCell = null
     if (refs.cells) refs.cells.resetCur()
     paint()
@@ -1005,9 +1005,10 @@ export default function Details(props) {
   }
   const loadMoreTitles = async () => {
     const titles = m.collection.titles
+    const ctx = m.ctx
     if (!titles || !titles.more || titles.loading) return
     const pageOf = await readCollectionTitles(titles, m.item.Id, m.item)
-    if (pageOf.length) m.ctx.set({ collectionItems: m.lists.collectionItems.concat(pageOf) })
+    if (pageOf.length && ctx.alive()) ctx.set({ collectionItems: m.lists.collectionItems.concat(pageOf) })
   }
   // Frost reads a show's whole episode list only once its Episodes tab opens.
   const loadSeriesEpisodes = async () => {
@@ -1810,10 +1811,8 @@ export default function Details(props) {
         if (z === 'tabs') {
           const tab = refs.tabs && refs.tabs.current()
           if (!tab) return true
-          if (tb().active !== tab.id) {
-            m.activeTab = tab.id
-            paint()
-          }
+          m.activeTab = tab.id
+          if (tb().active !== tab.id) paint()
           const cells = refs[cellsRef()]
           if (cells && cells.entry) cells.setCur(cells.entry())
           focusZone('cells')

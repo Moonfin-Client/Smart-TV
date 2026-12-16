@@ -1,9 +1,9 @@
-import { For, createMemo, createSelector, createSignal } from 'solid-js'
+import { For, createEffect, createMemo, createSelector, createSignal, on } from 'solid-js'
 import { uiFont } from '../../../ui/text.js'
 import { hex } from '../../../ui/color.js'
 import { glowShadow } from '../../../ui/theme.js'
 import { textWidth } from '../../../ui/components/details/measure.js'
-import { byKey } from '../../../ui/components/details/keyed.js'
+import { byKey, retainedIndex } from '../../../ui/components/details/keyed.js'
 import { holdPress } from '../../../utils/longPress.js'
 import { clip } from './layout.js'
 import { plumbIndex } from './scroll.js'
@@ -80,6 +80,13 @@ export default function ClassicButtons(props) {
   }
   let self
   let cameFrom = null
+  createEffect(
+    on(placed, (list, before) => {
+      if (before && (before.length !== list.length || before.some((b, i) => b.id !== list[i].id || b.line !== list[i].line))) cameFrom = null
+      setCur(retainedIndex(list, before, cur()))
+      reveal()
+    }),
+  )
   const move = (d) => {
     const b = current()
     const next = placed()[cur() + d]

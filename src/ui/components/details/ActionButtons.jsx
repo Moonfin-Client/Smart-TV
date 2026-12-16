@@ -1,5 +1,6 @@
 import { Index, Show, createEffect, createMemo, createSignal, on } from 'solid-js'
 import { textWidth } from './measure.js'
+import { retainedIndex } from './keyed.js'
 import { uiFont } from '../../text.js'
 import { hex } from '../../color.js'
 import { holdPress } from '../../../utils/longPress.js'
@@ -107,9 +108,11 @@ export default function ActionButtons(props) {
     notify()
     return true
   }
+  // Focus stays on the same button when others arrive or leave around it, as Seerr's do when they load late.
   createEffect(
-    on(buttons, (list) => {
-      if (cur() >= list.length) setCur(Math.max(0, list.length - 1))
+    on(buttons, (list, before) => {
+      setCur(retainedIndex(list, before, cur()))
+      reveal()
     }),
   )
 

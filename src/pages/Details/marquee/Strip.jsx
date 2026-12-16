@@ -5,6 +5,7 @@ import { highMs } from '../../../ui/tier.js'
 import { holdPress } from '../../../utils/longPress.js'
 import { tx } from '../../../ui/fx.js'
 import { pointerFocus } from '../../../app/pointer.js'
+import { retainedIndex } from '../../../ui/components/details/keyed.js'
 import { wa } from '../frost/layout.js'
 import { STRIP_H, TICKET, stripLayout } from './layout.js'
 
@@ -28,8 +29,8 @@ export default function MarqueeStrip(props) {
   const ms = () => highMs(180)
 
   createEffect(
-    on(buttons, (list) => {
-      if (cur() >= list.length) setCur(Math.max(0, list.length - 1))
+    on(buttons, (list, before) => {
+      setCur(retainedIndex(list, before, cur()))
     }),
   )
 

@@ -1,5 +1,6 @@
-import { Index, createMemo, createSignal } from 'solid-js'
+import { Index, createEffect, createMemo, createSignal, on } from 'solid-js'
 import { textWidth } from './measure.js'
+import { retainedIndex } from './keyed.js'
 import { themeSpacing, uiFont } from '../../text.js'
 import { hex } from '../../color.js'
 import { shadowColor } from '../../theme.js'
@@ -58,6 +59,13 @@ export default function TabBar(props) {
     const tab = current()
     if (tab && props.onTabFocus) props.onTabFocus(tab.id)
   }
+  // Focus stays on its tab when tabs land or leave around it.
+  createEffect(
+    on(tabs, (list, before) => {
+      setCur(retainedIndex(list, before, cur()))
+      reveal()
+    }),
+  )
   const move = (d) => {
     const next = cur() + d
     if (next < 0 || next >= tabs().length) return false

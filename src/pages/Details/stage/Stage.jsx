@@ -1,4 +1,4 @@
-import { createSignal, untrack } from 'solid-js'
+import { For, createSignal, untrack } from 'solid-js'
 import { activeElement } from '@solidtv/solid'
 import Draw from './Draw.jsx'
 import { emptyList, finishList } from './Draw.js'
@@ -20,8 +20,8 @@ import { addAt, infoBlock, overviewBlock, posterBlock, titleBlock } from './bloc
 import { collectionStops, rowStops, seerrSeasonsStop } from './stops.js'
 import { seerrBlock } from './seerrBlock.js'
 import {
-  EPISODES_ID, FACTS_ID, NO_BOX, NO_CHIP, OVERVIEW_ID, PAD_END, PAD_TOP, PAGE_H, POSTER_W, SCROLL, SEERR_ID, SLOTS, SHOW_TYPES, SLOT_IDS,
-  SeerrChip, SeerrRing, TRACKS_ID, VIEW_H, createBackdrop, createStopFocus, railHandlers, seerrParts, spaced, stageLeft,
+  EPISODES_ID, FACTS_ID, NO_BOX, NO_CHIP, OVERVIEW_ID, PAD_END, PAD_TOP, PAGE_H, POSTER_W, SCROLL, SEERR_ID, SLOTS, SHOW_TYPES,
+  SeerrChip, SeerrRing, TRACKS_ID, VIEW_H, createBackdrop, createStopFocus, railHandlers, railPool, seerrParts, spaced, stageLeft,
 } from './page.jsx'
 import { pageToolbar } from '../toolbar.js'
 import { ROW_GAP } from '../rowSpacing.js'
@@ -57,7 +57,7 @@ export default function Stage(props) {
   const [chips, setChips] = createSignal(NONE)
   const [facts, setFacts] = createSignal(NONE)
   const [ep, setEp] = createSignal({ ...NONE, left: true })
-  const [slots, setSlots] = createSignal(SLOT_IDS.map(() => NONE))
+  const [slots, setSlots] = createSignal([])
   const [dl, setDl] = createSignal({ x: 0, y: 0, bars: downloadsLayout(null) })
   const [painted, setPainted] = createSignal(false)
   const tokens = () => props.tokens
@@ -65,6 +65,8 @@ export default function Stage(props) {
   // What paint() worked out that only the key handlers read.
   const m = { id: null, v: null, pos: {}, rails: {}, stops: { beside: [], below: [] }, buttons: [], behind: [], contentH: VIEW_H }
   const refs = { rails: [] }
+  const pool = railPool(SLOTS, () => m.v && layout())
+  const slotAt = (i) => slots()[i] || NONE
   let root = null
   const { onRailSelect, onRailLong, onRailNearEnd } = railHandlers(p, () => m.rails)
 
@@ -199,9 +201,11 @@ export default function Stage(props) {
       // A show only in Seerr has its seasons beside the poster in place of the episodes.
       const seasons = seerrSeasonsStop(v)
       let seasonsAt = null
-      if (seasons) {
+      pool.begin()
+      const seasonsSlot = seasons ? pool.slot(seasons.id) : -1
+      if (seasons && pool.has(refs.rails, seasonsSlot)) {
         y += 30
-        seasonsAt = { x: bx, y, h: refs.rails[0].draw({ ...seasons, w: bw, bleedRight: PAD_END }) }
+        seasonsAt = { x: bx, y, h: refs.rails[seasonsSlot].draw({ ...seasons, w: bw, bleedRight: PAD_END }) }
         pos[seasons.id] = { y, h: seasonsAt.h }
         beside.push(seasons.id)
         y += seasonsAt.h
@@ -222,13 +226,11 @@ export default function Stage(props) {
       setEp(epAt)
       const rails = collectionStops(v).concat(rowStops(v))
       const railRefs = {}
-      let slot = 0
       const placed = []
       let block = null
       if (seasonsAt) {
-        placed[0] = { x: seasonsAt.x, y: seasonsAt.y, show: true }
-        railRefs[seasons.id] = { slot: 0, cfg: seasons }
-        slot = 1
+        placed[seasonsSlot] = { x: seasonsAt.x, y: seasonsAt.y, show: true }
+        railRefs[seasons.id] = { slot: seasonsSlot, cfg: seasons }
       }
       rails.forEach((cfg) => {
         // Seerr's tags, facts and streaming draw together as one block, placed where the first of them comes.
@@ -247,15 +249,16 @@ export default function Stage(props) {
           bottom += block.h
           return
         }
-        if (slot >= SLOTS || !cfg.entries.length) return
-        const h = refs.rails[slot].draw({ ...cfg, w: fullW, bleedRight: PAD_END })
+        if (!cfg.entries.length) return
+        const at = pool.slot(cfg.id)
+        if (!pool.has(refs.rails, at)) return
+        const h = refs.rails[at].draw({ ...cfg, w: fullW, bleedRight: PAD_END })
         bottom += ROW_GAP
-        placed[slot] = { x: L, y: bottom, show: true }
-        railRefs[cfg.id] = { slot, cfg }
+        placed[at] = { x: L, y: bottom, show: true }
+        railRefs[cfg.id] = { slot: at, cfg }
         pos[cfg.id] = { y: bottom, h }
         below.push(cfg.id)
         bottom += h
-        slot++
       })
       if (!block) {
         setSeerrPos(NONE)
@@ -263,22 +266,23 @@ export default function Stage(props) {
         setSeerrChip(NO_CHIP)
         setSeerrFacts(NO_BOX)
       }
-      for (let i = slot; i < SLOTS; i++) {
-        refs.rails[i].draw({ id: `none${i}`, kind: 'poster', entries: [], w: fullW, gap: 0, clearance: 0, titleGap: 0 })
-        placed[i] = NONE
-      }
+      pool.clear(refs.rails)
       setSlots(placed)
+      const held = refs.rails.indexOf(activeElement()) >= 0
+      const was = m.stops.beside.concat(m.stops.below)
+      const before = m.pos
       m.rails = railRefs
       m.pos = pos
       m.contentH = bottom + PAD_END
+      anchorStop(before)
       // The overview leads the column. It only takes focus once its text runs long enough to open up.
       m.stops = { beside: (overviewText ? [OVERVIEW_ID] : []).concat(beside), below }
       setHero(spaced(finishList(out)))
       const z = zone()
-      if (z !== 'actions' && z !== OVERVIEW_ID && !pos[z]) setZone('actions')
+      if (z !== 'actions' && z !== OVERVIEW_ID && !pos[z]) refocusGone(was, held)
     })
 
-  const { focusZone, setScroll, focusStop, lost, onAction, onOverviewToggle, onBack, onPointerFocus } = createStopFocus({
+  const { focusZone, setScroll, anchorStop, focusStop, refocusGone, lost, onAction, onOverviewToggle, onBack, onPointerFocus } = createStopFocus({
     m, refs, p, root: () => root, zone: [zone, setZone], scroll: [scroll, setScrollTo], toolbar, ov, expanded: [overviewExpanded, setOverviewExpanded], layout,
     seerrPart: [seerrPart, setSeerrPart],
   })
@@ -461,19 +465,21 @@ export default function Stage(props) {
           <SeerrChip chip={seerrChip()} on={seerrOn('chip')} />
           <SeerrRing box={seerrFacts()} on={seerrOn('facts')} />
         </view>
-        {SLOT_IDS.map((i) => (
-          <StageRail
-            ref={(n) => (refs.rails[i] = n)}
-            x={slots()[i].x}
-            y={slots()[i].y}
-            tokens={tokens()}
-            onRailEdge={onRailEdge}
-            onRailSelect={onRailSelect}
-            onRailLong={onRailLong}
-            onRailFocus={() => {}}
-            onRailNearEnd={onRailNearEnd}
-          />
-        ))}
+        <For each={pool.ids()}>
+          {(i) => (
+            <StageRail
+              ref={(n) => (refs.rails[i] = n)}
+              x={slotAt(i).x}
+              y={slotAt(i).y}
+              tokens={tokens()}
+              onRailEdge={onRailEdge}
+              onRailSelect={onRailSelect}
+              onRailLong={onRailLong}
+              onRailFocus={() => {}}
+              onRailNearEnd={onRailNearEnd}
+            />
+          )}
+        </For>
       </view>
     </view>
   )

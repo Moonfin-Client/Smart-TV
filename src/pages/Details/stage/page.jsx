@@ -1,4 +1,4 @@
-import { createSignal, untrack } from 'solid-js'
+import { createSignal, onCleanup, untrack } from 'solid-js'
 import { activeElement } from '@solidtv/solid'
 import { serverBlurredUrl } from '../../../utils/serverBlur.js'
 import { blurStep } from '../../../utils/blurScale.js'
@@ -11,6 +11,7 @@ import { CHAPTERS_ID, SEERR_COLLECTION_ID } from './stops.js'
 import { seerrChipLook } from './seerrBlock.js'
 import { finishList } from './Draw.js'
 import { OVERVIEW_LH } from './blocks.js'
+import { anchoredScroll, railSlots } from './railSlots.js'
 
 // What Stage and a theme's tree, which lays out Stage's parts, share of the page around them.
 export const PAD_TOP = 172
@@ -19,7 +20,35 @@ export { POSTER_W } from './blocks.js'
 export const REVEAL_CLEARANCE = 48
 export const VIEW_H = 1080
 export const SLOTS = 12
-export const SLOT_IDS = Array.from({ length: SLOTS }, (_, i) => i)
+
+// The rails a page draws its rows in, starting with `start` of them and growing when a page has more
+// rows. `has(rails, slot)` is false for a slot past the rails that are up, and `relayout` runs once
+// the added ones are. `clear(rails)` empties the ones the layout didn't use.
+export const railPool = (start, relayout) => {
+  const [ids, setIds] = createSignal(Array.from({ length: start }, (_, i) => i))
+  let want = start
+  let asked = false
+  let gone = false
+  onCleanup(() => (gone = true))
+  const has = (rails, slot) => {
+    if (rails[slot]) return true
+    want = Math.max(want, slot + 1)
+    if (!asked) {
+      asked = true
+      Promise.resolve().then(() => {
+        asked = false
+        if (gone) return
+        setIds(Array.from({ length: want }, (_, i) => i))
+        relayout()
+      })
+    }
+    return false
+  }
+  const { begin, slot, rest } = railSlots()
+  const clear = (rails) =>
+    rest(rails).forEach((i) => rails[i].draw({ id: `none${i}`, kind: 'poster', entries: [], w: 0, gap: 0, clearance: 0, titleGap: 0 }))
+  return { ids, has, begin, slot, clear }
+}
 // The scrolling page and its display lists take this height, so no part of a long page is culled.
 export const PAGE_H = 100000
 export const SHOW_TYPES = ['Series', 'Season', 'Episode']
@@ -202,6 +231,10 @@ export const createStopFocus = (o) => {
     o.scroll[1](s)
     o.toolbar.follow(s)
   }
+  const anchorStop = (before) => {
+    const id = zone()
+    if (m.pos[id]) setScroll(anchoredScroll(id, before, m.pos, o.scroll[0]()))
+  }
   // The focused element of a stop, in page pixels.
   const activeBox = (id) => {
     const at = m.pos[id] || { y: 0, h: 0 }
@@ -221,6 +254,18 @@ export const createStopFocus = (o) => {
     const delta = stopScrollDelta(id, m.pos[id], activeBox(id), s)
     if (delta) setScroll(s + delta)
     return true
+  }
+  // A stop that went away, like a collection row whose last title was removed, hands focus to the
+  // stop after it in `was`, or else to the buttons. `held` is whether a rail had focus, and a page
+  // with its own focusStop passes it as `focus`.
+  const refocusGone = (was, held, focus = focusStop) => {
+    const next = was.slice(was.indexOf(zone()) + 1).find((id) => m.pos[id])
+    if (!held) setZone(next || 'actions')
+    else if (!next || !focus(next)) {
+      if (o.enterActions) return o.enterActions()
+      focusZone('actions')
+      setScroll(0)
+    }
   }
   // Details can focus the root while a part should hold focus, which then hands it on.
   const lost = () => {
@@ -261,5 +306,5 @@ export const createStopFocus = (o) => {
     }
     return false
   }
-  return { refFor, focusZone, canFocus, setScroll, focusStop, lost, onAction, onOverviewToggle, onBack, onPointerFocus }
+  return { refFor, focusZone, canFocus, setScroll, anchorStop, focusStop, refocusGone, lost, onAction, onOverviewToggle, onBack, onPointerFocus }
 }

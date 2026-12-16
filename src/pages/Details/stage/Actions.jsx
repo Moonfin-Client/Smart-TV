@@ -1,6 +1,6 @@
 import { For, createEffect, createMemo, createSelector, createSignal, on } from 'solid-js'
 import { textWidth } from '../../../ui/components/details/measure.js'
-import { byKey } from '../../../ui/components/details/keyed.js'
+import { byKey, retainedIndex } from '../../../ui/components/details/keyed.js'
 import { cssShift, themeSpacing, uiFont } from '../../../ui/text.js'
 import { hex } from '../../../ui/color.js'
 import { holdPress } from '../../../utils/longPress.js'
@@ -121,8 +121,8 @@ export default function StyledActions(props) {
     return true
   }
   createEffect(
-    on(buttons, (list) => {
-      if (cur() >= list.length) setCur(Math.max(0, list.length - 1))
+    on(buttons, (list, before) => {
+      setCur(retainedIndex(list, before, cur()))
     }),
   )
 

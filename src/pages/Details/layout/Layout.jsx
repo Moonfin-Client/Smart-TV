@@ -1,4 +1,4 @@
-import { Index, Show, batch, createSignal, mergeProps, untrack } from 'solid-js'
+import { For, Index, Show, batch, createSignal, mergeProps, untrack } from 'solid-js'
 import { activeElement } from '@solidtv/solid'
 import Draw from '../stage/Draw.jsx'
 import { emptyList, finishList } from '../stage/Draw.js'
@@ -26,8 +26,8 @@ import { infoBlock, overviewBlock, posterBlock, titleBlock } from '../stage/bloc
 import { CARD_RADIUS, CATALOGS, NARROW_ACTIONS, OPEN, arrange, blocks, coverAt, indexTree, prune, screenTree, widths } from '../../../theme/screenLayout.js'
 import { detailsTree, personTree } from '../../../state/themeTrees.js'
 import {
-  EPISODES_ID, FACTS_ID, NO_BOX, NO_CHIP, OVERVIEW_ID, PAD_END, PAD_TOP, PAGE_H, POSTER_W, REVEAL_CLEARANCE, REVIEWS_ID, SCROLL, SLOTS, SLOT_IDS,
-  SeerrChip, SeerrRing, TRACKS_ID, VIEW_H, createBackdrop, createStopFocus, railHandlers, seerrParts, spaced, stageLeft,
+  EPISODES_ID, FACTS_ID, NO_BOX, NO_CHIP, OVERVIEW_ID, PAD_END, PAD_TOP, PAGE_H, POSTER_W, REVEAL_CLEARANCE, REVIEWS_ID, SCROLL, SLOTS,
+  SeerrChip, SeerrRing, TRACKS_ID, VIEW_H, createBackdrop, createStopFocus, railHandlers, railPool, seerrParts, spaced, stageLeft,
 } from '../stage/page.jsx'
 import { pageToolbar } from '../toolbar.js'
 import { treeFocus } from './treeFocus.js'
@@ -122,7 +122,7 @@ export default function Layout(props) {
   const [chips, setChips] = createSignal(NONE)
   const [facts, setFacts] = createSignal(NONE)
   const [ep, setEp] = createSignal(NONE)
-  const [slots, setSlots] = createSignal(SLOT_IDS.map(() => NONE))
+  const [slots, setSlots] = createSignal([])
   const [railArrows, setRailArrows] = createSignal([])
   const [painted, setPainted] = createSignal(false)
   const tokens = () => props.tokens
@@ -130,9 +130,11 @@ export default function Layout(props) {
   // What layout() worked out that placing and the key handlers read
   const m = {
     id: null, v: null, root: untrack(shape).tree, parents: {}, blocks: {}, boxes: {}, shift: {}, bleeds: {}, memory: {}, sizes: {}, parts: {}, rails: {},
-    pieces: [], pos: {}, railBoxes: {}, buttons: [], behind: [], actionsRect: null, contentH: VIEW_H, L: 80, pageW: 1760, slot: 0, build: null, panels: {},
+    pieces: [], pos: {}, railBoxes: {}, buttons: [], behind: [], actionsRect: null, contentH: VIEW_H, L: 80, pageW: 1760, build: null, panels: {},
   }
   const refs = { rails: [] }
+  const pool = railPool(SLOTS, () => m.v && layout())
+  const slotAt = (i) => slots()[i] || NONE
   let root = null
   const { onRailSelect, onRailLong, onRailNearEnd } = railHandlers(p, () => m.rails)
 
@@ -249,8 +251,8 @@ export default function Layout(props) {
         add(cfg.id, block.h)
         return
       }
-      if (m.slot >= SLOTS) return
-      const slot = m.slot++
+      const slot = pool.slot(cfg.id)
+      if (!pool.has(refs.rails, slot)) return
       // Drawn with the bleeds it had last time, so placing it seldom has to draw it again
       const bleeds = m.bleeds[cfg.id] || [cfg.bleed || 0, 0]
       m.rails[cfg.id] = { slot, cfg, block: id, w: W, bleeds }
@@ -333,9 +335,9 @@ export default function Layout(props) {
       m.info = null
       m.poster = null
       m.ov = null
-      m.slot = 0
+      pool.begin()
       place()
-      for (let i = m.slot; i < SLOTS; i++) refs.rails[i].draw({ id: `none${i}`, kind: 'poster', entries: [], w: pageW, gap: 0, clearance: 0, titleGap: 0 })
+      pool.clear(refs.rails)
     })
 
   // In one batch, so a relayout from outside Details' paint, like a logo's size coming in, runs each
@@ -417,7 +419,7 @@ export default function Layout(props) {
     setFacts(partAt(FACTS_ID))
     setEp(partAt(EPISODES_ID))
 
-    const railSpots = SLOT_IDS.map(() => NONE)
+    const railSpots = []
     Object.keys(m.rails).forEach((id) => {
       const rail = m.rails[id]
       const spot = pos[id]
@@ -447,11 +449,15 @@ export default function Layout(props) {
     setPanels(PANEL_IDS.map((id) => (pos[id] && m.panels[id] ? { ...pos[id], ...m.panels[id], show: true } : NO_PANEL)))
     setReviewsAt(pos[REVIEWS_ID] && m.reviews ? { ...pos[REVIEWS_ID], show: true, row: m.reviews } : NO_REVIEWS)
 
+    const held = refs.rails.indexOf(activeElement()) >= 0
+    const z = zone()
+    const before = m.pos
+    const was = m.pieces.map((pc) => pc.id)
     m.pieces = pieces
     m.pos = pos
     m.contentH = PAD_TOP + laid.size[1] + PAD_END
-    const z = zone()
-    if (z !== 'actions' && !canFocus(z)) setZone('actions')
+    anchorStop(before)
+    if (z !== 'actions' && !canFocus(z)) refocusGone(was.filter((id) => id === z || canFocus(id)), held)
     // The root holds focus while the buttons aren't there yet. It passes focus to them once they
     // are, or to the first part down the page once Seerr has answered without any.
     else if (z === 'actions' && root && activeElement() === root && (m.actionsRect || v.seerrDone)) enterPage()
@@ -465,7 +471,7 @@ export default function Layout(props) {
     batch(place)
   }
 
-  const { focusZone, canFocus, setScroll, focusStop, lost, onAction, onOverviewToggle, onBack, onPointerFocus } = createStopFocus({
+  const { focusZone, canFocus, setScroll, anchorStop, focusStop, refocusGone, lost, onAction, onOverviewToggle, onBack, onPointerFocus } = createStopFocus({
     m, refs, p, root: () => root, zone: [zone, setZone], scroll: [scroll, setScrollTo], toolbar, ov, expanded: [overviewExpanded, setOverviewExpanded], layout,
     // The tree remembers where focus went, the same for an arrow press as for the Magic Remote.
     onFocused: (z) => tf.noteTreeFocus(tf.blockOf(z)),
@@ -700,20 +706,22 @@ export default function Layout(props) {
             onSelect={(_, c) => p.onCellSelect({ kind: 'review', review: c.review })}
           />
         </Cut>
-        {SLOT_IDS.map((i) => (
-          <Cut at={slots()[i]}>
-            <StageRail
-              ref={(n) => (refs.rails[i] = n)}
-              x={slots()[i].x - slots()[i].wx}
-              y={slots()[i].y}
-              tokens={tokens()}
-              onRailEdge={onRailEdge}
-              onRailSelect={onRailSelect}
-              onRailLong={onRailLong}
-              onRailNearEnd={onRailNearEnd}
-            />
-          </Cut>
-        ))}
+        <For each={pool.ids()}>
+          {(i) => (
+            <Cut at={slotAt(i)}>
+              <StageRail
+                ref={(n) => (refs.rails[i] = n)}
+                x={slotAt(i).x - slotAt(i).wx}
+                y={slotAt(i).y}
+                tokens={tokens()}
+                onRailEdge={onRailEdge}
+                onRailSelect={onRailSelect}
+                onRailLong={onRailLong}
+                onRailNearEnd={onRailNearEnd}
+              />
+            </Cut>
+          )}
+        </For>
         <Show when={cursorShown()}>
           <Index each={railArrows()}>
             {(a) => (
