@@ -350,7 +350,7 @@ export const loadLists = async (data, { set, get, alive, collection, wantsCollec
   }
 
   if (t === 'Person') {
-    const films = await api.getItemsByPerson(id, 50).catch(() => null)
+    const films = await api.getItemsByPerson(id, 100).catch(() => null)
     if (!alive()) return
     if (films) set({ similar: withPersonRoles(keep(films), id) })
   }

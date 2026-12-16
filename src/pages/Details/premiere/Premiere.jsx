@@ -403,7 +403,7 @@ export default function Premiere(props) {
             alpha={facts().show ? 1 : 0}
             tokens={tokens()}
             onFactsEdge={(dir) => (vertical(dir) ? move(FACTS_ID, dir) : sideways(dir))}
-            onFactsPerson={(person) => router.to(`/person/${person.Id}`)}
+            onFactsPerson={(person) => page.onCellSelect({ kind: 'person', item: person })}
             onFactsStudio={(name) => router.to('/library/all', { studioName: name })}
           />
           <Episodes

@@ -14,7 +14,7 @@ registerHooks({
 })
 // URLs as a modern engine builds them. utils/jpegFormat.check.mjs covers the legacy ones.
 globalThis.createImageBitmap = () => {}
-const { backdropIntervalMs, createBackdropCycler, detailBackdropUrls, glassBackdropUrl } = await import('./detailsBackdropCycle.js')
+const { backdropIntervalMs, borrowedBackdropUrl, createBackdropCycler, detailBackdropUrls, glassBackdropUrl } = await import('./detailsBackdropCycle.js')
 const { siloItemToBaseItem } = await import('../../services/siloMapper.js')
 const { registerSiloImage, registerSiloServer, siloImageTagFor } = await import('../../utils/siloUrls.js')
 
@@ -33,6 +33,11 @@ assert.deepEqual(detailBackdropUrls('http://jf', { Id: 'e', BackdropImageTags: [
   'http://jf/Items/s/Images/Backdrop/1?maxWidth=1920&quality=90&tag=p1',
 ])
 assert.deepEqual(detailBackdropUrls('http://jf', { Id: 'x' }), [])
+
+// A person borrows from a title that has one.
+const titles = [{ Id: 'a' }, { Id: 'm', BackdropImageTags: ['t0', 't1'] }, { Id: 'b', BackdropImageTags: [] }]
+assert.equal(borrowedBackdropUrl('http://jf', titles), detailBackdropUrls('http://jf', titles[1])[0])
+assert.equal(borrowedBackdropUrl('http://jf', [titles[0]]), '')
 assert.equal(
   glassBackdropUrl('http://jf/Items/m/Images/Backdrop/1?maxWidth=1920&quality=90&tag=t1'),
   'http://jf/Items/m/Images/Backdrop/1?maxWidth=640&quality=90&tag=t1&blur=3',

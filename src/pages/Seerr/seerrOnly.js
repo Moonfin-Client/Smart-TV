@@ -3,6 +3,7 @@
 // quality tracks, and cast that opens as Seerr people. A title Seerr says the library holds opens as
 // itself. Seerr's people and collections open the same way.
 import * as seerrApi from '../../services/seerrApi.js'
+import { api } from '../../services/jellyfinApi.js'
 import { checkSeerr } from '../../state/seerr.js'
 import { buildSeerrDetailItem } from '../../utils/seerrDetailItem.js'
 import { discoverRegion } from '../../utils/seerrStreaming.js'
@@ -29,6 +30,17 @@ export const seerrPersonItem = (d) => ({
   _seerrMediaId: Number(d.id),
   _seerrMediaType: 'person',
 })
+
+// The same person in the library, found by their TMDB id, so the page has their titles and Favorite.
+// Seerr's biography and photo fill in where the library has none.
+const libraryPerson = async (d) => {
+  const found = await api.searchPeople(d.name || '', 20, 'ProviderIds').catch(() => null)
+  const hit = ((found && found.Items) || []).find((p) => p.ProviderIds && String(p.ProviderIds.Tmdb) === String(d.id))
+  const rec = hit ? await loadRecord(hit.Id, null) : null
+  if (!rec || !rec.item) return null
+  const seerr = seerrPersonItem(d)
+  return { ...rec.item, Overview: rec.item.Overview || seerr.Overview, _externalPosterUrl: seerr._externalPosterUrl }
+}
 
 // A collection only Seerr knows, as a collection item whose titles are its parts. Every part shows
 // whatever the missing titles setting says, and the ones the library holds don't read as missing.
@@ -62,7 +74,8 @@ export const loadSeerrOnlyRecord = async (mediaType, mediaId) => {
   if (!seerr || !seerr.available) return { blocked: true }
   if (mediaType === 'person') {
     const person = await seerrApi.getPerson(mediaId).catch((e) => console.error('[seerr] person failed', e))
-    return person ? { item: seerrPersonItem(person) } : { blocked: true }
+    if (!person) return { blocked: true }
+    return { item: (await libraryPerson(person)) || seerrPersonItem(person) }
   }
   if (mediaType === 'collection') {
     const collection = await seerrApi.getCollection(mediaId).catch((e) => console.error('[seerr] collection failed', e))

@@ -9,6 +9,7 @@ import { offersFavorite } from '../personFavorite.js'
 import { isSeerrOnlyItem } from '../../../utils/seerrTarget.js'
 import { contrastRatio } from '../../../theme/themeSpec.js'
 import { hidesMediaDescription } from '../detailsMedia.js'
+import { borrowedBackdropUrl } from '../detailsBackdropCycle.js'
 import { ratingsRow } from '../modern/hero.js'
 import { PAD_BOTTOM, PAD_TOP, badgeDot, collapse, img, layoutButtons, list, poster, rect, seasonMetaLine, text } from './layout.js'
 import { classicActions } from './actions.js'
@@ -221,12 +222,9 @@ const personHead = (comp, d) => {
   y += 55
   const headerBottom = Math.max(PAD_TOP + 232, y)
 
-  // A backdrop from somewhere in the filmography, picked once.
+  // A backdrop from somewhere in the filmography, picked once it has one.
   const film = d.filmography || { movies: [], series: [], guestAppearances: [], musicVideos: [] }
-  if (st.bg === null) {
-    const pool = film.movies.concat(film.series).filter((f) => f.ImageTags && f.ImageTags.Backdrop)
-    st.bg = pool.length ? getImageUrl(d.server, pool[Math.floor(Math.random() * pool.length)].Id, 'Backdrop', { maxWidth: 1920 }) : ''
-  }
+  if (!st.bg) st.bg = borrowedBackdropUrl(d.server, film.movies.concat(film.series))
   comp.randomBg = st.bg
   return { d, out, pills, ovZone, headerBottom, film }
 }

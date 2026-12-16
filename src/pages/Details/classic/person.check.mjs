@@ -10,7 +10,7 @@ const STUBS = {
   hero: stub('export const ratingsRow = () => 40'),
   detailMarks: stub('export const drawAnimePills = () => ({ w: 0, h: 0 })'),
   animePills: stub('export const PILL_H = 28.5'),
-  helpers: stub("export const getImageUrl = (s, id, t) => s + '/' + id + '/' + t; export const formatDuration = () => '1h'"),
+  helpers: stub("export const getBackdropId = (x) => x.Id; export const getImageUrl = (s, id, t) => s + '/' + id + '/' + t; export const formatDuration = () => '1h'"),
   personCredits: stub('export const personDateLines = (a, b) => [a, b].filter(Boolean)'),
   personFavorite: stub('export const offersFavorite = () => true'),
   detailsMedia: stub('export const hidesMediaDescription = () => false'),

@@ -30,7 +30,8 @@ export const DETAIL_SECTION_GROUPS = [
 // Each style draws only some of these, in its own way: the cast is a row on Classic, a tab on
 // Modern, a card on Spotlight and a rail on Nouveau, and one switch covers every one of them.
 // `styles` lists the styles that draw the section themselves. Person pages open on their own
-// screen under every style but Nouveau, which draws them itself, so those count for all four.
+// screen under every style but Nouveau, which draws them itself, so those count for all four, apart from
+// the music videos Spotlight's person page leaves out.
 //
 // Labels are plain English and get translated where they're shown, with $L(section.label).
 const DETAIL_SECTIONS = [
@@ -60,7 +61,7 @@ const DETAIL_SECTIONS = [
 	{id: 'biography', label: 'Biography', group: 'person', styles: [CLASSIC, MODERN, SPOTLIGHT, NOUVEAU, MARQUEE]},
 	{id: 'birthplace', label: 'Birthplace', group: 'person', styles: [CLASSIC, MODERN, SPOTLIGHT, NOUVEAU, MARQUEE]},
 	{id: 'guestAppearances', label: 'Guest appearances', group: 'person', styles: [CLASSIC, MODERN, SPOTLIGHT, NOUVEAU, MARQUEE]},
-	{id: 'musicVideos', label: 'Music videos', group: 'person', styles: [CLASSIC, MODERN, SPOTLIGHT, NOUVEAU, MARQUEE]},
+	{id: 'musicVideos', label: 'Music videos', group: 'person', styles: [CLASSIC, MODERN, NOUVEAU, MARQUEE]},
 	{id: 'playlistOrder', label: 'Playlist order', group: 'collection', styles: [MODERN, SPOTLIGHT, NOUVEAU]}
 ];
 

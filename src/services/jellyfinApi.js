@@ -732,8 +732,8 @@ export const api = {
 	search: (query, limit = 240, types = searchTypes(serverType)) =>
 		request(`${userRoutes.items()}searchTerm=${encodeURIComponent(query)}&Limit=${limit}&Recursive=true&IncludeItemTypes=${types}&Fields=PrimaryImageAspectRatio,ProductionYear,AlbumArtist,SeriesName,ParentIndexNumber,IndexNumber,ProviderIds,UserData,OfficialRating&EnableTotalRecordCount=false`),
 
-	searchPeople: (query, limit = 24) =>
-		request(`/Persons?searchTerm=${encodeURIComponent(query)}&Limit=${limit}&Fields=PrimaryImageAspectRatio`, {timeoutMs: PEOPLE_SEARCH_TIMEOUT_MS}),
+	searchPeople: (query, limit = 24, fields = 'PrimaryImageAspectRatio') =>
+		request(`/Persons?searchTerm=${encodeURIComponent(query)}&Limit=${limit}&Fields=${fields}`, {timeoutMs: PEOPLE_SEARCH_TIMEOUT_MS}),
 
 	getSeasons: (seriesId) =>
 		request(`/Shows/${seriesId}/Seasons?UserId=${currentUser}&Fields=PrimaryImageAspectRatio,ChildCount,SpecialFeatureCount`),

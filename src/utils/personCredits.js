@@ -7,7 +7,7 @@ import {parseServerDate} from './serverDate';
 // A birthday is a calendar date, not a moment. Both servers send it anchored to
 // UTC, so reading it back in the viewer's zone moves it a day earlier for
 // anyone west of it. The parts are taken as written and rebuilt locally.
-export const personCalendarDate = (value) => {
+const personCalendarDate = (value) => {
 	const parsed = parseServerDate(value);
 	return parsed ? new Date(parsed.getUTCFullYear(), parsed.getUTCMonth(), parsed.getUTCDate()) : null;
 };
@@ -35,10 +35,11 @@ const sortByOption = (list, sortOption, titleOf, dateOf) => {
 	return sorted;
 };
 
+// Formatted in UTC, since an old engine and its formatter can disagree on daylight saving for a date
+// decades back, which moves local midnight to the day before.
 const formatPersonDate = (value) => {
-	const date = personCalendarDate(value);
-	if (!date) return null;
-	return localeDate(date, {year: 'numeric', month: 'long', day: 'numeric'});
+	const date = parseServerDate(value);
+	return date && localeDate(date, {year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC'});
 };
 
 const personAge = (birthValue, deathValue) => {
@@ -82,13 +83,16 @@ export const splitFilmography = (items, showsSection = SHOWS_EVERYTHING, sortOpt
 	const all = sortFilmography(Array.isArray(items) ? items : [], sortOption);
 	const movies = all.filter((item) => item.Type === 'Movie');
 	const series = all.filter((item) => item.Type === 'Series');
-	const musicVideos = showsSection('musicVideos') ? all.filter((item) => item.Type === 'MusicVideo') : [];
+	const videos = all.filter((item) => item.Type === 'MusicVideo');
 	const seriesIds = new Set(series.map((item) => item.Id));
-	const guestAppearances = showsSection('guestAppearances')
-		? all.filter((item) => item.Type === 'Episode' && (!item.SeriesId || !seriesIds.has(item.SeriesId)))
-		: [];
+	const guests = all.filter((item) => item.Type === 'Episode' && (!item.SeriesId || !seriesIds.has(item.SeriesId)));
+	const showsGuests = showsSection('guestAppearances');
+	const showsVideos = showsSection('musicVideos');
+	// Everything the person is in, for a page with no other row. It can't bring back a hidden kind.
+	const hidden = new Set((showsGuests ? [] : guests).concat(showsVideos ? [] : videos).map((item) => item.Id));
+	const appearances = all.filter((item) => !hidden.has(item.Id));
 
-	return {movies, series, guestAppearances, musicVideos};
+	return {movies, series, guestAppearances: showsGuests ? guests : [], musicVideos: showsVideos ? videos : [], appearances};
 };
 
 // What the person plays in each title rides along as the card's second line,

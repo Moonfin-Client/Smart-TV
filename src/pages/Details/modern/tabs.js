@@ -43,8 +43,12 @@ export const tabsFor = (d) => {
   if (t === 'Person') {
     if (d.personMovies.length) list.push({ id: 'movies', label: $L('Movies') })
     if (d.personSeries.length) list.push({ id: 'series', label: $L('TV Shows') })
+    if (d.personGuests.length) list.push({ id: 'guestAppearances', label: $L('Guest Appearances') })
+    if (d.personMusicVideos.length) list.push({ id: 'musicVideos', label: $L('Music Videos') })
     if (d.seerrAppearances.length) list.push({ id: 'seerrAppearances', label: $L('Appearances (Seerr)') })
     if (d.seerrCrewCredits.length) list.push({ id: 'seerrCrew', label: $L('Crew Contributions (Seerr)') })
+    // A person with none of those, like one billed on a show some other way, still has their titles.
+    if (!list.length && d.personAppearances.length) list.push({ id: 'appearances', label: $L('Appearances') })
   }
   if ((t === 'MusicAlbum' && d.albumTracks.length) || t === 'Playlist') list.push({ id: 'tracks', label: $L('Tracks') })
   if (t === 'MusicArtist' && d.artistAlbums.length) list.push({ id: 'albums', label: $L('Albums') })
@@ -59,7 +63,8 @@ export const tabsFor = (d) => {
   if (others.length) list.push({ id: 'extras', label: $L('Extras') })
   if (showsDetails && !d.bookSeriesItem) list.push({ id: 'details', label: $L('Details') })
   if (d.collectionSections.length) list.push({ id: 'collection', label: collectionLabel })
-  if (d.similar.length) list.push({ id: 'similar', label: $L('More Like This') })
+  // A person's similar list is their own titles, which their tabs above already show
+  if (d.similar.length && t !== 'Person') list.push({ id: 'similar', label: $L('More Like This') })
   if (d.reviews.length) list.push({ id: 'reviews', label: $L('Reviews') })
   if (d.seerr.hasTabContent) list.push({ id: 'seerr', label: d.seerr.displayName })
   return list
@@ -233,6 +238,9 @@ export const layoutTab = (id, d) => {
     }
     case 'movies': return (put(...Object.values(grid(d.personMovies, 'portrait'))), out)
     case 'series': return (put(...Object.values(grid(d.personSeries, 'portrait'))), out)
+    case 'guestAppearances': return (put(...Object.values(grid(d.personGuests, 'landscape'))), out)
+    case 'musicVideos': return (put(...Object.values(grid(d.personMusicVideos, 'portrait'))), out)
+    case 'appearances': return (put(...Object.values(grid(d.personAppearances, 'portrait'))), out)
     case 'seerrAppearances': return (put(...Object.values(grid(d.seerrAppearances, 'portrait'))), out)
     case 'seerrCrew': return (put(...Object.values(grid(d.seerrCrewCredits, 'portrait'))), out)
     case 'albums': return (put(...Object.values(grid(d.artistAlbums, 'square'))), out)

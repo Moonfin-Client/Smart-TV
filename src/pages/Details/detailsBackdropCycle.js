@@ -16,6 +16,13 @@ export const detailBackdropUrls = (serverUrl, item) => {
     .filter((url, i, all) => url && all.indexOf(url) === i)
 }
 
+// The backdrop of one of a person's titles, picked at random, or '' while none of them has one.
+export const borrowedBackdropUrl = (serverUrl, titles) => {
+  const pool = titles.filter((t) => t.BackdropImageTags && t.BackdropImageTags.length)
+  const pick = pool[Math.floor(Math.random() * pool.length)]
+  return pick ? detailBackdropUrls(serverUrl, pick)[0] : ''
+}
+
 // The action row's glass: the backdrop showing, small and blurred by the server.
 export const glassBackdropUrl = (url) => `${url.replace('maxWidth=1920', 'maxWidth=640')}&blur=3`
 

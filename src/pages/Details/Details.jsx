@@ -24,7 +24,7 @@ import { formatDetailReleaseDate } from '../../utils/dateFormat.js'
 import { formatDuration, getBackdropId, getImageUrl, getLogoUrl } from '../../utils/helpers.js'
 import { formatFileSize } from '../../utils/formatFileSize.js'
 import { fetchUpcomingEpisode, formatUpcomingEpisode } from '../../utils/upcomingEpisode.js'
-import { personCalendarDate, splitFilmography } from '../../utils/personCredits.js'
+import { personDateLines, splitFilmography } from '../../utils/personCredits.js'
 import { isRatableItemType, normalizeRatingStyle, ratingIntervalsOn } from '../../utils/personalRating.js'
 import { isKidsMode, kidsModeSettings } from '../../utils/kidsMode.js'
 import { sectionVisibility } from '../../utils/detailSectionLayout.js'
@@ -45,7 +45,7 @@ import { router } from '../../app/router.js'
 import { focusNav } from '../../app/focus.js'
 import { usePage } from '../../app/PageStack.jsx'
 import { COLLECTION_ITEM_TYPES, IDENTIFIABLE_TYPES, getMediaBadges, hidesMediaDescription, splitCastAndCrew } from './detailsMedia.js'
-import { backdropIntervalMs, createBackdropCycler, detailBackdropUrls, glassBackdropUrl } from './detailsBackdropCycle.js'
+import { backdropIntervalMs, borrowedBackdropUrl, createBackdropCycler, detailBackdropUrls, glassBackdropUrl } from './detailsBackdropCycle.js'
 import { shuffled } from '../../utils/shuffled.js'
 import { orderItemsByIds } from './collectionPlaylist.js'
 import { collectionTitles, mergeCollectionWithMissing } from './seerrMissingCollectionItems.js'
@@ -240,6 +240,7 @@ export default function Details(props) {
     m.companies = null
     m.upcoming = ''
     m.logo = null
+    m.personBackdrop = ''
     m.collection = {}
     m.activeTab = null
     m.settled = false
@@ -545,11 +546,18 @@ export default function Details(props) {
     const blur = backdropBlur(s)
     const opacity = Math.min(1, blur / 25)
     const scale = 0.3 + 0.7 * opacity
-    const urls = s.detailsBackdropEnabled !== false && !isPerson ? detailBackdropUrls(m.srv, it) : []
+    const themedPerson = isPerson && styleOf(it) === 'personLayout'
+    const shows = s.detailsBackdropEnabled !== false
+    let urls = shows && (!isPerson || themedPerson) ? detailBackdropUrls(m.srv, it) : []
+    // Most people have no backdrop, so a theme's person page borrows one and keeps it.
+    if (shows && themedPerson && !urls.length) {
+      if (!m.personBackdrop) m.personBackdrop = borrowedBackdropUrl(m.srv, m.lists.similar)
+      if (m.personBackdrop) urls = [m.personBackdrop]
+    }
     // Frost and Quick Look's drawer keep the first backdrop.
     const still = props.quickLook || styleOf(it) === 'v9'
     let back = backdropCycler.sync(still ? urls.slice(0, 1) : urls, s.detailsBackdropShuffle !== false, backdropIntervalMs(s.detailsBackdropIntervalMs))
-    if (it._externalBackdropUrl && s.detailsBackdropEnabled !== false) back = it._externalBackdropUrl
+    if (shows && it._externalBackdropUrl) back = it._externalBackdropUrl
     const t = theme()
     const shade = t.scrimA(opacity * (isPerson ? 0.4 : 0.8))
     const scrimUrl = scrimSrc(isPerson ? PERSON_SCRIM(t.pageRgb) : SCRIM(`${t.scrimRgb}|${t.pageRgb}`), scale)
@@ -689,9 +697,8 @@ export default function Details(props) {
       logo = { url: logoUrl, w: nw * k, h: nh * k, boxH }
     }
     const posterUrl = !isPerson ? null : it.ImageTags && it.ImageTags.Primary ? getImageUrl(server, it.Id, 'Primary', { maxHeight: 600, quality: 90 }) : it._externalPosterUrl || null
-    const birth = isPerson ? personCalendarDate(it.PremiereDate) : null
     const birthPlace = isPerson && showsSection('birthplace') && it.ProductionLocations && it.ProductionLocations.length ? it.ProductionLocations[0] : ''
-    const born = isPerson ? [birth ? birth.getFullYear() : null, birthPlace || null].filter(Boolean).join(' · ') : ''
+    const born = isPerson ? personDateLines(it.PremiereDate, it.EndDate).concat(birthPlace ? [birthPlace] : []).join(' · ') : ''
     const meta = isPerson
       ? []
       : metaPieces({
@@ -816,7 +823,9 @@ export default function Details(props) {
     const tabData = {
       item: it, settings: s, showsSection, extras, supportsMediaSourceSelection: supportsSelection, mediaSource: ms,
       collectionSections, seasons: L.seasons.length ? L.seasons : seerrSeasons, episodes: L.episodes, personMovies: filmography ? filmography.movies : [],
-      personSeries: filmography ? filmography.series : [], albumTracks: L.albumTracks, artistAlbums: L.artistAlbums,
+      personSeries: filmography ? filmography.series : [], personGuests: filmography ? filmography.guestAppearances : [],
+      personMusicVideos: filmography ? filmography.musicVideos : [], personAppearances: filmography ? filmography.appearances : [],
+      albumTracks: L.albumTracks, artistAlbums: L.artistAlbums,
       seerrAppearances: L.seerrCredits && showsSection('seerrPersonAppearances') ? seerrPersonCards(L.seerrCredits.cast, false, s) : [],
       seerrCrewCredits: L.seerrCredits && showsSection('seerrPersonCrew') ? seerrPersonCards(L.seerrCredits.crew, true, s) : [],
       collectionItems, cast, crew, studios, studioCards, chapters: showsSection('chapters') ? it.Chapters : undefined,
