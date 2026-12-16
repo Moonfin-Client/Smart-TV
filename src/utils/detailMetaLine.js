@@ -5,6 +5,7 @@
 import $L from '../services/i18n.js'
 import { DETAIL_METADATA, arrange } from './detailMetadataLayout.js'
 import { seerrPill, seriesStatusPill, upcomingPill } from '../pages/Details/statusPill.js'
+import { seasonEpisodeCode } from './episodeLabel.js'
 
 // itemCount is a playlist's entry count, episodeRating trails an episode's number, and seerr is
 // Seerr's status pills, or true for a style that draws them itself.
@@ -26,7 +27,7 @@ export const detailMetaLine = ({ item, order, hidden, year, officialRating, runt
         if (held) parts.push({ id: 'items', kind: 'text', text: $L('{count} of {total} available').replace('{count}', held.count).replace('{total}', held.total) })
         if (t === 'Season' && episodeCount) parts.push({ id: 'episodes', kind: 'text', text: $L('{count} Episodes').replace('{count}', episodeCount), count: episodeCount })
         if (t === 'Episode' && item.ParentIndexNumber != null && item.IndexNumber != null) {
-          parts.push({ id: 'episode', kind: 'text', text: `S${item.ParentIndexNumber}:E${item.IndexNumber}${episodeRating ? ` · ${episodeRating}` : ''}` })
+          parts.push({ id: 'episode', kind: 'text', text: `${seasonEpisodeCode(item)}${episodeRating ? ` · ${episodeRating}` : ''}` })
         }
         if (runtime) parts.push({ id: 'runtime', kind: 'runtime', text: runtime })
         if (runtime && endsAt) parts.push({ id: 'endsAt', kind: 'text', text: endsAt })

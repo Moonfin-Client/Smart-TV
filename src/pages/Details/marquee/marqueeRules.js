@@ -2,6 +2,7 @@
 import $L from '../../../services/i18n.js'
 import { MEDIA_STATUS, REQUEST_STATUS } from '../../../utils/seerrStatus.js'
 import { authorOf, seriesLine } from '../../../ui/components/books/bookScreens.js'
+import { episodeNumberText } from '../../../utils/episodeLabel.js'
 
 // Every other type (a track, a photo, a folder, a channel or a recording) opens on Modern, which
 // lays those out already.
@@ -95,11 +96,11 @@ export const marqueeDefaultPick = (episodes) => {
 
 export const marqueeEpisodeCode = (e) =>
   e && e.ParentIndexNumber != null && e.IndexNumber != null
-    ? $L('S{season} · E{episode}').replace('{season}', e.ParentIndexNumber).replace('{episode}', e.IndexNumber)
+    ? $L('S{season} · E{episode}').replace('{season}', e.ParentIndexNumber).replace('{episode}', episodeNumberText(e))
     : null
 
 // An episode card's title reads "E3 · Name".
-export const marqueeEpisodeTitle = (e) => (e.IndexNumber != null ? `${$L('E{episode}').replace('{episode}', e.IndexNumber)} · ${e.Name || ''}` : e.Name || '')
+export const marqueeEpisodeTitle = (e) => (e.IndexNumber != null ? `${$L('E{episode}').replace('{episode}', episodeNumberText(e))} · ${e.Name || ''}` : e.Name || '')
 
 // The ticket's stub shows a film's runtime, an episode's number, or for a show or season the episode
 // Play starts. `runtime` is the item's runtime already formatted.

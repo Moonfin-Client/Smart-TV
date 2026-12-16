@@ -7,8 +7,8 @@ import { isKidsMode } from '../utils/kidsMode.js'
 
 // Bumped whenever a card needs a field the cache used to drop, so rows saved under the old shape
 // are fetched again rather than restored with gaps.
-const STORAGE_KEY_BROWSE = 'browse_cache_v6'
-const STALE_BROWSE_KEYS = ['browse_cache_v4', 'browse_cache_v5']
+const STORAGE_KEY_BROWSE = 'browse_cache_v7'
+const STALE_BROWSE_KEYS = ['browse_cache_v4', 'browse_cache_v5', 'browse_cache_v6']
 
 export const CACHE_TTL_VOLATILE = 5 * 60 * 1000
 export const CACHE_TTL_LIBRARIES = 30 * 60 * 1000
@@ -189,6 +189,7 @@ const stripItemForCache = (item) => ({
   ParentPrimaryImageTag: item.ParentPrimaryImageTag,
   ParentIndexNumber: item.ParentIndexNumber,
   IndexNumber: item.IndexNumber,
+  IndexNumberEnd: item.IndexNumberEnd,
   ParentThumbItemId: item.ParentThumbItemId,
   ParentBackdropItemId: item.ParentBackdropItemId,
   ParentBackdropImageTags: item.ParentBackdropImageTags,
@@ -227,7 +228,8 @@ const stripItemForCache = (item) => ({
 })
 
 // Enough of the rows to tell whether a write is worth making. Resume and Next Up also fold in how
-// far through each item is, since that's the part that moves while nothing else does.
+// far through each item is, since that's the part that moves while nothing else does. An episode's
+// range counts too, since it can change without the row's shape moving.
 const cacheSignature = (rowData) =>
   rowData
     .map((row) => {
@@ -237,7 +239,7 @@ const cacheSignature = (rowData) =>
           progressSum += (item.UserData && item.UserData.PlayedPercentage) || 0
         })
       }
-      return `${row.id}:${row.items.length}:${(row.items[0] && row.items[0].Id) || ''}:${Math.round(progressSum)}`
+      return `${row.id}:${row.items.length}:${(row.items[0] && row.items[0].Id) || ''}:${Math.round(progressSum)}:${row.items.map((item) => item.IndexNumberEnd ?? '').join(',')}`
     })
     .join('|')
 

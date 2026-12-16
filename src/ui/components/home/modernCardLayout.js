@@ -1,5 +1,7 @@
 // The widths a modern home row card is laid out from.
 
+import { seasonEpisodeCode } from '../../../utils/episodeLabel.js';
+
 // Grandparents stops at the Extra Large height here, since a modern row any
 // taller no longer fits on the screen.
 const POSTER_SIZE_MULTIPLIERS = {small: 0.8, default: 1, large: 1.2, xlarge: 1.4, grandparents: 1.4};
@@ -69,7 +71,7 @@ export const getEpisodeLabels = (item) => {
 	if (!item) return null;
 	if (item.Type === 'Episode') {
 		if (!Number.isFinite(item.ParentIndexNumber) || !Number.isFinite(item.IndexNumber)) return null;
-		const short = `S${item.ParentIndexNumber}:E${item.IndexNumber}`;
+		const short = seasonEpisodeCode(item);
 		return {
 			short,
 			full: item.SeriesName ? `${short} - ${item.Name}` : short

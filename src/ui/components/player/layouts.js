@@ -4,6 +4,7 @@ import $L from '../../../services/i18n.js'
 import { fontFor } from '../../text.js'
 import { watchedPercent } from '../../../utils/episodeBrowser.js'
 import { COMPACT_PILL_H, lineCount, textWidth } from './look.js'
+import { episodeNumberText } from '../../../utils/episodeLabel.js'
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v))
 
@@ -90,7 +91,7 @@ EB.BODY_W = EB.LIST_W - 34 - EB.THUMB_W - 26
 export const episodeLine = (ep) => {
   const parts = []
   if (ep.ParentIndexNumber != null) parts.push(`${$L('Season')} ${ep.ParentIndexNumber}`)
-  parts.push(`${$L('Episode')} ${ep.IndexNumber != null ? ep.IndexNumber : '?'}`)
+  parts.push(`${$L('Episode')} ${ep.IndexNumber != null ? episodeNumberText(ep) : '?'}`)
   return parts.join(' · ')
 }
 

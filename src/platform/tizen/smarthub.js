@@ -3,6 +3,7 @@
 /* global tizen */
 
 import {getServerUrl, getUserId, getAuthHeader, getServerType, userRoutes} from '@moonfin/app/src/services/jellyfinApi';
+import {seasonEpisodeCode} from '../../utils/episodeLabel';
 
 const NEXT_UP_LIMIT = 2;
 const RESUME_LIMIT = 4;
@@ -117,10 +118,8 @@ function generateTitleJson (item) {
 		actionData.seasonid = item.SeasonId;
 		actionData.seriesid = item.SeriesId;
 
-		let seriesEpisode = '';
-		if (item.ParentIndexNumber !== undefined && item.IndexNumber !== undefined) {
-			seriesEpisode = 'S' + item.ParentIndexNumber + ':E' + item.IndexNumber + ' - ';
-		}
+		const code = seasonEpisodeCode(item);
+		const seriesEpisode = code ? code + ' - ' : '';
 
 		tile = {
 			title: seriesEpisode + item.Name,

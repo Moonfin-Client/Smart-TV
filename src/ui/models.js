@@ -1,15 +1,13 @@
 // Server items mapped once into what a card draws, so templates only read plain fields.
 import { posterUrl, thumbUrl, backdropUrl } from './images.js'
 import { fontFor } from './text.js'
+import { seasonEpisodeCode } from '../utils/episodeLabel.js'
 import { showsProgressBar } from '../utils/playedState.js'
-
-const episodeLabel = (it) =>
-  it.ParentIndexNumber != null && it.IndexNumber != null ? `S${it.ParentIndexNumber}:E${it.IndexNumber}` : ''
 
 const cardTitle = (it) => (it.Type === 'Episode' && it.SeriesName ? it.SeriesName : it.Name || '')
 
 const cardSubtitle = (it) => {
-  if (it.Type === 'Episode') return [episodeLabel(it), it.Name].filter(Boolean).join(' ')
+  if (it.Type === 'Episode') return [seasonEpisodeCode(it), it.Name].filter(Boolean).join(' ')
   if (it.Type === 'MusicAlbum') return it.AlbumArtist || (it.Artists && it.Artists[0]) || ''
   if (it.ProductionYear) return String(it.ProductionYear)
   return ''

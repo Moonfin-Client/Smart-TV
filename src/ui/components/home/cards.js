@@ -19,6 +19,7 @@ import { classicEpisodeArtwork, modernCardImageUrl, requestedArtwork } from './c
 import { typeBadge } from '../seerr/look.js'
 import { isLiveTvProgram } from '../../../utils/liveTvLibrary.js'
 import { libraryTile } from '../../../utils/libraryLook.js'
+import { seasonEpisodeCode } from '../../../utils/episodeLabel.js'
 
 const formatRuntime = (ticks) => {
   if (!isFinite(ticks) || ticks <= 0) return ''
@@ -282,11 +283,13 @@ export const classicCard = (it, i, { s, cardType, imageType, hideProgress, hideC
   else if (externalPoster) image = toAbsoluteImageUrl(externalPoster, serverUrl)
 
   const title = it.Type === 'Episode' || it.Type === 'Season' ? it.SeriesName || it.Name || '' : it.Name || ''
+  const code = it.Type === 'Episode' ? seasonEpisodeCode(it) : ''
+  // Without a code the episode's name still goes under the series name.
   const episodeInfo =
-    it.Type === 'Episode' && it.ParentIndexNumber !== undefined
-      ? `S${it.ParentIndexNumber}:E${it.IndexNumber} - ${it.Name}`
-      : it.Type === 'Season' && it.SeriesName
-        ? it.Name
+    it.Type === 'Episode' && code
+      ? `${code} - ${it.Name}`
+      : (it.Type === 'Episode' || it.Type === 'Season') && it.SeriesName
+        ? it.Name || ''
         : ''
   const musicInfo =
     it.Type === 'MusicAlbum'
