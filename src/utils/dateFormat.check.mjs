@@ -27,4 +27,9 @@ assert.equal(formatDetailReleaseDate({ ProductionYear: 1999, PremiereDate: 'not-
 assert.equal(formatDetailReleaseDate({ ProductionYear: 1999, PremiereDate: '0001-01-01T00:00:00.0000000Z' }, { showFullDate: true, dateFormat: 'monthDay' }), '1999')
 assert.equal(formatDetailReleaseDate({}, { showFullDate: true, dateFormat: 'monthDay' }), '')
 
+// Seerr gives a bare day, whatever the time zone.
+const { formatDate } = await import('./seerrBadges.js')
+assert.equal(formatDate('2023-08-22'), 'August 22, 2023')
+assert.equal(formatDate(''), null)
+
 console.log('dateFormat ok')

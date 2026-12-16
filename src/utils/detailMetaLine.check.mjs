@@ -14,6 +14,8 @@ assert.equal(ids(detailMetaLine({ ...movie, order: ['genres', 'year'], hidden: [
 const series = detailMetaLine({ ...movie, item: { Type: 'Series', Status: 'Ended' }, seasonCount: 2 })
 assert.equal(ids(series), 'year parentalRating seasons status genres seerr', 'A series counts its seasons and has no runtime')
 assert.equal(series[2].count, 2)
+const counted = (type, counts) => detailMetaLine({ item: { Type: type }, ...counts })[0].text
+assert.equal([counted('Series', { seasonCount: 1 }), counted('Series', { seasonCount: 2 }), counted('Season', { episodeCount: 1 }), counted('Season', { episodeCount: 8 })].join(' | '), '1 Season | 2 Seasons | 1 Episode | 8 Episodes', 'One season or episode reads singular')
 assert.equal(ids(detailMetaLine({ item: { Type: 'Season' }, episodeCount: 8, runtime: '45m' })), 'episodes runtime', 'A season counts its episodes')
 const episode = detailMetaLine({ item: { Type: 'Episode', ParentIndexNumber: 1, IndexNumber: 2 }, episodeRating: '8.1' })
 assert.equal(episode[0].text, 'S1:E2 · 8.1', "An episode's number carries its rating")

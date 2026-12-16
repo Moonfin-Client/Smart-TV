@@ -18,9 +18,11 @@ registerHooks({
     return next(url, url.endsWith('.json') ? { ...ctx, importAttributes: { type: 'json' } } : ctx)
   },
 })
+// West of UTC, where a bare day read as midnight UTC is the day before.
+process.env.TZ = 'America/New_York'
 let now = Date.parse('2026-01-01T00:00:00Z')
 Date.now = () => now
-const { fetchUpcomingEpisode } = await import('./upcomingEpisode.js')
+const { fetchUpcomingEpisode, formatUpcomingEpisode } = await import('./upcomingEpisode.js')
 const series = (id) => ({ item: { Type: 'Series', Id: id, ProviderIds: { Tvdb: id } } })
 
 // Details pages opening together share one read.
@@ -43,4 +45,11 @@ assert.equal(calls.calendar, 2)
 now += 60 * 1000
 await fetchUpcomingEpisode(series('7'))
 assert.equal(calls.calendar, 3)
+
+const today = new Date(2026, 0, 1, 12)
+const next = (airDate) => formatUpcomingEpisode({ airDate, seasonNumber: 2, episodeNumber: 1 }, today)
+assert.equal(next('2026-01-20'), 'Next: Jan 20 (S2:E1)', "TMDB's bare day is that day")
+assert.equal(next('2026-01-01'), 'Next: Today (S2:E1)')
+assert.equal(next('2026-01-21T02:00:00Z'), 'Next: Jan 20 (S2:E1)', "while Sonarr's instant reads in local time")
+assert.equal(next('soon'), null)
 console.log('upcomingEpisode ok')

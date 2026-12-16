@@ -66,8 +66,8 @@ export const getStatusPills = (hdStatus, status4k, hdDeclined, fourKDeclined) =>
 export const formatDate = (dateStr) => {
 	if (!dateStr) return null;
 	try {
-		const date = new Date(dateStr);
-		return localeDate(date, {year: 'numeric', month: 'long', day: 'numeric'});
+		// Seerr's dates are bare days, which JavaScript reads as midnight UTC
+		return localeDate(new Date(dateStr), {year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC'});
 	} catch {
 		return null;
 	}

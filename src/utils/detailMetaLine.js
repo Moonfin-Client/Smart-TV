@@ -19,13 +19,13 @@ export const detailMetaLine = ({ item, order, hidden, year, officialRating, runt
         return officialRating ? [{ id, kind: 'text', text: officialRating }] : []
       case 'runtimeAndSeasons': {
         // A series runs for as long as it runs, so the runtime of one episode says nothing.
-        if (t === 'Series') return seasonCount ? [{ id: 'seasons', kind: 'text', text: $L('{count} Seasons').replace('{count}', seasonCount), count: seasonCount }] : []
+        if (t === 'Series') return seasonCount ? [{ id: 'seasons', kind: 'text', text: seasonCount === 1 ? $L('1 Season') : $L('{count} Seasons').replace('{count}', seasonCount), count: seasonCount }] : []
         const parts = []
         if (t === 'Playlist' && itemCount != null) parts.push({ id: 'items', kind: 'text', text: `${itemCount} ${itemCount !== 1 ? $L('Items') : $L('Item')}` })
         // A collection only Seerr knows says how much of it the library holds.
         const held = t === 'BoxSet' && item._seerrAvailable
         if (held) parts.push({ id: 'items', kind: 'text', text: $L('{count} of {total} available').replace('{count}', held.count).replace('{total}', held.total) })
-        if (t === 'Season' && episodeCount) parts.push({ id: 'episodes', kind: 'text', text: $L('{count} Episodes').replace('{count}', episodeCount), count: episodeCount })
+        if (t === 'Season' && episodeCount) parts.push({ id: 'episodes', kind: 'text', text: episodeCount === 1 ? `1 ${$L('Episode')}` : $L('{count} Episodes').replace('{count}', episodeCount), count: episodeCount })
         if (t === 'Episode' && item.ParentIndexNumber != null && item.IndexNumber != null) {
           parts.push({ id: 'episode', kind: 'text', text: `${seasonEpisodeCode(item)}${episodeRating ? ` · ${episodeRating}` : ''}` })
         }

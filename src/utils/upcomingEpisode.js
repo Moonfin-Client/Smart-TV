@@ -4,6 +4,7 @@ import {episodeCode} from './episodeLabel';
 import {fetchWithTimeout} from './fetchTimeout';
 import {arrBaseUrl, isoDate, pickDefaultServer} from './arrServers';
 import {moonbaseEndpoint} from '../services/moonbaseEndpoint';
+import {parseAirDate} from './serverDate.js';
 
 const DAYS = [
 	'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'
@@ -16,8 +17,8 @@ const MONTHS = [
 export const formatUpcomingEpisode = (info, now = new Date()) => {
 	if (!info || !info.airDate) return null;
 	const {airDate, seasonNumber, episodeNumber} = info;
-	const target = new Date(airDate);
-	if (Number.isNaN(target.getTime())) return null;
+	const target = parseAirDate(airDate);
+	if (!target) return null;
 
 	const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
 	const targetDay = new Date(target.getFullYear(), target.getMonth(), target.getDate());
@@ -93,8 +94,8 @@ const readSonarrCalendar = async () => {
 
 		const air = ep.airDateUtc || ep.airDate;
 		if (!air) continue;
-		const airDate = new Date(air);
-		if (Number.isNaN(airDate.getTime()) || airDate < today) continue;
+		const airDate = parseAirDate(air);
+		if (!airDate || airDate < today) continue;
 
 		const info = {
 			seasonNumber: ep.seasonNumber ?? 1,
