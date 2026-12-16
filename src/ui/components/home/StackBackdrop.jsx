@@ -2,13 +2,12 @@ import { For, createEffect, createMemo, createSignal, onCleanup } from 'solid-js
 import BackdropLayer from '../shell/BackdropLayer.jsx'
 import { homeBackdropStyle } from '../../../utils/homeBackdropStyle.js'
 import { usePage } from '../../../app/PageStack.jsx'
+import { isRoku } from '../../../platform.js'
 
 // The backdrop behind a page of Home's rows. A `hole` cleared for a video under the canvas (the Aya
 // bar's frame, a card preview) is drawn around as four bands, with its rounded corners in the page
 // color under the scrim. `clear` fades the whole backdrop out. `url` is the picture, and the page's
-// settings `s` and `look` give its placement, blur and colors. While the backdrop covers the whole
-// screen (no hole, not faded, its page on top), the canvas's clear paints its page color in place
-// of a quad (BackdropLayer's `fill`); it waits for a fade back in to end, since the clear can't fade.
+// settings `s` and `look` give its placement, blur and colors.
 
 const bandsAround = (h) => {
   if (!h) return [{ k: 'all', x: 0, y: 0, w: 1920, h: 1080 }]
@@ -19,8 +18,6 @@ const bandsAround = (h) => {
     { k: 'r', x: h.x + h.w, y: h.y, w: 1920 - h.x - h.w, h: h.h },
   ]
 }
-
-const FADE_MS = 250
 
 const cornersOf = (h) => {
   if (!h) return []
@@ -33,20 +30,22 @@ const cornersOf = (h) => {
   ].map((c) => ({ ...c, r, shader: ['holePunch', { x: c.hx, y: c.hy, w: r * 2, h: r * 2, radius: r }] }))
 }
 
+const FADE_MS = 250
+
 export default function StackBackdrop(props) {
   const bands = createMemo(() => bandsAround(props.hole))
   const corners = createMemo(() => cornersOf(props.hole))
   const page = usePage()
-  const covers = () => !props.hole && !props.clear && (page ? page.active() : true)
-  const [fill, setFill] = createSignal(covers())
-  let wait = null
+  // Roku's renderer has no clear color to set.
+  const covers = createMemo(() => !isRoku() && !props.hole && !props.clear && page.active())
+  const [settled, setSettled] = createSignal(false)
   createEffect(() => {
-    const on = covers()
-    clearTimeout(wait)
-    if (!on) setFill(false)
-    else if (!fill()) wait = setTimeout(() => setFill(true), FADE_MS)
+    setSettled(false)
+    if (!covers()) return
+    // The canvas's clear can't fade, so it takes over well after a fade back in has ended.
+    const wait = setTimeout(() => setSettled(true), FADE_MS * 2)
+    onCleanup(() => clearTimeout(wait))
   })
-  onCleanup(() => clearTimeout(wait))
   return (
     <view width={1920} height={1080} alpha={props.clear ? 0 : 1} transition={{ alpha: { duration: FADE_MS } }}>
       <For each={bands()}>
@@ -61,7 +60,7 @@ export default function StackBackdrop(props) {
                 scrim={props.look.scrim}
                 instant={b.k !== 'all'}
                 flat={props.look.holeCorner}
-                fill={fill() && b.k === 'all' && !props.hole}
+                fill={covers() && settled()}
               />
             </view>
           </view>

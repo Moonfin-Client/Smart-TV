@@ -1335,11 +1335,8 @@ for (const [name, from] of [['Border', 'resGap'], ['RoundedWithBorder', 'resGap'
   )
 }
 
-// The rounded-with-border shader worked out its corner and border distances for every pixel of
-// the quad, though a pixel further inside than the largest corner radius always comes out as the
-// picture itself. On Fire TV that math across Home's card art held a moving frame to 46 fps where
-// the plain shader made 60. A pixel that deep in the node (and in the border's inner edge, with a
-// border) now takes the picture as is; corners, edges and borders go the long way as before.
+// A pixel further inside the card and its border than the largest corner radius is always the picture
+// itself, so it skips the corner and border math, which is costly across a screen of card art.
 patch(
   core + 'shaders/webgl/RoundedWithBorder.js',
   '/* moonfin: interior fast path */',

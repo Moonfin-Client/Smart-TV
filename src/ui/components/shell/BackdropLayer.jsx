@@ -1,11 +1,11 @@
 import { Show, createEffect, createMemo, createSignal, on, onCleanup } from 'solid-js'
+import { getRenderer } from '@solidtv/solid'
 import { serverBlurredUrl } from '../../../utils/serverBlur.js'
 import { scrimSrc } from '../../../utils/scrimImage.js'
 import { theme } from '../../theme.js'
-import { rgbTriplet } from '../../themeColor.js'
+import { hex, rgbTriplet } from '../../themeColor.js'
 import { shownColor } from './pageColor.js'
 import { backdropFill } from './backdropFill.js'
-import { setClearFill } from '../../clearFill.js'
 
 // Two layers that cross fade to the focused title's backdrop half a second after focus settles,
 // placed full screen, in the top right corner or along the top, under the theme's scrim. The corner
@@ -17,11 +17,8 @@ import { setClearFill } from '../../clearFill.js'
 // Home also passes `bg` and `scrim` (the page color and the scrim, the theme's by default),
 // `instant` to show the picture at once for a copy joining one already showing it, and `flat`: the
 // page color under the scrim as one opaque color, which the backdrop then draws itself, as one
-// layer where the page and the scrim were two. With `fill` too (the backdrop covers the whole screen
-// and nothing plays under it), the canvas's clear paints the color under the picture instead of a
-// quad (ui/clearFill.js), and a black scrim over a full-screen picture becomes a darker tint on the
-// picture: page color under the scrim as the clear, the picture times (1 - the scrim's alpha) over
-// it, which is the same color at every step of a fade. That leaves one layer of fill, or none.
+// layer where the page and the scrim were two. `fill`, for a backdrop that covers the whole screen
+// with no video under it, hands those layers to the canvas's clear (backdropFill.js).
 const DEBOUNCE_MS = 500
 // The edge fade's stops, as the cover's strength at each offset.
 const FADE = [[0, 1], [0.12, 0.85], [0.3, 0.5], [0.48, 0.15], [0.6, 0], [1, 0]]
@@ -106,10 +103,12 @@ export default function BackdropLayer(props) {
     setPending('')
   }
 
+  const picture = createMemo(() => !!(a() || b()))
+
   // Page color over the page draws nothing, so the covers wait for a first picture. Carousel and
   // Modern rows never show one, and the two covers were a screen of fill on every frame.
   const covers = createMemo(() => {
-    if (!a() && !b()) return []
+    if (!picture()) return []
     const rgb = rgbTriplet(bg())
     const bx = box()
     if (props.placement === 'corner') {
@@ -121,13 +120,15 @@ export default function BackdropLayer(props) {
     if (props.placement === 'top') return [{ x: 0, y: 0, w: 1920, h: 540, src: fadeSrc('top', rgb) }]
     return []
   })
-  const picture = () => !!(a() || b())
 
-  const look = () =>
-    backdropFill({ fill: props.fill, flat: props.flat, picture: picture(), cover: box() === BOXES.fullScreen, bg: bg(), scrim: scrim() })
-  const owner = {}
-  createEffect(() => setClearFill(owner, look().clear))
-  onCleanup(() => setClearFill(owner, null))
+  const look = createMemo(() =>
+    backdropFill({ fill: props.fill, flat: props.flat, picture: picture(), cover: box() === BOXES.fullScreen, bg: bg(), scrim: scrim() }),
+  )
+  createEffect(() => {
+    if (!look().clear) return
+    getRenderer().setClearColor(hex(look().clear))
+    onCleanup(() => getRenderer().setClearColor(0))
+  })
 
   return (
     <view width={1920} height={1080}>
@@ -170,7 +171,6 @@ export default function BackdropLayer(props) {
         </Show>
       </view>
       <view>
-        {/* With no picture the flat color covers this half anyway, and the clear may be standing in for it. */}
         <Show when={props.placement === 'top' && picture()}>
           <view y={540} width={1920} height={540} color={bg()} />
         </Show>
