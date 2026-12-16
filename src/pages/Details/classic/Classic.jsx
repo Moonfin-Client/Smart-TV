@@ -76,6 +76,7 @@ const classicTokens = () => {
     accentSecondary: t.accentSecondary,
     accentTitles: t.accentTitles,
     edgeGlow: t.edgeGlow,
+    outlinePanels: t.outlinePanels,
     titleGlow: t.titleGlow,
     displayFace: hasDisplayFace(),
     titleSpacing: displaySpacing(),

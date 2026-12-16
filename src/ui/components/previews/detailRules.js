@@ -6,6 +6,7 @@ import { arrange, countSplit, applyButtonLimit, DETAIL_BUTTONS, DETAIL_ORDER_KEY
 import { DETAIL_METADATA, DETAIL_METADATA_ORDER_KEY, DETAIL_METADATA_HIDDEN_KEY } from '../../../utils/detailMetadataLayout.js'
 import { formatDetailReleaseDate } from '../../../utils/dateFormat.js'
 import { formatFileSize } from '../../../utils/formatFileSize.js'
+import { blurStep } from '../../../utils/blurScale.js'
 import { normalizeRatingStyle, ratingIntervalsOn } from '../../../utils/personalRating.js'
 import { getServerType } from '../../../services/jellyfinApi.js'
 import { getMediaBadges } from '../../../pages/Details/detailsMedia.js'
@@ -49,7 +50,7 @@ export const detailTech = (s) => (s.detailShowTechnicalDetails ? { badges: getMe
 
 // The styles after Classic read Background Blur as how far the artwork is darkened.
 export const detailWash = (s) => {
-  const factor = Math.min(1, Math.max(0, Number(s.backdropBlurDetail != null ? s.backdropBlurDetail : 20) / 25))
+  const factor = blurStep(s.backdropBlurDetail) / 25
   return { alpha: factor * 0.8, gradientScale: 0.3 + 0.7 * factor }
 }
 

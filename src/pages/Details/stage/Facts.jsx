@@ -6,7 +6,7 @@ import { cssShift, fontFor, themeSpacing, uiFont } from '../../../ui/text.js'
 import { hex } from '../../../ui/color.js'
 import { factsWeight } from '../premiere/premiereRules.js'
 import { pointerFocus } from '../../../app/pointer.js'
-import { theme } from '../../../ui/theme.js'
+import { factsPanel, theme } from '../../../ui/theme.js'
 
 // The people and studios behind a title, one cell each. A cell takes focus first, and OK opens it
 // so its names can be picked, holding focus there until Back closes it. The crew list merges a
@@ -206,7 +206,7 @@ export default function StageFacts(props) {
       }}
       onBack={() => close()}
     >
-      <view width={box().w} height={box().h} borderRadius={20} color={theme().os(0.03)} border={{ width: 1, color: hex(theme().os(0.06)) }} />
+      <view width={box().w} height={box().h} borderRadius={20} color={factsPanel().color} border={{ width: factsPanel().bw, color: hex(factsPanel().bc) }} />
       <view
         width={box().w}
         height={box().h}
@@ -222,7 +222,7 @@ export default function StageFacts(props) {
             const c = () => cellList.at(k)
             return (
               <view x={c().x} y={1} width={c().w} height={box().h - 2}>
-                <view alpha={c().i ? 1 : 0} width={1} height={box().h - 2} color={theme().os(0.08)} />
+                <view alpha={c().i ? 1 : 0} width={1} height={box().h - 2} color={theme().outlinePanels ? theme().accentA(0.8) : theme().os(0.08)} />
                 <view
                   alpha={cellOn(c().i) ? 1 : 0}
                   width={c().w}
@@ -246,7 +246,14 @@ export default function StageFacts(props) {
             const on = () => nameOn(n())
             return (
               <view x={n().x} y={n().y} width={n().w} height={NAME_H}>
-                <view width={n().w} height={NAME_H} borderRadius={13} color={theme().os(0.04)} border={{ width: 2, color: hex(theme().os(0.1)) }} alpha={on() ? 0 : 1} />
+                <view
+                  width={n().w}
+                  height={NAME_H}
+                  borderRadius={13}
+                  color={theme().os(0.04)}
+                  border={{ width: 2, color: hex(theme().outlinePanels ? theme().accentA(0.3) : theme().os(0.1)) }}
+                  alpha={on() ? 0 : 1}
+                />
                 <view width={n().w} height={NAME_H} borderRadius={13} color={theme().accentA(0.15)} border={{ width: 2, color: hex(t().focus) }} alpha={on() ? 1 : 0} />
                 <text
                   x={19}

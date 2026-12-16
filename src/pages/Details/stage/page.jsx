@@ -1,6 +1,7 @@
 import { createSignal, untrack } from 'solid-js'
 import { activeElement } from '@solidtv/solid'
 import { serverBlurredUrl } from '../../../utils/serverBlur.js'
+import { blurStep } from '../../../utils/blurScale.js'
 import { softBackdrop } from '../../../services/softBackdrop.js'
 import { cssShift, themeSpacing } from '../../../ui/text.js'
 import { hex } from '../../../ui/color.js'
@@ -63,17 +64,17 @@ export const createBlur = () => {
   return { backdrop, show }
 }
 
-export const backdropBlur = (s) => Number(s.backdropBlurDetail != null ? s.backdropBlurDetail : 20)
+export const backdropBlur = (s) => blurStep(s.backdropBlurDetail)
 
 // The page's backdrop and the scrim over it.
 export const createBackdrop = () => {
   const { backdrop, show } = createBlur()
   const [scrim, setScrim] = createSignal('#00000000')
-  const paintBackdrop = (v) => {
+  const paintBackdrop = (v, placed = false) => {
     const s = v.settings
     const blur = backdropBlur(s)
     show(s.detailsBackdropEnabled !== false ? v.backdropUrl : '', blur)
-    setScrim(theme().isLight ? rgba(theme().page, 0.8) : theme().scrimA(stageScrimAlpha(blur)))
+    setScrim(!placed && theme().isLight ? rgba(theme().page, 0.8) : theme().scrimA(stageScrimAlpha(blur)))
   }
   return { backdrop, scrim, paintBackdrop }
 }

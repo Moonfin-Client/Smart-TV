@@ -1,4 +1,5 @@
 import {ACTIONS, NAVBAR} from '../stage/stageRules';
+import {blurStep} from '../../../utils/blurScale.js';
 
 // Where a press leaves a stop for. The sections run down the page in order. Down from the buttons
 // enters the first, Up from the first goes back to the buttons, and the last keeps a Down. Up from
@@ -21,7 +22,7 @@ export const factsWeight = (names) => Math.min(60, Math.max(20, names.reduce((su
 
 // How much the backdrop darkens toward its edges and its foot. The opacity slider deepens it rather
 // than blurring the picture, which is the point of this style.
-export const premiereDim = (blurAmount) => 0.6 + (Math.min(25, Math.max(0, Number(blurAmount ?? 20))) / 25) * 0.4;
+export const premiereDim = (blurAmount) => 0.6 + (blurStep(blurAmount) / 25) * 0.4;
 
 // scrimStyle caches by the layers it's handed, so the same background and dim always hand back the
 // same layers rather than baking a new copy for every page opened.

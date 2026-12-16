@@ -397,7 +397,7 @@ export default function ClassicRow(props) {
     const c = () => p.c
     return (
       <view x={c().x} width={c().w} height={171}>
-        <view width={c().w} height={171} borderRadius={sq(8)} color={t().os(0.06)} />
+        <view width={c().w} height={171} borderRadius={sq(8)} color={t().outlinePanels ? '#00000000' : t().os(0.06)} />
         <Still c={c()} w={300} h={169} r={sq(7)} />
         <StillLabels x={1} y={1} w={300} h={169} item={c().item} />
         <text letterSpacing={sp()} x={321} y={c().nameY + 1.5} fontFamily={c().nameFont} fontSize={18} lineHeight={33} maxWidth={c().textW || 1} maxLines={1} color={theme().os(0.95)}>
@@ -450,7 +450,7 @@ export default function ClassicRow(props) {
     return (
       <view x={c().x} width={c().w} height={c().h}>
         <view alpha={edgeOn() ? 1 : 0} width={c().w} height={c().h} borderRadius={sq(12)} color="#00000000" shadow={edge().glow} />
-        <view width={c().w} height={c().h} borderRadius={sq(12)} color={t().os(p.on ? 0.08 : 0.04)} />
+        <view width={c().w} height={c().h} borderRadius={sq(12)} color={t().outlinePanels ? '#00000000' : t().os(p.on ? 0.08 : 0.04)} />
         <Still c={c()} w={340} h={c().thumbH} r={0} dy={0} />
         <Mark show={c().played} x={305} fill={t().badgeWatched} icon="icons/cls_check.webp" />
         <Mark show={c().fav} x={9} fill={t().recordingActive} ring icon="icons/cls_heart.webp" />

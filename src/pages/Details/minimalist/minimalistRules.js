@@ -1,6 +1,7 @@
 import $L from '../../../services/i18n.js';
 
 import {getImageUrl} from '../../../utils/helpers';
+import {blurStep} from '../../../utils/blurScale.js';
 import {seriesThumbUrl} from '../detailsMedia';
 import {getExtraCategoryLabel, groupExtrasByCategory} from '../extraCategories';
 
@@ -58,7 +59,7 @@ const MIN_ALPHA = 0.35;
 const MAX_ALPHA = 0.85;
 
 export const minimalistScrimAlpha = (blurAmount) => {
-	const factor = Math.min(1, Math.max(0, Number(blurAmount ?? 20) / 25));
+	const factor = blurStep(blurAmount) / 25;
 	return MIN_ALPHA + factor * (MAX_ALPHA - MIN_ALPHA);
 };
 

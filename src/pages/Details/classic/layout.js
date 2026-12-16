@@ -10,7 +10,7 @@ import { drawAnimePills } from '../detailMarks.js'
 import { PILL_H } from '../../../ui/components/player/animePills.js'
 import { scrimFor } from '../../../utils/scrimImage.js'
 import { rgbTriplet } from '../../../ui/themeColor.js'
-import { theme } from '../../../ui/theme.js'
+import { factsPanel, theme } from '../../../ui/theme.js'
 import { seasonEpisodeCode } from '../../../utils/episodeLabel.js'
 
 export const PAD_TOP = 116
@@ -363,11 +363,12 @@ export const metadataCells = (item, showsCrew, showsStudios) => {
 }
 
 export const layoutMetadata = (out, cells, left, contentW, top) => {
-  rect(out, { k: 'metaBox', x: left, y: top, w: contentW, h: 100, r: 12, color: theme().os(0.03), bw: 1, bc: theme().os(0.06) })
+  const t = theme()
+  rect(out, { k: 'metaBox', x: left, y: top, w: contentW, h: 100, r: 12, ...factsPanel() })
   const cw = (contentW - 2) / cells.length
   cells.forEach((c, i) => {
     const x = left + 1 + i * cw
-    if (i < cells.length - 1) rect(out, { k: `metaSep${i}`, x: Math.round(x + cw - 1), y: top + 1, w: 1, h: 98, color: theme().os(0.15) })
+    if (i < cells.length - 1) rect(out, { k: `metaSep${i}`, x: Math.round(x + cw - 1), y: top + 1, w: 1, h: 98, color: t.outlinePanels ? t.accentA(0.8) : t.os(0.15) })
     text(out, `metaL${i}`, x + 20, top + 15, String(c.label).toUpperCase(), 15, 'bold', theme().os(0.4), { ls: 0.5 })
     const vw = cw - 40 - (i < cells.length - 1 ? 1 : 0)
     text(out, `metaV${i}`, x + 20, top + 52, clip(c.value, 19, 'regular', vw), 19, 'regular', theme().os(0.85), { maxw: vw + 20 })

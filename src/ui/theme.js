@@ -13,6 +13,12 @@ import { hex2, lc, rgba, rgbTriplet, shadowColor } from './themeColor.js'
 
 export { lc, rgba, shadowColor }
 
+// The fill and edge of the details pages' facts panel, an accent outline over a clear fill where the theme asks for one.
+export const factsPanel = () => {
+  const t = theme()
+  return t.outlinePanels ? { color: rgba(t.background, 0.25), bw: 1.2, bc: t.accentA(0.95) } : { color: t.os(0.03), bw: 1, bc: t.os(0.06) }
+}
+
 // Ink for text on a fill, black on a bright one and white on a dim one (themeSpec's inkOn).
 const inkOn = (argb, a) => (relativeLuminance(argb) > 0.179 ? rgba('#000000', a) : rgba('#ffffff', a))
 // Core's grid button takes black ink once Flutter's brightness estimate reads the fill as light.
@@ -110,6 +116,7 @@ const build = (s) => {
     transparentNavbarSurface: theme.transparentNavbarSurface,
     accentTitles: theme.accentTitles,
     edgeGlow: theme.edgeGlow,
+    outlinePanels: theme.outlinePanels,
     navSurface: theme.navSurface,
     // How much a focused card grows, or null for each card's own growth.
     cardFocusScale: theme.card.focusScale,
@@ -166,8 +173,8 @@ const build = (s) => {
     recordingActive: lc(c.recordingActive),
     recordingScheduled: lc(c.recordingScheduled),
     error: lc(c.error || '#FFCF6679'),
-    // A card's own fill, surfaceVariant when the theme doesn't set one.
-    card: lc(c.card || c.surfaceVariant),
+    // A card's own fill, the theme's surface when it doesn't set one.
+    card: lc(c.card || c.surface),
     status: {
       available: lc(theme.semantic.statusAvailable),
       requested: lc(theme.semantic.statusRequested),

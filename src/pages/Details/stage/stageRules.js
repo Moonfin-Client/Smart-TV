@@ -3,6 +3,7 @@ import $L from '../../../services/i18n.js';
 import {DETAIL_HIDDEN_KEY, hiddenSet} from '../../../utils/buttonLayout';
 import {formatDuration, getImageUrl} from '../../../utils/helpers';
 import {seasonEpisodeCode} from '../../../utils/episodeLabel';
+import {blurStep} from '../../../utils/blurScale.js';
 
 // The item types Stage, Premiere, Quick Look and Frost draw. Everything else, a person, an album or a
 // playlist, goes to Modern, which already knows how to lay those out.
@@ -31,7 +32,7 @@ export const STAGE_BUTTON_CAP = 5;
 // The page sits on the picture rather than beside it, so the darkening keeps a floor even with the
 // opacity slider at the bottom.
 export const stageScrimAlpha = (blurAmount) =>
-	0.55 + Math.min(1, Math.max(0, Number(blurAmount ?? 20) / 25)) * 0.3;
+	0.55 + (blurStep(blurAmount) / 25) * 0.3;
 
 const SERIES_PART = ['Season', 'Episode'];
 

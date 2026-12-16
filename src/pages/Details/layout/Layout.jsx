@@ -2,7 +2,7 @@ import { Index, Show, batch, createSignal, mergeProps, untrack } from 'solid-js'
 import { activeElement } from '@solidtv/solid'
 import Draw from '../stage/Draw.jsx'
 import { emptyList, finishList } from '../stage/Draw.js'
-import StyledActions from '../stage/Actions.jsx'
+import StyledActions, { startRowFits } from '../stage/Actions.jsx'
 import StageRail from '../stage/Rail.jsx'
 import StageChips from '../stage/Chips.jsx'
 import StageFacts, { factGroups } from '../stage/Facts.jsx'
@@ -19,7 +19,7 @@ import { hex } from '../../../ui/color.js'
 import { usePage } from '../../../app/PageStack.jsx'
 import { all } from '../../../state/settings.js'
 import { actionRow } from '../modern/actions.js'
-import { STAGE_BUTTON_CAP, alignDelta, stageTrackChoices, trackProps } from '../stage/stageRules.js'
+import { alignDelta, stageTrackChoices, trackProps } from '../stage/stageRules.js'
 import { collectionStops, personStops, rowStops, seerrCollectionStop, seerrSeasonsStop } from '../stage/stops.js'
 import { seerrBlock } from '../stage/seerrBlock.js'
 import { infoBlock, overviewBlock, posterBlock, titleBlock } from '../stage/blocks.js'
@@ -31,6 +31,8 @@ import {
 } from '../stage/page.jsx'
 import { pageToolbar } from '../toolbar.js'
 import { treeFocus } from './treeFocus.js'
+import { scrimFor, scrimSrc } from '../../../utils/scrimImage.js'
+import { rgbTriplet } from '../../../ui/themeColor.js'
 
 // A page as the active theme's tree lays it out: the details screen, or a person with `screen` set
 // to 'person'. Its blocks are Stage's parts, so the loading, the rails, the chips and Seerr's panels
@@ -57,6 +59,11 @@ const wrapOf = (clip) => {
   return { wx: lo, ww: Math.max(0, Math.min(clip[1], 3840) - lo), clip: true }
 }
 const NONE = { x: 0, y: 0, show: false, ...OPEN_WRAP }
+// A backdrop's gradient scrims, baked once for each color and side
+const FADE = scrimFor((key) => {
+  const [rgb, side] = key.split('|')
+  return [side === 'bottom' ? { to: 'bottom', rgb, stops: [[0.2, 0], [1, 1]] } : { to: 'right', rgb, stops: [[0, 1], [0.75, 0]] }]
+})
 const NO_OV = { ...NONE, text: '', font: 'roboto', box: null }
 const NO_BACK = { ...NONE, w: 0, h: 0 }
 const NO_PANEL = { ...NONE, list: emptyList(), chip: NO_CHIP, box: NO_BOX }
@@ -167,7 +174,7 @@ export default function Layout(props) {
       }
       m.v = v
       setPainted(true)
-      paintBackdrop(v)
+      paintBackdrop(v, Boolean(placed().backdrop))
       layout()
     })
 
@@ -306,12 +313,12 @@ export default function Layout(props) {
       m.boxes = laidWidths.byPath
       m.L = L
       m.pageW = pageW
-      // Play and as many circles as fit the cell, with the rest behind the ellipsis
+      // Play and as many circles as fit the cell, up to the viewer's limit, with the rest behind the ellipsis
       const actW = laidWidths.byBlock.actions || pageW
-      const fit = actW >= NARROW_ACTIONS ? STAGE_BUTTON_CAP : 1 + Math.floor((actW + 14.66) / 100.66)
-      const row = personRow
-        ? { buttons: personRow, behind: [] }
-        : actionRow(v.actionInput, { omitTrackButtons: true, buttonCap: Math.max(2, Math.min(STAGE_BUTTON_CAP, fit)), overflowAsMenu: true, longLabels: true })
+      const rowOf = (fit) => actionRow(v.actionInput, { omitTrackButtons: true, buttonCap: Math.max(2, fit), overflowAsMenu: true, longLabels: true })
+      let row = personRow ? { buttons: personRow, behind: [] } : rowOf(actW >= NARROW_ACTIONS ? OPEN : 1 + Math.floor((actW + 14.66) / 100.66))
+      // A wide cell's labeled Play takes the room its label needs, so the circles are counted after it
+      if (!personRow && actW >= NARROW_ACTIONS && row.buttons.length) row = rowOf(startRowFits(row.buttons[0], actW))
       m.behind = row.behind
       m.buttons = row.buttons
       p.setBehind(row.behind)
@@ -524,14 +531,17 @@ export default function Layout(props) {
   // The overview, the reviews and Seerr's panels hand the arrows they don't use on to here
   const handsOn = () => zone() === OVERVIEW_ID || zone() === REVIEWS_ID || isPanel(zone())
 
+  // The scrim color at the backdrop's strength. Bottom is clear down to a fifth of the way and full
+  // at the bottom, and start is full at the start side and clear three quarters across.
   const scrimView = () => {
     const b = back()
     const base = { x: b.x - b.wx, y: b.y, width: b.w, height: b.h, borderRadius: CARD_RADIUS }
-    const page0 = rgba(theme().page, 0)
     const scrimKind = shape().scrimKind
-    if (scrimKind === 'bottom') return { ...base, colorTop: page0, colorBottom: theme().page }
-    if (scrimKind === 'start') return { ...base, colorLeft: theme().page, colorRight: page0 }
-    return { ...base, color: scrim() }
+    const c = scrim()
+    if (scrimKind !== 'bottom' && scrimKind !== 'start') return { ...base, color: c, src: undefined }
+    const rgb = rgbTriplet(c)
+    const strength = Math.round((parseInt(c.slice(7, 9), 16) / 255) * 100) / 100
+    return { ...base, color: '#ffffffff', src: scrimSrc(FADE(`${rgb}|${scrimKind}`), strength) || undefined }
   }
 
   const view = (

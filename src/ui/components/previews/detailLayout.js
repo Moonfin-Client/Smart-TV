@@ -5,6 +5,7 @@
 import $L from '../../../services/i18n.js'
 import { fontFor, cssShift, textWidth } from '../../text.js'
 import { serverBlurredUrl } from '../../../utils/serverBlur.js'
+import { blurStep } from '../../../utils/blurScale.js'
 import { scrimSrc } from '../../../utils/scrimImage.js'
 import { minimalistScrimAlpha } from '../../../pages/Details/minimalist/minimalistRules.js'
 import { stageScrimAlpha } from '../../../pages/Details/stage/stageRules.js'
@@ -257,7 +258,7 @@ const classic = (o, ctx) => {
   const { s, t, item, items } = ctx
   const tech = detailTech(s)
   const acts = detailActions('v1', s)
-  const blur = Number(s.backdropBlurDetail != null ? s.backdropBlurDetail : 20)
+  const blur = blurStep(s.backdropBlurDetail)
   if (s.detailsBackdropEnabled !== false && item.backdropUrl) {
     // The server blurs it, at the radius CSS draws half the TV's blur at on this half size screen.
     art(o, 0, 0, 960, 540, (blur > 0 && serverBlurredUrl(item.backdropUrl, blur)) || item.backdropUrl, t)
@@ -682,7 +683,7 @@ const frost = (o, ctx) => {
 const marquee = (o, ctx) => {
   const { s, t, item } = ctx
   heroBackdrop(o, ctx, 1, 0)
-  const dim = 0.25 + Math.min(1, Number(s.backdropBlurDetail != null ? s.backdropBlurDetail : 20) / 25) * 0.35
+  const dim = 0.25 + (blurStep(s.backdropBlurDetail) / 25) * 0.35
   box(o, 0, 0, 960, 540, black(dim))
   linear(o, 0, 0, 960, 540, 'right', [[0, t.backgroundA(1)], [0.4, t.backgroundA(0.85)], [0.8, t.backgroundA(0.2)], [1, t.backgroundA(0.2)]])
   linear(o, 0, 0, 960, 540, 'top', [[0, t.backgroundA(1)], [0.5, t.backgroundA(0)], [1, t.backgroundA(0)]])
@@ -782,9 +783,10 @@ const treeScene = (o, ctx) => {
   const backdropIn = (x, y, w, h) => {
     if (s.detailsBackdropEnabled !== false) art(o, x, y, w, h, item.backdropUrl, t, 0.5, 0.5, r)
     const kind = (back.options && back.options.scrim) || 'flat'
-    if (kind === 'flat') box(o, x, y, w, h, t.backgroundA(stageScrimAlpha(s.backdropBlurDetail)), r)
-    else if (kind === 'bottom') linear(o, x, y, w, h, 'bottom', [[0, t.backgroundA(0)], [1, t.backgroundA(1)]], r)
-    else if (kind === 'start') linear(o, x, y, w, h, 'right', [[0, t.backgroundA(1)], [1, t.backgroundA(0)]], r)
+    const a = stageScrimAlpha(s.backdropBlurDetail)
+    if (kind === 'flat') box(o, x, y, w, h, t.scrimA(a), r)
+    else if (kind === 'bottom') linear(o, x, y, w, h, 'bottom', [[0.2, t.scrimA(0)], [1, t.scrimA(a)]], r)
+    else if (kind === 'start') linear(o, x, y, w, h, 'right', [[0, t.scrimA(a)], [0.75, t.scrimA(0)]], r)
   }
   // Without a placed backdrop the page keeps Stage's picture and wash behind it
   if (!back) {
