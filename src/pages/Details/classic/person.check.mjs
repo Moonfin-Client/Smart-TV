@@ -14,7 +14,7 @@ const STUBS = {
   personCredits: stub('export const personDateLines = (a, b) => [a, b].filter(Boolean)'),
   personFavorite: stub('export const offersFavorite = () => true'),
   detailsMedia: stub('export const hidesMediaDescription = () => false'),
-  sections: stub("export const compactAnimePills = () => null; export const scrollRowFor = () => null; export const thumbEntries = () => []; export const mediaRowFor = (k, title, items, s, w, type) => ({ k, title, n: items.length, type, h: type === 'landscape' ? 300 : 400 })"),
+  sections: stub("export const castRow = () => null; export const similarRow = () => null; export const compactAnimePills = () => null; export const scrollRowFor = () => null; export const thumbEntries = () => []; export const mediaRowFor = (k, title, items, s, w, type) => ({ k, title, n: items.length, type, h: type === 'landscape' ? 300 : 400 })"),
   i18n: stub("export default (s) => s; export const currentLocale = () => 'en'"),
   actions: stub('export const classicActions = () => ({ buttons: [], behind: [] })'),
 }

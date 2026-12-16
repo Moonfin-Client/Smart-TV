@@ -8,6 +8,8 @@ import StageChips from './Chips.jsx'
 import StageFacts from './Facts.jsx'
 import Overview from '../../../ui/components/details/Overview.jsx'
 import Episodes from '../minimalist/Episodes.jsx'
+import ClassicRow from '../classic/Row.jsx'
+import { reviewsRow } from '../classic/sections.js'
 import SeerrStatusDownloads, { downloadsLayout } from '../../../ui/components/seerr/SeerrStatusDownloads.jsx'
 import { themeSpacing } from '../../../ui/text.js'
 import { navOnLeft, sideNavRoom, theme } from '../../../ui/theme.js'
@@ -20,7 +22,7 @@ import { addAt, infoBlock, overviewBlock, posterBlock, titleBlock } from './bloc
 import { collectionStops, rowStops, seerrSeasonsStop } from './stops.js'
 import { seerrBlock } from './seerrBlock.js'
 import {
-  EPISODES_ID, FACTS_ID, NO_BOX, NO_CHIP, OVERVIEW_ID, PAD_END, PAD_TOP, PAGE_H, POSTER_W, SCROLL, SEERR_ID, SLOTS, SHOW_TYPES,
+  EPISODES_ID, FACTS_ID, NO_BOX, NO_CHIP, OVERVIEW_ID, PAD_END, PAD_TOP, PAGE_H, POSTER_W, REVIEWS_ID, SCROLL, SEERR_ID, SLOTS, SHOW_TYPES,
   SeerrChip, SeerrRing, TRACKS_ID, VIEW_H, createBackdrop, createStopFocus, railHandlers, railPool, seerrParts, spaced, stageLeft,
 } from './page.jsx'
 import { pageToolbar } from '../toolbar.js'
@@ -28,12 +30,14 @@ import { ROW_GAP } from '../rowSpacing.js'
 
 // The Stage details style: the poster stands on the left with Play and the other buttons under it,
 // and the title, its facts, ratings, tagline, overview, track pickers, the people and studios panel
-// or the episodes sit beside it. Extras and the rows of other titles run full width underneath.
+// or the episodes sit beside it. Extras, the rows of other titles and the reviews run full width underneath.
 // Details hands it everything through paint(bag) and focuses it with setFocus().
 const BESIDE_GAP = 67
 
 const NONE = { x: 0, y: 0, show: false }
 const NO_OV = { ...NONE, text: '', font: 'roboto', box: null }
+const NO_REVIEWS = { ...NONE, row: null }
+const isSeerrRow = (cfg) => Boolean(cfg.panel) || /^stage-seerr/.test(cfg.id)
 
 export default function Stage(props) {
   const page = usePage()
@@ -58,6 +62,7 @@ export default function Stage(props) {
   const [facts, setFacts] = createSignal(NONE)
   const [ep, setEp] = createSignal({ ...NONE, left: true })
   const [slots, setSlots] = createSignal([])
+  const [reviewsAt, setReviewsAt] = createSignal(NO_REVIEWS)
   const [dl, setDl] = createSignal({ x: 0, y: 0, bars: downloadsLayout(null) })
   const [painted, setPainted] = createSignal(false)
   const tokens = () => props.tokens
@@ -225,9 +230,15 @@ export default function Stage(props) {
       }
       setEp(epAt)
       const rails = collectionStops(v).concat(rowStops(v))
+      // The reviews follow the library's rows and come before Seerr's.
+      if ((v.lists.reviews || []).length) {
+        const at = rails.findIndex(isSeerrRow)
+        rails.splice(at < 0 ? rails.length : at, 0, { id: REVIEWS_ID })
+      }
       const railRefs = {}
       const placed = []
       let block = null
+      let reviews = null
       if (seasonsAt) {
         placed[seasonsSlot] = { x: seasonsAt.x, y: seasonsAt.y, show: true }
         railRefs[seasons.id] = { slot: seasonsSlot, cfg: seasons }
@@ -249,6 +260,16 @@ export default function Stage(props) {
           bottom += block.h
           return
         }
+        if (cfg.id === REVIEWS_ID) {
+          reviews = reviewsRow(v.lists.reviews)
+          reviews.clipW = fullW + 40
+          bottom += ROW_GAP
+          setReviewsAt({ x: L, y: bottom, show: true, row: reviews })
+          pos[REVIEWS_ID] = { y: bottom, h: reviews.h }
+          below.push(REVIEWS_ID)
+          bottom += reviews.h
+          return
+        }
         if (!cfg.entries.length) return
         const at = pool.slot(cfg.id)
         if (!pool.has(refs.rails, at)) return
@@ -260,6 +281,7 @@ export default function Stage(props) {
         below.push(cfg.id)
         bottom += h
       })
+      if (!reviews) setReviewsAt(NO_REVIEWS)
       if (!block) {
         setSeerrPos(NONE)
         setSeerrList(emptyList())
@@ -459,6 +481,15 @@ export default function Stage(props) {
           onEpisodeLong={(e) => p.onCellLong({ item: e, kind: 'card' })}
           onEpisodesFocus={() => {}}
           onEpisodesResize={() => layout()}
+        />
+        <ClassicRow
+          ref={(n) => (refs.reviews = n)}
+          x={reviewsAt().x}
+          y={reviewsAt().y}
+          row={reviewsAt().row}
+          tokens={tokens()}
+          onEdge={(dir) => dir === 'left' && navOnLeft() && focusNav()}
+          onSelect={(_, c) => p.onCellSelect({ kind: 'review', review: c.review })}
         />
         <view x={seerrPos().x} y={seerrPos().y} alpha={seerrPos().show ? 1 : 0} width={1920} height={PAGE_H}>
           <Draw list={seerrList()} w={1920} h={PAGE_H} />

@@ -2,7 +2,7 @@
 // draws and the focus zones it moves through, top to bottom.
 import $L from '../../../services/i18n.js'
 import { fontFor, uiFont } from '../../../ui/text.js'
-import { textWidth, wrapLines } from '../../../ui/components/details/measure.js'
+import { overviewBox, taglineBlock, textWidth, wrapLines } from '../../../ui/components/details/measure.js'
 import { formatDuration, getImageUrl } from '../../../utils/helpers.js'
 import { personDateLines } from '../../../utils/personCredits.js'
 import { offersFavorite } from '../personFavorite.js'
@@ -11,11 +11,12 @@ import { contrastRatio } from '../../../theme/themeSpec.js'
 import { hidesMediaDescription } from '../detailsMedia.js'
 import { borrowedBackdropUrl } from '../detailsBackdropCycle.js'
 import { ratingsRow } from '../modern/hero.js'
-import { PAD_BOTTOM, PAD_TOP, badgeDot, collapse, img, layoutButtons, list, poster, rect, seasonMetaLine, text } from './layout.js'
+import { PAD_BOTTOM, PAD_TOP, badgeDot, collapse, img, layoutButtons, layoutMetadata, list, metadataCells, overviewH, poster, rect, seasonMetaLine, text } from './layout.js'
 import { classicActions } from './actions.js'
-import { compactAnimePills, mediaRowFor, scrollRowFor, thumbEntries } from './sections.js'
+import { castRow, compactAnimePills, mediaRowFor, scrollRowFor, similarRow, thumbEntries } from './sections.js'
 import { theme } from '../../../ui/theme.js'
 import { episodeNumberText } from '../../../utils/episodeLabel.js'
+import { ROW_GAP } from '../rowSpacing.js'
 
 const VIEW_H = 1080
 const BULLET = '•'
@@ -68,13 +69,15 @@ const sideHeader = (out, d, t, column) => {
   return PAD_TOP + headerH
 }
 
-// The season screen: the season's poster and facts, its action tiles, then every episode as a wide row.
+// The season screen: the season's poster, facts, tagline and overview, its action tiles, every episode
+// as a wide row, then the facts strip, extras, cast and More Like This.
 export const paintSeason = (comp, d) => {
   const t = comp.tokens
   const it = d.item
   const L = d.lists
   const out = list()
   const episodes = L.episodes
+  let ov = null
   const bottom = sideHeader(out, d, t, (o, x0, top, w) => {
     let y = top
     if (it.SeriesName) {
@@ -88,6 +91,16 @@ export const paintSeason = (comp, d) => {
     const factsH = seasonMetaLine(o, d, x0, y + 4, w, t)
     if (factsH) y += 4 + factsH
     if (d.ratings.length) y += 4 + ratingsRow(o, d.ratings, x0, y + 4, w, d.ratingStyle, t)
+    if (d.tagline) {
+      const tag = taglineBlock(`“${d.tagline}”`, 20, 28, w)
+      tag.draw(o, x0, y + 9, t.os(0.7))
+      y += 9 + tag.h
+    }
+    if (!d.hideDescription && d.overview) {
+      const box = overviewBox(d.overview, 20, w, 4, Boolean(d.overviewExpanded))
+      ov = { show: true, x: x0, y: y + 12, text: d.overview, font: fontFor(d.overview), box }
+      y += 12 + overviewH(box, Boolean(d.overviewExpanded))
+    }
     return y + 8 - top
   })
   let y = bottom + 48
@@ -104,13 +117,11 @@ export const paintSeason = (comp, d) => {
     const thumb = ep.ImageTags && ep.ImageTags.Primary ? getImageUrl(d.server, ep.Id, 'Primary', { maxWidth: 400, quality: 80 }) : ''
     const h = (thumb ? 197 : 190) + 2
     const runtime = ep.RunTimeTicks ? formatDuration(ep.RunTimeTicks) : ''
-    const rating = L.episodeRatings && L.episodeRatings[ep.IndexNumber] != null ? Number(L.episodeRatings[ep.IndexNumber]).toFixed(1) : ''
     const overview = ep.Overview && !hidesMediaDescription(ep, d.settings) ? ep.Overview : ''
     const ud = ep.UserData || {}
-    const rateW = rating ? 17 + textWidth(rating, 14) : 0
     const runW = runtime ? textWidth(runtime, 16) : 0
-    // The meta runs right-aligned at the card's edge and 10px apart: runtime, rating, then the
-    // compact anime markers, so it lines up from one card to the next.
+    // The runtime runs right-aligned at the card's edge, then the compact anime markers 10px on, so it
+    // lines up from one card to the next.
     const anime = compactAnimePills(d.anime && d.anime.series, ep)
     const num = `${$L('Episode')} ${episodeNumberText(ep) || '?'}`.toUpperCase()
     const textW = d.contentW - 2 - 340 - 40
@@ -122,7 +133,7 @@ export const paintSeason = (comp, d) => {
         k: `se${i}`, kind: 'seasonEp', idx: 0, x: 0, w: d.contentW, h, cardH: h, item: ep, thumb, thumbH: h - 2,
         num, name: ep.Name || '', nameFont: fontFor(ep.Name || '', 'bold'),
         overview, overviewFont: fontFor(overview), textW,
-        runtime, runX: metaRight - (rating ? rateW + 10 : 0) - runW, rating, rateX: metaRight - rateW,
+        runtime, runX: metaRight - runW,
         progress: Math.min(100, ud.PlayedPercentage || 0) / 100, played: !!ud.Played, fav: !!ud.IsFavorite,
         pills: anime.pills, pillsX: right - anime.w, pillsY: 19 - 23.5 / 2,
       }],
@@ -130,16 +141,25 @@ export const paintSeason = (comp, d) => {
     y += h + 12
   })
   if (episodes.length) y -= 12
-  if (d.extras.length) {
-    const r = scrollRowFor('extras', 'chapter', $L('Extras'), thumbEntries('ex', 'extra', d.extras, d.server), 16)
+  // What sits under the episodes waits for them, so it doesn't land first and take the first focus.
+  const more = []
+  if (L.playListsLoaded) {
+    const facts = metadataCells(it, d.showsSection('crew'), d.showsSection('studios'))
+    if (facts.length) y += ROW_GAP + layoutMetadata(out, facts, d.left, d.contentW, y + ROW_GAP)
+    if (d.extras.length) more.push(scrollRowFor('extras', 'chapter', $L('Extras'), thumbEntries('ex', 'extra', d.extras, d.server), 16))
+    if (d.cast.length) more.push(castRow(d.cast, d.server))
+    if (d.similar.length) more.push(similarRow(d.similar, d.settings))
+  }
+  more.forEach((r) => {
+    y += ROW_GAP
     r.x = d.left
     r.y = y
     r.clipW = d.contentW + 40
     rows.push(r)
     y += r.h
-  }
-  const zones = (buttons.length ? [{ kind: 'actions' }] : []).concat(rows.map((r, i) => ({ kind: 'row', i })))
-  return { out, buttons, rows, zones, contentH: Math.max(VIEW_H, y + PAD_BOTTOM) }
+  })
+  const zones = (ov && ov.box.canToggle ? [{ kind: 'overview' }] : []).concat(buttons.length ? [{ kind: 'actions' }] : [], rows.map((r, i) => ({ kind: 'row', i })))
+  return { out, ov, buttons, rows, zones, contentH: Math.max(VIEW_H, y + PAD_BOTTOM) }
 }
 
 // The person screen: the round photo, the name and dates, the biography that opens on Enter, Favorite

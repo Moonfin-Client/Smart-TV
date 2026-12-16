@@ -5,6 +5,7 @@ import $L from '../../../services/i18n.js'
 import { fontFor } from '../../../ui/text.js'
 import { textWidth, wrapLines } from '../../../ui/components/details/measure.js'
 import { getImageUrl } from '../../../utils/helpers.js'
+import { episodeNumberText } from '../../../utils/episodeLabel.js'
 import { statusDot } from '../../../ui/components/seerr/look.js'
 import { reviewInitial, reviewMeta, reviewPreview } from '../../../utils/tmdbReviews.js'
 import { castPhotoUrl, hidesMediaDescription, seriesThumbUrl } from '../detailsMedia.js'
@@ -47,10 +48,14 @@ const stillCard = (key, i, w, artH, image, title, subtitle, placeholder, extra) 
 // The summary keeps the two lines it wraps to in its fixed box and clips the rest, with no ellipsis.
 const landscapeCard = (entry, i, w, artH, image, nextUpId, settings) => {
   const overview = entry.Overview && !hidesMediaDescription(entry, settings) ? wrapLines(entry.Overview.replace(/\s+/g, ' '), 15, 'regular', w - 34, 2).join('\n') : ''
+  const played = Boolean(entry.UserData && entry.UserData.Played)
+  const n = entry.Type === 'Episode' ? episodeNumberText(entry) : ''
+  const num = n === '' ? '' : $L('Episode {number}').replace('{number}', n).toUpperCase()
   return {
     k: `l${i}-${entry.Id}`, idx: i, kind: 'landscape', item: entry, w, artW: w, artH, image: image || '', title: entry.Name || '',
-    titleFont: fontFor(entry.Name || '', 'bold'), overview, overviewFont: fontFor(overview), nextUp: Boolean(nextUpId) && entry.Id === nextUpId,
-    nextUpLabel: $L('Up Next'), nextUpW: textWidth($L('Up Next'), 13, 'bold') + 20,
+    titleFont: fontFor(entry.Name || '', 'bold'), overview, overviewFont: fontFor(overview), nextUp: Boolean(nextUpId) && entry.Id === nextUpId && !played,
+    nextUpLabel: $L('Up Next'), nextUpW: textWidth($L('Up Next'), 13, 'bold') + 20, played,
+    num, numFont: fontFor(num, 'bold'), numW: num ? textWidth(num, 13, 'bold') + num.length * 0.7 + 20 : 0,
     progress: progressOf(entry), detailsY: artH + 2 + 10, detailsH: LANDSCAPE_DETAILS + (overview ? 7 + 40.5 : 0),
     h: artH + 2 + 10 + LANDSCAPE_DETAILS + (overview ? 7 + 40.5 : 0),
   }

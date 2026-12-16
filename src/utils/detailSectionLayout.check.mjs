@@ -17,10 +17,10 @@ const stylesWith = (id, tree = false) => ['v1', 'v2', 'v3', 'v4', 'v5', 'v6', 'v
 // Stage, Premiere, Frost and the tree draw chapters, so they get the switch.
 assert.deepEqual(stylesWith('chapters'), ['v1', 'v2', 'v3', 'v4', 'v5', 'v6', 'v7', 'v8', 'v9', 'v10'])
 
-// Marquee's Details tab draws reviews, and Minimalist draws its own movies and shows without them.
-// The tree follows Stage's settings and draws them too.
-assert.deepEqual(stylesWith('reviews'), ['v1', 'v2', 'v3', 'v4', 'v8', 'v10'])
-assert.ok(offers('v6', 'reviews', true) && !offers('v6', 'reviews'), 'the tree adds Reviews to Stage\'s list')
+// Marquee's Details tab and Stage draw reviews, and Minimalist draws its own movies and shows without
+// them. The tree follows Stage's settings.
+assert.deepEqual(stylesWith('reviews'), ['v1', 'v2', 'v3', 'v4', 'v6', 'v8', 'v10'])
+assert.ok(offers('v6', 'reviews', true) && !offers('v7', 'reviews'), 'Stage and the tree have Reviews, and Premiere doesn\'t')
 
 // Seerr's collection banner: Classic, Modern, Spotlight, Marquee and the tree, with Quick Look through
 // its Modern page. Minimalist draws its own movies, so it never shows the banner.
@@ -39,8 +39,9 @@ assert.ok(offers('v3', 'birthplace') && offers('v3', 'guestAppearances'))
 assert.ok(offers('v2', 'playlistOrder', true) && offers('v2', 'reviews', true) && offers('v2', 'chapters', true))
 assert.ok(!offers('v6', 'playlistOrder', true), 'and Stage picked lists only what the tree and Stage draw')
 
-// Minimalist keeps only the Spotlight sections of the pages it hands over.
-assert.deepEqual(offeredSections('v3', true).filter((s) => !offers('v5', s.id)).map((s) => s.id), ['reviews', 'moreEpisodes', 'seerrGenresTags', 'seerrStats', 'seerrStreaming', 'seerrRecommendations', 'seerrSimilar', 'seerrCollection', 'playlistOrder'])
+// Minimalist keeps only the Spotlight sections of the pages it hands over, and More episodes switches its own rail.
+assert.deepEqual(offeredSections('v3', true).filter((s) => !offers('v5', s.id)).map((s) => s.id), ['reviews', 'seerrGenresTags', 'seerrStats', 'seerrStreaming', 'seerrRecommendations', 'seerrSimilar', 'seerrCollection', 'playlistOrder'])
+assert.ok(offers('v5', 'moreEpisodes') && !offers('v4', 'moreEpisodes'))
 assert.ok(offers('v5', 'versionBadge') && offers('v5', 'logo') && !offers('v5', 'poster'))
 
 // Stage, Premiere and Frost hand people, music and books to Modern, which draws the logo and media info.

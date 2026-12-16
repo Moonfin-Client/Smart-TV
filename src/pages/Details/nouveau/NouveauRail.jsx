@@ -42,6 +42,10 @@ const GONE = {
   nextUp: false,
   nextUpW: 0,
   nextUpLabel: '',
+  played: false,
+  num: '',
+  numFont: 'roboto',
+  numW: 0,
   item: null,
   detailsY: 0,
   detailsH: 0,
@@ -348,7 +352,24 @@ export default function NouveauRail(props) {
                         {c().nextUpLabel}
                       </text>
                     </view>
-                    <StillLabels x={1} y={1} w={c().artW} h={c().artH} item={c().item} top={c().nextUp ? 36 : 8} />
+                    <view alpha={c().num ? 1 : 0} x={10} y={c().artH - 9 - 39} width={c().numW} height={39} borderRadius={19.5} color="#0000004d" border={{ width: 1, color: hex(theme().os(0.16)) }}>
+                      <text x={10} y={4.5} fontFamily={c().numFont} fontSize={13} lineHeight={33} letterSpacing={0.7} color={theme().os(0.88)}>
+                        {c().num}
+                      </text>
+                    </view>
+                    <view alpha={c().played ? 1 : 0} x={1 + c().artW - 9 - 32} y={9} width={32} height={32} borderRadius={16} color={t().badgeWatched || t().accent}>
+                      <view x={6} y={6} width={20} height={20} src="icons/d/watched.webp" color={t().onBadge || '#ffffffff'} />
+                    </view>
+                    <StillLabels
+                      x={1}
+                      y={1}
+                      w={c().artW}
+                      h={c().artH}
+                      item={c().item}
+                      top={c().nextUp ? 36 : 8}
+                      topRight={c().played ? 46 : 8}
+                      bottom={c().num ? 56 : 8}
+                    />
                     <view
                       alpha={isFocus(c().idx) && half() === 'art' ? 1 : 0}
                       width={c().w + 2}

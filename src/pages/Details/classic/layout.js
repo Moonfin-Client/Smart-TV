@@ -58,10 +58,10 @@ export const text = (out, k, x, y, str, size, weight, color, extra) => {
 export const rect = (out, r) => out.rects.push({ r: 0, bw: 0, bc: '#00000000', shadow: null, ...r })
 export const img = (out, im) => out.imgs.push({ r: 0, fit: 'cover', color: '#ffffffff', ...im })
 
-// The facts line's pieces, in the viewer's Metadata Row order: the file size first, the rating on a
-// badge, genres split by bullets, no episode numbers, and a season's episode count only on its screen.
+// The facts line's pieces, in the viewer's Metadata Row order: the rating on a badge, genres split by
+// bullets, no episode numbers, a season's episode count only on its screen, and the file size last.
 const metaItems = (d, seasonScreen) => {
-  const out = d.techSize ? [{ kind: 'text', text: d.techSize }] : []
+  const out = []
   detailMetaLine({
     item: d.item, order: d.settings.detailMetadataOrderTv, hidden: d.settings.hiddenDetailMetadataTv, year: d.year, officialRating: d.officialRating,
     runtime: d.runtime, endsAt: d.endsAt, seasonCount: d.seasonCount, episodeCount: seasonScreen ? d.lists.episodes.length : 0, genres: d.genres,
@@ -74,6 +74,7 @@ const metaItems = (d, seasonScreen) => {
     else if (p.id === 'runtime') out.push({ kind: 'text', text: p.text })
     else if (p.id !== 'episode') out.push(p)
   })
+  if (d.techSize) out.push({ kind: 'text', text: d.techSize })
   return out
 }
 

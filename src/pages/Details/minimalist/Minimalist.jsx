@@ -97,7 +97,7 @@ export default function Minimalist(props) {
     page.setBehind(row.behind)
 
     // The episodes go first, since the rest stands on them.
-    const hasEpisodes = showsEpisodes(it.Type)
+    const hasEpisodes = showsEpisodes(it.Type) && (it.Type !== 'Episode' || v.showsSection('moreEpisodes'))
     const epW = 1920 - 56 - left
     let episodesH = 0
     if (hasEpisodes && episodes) {

@@ -47,8 +47,8 @@ const DETAIL_SECTIONS = [
 	{id: 'extras', label: 'Extras', group: 'sections', styles: [CLASSIC, MODERN, SPOTLIGHT, NOUVEAU, STAGE, PREMIERE, FROST, MARQUEE]},
 	{id: 'collections', label: 'Collections', group: 'sections', styles: ALL_PAGE_STYLES},
 	{id: 'moreLikeThis', label: 'More Like This', subtitle: 'Also similar albums and artists', group: 'sections', styles: [CLASSIC, MODERN, SPOTLIGHT, NOUVEAU, STAGE, PREMIERE, FROST, MARQUEE]},
-	{id: 'reviews', label: 'Reviews', group: 'sections', styles: [CLASSIC, MODERN, SPOTLIGHT, NOUVEAU, MARQUEE]},
-	{id: 'moreEpisodes', label: 'More episodes', subtitle: 'On episode pages', group: 'sections', styles: [CLASSIC, MODERN, SPOTLIGHT, STAGE, PREMIERE, FROST]},
+	{id: 'reviews', label: 'Reviews', group: 'sections', styles: [CLASSIC, MODERN, SPOTLIGHT, NOUVEAU, STAGE, MARQUEE]},
+	{id: 'moreEpisodes', label: 'More episodes', subtitle: 'On episode pages', group: 'sections', styles: [CLASSIC, MODERN, SPOTLIGHT, MINIMALIST, STAGE, PREMIERE, FROST]},
 	{id: 'mediaInfo', label: 'Media info', subtitle: 'File, streams and Direct Play check', group: 'sections', styles: [MODERN, SPOTLIGHT, NOUVEAU, FROST, MARQUEE]},
 	{id: 'seerrGenresTags', label: 'Genres & tags', group: 'seerr', styles: [CLASSIC, MODERN, SPOTLIGHT, NOUVEAU, STAGE, PREMIERE, FROST, MARQUEE]},
 	{id: 'seerrStats', label: 'Stats', group: 'seerr', styles: [CLASSIC, MODERN, SPOTLIGHT, NOUVEAU, STAGE, PREMIERE, FROST, MARQUEE]},
@@ -74,7 +74,7 @@ const isPersonSection = (section) =>
 const isAvailableIn = (section, style) => {
 	if (section.styles.includes(style)) return true;
 	if (style === MINIMALIST) {
-		return section.styles.includes(SPOTLIGHT) && !['playlistOrder', 'moreEpisodes', 'reviews'].includes(section.id) &&
+		return section.styles.includes(SPOTLIGHT) && !['playlistOrder', 'reviews'].includes(section.id) &&
 			(section.group !== 'seerr' || isPersonSection(section));
 	}
 	if (style === STAGE || style === PREMIERE || style === FROST) {
@@ -83,8 +83,8 @@ const isAvailableIn = (section, style) => {
 	return style === QUICK_LOOK && section.styles.includes(MODERN);
 };
 
-// A theme's details tree follows Stage's settings, and also draws these two.
-const DRAWN_BY_TREE = ['reviews', 'seerrCollection'];
+// A theme's details tree follows Stage's settings, and also draws Seerr's collection banner.
+const DRAWN_BY_TREE = ['seerrCollection'];
 
 // The sections the settings screen lists for the picked style, and for the theme's details tree when
 // one is on. The picked style still draws music, books and playlists then, so its sections stay

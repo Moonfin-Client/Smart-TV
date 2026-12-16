@@ -130,31 +130,29 @@ export const compactAnimePills = (series, ep) => {
 // height of the one with the most lines.
 const EP_OV_W = 276
 const EP_OV_LH = 20
-const episodeCells = (episodes, item, server, s, ratings, animeSeries) => {
+const episodeCells = (episodes, item, server, s, animeSeries) => {
   const overviews = episodes.map((ep) => (ep.Overview && !hidesMediaDescription(ep, s) ? ep.Overview.replace(/\s+/g, ' ').trim() : ''))
   const ovLines = overviews.reduce((most, ov) => (most < 2 && ov ? Math.max(most, wrapLines(ov, 14, 'regular', EP_OV_W, 2).length) : most), 0)
   // The overview starts at 210 and keeps the title's 10px under it.
   const h = ovLines ? 210 + ovLines * EP_OV_LH + 10 : 224
-  return episodes.map((ep, i) => episodeCell(ep, i, item, server, s, ratings, animeSeries, overviews[i], h))
+  return episodes.map((ep, i) => episodeCell(ep, i, item, server, s, animeSeries, overviews[i], h))
 }
-const episodeCell = (ep, i, item, server, s, ratings, animeSeries, overview, h) => {
+const episodeCell = (ep, i, item, server, s, animeSeries, overview, h) => {
   const seriesThumb = s.detailUseSeriesThumbnails ? seriesThumbUrl(server, ep, EPISODE_THUMB) || seriesThumbUrl(server, item, EPISODE_THUMB) : null
   const thumb = seriesThumb || (ep.ImageTags && ep.ImageTags.Primary ? getImageUrl(server, ep.Id, 'Primary', EPISODE_THUMB) : '')
   const num = $L('E{episode}').replace('{episode}', episodeNumberText(ep) || '?')
   const runtime = ep.RunTimeTicks ? formatDuration(ep.RunTimeTicks) : ''
-  const rating = ratings && ratings[ep.IndexNumber] != null ? Number(ratings[ep.IndexNumber]).toFixed(1) : ''
   const numW = textWidth(num, 15, 'bold')
   const runW = runtime ? textWidth(runtime, 14) : 0
-  const rateW = rating ? 17 + textWidth(rating, 14) : 0
-  // The markers hold their width beside the runtime and the rating, and the name gives way.
+  // The markers hold their width beside the runtime, and the name gives way.
   const anime = compactAnimePills(animeSeries, ep)
-  const nameW = 300 - 24 - numW - 8 - (runtime ? runW + 8 : 0) - (rating ? rateW + 8 : 0) - (anime.w ? anime.w + 8 : 0)
+  const nameW = 300 - 24 - numW - 8 - (runtime ? runW + 8 : 0) - (anime.w ? anime.w + 8 : 0)
   const ud = ep.UserData || {}
   return {
-    pills: anime.pills, pillsX: 1 + 12 + numW + 8 + Math.max(0, nameW) + 8 + (runtime ? runW + 8 : 0) + (rating ? rateW + 8 : 0), pillsY: 198 - 23.5 / 2,
+    pills: anime.pills, pillsX: 1 + 12 + numW + 8 + Math.max(0, nameW) + 8 + (runtime ? runW + 8 : 0), pillsY: 198 - 23.5 / 2,
     k: `ep${i}-${ep.Id}`, kind: 'episode', idx: i, w: 302, h, item: ep, thumb, num, numW, name: nameW > textWidth('…', 17) ? clip(ep.Name || '', 17, 'regular', nameW) : '', nameFont: fontFor(ep.Name || ''),
     overview, overviewFont: fontFor(overview), ovW: EP_OV_W, ovLh: EP_OV_LH,
-    nameW: Math.max(0, nameW), runtime, runX: 12 + numW + 8 + Math.max(0, nameW) + 8, rating, rateX: 12 + numW + 8 + Math.max(0, nameW) + 8 + (runtime ? runW + 8 : 0),
+    nameW: Math.max(0, nameW), runtime, runX: 12 + numW + 8 + Math.max(0, nameW) + 8,
     progress: Math.min(100, ud.PlayedPercentage || 0) / 100, played: !!ud.Played, fav: !!ud.IsFavorite, current: ep.Id === item.Id,
   }
 }
@@ -192,6 +190,9 @@ const reviewCells = (reviews) => reviews.map((r, i) => {
     meta: reviewMeta(r), initial: reviewInitial(r.author), avatar: r.avatarUrl || '', preview, previewFont: fontFor(preview),
   }
 })
+
+export const castRow = (cast, server) => scrollRowFor('cast', 'cast', $L('Cast'), castCells(cast, server), 23)
+export const similarRow = (similar, s) => scrollRowFor('similar', 'media', $L('More Like This'), similar.map((x, j) => mediaCell('sim', x, j, { s })), 24)
 
 // The reviews as a row, for Classic and a theme's tree
 export const reviewsRow = (reviews) => scrollRowFor('reviews', 'review', $L('Reviews'), reviewCells(reviews), 16)
@@ -247,7 +248,7 @@ export const layoutSections = (d, contentW, top) => {
   if (it.Type === 'Episode' && L.nextEpisode) rows.push(nextUpRow('nextEp', $L('Next Episode'), L.nextEpisode, server, s, contentW, d.anime && d.anime.series))
   if (it.Type === 'Episode' && d.showsSection('moreEpisodes') && L.episodes.length) {
     const title = it.ParentIndexNumber !== undefined ? $L('Season {number} Episodes').replace('{number}', it.ParentIndexNumber) : $L('Episodes')
-    const row = scrollRowFor('episodes', 'episode', title, episodeCells(L.episodes, it, server, s, L.episodeRatings, d.anime && d.anime.series), 16)
+    const row = scrollRowFor('episodes', 'episode', title, episodeCells(L.episodes, it, server, s, d.anime && d.anime.series), 16)
     // The row opens at the episode on screen, 50px in from the scroller's edge.
     const at = row.cells.findIndex((c) => c.current)
     if (at >= 0) {
@@ -269,9 +270,9 @@ export const layoutSections = (d, contentW, top) => {
   const { parts, others } = splitAdditionalParts(d.extras)
   if (parts.length) rows.push(scrollRowFor('parts', 'chapter', $L('Additional Parts'), thumbEntries('pt', 'extra', parts, server), 16))
   if (others.length) rows.push(scrollRowFor('extras', 'chapter', $L('Extras'), thumbEntries('ex', 'extra', others, server), 16))
-  if (d.cast.length) rows.push(scrollRowFor('cast', 'cast', $L('Cast'), castCells(d.cast, server), 23))
+  if (d.cast.length) rows.push(castRow(d.cast, server))
   d.collectionSections.forEach((sec, i) => rows.push(scrollRowFor(`col${i}`, 'media', sec.name, sec.items.map((x, j) => mediaCell(`col${i}-`, x, j, { s })), 24)))
-  if (d.similar.length) rows.push(scrollRowFor('similar', 'media', $L('More Like This'), d.similar.map((x, j) => mediaCell('sim', x, j, { s })), 24))
+  if (d.similar.length) rows.push(similarRow(d.similar, s))
   if (L.reviews && L.reviews.length) rows.push(reviewsRow(L.reviews))
   const sr = d.seerr
   if (sr && sr.pieces) {

@@ -127,7 +127,7 @@ const LOGO_W = { v6: 700, v7: 800, v10: 700, layout: 700 }
 // Quick Look and Frost draw no logo, so they skip the probe.
 const NO_LOGO = { v8: true, v9: true }
 // The pages that draw reviews. The rest never fetch them.
-const DRAWS_REVIEWS = { v1: true, v2: true, v3: true, v4: true, v10: true, layout: true }
+const DRAWS_REVIEWS = { v1: true, v2: true, v3: true, v4: true, v6: true, v10: true, layout: true }
 const ARTWORK_TYPES = ['Movie', 'Episode', 'Series', 'Season', 'Audio', 'MusicAlbum', 'BoxSet', 'Folder', 'CollectionFolder', 'UserView', 'Genre', 'MusicGenre']
 const EMPTY_HERO = { rects: [], imgs: [], texts: [] }
 const NO_OV = { show: false, x: 0, y: 0, text: '', font: 'roboto', box: null }
