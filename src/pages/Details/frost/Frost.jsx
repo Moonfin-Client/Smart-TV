@@ -22,7 +22,7 @@ import { scrimSrc } from '../../../utils/scrimImage.js'
 import { formatDetailReleaseDate } from '../../../utils/dateFormat.js'
 import { formatDuration } from '../../../utils/helpers.js'
 import { actionRow } from '../modern/actions.js'
-import { groupEpisodesBySeason, seasonLabel } from '../nouveau/nouveauSeasons.js'
+import { groupEpisodesBySeason, seasonLabel, showsSeasonTabs } from '../nouveau/nouveauSeasons.js'
 import { ACTIONS, NAVBAR, collectionGroups, collectionLabel, resumeLine, stageTrackChoices } from '../stage/stageRules.js'
 import { seerrSeasonCards } from '../stage/stops.js'
 import { seerrFactsAndStreaming } from '../../../utils/seerrMediaFacts.js'
@@ -265,7 +265,7 @@ export default function Frost(props) {
     else if (shownSegment === 'similar') posters = v.seerr.similarCards || NONE
     let pillList = NONE
     let shownPill = 0
-    if (shownTab === 'episodes' && numbers.length > 1) {
+    if (shownTab === 'episodes' && showsSeasonTabs(it, seasonGroups)) {
       pillList = numbers.map((n) => ({ label: seasonLabel(n), season: n }))
       shownPill = numbers.indexOf(shownSeason)
     } else if (segs.length) {

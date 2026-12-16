@@ -199,7 +199,7 @@ export const layoutSections = (d, geo, top) => {
       // A show only Seerr knows has its seasons in the episodes' place, each opening its request.
       add(rail(id, $L('Seasons'), posters(d.seerrSeasons), TV_RAIL_GAP))
     } else if (id === SECTION_EPISODES) {
-      if (isSeries && d.seasonTabs.length > 1) {
+      if (d.seasonTabs.length) {
         out.seasonBar = { y, tabs: d.seasonTabs, active: String(d.activeSeason) }
         y += 63 + ROW_TITLE_GAP
       }
@@ -223,7 +223,7 @@ export const layoutSections = (d, geo, top) => {
   out.bottom = y
   out.hasFooter = sections.indexOf(SECTION_DETAILS) >= 0
   out.chain = buildNouveauChain({
-    hasOverview: d.hasOverview, hasSeasonSelector: isSeries && d.seasonTabs.length > 1,
+    hasOverview: d.hasOverview, hasSeasonSelector: d.seasonTabs.length > 0,
     rails: out.rails.map((r) => r.id), footerRows: out.hasFooter ? 1 : 0,
   })
   return out

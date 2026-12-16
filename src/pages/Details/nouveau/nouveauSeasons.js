@@ -39,6 +39,12 @@ export const seasonOptions = (groups, seasons = []) => {
 	}));
 };
 
+// OK on the open tab goes to that season's page, so a show with one season still gets its tab. A
+// season page's own would only lead back to itself.
+export const showsSeasonTabs = (item, groups) =>
+	groups.size > (item.Type === 'Season' ? 1 : 0) &&
+	[...groups.values()].some((episodes) => episodes.some((e) => e.ParentIndexNumber != null));
+
 // Whichever season the viewer picked, else the one holding the episode they're up to, so a
 // part-watched show opens where they left off. A picked season can also stop existing, which
 // happens when the episodes arrive after the first paint or the title is swapped underneath.

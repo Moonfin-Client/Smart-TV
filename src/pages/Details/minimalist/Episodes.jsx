@@ -7,7 +7,7 @@ import { hex } from '../../../ui/color.js'
 import { navOnLeft } from '../../../ui/theme.js'
 import { focusNav } from '../../../app/focus.js'
 import { holdPress } from '../../../utils/longPress.js'
-import { effectiveSeason, groupEpisodesBySeason, seasonOptions } from '../nouveau/nouveauSeasons.js'
+import { effectiveSeason, groupEpisodesBySeason, seasonOptions, showsSeasonTabs } from '../nouveau/nouveauSeasons.js'
 import { minimalistCardUrl } from './minimalistRules.js'
 import { hidesMediaDescription } from '../detailsMedia.js'
 import { formatDuration } from '../../../utils/helpers.js'
@@ -118,7 +118,7 @@ export default function Episodes(props) {
       // A show only Seerr knows has its seasons in the episodes' place, each opening its request.
       const list = d.seerrSeasons && d.seerrSeasons.length ? d.seerrSeasons : groups.get(season) || []
       m.list = list
-      const showsTabs = numbers.length > 1
+      const showsTabs = showsSeasonTabs(it, groups)
       const large = Boolean(props.large)
       const cw = large ? Math.round(props.cardW || 350) : SMALL.w
       const gap = large ? LARGE.gap : SMALL.gap
@@ -251,7 +251,7 @@ export default function Episodes(props) {
     reveal()
     notify()
   }
-  // The small bar is entered on its first tab and the large one on the picked season.
+  // Either bar is entered on the picked season, and `at` puts the small one back on the tab it was on.
   const enterTabs = (at) => {
     m.part = 'tabs'
     m.lastPart = 'tabs'
@@ -264,15 +264,16 @@ export default function Episodes(props) {
     }
     if (!bar) return
     bar.setFocus()
-    const tab = tabs()[at] || tabs()[0]
-    m.lastTab = tabs().indexOf(tab)
+    const tab = at != null && tabs()[at]
+    m.lastTab = tab ? at : Math.max(0, tabs().findIndex((x) => x.id === active()))
     // The bar's own focus handler lands on the open tab first, once the focus change applies.
-    Promise.resolve().then(() => tab && bar.select(tab.id))
+    if (tab) Promise.resolve().then(() => bar.select(tab.id))
     notify()
   }
+  // A single tab is no choice, so focus goes to the rail first and Up from it reaches the tab.
   const enter = () => {
-    if (m.lastPart === 'rail' || !hasTabs()) return enterRail()
-    enterTabs(m.lastPart === 'tabs' ? m.lastTab : 0)
+    if (m.lastPart === 'rail' || !hasTabs() || (tabs().length < 2 && m.lastPart !== 'tabs')) return enterRail()
+    enterTabs(m.lastPart === 'tabs' ? m.lastTab : null)
   }
   const edge = (dir) => props.onEpisodesEdge && props.onEpisodesEdge(dir)
   const move = (d) => {
@@ -329,9 +330,12 @@ export default function Episodes(props) {
         hold.cancel()
       }}
       onUp={() => {
-        // Up from the rail enters the small bar on its first tab.
-        if (m.part === 'rail' && hasTabs()) enterTabs(0)
-        else edge('up')
+        // Up from the rail enters the bar on the picked season.
+        if (m.part === 'rail' && hasTabs()) enterTabs()
+        else {
+          if (tabs().length < 2) m.lastPart = ''
+          edge('up')
+        }
         return true
       }}
       onDown={() => {

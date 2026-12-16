@@ -32,7 +32,7 @@ import { nouveauMetaPieces } from './nouveauMetaPieces.js'
 import { detailMetaLine } from '../../../utils/detailMetaLine.js'
 import { splitNouveauActions } from './nouveauActionSplit.js'
 import { buildPersonRails } from './nouveauPersonRails.js'
-import { effectiveSeason, groupEpisodesBySeason, seasonOptions } from './nouveauSeasons.js'
+import { effectiveSeason, groupEpisodesBySeason, seasonOptions, showsSeasonTabs } from './nouveauSeasons.js'
 import { HERO, OVERVIEW, SEASONS, clampNouveauNode, nextNouveauNode } from './nouveauFocusChain.js'
 import { HERO_W, layoutHero, skeletonBoxes } from './layout.js'
 import { OVERVIEW_LH, OVERVIEW_W, overviewHeight, pageGeometry, pinFor } from './geometry.js'
@@ -271,7 +271,6 @@ export default function Nouveau(props) {
   const reset = () => {
     m.gen++
     m.picked = null
-    m.seasonEntry = null
     m.expanded = false
     m.play = null
     m.playKey = ''
@@ -338,7 +337,7 @@ export default function Nouveau(props) {
     const nextUp = (L.nextUp || [])[0]
     const activeSeason = effectiveSeason(numbers, m.picked, nextUp && nextUp.ParentIndexNumber)
     p.pickSeason(activeSeason)
-    const seasonTabs = seasonOptions(groups, L.seasons).map((o) => ({ id: o.id, label: o.label }))
+    const seasonTabs = isSeries && showsSeasonTabs(it, groups) ? seasonOptions(groups, L.seasons).map((o) => ({ id: o.id, label: o.label })) : []
 
     // The genres and the badges sit on rows of their own, under the Metadata Row's switches.
     const shown = {}
@@ -565,10 +564,7 @@ export default function Nouveau(props) {
     } else if (node === HERO) {
       if (actionsRef) actionsRef.setFocus()
     } else if (node === SEASONS) {
-      // The selector is always entered on its first tab. The bar puts itself on the open season as
-      // it takes focus, so the pick waits for its report.
-      const tabs = untrack(season).tabs
-      m.seasonEntry = tabs[0] && tabs[0].id
+      // The bar puts itself on the open season as it takes focus.
       if (seasonsRef) seasonsRef.setFocus()
     } else {
       const r = railOf(node)
@@ -673,11 +669,6 @@ export default function Nouveau(props) {
   }
 
   // The season selector switches only on Enter.
-  const onTabFocus = (id) => {
-    const want = m.seasonEntry
-    m.seasonEntry = null
-    if (want && want !== id && seasonsRef) seasonsRef.select(want)
-  }
   const onTabEnter = (id) => {
     if (id === untrack(season).active) return p.openSeason(Number(id))
     m.picked = Number(id)
@@ -902,7 +893,6 @@ export default function Nouveau(props) {
           active={season().active}
           maxW={viewport()}
           tokens={tokens()}
-          onTabFocus={onTabFocus}
           onTabEnter={onTabEnter}
           onTabsEdge={(dir) => dir === 'right' && spot('right')}
         />
