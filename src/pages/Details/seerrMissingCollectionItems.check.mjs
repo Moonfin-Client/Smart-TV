@@ -5,7 +5,7 @@ import { registerHooks } from 'node:module'
 const stub = (src) => `data:text/javascript,${encodeURIComponent(src)}`
 const STUBS = {
   'services/seerrApi': stub('export default {}'),
-  'utils/seerrStatus': stub('export const MEDIA_STATUS = {}'),
+  'utils/seerrStatus': stub('export const MEDIA_STATUS = {}\nexport const hiddenSeerrItem = () => false'),
   'utils/kidsMode': stub('export const isKidsMode = () => false'),
 }
 registerHooks({

@@ -15,6 +15,7 @@ import EpisodeCard, { cardMetrics } from './EpisodeCard.jsx'
 import { cardText, railScroll, revealScroll } from './rail.js'
 import { pointerFocus } from '../../../app/pointer.js'
 import { episodeNumberText } from '../../../utils/episodeLabel.js'
+import { statusDot } from '../../../ui/components/seerr/look.js'
 
 // Season tabs over a rail of episode cards, and nothing else. A tab picks the season and the rail
 // follows. Stage and Premiere draw the same section at their size.
@@ -49,7 +50,7 @@ const NO_PICK = { x: 0, w: 0 }
 const GONE = {
   k: '', idx: -2, x: 0, img: '', title: '', titleFont: 'roboto', titleShift: 0, num: null, numText: '', numFont: 'roboto', numW: 0,
   played: false, current: false, item: null, progress: 0, barX: 0, runtime: '', runtimeFont: 'roboto', runtimeY: 0, overview: '',
-  overviewFont: 'roboto', overviewY: 0, smallShift: 0,
+  overviewFont: 'roboto', overviewY: 0, smallShift: 0, dot: null,
 }
 const DEFAULT_TOKENS = { accent: '#0a84ffff', onAccent: '#ffffffff', focus: '#00a4dcff', os: (a) => `#ffffff${Math.round(a * 255).toString(16)}` }
 
@@ -196,6 +197,7 @@ export default function Episodes(props) {
             numFont: fontFor(num || '', 'bold'),
             numW,
             played: Boolean(ep.UserData && ep.UserData.Played),
+            dot: statusDot(ep._seerrStatus, mt.badge),
             current: ep.Id === current,
             item: ep,
             // The bar runs beside the number, clear of it by the inset.

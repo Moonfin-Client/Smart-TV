@@ -20,6 +20,7 @@ const collection = seerrCollectionItem({
     { id: 1891, title: 'The Empire Strikes Back', releaseDate: '1980-05-20', mediaInfo: { status: PENDING } },
     { id: 1892, title: 'Return of the Jedi', releaseDate: '1983-05-25' },
     { id: 99, title: 'Holiday Special', mediaInfo: { status: BLOCKLISTED } },
+    { id: 98, title: 'Late Night Cut', adult: true },
   ],
 })
 assert.equal(collection.Type, 'BoxSet')
@@ -28,8 +29,8 @@ assert.equal(collection.Overview, 'A long time ago.')
 assert.ok(isSeerrOnlyItem(collection), 'It opens as a title only Seerr knows')
 assert.equal(collection._seerrMediaType, 'collection')
 assert.ok(/\/b\.jpg$/.test(collection._externalBackdropUrl), 'Its backdrop is the backdrop')
-assert.deepEqual(collection._seerrAvailable, { count: 1, total: 3 }, 'A blocklisted part is left out of the count')
-assert.deepEqual(collection._seerrParts.map((p) => p.id), [11, 1891, 1892], 'The request sheet gets every part but the blocklisted one')
+assert.deepEqual(collection._seerrAvailable, { count: 1, total: 3 }, 'A blocklisted or adult part is left out of the count')
+assert.deepEqual(collection._seerrParts.map((p) => p.id), [11, 1891, 1892], 'The request sheet gets every part but the blocklisted and adult ones')
 const titles = collection._seerrTitles
 assert.deepEqual(titles.map((t) => t.Name), ['A New Hope', 'The Empire Strikes Back', 'Return of the Jedi'])
 assert.ok(titles.every((t) => t._seerr && t.Type === 'Movie'), 'Each part is a Seerr card that opens its movie')
@@ -42,5 +43,8 @@ assert.ok(isSeerrOnlyItem(person))
 assert.equal(person.ProviderIds.Tmdb, '4', 'Its Seerr credits load by its TMDB id')
 assert.deepEqual([person.PremiereDate, person.EndDate, person.ProductionLocations[0]], ['1956-10-21', '2016-12-27', 'Beverly Hills'])
 assert.ok(person._externalPosterUrl, 'Its photo comes from TMDB')
+
+// A title the library holds isn't one only Seerr knows, even when a Seerr link opened it.
+assert.ok(!isSeerrOnlyItem({ Id: 'f00d', Type: 'Movie', ProviderIds: { Tmdb: '11' }, UserData: {} }))
 
 console.log('seerrOnly ok')

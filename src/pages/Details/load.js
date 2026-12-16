@@ -321,7 +321,6 @@ export const loadLists = async (data, { set, get, alive, collection, wantsCollec
   for (let i = 0; i < collections.length; i++) {
     const boxSet = collections[i]
     const members = keep(reads[i])
-    if (members.length <= 1) continue
     if (!alive()) return
     set({ parentCollections: get().parentCollections.concat({ id: boxSet.Id, name: boxSet.Name || $L('Collection'), boxSetItem: boxSet, items: members, missingItems: [] }) })
     const seerr = await Promise.resolve(checkSeerr()).catch(() => null)

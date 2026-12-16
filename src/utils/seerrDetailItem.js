@@ -54,6 +54,29 @@ const castOf = (details) => (details.credits?.cast || []).slice(0, 20).map((pers
 	_externalImageUrl: person.profilePath ? seerrApi.getImageUrl(person.profilePath, 'w185') : null
 }));
 
+// The directors and writers in the shape a library item's people take, each person once per role.
+const crewOf = (details) => {
+	const seen = new Set();
+	return (details.credits?.crew || []).reduce((people, person) => {
+		const type = person.job === 'Director' ? 'Director' : person.department === 'Writing' ? 'Writer' : null;
+		if (!type || seen.has(`${type}:${person.id}`)) return people;
+		seen.add(`${type}:${person.id}`);
+		return people.concat({
+			Id: String(person.id),
+			Name: person.name,
+			Role: person.job,
+			Type: type,
+			_externalImageUrl: person.profilePath ? seerrApi.getImageUrl(person.profilePath, 'w185') : null
+		});
+	}, []);
+};
+
+// A show's networks, then a film's production companies.
+const studiosOf = (details, isTv) => (details.networks || [])
+	.concat(isTv ? [] : details.productionCompanies || [])
+	.filter((studio) => studio?.name)
+	.map((studio) => ({Name: studio.name}));
+
 export const buildSeerrDetailItem = (details, mediaType, region = 'US') => {
 	if (!details) return null;
 	const isTv = mediaType === 'tv';
@@ -71,7 +94,8 @@ export const buildSeerrDetailItem = (details, mediaType, region = 'US') => {
 		Genres: (details.genres || []).map((g) => g.name),
 		Taglines: details.tagline ? [details.tagline] : [],
 		RemoteTrailers: trailersOf(details),
-		People: castOf(details),
+		People: castOf(details).concat(crewOf(details)),
+		Studios: studiosOf(details, isTv),
 		ChildCount: isTv ? details.numberOfSeasons || 0 : 0,
 		// The screen reads this for the Continuing badge, which only a series shows. TMDB calls
 		// that state a returning series.

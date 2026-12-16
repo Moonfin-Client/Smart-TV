@@ -10,7 +10,7 @@ import { discoverRegion } from '../../utils/seerrStreaming.js'
 import { libraryIdOf } from '../../utils/seerrTarget.js'
 import { loadRecord } from '../Details/load.js'
 import { makeMissingCollectionItem } from '../Details/seerrMissingCollectionItems.js'
-import { MEDIA_STATUS } from '../../utils/seerrStatus.js'
+import { MEDIA_STATUS, hiddenSeerrItem } from '../../utils/seerrStatus.js'
 
 const HELD = [MEDIA_STATUS.AVAILABLE, MEDIA_STATUS.PARTIALLY_AVAILABLE]
 
@@ -45,7 +45,7 @@ const libraryPerson = async (d) => {
 // A collection only Seerr knows, as a collection item whose titles are its parts. Every part shows
 // whatever the missing titles setting says, and the ones the library holds don't read as missing.
 export const seerrCollectionItem = (c) => {
-  const parts = (c.parts || []).filter((p) => !(p.mediaInfo && p.mediaInfo.status === MEDIA_STATUS.BLOCKLISTED))
+  const parts = (c.parts || []).filter((p) => !hiddenSeerrItem(p))
   const held = (p) => HELD.indexOf(p.mediaInfo && p.mediaInfo.status) >= 0
   return {
     Id: `seerr-collection-${c.id}`,

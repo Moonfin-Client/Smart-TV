@@ -39,6 +39,19 @@ export const unavailableOrRequestedSeasons = (seasonAvailability, activeRequests
 	return taken;
 };
 
+// A season card can offer less than the series button. Never switch it to 4K on the viewer's behalf.
+export const seasonRequestTracks = (overlay, number) => {
+	const o = overlay || {};
+	const details = o.details || {};
+	const media = details.mediaInfo || {};
+	const active = (media.requests || []).filter((r) => r.status === REQUEST_STATUS.PENDING || r.status === REQUEST_STATUS.APPROVED);
+	const listed = seasonNumbersOf(details.seasons, details.numberOfSeasons).includes(number);
+	const open = (is4k) => listed && !unavailableOrRequestedSeasons(media.seasons, active.filter((r) => !!r.is4k === is4k), is4k).has(number);
+	const hd = !!(o.seerrOnly ? o.canRequestHd : o.offersRequest) && open(false);
+	const fourK = !!(o.seerrOnly ? o.canRequest4k : o.offersRequest4k) && open(true);
+	return hd || fourK ? {hd, fourK} : null;
+};
+
 // Whether a track can still be asked for, and whether the ask reads as more. A partly
 // available series with an open request still offers more. Full availability is final for
 // a film or an ended series, but a running series can always grow another season. A season

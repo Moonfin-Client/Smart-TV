@@ -67,6 +67,16 @@ const mediaSection = (title, items, aspect = 'portrait') => ({ kind: 'media', ti
 const memberSection = (title, items) => ({ ...mediaSection(title, items), collectionMembers: true })
 const seerrSection = (title, items, showCredit = false) => ({ kind: 'seerr', title, count: items.length, items, showCredit })
 const peopleSection = (title, people) => ({ kind: 'people', title, count: people.length, people })
+// The collection Seerr files a title under, as a section of one poster that opens it.
+const seerrCollectionSection = (col) => ({
+  kind: 'seerr', title: $L('Part of'), count: 1,
+  items: [{ Id: `seerr-collection-${col.id}`, Name: col.name || '', Type: 'BoxSet', _externalPosterUrl: col.posterPath ? seerrApi.getImageUrl(col.posterPath, 'w342') : '', _seerrCollection: col }],
+})
+// What Seerr's facts card counts, or Streaming when the services are all it has.
+const seerrFactsSubtitle = (seerr) => joinSubtitle([
+  seerr.factCount > 0 ? countLabel(seerr.factCount, $L('1 fact'), $L('{count} facts')) : null,
+  seerr.chipCount > 0 ? countLabel(seerr.chipCount, $L('1 tag'), $L('{count} tags')) : null,
+]) || (seerr.streamingCount > 0 ? $L('Streaming') : '')
 const streamingNotFirst = (sections) => (sections[0] && sections[0].kind === 'seerrStreaming' && sections.length > 1
   ? [sections[1], sections[0]].concat(sections.slice(2))
   : sections)
@@ -199,19 +209,16 @@ class CardBuilder {
     const factCount = (seerr && seerr.factCount) || 0
     const streamingCount = (seerr && seerr.streamingCount) || 0
     const collection = seerr && seerr.collection
-    if (!chipCount && !factCount && !collection) return null
+    if (!chipCount && !factCount && !streamingCount && !collection) return null
     return {
       id: 'seerr_details', title: $L('Details'),
-      subtitle: [
-        factCount > 0 ? countLabel(factCount, $L('1 fact'), $L('{count} facts')) : null,
-        chipCount > 0 ? countLabel(chipCount, $L('1 tag'), $L('{count} tags')) : null,
-      ].filter(Boolean).join(' · '),
+      subtitle: seerrFactsSubtitle(seerr),
       imageUrl: fallbackImageUrl, icon: CARD_ICONS.seerrDetails,
       sections: streamingNotFirst([]
         .concat(chipCount > 0 ? [{ kind: 'seerrChips', title: $L('Genres and Tags'), count: chipCount }] : [])
         .concat(factCount > 0 ? [{ kind: 'seerrFacts' }] : [])
         .concat(streamingCount > 0 ? [{ kind: 'seerrStreaming' }] : [])
-        .concat(collection ? [{ kind: 'seerrCollection' }] : [])),
+        .concat(collection ? [seerrCollectionSection(collection)] : [])),
     }
   }
 
@@ -219,15 +226,18 @@ class CardBuilder {
     const { similar = [], similarSource, seerr, seerrOnly, serverUrl, fallbackImageUrl } = this.s
     const recommendations = (seerr && seerr.recommendations) || []
     const seerrSimilar = (seerr && seerr.similar) || []
-    if (!similar.length && !recommendations.length && !seerrSimilar.length) return null
-    const librarySectionTitle = similarSource === 'moonfin' ? $L('Moonfin Recommends') : similarSource === 'tmdb' ? $L('TMDb') : $L('Similar')
+    const hasFacts = !seerrOnly && seerr && (seerr.chipCount > 0 || seerr.factCount > 0 || seerr.streamingCount > 0)
     const total = similar.length + recommendations.length + seerrSimilar.length
+    if (!total && !hasFacts) return null
+    const librarySectionTitle = similarSource === 'moonfin' ? $L('Moonfin Recommends') : similarSource === 'tmdb' ? $L('TMDb') : $L('Similar')
+    const factsOnly = !total
     return {
-      id: 'similar', title: $L('Recommendations'), subtitle: countLabel(total, $L('1 title'), $L('{count} titles')),
+      id: 'similar', title: factsOnly ? $L('Details') : $L('Recommendations'),
+      subtitle: factsOnly ? seerrFactsSubtitle(seerr) : countLabel(total, $L('1 title'), $L('{count} titles')),
       imageUrl: (similar.length
         ? spotlightLandscapeImageUrl(serverUrl, similar[0], { fallbackUrl: fallbackImageUrl })
         : firstLandscapeImageUrl(serverUrl, recommendations.length ? recommendations : seerrSimilar)) || fallbackImageUrl,
-      icon: CARD_ICONS.similar,
+      icon: factsOnly ? CARD_ICONS.seerrDetails : CARD_ICONS.similar,
       sections: streamingNotFirst([]
         .concat(!seerrOnly && seerr && seerr.chipCount > 0 ? [{ kind: 'seerrChips' }] : [])
         .concat(!seerrOnly && seerr && seerr.factCount > 0 ? [{ kind: 'seerrFacts' }] : [])

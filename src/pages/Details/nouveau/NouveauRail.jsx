@@ -4,6 +4,7 @@ import { hex } from '../../../ui/color.js'
 import { holdPress } from '../../../utils/longPress.js'
 import { byKey } from '../../../ui/components/details/keyed.js'
 import StillLabels from '../../../ui/components/details/StillLabels.jsx'
+import StatusDot from '../../../ui/components/seerr/StatusDot.jsx'
 import { railShift } from './geometry.js'
 import { pointerFocus } from '../../../app/pointer.js'
 import { rgba, theme } from '../../../ui/theme.js'
@@ -32,6 +33,7 @@ const GONE = {
   placeholder: '',
   placeholderFont: 'roboto',
   progress: 0,
+  dot: null,
   title: '',
   titleFont: 'roboto',
   subtitle: '',
@@ -267,6 +269,7 @@ export default function NouveauRail(props) {
                     <view alpha={c().progress > 0 ? 1 : 0} x={1} y={1 + c().artH - 4} width={c().artW} height={4} color={theme().os(0.25)}>
                       <view width={c().artW * c().progress} height={4} color={t().accent} />
                     </view>
+                    <StatusDot dot={c().dot} x={1 + c().artW - 30} y={11} size={20} />
                     <text
                       x={1}
                       y={c().artH + 11 + 1.5}

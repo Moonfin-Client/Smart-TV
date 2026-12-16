@@ -7,7 +7,7 @@ import $L from '../../services/i18n.js'
 import * as seerrApi from '../../services/seerrApi.js'
 import { api, getServerType, getServerUrl } from '../../services/jellyfinApi.js'
 import { checkSeerr } from '../../state/seerr.js'
-import { MEDIA_STATUS, REQUEST_STATUS } from '../../utils/seerrStatus.js'
+import { MEDIA_STATUS, REQUEST_STATUS, hiddenSeerrItem } from '../../utils/seerrStatus.js'
 import { getStatusPills, isSeasonRerequestable, seasonMarkerStatus } from '../../utils/seerrBadges.js'
 import { cancelableRequests, isContinuingSeries, requestOfferFor, seasonNumbersOf, unavailableOrRequestedSeasons } from '../../utils/seerrRequestRules.js'
 import { hasMediaFacts } from '../../utils/seerrMediaFacts.js'
@@ -26,18 +26,8 @@ export const idleSeerr = () => ({ ...IDLE_OVERLAY })
 
 const chipCount = (d) => ((d && d.genres) || []).length + ((d && d.keywords) || []).length
 
-const pages = async (fetcher, id) => {
-  const out = []
-  for (let page = 1; page <= 3; page++) {
-    try {
-      const data = await fetcher(id, page)
-      if (data && data.results) out.push(...data.results)
-    } catch (e) {
-      break
-    }
-  }
-  return out
-}
+// One page holds the 20 titles a row keeps.
+const firstPage = (fetcher, id) => fetcher(id, 1).then((data) => (data && data.results) || [], () => [])
 
 const resolveTarget = async (item) => {
   if (isSeriesPart(item)) {
@@ -183,17 +173,17 @@ const loadSeerrSide = async (item, showsSection) => {
   const showsRecommendations = showsSection('seerrRecommendations')
   const showsSimilar = showsSection('seerrSimilar')
   const [recs, similar] = await Promise.all([
-    showsRecommendations ? pages(isTv ? seerrApi.getTvRecommendations : seerrApi.getMovieRecommendations, target.mediaId) : [],
-    showsSimilar ? pages(isTv ? seerrApi.getTvSimilar : seerrApi.getMovieSimilar, target.mediaId) : [],
+    showsRecommendations ? firstPage(isTv ? seerrApi.getTvRecommendations : seerrApi.getMovieRecommendations, target.mediaId) : [],
+    showsSimilar ? firstPage(isTv ? seerrApi.getTvSimilar : seerrApi.getMovieSimilar, target.mediaId) : [],
   ])
-  const recommendationCards = recs.slice(0, 20).map(normalizeMediaItem)
+  const recommendationCards = recs.filter((r) => !hiddenSeerrItem(r)).slice(0, 20).map(normalizeMediaItem)
   const keyOf = (card) => {
     const raw = card._seerrRaw || {}
     return raw.mediaId == null ? null : `${raw.mediaType}:${raw.mediaId}`
   }
   const shown = {}
   recommendationCards.forEach((c) => (shown[keyOf(c)] = true))
-  const similarCards = similar.map(normalizeMediaItem).filter((c) => keyOf(c) == null || !shown[keyOf(c)]).slice(0, 20)
+  const similarCards = similar.filter((r) => !hiddenSeerrItem(r)).map(normalizeMediaItem).filter((c) => keyOf(c) == null || !shown[keyOf(c)]).slice(0, 20)
   const providers = providersFor(details, streamingRegion(userData, publicSettings))
   const pieces = {
     chips: showsSection('seerrGenresTags') && chipCount(details) > 0,

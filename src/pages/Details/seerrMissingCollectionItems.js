@@ -1,5 +1,5 @@
 import seerrApi from '../../services/seerrApi';
-import {MEDIA_STATUS} from '../../utils/seerrStatus';
+import {MEDIA_STATUS, hiddenSeerrItem} from '../../utils/seerrStatus';
 import {isKidsMode} from '../../utils/kidsMode';
 
 export const providerId = (item, name) => {
@@ -103,7 +103,7 @@ export const fetchMissingCollectionItems = async ({boxSet, members = [], setting
 		const missingParts = parts.filter((part) =>
 			!libraryTmdbIds.has(String(part.id)) &&
 			!libraryTitles.has((part.title || part.name)?.trim().toLowerCase()) &&
-			part.mediaInfo?.status !== MEDIA_STATUS.BLOCKLISTED
+			!hiddenSeerrItem(part)
 		);
 
 		return missingParts.map(makeMissingCollectionItem);

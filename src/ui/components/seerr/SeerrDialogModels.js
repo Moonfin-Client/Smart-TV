@@ -67,6 +67,10 @@ export const matchState = (g) => {
 // The request sheet as SeerrDialogLayout's requestDialog draws it. g is the dialog's state, and
 // match is the Sonarr series picked in the step before, if any.
 export const requestSheet = ({ g, isTv, numbers, taken, available, resolved, quota, limited, continuing, match = null }) => {
+  const allowed = !g.tracks || (g.is4k ? g.tracks.fourK : g.tracks.hd)
+  const valid = !isTv || (g.allSeasons
+    ? continuing || !numbers.length || numbers.some((n) => !taken.has(n))
+    : g.seasons.length > 0 && g.seasons.every((n) => numbers.includes(n) && !taken.has(n)))
   // TV quota counts seasons and movie quota counts one per request.
   let needed = g.seasons.length
   if (g.allSeasons) needed = Math.min(Math.max(numbers.length - taken.size, 1), numbers.length)
@@ -92,13 +96,13 @@ export const requestSheet = ({ g, isTv, numbers, taken, available, resolved, quo
     chips: numbers.map((n) => ({
       id: `season:${n}`,
       label: $L('S{number}').replace('{number}', n),
-      selected: g.seasons.indexOf(n) >= 0,
+      selected: allowed && !taken.has(n) && g.seasons.indexOf(n) >= 0,
       available: available.indexOf(n) >= 0,
-      disabled: taken.has(n),
+      disabled: !allowed || taken.has(n),
     })),
     advanced: g.advanced ? { expanded: g.expanded, loading: g.advanced.loading, rows } : null,
     quota: quotaLabel ? { label: quotaLabel, blocked } : null,
-    canSubmit: !blocked,
+    canSubmit: allowed && valid && !blocked && !g.pendingViewer,
     resolved,
     pickers,
   }

@@ -223,6 +223,7 @@ export default function SectionModal(props) {
       if (same) setCur(same.i)
       return
     }
+    if (c.kind === 'card' && c.collection) return props.onModalAction('seerrPiece', { kind: 'collection', data: c.collection })
     if (c.kind === 'card') return props.onModalAction(c.seerr ? 'seerrItem' : 'item', c.item)
     if (c.kind === 'person') return props.onModalAction('person', c.item)
     if (c.kind === 'studio') return props.onModalAction('studio', c.name)

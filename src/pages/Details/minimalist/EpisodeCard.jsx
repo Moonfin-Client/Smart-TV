@@ -2,8 +2,9 @@ import { cssShift, themeSpacing } from '../../../ui/text.js'
 import { hex } from '../../../ui/color.js'
 import { shadowColor, theme } from '../../../ui/theme.js'
 import StillLabels from '../../../ui/components/details/StillLabels.jsx'
+import StatusDot from '../../../ui/components/seerr/StatusDot.jsx'
 
-// One episode in Minimalist's rail: its still with the number, watched and progress marks, then
+// One episode in Minimalist's rail: its still with the number, watched, progress and Seerr status marks, then
 // the title, the runtime and two lines of overview (on Minimalist's own page only with its setting
 // on). `large` is the same card at Stage's size and `wide` a large one with room for a bigger
 // title. `small` is the runtime and overview's size.
@@ -71,13 +72,14 @@ export default function EpisodeCard(props) {
           color={t().onBadge}
         />
       </view>
+      <StatusDot dot={c().dot} x={props.w - m().inset - m().badge} y={m().inset} size={m().badge} />
       <StillLabels
         w={props.w}
         h={props.ih}
         item={c().item}
         inset={edge()}
         top={edge()}
-        topRight={c().played ? (large() ? 56 : 36) : edge()}
+        topRight={c().played || c().dot ? (large() ? 56 : 36) : edge()}
         bottom={edge()}
         bottomLeft={c().num != null ? (large() ? 57 : 36) : edge()}
       />

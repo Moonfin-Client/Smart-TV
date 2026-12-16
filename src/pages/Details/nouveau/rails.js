@@ -5,6 +5,7 @@ import $L from '../../../services/i18n.js'
 import { fontFor } from '../../../ui/text.js'
 import { textWidth, wrapLines } from '../../../ui/components/details/measure.js'
 import { getImageUrl } from '../../../utils/helpers.js'
+import { statusDot } from '../../../ui/components/seerr/look.js'
 import { reviewInitial, reviewMeta, reviewPreview } from '../../../utils/tmdbReviews.js'
 import { castPhotoUrl, hidesMediaDescription, seriesThumbUrl } from '../detailsMedia.js'
 import { splitAdditionalParts } from '../extraCategories.js'
@@ -33,7 +34,7 @@ const posterCard = (entry, i, w, artH, image, title, subtitle) => ({
   k: `p${i}-${entry.cardKey || entry.Id || i}`, idx: i, kind: 'poster', item: entry, w: w + 2, artW: w, artH, image: image || '',
   title: title || '', subtitle: subtitle || '', titleFont: fontFor(title || '', 'bold'), subtitleFont: fontFor(subtitle || ''),
   h: artH + 2 + (title || subtitle ? 10 + (title ? 33 : 0) + (subtitle ? 33 : 0) : 0),
-  progress: progressOf(entry), subtitleY: artH + 1 + 10 + (title ? 33 : 0),
+  progress: progressOf(entry), subtitleY: artH + 1 + 10 + (title ? 33 : 0), dot: statusDot(entry._seerrStatus, 20),
 })
 
 const stillCard = (key, i, w, artH, image, title, subtitle, placeholder, extra) => ({

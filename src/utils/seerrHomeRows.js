@@ -4,6 +4,7 @@ import {getServerType} from '../services/jellyfinApi';
 import {seerrGenreBackdrop} from './seerrGenreArt';
 import hydrateRequestMediaItems, {hydrateRecentlyAddedItems, hydrateWatchlistItems} from './seerrHydration';
 import {libraryIdOf} from './seerrTarget';
+import {isNsfw} from './seerrStatus';
 import {shuffled} from './shuffled';
 
 const HOME_ROW_LIMIT = 20;
@@ -52,16 +53,6 @@ const MOVIE_STUDIOS = [
 
 // TMDB's logo tinted white, so it reads on any tile.
 export const seerrLogoUrl = (file) => seerrApi.getImageUrl('/' + file, 'w780_filter(duotone,ffffff,bababa)');
-
-// Adult titles, going by TMDB's flag or these words.
-const NSFW_PATTERNS = [
-	/\bsex\b/i, /sexual/i, /\bporn\b/i, /erotic/i, /\bnude\b/i, /nudity/i,
-	/\bxxx\b/i, /adult film/i, /prostitute/i, /stripper/i, /\bescort\b/i,
-	/seduction/i, /\baffair\b/i, /threesome/i, /\borgy\b/i, /kinky/i,
-	/fetish/i, /\bbdsm\b/i, /dominatrix/i
-];
-const isNsfw = (item) =>
-	!!item?.adult || NSFW_PATTERNS.some((p) => p.test(`${item?.title || item?.name || ''} ${item?.overview || ''}`));
 
 // The discovery rows leave out what's already in the library and what Seerr blocks. Recently Added,
 // the requests and the watchlist are there to show what the viewer has, so they keep it. No row

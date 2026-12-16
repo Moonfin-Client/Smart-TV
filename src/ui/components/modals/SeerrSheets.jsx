@@ -5,7 +5,7 @@ import * as seerrApi from '../../../services/seerrApi.js'
 import { theme } from '../../theme.js'
 import { toast } from '../../../state/store.js'
 import { MEDIA_STATUS, REQUEST_STATUS, ISSUE_TYPE, getIssueTypeLabel, isUnlimitedQuota } from '../../../utils/seerrStatus.js'
-import { cancelableRequests, isAvailableStatus, isContinuingSeries, seasonNumbersOf, unavailableOrRequestedSeasons } from '../../../utils/seerrRequestRules.js'
+import { cancelableRequests, isAvailableStatus, isContinuingSeries, seasonNumbersOf, seasonRequestTracks, unavailableOrRequestedSeasons } from '../../../utils/seerrRequestRules.js'
 import { arrServiceName } from '../../../utils/seerrArrQueue.js'
 import { focusScrollFor } from '../../../pages/Seerr/browseGrid.js'
 import { openNativeInput, usesNativeKeyboard } from '../account/nativeInput.js'
@@ -66,21 +66,24 @@ export default function SeerrSheets(props) {
 
   // The request sheet. A track's own button asks for that track, and the one control of a title
   // with nothing owned starts on HD unless only 4K is open, with a switch when both are. A season
-  // card opens it the way that control does, with just its season ticked. A series TMDB has no
-  // TVDB id for starts on picking Sonarr's match for it.
+  // card always starts on HD, and only the viewer turns 4K on. A series TMDB has no TVDB id for
+  // starts on picking Sonarr's match for it.
   const openRequest = async (only4k, season = null) => {
     const o = overlay
     const hd = o.seerrOnly ? !!o.canRequestHd : !!o.offersRequest
     const fourK = o.seerrOnly ? !!o.canRequest4k : !!o.offersRequest4k
-    const choose = season != null || (o.seerrOnly && !only4k)
-    const is4k = choose ? !hd : only4k
-    const toggle = choose && hd && fourK
+    const open = season == null ? null : seasonRequestTracks(o, season)
+    // A season already here or asked for opens unticked, with the rest of the show still on offer.
+    const tracks = season == null ? null : open || { hd, fourK }
+    const choose = o.seerrOnly && !only4k
+    const is4k = tracks ? false : choose ? !hd && fourK : only4k
+    const toggle = tracks ? tracks.fourK : choose && hd && fourK
     const matching = isTv() && needsSeriesMatch(S.details)
     const g = {
       kind: 'request', focus: toggle ? 'quality' : isTv() ? 'all' : 'advanced',
-      is4k, startIs4k: is4k, toggle, allSeasons: season == null, seasons: season == null ? [] : [season],
+      is4k, startIs4k: is4k, toggle, allSeasons: season == null, seasons: open ? [season] : [],
       advanced: null, picks: { serverId: null, profileId: null, rootFolderId: null }, expanded: false, quota: null,
-      matching, matches: null, lookupFailed: false, tvdbId: null, scroll: 0,
+      tracks, pendingViewer: true, matching, matches: null, lookupFailed: false, tvdbId: null, scroll: 0,
     }
     S.dialog = g
     if (matching) {
@@ -91,6 +94,7 @@ export default function SeerrSheets(props) {
     render()
     const viewer = await S.viewer
     if (!alive || S.dialog !== g) return
+    g.pendingViewer = false
     g.quota = viewer.quota ? (isTv() ? viewer.quota.tv : viewer.quota.movie) : null
     if (viewer.advanced) {
       g.advanced = { loading: true, servers: null }
@@ -557,6 +561,10 @@ export default function SeerrSheets(props) {
         // Server picks only fill a blank, so a switch of track starts them over.
         g.is4k = !g.is4k
         g.picks = { serverId: null, profileId: null, rootFolderId: null }
+        if (!g.allSeasons && (!g.tracks || g.is4k || g.tracks.hd)) {
+          const sheet = requestState()
+          g.seasons = g.seasons.filter((n) => sheet.chips.some((c) => c.id === `season:${n}` && !c.disabled))
+        }
       } else if (f === 'all') {
         g.allSeasons = !g.allSeasons
         if (g.allSeasons) g.seasons = []
@@ -593,7 +601,7 @@ export default function SeerrSheets(props) {
   if (siloReport) openSiloReport()
   else if (!S.details) later(done)
   else if (id === 'seerrRequest' || id === 'seerrRequest4k') openRequest(id === 'seerrRequest4k')
-  else if (id === 'seerrRequestSeason') openRequest(false, props.season > 0 ? props.season : null)
+  else if (id === 'seerrRequestSeason' && props.season > 0) openRequest(false, props.season)
   else if (id === 'seerrSwapRelease') openSwap()
   else if (id === 'seerrCancel' || id === 'seerrCancel4k') openCancel(id === 'seerrCancel4k')
   else if (id === 'seerrManage') openManage()

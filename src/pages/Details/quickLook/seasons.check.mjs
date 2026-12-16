@@ -44,6 +44,7 @@ const seerrShow = {
   },
 }
 const seerrCards = seerrSeasonCards(seerrShow)
+assert.equal(seerrSeasonCards({ ...seerrShow, settings: { showSeerrAvailabilityBadges: false } })[0].status, null)
 assert.deepEqual(seerrCards.map((c) => [c.number, c.name, c.episodes, c.status, c.airDate]), [[1, 'One', 8, 5, '2020-01-02'], [2, 'Season 2', 0, null, undefined]])
 assert.ok(seerrCards[0].poster.endsWith('/one.jpg'))
 assert.equal(seerrCards[1].poster, '')

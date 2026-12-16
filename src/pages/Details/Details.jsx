@@ -618,7 +618,7 @@ export default function Details(props) {
     }
     const extras = showsSection('extras') ? L.extras.concat(L.seasonExtras) : []
     // A show only Seerr knows lists Seerr's seasons in the library's place.
-    const seerrSeasons = seerrSeasonCards({ item: it, seerr: m.seerr, settings: s }).map((c) => c.season)
+    const seerrSeasons = seerrSeasonCards({ item: it, seerr: m.seerr, settings: s }).map((c) => ({ ...c.season, _seerrStatus: c.status }))
     const studios = showsSection('studios') ? it.Studios : undefined
     const studioCards = studioCardsFor(studios, studioLogoIndex(m.companies, server, m.token))
     const pl = m.pl
@@ -1372,7 +1372,7 @@ export default function Details(props) {
       m.ctx.set({ playlistItems: before })
     }
   }
-  // A Seerr season card opens the request sheet with just that season ticked.
+  // A Seerr season card opens the request sheet with just that season ticked, or none when it can't be asked for.
   const requestSeason = (season) => modal('openSeerr', 'seerrRequestSeason', m.seerr, m.item, season)
   const onSeerrCardSelect = (card) => {
     if (card && card._seerrSeason != null) return requestSeason(card._seerrSeason)
@@ -1457,7 +1457,8 @@ export default function Details(props) {
     afterPlayback = false
     const it = m.item
     const gen = m.gen
-    if (!it || !it.Id || !m.api || props.mediatype) return
+    // A Seerr link to a title the library holds opens the library's own record, which this reads again.
+    if (!it || !it.Id || !m.api || isSeerrOnlyItem(it)) return
     reloadEpisodes(it)
     // An episode's page lists its season, which autoplay may have moved through.
     const seasonId = it.Type === 'Episode' && it.SeriesId && m.lists.episodes && m.lists.episodes.length && (it.SeasonId || it.ParentId)

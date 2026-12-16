@@ -120,7 +120,7 @@ export const seerrSeasonCards = (v) => {
   const sr = v.seerr || {}
   const type = v.item && v.item.Type
   if (!isSeerrOnlyItem(v.item) || (type !== 'Series' && type !== 'Season' && type !== 'Episode')) return []
-  const markers = sr.seasonMarkers
+  const markers = v.settings && v.settings.showSeerrAvailabilityBadges === false ? null : sr.seasonMarkers
   return ((sr.details && sr.details.seasons) || []).filter((season) => season.seasonNumber > 0).map((season) => {
     const number = season.seasonNumber
     const name = season.name || $L('Season {number}').replace('{number}', number)

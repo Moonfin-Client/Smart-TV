@@ -127,6 +127,7 @@ export const layoutModal = (card, expanded, ctx) => {
           kind: 'card', item: it, model, cardType: type === 'poster' ? 'portrait' : type, cardW: size.w, cardH: size.h, scale, w: size.w, h: size.h + labels + overviewH + (credit ? 6 + 33 : 0), credit,
           creditY: size.h + labels + 6, overview, overviewY: size.h + labels - 4 + cssShift(18), seerr: kind === 'seerr', current: section.currentId != null && it.Id === section.currentId,
           member: Boolean(section.collectionMembers), marker: it.Type === 'Season' && section.seasonStatus ? section.seasonStatus.get(it.IndexNumber) : null,
+          collection: it._seerrCollection || null,
         })
       })
       row = flow(sectionCells, top, kind === 'seerr', row).row
