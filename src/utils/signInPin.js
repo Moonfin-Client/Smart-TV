@@ -12,6 +12,7 @@ import {clearedLockout, hashPin, isPinShaped, lockoutRemaining, registerFailedAt
 
 export const PIN_ACCEPTED = 'accepted';
 const PIN_REJECTED = 'rejected';
+const PIN_OFFLINE = 'offline';
 
 const RECORD_KEYS = {failed: 'failed', until: 'lockedUntil'};
 
@@ -77,6 +78,8 @@ export const verifySignInPin = async (record, entered, account) => {
 		}
 		return here;
 	}
+	// This device has no copy of the PIN to check against, so the typed PIN doesn't count toward the lockout.
+	if (verdict.result === PIN_UNAVAILABLE && record.server && !record.hash) return {outcome: PIN_OFFLINE, record};
 	return verifyHere(record, entered);
 };
 
@@ -151,4 +154,8 @@ export const resetForgottenPin = async (record, account, userId) => {
 	return {record: NO_PIN};
 };
 
-export const signInPinMessage = ({outcome, wait}) => (outcome === PIN_LOCKED ? tooManyAttempts(wait) : $L('Incorrect PIN'));
+export const signInPinMessage = ({outcome, wait}) => {
+	if (outcome === PIN_LOCKED) return tooManyAttempts(wait);
+	if (outcome === PIN_OFFLINE) return $L('Unable to connect to server');
+	return $L('Incorrect PIN');
+};
