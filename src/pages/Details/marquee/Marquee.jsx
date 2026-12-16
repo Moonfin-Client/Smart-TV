@@ -15,6 +15,7 @@ import { focusNav } from '../../../app/focus.js'
 import { isInside, usePage } from '../../../app/PageStack.jsx'
 import { pageToolbar } from '../toolbar.js'
 import { formatDuration, getImageUrl } from '../../../utils/helpers.js'
+import { seasonEpisodeCode } from '../../../utils/episodeLabel.js'
 import { localeDate } from '../../../utils/dateFormat.js'
 import { cleanOverview } from '../../../utils/overviewText.js'
 import { scrimFor, scrimSrc } from '../../../utils/scrimImage.js'
@@ -39,7 +40,7 @@ import { frostInfo, frostSeerrGroups, frostSeerrStatus } from '../frost/frostRul
 import { frostColors, groupsTab, wa } from '../frost/layout.js'
 import { reviewMeta, reviewPreview } from '../../../utils/tmdbReviews.js'
 import {
-  MARQUEE_BUTTON_CAP, marqueeAlbumArtist, marqueeAlbumCurrent, marqueeByline, marqueeEntryAspect, marqueeEntryLine, marqueeDefaultPick, marqueeEpisodeCode, marqueeEpisodeTitle, marqueeFilmStub,
+  MARQUEE_BUTTON_CAP, marqueeAlbumArtist, marqueeAlbumCurrent, marqueeByline, marqueeEntryAspect, marqueeEntryLine, marqueeDefaultPick, marqueeEpisodeTitle, marqueeFilmStub,
   marqueeHasCover, marqueeKicker, marqueeKickerNote, marqueeMusicStub, marqueePersonLine, marqueePersonTitleCount, marqueePersonTitles,
   marqueePlaylistKinds, marqueeSeasonEpisodes, marqueeSeasonTabs, marqueeSeerrCredits, marqueeSeerrStatusParts, marqueeSeerrStub, marqueeStub,
   marqueeTabLabel, marqueeTabsFor, marqueeVisibleTabs, takeMarqueeOpenOn,
@@ -482,7 +483,7 @@ export default function Marquee(props) {
         }
         if (!compact) {
           let line = ''
-          if (shown.Type === 'Episode') line = [marqueeEpisodeCode(shown), shown.Name].filter(Boolean).join(' · ')
+          if (shown.Type === 'Episode') line = [seasonEpisodeCode(shown), shown.Name].filter(Boolean).join(' · ')
           else if (shown.Type === 'Season' || (type === 'BoxSet' && logo && logo.w)) line = shown.Name || ''
           if (line) {
             y += 15

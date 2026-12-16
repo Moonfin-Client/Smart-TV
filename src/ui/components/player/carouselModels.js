@@ -2,6 +2,7 @@ import $L from '../../../services/i18n.js'
 import { fontFor, textWidth } from '../../text.js'
 import { theme } from '../../theme.js'
 import { formatClockTime } from '../../../utils/clock.js'
+import { seasonEpisodeCode } from '../../../utils/episodeLabel.js'
 import { getImageUrl } from '../../../utils/helpers.js'
 import {
   CAROUSEL_CARD_HEIGHT, TV_CANVAS_SCALE, carouselLayoutFor, categoryTags, channelIndexFor, episodeTitleOf, filterLabel,
@@ -141,9 +142,8 @@ export const cardModel = (channel, store, now, serverUrl, clock) => {
 // The program header above the strip.
 export const headerModel = (channel, program, clock) => {
   if (!channel) return { title: '', meta: '', overview: '' }
-  const season = program && program.ParentIndexNumber
-  const episode = program && program.IndexNumber
-  const suffix = season != null && episode != null ? ` (S${season}:E${episode})` : ''
+  const code = seasonEpisodeCode(program)
+  const suffix = code ? ` (${code})` : ''
   const episodeTitle = program ? episodeTitleOf(program) : ''
   const episodeName = episodeTitle && episodeTitle !== program.Name ? ` - ${episodeTitle}` : ''
   const meta = program

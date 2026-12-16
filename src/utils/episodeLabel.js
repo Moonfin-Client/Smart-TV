@@ -1,3 +1,5 @@
+import $L from '../services/i18n.js';
+
 // Episode numbers as the screens print them. A multi-episode file (IndexNumberEnd past its
 // IndexNumber) shows its whole range: 3-4, S1:E3-4.
 export const episodeNumberText = (it) => {
@@ -7,7 +9,10 @@ export const episodeNumberText = (it) => {
 	return typeof end === 'number' && end > start ? `${start}-${end}` : String(start);
 };
 
-export const seasonEpisodeCode = (it, separator = ':') =>
-	it?.ParentIndexNumber != null && it?.IndexNumber != null
-		? `S${it.ParentIndexNumber}${separator}E${episodeNumberText(it)}`
+// "S1:E3" in the app's language, or nothing without both numbers.
+export const episodeCode = (season, episode) =>
+	season != null && episode != null && episode !== ''
+		? $L('S{season}:E{episode}').replace('{season}', season).replace('{episode}', episode)
 		: '';
+
+export const seasonEpisodeCode = (it) => episodeCode(it?.ParentIndexNumber, episodeNumberText(it));

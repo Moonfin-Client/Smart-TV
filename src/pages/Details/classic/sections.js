@@ -140,7 +140,7 @@ const episodeCells = (episodes, item, server, s, ratings, animeSeries) => {
 const episodeCell = (ep, i, item, server, s, ratings, animeSeries, overview, h) => {
   const seriesThumb = s.detailUseSeriesThumbnails ? seriesThumbUrl(server, ep, EPISODE_THUMB) || seriesThumbUrl(server, item, EPISODE_THUMB) : null
   const thumb = seriesThumb || (ep.ImageTags && ep.ImageTags.Primary ? getImageUrl(server, ep.Id, 'Primary', EPISODE_THUMB) : '')
-  const num = `E${episodeNumberText(ep) || '?'}`
+  const num = $L('E{episode}').replace('{episode}', episodeNumberText(ep) || '?')
   const runtime = ep.RunTimeTicks ? formatDuration(ep.RunTimeTicks) : ''
   const rating = ratings && ratings[ep.IndexNumber] != null ? Number(ratings[ep.IndexNumber]).toFixed(1) : ''
   const numW = textWidth(num, 15, 'bold')

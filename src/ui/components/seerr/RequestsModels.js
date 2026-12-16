@@ -8,6 +8,7 @@ import { cssShift, fontFor, uiFont } from '../../text.js'
 import { textWidth, spacedWidth } from './look.js'
 import { getImageUrl } from '../../../services/seerrApi.js'
 import { localeDate } from '../../../utils/dateFormat.js'
+import { episodeCode } from '../../../utils/episodeLabel.js'
 import {
   ISSUE_STATUS, DOWNLOAD_STATE, getRequestStatusInfo, getIssueStatusInfo, getIssueTypeLabel, downloadLabelParts,
 } from '../../../utils/seerrStatus.js'
@@ -170,7 +171,7 @@ export const ISSUE_ROW = { h: 168, step: Math.round(7.35 * 24) + 8, inset: 8.4 }
 
 export const issueScope = (issue) => {
   if (!(issue.problemSeason > 0)) return ''
-  if (issue.problemEpisode > 0) return `S${issue.problemSeason} E${issue.problemEpisode}`
+  if (issue.problemEpisode > 0) return episodeCode(issue.problemSeason, issue.problemEpisode)
   return `${$L('Season')} ${issue.problemSeason}`
 }
 

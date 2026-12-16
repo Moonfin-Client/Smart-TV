@@ -126,7 +126,7 @@ import SubtitleFetchIndicator from '../../ui/components/player/SubtitleFetchIndi
 import { holdSeekSeconds, holdStep } from '../../ui/components/music/heldSeek.js'
 import { createSubtitleSync } from './subtitleSync.js'
 import { siloCanSyncKey } from '../../services/siloSubtitleSync.js'
-import { seasonEpisodeCode } from '../../utils/episodeLabel.js'
+import { episodeCode, seasonEpisodeCode } from '../../utils/episodeLabel.js'
 
 // A title from another server plays, and is marked, through that server.
 const apiOf = (item) => getApiForItem(item) || api
@@ -1271,7 +1271,7 @@ export default function Player(props) {
     if (my.next || !a || a.itemId !== s.itemId) return false
     s.nextCard = {
       title: a.title,
-      pill: `S${a.seasonNumber}:E${a.episodeNumber}`,
+      pill: episodeCode(a.seasonNumber, a.episodeNumber),
       image: '',
       minimal: settings.get('nextUpBehavior') === 'minimal',
       airs: airsText(a.date, new Date(), settings.get('dateFormat')),

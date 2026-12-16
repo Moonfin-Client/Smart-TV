@@ -10,6 +10,7 @@ import { zoomInternalFromSetting } from '../../../utils/playbackTuning.js'
 import { resolveSubtitleStyleSettings, getSubtitleOverlayStyle } from '../../../utils/subtitleConstants.js'
 import { VERTICAL_TRAVEL_TOP_MARGIN, planTrickplayPreview } from '../../../utils/trickplayLayout.js'
 import { airsText } from '../../../utils/calendarEntries.js'
+import { episodeCode } from '../../../utils/episodeLabel.js'
 import { drawSubtitles, pictureData } from '../../../pages/Player/subtitleCanvas.js'
 import { osdButtons } from '../../../pages/Player/osdButtons.js'
 import { LOADING_KEYS } from '../../../pages/Settings/previewRows.js'
@@ -94,7 +95,7 @@ export default function PlayerPreview(props) {
   const head = createMemo(
     () => {
       const it = item()
-      return { logo: (it && it.logoUrl) || '', name: it ? it.title : '', line: 'S1:E1 - Pilot' }
+      return { logo: (it && it.logoUrl) || '', name: it ? it.title : '', line: `${episodeCode(1, 1)} - Pilot` }
     },
     undefined,
     { equals: (a, b) => a.logo === b.logo && a.name === b.name },
@@ -117,7 +118,7 @@ export default function PlayerPreview(props) {
       count: c.countdown,
       card: {
         title: nx.title,
-        pill: 'S1:E2',
+        pill: episodeCode(1, 2),
         image: c.airDate ? '' : nx.backdropUrl || '',
         minimal: s.nextUpBehavior === 'minimal',
         airs: c.airDate ? airsText(date, new Date(), s.dateFormat) : '',

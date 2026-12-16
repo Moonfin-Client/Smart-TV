@@ -189,7 +189,7 @@ const infoColumn = (out, d, x0, top, w, t) => {
       text(out, 'series', x, at + 3, it.SeriesName, 23, 'medium', t.os(0.7))
       x += textWidth(it.SeriesName, 23, 'medium') + 12
     }
-    const label = seasonEpisodeCode(it, ' ')
+    const label = seasonEpisodeCode(it)
     if (label) {
       const pw = 24 + textWidth(label, 16, 'bold')
       // An edge-glow theme edges it in its accent.

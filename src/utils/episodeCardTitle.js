@@ -4,5 +4,5 @@ import $L from '../services/i18n.js';
 // still gets the spelled out label, since a bare number says nothing.
 export const episodeCardTitle = (name, number) => {
 	if (!name) return number == null ? '' : `${$L('Episode')} ${number}`;
-	return number == null ? name : `E${number}: ${name}`;
+	return number == null ? name : `${$L('E{episode}').replace('{episode}', number)}: ${name}`;
 };

@@ -15,6 +15,7 @@ import { api, getServerUrl } from '../../services/jellyfinApi.js'
 import { createLiveTvGuideStore } from '../../services/liveTvGuideStore.js'
 import { getLiveTvLastChannelId, loadLiveTvLastChannel, setLiveTvLastChannelId } from '../../services/liveTvLastChannel.js'
 import { canManageLiveTv, isLiveTvLibrary } from '../../utils/liveTvLibrary.js'
+import { seasonEpisodeCode } from '../../utils/episodeLabel.js'
 import { getImageUrl } from '../../utils/helpers.js'
 import { formatClockTime, formatDayLabel } from '../../utils/clock.js'
 import { KEYS, pageDirection, remoteShortcut } from '../../utils/keys.js'
@@ -22,7 +23,7 @@ import { heldPaging } from '../../utils/longPress.js'
 import {
   CELL_KINDS, CHANNEL_SORTS, DEFAULT_SERIES_CHOICE, GUIDE_FILTERS, artworkSource, buildRowCells, clampAnchorInto,
   episodeTitleOf, floorToHalfHour, genreFor, guideLeftEdge, hasSeriesTimer, hasTimer, isLiveAt, programAiringAt, programEnd, programStart,
-  reanchorSelection, recordingMark, resolveCellIndexAt, seasonEpisodeLabel, seriesChoiceFlags, seriesChoiceOf,
+  reanchorSelection, recordingMark, resolveCellIndexAt, seriesChoiceFlags, seriesChoiceOf,
 } from '../../utils/liveTvGuide.js'
 import { RECORD_OUTCOME, outcomeAddsFutureShowing, recordAiring, recordAiringMessage, recordPromptChannel } from '../../utils/recordAiring.js'
 import {
@@ -574,7 +575,7 @@ export default function LiveTV(props) {
     const clockDisplay = settings.get('clockDisplay')
     const episodeTitle = preview ? episodeTitleOf(preview) : ''
     const suffix = episodeTitle && episodeTitle !== (preview && preview.Name) ? ` - ${episodeTitle}` : ''
-    const label = preview ? seasonEpisodeLabel(preview) : null
+    const label = seasonEpisodeCode(preview)
     const genre = preview ? genreFor(preview) : null
     const heroProps = {
       title: (channel && channel.Name) || (preview && preview.Name) || $L('Guide Timeline'),

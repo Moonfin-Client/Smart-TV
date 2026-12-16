@@ -42,13 +42,11 @@ assert.equal(r.marqueeDefaultPick([]), null)
 
 // The ticket's stub shows an episode's number, a film's runtime, or the episode a show's Play starts.
 // The stubbed strings come back as their English keys.
-const code = r.marqueeEpisodeCode({ ParentIndexNumber: 2, IndexNumber: 3 })
-assert.equal(code, 'S2 · E3')
 assert.equal(r.marqueeEpisodeTitle({ IndexNumber: 4, Name: 'Pilot' }), 'E4 · Pilot')
-assert.equal(r.marqueeStub({ Type: 'Episode', ParentIndexNumber: 2, IndexNumber: 3 }), code)
+assert.equal(r.marqueeStub({ Type: 'Episode', ParentIndexNumber: 2, IndexNumber: 3 }), 'S2:E3')
 assert.equal(r.marqueeStub({ Type: 'Episode' }, { runtime: '42m' }), '42m')
 assert.equal(r.marqueeStub({ Type: 'Movie' }, { runtime: '1h 52m' }), '1h 52m')
-assert.equal(r.marqueeStub({ Type: 'Series' }, { next: { ParentIndexNumber: 2, IndexNumber: 3 } }), code)
+assert.equal(r.marqueeStub({ Type: 'Series' }, { next: { ParentIndexNumber: 2, IndexNumber: 3 } }), 'S2:E3')
 assert.equal(r.marqueeStub({ Type: 'Series' }), null)
 
 // A collection counts its films, and says which one it's on once part way through.
@@ -101,7 +99,7 @@ assert.equal(r.marqueeAlbumCurrent({ UserData: { PlayedPercentage: 40 } }, track
 assert.equal(r.marqueeAlbumCurrent({ UserData: {} }, tracks), -1)
 
 assert.equal(r.marqueeEntryLine({ Type: 'Movie', ProductionYear: 2001 }), 'Movie · 2001')
-assert.equal(r.marqueeEntryLine({ Type: 'Episode', SeriesName: 'Bluey', ParentIndexNumber: 2, IndexNumber: 5 }), 'Bluey · ' + 'S{season} · E{episode}'.replace('{season}', 2).replace('{episode}', 5))
+assert.equal(r.marqueeEntryLine({ Type: 'Episode', SeriesName: 'Bluey', ParentIndexNumber: 2, IndexNumber: 5 }), 'Bluey · S2:E5')
 assert.equal(r.marqueeEntryLine({ Type: 'Episode', SeriesName: 'Bluey', IndexNumber: 5 }), 'Bluey · E5')
 assert.equal(r.marqueeEntryLine({ Type: 'Audio', AlbumArtist: 'Low', Album: 'Things We Lost' }), 'Low · Things We Lost')
 assert.equal(r.marqueeEntryLine({ Type: 'Audio' }), '')

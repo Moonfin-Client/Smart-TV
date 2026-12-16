@@ -1,7 +1,7 @@
 import $L from '../../services/i18n.js'
 import { isRoomPlaying } from '../../services/siloWatchParty.js'
 import { formatPlaybackDuration } from '../../utils/playbackTimeLabels.js'
-import { seasonEpisodeCode } from '../../utils/episodeLabel.js'
+import { episodeCode, seasonEpisodeCode } from '../../utils/episodeLabel.js'
 
 export const stateLabel = (state) =>
   ({ Idle: $L('Idle'), Waiting: $L('Waiting'), Paused: $L('Paused'), Playing: $L('Playing') }[state] || state || $L('Idle'))
@@ -26,8 +26,7 @@ export const itemTitle = (item) => {
 export const partyTitle = (room) => {
   if (!room || !room.contentTitle) return ''
   if (room.contentType !== 'Episode') return room.contentTitle
-  const number = room.season != null && room.episode != null ? ` · S${room.season}:E${room.episode}` : ''
-  return `${room.seriesName || room.contentTitle}${number}`
+  return [room.seriesName || room.contentTitle, episodeCode(room.season, room.episode)].filter(Boolean).join(' · ')
 }
 
 export const endedText = (reason) => {

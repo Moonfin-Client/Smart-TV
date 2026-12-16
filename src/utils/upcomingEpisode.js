@@ -1,5 +1,6 @@
 import $L from '../services/i18n.js';
 import * as seerrApi from '../services/seerrApi';
+import {episodeCode} from './episodeLabel';
 import {fetchWithTimeout} from './fetchTimeout';
 import {arrBaseUrl, isoDate, pickDefaultServer} from './arrServers';
 import {moonbaseEndpoint} from '../services/moonbaseEndpoint';
@@ -33,8 +34,8 @@ export const formatUpcomingEpisode = (info, now = new Date()) => {
 		dateStr = `${$L(MONTHS[target.getMonth()])} ${target.getDate()}`;
 	}
 
-	const epCode = seasonNumber != null && episodeNumber != null ? ` (S${seasonNumber}:E${episodeNumber})` : '';
-	return `${$L('Next')}: ${dateStr}${epCode}`;
+	const epCode = episodeCode(seasonNumber, episodeNumber);
+	return `${$L('Next')}: ${dateStr}${epCode ? ` (${epCode})` : ''}`;
 };
 
 const seriesCache = new Map();

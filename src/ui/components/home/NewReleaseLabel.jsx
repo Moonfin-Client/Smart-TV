@@ -1,6 +1,7 @@
 import $L from '../../../services/i18n.js'
 import { Show, createEffect, createMemo, createSignal, on } from 'solid-js'
 import { NEW_EPISODES, NEW_MOVIE, NEW_SEASON, NEW_SERIES } from '../../../utils/mediaBarNewRelease.js'
+import { episodeCode } from '../../../utils/episodeLabel.js'
 import { cssShift, fontFor, uiFont } from '../../text.js'
 import { theme } from '../../theme.js'
 
@@ -22,8 +23,7 @@ const detailOf = (kind, p) => {
   if (kind === NEW_MOVIE) return ''
   if (kind !== NEW_EPISODES) return $L('Season {number}').replace('{number}', p.season)
   if (p.unstarted) return $L('{count} Seasons').replace('{count}', p.season)
-  if (p.episode === '' || p.episode == null) return ''
-  return p.first === '' || p.first == null ? `S${p.season}:E${p.episode}` : `S${p.season}:E${p.first}–${p.episode}`
+  return episodeCode(p.season, p.first === '' || p.first == null ? p.episode : `${p.first}-${p.episode}`)
 }
 
 // What the label says for a slide's release (releaseOf in barKit.js): the uppercase kind, the detail

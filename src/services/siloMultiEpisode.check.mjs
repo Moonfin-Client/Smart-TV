@@ -43,7 +43,6 @@ assert.equal(episode({ title: undefined, episode_number_end: 4, spanned_episodes
 const ranged = episode({ episode_number_end: 4 })
 assert.equal(episodeNumberText(ranged), '3-4')
 assert.equal(seasonEpisodeCode(ranged), 'S1:E3-4')
-assert.equal(seasonEpisodeCode(ranged, ' '), 'S1 E3-4')
 assert.equal(seasonEpisodeCode(episode({})), 'S1:E3')
 assert.equal(seasonEpisodeCode({ IndexNumber: 3 }), '')
 assert.equal(episodeNumberText({}), '')

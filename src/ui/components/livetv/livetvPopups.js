@@ -291,7 +291,7 @@ export const recordPromptPopup = ({ programName, airing, suggestion, searchForCo
       if (uncertain) y = note(ctx, 'unc', y + 15, 'prompt_warning', $L("Matched by title and description only. Check it's the same program."), true)
       if (differ) y = note(ctx, 'dif', y + 15, 'prompt_compare', $L('The descriptions differ, so this may be a different program.'), true)
       if (suggestion && !cautious && airing.season != null && airing.episode != null) {
-        y = note(ctx, 'same', y + 15, 'prompt_check', $L('Same episode (S{season}E{episode})').replace('{season}', airing.season).replace('{episode}', airing.episode), false)
+        y = note(ctx, 'same', y + 15, 'prompt_check', $L('Same episode (S{season}:E{episode})').replace('{season}', airing.season).replace('{episode}', airing.episode), false)
       }
       const question = suggestion
         ? $L('Also record the future showing to get a complete recording?')

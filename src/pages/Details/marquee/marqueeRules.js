@@ -2,7 +2,7 @@
 import $L from '../../../services/i18n.js'
 import { MEDIA_STATUS, REQUEST_STATUS } from '../../../utils/seerrStatus.js'
 import { authorOf, seriesLine } from '../../../ui/components/books/bookScreens.js'
-import { episodeNumberText } from '../../../utils/episodeLabel.js'
+import { episodeNumberText, seasonEpisodeCode } from '../../../utils/episodeLabel.js'
 
 // Every other type (a track, a photo, a folder, a channel or a recording) opens on Modern, which
 // lays those out already.
@@ -94,11 +94,6 @@ export const marqueeDefaultPick = (episodes) => {
   return episodes.find((e) => !played(e) && started(e)) || episodes.find((e) => !played(e)) || episodes[0]
 }
 
-export const marqueeEpisodeCode = (e) =>
-  e && e.ParentIndexNumber != null && e.IndexNumber != null
-    ? $L('S{season} · E{episode}').replace('{season}', e.ParentIndexNumber).replace('{episode}', episodeNumberText(e))
-    : null
-
 // An episode card's title reads "E3 · Name".
 export const marqueeEpisodeTitle = (e) => (e.IndexNumber != null ? `${$L('E{episode}').replace('{episode}', episodeNumberText(e))} · ${e.Name || ''}` : e.Name || '')
 
@@ -106,9 +101,9 @@ export const marqueeEpisodeTitle = (e) => (e.IndexNumber != null ? `${$L('E{epis
 // Play starts. `runtime` is the item's runtime already formatted.
 export const marqueeStub = (item, { next, runtime } = {}) => {
   const t = item && item.Type
-  if (t === 'Episode') return marqueeEpisodeCode(item) || runtime || null
+  if (t === 'Episode') return seasonEpisodeCode(item) || runtime || null
   if (t === 'Movie' || t === 'Video' || t === 'MusicVideo' || t === 'AudioBook') return runtime || null
-  if (t === 'Series' || t === 'Season') return next ? marqueeEpisodeCode(next) : null
+  if (t === 'Series' || t === 'Season') return seasonEpisodeCode(next) || null
   if (t === 'Book') {
     const pct = (item.UserData && item.UserData.PlayedPercentage) || 0
     // Rounding never reads 0% or 100% on a book still being read.
@@ -128,7 +123,7 @@ export const marqueeEntryLine = (item) => {
   const year = item && item.ProductionYear ? String(item.ProductionYear) : ''
   let parts
   if (t === 'Movie') parts = [$L('Movie'), year]
-  else if (t === 'Episode') parts = [item.SeriesName || '', marqueeEpisodeCode(item) || (item.IndexNumber != null ? $L('E{episode}').replace('{episode}', item.IndexNumber) : '')]
+  else if (t === 'Episode') parts = [item.SeriesName || '', seasonEpisodeCode(item) || (item.IndexNumber != null ? $L('E{episode}').replace('{episode}', episodeNumberText(item)) : '')]
   else if (t === 'Audio') parts = [(marqueeAlbumArtist(item) || {}).name || '', item.Album || '']
   else parts = [year]
   return parts.filter(Boolean).join(' · ')
