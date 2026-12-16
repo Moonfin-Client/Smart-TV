@@ -12,7 +12,7 @@ import { sharePending } from '../utils/sharePending.js'
 import { isPlexServer } from '../utils/plexUrls.js'
 import { isValidHexColor } from '../theme/themeSpec.js'
 import { blurFromServer } from '../utils/blurScale.js'
-import { findMissingTheme, hydrateServerThemes, refreshServerThemes } from './serverThemes.js'
+import { findMissingTheme, hydrateServerThemes, refreshServerThemes, updateServerThemes } from './serverThemes.js'
 import { watchAppVisible } from './browseCache.js'
 import { LEGACY_MEDIA_BAR_SOURCES, MEDIA_BAR_SORT_ORDERS, MEDIA_BAR_SOURCES, NEW_MOVIE_DAYS, NEW_RELEASE_DAYS } from '../utils/mediaBarNewRelease.js'
 import { DATE_FORMATS } from '../utils/dateFormat.js'
@@ -647,6 +647,8 @@ export const syncOnLogin = async (serverUrl = getServerUrl(), token = getApiKey(
     await hydrateServerThemes(serverUrl)
     if (await isServerSyncInitialized(serverUrl)) {
       if (settings.get('useMoonfinPlugin')) await syncFromServer(serverUrl, token)
+      // With sync off the theme list still refreshes, and nothing is pulled or pushed.
+      else updateServerThemes(serverUrl, token)
       return
     }
     const outcome = await syncFromServer(serverUrl, token)
@@ -735,8 +737,8 @@ const applyLogging = () => {
 
 // Coming back to the front picks up themes added or edited on the server meanwhile.
 watchAppVisible((hidden) => {
-  if (hidden || !creds || !settings.get('useMoonfinPlugin')) return
-  refreshServerThemes(creds.serverUrl, creds.token).then(findMissingTheme)
+  if (hidden || !creds) return
+  updateServerThemes(creds.serverUrl, creds.token)
 })
 
 // Changes made anywhere in the app go out to the profile, values pulled from it don't.

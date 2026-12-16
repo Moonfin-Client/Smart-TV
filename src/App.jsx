@@ -43,7 +43,7 @@ import { dismissUpdate, scheduleUpdateCheck } from './state/shell/update.js'
 import { requestExit } from './state/shell/exit.js'
 import { checkSeerr, seerrState } from './state/seerr.js'
 import { configureIncomplete } from './ui/components/livetv/incompleteSetup.js'
-import { loadSavedThemes, theme } from './ui/theme.js'
+import { theme } from './ui/theme.js'
 import { getPlatform, isVega } from './platform.js'
 import { activateApp, exitApp } from './utils/appLifecycle.js'
 import { setupPlatformLifecycle } from './services/video.js'
@@ -459,7 +459,6 @@ const Shell = (props) => {
     }
   }
   onMount(() => {
-    loadSavedThemes()
     onAchievementsChange(onAchievements)
     window.addEventListener('keydown', onKey, true)
     onCleanup(startPointer())

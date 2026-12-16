@@ -209,13 +209,13 @@ export const parseThemeSpec = (json) => {
 	if (!json || typeof json !== 'object') {
 		throw new Error('Theme spec must be an object.');
 	}
-	const schemaVersion = Number(json.schemaVersion ?? 1);
-	if (schemaVersion !== 1 && schemaVersion !== 2) {
+	const schemaVersion = json.schemaVersion ?? 1;
+	if (!Number.isInteger(schemaVersion) || schemaVersion < 1 || schemaVersion > 2) {
 		throw new Error('Unsupported theme schemaVersion.');
 	}
 	const id = typeof json.id === 'string' ? json.id.trim() : '';
-	if (!id || !/^[a-z0-9_-]+$/.test(id)) {
-		throw new Error('Theme id must be lowercase letters, numbers, underscores, or hyphens.');
+	if (!/^[a-z0-9_-]{2,40}$/.test(id)) {
+		throw new Error('Theme id must be 2 to 40 lowercase letters, numbers, underscores, or hyphens.');
 	}
 	const displayName = typeof json.displayName === 'string' ? json.displayName.trim() : '';
 	if (!displayName) {

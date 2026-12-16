@@ -23,6 +23,7 @@ import { audio, stop as stopAudio } from './audioPlayer.js'
 import { stopAccess } from './shell/access.js'
 import { router } from '../app/router.js'
 import { flushSettingsPush } from './settingsSync.js'
+import { hydrateServerThemes } from './serverThemes.js'
 
 let stopSession = null
 
@@ -120,12 +121,7 @@ const setSignedOut = () => {
   s.userId = ''
 }
 
-// Restores the saved session, the active account or a pinned one, unless auto login is off.
-export const restore = async () => {
-  await initStorage()
-  await jellyfinApi.initDeviceId()
-  const { all, active } = await loadServers()
-  const settings = (await getFromStorage('settings')) || {}
+const restoreTarget = (settings, { all, active }) => {
   const behavior = settings.autoLoginBehavior || (settings.autoLogin === false ? 'disabled' : 'lastUser')
   const autoLogin = behavior !== 'disabled' && settings.alwaysAuthenticate !== true
 
@@ -134,8 +130,25 @@ export const restore = async () => {
     const pinned = all.find((s) => s.serverId === settings.autoLoginServerId && s.userId === settings.autoLoginUserId)
     if (pinned) target = pinned
   }
-  if (!target || !autoLogin) return false
-  if (target !== active) await multiServerManager.setActiveServer(target.serverId, target.userId)
+  return autoLogin ? target : null
+}
+
+// Runs before the first frame, so it only reads local storage.
+export const hydrateStartupThemes = async (settings) => {
+  if (!settings.customThemeId) return
+  const target = restoreTarget(settings, await loadServers())
+  if (target) await hydrateServerThemes(target.url)
+}
+
+// Restores the saved session, the active account or a pinned one, unless auto login is off.
+export const restore = async () => {
+  await initStorage()
+  await jellyfinApi.initDeviceId()
+  const servers = await loadServers()
+  const settings = (await getFromStorage('settings')) || {}
+  let target = restoreTarget(settings, servers)
+  if (!target) return false
+  if (target !== servers.active) await multiServerManager.setActiveServer(target.serverId, target.userId)
   target = { ...target, url: await addressFor(target) }
   target.serverType = await multiServerManager.checkServerType(target.serverId, target.url, target.serverType || 'jellyfin')
   jellyfinApi.setServer(target.url)

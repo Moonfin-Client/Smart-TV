@@ -55,6 +55,7 @@ const STUBS = {
   'state/audioPlayer.js': `export const audio = { active: false }\nexport const stop = () => {}`,
   'state/shell/access.js': noop(['stopAccess']),
   'state/serverEvents.js': noop(['stopServerEvents']),
+  'state/serverThemes.js': `export const hydrateServerThemes = async (url) => { globalThis.__hydrated = url }`,
   'app/router.js': `export const router = {}`,
 }
 
@@ -107,6 +108,18 @@ const test = async (name, fn) => {
     console.log(`FAIL ${name}\n  ${e.message}`)
   }
 }
+
+await test('Startup hydrates the pinned server without switching accounts or contacting it', async () => {
+  const ids = await seed()
+  await msm.setActiveServer(ids.silo, 'main')
+  const settings = { customThemeId: 'community', autoLoginBehavior: 'currentUser', autoLoginServerId: ids.jf, autoLoginUserId: 'jf' }
+  await auth.hydrateStartupThemes(settings)
+  assert.equal(globalThis.__hydrated, JELLYFIN)
+  assert.equal((await msm.getActiveServer()).userId, 'main')
+  globalThis.__hydrated = null
+  await auth.hydrateStartupThemes({ ...settings, alwaysAuthenticate: true })
+  assert.equal(globalThis.__hydrated, null)
+})
 
 for (const who of ['main', 'kid']) {
   await test(`Sign Out on the ${who} profile removes the whole Silo account and ends its login once`, async () => {

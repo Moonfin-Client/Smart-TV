@@ -106,7 +106,12 @@ assert.deepEqual(corners.borders.cardRadius, { topLeft: 12, topRight: 12, bottom
 // Required fields and versions still refuse.
 assert.throws(() => parseThemeSpec(base({ schemaVersion: 3 })), /schemaVersion/)
 assert.throws(() => parseThemeSpec(base({ schemaVersion: 0 })), /schemaVersion/)
+assert.throws(() => parseThemeSpec(base({ schemaVersion: '2' })), /schemaVersion/)
+assert.throws(() => parseThemeSpec(base({ schemaVersion: true })), /schemaVersion/)
+assert.throws(() => parseThemeSpec(base({ schemaVersion: 1.5 })), /schemaVersion/)
 assert.throws(() => parseThemeSpec(base({ id: 'Upper' })), /id/)
+assert.throws(() => parseThemeSpec(base({ id: 'a' })), /id/)
+assert.throws(() => parseThemeSpec(base({ id: 'x'.repeat(41) })), /id/)
 assert.throws(() => parseThemeSpec(base({ colors: { ...base().colors, accent: undefined } })), /colors.accent/)
 assert.throws(() => parseThemeSpec(base({ borders: undefined })), /borders/)
 

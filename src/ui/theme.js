@@ -1,10 +1,11 @@
 // The active theme as renderer colors ('#rrggbbaa'), resolved from visualTheme or customThemeId, the
 // OLED crush, the focus color setting and the navbar color and opacity.
-import { resolveThemeById, isBuiltInThemeId, getAvailableThemes, getPreviewTheme, registerStoreTheme, setPreviewTheme } from '../theme/themeRegistry.js'
-import { parseThemeSpec, isValidHexColor, relativeLuminance, contrastRatio, MIN_BUTTON_CONTRAST } from '../theme/themeSpec.js'
+import { resolveThemeById, isBuiltInThemeId, getAvailableThemes, getPreviewTheme, registerStoreTheme, removeStoreTheme, setPreviewTheme } from '../theme/themeRegistry.js'
+import { isValidHexColor, relativeLuminance, contrastRatio, MIN_BUTTON_CONTRAST } from '../theme/themeSpec.js'
+import { parseExternalTheme } from '../theme/externalTheme.js'
 import { resolveOverlayColor } from '../theme/overlayColors.js'
 import { applyOledMode } from '../utils/oledMode.js'
-import { getFromStorage } from '../services/storage.js'
+import { getFromStorage, saveToStorage } from '../services/storage.js'
 import * as settings from '../state/settings.js'
 import { getStore } from '../state/store.js'
 
@@ -276,13 +277,33 @@ export const previewTheme = (spec) => {
   noteThemesChanged()
 }
 
+// A Theme Store theme is kept as its raw JSON, so it's validated again on the next launch.
+export const saveStoreTheme = async (raw) => {
+  const spec = parseExternalTheme(raw)
+  registerStoreTheme(spec)
+  const existing = (await getFromStorage('storeThemes')) || {}
+  existing[spec.id] = raw
+  await saveToStorage('storeThemes', existing)
+  return spec
+}
+
+export const deleteStoreTheme = async (id) => {
+  const existing = (await getFromStorage('storeThemes')) || {}
+  delete existing[id]
+  await saveToStorage('storeThemes', existing)
+  removeStoreTheme(id)
+  // The empty pick syncs, or the next pull would bring the id back and save the theme again.
+  if (settings.get('customThemeId') === id && !getAvailableThemes()[id]) settings.set('customThemeId', '')
+  noteThemesChanged()
+}
+
 // The Theme Store themes saved on this TV. The server's themes come with the sign-in (state/serverThemes.js).
 export const loadSavedThemes = async () => {
   const stored = await getFromStorage('storeThemes').catch(() => null)
   if (stored && typeof stored === 'object') {
     Object.keys(stored).forEach((k) => {
       try {
-        registerStoreTheme(parseThemeSpec(stored[k]))
+        registerStoreTheme(parseExternalTheme(stored[k]))
       } catch (e) {
         // A malformed theme is skipped.
       }

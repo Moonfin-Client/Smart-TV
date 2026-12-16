@@ -8,6 +8,7 @@ import { installColorProps } from './ui/color.js'
 import { loadStrings } from './services/i18n.js'
 import { initStorage, getFromStorage } from './services/storage.js'
 import { loadSettings } from './state/settings.js'
+import { loadSavedThemes } from './ui/theme.js'
 import { paceArrowKeys, registerKeys } from './utils/keys.js'
 import { isTizen, isWebOS, isXbox } from './platform.js'
 import { installGamepadKeys } from './platform/xbox/keys.js'
@@ -83,9 +84,14 @@ const boot = async () => {
     const stored = (await getFromStorage('settings')) || {}
     // App builds with the stored settings, so a nav or theme that differs from the defaults isn't
     // built twice before the first frame.
-    await Promise.all([loadSettings(), loadStrings(stored.uiLanguage || navigator.language || 'en-US')])
+    await Promise.all([
+      loadSettings(),
+      loadStrings(stored.uiLanguage || navigator.language || 'en-US').catch((e) => console.warn('[boot] strings', e)),
+      loadSavedThemes(),
+      auth.hydrateStartupThemes(stored),
+    ])
   } catch (e) {
-    console.warn('[boot] strings', e)
+    console.warn('[boot] settings', e)
   }
   registerKeys()
   // The Xbox controller reaches the page as gamepad key codes, made into arrows, Enter and Escape

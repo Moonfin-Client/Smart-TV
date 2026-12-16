@@ -13,10 +13,10 @@ import { getBlockedRatings, setBlockedRatings } from '../../../services/parental
 import { checkForUpdatesDetailed } from '../../../services/versionChecker.js'
 import { api, getApiKey, getServerType, getServerUrl, getUserId } from '../../../services/jellyfinApi.js'
 import { defaultSettings } from '../../../context/defaultSettings.js'
-import { builtInFocusColor, getAvailableThemes, isBuiltInThemeId, isStoreThemeId, registerStoreTheme, removeStoreTheme } from '../../../theme/themeRegistry.js'
-import { parseThemeSpec } from '../../../theme/themeSpec.js'
+import { builtInFocusColor, getAvailableThemes, isBuiltInThemeId, isStoreThemeId, resolveThemeById } from '../../../theme/themeRegistry.js'
+import { parseExternalTheme } from '../../../theme/externalTheme.js'
 import { fetchThemeStoreCatalog, fetchThemeJson } from '../../../services/themeStoreApi.js'
-import { clearAllStorage, getFromStorage, saveToStorage } from '../../../services/storage.js'
+import { clearAllStorage } from '../../../services/storage.js'
 import { ratingIsRanked, sortRatingsBySeverity } from '../../../utils/parentalFilter.js'
 import { formatPlaybackTimeSlot } from '../../../utils/playbackTimeLabels.js'
 import { kidsGrownUpNames, kidsGrownUpTitles, kidsModeNeedsPin } from '../../../utils/kidsMode.js'
@@ -28,9 +28,9 @@ import { KIDS_PIN, clearedLockout, hashPin, isPinShaped, lockoutRemaining, pinMa
 import { PIN_ACCEPTED, dropSignInPin, refreshSignInPin, signInPinChanges, signInPinFor, signInPinMessage, storeSignInPin, verifySignInPin } from '../../../utils/signInPin.js'
 import { buttonsBlock, inputBlock, spinnerBlock, cancelSave } from '../../../ui/components/settings/blocks.js'
 import { BORDER_REST as REST, dp, lineCount, over, textWidth } from '../../../ui/components/settings/look.js'
-import { lc, previewTheme } from '../../../ui/theme.js'
-import { applyThemeLayout, hasLayoutSnapshot, layoutSnapshotsLoaded, loadLayoutSnapshots, restoreThemeLayout, themeLayoutChanges } from '../../../state/themeLayout.js'
-import { MEDIA_BAR_SWITCH, SWITCH, themeHasTree } from '../../../state/themeTrees.js'
+import { activeThemeId, deleteStoreTheme, lc, previewTheme, saveStoreTheme } from '../../../ui/theme.js'
+import { applyThemeLayout, declineThemeLayout, hasLayoutSnapshot, layoutSnapshotsLoaded, loadLayoutSnapshots, restoreThemeLayout, themeLayoutChanges } from '../../../state/themeLayout.js'
+import { MEDIA_BAR_SWITCH, SWITCH, themeHasTree, themeTreeChanges } from '../../../state/themeTrees.js'
 import { SETTINGS_SCHEMA, resolve } from '../settingsSchema.js'
 import { COLUMN_W } from '../../../ui/components/settings/layoutRows.js'
 import { navEntry } from '../schemaEntries.js'
@@ -1162,13 +1162,20 @@ const settingLabel = (key, ctx) => {
 const pickTheme = (page, id) => {
   const spec = getAvailableThemes()[id]
   if (!spec) return
+  // Taken before the pick, so a theme whose trees differ is asked about even with the switch on.
+  const inUse = resolveThemeById(activeThemeId(settings.all()))
   selectThemeById(id)
   const changes = themeLayoutChanges(spec.layout, settings.all()) || {}
   const layoutKeys = Object.keys(changes)
-  // The theme's own screen layouts are offered until each switch is on, and the answer stays on this TV
+  // The switches that are on and would draw the new theme's trees, which Keep mine turns off.
+  const declined = []
+  // The theme's own screen layouts are offered while a switch is off or draws other trees, and the answer stays on this TV
   const offer = (key, screens) => {
-    const labels = settings.get(key) ? [] : screens.filter(([screen]) => themeHasTree(spec, screen)).map(([, label]) => label)
-    if (labels.length) changes[key] = true
+    const on = settings.get(key) === true
+    const labels = screens.filter(([screen]) => on ? themeTreeChanges(inUse, spec, screen) : themeHasTree(spec, screen)).map(([, label]) => label)
+    if (!labels.length) return []
+    changes[key] = true
+    if (on) declined.push(key)
     return labels
   }
   const screens = offer(SWITCH, [['details', $L('Details Page Layout')], ['person', $L('Person Page Layout')]]).concat(offer(MEDIA_BAR_SWITCH, [['mediaBar', $L('Media Bar Layout')]]))
@@ -1182,6 +1189,7 @@ const pickTheme = (page, id) => {
     cancel: $L('Keep mine'),
     safe: true,
     onConfirm: () => applyThemeLayout(changes).then(() => page.refresh()),
+    onCancel: declined.length ? () => declineThemeLayout(declined).then(() => page.refresh()) : undefined,
   })
 }
 
@@ -1204,24 +1212,6 @@ const previewThenAsk = (page, spec, sid, keep) => {
     },
     onCancel: () => previewTheme(null),
   })
-}
-
-// A Theme Store theme is kept as its raw JSON, so it goes through parseThemeSpec again on the next launch.
-const saveStoreTheme = async (raw) => {
-  const spec = parseThemeSpec(raw)
-  registerStoreTheme(spec)
-  const existing = (await getFromStorage('storeThemes')) || {}
-  existing[spec.id] = raw
-  await saveToStorage('storeThemes', existing)
-  return spec
-}
-
-const deleteStoreTheme = async (id) => {
-  removeStoreTheme(id)
-  const existing = (await getFromStorage('storeThemes')) || {}
-  delete existing[id]
-  await saveToStorage('storeThemes', existing)
-  if (settings.get('customThemeId') === id) selectThemeById(isBuiltInThemeId(settings.get('visualTheme')) ? settings.get('visualTheme') : 'moonfin')
 }
 
 // The theme cards, 4px apart: a name with a tick when it's picked or saved, a line under it, then
@@ -1257,7 +1247,8 @@ const stripeShader = (four, under) => {
   const solid = (argb) => parseInt(over(lc(argb || '#FF000000'), under).slice(1, 7) + 'ff', 16) >>> 0
   return { type: 'linearGradient', angle: ((90 + 180) * Math.PI) / 180, colors: four.map(solid), stops: [0, 1 / 3, 2 / 3, 1] }
 }
-const themeStops = (theme) => [theme.colors.background, theme.colors.surface, theme.colors.accent, theme.colors.rangeProgress]
+// Matches the Store swatch, so a theme looks the same before and after saving.
+const themeStops = (theme) => [theme.colors.background, theme.colors.surface, theme.colors.accent, theme.borders.focusBorder.color]
 // A Theme Store entry's swatch from index-v2.json, which a valid color in each slot needs.
 const swatchStops = (swatch) => {
   const four = swatch ? [swatch.background, swatch.surface, swatch.accent, swatch.focus] : []
@@ -1347,7 +1338,7 @@ const previewStoreTheme = async (page, entry) => {
   try {
     raw = await fetchStoreTheme(st, entry)
     try {
-      spec = parseThemeSpec(raw)
+      spec = parseExternalTheme(raw)
     } catch (e) {
       st.failed[entry.id] = 'invalid'
       throw e

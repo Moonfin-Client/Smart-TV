@@ -25,6 +25,19 @@ const screensOf = (s) => resolveThemeById(activeThemeId(s)).screens
 export const themeHasTree = (spec, screen) => Boolean(spec && CATALOGS[screen] && themeTree(spec.screens, screen, CATALOGS[screen]))
 export const activeHasTree = (s, screen) => Boolean(treeOf(screensOf(s), screen))
 
+const sameTree = (a, b) => {
+  if (a === b) return true
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) !== Array.isArray(b)) return false
+  const keys = Object.keys(a)
+  return keys.length === Object.keys(b).length && keys.every((k) => sameTree(a[k], b[k]))
+}
+
+// Whether picking `to` changes what this TV draws on a screen. A theme's trees for phones don't count.
+export const themeTreeChanges = (from, to, screen) => {
+  const next = treeOf(to.screens, screen)
+  return !!next && !sameTree(treeOf(from.screens, screen), next)
+}
+
 const treesTaken = (s, key) => s[key] === true && !isKidsMode(s)
 
 // The details tree, or null for the picked Details Screen Style
