@@ -13,11 +13,9 @@ import { rgba, theme } from '../../../ui/theme.js'
 // the focused card 50px clear of either edge.
 //
 // Props: `rail` (from rails.js), `view` (the track's width), `tokens`, `x`, `y`. Left off the first
-// card calls onRailEdge(node, 'left'), which hands it to a docked nav or wraps to the last card
-// (node.wrap()), and Right off the last wraps to the first, but an episode's artwork stays. Enter
-// calls onRailSelect(rail, card, half) and a held Enter on a rail with a menu calls
-// onRailLong(rail, card). Every move calls onRailFocus(rail, card). Only the cards near the visible
-// track are built. Its node has current(), count(), go(i), wrap(), half() and reset().
+// card calls onRailEdge('left'). Enter calls onRailSelect(rail, card, half) and a held Enter on a
+// rail with a menu calls onRailLong(rail, card). Every move calls onRailFocus(rail, card). Only the
+// cards near the visible track are built. Its node has current(), half() and reset().
 const WINDOW = 600
 const NO_RAIL = { cards: [], title: '', titleFont: 'roboto', trackY: 0, trackH: 0, h: 0, total: 0, startIndex: 0 }
 const GONE = {
@@ -81,9 +79,8 @@ export default function NouveauRail(props) {
   const regular = () => uiFont('regular')
   const isFocus = createSelector(() => (focused() ? cur() : -1))
   // An episode card has two halves: the artwork plays it and the block under it opens it. Down from
-  // the artwork reaches the block, Down again leaves the rail and Up goes back. The wrap off the
-  // first card lands on the last block, the blocks step along, and Right off the last block wraps to
-  // the first artwork. The rail is always entered on an artwork.
+  // the artwork reaches the block, Down again leaves the rail and Up goes back. The rail is always
+  // entered on an artwork.
   const [half, setHalf] = createSignal('art')
   const wide = () => r().cards.length > 0 && r().cards[0].kind === 'landscape'
   const trackW = () => Math.max(r().total, w())
@@ -146,14 +143,8 @@ export default function NouveauRail(props) {
       ref={(n) => {
         node = n
         n.current = current
-        n.count = () => r().cards.length
-        n.go = go
         n.reset = reset
         n.half = half
-        n.wrap = () => {
-          if (wide()) setHalf('details')
-          go(r().cards.length - 1)
-        }
         if (props.ref) props.ref(n)
       }}
       x={props.x || 0}
@@ -186,16 +177,11 @@ export default function NouveauRail(props) {
       }}
       onLeft={() => {
         if (cur() > 0) go(cur() - 1)
-        else if (half() === 'art' && props.onRailEdge) props.onRailEdge(node, 'left')
+        else if (half() === 'art' && props.onRailEdge) props.onRailEdge('left')
         return true
       }}
       onRight={() => {
-        const n = r().cards.length
-        if (cur() < n - 1) go(cur() + 1)
-        else if (half() === 'details') {
-          setHalf('art')
-          go(0)
-        } else if (n && !wide()) go(0)
+        if (cur() < r().cards.length - 1) go(cur() + 1)
         return true
       }}
       onEnter={() => {

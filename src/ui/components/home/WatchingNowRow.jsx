@@ -7,6 +7,7 @@ import { shadowColor } from '../../theme.js'
 import { hex } from '../../color.js'
 import { cssShift, fontFor, textWidth, uiFont } from '../../text.js'
 import { pointerFocus } from '../../../app/pointer.js'
+import { clampIndex } from '../../../utils/profileCarousel.js'
 
 // MDBList's Watching Now row on Home: a globe beside the title, a live dot beside the summary, and
 // landscape cards on their backdrops without captions, each with its rank, its type, its logo (or
@@ -147,9 +148,10 @@ export default function WatchingNowRow(props) {
     return true
   }
   const move = (to) => {
-    if (to === cur() || to < 0 || to >= cards().length) return
-    setCur(to)
-    if (props.onRowCur) props.onRowCur(props.row.key, to)
+    const at = clampIndex(to, cards().length)
+    if (at === cur()) return
+    setCur(at)
+    if (props.onRowCur) props.onRowCur(props.row.key, at)
     settle()
   }
   const titleFont = () => uiFont('bold')
@@ -162,7 +164,7 @@ export default function WatchingNowRow(props) {
     <view
       ref={(n) => {
         self = n
-        n.focusIndex = (i) => setCur(Math.max(0, Math.min(i, cards().length - 1)))
+        n.focusIndex = (i) => setCur(clampIndex(i, cards().length))
         n.cur = cur
         if (props.ref) props.ref(n)
       }}
@@ -176,11 +178,10 @@ export default function WatchingNowRow(props) {
       onLeft={() => {
         if (cur() > 0) move(cur() - 1)
         else if (props.leftNav) return false
-        else move(cards().length - 1)
         return true
       }}
       onRight={() => {
-        move(cur() < cards().length - 1 ? cur() + 1 : 0)
+        move(cur() + 1)
         return true
       }}
       onEnter={() => {

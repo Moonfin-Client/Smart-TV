@@ -5,6 +5,7 @@ import { hex } from '../../color.js'
 import { isGameLibrary } from '../../../utils/gameLibrary.js'
 import { menuHold } from '../modals/menuHold.js'
 import { pointerFocus } from '../../../app/pointer.js'
+import { clampIndex } from '../../../utils/profileCarousel.js'
 
 // Home's Library Buttons row: each library as a frosted square with its type's icon and its name,
 // filled with the accent and grown a little on focus. The row owns Left, Right and Enter like the
@@ -72,16 +73,17 @@ export default function LibraryButtonRow(props) {
     return true
   }
   const move = (to) => {
-    if (to === cur() || to < 0 || to >= buttons().length) return
-    setCur(to)
-    if (props.onRowCur) props.onRowCur(props.row.key, to)
+    const at = clampIndex(to, buttons().length)
+    if (at === cur()) return
+    setCur(at)
+    if (props.onRowCur) props.onRowCur(props.row.key, at)
     notify()
   }
   return (
     <view
       ref={(n) => {
         self = n
-        n.focusIndex = (i) => setCur(Math.max(0, Math.min(i, buttons().length - 1)))
+        n.focusIndex = (i) => setCur(clampIndex(i, buttons().length))
         n.cur = cur
         if (props.ref) props.ref(n)
       }}
@@ -95,11 +97,10 @@ export default function LibraryButtonRow(props) {
       onLeft={() => {
         if (cur() > 0) move(cur() - 1)
         else if (props.leftNav) return false
-        else move(buttons().length - 1)
         return true
       }}
       onRight={() => {
-        move(cur() < buttons().length - 1 ? cur() + 1 : 0)
+        move(cur() + 1)
         return true
       }}
       onCaptureEnter={hold.down}

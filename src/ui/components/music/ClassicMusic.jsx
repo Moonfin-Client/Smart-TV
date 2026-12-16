@@ -236,6 +236,16 @@ export default function ClassicMusic(props) {
     rx[i] = Math.max(0, Math.min(x, 60 + laneW + 60 - 1920))
     st.rowX = rx
   }
+  // Places are kept by row number, so they don't carry over when the rows reload.
+  createEffect(
+    on(
+      () => props.rows,
+      () => {
+        st.rowCur = []
+        st.rowX = []
+      }
+    )
+  )
   const openFilter = () => {
     st.filterOn = true
     if (filterRef) filterRef.setFocus()
@@ -271,11 +281,7 @@ export default function ClassicMusic(props) {
         else if (st.zone === 'chips') st.ccur = Math.max(0, st.ccur - 1)
         else if (st.zone === 'row') {
           const cur = curOf(st.row)
-          const row = layout().rows[st.row]
           if (cur > 0) setRowCur(st.row, cur - 1)
-          // Left from the first stop wraps to the last card, except with the nav on the left, even
-          // though this page doesn't draw the nav.
-          else if (settings.get('navbarPosition') !== 'left') setRowCur(st.row, row.cards.length - (row.seeAll ? 0 : 1))
         }
         return true
       }}
@@ -286,7 +292,6 @@ export default function ClassicMusic(props) {
           const row = layout().rows[st.row]
           const cur = curOf(st.row)
           if (cur < row.cards.length - (row.seeAll ? 0 : 1)) setRowCur(st.row, cur + 1)
-          else setRowCur(st.row, row.entry)
         }
         return true
       }}

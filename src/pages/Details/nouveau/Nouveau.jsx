@@ -660,7 +660,7 @@ export default function Nouveau(props) {
     }
   }
 
-  const onActionsEdge = (dir) => {
+  const onEdge = (dir) => {
     if (dir === 'left' && navOnLeft()) focusNav()
   }
   const onAction = (id) => {
@@ -682,12 +682,6 @@ export default function Nouveau(props) {
     const rest = rail.cards.length - card.idx
     if (rail.nearEnd === 'titles' && rest <= 8) p.loadMoreTitles()
     if (rail.nearEnd === 'items' && rest <= 8) loadMoreCollectionItems(p.collection(), p.ctx())
-  }
-  // A docked sidebar is reached sideways off a rail's first card. Anywhere else the rail wraps.
-  const onRailEdge = (node, dir) => {
-    if (dir !== 'left') return
-    if (navOnLeft()) focusNav()
-    else node.wrap()
   }
   // A chapter plays from where it starts, an extra or an episode's artwork plays it, an episode's
   // block and the rest open their page.
@@ -883,7 +877,7 @@ export default function Nouveau(props) {
           tokens={tokens()}
           onAction={onAction}
           onActionLong={(id) => p.onActionLong(id)}
-          onActionsEdge={onActionsEdge}
+          onActionsEdge={onEdge}
         />
         <TabBar
           ref={(n) => (seasonsRef = n)}
@@ -924,7 +918,7 @@ export default function Nouveau(props) {
                   view={viewport()}
                   tokens={tokens()}
                   onRailFocus={onRailFocus}
-                  onRailEdge={onRailEdge}
+                  onRailEdge={onEdge}
                   onRailSelect={onRailSelect}
                   onRailLong={onRailLong}
                 />

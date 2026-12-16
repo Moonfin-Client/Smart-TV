@@ -18,6 +18,7 @@ import { usePage } from '../../../app/PageStack.jsx'
 import { afterDraw } from '../../afterDraw.js'
 import { getRenderer } from '@solidtv/solid'
 import { pointerFocus } from '../../../app/pointer.js'
+import { clampIndex } from '../../../utils/profileCarousel.js'
 
 // One of Home's rows in the Classic, Modern or Carousel look. The row owns Left, Right and Enter.
 // Up and Down go to the page. The focused card parks at the row's leading edge, grows to its wide
@@ -39,8 +40,6 @@ const FOCUS_ITEM_MS = 50
 const OPEN_EASE = 'cubic-bezier(0.65, 0, 0.35, 1)'
 // Lane pixels kept built past either edge of the clip, a card's step or more, so a glide never
 // uncovers an empty spot.
-// shortcut: a wrap from the last card to the first builds only the cards it lands on, so its fast
-// glide passes an empty lane for a frame or two. Build the cards it sweeps past if that shows on a TV.
 const MARGIN = 450
 
 // Whether the renderer has this art uploaded, so a node showing it draws on its first frame. It
@@ -248,21 +247,23 @@ export default function MediaRow(props) {
     const c = cards()[cur()]
     if (c && c.wide === url && focused()) setOpen(true)
   }
-  const move = (to, way) => {
-    if (to === cur() || to < 0 || to >= count()) return
-    dir = way
+  const move = (to) => {
+    const at = clampIndex(to, count())
+    if (at === cur()) return
+    dir = at > cur() ? 1 : -1
     batch(() => {
-      setCur(to)
-      if (to < cards().length) setLanding(to)
-      if (to < cards().length) settle()
-      else {
+      setCur(at)
+      if (at < cards().length) {
+        setLanding(at)
+        settle()
+      } else {
         // See All has no art to open or preview.
         clearTimeout(waitTimer)
         setOpen(false)
         if (props.onCardPreview) props.onCardPreview(props.row.key, null)
       }
     })
-    if (props.onRowCur) props.onRowCur(props.row.key, to)
+    if (props.onRowCur) props.onRowCur(props.row.key, at)
   }
 
   const onFocusChanged = (has) => {
@@ -298,7 +299,7 @@ export default function MediaRow(props) {
   const pick = (i) => () => {
     pointerFocus(self)
     if (props.onPointerRow) props.onPointerRow()
-    move(i, i > cur() ? 1 : -1)
+    move(i)
     return true
   }
   const sa = () => props.row.seeAll
@@ -309,7 +310,7 @@ export default function MediaRow(props) {
         self = n
         // Where focus lands coming back into the row.
         n.focusIndex = (i) => {
-          const to = Math.max(0, Math.min(i, cards().length - 1))
+          const to = clampIndex(i, cards().length)
           batch(() => (setCur(to), setLanding(to)))
         }
         n.cur = cur
@@ -324,14 +325,13 @@ export default function MediaRow(props) {
       focusTarget={() => (classic() ? cardNodes[cur()] : ring)}
       onFocusChanged={onFocusChanged}
       onLeft={() => {
-        if (cur() > 0) move(cur() - 1, -1)
-        // With the sidebar, Left from the first card goes to it. With the top bar, it wraps to the last.
+        if (cur() > 0) move(cur() - 1)
+        // With the sidebar, Left from the first card goes to it.
         else if (props.leftNav) return false
-        else move(count() - 1, -1)
         return true
       }}
       onRight={() => {
-        move(cur() < count() - 1 ? cur() + 1 : 0, 1)
+        move(cur() + 1)
         return true
       }}
       onCaptureEnter={hold.down}
