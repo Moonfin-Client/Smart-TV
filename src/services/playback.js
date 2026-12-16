@@ -1172,14 +1172,41 @@ export const fetchSubtitleData = async (subtitleStream) => {
 		}
 	}
 
-	const url = `${serverUrl}/Videos/${itemId}/${mediaSourceId}/Subtitles/${subtitleStream.index}/Stream.js?${jellyfinApi.getTokenParam(serverCredentials?.serverType)}=${apiKey}`;
+	const base = `${serverUrl}/Videos/${itemId}/${mediaSourceId}/Subtitles/${subtitleStream.index}`;
+	const auth = `${jellyfinApi.getTokenParam(serverCredentials?.serverType)}=${apiKey}`;
+
+	const cuesOf = (text) => {
+		const events = parseSubtitleText(text);
+		return events.length ? {TrackEvents: events} : null;
+	};
 
 	try {
-		const response = await fetch(url);
-		if (!response.ok) {
+		const response = await fetch(`${base}/Stream.js?${auth}`);
+		let parsed = null;
+		if (response.ok) {
+			const text = await response.text();
+			try {
+				parsed = JSON.parse(text.replace(/^\uFEFF/, ''));
+			} catch {
+				// Some Emby-compatible servers (ZSpace) send the file as it is, whatever format is asked for.
+				const cues = cuesOf(text);
+				if (cues) return cues;
+			}
+			if (parsed?.TrackEvents?.length) return parsed;
+		} else if (response.status === 500) {
+			// The server tried and failed to extract the track, and asking again in another format would only repeat that.
 			throw new Error(`Failed to fetch subtitles: ${response.status}`);
 		}
-		return await response.json();
+		// A server that can't convert to .js at all may still serve the file itself.
+		const file = await fetch(`${base}/Stream.srt?${auth}`);
+		const cues = file.ok ? cuesOf(await file.text()) : null;
+		// A .js with an empty cue list is kept when the file has none either.
+		if (!cues && Array.isArray(parsed?.TrackEvents)) return parsed;
+		if (!cues) {
+			const first = !response.ok ? `.js ${response.status}` : parsed ? `.js without TrackEvents (${JSON.stringify(parsed).slice(0, 120)})` : 'an unreadable .js';
+			throw new Error(`Failed to fetch subtitles: ${first}, then .srt ${file.ok ? 'without cues' : file.status}`);
+		}
+		return cues;
 	} catch (err) {
 		console.error('[Playback] Failed to fetch subtitle data:', err);
 		return null;
