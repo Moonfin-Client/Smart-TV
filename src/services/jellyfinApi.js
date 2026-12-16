@@ -1110,8 +1110,6 @@ const plexApiFor = (readUrl, readToken, readUserId) => withEveryMethod(createPle
 	getUserName: () => savedUserName(readUrl(), readUserId())
 }), methodNames);
 
-const plexMethods = plexApiFor(() => currentServer, () => accessToken, () => currentUser);
-
 const siloApiFor = (readUrl, readToken, readUserId) => withEverySiloMethod(createSiloApi({
 	getBaseUrl: readUrl,
 	getToken: readToken,
@@ -1119,8 +1117,6 @@ const siloApiFor = (readUrl, readToken, readUserId) => withEverySiloMethod(creat
 	getDeviceInfo,
 	platform: platformTag
 }), methodNames);
-
-const siloMethods = siloApiFor(() => currentServer, () => accessToken, () => currentUser);
 
 // The Silo apis built for other servers (and profiles), oldest first.
 const siloApis = new Map();
@@ -1131,14 +1127,22 @@ onSiloTokensRotated((session, previousToken) => {
 	if (accessToken === previousToken && siloServerKey(currentServer) === session.server) accessToken = session.tokens.accessToken;
 });
 
-const METHODS_BY_TYPE = {plex: plexMethods, silo: siloMethods};
+// Built on the first sign-in to a server of that type, so launch doesn't build the ones it won't use.
+const API_BUILDERS = {plex: plexApiFor, silo: siloApiFor};
+const methodsByType = {};
+const methodsFor = (type) => {
+	const build = API_BUILDERS[type];
+	if (!build) return jellyfinMethods;
+	if (!methodsByType[type]) methodsByType[type] = build(() => currentServer, () => accessToken, () => currentUser);
+	return methodsByType[type];
+};
 let activeMethods = jellyfinMethods;
 
 // The api object everything imports stays the same object, with its methods swapped for the kind of server signed in.
 const applyServerType = () => {
 	if (serverType === 'plex') registerPlexServer(currentServer, accessToken);
 	if (serverType === 'silo') registerSiloServer(currentServer);
-	const wanted = METHODS_BY_TYPE[serverType] || jellyfinMethods;
+	const wanted = methodsFor(serverType);
 	if (wanted === activeMethods) return;
 	activeMethods = wanted;
 	// Plex and Silo add methods Jellyfin doesn't have, and those have to go again.

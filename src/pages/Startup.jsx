@@ -1,7 +1,7 @@
 import { onMount } from 'solid-js'
 import Ring from '../ui/components/Ring.jsx'
 import { rawTheme } from '../ui/components/account/look.js'
-import { restore } from '../state/auth.js'
+import { startedRestore } from '../state/auth.js'
 import { getFromStorage } from '../services/storage.js'
 import { SETUP_QUESTION_KEYS, noteAnsweredSettings } from '../utils/setupWizardGate.js'
 import { enterApp } from '../state/shell/gate.js'
@@ -42,7 +42,7 @@ export default function Startup(props) {
     if (stored) noteAnsweredSettings(SETUP_QUESTION_KEYS.filter((key) => Object.prototype.hasOwnProperty.call(stored, key)))
     let signedIn = false
     try {
-      signedIn = await restore()
+      signedIn = await startedRestore()
     } catch (e) {
       console.error('[startup] restore failed', e)
     }

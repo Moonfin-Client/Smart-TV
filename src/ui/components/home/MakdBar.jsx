@@ -59,14 +59,14 @@ const overlays = {}
 
 // The shade, the wash and their fade into the page as one picture over the art, drawn once per color.
 // The pixels go up as they are: encoding them as a PNG held the main thread for half a second, right
-// as the bar's titles came in.
+// as the bar's titles came in. It's all soft gradients, so a small picture stretched looks the same.
 const overlayOf = (tint, opacity, page) => {
   const key = tint + '|' + opacity + '|' + page
   if (overlays[key] !== undefined) return overlays[key]
   let tex = null
   try {
-    const img = document.createElement('canvas').getContext('2d').createImageData(480, 270)
-    makdOverlay(img.data, 480, 270, rgbOf(tint), opacity, rgbOf(page))
+    const img = document.createElement('canvas').getContext('2d').createImageData(240, 135)
+    makdOverlay(img.data, img.width, img.height, rgbOf(tint), opacity, rgbOf(page))
     tex = getRenderer().stage.txManager.createTexture('ImageTexture', { src: img })
   } catch (e) {
     tex = null

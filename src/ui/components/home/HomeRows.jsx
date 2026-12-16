@@ -248,9 +248,10 @@ export default function HomeRows(props) {
       >
         <For each={keys()}>
           {(k) => {
-            // A row on its way out keeps its last place.
-            let last
-            const at = () => (last = byKey().out[k] || last)
+            // A row on its way out keeps its last place. Memos, so a move doesn't update every card of
+            // every row on screen.
+            const at = createMemo((last) => byKey().out[k] || last)
+            const row = createMemo(() => at().row)
             // A row windowed out lets go of its node, unless the row built again under its key has
             // already set its own.
             let mine = null
@@ -259,12 +260,12 @@ export default function HomeRows(props) {
             })
             return (
               <Dynamic
-                component={kindOf(at().row)}
+                component={kindOf(row())}
                 ref={(n) => (nodes[k] = mine = n)}
                 y={at().y}
-                row={at().row}
-                box={at().box}
-                look={at().row.look || props.look}
+                row={row()}
+                box={row().box}
+                look={row().look || props.look}
                 leftNav={props.look.left}
                 preview={props.preview}
                 dim={dim()}

@@ -2,6 +2,7 @@ import { defineConfig } from 'vite'
 import solid from 'vite-plugin-solid'
 import legacy from '@vitejs/plugin-legacy'
 import { transformSync } from '@babel/core'
+import presetEnv from '@babel/preset-env'
 import { minify } from 'terser'
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -9,8 +10,8 @@ import { eagerParens } from './scripts/eagerParens.mjs'
 
 // PLATFORM picks the platform module set (webos, tizen, vega, xbox). TARGET picks the bundle:
 // - legacy: SystemJS ES5 bundle for Chrome 38 and up (webOS 3 to 22, Tizen 3 to 6.5).
-// - modern: one classic-script bundle for Chrome 94 and up (Tizen 7+). TV apps load from file://,
-//   where Chrome refuses module scripts, so it can't be an ES module.
+// - modern: for Chrome 94 and up (Tizen 7+). TV apps load from file://, where Chrome refuses module
+//   scripts, so webOS and Tizen get SystemJS chunks here too, and Vega and Xbox one classic script.
 const platform = process.env.PLATFORM || 'webos'
 const modern = process.env.TARGET === 'modern'
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'))
@@ -58,35 +59,51 @@ const chrome38Fix = {
 // it, with its Symbol.toPrimitive probe per key, was about 2% of launch on webOS 3 on its own.
 const BABEL_ASSUMPTIONS = { setPublicClassFields: true, privateFieldsAsProperties: true, setSpreadProperties: true, setComputedProperties: true }
 
+// Babel names every function in an object after its property, which takes minutes on the launch chunk
+// for names terser drops. The legacy plugin has no option to turn that off, so the preset does it.
+const babelEnv = presetEnv.default
+presetEnv.default = (api, options, dir) => babelEnv(api, { ...options, exclude: ['transform-function-name'] }, dir)
+
+const rewriteScripts = (name, rewrite) => ({
+  name,
+  apply: 'build',
+  async writeBundle(options) {
+    const dir = join(options.dir, 'assets')
+    for (const f of readdirSync(dir).filter((n) => n.endsWith('.js'))) {
+      const file = join(dir, f)
+      writeFileSync(file, await rewrite(readFileSync(file, 'utf8')))
+    }
+  },
+})
+
 // Rolldown's runtime helpers use arrows and its minifier emits template literals even in
 // the legacy chunks, and Chrome 38 parses neither. One Babel pass over the written files
 // brings them to ES5 syntax, then terser minifies (oxc's minified legacy output breaks
 // core-js's Symbol on Chrome 38). Last, every function that runs as its chunk loads gets back
 // the parentheses terser drops: Chrome 38 compiles a function eagerly only right after a "(", so
 // each SystemJS chunk was otherwise parsed up to four times (scripts/eagerParens.mjs).
-const es5Output = {
-  name: 'es5-output',
-  apply: 'build',
-  async writeBundle(options) {
-    const dir = join(options.dir, 'assets')
-    for (const f of readdirSync(dir).filter((n) => n.endsWith('.js'))) {
-      const file = join(dir, f)
-      const out = transformSync(readFileSync(file, 'utf8'), {
-        babelrc: false,
-        configFile: false,
-        compact: true,
-        comments: false,
-        sourceType: 'script',
-        assumptions: BABEL_ASSUMPTIONS,
-        presets: [['@babel/preset-env', { targets: 'chrome 38', modules: false, useBuiltIns: false }]],
-      })
-      const min = process.env.NOMIN
-        ? { code: out.code }
-        : await minify(out.code, { ecma: 5, safari10: true, compress: { passes: 2 } })
-      writeFileSync(file, eagerParens(min.code))
-    }
-  },
-}
+const es5Output = rewriteScripts('es5-output', async (code) => {
+  const out = transformSync(code, {
+    babelrc: false,
+    configFile: false,
+    compact: true,
+    comments: false,
+    sourceType: 'script',
+    assumptions: BABEL_ASSUMPTIONS,
+    presets: [['@babel/preset-env', { targets: 'chrome 38', modules: false, useBuiltIns: false }]],
+  })
+  const min = process.env.NOMIN
+    ? { code: out.code }
+    : await minify(out.code, { ecma: 5, safari10: true, compress: { passes: 2 } })
+  return eagerParens(min.code)
+})
+
+const eagerOutput = rewriteScripts('eager-output', eagerParens)
+
+// Everything index.jsx imports statically goes in one chunk, so launch reads one file and the rest
+// waits until something opens it. Splitting it by size makes chunks that import each other, and the
+// app never boots.
+const bootChunk = { codeSplitting: { groups: [{ name: 'boot', tags: ['$initial'] }] } }
 
 const classicScript = {
   name: 'classic-script',
@@ -142,31 +159,47 @@ const legacyConfig = {
     outDir: `dist/${platform}-legacy`,
     assetsInlineLimit: 0,
     chunkSizeWarningLimit: 4000,
-    rolldownOptions: { transform: { assumptions: { setPublicClassFields: true } } },
+    rolldownOptions: { transform: { assumptions: { setPublicClassFields: true } }, output: bootChunk },
   },
 }
 
-const modernConfig = {
+const modernBuild = {
+  // chrome98 keeps class fields native. Below it oxc turns every field into a defineProperty
+  // helper call, and the renderer's nodes would make tens of thousands of those per key press.
+  // The output has no syntax newer than Chrome 94 (Tizen 7).
+  target: 'chrome98',
+  minify: process.env.NOMIN ? false : 'oxc',
+  modulePreload: { polyfill: false },
+  outDir: `dist/${platform}-modern`,
+  assetsInlineLimit: 0,
+  chunkSizeWarningLimit: 4000,
+}
+
+// Samsung TVs keep no compiled code between launches, so a single script would be compiled whole
+// every time.
+const modernTvConfig = {
+  ...shared,
+  plugins: [
+    solidPlugin,
+    // The plugin's own modernTargets would bring back the class field helpers.
+    legacy({ targets: ['chrome >= 98'], modernTargets: ['chrome >= 98'], renderModernChunks: false, polyfills: false }),
+    eagerOutput,
+  ],
+  build: { ...modernBuild, rolldownOptions: { output: bootChunk } },
+}
+
+const modernScriptConfig = {
   ...shared,
   plugins: [solidPlugin, classicScript],
-  build: {
-    // chrome98 keeps class fields native. Below it oxc turns every field into a defineProperty
-    // helper call, and the renderer's nodes would make tens of thousands of those per key press.
-    // The output has no syntax newer than Chrome 94 (Tizen 7).
-    target: 'chrome98',
-    minify: process.env.NOMIN ? false : 'oxc',
-    modulePreload: { polyfill: false },
-    outDir: `dist/${platform}-modern`,
-    assetsInlineLimit: 0,
-    chunkSizeWarningLimit: 4000,
-    rollupOptions: { output: { format: 'iife', codeSplitting: false } },
-  },
-  // An IIFE finds its assets from its own script tag's src, which only exists while that tag runs
-  // and not at all for a release the update loader runs inline. Sounds that load later, like
-  // AfterHours', would resolve beside index.html and miss. Asset URLs count from the page instead.
+  build: { ...modernBuild, rollupOptions: { output: { format: 'iife', codeSplitting: false } } },
+  // An IIFE finds its assets from its own script tag's src, which only exists while that tag runs.
+  // Sounds that load later, like AfterHours', would resolve beside index.html and miss. Asset URLs
+  // count from the page instead.
   experimental: {
     renderBuiltUrl: (file, { hostType }) => (hostType === 'js' ? { runtime: `new URL(${JSON.stringify(file)}, document.baseURI).href` } : undefined),
   },
 }
+
+const modernConfig = platform === 'webos' || platform === 'tizen' ? modernTvConfig : modernScriptConfig
 
 export default defineConfig(modern ? modernConfig : legacyConfig)

@@ -806,7 +806,8 @@ const loadSectionRows = async (section, ctx) => {
   if (section.custom) return loadCustom(ctx, section)
   if (CALENDAR_IDS.indexOf(section.id) >= 0) return loadCalendar(ctx, section)
   if (section.id.indexOf('sinceyouwatched') === 0) return loadSinceYouWatchedSection(ctx, section)
-  await ctx.libsReady
+  // Continue Watching and Next Up don't read the libraries, so they don't wait for them.
+  if (['resume', 'nextup', 'continue-nextup'].indexOf(section.id) < 0) await ctx.libsReady
   return LOADERS[section.id](ctx)
 }
 

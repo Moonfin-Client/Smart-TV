@@ -203,15 +203,16 @@ export default function Grid(props) {
       >
         <For each={win().keys}>
           {(key) => {
-            let last = win().at[key]
-            const at = () => (last = win().at[key] || last)
+            // Memos, so a scroll only updates the tiles it refills.
+            const at = createMemo((last) => win().at[key] || last, undefined, { equals: (a, b) => a.i === b.i && a.x === b.x && a.y === b.y })
+            const card = createMemo(() => items()[at().i])
             // A tile lays out its own art inside the cell, so it takes the pointer itself
             // (onPointerClick) and rings its art; the cell's box would ring the wrong size.
             return (
               <view x={at().x} y={at().y} width={size().w} height={size().h} pointerRing={!tile()} onPointerClick={tile() ? undefined : () => pick(at().i)}>
                 <Dynamic
                   component={props.tile || Card}
-                  card={items()[at().i]}
+                  card={card()}
                   w={size().w}
                   h={size().h}
                   opts={props.opts}

@@ -93,6 +93,7 @@ const boot = async () => {
   } catch (e) {
     console.warn('[boot] settings', e)
   }
+  auth.startRestore()
   registerKeys()
   // The Xbox controller reaches the page as gamepad key codes, made into arrows, Enter and Escape
   // before the focus manager hears them.

@@ -143,10 +143,16 @@ export const makdOverlay = (out, W, H, tint, opacity, page) => {
     for (let x = 0; x < W; x++) {
       const px = ((x + 0.5) * 1920) / W
       const t = ((px - 960) * WASH_X + (py - 540) * WASH_Y) / WASH_LEN + 0.5
+      const i = (y * W + x) * 4
+      // Above the bottom fade the color is the tint alone, so most of the picture skips the blend.
+      if (m === 1) {
+        for (let c = 0; c < 3; c++) out[i + c] = tint[c]
+        out[i + 3] = Math.round((1 - (1 - ramp(t, wash)) * (1 - shade)) * 255)
+        continue
+      }
       const w = ramp(t, wash) * m
       const s = shade * m
       const a = 1 - (1 - w) * (1 - s) * m
-      const i = (y * W + x) * 4
       for (let c = 0; c < 3; c++) {
         const color = w * tint[c] + (1 - w) * s * tint[c] + (1 - w) * (1 - s) * (1 - m) * page[c]
         out[i + c] = Math.round(a > 0 ? color / a : 0)

@@ -1069,6 +1069,21 @@ patch(
   `    const kernings = buildKerningTable(fontData.kernings);`,
   `    const kernings = /* moonfin: kerning comes as a table */ fontData.kerningTable !== undefined ? fontData.kerningTable : buildKerningTable(fontData.kernings);`
 )
+// The file holds each kerning set once and the table its number, since most second glyphs kern like
+// another one. The sets go once they're used, so an atlas that loads again keeps the filled table.
+patch(
+  sdfHandler,
+  '/* moonfin: shared kerning sets */',
+  `    /* moonfin: kerning list let go */ fontData.kernings = null;`,
+  `    /* moonfin: kerning list let go */ fontData.kernings = null;
+    /* moonfin: shared kerning sets */
+    if (fontData.kerningSets !== undefined) {
+        for (const second in kernings) {
+            kernings[second] = fontData.kerningSets[kernings[second]];
+        }
+        fontData.kerningSets = undefined;
+    }`
+)
 
 // The renderer uploads decoded images oldest first, and only one a frame while anything animates,
 // so on Home the row cards waiting in the preload margin went up ahead of the media bar's backdrop

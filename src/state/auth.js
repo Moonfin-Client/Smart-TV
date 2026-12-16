@@ -165,6 +165,17 @@ export const restore = async () => {
   }
 }
 
+// Boot starts the restore before it builds the app, so the server answers while the screen is being
+// made.
+let restoring = null
+export const startRestore = () => {
+  restoring = restore()
+  // The startup page handles a failure, which can come before that page is listening.
+  restoring.catch(() => {})
+}
+// Roku has its own boot, which doesn't start one.
+export const startedRestore = () => restoring || restore()
+
 // A Silo household: every profile is saved as a user of the server, sharing the account's token, so
 // the profile picker is the Who's watching list.
 const saveSiloHousehold = async (server, name, serverId, result, serverType, serverVersion) => {

@@ -4,6 +4,7 @@
 
 import {getServerUrl, getUserId, getAuthHeader, getServerType, userRoutes} from '@moonfin/app/src/services/jellyfinApi';
 import {seasonEpisodeCode} from '../../utils/episodeLabel';
+import {afterHomeReady} from '../../utils/homeReady';
 
 const NEXT_UP_LIMIT = 2;
 const RESUME_LIMIT = 4;
@@ -288,6 +289,7 @@ async function runSmartViewUpdate () {
 }
 
 async function startSmartHubUpdater () {
+	await afterHomeReady();
 	let retries = 0;
 	while (!getUserId() || !getServerUrl()) {
 		if (retries > 60) {

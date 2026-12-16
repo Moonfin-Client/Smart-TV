@@ -117,7 +117,8 @@ const fonts = join(here, '../public/fonts')
 for (const f of readdirSync(fonts).filter((n) => n.endsWith('.msdf.json'))) {
   const data = JSON.parse(readFileSync(join(fonts, f), 'utf8'))
   assert.equal(data.kernings, undefined, f)
-  assert.equal(typeof data.kerningTable, 'object', f)
+  for (const set of Object.values(data.kerningTable)) assert.equal(typeof data.kerningSets[set], 'object', f)
 }
-assert.ok(JSON.parse(readFileSync(join(fonts, 'Roboto-Regular.msdf.json'), 'utf8')).kerningTable[86][65] < 0)
+const roboto = JSON.parse(readFileSync(join(fonts, 'Roboto-Regular.msdf.json'), 'utf8'))
+assert.ok(roboto.kerningSets[roboto.kerningTable[86]][65] < 0)
 console.log('patch-renderer ok')

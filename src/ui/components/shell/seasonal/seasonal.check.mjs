@@ -1,11 +1,12 @@
 // node src/ui/components/shell/seasonal/seasonal.check.mjs
 // Checks the keyframe sampler against the keyframe stops.
 import assert from 'node:assert/strict'
-import { KEYFRAMES, progress, sample } from './keyframes.js'
+import { keyframes, progress, sample } from './keyframes.js'
 
 const closeTo = (a, b, digits = 2) => Math.abs(a - b) < Math.pow(10, -digits) / 2
 
 // The sampler lands on each stop and moves linearly between them.
+const KEYFRAMES = keyframes()
 const snow = KEYFRAMES.snow1
 assert.equal(sample(snow.y, 0), -12)
 assert.equal(sample(snow.y, 1), 112)

@@ -30,8 +30,9 @@ const hasAll = (json, chars) => {
   return true
 }
 
-// Stores the kerning as the table the renderer looks pairs up in, by second glyph then first, and
-// drops the whitespace, so webOS 3 parses the atlas faster.
+// Stores the kerning as the table the renderer looks pairs up in, by second glyph then first, with
+// each repeated set held once in kerningSets. The whitespace and the fields nothing reads go too, so
+// webOS 3 parses the atlas faster.
 const compact = (json) => {
   const text = readFileSync(json, 'utf8')
   const data = JSON.parse(text)
@@ -41,6 +42,18 @@ const compact = (json) => {
     delete data.kernings
     data.kerningTable = table
   }
+  if (!data.kerningSets) {
+    data.kerningSets = []
+    const seen = new Map()
+    for (const second in data.kerningTable) {
+      const set = data.kerningTable[second]
+      const key = JSON.stringify(set)
+      if (!seen.has(key)) seen.set(key, data.kerningSets.push(set) - 1)
+      data.kerningTable[second] = seen.get(key)
+    }
+  }
+  delete data.info.charset
+  for (const c of data.chars) for (const key of ['index', 'char', 'chnl', 'page']) delete c[key]
   const out = JSON.stringify(data)
   if (out !== text) writeFileSync(json, out)
 }

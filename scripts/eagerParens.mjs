@@ -2,7 +2,7 @@
 // code was parsed four times: once with the script, then again when the wrapping IIFE,
 // the System.register factory and its execute function each first ran. Wrapping those (and every
 // other IIFE) in parentheses makes V8 compile them with the script, in one pass. vite.config.js
-// runs this over the legacy chunks after terser, which drops such parentheses.
+// runs this over the SystemJS chunks after minifying, which drops such parentheses.
 import { parse } from 'acorn'
 
 const isFn = (n) => n && n.type === 'FunctionExpression'
@@ -27,7 +27,7 @@ const runsAtLoad = (node, parent, register) => {
 }
 
 export function eagerParens(code) {
-  const ast = parse(code, { ecmaVersion: 5, sourceType: 'script', preserveParens: true })
+  const ast = parse(code, { ecmaVersion: 'latest', sourceType: 'script', preserveParens: true })
   const edits = []
   const walk = (node, parent, register) => {
     if (runsAtLoad(node, parent, register)) edits.push(node)
