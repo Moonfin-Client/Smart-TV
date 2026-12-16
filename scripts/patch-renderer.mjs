@@ -1350,6 +1350,26 @@ for (const [name, from] of [['Border', 'resGap'], ['RoundedWithBorder', 'resGap'
   )
 }
 
+// A pixel further inside the card and its border than the largest corner radius is always the picture
+// itself, so it skips the corner and border math, which is costly across a screen of card art.
+patch(
+  core + 'shaders/webgl/RoundedWithBorder.js',
+  '/* moonfin: interior fast path */',
+  `      // Degenerate case: no border.`,
+  `      /* moonfin: interior fast path */ vec2 deepN = abs(v_boxUv) - U_NODE.xy;
+      float deep = max(deepN.x, deepN.y) + max(max(U_RADIUS.x, U_RADIUS.y), max(U_RADIUS.z, U_RADIUS.w));
+      if (U_NODE.z > 0.5) {
+        vec2 deepI = abs(v_boxUv + U_INNER_BOX.xy) - U_INNER_BOX.zw;
+        deep = max(deep, max(deepI.x, deepI.y) + max(max(U_INNER_RADIUS.x, U_INNER_RADIUS.y), max(U_INNER_RADIUS.z, U_INNER_RADIUS.w)));
+      }
+      if (deep <= -EDGE_WIDTH) {
+        gl_FragColor = color * u_alpha;
+        return;
+      }
+
+      // Degenerate case: no border.`
+)
+
 // Where there's no createImageBitmap (Chrome 38), an image goes up from an <img>, whose decoded
 // picture stays in memory until a garbage collection takes the element, and an idle TV app rarely
 // collects: on webOS 3 every 16 backdrops held 60 MB more, and browsing rows took the app past what
