@@ -44,7 +44,7 @@ import { sideNavRoom, navOnLeft, theme } from '../../ui/theme.js'
 import { router } from '../../app/router.js'
 import { focusNav } from '../../app/focus.js'
 import { usePage } from '../../app/PageStack.jsx'
-import { COLLECTION_ITEM_TYPES, IDENTIFIABLE_TYPES, getMediaBadges, hidesMediaDescription, splitCastAndCrew } from './detailsMedia.js'
+import { COLLECTION_ITEM_TYPES, IDENTIFIABLE_TYPES, getMediaBadges, hidesMediaDescription, seriesThumbUrl, splitCastAndCrew } from './detailsMedia.js'
 import { backdropIntervalMs, borrowedBackdropUrl, createBackdropCycler, detailBackdropUrls, glassBackdropUrl } from './detailsBackdropCycle.js'
 import { shuffled } from '../../utils/shuffled.js'
 import { orderItemsByIds } from './collectionPlaylist.js'
@@ -224,6 +224,7 @@ export default function Details(props) {
     m.pickedSeason = null
     m.seasonExtras = {}
     m.seriesEpisodesRead = false
+    m.openSeasons = null
     // Marquee's picks are the episodes and seasons it has read in full (pickView). The one its strip
     // last acted on gets the modals' answers.
     m.picks = {}
@@ -369,6 +370,7 @@ export default function Details(props) {
     // Quick Look and the kids screen never draw the collections a title belongs to, and Minimalist
     // only outside Kids Mode, so the scan for them is skipped there.
     const sty = styleOf(item)
+    ctx.screen = sty
     ctx.wantsCollections = !props.quickLook && showsSection('collections') && sty !== 'kids' && !(sty === 'v5' && isKidsMode(s))
     // Marquee finds a book's series itself when the page wasn't opened from it.
     ctx.wantsBookSeries = sty === 'v10' && !m.bookSeries
@@ -825,6 +827,7 @@ export default function Details(props) {
     const tabData = {
       item: it, settings: s, showsSection, extras, supportsMediaSourceSelection: supportsSelection, mediaSource: ms,
       collectionSections, seasons: L.seasons.length ? L.seasons : seerrSeasons, episodes: L.episodes, personMovies: filmography ? filmography.movies : [],
+      seriesEpisodes: L.seriesEpisodes, nextUp: nextUp[0] || null, openSeasons: m.openSeasons,
       personSeries: filmography ? filmography.series : [], personGuests: filmography ? filmography.guestAppearances : [],
       personMusicVideos: filmography ? filmography.musicVideos : [], personAppearances: filmography ? filmography.appearances : [],
       albumTracks: L.albumTracks, artistAlbums: L.artistAlbums,
@@ -889,6 +892,7 @@ export default function Details(props) {
     const footH = remaining ? 33 : progress > 0 ? 6 : 0
     const ovH = lines * 22.95
     const remW = remaining ? textWidth(remaining, 16) : 0
+    const still = { maxWidth: 400, quality: 80 }
     return {
       label,
       overview,
@@ -899,7 +903,7 @@ export default function Details(props) {
       remainingX: 24 + 328 - remW,
       barW: 328 - (remaining ? 17 + remW : 0),
       progress: Math.min(1, progress),
-      thumb: ep.ImageTags && ep.ImageTags.Primary ? getImageUrl(m.srv, ep.Id, 'Primary', { maxWidth: 400, quality: 80 }) : '',
+      thumb: (s.detailUseSeriesThumbnails && seriesThumbUrl(m.srv, ep, still)) || (ep.ImageTags && ep.ImageTags.Primary ? getImageUrl(m.srv, ep.Id, 'Primary', still) : ''),
       h: 1 + 62 + ovH + 17 + footH + 20 + 1,
     }
   }
@@ -1099,6 +1103,11 @@ export default function Details(props) {
     if (cell.kind === 'review') return modal('openReview', cell.review)
     if (cell.kind === 'sort') return modal('openCollectionSort', m.lists.collectionSort, (opt) => chooseCollectionSort(m.collection, opt, m.ctx))
     if (cell.kind === 'pill' || cell.kind === 'clear') return onPill(cell.id)
+    if (cell.kind === 'season') {
+      const open = untrack(tc).cells.filter((c) => c.kind === 'season' && c.open).map((c) => c.season)
+      m.openSeasons = cell.open ? open.filter((n) => n !== cell.season) : open.concat(cell.season)
+      return paint()
+    }
     if (cell.kind === 'track') {
       if (t === 'BoxSet') return playFromList(untrack(tc).cells.filter((c) => c.kind === 'track').map((c) => c.item), it)
       return playFromList(t === 'Playlist' ? m.shownTracks : m.lists.albumTracks, it)

@@ -14,7 +14,8 @@ import { pointerFocus } from '../../../app/pointer.js'
 import { rgba, theme } from '../../theme.js'
 
 // The open tab's content on Modern: media cards, cast photos, chapter and extra stills, studio logos,
-// review cards, episode rows and track rows, at the places pages/Details/modern/tabs.js gives them.
+// review cards, season headings, episode rows and track rows, at the places pages/Details/modern/tabs.js
+// gives them.
 // Only the cells near the screen are built, since a tab opens on every move along the bar.
 //
 // Focus moves spatially: Left and Right along a row, Up and Down to the nearest cell of the row above
@@ -32,7 +33,7 @@ const GONE = {
 const trackTextY = (c) => (c.thumbW ? (c.h - 33) / 2 : 16)
 const trackTitleX = (c) => (c.thumbW ? 80 + c.thumbW + 18 : 80)
 
-const KINDS = ['card', 'person', 'chapter', 'studio', 'review', 'episode', 'track', 'pill', 'clear', 'empty']
+const KINDS = ['card', 'person', 'chapter', 'studio', 'review', 'episode', 'track', 'pill', 'clear', 'empty', 'season']
 const CLEAR_EDGE = hex('#ffffff33')
 const FADE = { duration: 150 }
 
@@ -369,6 +370,23 @@ export default function TabCells(props) {
               </text>
               <text x={27} y={99} fontFamily={at(k).previewFont} fontSize={20} lineHeight={28} maxWidth={466} maxLines={4} color={theme().os(0.82)}>
                 {at(k).preview}
+              </text>
+            </view>
+          )}
+        </For>
+      </view>
+
+      <view>
+        <For each={groups().season}>
+          {(k) => (
+            <view x={at(k).x} y={at(k).y} width={at(k).w} height={at(k).h}>
+              <view width={at(k).w} height={at(k).h} borderRadius={12} color={theme().os(0.1)} alpha={isFocus(at(k).idx) ? 1 : 0} transition={{ alpha: FADE }} />
+              <view x={12} y={9.5} width={30} height={30} src={at(k).open ? 'icons/d/expandMore.webp' : 'icons/d/core_chevron_right.webp'} color={theme().os(0.7)} />
+              <text x={44} y={8} fontFamily={at(k).font} fontSize={22} lineHeight={33} color={theme().onSurface}>
+                {at(k).label}
+              </text>
+              <text x={at(k).countX || 0} y={8} fontFamily={regular()} fontSize={20} lineHeight={33} color={theme().os(0.38)}>
+                {at(k).count || ''}
               </text>
             </view>
           )}

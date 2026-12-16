@@ -44,9 +44,15 @@ assert.deepEqual(frostTabs({ Type: 'Series' }, { showsSection: shows, cast: 0 })
 assert.deepEqual(frostTabs({ Type: 'Movie' }, { showsSection: shows, related: 4, collections: 3, seerr: 2 }), ['overview', 'related', 'collections', 'seerr', 'details'])
 assert.deepEqual(frostTabs({ Type: 'Movie' }, { seerrOnly: true, showsSection: shows, related: 2, collections: 3 }), ['overview', 'related', 'details'])
 // A season and an episode name their show over the title, an episode with its number.
-const { showLine } = await import('./layout.js')
+const { episodesTab, showLine } = await import('./layout.js')
 assert.equal(showLine({ Type: 'Season', SeriesName: 'The Office' }), 'The Office')
 assert.equal(showLine({ Type: 'Episode', SeriesName: 'The Office', ParentIndexNumber: 2, IndexNumber: 5 }), 'The Office · S2:E5')
 assert.equal(showLine({ Type: 'Episode', SeriesName: 'The Office', ParentIndexNumber: 2, IndexNumber: 5, IndexNumberEnd: 6 }), 'The Office · S2:E5-6')
 assert.equal(showLine({ Type: 'Movie', SeriesName: 'x' }), '')
+// An episode's still gives way to its show's art with Use Series Thumbnails on, or when it has none.
+const ep = { Id: 'e1', Name: 'Pilot', SeriesId: 'show', ParentThumbItemId: 'show', ParentThumbImageTag: 'st' }
+const stillOf = (e, settings) => episodesTab([e], 1200, 'http://jf', { surface: () => '', ink: () => '', line: () => '' }, settings).zoom[0].src
+assert.match(stillOf({ ...ep, ImageTags: { Primary: 'own' } }, {}), /Items\/e1\/Images\/Primary/)
+assert.match(stillOf({ ...ep, ImageTags: { Primary: 'own' } }, { detailUseSeriesThumbnails: true }), /Items\/show\/Images\/Thumb/)
+assert.match(stillOf(ep, {}), /Items\/show\/Images\/Thumb/)
 console.log('frost ok')

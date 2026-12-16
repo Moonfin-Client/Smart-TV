@@ -3,13 +3,17 @@ import assert from 'node:assert/strict'
 import { stubUnloadable } from '../../../scripts/stubUnloadable.mjs'
 
 stubUnloadable()
-const { pickScreen, routeType } = await import('./screenPick.js')
+const { needsSeriesEpisodes, pickScreen, routeType } = await import('./screenPick.js')
 
 const STYLES = ['v1', 'v3', 'v4', 'v5', 'v6', 'v7', 'v8', 'v9', 'v10', 'kids', 'layout', 'personLayout']
 const has = (st) => STYLES.indexOf(st) >= 0
 const pick = (type, style, o = {}) => pickScreen({ type, style, quickLook: false, kids: false, detailsTree: false, personTree: false, has, ...o })
 const DETAILS = { detailsTree: true }
 const BOTH = { detailsTree: true, personTree: true }
+assert.equal(needsSeriesEpisodes(pick('Series', 'v8', { quickLook: true })), false)
+assert.equal(needsSeriesEpisodes(pick('Series', 'v8')), true, 'Quick Look full page opens Modern with Episodes')
+assert.equal(needsSeriesEpisodes(pick('Series', 'v9')), false, 'Frost loads lazily')
+assert.equal(needsSeriesEpisodes(pick('Series', 'v9', DETAILS)), true, 'a tree uses Stage sections')
 
 // kind, style, no tree, details tree only, details and person trees
 const table = [
@@ -35,6 +39,8 @@ const table = [
   ['Playlist', 'v3', 'v2', 'v2', 'v2'],
   ['Book', 'v10', 'v10', 'v10', 'v10'],
   ['Book', 'v7', 'v2', 'v2', 'v2'],
+  ['Book', 'v4', 'v2', 'v2', 'v2'],
+  ['AudioBook', 'v4', 'v2', 'v2', 'v2'],
   ['Audio', 'v10', 'v2', 'v2', 'v2'],
 ]
 table.forEach(([type, style, none, details, both]) => {

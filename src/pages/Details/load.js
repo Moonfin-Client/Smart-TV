@@ -32,6 +32,7 @@ import { getApiForItem } from '../../services/connectionPool.js'
 import { withServer } from '../../state/libraryRoutes.js'
 import { searchedTrailers, searchesForTrailer } from '../../services/youtubeTrailer.js'
 import { detailSettingsStyle } from '../../state/themeTrees.js'
+import { needsSeriesEpisodes } from './screenPick.js'
 import { BOOK_FIELDS, loadBookSeries } from '../../ui/components/books/bookLibraryData.js'
 import { readingOrder } from '../../ui/components/books/bookScreens.js'
 
@@ -182,7 +183,7 @@ const loadSeriesBooks = async (api, book) => {
 
 // The page's lists. `set(patch)` merges into the page and `get()` reads the lists back, for the
 // pieces that append.
-export const loadLists = async (data, { set, get, alive, collection, wantsCollections, wantsBookSeries }) => {
+export const loadLists = async (data, { set, get, alive, collection, wantsCollections, wantsBookSeries, screen }) => {
   const api = apiFor(data)
   const id = data.Id
   const t = data.Type
@@ -192,9 +193,7 @@ export const loadLists = async (data, { set, get, alive, collection, wantsCollec
   let boxSetMembers = []
 
   if (t === 'Series') {
-    const style = detailSettingsStyle(s)
-    // Frost reads them once its Episodes tab opens (loadSeriesEpisodes in Details.jsx).
-    const wantsEpisodes = ['v4', 'v5', 'v6', 'v7', 'v10'].indexOf(style) >= 0
+    const wantsEpisodes = needsSeriesEpisodes(screen)
     const [seasonsData, nextUpData, episodesData] = await Promise.all([
       api.getSeasons(id).catch(() => null),
       api.getNextUp(1, id).catch(() => null),

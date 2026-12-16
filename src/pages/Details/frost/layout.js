@@ -8,6 +8,7 @@ import { cssShift, fontFor, themeSpacing } from '../../../ui/text.js'
 import { formatDuration, getImageUrl } from '../../../utils/helpers.js'
 import { formatPlaybackDuration } from '../../../utils/playbackTimeLabels.js'
 import { castPhotoUrl, hidesMediaDescription } from '../detailsMedia.js'
+import { minimalistCardUrl } from '../minimalist/minimalistRules.js'
 import { spotlightItemImageUrl } from '../spotlight/spotlightImages.js'
 import { resumeLine } from '../stage/stageRules.js'
 import { emptyList } from '../stage/Draw.js'
@@ -261,10 +262,10 @@ export const episodesTab = (episodes, areaW, server, c, settings) => {
   const keys = {}
   let y = 6
   episodes.forEach((ep, i) => {
-    const tag = ep.ImageTags && ep.ImageTags.Primary
+    const still = minimalistCardUrl(server, ep, { settings, cardWidth: 200 })
     keys[`episodes:${i}`] = { x: 0, y, w: areaW, h: 180, r: 42 }
     out.rects.push({ k: `sb${i}`, x: 9, y: y + 9, w: 288, h: 162, r: 33, color: c.surface(1) })
-    if (tag) zoom.push({ k: `si${i}`, x: 9, y: y + 9, w: 288, h: 162, r: 33, src: getImageUrl(server, ep.Id, 'Primary', { maxWidth: 400, quality: 90, tag }) })
+    if (still) zoom.push({ k: `si${i}`, x: 9, y: y + 9, w: 288, h: 162, r: 33, src: still })
     const textX = 330
     const textW = areaW - textX - 33 - 210
     const caps = ep.IndexNumber != null ? $L('Episode {number}').replace('{number}', episodeNumberText(ep)).toUpperCase() : ''
