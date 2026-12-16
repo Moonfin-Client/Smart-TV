@@ -385,10 +385,6 @@ export default function Classic(props) {
     const from = zones[m.z]
     for (let i = m.z + step; i >= 0 && i < zones.length; i += step) {
       if (!canFocus(zones[i])) continue
-      // The playlist's centered buttons don't sit over the pills at the left edge, so Down from them
-      // skips the pills for the list, and Up from the pills finds nothing above.
-      if (dir === 'down' && from && from.kind === 'actions' && zones[i].passed && zones.slice(i + 1).some(canFocus)) continue
-      if (dir === 'up' && from && from.passed && zones[i].kind === 'actions') return true
       // Up from the first section lands on the action row's first tile. From a box above, focus takes
       // the tile nearest the box's middle, and the same goes between the person's biography, their
       // Favorite and Display, and the tabs, which enter at the open one.

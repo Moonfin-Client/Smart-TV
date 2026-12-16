@@ -39,13 +39,19 @@ export const isInside = (node, root) => {
   return false
 }
 
+// A part that's drawn invisible, like an Up Next card that went away, doesn't get focus back.
+const shown = (node, root) => {
+  for (let n = node; n && n !== root; n = n.parent) if (n.alpha === 0) return false
+  return true
+}
+
 const PageView = (props) => {
   const entry = props.entry
   let root
   const active = createMemo(() => current() === entry)
   const focus = () => {
     const last = entry.lastFocus
-    if (last && !last.destroyed && isInside(last, root)) last.setFocus()
+    if (last && !last.destroyed && isInside(last, root) && shown(last, root)) last.setFocus()
     else if (root) root.setFocus()
   }
   const page = { entry, active, focus }
@@ -55,7 +61,8 @@ const PageView = (props) => {
       setActivePage(page)
       // A page opened fresh focuses itself once it has drawn (onMount below). An overlay opened from
       // the nav that sent the viewer on from this page hands focus back to the nav on the way back.
-      if (was === false && !overlayOpen()) {
+      // Quick Look's drawer also keeps focus when it comes back with the page under it.
+      if (was === false && !overlayOpen() && !(shellApp() && shellApp().quickLook)) {
         const navKey = entry.navEntry
         entry.navEntry = null
         if (!navKey || !focusNavEntry(navKey)) focus()

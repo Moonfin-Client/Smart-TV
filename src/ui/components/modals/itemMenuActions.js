@@ -19,9 +19,10 @@ const hasProgress = (item) => {
 // `playlist` is set when the menu opened on a playlist's row: `canManage` adds the entries that
 // change the playlist, `canRemove` is false where a row can move but not leave, `canMove` is false
 // while the rows show another order, and `first` and `last` say which way the row can still move.
+// `onScreen` is the path of the page the menu opened on.
 export const itemMenuActions = (item, {
   isAdmin = false, isJellyfin = true, isSilo = false, canManageCollections = false, inCollection = false, playlist = null,
-  playlistMemberships = [], collectionMemberships = [], isContinueWatchingOrNextUp = false, playImmediately = false,
+  playlistMemberships = [], collectionMemberships = [], isContinueWatchingOrNextUp = false, playImmediately = false, onScreen = '',
 } = {}) => {
   if (!item) return []
   const type = item.Type
@@ -69,7 +70,7 @@ export const itemMenuActions = (item, {
   if (((artworkType && isJellyfin) || (isSilo && SILO_ADMIN_TYPES.indexOf(type) >= 0)) && isAdmin) {
     out.push({ id: 'changeArtwork', icon: 'artwork', label: $L('Change Artwork') })
   }
-  if (type === 'Episode' && item.SeasonId) out.push({ id: 'goToSeason', icon: 'videoLibraryOutlined', label: $L('Go to Season') })
-  if (type === 'Episode' && hasSeries) out.push({ id: 'goToSeries', icon: 'series', label: $L('Go to Series') })
+  if (type === 'Episode' && item.SeasonId && onScreen !== `/details/${item.SeasonId}`) out.push({ id: 'goToSeason', icon: 'videoLibraryOutlined', label: $L('Go to Season') })
+  if (type === 'Episode' && hasSeries && onScreen !== `/details/${item.SeriesId}`) out.push({ id: 'goToSeries', icon: 'series', label: $L('Go to Series') })
   return out
 }

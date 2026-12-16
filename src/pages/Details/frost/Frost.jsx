@@ -548,7 +548,8 @@ export default function Frost(props) {
     if (remembered && focusKey(remembered)) return
     let first = ctx.start
     if (ctx.tab === 'overview') first = ctx.hasText ? 'overview:text' : 'overview:track:0'
-    if (!focusKey(first)) focusKey(`tab:${ctx.tab}`)
+    // A tab with nothing to focus, like an overview without text or tracks, keeps focus on the buttons
+    if (!focusKey(first) && !focusKey(`${ctx.tab}:pill:0`)) toActions()
   }
   const step = (side) => {
     const key = untrack(fk)

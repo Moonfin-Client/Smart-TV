@@ -74,9 +74,10 @@ export default function NouveauRail(props) {
   const bold = () => uiFont('bold')
   const regular = () => uiFont('regular')
   const isFocus = createSelector(() => (focused() ? cur() : -1))
-  // An episode card has two halves: the artwork plays it and the block under it opens it. Only the
-  // wrap off the first card reaches a block, the blocks then step along, and Right off the last
-  // block wraps to the first artwork.
+  // An episode card has two halves: the artwork plays it and the block under it opens it. Down from
+  // the artwork reaches the block, Down again leaves the rail and Up goes back. The wrap off the
+  // first card lands on the last block, the blocks step along, and Right off the last block wraps to
+  // the first artwork. The rail is always entered on an artwork.
   const [half, setHalf] = createSignal('art')
   const wide = () => r().cards.length > 0 && r().cards[0].kind === 'landscape'
   const trackW = () => Math.max(r().total, w())
@@ -160,7 +161,22 @@ export default function NouveauRail(props) {
           notify()
         } else {
           hold.cancel()
+          setHalf('art')
         }
+      }}
+      onDown={() => {
+        if (!wide() || half() === 'details') return false
+        setHalf('details')
+        reveal()
+        notify()
+        return true
+      }}
+      onUp={() => {
+        if (half() !== 'details') return false
+        setHalf('art')
+        reveal()
+        notify()
+        return true
       }}
       onLeft={() => {
         if (cur() > 0) go(cur() - 1)

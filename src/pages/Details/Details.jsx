@@ -104,8 +104,9 @@ import { seasonEpisodeCode } from '../../utils/episodeLabel.js'
 // Every item type opens here, people, albums and artists included. Modern draws on this page, and
 // the other styles draw in their own components (parts.js) from what it loads and works out.
 // `mediatype` marks a title only Seerr knows, `bookSeries` keys the book series the page carries,
-// `server` holds another server's item, and `quickLook` comes with onQuickLookClose() and
-// onQuickLookFull(pick) when Quick Look's drawer holds the page.
+// `server` holds another server's item. When Quick Look's drawer holds the page, `quickLook` comes with
+// onQuickLookClose() and onQuickLookFull(pick), and `parked` is set while the drawer is put away behind
+// another screen.
 // The fades blend the art into the theme's background, and the vignette is in the theme's scrim color.
 const SCRIM = scrimFor((key) => {
   const [rgb, page] = key.split('|')
@@ -808,6 +809,8 @@ export default function Details(props) {
 
     m.nextUp = nextUp[0] || null
     setUn(laid.upNext ? { show: true, x: laid.upNext.x, y: laid.upNext.y, card: upNextCard } : { show: false, x: 0, y: 0, card: null })
+    // Focus leaves an Up Next card that goes away, like once its episode has played.
+    if (!laid.upNext && untrack(zone) === 'upnext') backToActions()
 
     const contentW = SCREEN_W - PAD_RIGHT - left
     const tabData = {
@@ -834,6 +837,7 @@ export default function Details(props) {
     setDl({ y: laid.heroBottom + 16, bars })
     const tabsY = laid.heroBottom + (bars.h ? 16 + bars.h : 0) + 23
     setTb({ tabs, x: left, y: tabsY, active, maxW: contentW })
+    if (!tabs.length && (untrack(zone) === 'tabs' || untrack(zone) === 'cells')) backToActions()
     // Tabs take focus from a row Seerr has left empty, once it has answered.
     if (m.seerrDone && !row.buttons.length && tabs.length && untrack(zone) === 'actions' && refs.actions && activeElement() === refs.actions) setTimeout(() => focusZone('actions'), 0)
     const contentTop = tabsY + 63 + 12
@@ -900,7 +904,7 @@ export default function Details(props) {
     paintSoon()
   }
 
-  const isActive = () => (page ? page.active() : true)
+  const isActive = () => (page ? page.active() : !props.parked)
   // Behind another page, or the app behind another app.
   const outOfSight = () => appHidden() || !isActive() || (page && getActivePage() !== page)
   const themeOwner = {}
@@ -910,6 +914,7 @@ export default function Details(props) {
   }
   const focusZone = (z) => {
     if (!m.item) return
+    if ((z === 'tabs' || z === 'cells') && !untrack(tb).tabs.length) z = 'actions'
     // A row with no buttons, like a person only Seerr knows, hands its turn to the tabs.
     if (z === 'actions' && untrack(style) === 'v2' && m.seerrDone && !untrack(act).buttons.length && untrack(tb).tabs.length) z = 'tabs'
     setZone(z)
@@ -920,6 +925,11 @@ export default function Details(props) {
     const ref = refs[{ overview: 'overview', actions: 'actions', upnext: 'upnext', tabs: 'tabs', cells: cellsRef() }[z]]
     if (ref) ref.setFocus()
     scrollToZone()
+  }
+  // A page out of sight only notes the zone, so it doesn't take focus from the screen over it.
+  const backToActions = () => {
+    if (isActive()) focusZone('actions')
+    else setZone('actions')
   }
   const scrollToZone = (cell) => {
     const z = untrack(zone)
@@ -965,6 +975,10 @@ export default function Details(props) {
   const onActionsEdge = (dir) => {
     if (dir === 'left' && navOnLeft()) focusNav()
     else if (dir === 'right' && untrack(un).show) focusZone('upnext')
+    else if (dir === 'right' && untrack(v2) && untrack(tb).tabs.length) {
+      focusZone('tabs')
+      if (refs.tabs) refs.tabs.select(untrack(tb).active || untrack(tb).tabs[0].id)
+    }
   }
   const onActionLong = (id, target) => {
     m.actTarget = target && m.item && target.Id !== m.item.Id ? target : null
@@ -1745,6 +1759,10 @@ export default function Details(props) {
         if (m.item && !props.quickLook) playThemeMusic(themeOwner, m.item, props.server)
       }),
     )
+  } else if (props.quickLook) {
+    createEffect(on(isActive, (active) => {
+      if (active && afterPlayback) catchUpAfterPlayback()
+    }))
   }
   onCleanup(() => {
     releaseThemeMusic(themeOwner)

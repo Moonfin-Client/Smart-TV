@@ -474,6 +474,7 @@ export default function Nouveau(props) {
     const ms =d.mediaSource
     let footH = 0
     m.footFocusables = []
+    m.footBox = null
     if (sec.hasFooter) {
       const streams = (ms && ms.MediaStreams) || []
       const audios = streams.filter((x) => x.Type === 'Audio')
@@ -510,6 +511,8 @@ export default function Nouveau(props) {
       setFootFront({ rects: [], imgs: foot.imgs, texts: foot.texts })
       setFootPieces(foot.focusables.map((f, i) => footPiece(f, i, tok)))
       m.footFocusables = foot.focusables
+      // A footer with nothing to focus is still a stop, read by scrolling through it.
+      m.footBox = footH > 0 ? { x: geo.left, y: sec.footerY, w: geo.viewport, h: footH } : null
       if (untrack(footCur) >= foot.focusables.length) setFootCur(0)
     } else {
       setFootBack(emptyList())
@@ -546,7 +549,7 @@ export default function Nouveau(props) {
     if (node === OVERVIEW) return untrack(ov).show && untrack(ov).canToggle
     if (node === HERO) return untrack(act).buttons.length > 0 && !untrack(act).held
     if (node === SEASONS) return untrack(season).tabs.length > 0
-    if (node === FOOTER) return m.footFocusables.length > 0
+    if (node === FOOTER) return m.footFocusables.length > 0 || Boolean(m.footBox)
     return railOf(node) != null
   }
   const railOf = (node) => untrack(rails).find((r) => r.node === node)
@@ -609,7 +612,7 @@ export default function Nouveau(props) {
     if (node === OVERVIEW) return { sid: node, x: untrack(ov).x, y: untrack(ov).y, w: OVERVIEW_W, h: untrack(ov).h }
     if (node === SEASONS) return { sid: node, x: untrack(season).x, y: untrack(season).y, w: seasonsRef ? seasonsRef.width : 0, h: 63 }
     if (node === FOOTER) {
-      const f = m.footFocusables[untrack(footCur)]
+      const f = m.footFocusables[untrack(footCur)] || m.footBox
       return f && { sid: node, x: f.x, y: f.y, w: f.w, h: f.h }
     }
     const r = railOf(node)
@@ -774,8 +777,7 @@ export default function Nouveau(props) {
         }
         // Nothing above the overview, so Up goes on to the page and a top bar.
         if (z === OVERVIEW || z === SEASONS || z === FOOTER) return spot('up') || z !== OVERVIEW
-        move('up')
-        return true
+        return move('up')
       }}
       onDown={() => {
         const z = zone()
@@ -786,7 +788,7 @@ export default function Nouveau(props) {
         if (z === OVERVIEW || z === SEASONS || z === FOOTER) {
           // Below the footer's last piece the page shows the rest a step at a time, File Information
           // among it, as far as the focused piece keeps its last 120px under the nav.
-          const f = !spot('down') && z === FOOTER && m.footFocusables[untrack(footCur)]
+          const f = !spot('down') && z === FOOTER && (m.footFocusables[untrack(footCur)] || m.footBox)
           if (f && m.geo) setScroll(Math.min(maxScroll(), scroll() + 270, Math.max(scroll(), f.y + f.h - Math.min(f.h, 120) - m.geo.inset)))
         } else move('down')
         return true

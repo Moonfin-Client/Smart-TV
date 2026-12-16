@@ -1,5 +1,5 @@
 import $L from './services/i18n.js'
-import { Show, createEffect, createMemo, createSignal, on, onCleanup, onMount, untrack } from 'solid-js'
+import { For, Show, batch, createEffect, createMemo, createSignal, on, onCleanup, onMount, untrack } from 'solid-js'
 import { activeElement } from '@solidtv/solid'
 import { useFocusManager } from '@solidtv/solid/primitives'
 import { HashRouter } from '@solidtv/solid/primitives/router'
@@ -23,7 +23,7 @@ import PartyLayer from './ui/components/party/PartyLayer.jsx'
 import { badgeNotes, chatNote, muteChat } from './ui/components/shell/notifications.js'
 import { PageStack, isInside } from './app/PageStack.jsx'
 import { KEY_MAP } from './app/keys.js'
-import { current, router, setRouterHooks } from './app/router.js'
+import { current, entries, router, setRouterHooks } from './app/router.js'
 import { focusNav, focusNavEntry } from './app/focus.js'
 import { focusActivePage } from './state/pages.js'
 import { Details, WatchParty } from './routes.js'
@@ -160,6 +160,9 @@ const Shell = (props) => {
     $router: router,
     get overlay() {
       return overlay()
+    },
+    get quickLook() {
+      return Boolean(ql())
     },
     closeOverlay,
     freshStart() {
@@ -331,8 +334,19 @@ const Shell = (props) => {
   // belongs to its screen's stack entry, so leaving the screen puts it away and coming back brings
   // it back.
   const [ql, setQl] = createSignal(null)
+  // A put-away drawer stays built and hidden, so coming back to its screen doesn't load it again.
+  const [qlParked, setQlParked] = createSignal(null)
   let qlBypass = false
-  let qlParked = null
+  // Every title in the chain keeps its own drawer mounted, the covered ones too.
+  const drawers = createMemo(() => {
+    const stack = []
+    for (let q = ql() || qlParked(); q; q = q.previous) stack.unshift(q)
+    return stack
+  })
+  const focusDrawer = (q) => {
+    const n = q && q.node
+    if (n) (n.children[0] || n).setFocus()
+  }
   const quickLookFor = (to) => {
     if (qlBypass) {
       qlBypass = false
@@ -352,8 +366,10 @@ const Shell = (props) => {
   }
   const closeQuickLook = () => {
     const q = untrack(ql)
-    setQl((q && q.previous) || null)
-    if (!untrack(ql)) focusActivePage()
+    const back = (q && q.previous) || null
+    setQl(back)
+    if (back) focusDrawer(back)
+    else focusActivePage()
   }
   // Open full page swaps the drawer for the title's page, and a season's page opens over the
   // drawer, which comes back with Back.
@@ -367,13 +383,20 @@ const Shell = (props) => {
   const quickLookAfter = () => {
     const entry = current()
     const q = untrack(ql)
+    const parked = untrack(qlParked)
     if (q && entry !== q.entry) {
-      qlParked = q
-      setQl(null)
-    } else if (!q && qlParked && entry === qlParked.entry) {
-      setQl(qlParked)
-      qlParked = null
-    }
+      batch(() => {
+        setQlParked(q)
+        setQl(null)
+      })
+    } else if (!q && parked && entry === parked.entry) {
+      batch(() => {
+        setQl(parked)
+        setQlParked(null)
+      })
+      // The title is already loaded, so nothing else gives the drawer its focus back.
+      focusDrawer(parked)
+    } else if (!q && parked && untrack(entries).indexOf(parked.entry) < 0) setQlParked(null)
   }
 
   setRouterHooks({
@@ -545,10 +568,14 @@ const Shell = (props) => {
       {/* Quick Look's drawer. It holds focus while its title loads, so presses that land under the
           drawer stay in it, and Back closes it. */}
       <view>
-        <Show when={ql()} keyed>
+        <For each={drawers()}>
           {(q) => (
             <view
-              ref={(n) => n.setFocus()}
+              ref={(n) => {
+                q.node = n
+                if (untrack(ql) === q) n.setFocus()
+              }}
+              alpha={ql() === q ? 1 : 0}
               width={1920}
               height={1080}
               onUp={() => true}
@@ -566,6 +593,7 @@ const Shell = (props) => {
                 mediatype={q.mt}
                 server={q.server}
                 quickLook
+                parked={ql() !== q}
                 autoPlay={q.autoPlay}
                 resume={q.resume}
                 onAutoPlayed={() => (q.autoPlay = false)}
@@ -574,7 +602,7 @@ const Shell = (props) => {
               />
             </view>
           )}
-        </Show>
+        </For>
       </view>
       <view>
         <Show when={overlay() === 'account'}>

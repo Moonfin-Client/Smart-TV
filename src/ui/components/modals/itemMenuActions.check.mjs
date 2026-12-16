@@ -38,9 +38,12 @@ assert.equal(has(inProgress, 'markUnwatched'), false)
 assert.deepEqual(ids(rewatch).slice(0, 4), ['play', 'restart', 'markWatched', 'markUnwatched'])
 
 // An episode offers its season before its show, each only when the episode has its id.
-const goTo = (item) => ids(item).filter((id) => id === 'goToSeason' || id === 'goToSeries')
+const goTo = (item, opts) => ids(item, opts).filter((id) => id === 'goToSeason' || id === 'goToSeries')
 assert.deepEqual(goTo({ ...rewatch, SeasonId: 'n1' }), ['goToSeason', 'goToSeries'])
 assert.deepEqual(goTo(rewatch), ['goToSeries'])
 assert.deepEqual(goTo({ ...rewatch, SeriesId: null, SeasonId: 'n1' }), ['goToSeason'])
+// The page on screen isn't offered again.
+assert.deepEqual(goTo({ ...rewatch, SeasonId: 'n1' }, { onScreen: '/details/n1' }), ['goToSeries'])
+assert.deepEqual(goTo({ ...rewatch, SeasonId: 'n1' }, { onScreen: '/details/s1' }), ['goToSeason'])
 
 console.log('itemMenuActions ok')

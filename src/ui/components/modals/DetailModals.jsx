@@ -187,6 +187,7 @@ export default function DetailModals(props) {
         collectionMemberships: m.collections,
         isContinueWatchingOrNextUp: Boolean(ctx.isContinueWatchingOrNextUp),
         playImmediately: Boolean(ctx.playImmediately),
+        onScreen: router.state.path,
       })
     const actions = actionsOf()
     if (!actions.length) return false

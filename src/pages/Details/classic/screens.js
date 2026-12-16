@@ -384,7 +384,7 @@ export const paintPlaylist = (comp, d) => {
     })
     y += h
   })
-  const zones = [{ kind: 'actions' }, { kind: 'pills', ref: 'pillsA', passed: true }, { kind: 'pills', ref: 'pillsB' }].concat(rows.map((r, i) => ({ kind: 'row', i })))
+  const zones = [{ kind: 'actions' }, { kind: 'pills', ref: 'pillsA' }, { kind: 'pills', ref: 'pillsB' }].concat(rows.map((r, i) => ({ kind: 'row', i })))
   return { out, buttons: btn.placed, rows, pillsA: pills, pillsB: clear, zones, contentH: Math.max(VIEW_H, y + 32 + PAD_BOTTOM) }
 }
 
