@@ -16,12 +16,13 @@ const PAGE_SIZE = 50;
 
 const PLAYABLE_TYPES = new Set(['Movie', 'Episode', 'Audio', 'Video', 'MusicVideo']);
 
-// All an entry keeps: enough to sort by, and the id to fetch with.
+// All an entry keeps: enough to sort by, the id to fetch with, and an episode's show.
 export const indexEntryFor = (item) => ({
 	id: item.Id,
 	name: item.Name || '',
 	premiereDate: item.PremiereDate || null,
-	productionYear: item.ProductionYear || null
+	productionYear: item.ProductionYear || null,
+	seriesId: item.SeriesId || null
 });
 
 const releaseKey = (entry) => {

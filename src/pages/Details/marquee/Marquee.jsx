@@ -10,8 +10,10 @@ import MarqueeStrip from './Strip.jsx'
 import TabCells from '../../../ui/components/details/TabCells.jsx'
 import { overviewBox, textWidth, wrapLines } from '../../../ui/components/details/measure.js'
 import { cssShift, fontFor, themeSpacing, uiFont } from '../../../ui/text.js'
+import { hex } from '../../../ui/color.js'
 import { navOnLeft, sideNavRoom, theme } from '../../../ui/theme.js'
 import { focusNav } from '../../../app/focus.js'
+import { pointerFocus } from '../../../app/pointer.js'
 import { isInside, usePage } from '../../../app/PageStack.jsx'
 import { pageToolbar } from '../toolbar.js'
 import { formatDuration, getImageUrl } from '../../../utils/helpers.js'
@@ -26,13 +28,18 @@ import { orderItemsByIds } from '../collectionPlaylist.js'
 import { castPhotoUrl, hidesMediaDescription } from '../detailsMedia.js'
 import { minimalistCardUrl } from '../minimalist/minimalistRules.js'
 import { actionRow } from '../modern/actions.js'
+import { ratingEntries } from '../modern/hero.js'
+import { ratingValues } from '../modern/meta.js'
 import { idleSeerr } from '../seerr.js'
 import { stageMetaLine, stagePieces, stageRatings, txt } from '../stage/layout.js'
-import { CHAPTERS_ID, SEERR_COLLECTION_ID, collectionStops, poster, rowStops, seerrCollectionStop, seerrSeasonsStop } from '../stage/stops.js'
+import { CHAPTERS_ID, SEERR_COLLECTION_ID, poster, rowStops, seerrCollectionStop, seerrSeasonsStop } from '../stage/stops.js'
 import { layoutTab } from '../modern/tabs.js'
 import { apiFor } from '../load.js'
 import { seerrPersonCards } from '../seerrPersonCredits.js'
 import { drawStatusPills, statusPillH } from '../statusPill.js'
+import { collectionTitles } from '../seerrMissingCollectionItems.js'
+import { sortLabel } from '../nouveau/nouveauCollectionSort.js'
+import { collectionGroups, collectionLabel } from '../stage/stageRules.js'
 import { withServer } from '../../../state/libraryRoutes.js'
 import { withoutBlockedItems } from '../../../services/parentalControls.js'
 import { sortFilmography } from '../../../utils/personCredits.js'
@@ -40,7 +47,7 @@ import { frostInfo, frostSeerrGroups, frostSeerrStatus } from '../frost/frostRul
 import { frostColors, groupsTab, wa } from '../frost/layout.js'
 import { reviewMeta, reviewPreview } from '../../../utils/tmdbReviews.js'
 import {
-  MARQUEE_BUTTON_CAP, marqueeAlbumArtist, marqueeAlbumCurrent, marqueeByline, marqueeEntryAspect, marqueeEntryLine, marqueeDefaultPick, marqueeEpisodeTitle, marqueeFilmStub,
+  MARQUEE_BUTTON_CAP, marqueeAlbumArtist, marqueeAlbumCurrent, marqueeByline, marqueeCollectionFilms, marqueeEntryAspect, marqueeEntryLine, marqueeDefaultPick, marqueeEpisodeTitle, marqueeFilmStub,
   marqueeHasCover, marqueeKicker, marqueeKickerNote, marqueeMusicStub, marqueePersonLine, marqueePersonTitleCount, marqueePersonTitles,
   marqueePlaylistKinds, marqueeSeasonEpisodes, marqueeSeasonTabs, marqueeSeerrCredits, marqueeSeerrStatusParts, marqueeSeerrStub, marqueeStub,
   marqueeTabLabel, marqueeTabsFor, marqueeVisibleTabs, takeMarqueeOpenOn,
@@ -71,6 +78,10 @@ const ENTRY_SLOT = Math.round((ENTRY_THUMB_H * 16) / 9)
 const BIO_ID = 'marquee-bio'
 const SEASONS_ID = 'marquee-seasons'
 const EPISODES_PREFIX = 'marquee-eps-'
+const COLLECTION_ID = 'marquee-collection'
+const SORT_ID = 'marquee-sort'
+const SORT_H = 46
+const SORT_FONT = 19.5
 // The TV card sizes at 1.5x, each with the 8px above it that a focused card's ring reaches into.
 const room = (w, h) => ({ size: { w, h }, gap: Math.round(18 + w * 0.06), clearance: 8, bleed: 30, titleGap: ROW_TITLE_GAP, small: true })
 const WIDE = room(252, 142)
@@ -87,9 +98,10 @@ const NO_CELLS = { cells: [], x: 0, y: 0, show: false }
 const NO_CREDITS = { cast: [], crew: [] }
 const SIMILAR_IDS = /^(stage-collection-\d+|stage-similar|stage-seerr-recommendations|stage-seerr-similar|stage-seerr-collection)$/
 const NONE = { x: 0, y: 0, show: false }
+const NO_SORT = { ...NONE, w: 0, label: '', font: 'roboto' }
 const NO_OV = { ...NONE, text: '', font: 'roboto', box: null }
 // The name each stop's part goes by in refs.
-const PARTS = { tabs: 'tabs', strip: 'strip', [OVERVIEW_ID]: 'overview', [TRACKS_ID]: 'cells' }
+const PARTS = { tabs: 'tabs', strip: 'strip', [OVERVIEW_ID]: 'overview', [TRACKS_ID]: 'cells', [SORT_ID]: 'sort' }
 
 // The backdrop fades into the page along the left and the bottom, so the title reads over any art.
 const MARQUEE_SCRIM = scrimFor((rgb) => [
@@ -122,6 +134,7 @@ export default function Marquee(props) {
   const [tabs, setTabs] = createSignal({ list: [], selected: 'main', loading: false, x: 0, y: 0, w: 1600 })
   const [strip, setStrip] = createSignal({ buttons: [], ticket: false, stub: '', waiting: false, x: 0, y: 0 })
   const [retry, setRetry] = createSignal(NONE)
+  const [sort, setSort] = createSignal(NO_SORT)
   const [ov, setOv] = createSignal(NO_OV)
   const [overviewExpanded, setOverviewExpanded] = createSignal(false)
   const [slots, setSlots] = createSignal([])
@@ -132,7 +145,7 @@ export default function Marquee(props) {
   // State that paint() works out and only the key handlers read.
   const m = {
     id: null, v: null, tab: 'main', seen: new Set(), pickedId: null, posterId: null, steady: 0, lastRow: null, pos: {}, rails: {}, stops: [], contentH: VIEW_H,
-    artist: null, artistAlbums: [], artistFor: null, cellsY: 0,
+    artist: null, artistAlbums: [], artistFor: null, cellsY: 0, films: [],
   }
   const refs = { rails: [], cells: null }
   const pool = railPool(SLOTS, () => layout())
@@ -179,6 +192,7 @@ export default function Marquee(props) {
         m.artist = null
         m.artistAlbums = []
         m.artistFor = null
+        m.films = []
         if (refs.cells) refs.cells.resetCur()
         // The list starts on its marked track the first time it's entered.
         m.cellsFresh = true
@@ -230,7 +244,7 @@ export default function Marquee(props) {
   const episodeEntry = (v, shownId) => (e) => {
     const ud = e.UserData || {}
     const pct = ud.PlayedPercentage || 0
-    const left = e.RunTimeTicks > 0 && ud.PlaybackPositionTicks > 0 ? e.RunTimeTicks - ud.PlaybackPositionTicks : 0
+    const left = e.RunTimeTicks > 0 && ud.PlaybackPositionTicks > 0 && !ud.Played ? e.RunTimeTicks - ud.PlaybackPositionTicks : 0
     const sub = [e.RunTimeTicks > 0 ? formatDuration(e.RunTimeTicks) : '', left > 0 ? $L('{time} remaining').replace('{time}', formatDuration(left)) : '']
     return {
       k: e.Id, raw: e, title: marqueeEpisodeTitle(e), subtitle: sub.filter(Boolean).join(' · '), placeholder: e.Name || '',
@@ -253,6 +267,31 @@ export default function Marquee(props) {
     items.length
       ? { id, title, kind: 'poster', ...shape, menu: true, ...extra, entries: items.map((x, i) => ({ ...poster(v.server, v.settings, Boolean(x._seerr))(x, i), subtitle: sub ? sub(x) : '' })) }
       : null
+  // A collection's titles for its row. In another order, or with missing titles among them, a later page
+  // can sort in anywhere, so the whole collection is read first. A row already up keeps its titles
+  // meanwhile, since taking it away would drop the focus on it.
+  const collectionFilms = (v) => {
+    const lists = v.lists
+    const c = p.collection() || {}
+    const owned = lists.collectionItems
+    const followsPlay = v.showsSection('playlistOrder')
+    const missing = collectionTitles([], lists.missingCollectionItems, v.settings)
+    const paging = Boolean(c.titles && c.titles.more && !c.titles.stalled) && (followsPlay || missing.length > 0)
+    if (paging && !c.titles.loading) p.loadMoreTitles().then(() => m.id === v.item.Id && layout())
+    if (paging || (followsPlay && !c.index) || (!owned.length && !lists.playListsLoaded)) {
+      const fresh = {}
+      owned.forEach((x) => (fresh[x.Id] = x))
+      return m.films.map((f) => fresh[f.Id] || f)
+    }
+    return (m.films = marqueeCollectionFilms(owned, missing, { followsPlay, sort: lists.collectionSort, index: c.index, entries: c.entries }))
+  }
+  const collectionRow = (v, next) => {
+    const films = collectionFilms(v)
+    return {
+      id: COLLECTION_ID, title: collectionLabel(collectionGroups(v.item, films)), kind: 'poster', menu: true, nearEnd: true, sort: v.lists.collectionSort,
+      start: next ? Math.max(0, films.findIndex((f) => f.Id === next.Id)) : 0, entries: films.map(poster(v.server, v.settings, true)),
+    }
+  }
   // A book's series row opens on the book itself. An audiobook's series has square covers. A book
   // opened on its own has the series Details looked up for it.
   const seriesBooksRow = (v) => {
@@ -504,17 +543,18 @@ export default function Marquee(props) {
             y += 27
           }
 
-          // The facts and ratings follow whatever is shown, the pick or the page itself.
-          const factsOf = target
+          // The facts and ratings follow an episode that's shown, while a picked season keeps the show's.
+          const ownFacts = target && shown.Type !== 'Season'
+          const factsOf = ownFacts
             ? {
                 item: shown, settings: s, runtime: ready ? ready.runtime : '', endsAt: ready ? ready.endsAt : '', upcoming: '', seerr: idleSeerr(), techSize: null,
-                lists: { seasons: [], episodes: shown.Type === 'Season' ? marqueeSeasonEpisodes(lists.seriesEpisodes, shown) : [], episodeRatings: {} },
+                lists: { seasons: [], episodes: [], episodeRatings: {} },
               }
             : { ...v, techSize: null }
           const pieces = stagePieces(factsOf)
           y += 9
           y += stageMetaLine(out, showPills.length ? pieces.filter((pc) => !isPill(pc)) : pieces, L, y, HERO_W, t)
-          const ratingsH = stageRatings(out, target ? { item: shown, settings: s, mdbRatings: [] } : v, L, y + 9, HERO_W, t)
+          const ratingsH = stageRatings(out, ownFacts ? { settings: s, ratings: ratingEntries(ratingValues(shown, s, [])) } : v, L, y + 9, HERO_W, t)
           if (ratingsH) y += 9 + ratingsH
 
           const text = target
@@ -627,7 +667,7 @@ export default function Marquee(props) {
         if (seerrOnly) {
           add(seerrSeasonsStop(v))
           add(byId('stage-cast'))
-        } else if (type === 'BoxSet') collectionStops(v).forEach(add)
+        } else if (type === 'BoxSet') add(collectionRow(v, nextFilm))
         else if (type === 'Series') {
           add(seasonsRow(v, seasons, posterCard && posterCard.Id))
           add(byId('stage-cast'))
@@ -696,9 +736,20 @@ export default function Marquee(props) {
         stops.push(RETRY_ID)
         bottom += 54 + 36
       } else setRetry(NONE)
+      let sortAt = NO_SORT
       sections.forEach((cfg) => {
         const at = pool.slot(cfg.id)
         if (!pool.has(refs.rails, at)) return
+        // The sort control ends the collection row's title line, and is taller than it.
+        if (cfg.id === COLLECTION_ID && v.showsSection('playlistOrder')) {
+          const label = sortLabel(lists.collectionSort)
+          const w = 18 + Math.ceil(textWidth(label, SORT_FONT, 'bold', themeSpacing())) + 4 + 18
+          const over = (SORT_H - ROW_LH) / 2
+          sortAt = { show: true, x: L + W - w, y: bottom - over, w, label, font: fontFor(label, 'bold') }
+          cfg.titleGap += over
+          pos[SORT_ID] = { y: bottom - over, h: SORT_H }
+          stops.push(SORT_ID)
+        }
         const h = refs.rails[at].draw({ ...cfg, ts, w: W, bleedRight: PAD_RIGHT })
         placed[at] = { x: L, y: bottom, show: true }
         railRefs[cfg.id] = { slot: at, cfg }
@@ -707,6 +758,7 @@ export default function Marquee(props) {
         bottom += h + ROW_GAP
       })
       pool.clear(refs.rails)
+      setSort(sortAt)
       if (showPills.length && pos[SEASONS_ID]) {
         const title = railRefs[SEASONS_ID].cfg.title
         const py = pos[SEASONS_ID].y + (ROW_LH - statusPillH()) / 2
@@ -830,6 +882,8 @@ export default function Marquee(props) {
         return
       }
       if (i >= stops.length) return
+      // The sort control sits on its row's title line, so only Up from the row stops on it.
+      if (dir === 'down' && stops[i] === SORT_ID) continue
       if (focusStop(stops[i])) return
     }
   }
@@ -934,7 +988,7 @@ export default function Marquee(props) {
         return true
       }}
       onLeft={() => {
-        if ((zone() === OVERVIEW_ID || zone() === GROUPS_ID || zone() === BIO_ID || zone() === RETRY_ID) && navOnLeft()) focusNav()
+        if ((zone() === OVERVIEW_ID || zone() === GROUPS_ID || zone() === BIO_ID || zone() === RETRY_ID || zone() === SORT_ID) && navOnLeft()) focusNav()
         return true
       }}
       onRight={() => true}
@@ -1012,6 +1066,36 @@ export default function Marquee(props) {
             color={zone() === RETRY_ID ? theme().onButtonFocused : theme().onSurface}
           >
             {$L('Retry')}
+          </text>
+        </view>
+        <view
+          ref={(n) => (refs.sort = n)}
+          alpha={sort().show ? 1 : 0}
+          x={sort().x}
+          y={sort().y}
+          width={sort().w}
+          height={SORT_H}
+          borderRadius={tk().isPixel ? 0 : SORT_H / 2}
+          color={wa(theme().onSurface, zone() === SORT_ID ? 0.18 : 0.08)}
+          border={{ width: 2.25, color: hex(zone() === SORT_ID ? tk().focus || '#00a4dcff' : '#00000000') }}
+          onPointerOver={pointerFocus}
+          onEnter={() => {
+            p.onCellSelect({ kind: 'sort' })
+            return true
+          }}
+        >
+          <text
+            y={(SORT_H - 27) / 2 + cssShift(SORT_FONT)}
+            maxWidth={sort().w}
+            contain="width"
+            textAlign="center"
+            fontFamily={sort().font}
+            fontSize={SORT_FONT}
+            lineHeight={27}
+            letterSpacing={themeSpacing()}
+            color={wa(theme().onSurface, zone() === SORT_ID ? 1 : 0.72)}
+          >
+            {sort().label}
           </text>
         </view>
         <TabCells

@@ -159,8 +159,10 @@ export const readCollectionTitles = async (titles, id, item) => {
     Fields: 'PrimaryImageAspectRatio,ProductionYear,ProviderIds,People',
   }).catch(() => null)
   titles.loading = false
+  const page = (data && data.Items) || []
+  // Nothing came back, so a caller reading to the end stops here.
+  titles.stalled = !page.length
   if (!data) return []
-  const page = data.Items || []
   titles.fetched += page.length
   titles.more = typeof data.TotalRecordCount === 'number' ? titles.fetched < data.TotalRecordCount : page.length === COLLECTION_PAGE_SIZE
   return withoutBlockedItems(page)

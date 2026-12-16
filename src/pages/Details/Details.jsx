@@ -142,6 +142,11 @@ const PAGE_H = 100000
 
 // hero.js marks the tagline's italics with [i] tags, and this renderer takes a font style instead.
 const plain = (tx) => (tx.rich ? String(tx.text).replace(/^\[i\]/, '').replace(/\[\/i\]$/, '') : tx.text)
+// A show always has Trailer, which searches for one, and so does a movie where the server can look one up.
+const offersTrailer = (it) =>
+  isSeerrOnlyItem(it)
+    ? (it.RemoteTrailers || []).length > 0
+    : it.LocalTrailerCount > 0 || (it.RemoteTrailers || []).length > 0 || it.Type === 'Series' || (it.Type === 'Movie' && searchesForTrailer(it, getServerType()))
 
 export default function Details(props) {
   const store = getStore()
@@ -654,12 +659,7 @@ export default function Details(props) {
     const runtime = runtimeTicks ? formatDuration(runtimeTicks) : ''
     const endsAt = runtimeTicks ? detailEndsAt(it, runtimeTicks, L.episodes, s) : ''
     const ratingStyle = normalizeRatingStyle(s.personalRatingStyle)
-    const hasTrailer = isSeerrOnlyItem(it)
-      ? (it.RemoteTrailers || []).length > 0
-      : it.LocalTrailerCount > 0 ||
-        (it.RemoteTrailers && it.RemoteTrailers.length > 0) ||
-        t === 'Series' ||
-        (t === 'Movie' && searchesForTrailer(it, getServerType()))
+    const hasTrailer = offersTrailer(it)
     const user = store && store.user
     const admin = !!(user && user.Policy && user.Policy.IsAdministrator) && getServerType() === 'jellyfin'
     const hasUpNext = Boolean(nextUp[0])
@@ -768,7 +768,7 @@ export default function Details(props) {
         item: it, settings: s, lists: L, tokens: tok, showsSection, server, left, backdropUrl: back, mediaSource: ms, tracks: m.tracks,
         supportsSelection, audioStreams, techChips, techSize, cast, crew, similar, filmography, parentCollections, collectionSections,
         collectionItems, nextUp, extras, seerrSeasons, studios, studioCards, playlistTracks, playlistBar, runtime, runtimeTicks, endsAt, ratingStyle, hasTrailer,
-        admin, hideDescription, logoUrl, logoLive, logoSize: logo400, logoAt, posterUrl, born, birthPlace, meta, ratings, mdbRatings: m.ratings,
+        admin, hideDescription, logoUrl, logoLive, logoSize: logo400, logoAt, posterUrl, born, birthPlace, meta, ratings,
         overviewText, tagline: tagline || '', seerr: m.seerr, seerrDone: m.seerrDone, upcoming: m.upcoming, actionInput, settled: m.settled,
         bookSeriesItem: m.bookSeries, incomplete, anime, seerrCredits: L.seerrCredits,
       })
@@ -1599,7 +1599,7 @@ export default function Details(props) {
         hasMultipleVersions: supportsSelection && (it.MediaSources || []).length > 1,
         hasMultipleAudio: supportsSelection && audios.length > 1,
         supportsMediaSourceSelection: supportsSelection,
-        hasTrailer: it.LocalTrailerCount > 0 || (it.RemoteTrailers || []).length > 0,
+        hasTrailer: offersTrailer(it),
         showsPersonalRating: isRatableItemType(t) && getServerType() !== 'plex',
         canAddToCollection: COLLECTION_ITEM_TYPES.indexOf(t) >= 0,
         canChangeArtwork: Boolean(m.admin) && ARTWORK_TYPES.indexOf(t) >= 0,

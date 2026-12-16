@@ -16,7 +16,7 @@ import { pointerFocus } from '../../../app/pointer.js'
 // focused card 50px clear of either end. Only the cards near the visible track are built.
 //
 // Props: `tokens`, `x`, `y`, `ref`. Its node has draw({id, title, kind, entries, w, gap, clearance,
-// bleed, bleedRight, titleGap, start, sectionTitle, size, ts}), which lays it out and returns its
+// bleed, bleedRight, titleGap, start, sort, sectionTitle, size, ts}), which lays it out and returns its
 // height, contentHeight(), current() (the focused entry's `raw`), and cards(), cur() and trackY()
 // for the page's scrolling. `size` ({w, h}) and `ts` (the title's {size, lh, ls, color, bold})
 // stand in for the kind's own. `small` gives Marquee's smaller captions, and a person row's `size.w`
@@ -99,8 +99,9 @@ export default function StageRail(props) {
       const bleedRight = cfg.bleedRight || 0
       const tk = t()
       m.cfg = cfg
-      if (m.id !== cfg.id) {
+      if (m.id !== cfg.id || m.sort !== cfg.sort) {
         m.id = cfg.id
+        m.sort = cfg.sort
         setCur(Math.max(0, Math.min(cfg.start || 0, cfg.entries.length - 1)))
         setScroll(0)
         m.scrolled = false

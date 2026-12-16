@@ -128,6 +128,18 @@ const seerrCards = [
 assert.deepEqual(r.marqueeSeerrCredits(seerrCards, 'movie').map((c) => c.Id), ['b'])
 assert.deepEqual(r.marqueeSeerrCredits(seerrCards, 'tv').map((c) => c.Id), ['c'])
 
+// A collection's row goes in Play's order, with a show at its first episode there.
+const film = (Id, ProductionYear) => ({ Id, ProductionYear })
+const inBox = [film('m1', 2001), film('show', 2005), film('m2', 1999)]
+const play = { followsPlay: true, sort: 'custom', index: ['m2', 'e2', 'm1', 'e1'], entries: [{ id: 'm1' }, { id: 'm2' }, { id: 'e1', seriesId: 'show' }, { id: 'e2', seriesId: 'show' }] }
+const filmIds = (missing, opts) => r.marqueeCollectionFilms(inBox, missing, opts).map((f) => f.Id)
+assert.deepEqual(filmIds([], play), ['m2', 'show', 'm1'])
+assert.deepEqual(filmIds([], { ...play, followsPlay: false }), ['m1', 'show', 'm2'])
+// The missing titles go last, or in by release date while the row is in release order.
+assert.deepEqual(filmIds([film('new', 2000)], play), ['m2', 'show', 'm1', 'new'])
+assert.deepEqual(filmIds([film('new', 2000)], { ...play, sort: 'releaseAscending', index: ['m2', 'm1', 'e1'] }), ['m2', 'new', 'm1', 'show'])
+assert.deepEqual(filmIds([film('new', 2000)], { followsPlay: false, sort: 'custom' }), ['new', 'm1', 'show', 'm2'])
+
 // A show's page takes where to open once, and only its own.
 r.setMarqueeOpenOn({ seriesId: 'show', seasonId: 's2', episodeId: 'e5' })
 assert.equal(r.takeMarqueeOpenOn('other'), null)

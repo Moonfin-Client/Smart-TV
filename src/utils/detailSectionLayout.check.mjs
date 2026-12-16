@@ -28,6 +28,7 @@ assert.deepEqual(stylesWith('seerrCollection'), ['v1', 'v2', 'v3', 'v8', 'v10'])
 assert.ok(offers('v6', 'seerrCollection', true), 'the tree adds it to Stage\'s list')
 assert.ok(!offeredSections('v6', false, true).some((s) => s.id === 'seerrCollection'), 'a server without Seerr lists no Seerr switch, tree or not')
 
+assert.deepEqual(stylesWith('playlistOrder'), ['v2', 'v3', 'v4', 'v8', 'v10'])
 assert.deepEqual(stylesWith('musicVideos'), ['v1', 'v2', 'v4', 'v6', 'v7', 'v8', 'v9', 'v10'])
 assert.ok(offers('v3', 'birthplace') && offers('v3', 'guestAppearances'))
 // With the tree on, the picked style still draws playlists, so Modern keeps Playlist order next to Stage's list.

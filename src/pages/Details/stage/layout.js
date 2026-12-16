@@ -3,8 +3,8 @@
 import { cssShift, fontFor, themeSpacing } from '../../../ui/text.js'
 import { textWidth } from '../../../ui/components/details/measure.js'
 import { formatDetailReleaseDate } from '../../../utils/dateFormat.js'
-import { metaPieces, ratingValues } from '../modern/meta.js'
-import { ratingEntries, ratingsRow } from '../modern/hero.js'
+import { metaPieces } from '../modern/meta.js'
+import { ratingsRow } from '../modern/hero.js'
 import { drawStatusPill, drawStatusPills, statusPillH, statusPillsW, statusPillW } from '../statusPill.js'
 
 // A Seerr title's TMDB art has no server blur, so a small size of it stands in for one.
@@ -126,8 +126,7 @@ export const stageTechLine = (out, chips, x0, y0, maxW, t, { center = false, k =
 // source names off, as Quick Look does.
 export const stageRatings = (out, v, x0, y0, maxW, t, { center = false, labels } = {}) => {
   const s = v.settings
-  const entries = ratingEntries(ratingValues(v.item, s, v.mdbRatings || []))
-  if (!entries.length) return 0
+  if (!v.ratings.length) return 0
   const style = { labels: labels === false ? false : s.showRatingLabels !== false, badges: s.showRatingBadges !== false }
-  return ratingsRow(out, entries, x0, y0, maxW, style, t, center)
+  return ratingsRow(out, v.ratings, x0, y0, maxW, style, t, center)
 }

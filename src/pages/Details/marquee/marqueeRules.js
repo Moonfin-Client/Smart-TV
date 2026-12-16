@@ -3,6 +3,9 @@ import $L from '../../../services/i18n.js'
 import { MEDIA_STATUS, REQUEST_STATUS } from '../../../utils/seerrStatus.js'
 import { authorOf, seriesLine } from '../../../ui/components/books/bookScreens.js'
 import { episodeNumberText, seasonEpisodeCode } from '../../../utils/episodeLabel.js'
+import { orderItemsByIds } from '../collectionPlaylist.js'
+import { mergeMissingByReleaseOrder } from '../seerrMissingCollectionItems.js'
+import { DEFAULT_SORT, SORT_RELEASE_ASCENDING } from '../nouveau/nouveauCollectionSort.js'
 
 // Every other type (a track, a photo, a folder, a channel or a recording) opens on Modern, which
 // lays those out already.
@@ -233,6 +236,29 @@ export const marqueePersonTitleCount = (filmography, guests, musicVideos) =>
 // Keeps a person's Seerr cards of one kind ('movie' or 'tv') that the library doesn't have yet.
 export const marqueeSeerrCredits = (cards, mediaType) =>
   (cards || []).filter((c) => c._seerrMediaType === mediaType && !(c.mediaInfo && c.mediaInfo.status === MEDIA_STATUS.AVAILABLE))
+
+// A collection's titles for its row. The library's go in the order Play takes them, a show at its first
+// episode, while `followsPlay` is on. The missing ones slot in by release date when the row is in release
+// order, and go last otherwise.
+export const marqueeCollectionFilms = (owned, missing, { followsPlay, sort, index = [], entries = [] }) => {
+  let films = owned
+  if (followsPlay && index.length) {
+    const seriesOf = {}
+    entries.forEach((e) => (seriesOf[e.id] = e.seriesId))
+    const placed = {}
+    const ids = []
+    index.forEach((id) => {
+      const series = seriesOf[id]
+      if (series && !placed[series]) {
+        placed[series] = true
+        ids.push(series)
+      }
+      ids.push(id)
+    })
+    films = orderItemsByIds(owned, ids)
+  }
+  return !followsPlay || sort === DEFAULT_SORT || sort === SORT_RELEASE_ASCENDING ? mergeMissingByReleaseOrder(films, missing) : films.concat(missing)
+}
 
 // A collection's stub reads "2 of 5" while part way through it, else how many films it holds.
 export const marqueeFilmStub = (owned, next) => {

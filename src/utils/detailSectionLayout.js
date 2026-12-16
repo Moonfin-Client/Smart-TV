@@ -62,7 +62,7 @@ const DETAIL_SECTIONS = [
 	{id: 'birthplace', label: 'Birthplace', group: 'person', styles: [CLASSIC, MODERN, SPOTLIGHT, NOUVEAU, MARQUEE]},
 	{id: 'guestAppearances', label: 'Guest appearances', group: 'person', styles: [CLASSIC, MODERN, SPOTLIGHT, NOUVEAU, MARQUEE]},
 	{id: 'musicVideos', label: 'Music videos', group: 'person', styles: [CLASSIC, MODERN, NOUVEAU, MARQUEE]},
-	{id: 'playlistOrder', label: 'Playlist order', group: 'collection', styles: [MODERN, SPOTLIGHT, NOUVEAU]}
+	{id: 'playlistOrder', label: 'Playlist order', group: 'collection', styles: [MODERN, SPOTLIGHT, NOUVEAU, MARQUEE]}
 ];
 
 const isPersonSection = (section) =>

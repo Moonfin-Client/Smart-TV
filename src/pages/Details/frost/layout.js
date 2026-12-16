@@ -9,8 +9,6 @@ import { formatDuration, getImageUrl } from '../../../utils/helpers.js'
 import { formatPlaybackDuration } from '../../../utils/playbackTimeLabels.js'
 import { castPhotoUrl, hidesMediaDescription } from '../detailsMedia.js'
 import { spotlightItemImageUrl } from '../spotlight/spotlightImages.js'
-import { ratingEntries } from '../modern/hero.js'
-import { ratingValues } from '../modern/meta.js'
 import { resumeLine } from '../stage/stageRules.js'
 import { emptyList } from '../stage/Draw.js'
 import { drawStatusPill, drawStatusPills, statusPillH, statusPillsW, statusPillW } from '../statusPill.js'
@@ -87,7 +85,7 @@ const metaLine = (out, v, x0, y0, maxW, c) => {
 
 // The ratings strip: up to seven sources, a column each, the name over the score.
 const strip = (out, v, x0, y0, w, c) => {
-  const entries = ratingEntries(ratingValues(v.item, v.settings, v.mdbRatings || [])).slice(0, 7)
+  const entries = v.ratings.slice(0, 7)
   if (!entries.length) return 0
   out.rects.push({ k: 'stripTop', x: x0, y: y0, w, h: 1.5, color: c.ink(0.14) })
   out.rects.push({ k: 'stripBottom', x: x0, y: y0 + 148.5, w, h: 1.5, color: c.ink(0.14) })
