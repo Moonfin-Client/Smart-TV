@@ -3497,5 +3497,12 @@
     "Failed to send test notification": "Det gick inte att skicka testmeddelandet",
     "In-app notification sent. Server push is not enabled.": "En avisering har skickats via appen. Serverpush är inte aktiverat.",
     "Couldn't update the profile picture": "Det gick inte att uppdatera profilbilden",
-    "Still searching {sources}": "Söker fortfarande i {sources}"
+    "Still searching {sources}": "Söker fortfarande i {sources}",
+    "New": "Ny",
+    "Choose an avatar": "Välj en profilbild",
+    "Animals": "Djur",
+    "Use this avatar": "Använd den här profilbilden",
+    "Keep your current picture": "Behåll din nuvarande bild",
+    "Your picture now": "Din bild nu",
+    "Profile picture updated": "Profilbild uppdaterad"
 }
