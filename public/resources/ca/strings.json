@@ -3348,7 +3348,7 @@
     "Waiting for your player": "S'està esperant el teu reproductor",
     "Waiting for {count} players": "S'estan esperant {count} reproductors",
     "Watch Parties are turned off on this server.": "Les Watch Parties estan desactivades en aquest servidor.",
-    "Show Watch Parties Button": "Botó de Watch Parties",
+    "Show Watch Parties Button": "Mostra el botó de Watch Parties",
     "You can join rooms of both kinds": "Pots unir-te a sales de tots dos tipus",
     "You · Host": "Tu · Amfitrió",
     "{count} in the lobby": "{count} a la sala d'espera",
@@ -3827,5 +3827,7 @@
     "The server is converting this file to stay under the streaming limit.": "El servidor està convertint aquest fitxer per no superar el límit de transmissió.",
     "Still searching {sources}": "Encara s'està cercant a {sources}",
     "Go to Season": "Ves a la temporada",
-    "Used for music, books and playlists while {name}'s layout is on": "S'utilitza per a la música, els llibres i les llistes de reproducció mentre el disseny de {name} està activat"
+    "Used for music, books and playlists while {name}'s layout is on": "S'utilitza per a la música, els llibres i les llistes de reproducció mentre el disseny de {name} està activat",
+    "Same episode (S{season}:E{episode})": "Mateix episodi (T{season}:E{episode})",
+    "S{season}:E{episode}": "T{season}:E{episode}"
 }
