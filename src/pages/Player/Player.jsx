@@ -131,6 +131,9 @@ const PAUSED_BACKGROUND_EXIT_MS = 15000
 const LIVE_RANGE_READ_MS = 2000
 // Cinema Mode's Skip button stays up for this much of a trailer, so only a longer one gets it.
 const CINEMA_SHOW_SECONDS = 10
+// A skip that lands this close to the end of the title ends the item instead of seeking there. AVPlay parked
+// in a stream's last seconds sits paused and won't play again until a seek takes it back.
+const SKIP_END_SECONDS = 5
 // How long Wait for ASS/SSA holds the start, and how long the fetch indicator waits on an ASS track.
 const ASS_READY_WAIT = 15000
 const ASS_FETCH_INDICATOR_LIMIT = 180000
@@ -944,8 +947,15 @@ export default function Player(props) {
       preroll: s.preroll,
       s: settings.all(),
     })
-    // Skipping inside a group skips the segment for everyone.
-    if (r.skipTo != null && !party.notifyLocal('seek', r.skipTo / TICKS)) engine.seek(r.skipTo / TICKS)
+    if (r.skipTo != null) {
+      const to = skipLanding(r.skipTo)
+      if (to == null) {
+        onEnded(true)
+        return
+      }
+      // Skipping inside a group skips the segment for everyone.
+      if (!party.notifyLocal('seek', to)) engine.seek(to)
+    }
     if (r.playNext) {
       autoAdvance(true)
       return
@@ -1082,21 +1092,36 @@ export default function Player(props) {
     cancel(my.airTimer)
     my.airCard = false
     s.nextUp = false
-    exit()
+    exit(my.airFinished)
   }
   function skipSegment() {
     const p = s.skip
     if (!p) return
     if (p.cinema) return skipTrailer()
     my.consecutive = 0
-    // Skipping inside a group skips the segment for everyone.
-    if (!party.notifyLocal('seek', p.end / TICKS)) engine.seek(p.end / TICKS)
-    dropScrub()
     my.popups.dismissPrompt()
+    // Credits that run to the end of the title end it, as playing them out would.
+    const to = skipLanding(p.end)
+    if (to == null) {
+      setPrompt(null)
+      onEnded(true)
+      return
+    }
+    // Skipping inside a group skips the segment for everyone.
+    if (!party.notifyLocal('seek', to)) engine.seek(to)
+    dropScrub()
     setPrompt(null)
     // A skip taken by hand lands on the seek bar.
     showOsd()
     focusSeekbar()
+  }
+
+  // Where a skip to ticks lands in seconds, or null when it ends the item. A group plays its end out together,
+  // so there it stops SKIP_END_SECONDS short.
+  function skipLanding(ticks) {
+    const to = ticks / TICKS
+    if (s.isLive || my.growing || !(s.dur > 0) || to < s.dur - SKIP_END_SECONDS) return to
+    return party.isInGroup() ? s.dur - SKIP_END_SECONDS : null
   }
 
   function focusRef(ref, zone) {
@@ -2383,7 +2408,8 @@ export default function Player(props) {
     } else if (step > 0) playNextNow()
     else playPrevious()
   }
-  async function onEnded() {
+  // finished is set when a skip ends the item before its last frame, so it still counts as watched.
+  async function onEnded(finished = false) {
     if (s.isLive) {
       my.recovery.recover('ended')
       return
@@ -2394,13 +2420,16 @@ export default function Player(props) {
       props.slideshow.onEnded()
       return
     }
+    // The credits a skip left behind don't play on under the card.
+    if (finished && !my.next && my.airDate) engine.pause()
+    my.airFinished = finished
     if (showAirDate()) return
     // A trailer before the feature always goes on to it.
     if (my.next && shouldAutoAdvance(settings.get('autoPlay'), my.item)) {
-      await autoAdvance(false)
+      await autoAdvance(finished)
       return
     }
-    await stopSession()
+    await stopSession(finished)
     router.back()
   }
   // playbackFallback.js picks the step for a playback error: a Silo stream reconnects, a channel recovers, a
