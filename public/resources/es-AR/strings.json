@@ -1766,7 +1766,7 @@
     "Waiting for {name}'s player": "Esperando el reproductor de {name}",
     "Watch Parties": "Watch Parties",
     "Watch Parties are turned off on this server.": "Las Watch Parties están desactivadas en este servidor.",
-    "Show Watch Parties Button": "Botón de Watch Parties",
+    "Show Watch Parties Button": "Mostrar botón de Watch Parties",
     "Watch Parties need Moonbase on this server": "Las Watch Parties necesitan Moonbase en este servidor",
     "Watch with friends on this server, everyone in step": "Mirá contenido con amigos de este servidor, todos sincronizados",
     "Week starts on": "La semana empieza el",
@@ -3599,5 +3599,7 @@
     "The server is converting this file to stay under the streaming limit.": "El servidor está convirtiendo este archivo para mantenerse por debajo del límite de transmisión.",
     "Still searching {sources}": "Todavía buscando en {sources}",
     "Go to Season": "Ir a la temporada",
-    "Used for music, books and playlists while {name}'s layout is on": "Se usa para música, libros y listas de reproducción mientras el diseño de {name} está activado"
+    "Used for music, books and playlists while {name}'s layout is on": "Se usa para música, libros y listas de reproducción mientras el diseño de {name} está activado",
+    "Same episode (S{season}:E{episode})": "Mismo episodio (T{season}:E{episode})",
+    "S{season}:E{episode}": "T{season}:E{episode}"
 }
