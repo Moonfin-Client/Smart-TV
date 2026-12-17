@@ -10,7 +10,7 @@ import { logoUrl } from '../../images.js'
 import { fontFor, cssShift, normalLine, normalShift } from '../../text.js'
 import Runner from './saver/Runner.jsx'
 import { gradientFrame, gradientImages, isGradientBackdrop } from './saver/gradient.js'
-import { logoCrop, sizerDims } from './saver/logo.js'
+import { bannerSrc, logoCrop, sizerDims } from './saver/logo.js'
 
 const BOUNCE_MARGIN = 20
 const BACKDROP_INTERVAL = 30000
@@ -398,7 +398,7 @@ export default function Screensaver(props) {
       <view ref={mover} x={spot[0]} y={spot[1]} width={boxW} height={boxH}>
         <view>
           <Show when={component === 'moonfinLogo'}>
-            <view width={boxW} height={boxH} src="resources/banner-dark.webp" textureOptions={CONTAIN} />
+            <view width={boxW} height={boxH} src={bannerSrc(boxW)} textureOptions={CONTAIN} />
           </Show>
         </view>
         <view>

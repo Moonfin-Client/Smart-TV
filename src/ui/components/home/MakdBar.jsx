@@ -9,6 +9,7 @@ import { isMdblistEnabled, isRatingSourceEnabled, ratingSettingsFor } from '../.
 import { formatPlaybackEndsAt } from '../../../utils/playbackTimeLabels.js'
 import { makdTint, resolveOverlayColor } from '../../../theme/overlayColors.js'
 import * as settings from '../../../state/settings.js'
+import { ease } from '../../fx.js'
 import { theme, navOnLeft } from '../../theme.js'
 import { hex } from '../../color.js'
 import { perfTier } from '../../tier.js'
@@ -49,6 +50,9 @@ const ARCHIVO = ['archivo-narrow', 'archivo-narrow-medium', 'archivo-narrow-semi
 const EMPTY = {}
 const NOWHERE = { x: 0, y: 0 }
 const FADE = { alpha: { duration: 250, easing: 'ease' } }
+const APPEAR = { duration: 500, easing: 'ease-in-out' }
+const BRIGHTEN = { duration: 1200, easing: 'cubic-bezier(0.4, 0, 0.2, 1)' }
+const PUSH_IN = { duration: 12000, easing: 'ease-out' }
 
 const rgbOf = (c) => {
   const h = String(c).replace('#', '')
@@ -85,15 +89,16 @@ function MakdLayer(props) {
   let kb = false
   let settled = null
   const start = () => {
-    outer.animate({ alpha: 1 }, { duration: 500, easing: 'ease-in-out' }).start()
-    art.animate({ alpha: 1 }, { duration: 1200, easing: 'cubic-bezier(0.4, 0, 0.2, 1)' }).start()
-    if (kb) art.animate({ scale: 1.1 }, { duration: 12000, easing: 'ease-out' }).start()
+    ease(outer, 'alpha', 1, APPEAR)
+    ease(art, 'alpha', 1, BRIGHTEN)
+    if (kb) ease(art, 'scale', 1.1, PUSH_IN)
     clearTimeout(settled)
     settled = setTimeout(() => props.onSettled && props.onSettled(props.which), 1250)
   }
   const handle = {
     // A node at 0 is never drawn, so the renderer would never load its picture. 0.001 shows nothing.
     play(next, zoom) {
+      clearTimeout(settled)
       kb = zoom
       outer.alpha = 0.001
       art.alpha = 0.7
@@ -427,11 +432,11 @@ export default function MakdBar(props) {
     setTop(slot)
     if (slide) {
       slide.alpha = 0
-      slide.animate({ alpha: 1 }, { duration: 500, easing: 'ease-in-out' }).start()
+      ease(slide, 'alpha', 1, APPEAR)
     }
     if (logoFade) {
       logoFade.alpha = 0.7
-      logoFade.animate({ alpha: 1 }, { duration: 1200, easing: 'cubic-bezier(0.4, 0, 0.2, 1)' }).start()
+      ease(logoFade, 'alpha', 1, BRIGHTEN)
     }
   }
   // The art underneath is covered once the new one has settled, so it stops costing a draw.

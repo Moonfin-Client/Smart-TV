@@ -3,6 +3,7 @@ import { formatClockTime, shiftedNow } from '../../../utils/clock.js'
 import { normalLine, normalShift } from '../../text.js'
 import Runner from '../shell/saver/Runner.jsx'
 import { gradientFrame, gradientImages, isGradientBackdrop } from '../shell/saver/gradient.js'
+import { bannerSrc } from '../shell/saver/logo.js'
 import { drawn } from '../shell/sprite.js'
 import { gradientUrl } from './mediaBarKit.js'
 import { CONTAIN, COVER } from './kit.js'
@@ -178,7 +179,7 @@ export default function ScreensaverPreview(props) {
       </view>
       <view width={960} height={540} color="#000000ff" alpha={dim()} />
       <view ref={mover} x={untrack(anchor).x} y={untrack(anchor).y} width={box().w} height={box().h}>
-        <view width={box().w} height={box().h} src="resources/banner-dark.webp" textureOptions={CONTAIN} alpha={component() === 'moonfinLogo' ? 1 : 0} />
+        <view width={box().w} height={box().h} src={bannerSrc(box().w)} textureOptions={CONTAIN} alpha={component() === 'moonfinLogo' ? 1 : 0} />
         <text
           x={box().w / 2}
           y={(box().h - normalLine(clockSize())) / 2 + normalShift(clockSize())}
