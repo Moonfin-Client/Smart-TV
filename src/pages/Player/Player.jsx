@@ -1071,7 +1071,7 @@ export default function Player(props) {
     my.next = null
     s.hasNext = false
     s.nextId = ''
-    findAdjacent(item, 1).then((next) => {
+    my.nextLookup = findAdjacent(item, 1).then((next) => {
       if (s.itemId !== id) return
       my.next = next
       s.hasNext = !!next
@@ -1147,7 +1147,7 @@ export default function Player(props) {
     if (my.airFor !== s.itemId) {
       const id = (my.airFor = s.itemId)
       my.airDate = null
-      findNextAirDate(my.item, settings.all()).then((a) => {
+      my.airLookup = findNextAirDate(my.item, settings.all()).then((a) => {
         if (s.itemId === id) my.airDate = a
       })
     }
@@ -1161,7 +1161,7 @@ export default function Player(props) {
     if (r.skipTo != null) {
       const to = skipLanding(r.skipFrom, r.skipTo)
       if (to == null) {
-        onEnded(true)
+        endBySkip()
         return
       }
       // Skipping inside a group skips the segment for everyone.
@@ -1315,7 +1315,7 @@ export default function Player(props) {
     const to = skipLanding(p.start, p.end)
     if (to == null) {
       setPrompt(null)
-      onEnded(true)
+      endBySkip()
       return
     }
     // Skipping inside a group skips the segment for everyone.
@@ -1327,6 +1327,15 @@ export default function Player(props) {
     focusSeekbar()
   }
 
+  // A skip can end the item before its next episode and air date are known, so it waits for both with the
+  // credits paused, and gives up if the item changed or the player closed meanwhile.
+  async function endBySkip() {
+    const id = s.itemId
+    engine.pause()
+    await Promise.all([my.nextLookup, my.airLookup].map((p) => Promise.resolve(p).catch(() => {})))
+    if (gone || my.stopped || my.closing || s.itemId !== id) return
+    onEnded(true)
+  }
   // Where a skip of the segment from start to end ticks lands in seconds, null when it ends the item, or -1
   // when it stays put. A group plays its end out together, so there it stops SKIP_END_SECONDS short, and
   // plays on through a segment that starts later than that rather than going back into it.
@@ -2946,8 +2955,6 @@ export default function Player(props) {
       props.slideshow.onEnded()
       return
     }
-    // The credits a skip left behind don't play on under the card.
-    if (finished && !my.next && my.airDate) engine.pause()
     my.airFinished = finished
     if (showAirDate()) return
     // A trailer before the feature always goes on to it.
