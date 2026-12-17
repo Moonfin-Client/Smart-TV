@@ -948,13 +948,13 @@ export default function Player(props) {
       s: settings.all(),
     })
     if (r.skipTo != null) {
-      const to = skipLanding(r.skipTo)
+      const to = skipLanding(r.skipFrom, r.skipTo)
       if (to == null) {
         onEnded(true)
         return
       }
       // Skipping inside a group skips the segment for everyone.
-      if (!party.notifyLocal('seek', to)) engine.seek(to)
+      if (to >= 0 && !party.notifyLocal('seek', to)) engine.seek(to)
     }
     if (r.playNext) {
       autoAdvance(true)
@@ -1101,14 +1101,14 @@ export default function Player(props) {
     my.consecutive = 0
     my.popups.dismissPrompt()
     // Credits that run to the end of the title end it, as playing them out would.
-    const to = skipLanding(p.end)
+    const to = skipLanding(p.start, p.end)
     if (to == null) {
       setPrompt(null)
       onEnded(true)
       return
     }
     // Skipping inside a group skips the segment for everyone.
-    if (!party.notifyLocal('seek', to)) engine.seek(to)
+    if (to >= 0 && !party.notifyLocal('seek', to)) engine.seek(to)
     dropScrub()
     setPrompt(null)
     // A skip taken by hand lands on the seek bar.
@@ -1116,12 +1116,15 @@ export default function Player(props) {
     focusSeekbar()
   }
 
-  // Where a skip to ticks lands in seconds, or null when it ends the item. A group plays its end out together,
-  // so there it stops SKIP_END_SECONDS short.
-  function skipLanding(ticks) {
-    const to = ticks / TICKS
+  // Where a skip of the segment from start to end ticks lands in seconds, null when it ends the item, or -1
+  // when it stays put. A group plays its end out together, so there it stops SKIP_END_SECONDS short, and
+  // plays on through a segment that starts later than that rather than going back into it.
+  function skipLanding(start, end) {
+    const to = end / TICKS
     if (s.isLive || my.growing || !(s.dur > 0) || to < s.dur - SKIP_END_SECONDS) return to
-    return party.isInGroup() ? s.dur - SKIP_END_SECONDS : null
+    if (!party.isInGroup()) return null
+    const short = s.dur - SKIP_END_SECONDS
+    return short > start / TICKS ? short : -1
   }
 
   function focusRef(ref, zone) {
