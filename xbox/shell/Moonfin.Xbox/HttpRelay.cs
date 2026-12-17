@@ -59,6 +59,8 @@ namespace Moonfin.Xbox
 
             IJsonValue quietValue = Bridge.Named(payload, "quiet");
             bool quiet = quietValue != null && quietValue.ValueType == JsonValueType.Boolean && quietValue.GetBoolean();
+            IJsonValue binaryValue = Bridge.Named(payload, "binary");
+            bool binary = binaryValue != null && binaryValue.ValueType == JsonValueType.Boolean && binaryValue.GetBoolean();
 
             string method = (Bridge.NamedString(payload, "method") ?? "GET").ToUpperInvariant();
             string body = Bridge.NamedString(payload, "body");
@@ -139,7 +141,13 @@ namespace Moonfin.Xbox
                                 Answer(id, 0, "", null);
                                 return;
                             }
-                            using (bytes) Answer(id, (int)answer.StatusCode, DecodeText(bytes.GetBuffer(), (int)bytes.Length), HeadersOf(answer));
+                            using (bytes)
+                            {
+                                string responseBody = binary
+                                    ? Convert.ToBase64String(bytes.GetBuffer(), 0, (int)bytes.Length)
+                                    : DecodeText(bytes.GetBuffer(), (int)bytes.Length);
+                                Answer(id, (int)answer.StatusCode, responseBody, HeadersOf(answer));
+                            }
                             return;
                         }
                     }
