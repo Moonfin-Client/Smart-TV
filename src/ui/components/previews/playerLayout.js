@@ -5,13 +5,23 @@
 export const SAMPLE_DURATION = 2640
 export const SAMPLE_CHAPTERS = [0, 0.18, 0.47, 0.81].map((share) => ({ startPositionTicks: Math.round(share * SAMPLE_DURATION) * 10000000 }))
 export const SAMPLE_SEGMENTS = { intro: { remainingSeconds: 45, progress: 0.75 }, outro: { remainingSeconds: 80, progress: 80 / 90 } }
-export const SUBTITLE_LINES = {
+const SUBTITLE_LINES = {
   jpn: '待って、今の聞こえた？',
   spa: 'Espera, ¿oíste eso?',
   fre: 'Attends, tu as entendu ça ?',
   fra: 'Attends, tu as entendu ça ?',
   ger: 'Warte, hast du das gehört?',
   deu: 'Warte, hast du das gehört?',
+}
+const lineIn = (lang) => (SUBTITLE_LINES[lang] ? { text: SUBTITLE_LINES[lang], lang: lang.slice(0, 2) } : { text: 'Wait, did you hear that?', lang: 'en' })
+
+// The sample line in the preferred language, and with Secondary Subtitles on a second one in its own,
+// or in another language when the two would read the same.
+export const sampleLines = (s) => {
+  const first = lineIn(s.subtitleLanguage)
+  if (s.secondarySubtitlesEnabled !== true) return [first, null]
+  const second = lineIn(s.preferredSecondarySubtitleLanguage)
+  return [first, second.text !== first.text ? second : lineIn(first.lang === 'en' ? 'spa' : 'eng')]
 }
 
 // What a [moment] shows with settings [s]: which prompt, which card, whether the controls are up,

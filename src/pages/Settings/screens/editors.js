@@ -1,7 +1,8 @@
 // The editor screens of Settings: Home's Rows and each row's own page, the action and player buttons
 // and the metadata row, the details Sections, the rating sources, the Seerr, IMDb
 // and TMDB lists, the Seasonal Row, the upcoming calendars, custom lists, and the libraries.
-// The rearranging editors work on a copy kept on their view and write it back when they close.
+// The rearranging editors work on a copy kept on their view and write it back when they close. Their
+// edits() gives the settings that copy changes, or null, so the preview can draw them before that.
 import $L from '../../../services/i18n.js'
 import * as settings from '../../../state/settings.js'
 import { api, createApiForServer, getServerType, getServerUrl, getUserId } from '../../../services/jellyfinApi.js'
@@ -41,6 +42,11 @@ import { detailsTree } from '../../../state/themeTrees.js'
 
 export const SCREENS = {}
 export const CUSTOM = {}
+
+const saveEdits = (page, view) => {
+  const held = SCREENS[view.view].edits(page, view)
+  if (held) settings.update(held)
+}
 
 const withOrder = (rows) => rows.map((row, order) => ({ ...row, order }))
 const listKey = (items) => items.map((item) => `${item.id}:${item.enabled ? 1 : 0}`).join(',')
@@ -451,11 +457,12 @@ SCREENS.homeRows = {
     })
     return out
   },
-  leave: (page, view) => {
-    if (!view.rows || view.loading) return
+  leave: saveEdits,
+  edits: (page, view) => {
+    if (!view.rows || view.loading) return null
     const added = view.found.added
     const rows = withOrder(view.rows.filter((row) => row.enabled || !added[row.id]))
-    if (listKey(rows) === view.opened) return
+    if (listKey(rows) === view.opened) return null
     const updates = { homeRows: rows }
     // Older app versions still show or hide these rows by their own switches, so each follows its row.
     const switchMap = {
@@ -470,7 +477,7 @@ SCREENS.homeRows = {
     rows.forEach((row) => {
       if (switchMap[row.id]) updates[switchMap[row.id]] = row.enabled
     })
-    settings.update(updates)
+    return updates
   },
 }
 
@@ -567,8 +574,9 @@ SCREENS.buttonLayout = {
     })
     return out
   },
-  leave: (page, view) => {
-    if (!view.buttons || listKey(view.buttons) === view.opened) return
+  leave: saveEdits,
+  edits: (page, view) => {
+    if (!view.buttons || listKey(view.buttons) === view.opened) return null
     const s = settings.all()
     const kind = LAYOUT_TITLES[view.kind] ? view.kind : 'detail'
     const { catalog, orderKey, hiddenKey } = layoutKeys(kind, page.ctx)
@@ -577,7 +585,7 @@ SCREENS.buttonLayout = {
       { order: view.buttons.map((b) => b.id), hidden: view.buttons.filter((b) => !b.enabled).map((b) => b.id) },
       { order: s[orderKey], hidden: s[hiddenKey] }
     )
-    settings.update({ [orderKey]: merged.order, [hiddenKey]: merged.hidden })
+    return { [orderKey]: merged.order, [hiddenKey]: merged.hidden }
   },
 }
 
@@ -699,16 +707,16 @@ SCREENS.ratingSources = {
     })
     return out
   },
-  leave: (page, view) => {
-    if (!view.selected || view.selected.join(',') === view.opened) return
-    settings.set(ratingKey(view.surface || '', 'mdblistRatingSources'), view.selected)
-  },
+  leave: saveEdits,
+  edits: (page, view) =>
+    !view.selected || view.selected.join(',') === view.opened ? null : { [ratingKey(view.surface || '', 'mdblistRatingSources')]: view.selected },
 }
 
 // One Home row's page: whether it shows, and its own type, details and image type. Its sids start
 // with the row's on Rows, so the preview focuses the row.
 SCREENS.homeRowLook = {
   clean: true,
+  edits: (page, view) => SCREENS.homeRows.edits(page, view.parent),
   entries: (page, view) => {
     const id = view.id
     const rt = rowTypesOf(settings.all())

@@ -3,7 +3,7 @@ import { cssShift, uiFont } from '../../text.js'
 import { isMdblistEnabled } from '../../../services/mdblistApi.js'
 import RatingsRow from '../home/RatingsRow.jsx'
 import HomePreview from './HomePreview.jsx'
-import MediaBarLogo, { MediaBarRelease, RELEASE_H } from './mediaBarLogo.jsx'
+import MediaBarLogo, { MediaBarRelease, releaseRoom } from './mediaBarLogo.jsx'
 import { dotsLayout } from './mediaBarKit.js'
 import { COVER, artColor, runtimeText } from './kit.js'
 import { SAMPLE_RATINGS, ratedSample } from './sampleRatings.js'
@@ -27,9 +27,9 @@ export default function MediaBarBanner(props) {
   }
   // The block stacked up from 16 above the banner's foot: ratings, facts, label and logo.
   const block = createMemo(() => {
-    const rel = !!item().newRelease
-    const top = 304 - (56 + (rel ? 8 + RELEASE_H : 0) + 6 + 33 + ratingsH())
-    const metaY = top + 56 + (rel ? 8 + RELEASE_H : 0) + 6
+    const relH = releaseRoom(item().newRelease)
+    const top = 304 - (56 + relH + 6 + 33 + ratingsH())
+    const metaY = top + 56 + relH + 6
     return { top, relY: top + 64, metaY, ratingsY: metaY + 33 }
   })
   const rated = createMemo(() => ratedSample(item()))
@@ -44,8 +44,8 @@ export default function MediaBarBanner(props) {
       <view x={44} width={892} height={320}>
         <MediaBarLogo y={block().top} w={240} h={56} align="bottomLeft" url={item().logoUrl} title={item().title} size={22} weight="bold" lh={33} ink={props.t.onSurface} />
         <view>
-          <Show when={item().newRelease}>
-            <MediaBarRelease y={block().relY} />
+          <Show when={item().newRelease} keyed>
+            {(release) => <MediaBarRelease y={block().relY} release={release} />}
           </Show>
         </view>
         <text fontFamily={semi} fontSize={12} lineHeight={33} y={block().metaY + META_SHIFT} color={props.t.onSurfaceA(0.75)}>

@@ -15,7 +15,7 @@ import { over } from './look.js'
 
 // The stage both the settings live preview and the setup wizard draw on: one 960 by 540 screen
 // from previews/ scaled into [w] by [h] at [x], [y]. [pick] says which (previews/scenePick.js),
-// [tried] holds a picker's focused value over the saved settings, and [homeRows] are Home's own
+// [settings] stand in for the saved ones, [tried] goes over them, and [homeRows] are Home's own
 // rows for the scenes that draw them.
 // This renderer has no rounded clip, so with [radius] the stage covers its own corners in
 // [behind], the page's color under the frame, as it shows over the black under the canvas. Its
@@ -23,7 +23,7 @@ import { over } from './look.js'
 export default function PreviewStage(props) {
   const [items, setItems] = createSignal(getPreviewItems())
   const s = createMemo(() => {
-    const all = settings.all()
+    const all = props.settings || settings.all()
     return props.tried ? { ...all, ...props.tried } : all
   })
   const t = createMemo(() => previewPalette(s()))
@@ -47,10 +47,10 @@ export default function PreviewStage(props) {
               <HomePreview s={s()} items={items()} pick={p()} homeRows={rows()} hasLiveTv={props.hasLiveTv} />
             </Match>
             <Match when={kind() === 'mediaBar'}>
-              <MediaBarPreview s={s()} t={t()} items={items()} mode={p().mode} homeRows={rows()} />
+              <MediaBarPreview s={s()} t={t()} items={items()} mode={p().mode} homeRows={rows()} focusKey={p().focusKey} />
             </Match>
             <Match when={kind() === 'details'}>
-              <DetailPreview s={s()} t={t()} items={items()} variant={p().variant} tree={p().tree} />
+              <DetailPreview s={s()} t={t()} items={items()} variant={p().variant} tree={p().tree} focusKey={p().focusKey} />
             </Match>
             <Match when={kind() === 'player'}>
               <PlayerPreview s={s()} t={t()} items={items()} moment={p().moment} hdr={p().hdr} />

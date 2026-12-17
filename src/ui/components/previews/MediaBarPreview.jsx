@@ -26,7 +26,7 @@ export default function MediaBarPreview(props) {
   const shown = createMemo(() => {
     if (!live()) return []
     const list = props.s.hideHomeMediaDescription ? props.items.map((item) => ({ ...item, overview: '' })) : props.items
-    return withNewReleasePreview(list, !!props.s.mediaBarNewReleaseBanner)
+    return withNewReleasePreview(list, props.s, props.focusKey)
   })
   const first = () => {
     const rows = props.homeRows

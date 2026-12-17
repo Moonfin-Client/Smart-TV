@@ -1,5 +1,5 @@
 import { For, Show, createEffect, createMemo, createSignal, on, untrack } from 'solid-js'
-import { keyed } from '../library/pageKit.js'
+import { keyed, sameFields } from '../library/pageKit.js'
 import SettingsRow from './SettingsRow.jsx'
 import SettingsBlock from './SettingsBlock.jsx'
 import { BAR } from './look.js'
@@ -40,11 +40,11 @@ export default function SettingsList(props) {
     const hi = scroll() + view() + MARGIN
     return rows().filter((r) => r.y + (r.h || 0) >= lo && r.y <= hi)
   })
-  const cards = keyed(() => shown().filter((r) => r.type === 'card'), (r) => r.rk)
+  const cards = keyed(() => shown().filter((r) => r.type === 'card'), (r) => r.rk, sameFields)
   const blocks = keyed(() => shown().filter((r) => r.type === 'block'), (r) => r.k)
-  const sections = keyed(() => shown().filter((r) => r.type === 'section' && r.text), (r) => r.k)
-  const dividers = keyed(() => shown().filter((r) => r.type === 'divider'), (r) => r.k)
-  const texts = keyed(() => shown().filter((r) => r.type === 'text'), (r) => r.k)
+  const sections = keyed(() => shown().filter((r) => r.type === 'section' && r.text), (r) => r.k, sameFields)
+  const dividers = keyed(() => shown().filter((r) => r.type === 'divider'), (r) => r.k, sameFields)
+  const texts = keyed(() => shown().filter((r) => r.type === 'text'), (r) => r.k, sameFields)
   const lit = () => (active() ? sid() : '')
   const faces = createMemo(() => settingsFaces(props.clean, props.title || ''))
   const titleX = () => (props.root ? BAR.titleRootX : BAR.titleX)

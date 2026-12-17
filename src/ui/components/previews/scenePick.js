@@ -10,16 +10,10 @@ const PLAYER_MOMENTS = {
 }
 // The subtitle look is judged with the controls away, the way most of a film is watched.
 const STAGE_MOMENTS = { loading: 'loading', trickplay: 'seek', subtitles: 'watching' }
-const RAIL_OPEN_KEYS = ['navbarColor', 'navbarOpacity', 'showClock', 'clockDisplay']
-
-// The settings each scene drawn by a real screen tries before they're saved. The rest wait, since
-// trying one of them can make the screen load again.
-const TRIED_KEYS = { calendar: ['calendarStyle', 'calendarScope', 'calendarWeekStart'], library: ['libraryStyle', 'musicLibraryStyle', 'bookLibraryStyle'] }
+const RAIL_OPEN_KEYS = ['navbarColor', 'navbarOpacity', 'showClock', 'clockDisplay', 'timeOffsetHours']
 
 // The overrides a picker's focused choice puts over the saved settings. [trying] is {key, value}.
-export const triedOverrides = (scene, trying) => {
-  const keys = TRIED_KEYS[scene]
-  if (!trying || (keys && keys.indexOf(trying.key) < 0)) return null
+export const triedOverrides = (trying) => {
   // Home's backdrop picker saves its switch along with the style, so both are tried together.
   if (trying.key === 'homeBackdropStyle') return homeBackdropSettings(trying.value)
   // Row types bring the old style fields worked out from them, which the page around the rows reads.
@@ -32,15 +26,17 @@ export const settingsPick = (scene, row, s) => {
   const focusKey = row ? row.key : null
   const stage = row && row.stage && sceneOfRow(row) === scene ? row.stage : null
   if (scene === 'details') {
+    // Most styles open playlists in Modern, the only page with tabs to expand.
+    if (focusKey === 'detailExpandedTabs') return { kind: 'details', variant: 'v2', tree: null, focusKey }
     // The theme's own layout, once taken, draws in place of the picked style
     const tree = detailsTree(s)
-    return tree ? { kind: 'details', variant: 'layout', tree } : { kind: 'details', variant: s.detailScreenStyle || 'v9' }
+    return { kind: 'details', variant: tree ? 'layout' : s.detailScreenStyle || 'v9', tree, focusKey }
   }
   if (scene === 'search') return { kind: 'search' }
   if (scene === 'calendar') return { kind: 'calendar', month: focusKey === 'calendarWeekStart' }
   if (scene === 'library') return { kind: 'library', focusKey }
   if (scene === 'player') return { kind: 'player', moment: STAGE_MOMENTS[stage] || PLAYER_MOMENTS[focusKey] || 'middle', hdr: SUBTITLE_HDR_KEYS.indexOf(focusKey) >= 0 }
-  if (MEDIA_BAR_KEYS.indexOf(focusKey) >= 0) return { kind: 'mediaBar', mode: drawnBarStyle(s), homeRows: true }
+  if (MEDIA_BAR_KEYS.indexOf(focusKey) >= 0) return { kind: 'mediaBar', mode: drawnBarStyle(s), homeRows: true, focusKey }
   const seasonal = SEASONAL_KEYS.indexOf(focusKey) >= 0
   return {
     kind: 'home',

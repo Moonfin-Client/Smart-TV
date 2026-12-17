@@ -1,5 +1,5 @@
 import $L from '../../services/i18n.js'
-import { For, Show, createEffect, createMemo, createSignal, on, onCleanup, onMount, untrack } from 'solid-js'
+import { For, Show, createEffect, createMemo, createSignal, lazy, on, onCleanup, onMount, untrack } from 'solid-js'
 import { router } from '../../app/router.js'
 import { showPageUnder } from '../../app/PageStack.jsx'
 import { OverNav } from '../../ui/layers.jsx'
@@ -17,7 +17,6 @@ import SettingsList from '../../ui/components/settings/SettingsList.jsx'
 import OptionsDialog from '../../ui/components/settings/OptionsDialog.jsx'
 import ChecklistDialog from '../../ui/components/settings/ChecklistDialog.jsx'
 import ClearDataDialog from '../../ui/components/settings/ClearDataDialog.jsx'
-import LivePreview from '../../ui/components/settings/LivePreview.jsx'
 import { dp, textWidth } from '../../ui/components/settings/look.js'
 import { palette } from '../../ui/components/settings/palette.js'
 import { layoutRows, setColumnWidth, COLUMN_W } from '../../ui/components/settings/layoutRows.js'
@@ -39,6 +38,9 @@ import { fx } from '../../ui/components/settings/fx.js'
 //
 // The screen modules (screens/*.js, settingsCtx.js) call the page through `page` below.
 
+// The previews are most of this screen's code, so they load once the list is up.
+const LivePreview = lazy(() => import('../../ui/components/settings/LivePreview.jsx'))
+
 const PANEL_X = dp(32)
 const PILL_FS = dp(15)
 const PILL_PAD_X = dp(16)
@@ -55,6 +57,8 @@ const PREVIEW_X = 828.1
 const EASE = 'cubic-bezier(0.33, 1, 0.68, 1)'
 const TOAST_EASE = 'cubic-bezier(0.25, 0.1, 0.25, 1)'
 const FADE_MS = 220
+// Longer than the gap between the presses a held key sends.
+const PREVIEW_REST_MS = 200
 // The Friends drawer, which is Settings opened on one screen at the right edge.
 const DRAWER_W = dp(420)
 const DRAWER_R = [dp(16), 0, 0, dp(16)]
@@ -89,6 +93,8 @@ export default function Settings(props) {
   const [leaveX, setLeaveX] = createSignal(0)
   const [leaveMs, setLeaveMs] = createSignal(0)
   const [loaded, setLoaded] = createSignal(0)
+  // What the preview draws, which follows the screen once the presses stop.
+  const [seen, setSeen] = createSignal(null)
   const [tick, setTick] = createSignal(0)
   const [kbFrom, setKbFrom] = createSignal('')
   const [clearAsk, setClearAsk] = createSignal(null)
@@ -299,14 +305,31 @@ export default function Settings(props) {
   // Rebuilds the screen after a change that isn't a setting.
   const refresh = () => setTick(tick() + 1)
 
+  // The saved settings with what an editor holds until it closes laid over them.
+  const edited = createMemo(() => {
+    tick()
+    const view = base()
+    const handler = view && SCREENS[view.view]
+    const edits = handler && handler.edits && handler.edits(page, view)
+    return edits ? { ...s(), ...edits } : s()
+  })
+  const looking = createMemo(() => ({ sid: rowSid(), trying: trying(), s: edited(), scene: scene() }))
+  // Drawing the preview can take longer than the gap between presses, so it waits for a pause and
+  // the list never waits on it.
+  let rest
+  const showNext = () => {
+    clearTimeout(rest)
+    rest = setTimeout(() => setSeen(looking()), PREVIEW_REST_MS)
+  }
+  createEffect(on(looking, showNext, { defer: true }))
+  onCleanup(() => clearTimeout(rest))
+  const describe = (sid, all) => describeRow(sid, all, ctx(), (base() || {}).returnFocusTo)
   const described = createMemo(() => {
-    const sid = rowSid()
+    const { sid, s: all, trying: tr } = seen() || {}
     if (!sid) return null
-    const all = s()
-    const row = describeRow(sid, all, ctx())
+    const row = describe(sid, all)
     if (!row) return null
     // Judged with the value a picker is trying, as the preview draws it.
-    const tr = trying()
     const judged = tr && tr.key === row.key ? { ...all, [row.key]: tr.value } : all
     const blocked = row.key ? rowOptionsBlockedReason(row.key, judged, ctx().hasMultipleServers) : null
     return blocked ? { ...row, blocked } : row
@@ -320,14 +343,14 @@ export default function Settings(props) {
   })
   const tryingHere = () => {
     const row = described()
-    const tr = trying()
-    return !!(tr && row && tr.key === row.key)
+    const tr = row && seen().trying
+    return !!(tr && tr.key === row.key)
   }
   // The value a picker has focus on, which the preview draws before it's saved.
-  const tried = createMemo(() => (tryingHere() ? { [trying().key]: trying().value } : null))
+  const tried = createMemo(() => (tryingHere() ? { [seen().trying.key]: seen().trying.value } : null))
   const live = () => {
     const row = described()
-    return tryingHere() ? trying().index : row ? row.saved : -1
+    return tryingHere() ? seen().trying.index : row ? row.saved : -1
   }
 
   // A pushed screen slides in over the one it opened from, on every tier but the lowest.
@@ -449,7 +472,7 @@ export default function Settings(props) {
     if (stop && stop.onFocus) stop.onFocus(page)
     // A custom row like Check for Updates has no description, so the inspector clears instead of keeping the last row.
     setRowSid(sid)
-    const row = describeRow(sid, s(), ctx())
+    const row = describe(sid, s())
     if (!row) return
     const next = sceneOfRow(row)
     if (next) setScene(next)
@@ -785,6 +808,9 @@ export default function Settings(props) {
     // Back from the drawer's screen lands on the first category, past the search field over them.
     setStack(drawer ? [{ view: 'categories' }, { view: props.initial, returnFocusTo: 'cat-' + id }] : [rootViewFor(id)])
     setRowSid('cat-' + id)
+    // The lowest tier draws the list alone first.
+    if (perfTier() === 'low') showNext()
+    else setSeen(untrack(looking))
   }
 
   onMount(() => {
@@ -1155,13 +1181,15 @@ export default function Settings(props) {
       {column(COL_X, COL_Y, 33.39)}
       <view>
         {/* Kids Mode has no preview, so the full app's rows don't show through. */}
-        <Show when={!top().kids}>
+        <Show when={seen() && !top().kids}>
           <LivePreview
             ref={(n) => (previewRef = n)}
             x={PREVIEW_X}
             y={COL_Y}
             scenes={scenes()}
             scene={scene()}
+            drawnScene={seen().scene}
+            settings={seen().s}
             row={described()}
             live={live()}
             tryingHere={tryingHere()}

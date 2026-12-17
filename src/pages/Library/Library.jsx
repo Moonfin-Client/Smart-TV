@@ -1216,6 +1216,8 @@ export default function Library(props) {
     redraw()
     refreshPanel()
   }
+  // The settings preview hands the page its settings, so each change draws in place.
+  createEffect(on(() => props.prefs, () => my.f && restyle(), { defer: true }))
   const onPanelSelect = (r) => {
     const f = my.f
     if (st.panel === 'group') {

@@ -410,7 +410,7 @@ export default function CalendarMonth(props) {
     return true
   }
 
-  const sig = createMemo(lookKey)
+  const sig = createMemo(() => lookKey(props.prefs))
   createEffect(on(sig, () => my.data && load(false), { defer: true }))
   createEffect(
     on(

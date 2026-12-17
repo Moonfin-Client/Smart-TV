@@ -143,9 +143,20 @@ const loadNotificationUnread = (data) =>
     })
     .catch(() => {})
 
+const LOADED_MS = 250
+
 export const loadCtx = (page) => {
   const data = page._ctxData || (page._ctxData = blank())
-  const done = () => page.loaded++
+  // Answers that land close together share one rebuild of the list.
+  let due = false
+  const done = () => {
+    if (due) return
+    due = true
+    page.$setTimeout(() => {
+      due = false
+      page.loaded++
+    }, LOADED_MS)
+  }
   auth.loadServers().then(({ all, unique, active }) => {
     data.accounts = all
     data.active = active

@@ -2,14 +2,16 @@
 // film shows, in the viewer's order, and how far the artwork is darkened. Pure, so
 // detailRules.check.mjs can test them.
 import $L from '../../../services/i18n.js'
-import { arrange, countSplit, applyButtonLimit, DETAIL_BUTTONS, DETAIL_ORDER_KEY, DETAIL_HIDDEN_KEY } from '../../../utils/buttonLayout.js'
+import { arrange, countSplit, applyButtonLimit, ordered, DETAIL_BUTTONS, DETAIL_ORDER_KEY, DETAIL_HIDDEN_KEY } from '../../../utils/buttonLayout.js'
 import { DETAIL_METADATA, DETAIL_METADATA_ORDER_KEY, DETAIL_METADATA_HIDDEN_KEY } from '../../../utils/detailMetadataLayout.js'
 import { formatDetailReleaseDate } from '../../../utils/dateFormat.js'
 import { formatFileSize } from '../../../utils/formatFileSize.js'
 import { blurStep } from '../../../utils/blurScale.js'
+import { sectionVisibility } from '../../../utils/detailSectionLayout.js'
 import { normalizeRatingStyle, ratingIntervalsOn } from '../../../utils/personalRating.js'
 import { getServerType } from '../../../services/jellyfinApi.js'
-import { getMediaBadges } from '../../../pages/Details/detailsMedia.js'
+import { getMediaBadges, hidesMediaDescription } from '../../../pages/Details/detailsMedia.js'
+import { detailOriginalTitleSubtitle, distinctOriginalTitle, formatInlineTitle } from '../../../utils/originalTitle.js'
 import { splitNouveauActions } from '../../../pages/Details/nouveau/nouveauActionSplit.js'
 import { STAGE_BUTTON_CAP } from '../../../pages/Details/stage/stageRules.js'
 import { QUICK_LOOK_BUTTON_CAP } from '../../../pages/Details/quickLook/quickLookRules.js'
@@ -18,6 +20,36 @@ import { MARQUEE_BUTTON_CAP } from '../../../pages/Details/marquee/marqueeRules.
 import { ratingIcon, ratingLabel } from '../../../pages/Details/modern/actions.js'
 import { SAMPLE_USER_DATA } from './sampleRatings.js'
 import { runtimeText } from './kit.js'
+
+// The type each description switch hides the description on.
+const DESCRIPTION_TYPES = {
+  hideDetailsMediaDescriptionMovie: 'Movie',
+  hideDetailsMediaDescriptionShow: 'Series',
+  hideDetailsMediaDescriptionSeason: 'Season',
+  hideDetailsMediaDescriptionEpisode: 'Episode',
+  hideDetailsMediaDescriptionBoxSet: 'BoxSet',
+}
+
+// The sample titles with the one the page draws in front. A description switch takes one of its type
+// and Show Original Title one with another name, and when none fits the first stands in.
+export const detailSamples = (items, s, focusKey) => {
+  const type = DESCRIPTION_TYPES[focusKey]
+  const renamed = focusKey === 'detailOriginalTitleMode'
+  const fits = (item) => (type ? item.type === type && item.overview : !renamed || Boolean(distinctOriginalTitle(item.title, item.originalTitle)))
+  const at = Math.max(0, items.findIndex(fits))
+  const item = items[at]
+  const originalTitle = renamed && !fits(item) ? $L('Original') : item.originalTitle
+  const logoUrl = sectionVisibility(s.hiddenDetailSectionsTv)('logo') ? item.logoUrl : null
+  const lead = {
+    ...item,
+    logoUrl,
+    type: type || item.type,
+    title: formatInlineTitle(item.title, originalTitle, s.detailOriginalTitleMode),
+    originalSubtitle: detailOriginalTitleSubtitle(item.title, originalTitle, s.detailOriginalTitleMode, Boolean(logoUrl)),
+  }
+  if (hidesMediaDescription({ Type: lead.type }, s)) lead.overview = ''
+  return [lead].concat(items.filter((_, i) => i !== at))
+}
 
 export const detailPreviewYear = (item, s) => formatDetailReleaseDate(
   { PremiereDate: item.premiereDate, ProductionYear: item.year },
@@ -69,6 +101,14 @@ const SAMPLE_ACTION_LOOKS = {
 const SAMPLE_ACTIONS = DETAIL_BUTTONS.filter((button) => SAMPLE_ACTION_LOOKS[button.id])
 
 export const MORE_ICON = 'icons/d/moreHoriz.webp'
+
+// [s] with the rating button leading the row while one of its own settings has focus, since most styles
+// fold it behind More.
+export const ratingFirst = (s, focusKey) => {
+  if (focusKey !== 'personalRatingStyle' && focusKey !== 'personalRatingIntervals') return s
+  const rest = ordered(DETAIL_BUTTONS, s[DETAIL_ORDER_KEY]).map((button) => button.id).filter((id) => id !== 'personalRating')
+  return { ...s, [DETAIL_ORDER_KEY]: ['personalRating'].concat(rest) }
+}
 
 // The film's buttons after Play in the viewer's order, split the way [variant]'s row splits them.
 // Spotlight and Minimalist cap at five, Nouveau keeps its own rule, Classic and Modern only fold

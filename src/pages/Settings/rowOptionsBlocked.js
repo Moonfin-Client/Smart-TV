@@ -25,7 +25,7 @@ export const GROUPS = {
 export const groupOf = (key) => Object.keys(GROUPS).find((id) => GROUPS[id].keys.indexOf(key) >= 0) || null
 
 // Home's rows in Home's order, without the ones Kids Mode keeps off.
-export const homeRowsOf = (settings) => kidsModeRows([...(settings.homeRows || [])].sort((a, b) => a.order - b.order), isKidsMode(settings))
+const homeRowsOf = (settings) => kidsModeRows([...(settings.homeRows || [])].sort((a, b) => a.order - b.order), isKidsMode(settings))
 
 // A single collection added as its own row in Rows, which the Collections sort settings sort too.
 const isPickedCollection = (row) => row.enabled && isPickedRow(row) && row.source === 'collections'

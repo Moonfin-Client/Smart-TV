@@ -19,8 +19,12 @@ const growsOnFocus = (item) => Boolean(item.year || item.genres.length || item.r
 // The panel's facts: a show's runtime is an episode's, which Home's panel leaves off.
 const panelParts = (item) => metaParts(item.type === 'Series' ? { ...item, runtimeMinutes: null } : item)
 
-// Every box a layout collects: cards, rings, bars, badges, texts, chips, ratings, panels, pills.
-const newOut = () => ({ cards: [], rings: [], bars: [], badges: [], texts: [], chips: [], ratings: [], panels: [], pills: [], band: null })
+// Every box a layout collects. Labels are the poster labels and type pills.
+export const newOut = () => ({ cards: [], labels: [], rings: [], bars: [], badges: [], texts: [], chips: [], ratings: [], panels: [], pills: [], band: null })
+
+// How far the focus ring sits outside a card.
+export const RING = 3.5
+const ring = (out, k, x, y, w, h) => out.rings.push({ k: k + 'r', x: x - RING, y: y - RING, w: w + 2 * RING, h: h + 2 * RING })
 
 const text = (out, k, value, x, y, size, weight, color, extra) => {
   out.texts.push({ k, text: value, x, y: y + cssShift(size), size, weight, color, maxw: 0, lines: 1, lh: LINE, ...extra })
@@ -36,9 +40,15 @@ const meta = (out, k, item, x, y, maxW, color) => {
 // The watched indicators on a card at x, y of w by h. [progress] runs from 0 to 1.
 const indicators = (out, k, item, progress, x, y, w, h, s, t) => {
   const behavior = s.watchedIndicatorBehavior || 'always'
-  if (!(behavior === 'always' || behavior === 'hideCount' || (behavior === 'episodesOnly' && item.type === 'Episode'))) return
-  const count = behavior !== 'hideCount' && !s.hideHomeUnwatchedCount && !item.played && item.unplayedCount > 0
-  if (progress > 0 && progress < 1 && !s.hideHomeWatchProgress) {
+  const shown = behavior === 'always' || behavior === 'hideCount' || (behavior === 'episodesOnly' && item.type === 'Episode')
+  const count = shown && behavior !== 'hideCount' && !s.hideHomeUnwatchedCount && !item.played && item.unplayedCount > 0
+  const bar = shown && progress > 0 && progress < 1 && !s.hideHomeWatchProgress
+  // The admin's labels make room for the indicators the way Home's cards do.
+  if (item.labeled || item.typeBadge) {
+    out.labels.push({ k: k + 'l', x, y, w, h, item: item.labeled || null, typeBadge: item.typeBadge, topRight: (shown && item.played) || count ? 40 : 8, bottom: bar ? 26 : 8 })
+  }
+  if (!shown) return
+  if (bar) {
     const bw = w - 12
     out.bars.push({ k: k + 'p', x: x + 6, y: y + h - 12, w: bw, fill: (bw * Math.round(progress * 100)) / 100, fillColor: t.accent, rest: t.scrimA(0.54) })
   }
@@ -59,7 +69,7 @@ const card = (out, k, o, x, y, ctx) => {
   const textH = carousel ? 0 : 6 + LINE + (item.year ? 2 + LINE : 0)
   out.cards.push({ k, x, y, w, h: height, src: imageUrl || item.posterUrl || '', scale: grown ? 1.05 : 1, pivotY: (height + textH) / 2 / height })
   indicators(out, k, item, progress, x, y, w, height, s, t)
-  if (focused) out.rings.push({ k: k + 'r', x: x - 3.5, y: y - 3.5, w: w + 7, h: height + 7 })
+  if (focused) ring(out, k, x, y, w, height)
   if (!carousel) {
     text(out, k + 't', item.title, x, y + height + 6, 13, 'bold', t.onSurface, { maxw: w, truncate: true })
     if (item.year) text(out, k + 'y', String(item.year), x, y + height + 6 + LINE + 2, 12, 'regular', t.onSurfaceA(0.6))
@@ -72,7 +82,7 @@ const focusedCard = (out, k, item, posterHeight, carousel, details, x, y, ctx) =
   const w = (posterHeight * 16) / 9
   out.cards.push({ k, x, y, w, h: posterHeight, src: item.focusUrl || item.backdropUrl || item.posterUrl || '', scale: 1, pivotY: 0.5 })
   indicators(out, k, item, (item.playedPercentage || 0) / 100, x, y, w, posterHeight, s, t)
-  out.rings.push({ k: k + 'r', x: x - 3.5, y: y - 3.5, w: w + 7, h: posterHeight + 7 })
+  ring(out, k, x, y, w, posterHeight)
   if (carousel) return { w, h: posterHeight }
   let ty = y + posterHeight + 6
   text(out, k + 't', item.title, x, ty, 13, 'bold', t.onSurface, { maxw: w, truncate: true })
@@ -207,6 +217,7 @@ export const rowsColumn = ({ s, t, items, rows, modern, focusFirst = false, caro
   // A sample row takes the shape Home gives the row it stands for.
   const sampleShape = (row, cardType) => classicShape(rowCardType({ ...row, type: cardType }, rowSettings), rowImageType(row, rowSettings))
   const x0 = ROW_LEFT_INSET - 16
+  const bottom = (screenW * 9) / 16
   let y = 16
   const first = rows ? rows[0].items[0] : items[0]
   const band = rows ? !!rows[0].band : !modern && s.homeRowOverlay !== false
@@ -233,6 +244,8 @@ export const rowsColumn = ({ s, t, items, rows, modern, focusFirst = false, caro
     rows.forEach((row, index) => {
       // The space under a row is that row's own, as Home counts it.
       if (index > 0) y += gapOf(rows[index - 1].modern)
+      // Rows past the bottom edge would be laid out and loaded for nothing.
+      if (y >= bottom) return
       const rowCtx = row.modern === modern ? ctx : baseCtx(s, t, row.modern, colW, screenW, ratingsH, lines)
       y += homeRow(out, 'r' + index, { real: true, title: row.title, items: row.items, shape: row.shape, staticCards: row.staticCards, carousel: row.carousel, details: row.details, withFocus: focusFirst && index === 0 }, x0, y, rowCtx)
     })
@@ -246,7 +259,7 @@ export const rowsColumn = ({ s, t, items, rows, modern, focusFirst = false, caro
     const details = rowTypesOf(s).all.details
     sample.forEach((row, index) => {
       if (index > 0) y += gapOf(modern)
-      if (y < 540 * 2) y += homeRow(out, 'r' + index, { ...row, items, carousel, details }, x0, y, ctx)
+      if (y < bottom) y += homeRow(out, 'r' + index, { ...row, items, carousel, details }, x0, y, ctx)
     })
   }
   return out

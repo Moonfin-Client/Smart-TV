@@ -1,6 +1,6 @@
-import $L from '../../../services/i18n.js'
 import { createMemo, createSignal } from 'solid-js'
 import { cssShift, fontFor, uiFont } from '../../text.js'
+import { releaseText } from '../home/NewReleaseLabel.jsx'
 import { containBox } from './mediaBarKit.js'
 import { lineCount } from './kit.js'
 
@@ -56,21 +56,27 @@ export default function MediaBarLogo(props) {
   )
 }
 
-// The new release label in its small form, for the sample's new season: a 1px white rule down the
-// left of the uppercase kind and the season under it. 44.4 tall.
-export const RELEASE_H = 16.8 + 27.6
+// The new release label in its small form, for the sample's [release]: a 1px white rule down the left
+// of the uppercase kind and, under it, the season, the episode or a movie's tagline.
+const secondLine = (release) => {
+  const text = releaseText(release)
+  return text.detail || text.quote
+}
+const releaseHeight = (release) => 16.8 + (secondLine(release) ? 27.6 : 0)
+// The room the label takes under a logo or title, with the gap over it.
+export const releaseRoom = (release) => (release ? 8 + releaseHeight(release) : 0)
 const LABEL_Y = cssShift(14)
 const DETAIL_Y = 16.8 + cssShift(24)
 export function MediaBarRelease(props) {
   const font = uiFont('bold')
   return (
-    <view x={props.x || 0} y={props.y || 0} width={300} height={44.4}>
-      <view width={1} height={44.4} color="#ffffffff" />
+    <view x={props.x || 0} y={props.y || 0} width={300} height={releaseHeight(props.release)}>
+      <view width={1} height={releaseHeight(props.release)} color="#ffffffff" />
       <text fontFamily={font} fontSize={14} lineHeight={16.8} letterSpacing={1} x={11} y={LABEL_Y} color="#ffffffff">
-        {$L('New Season').toUpperCase()}
+        {releaseText(props.release).label}
       </text>
-      <text fontFamily={font} fontSize={24} lineHeight={27.6} x={11} y={DETAIL_Y} color="#ffffffff">
-        {$L('Season {number}').replace('{number}', props.season || 2)}
+      <text fontFamily={fontFor(secondLine(props.release), 'bold')} fontSize={24} lineHeight={27.6} x={11} y={DETAIL_Y} maxWidth={289} maxLines={1} color="#ffffffff">
+        {secondLine(props.release)}
       </text>
     </view>
   )

@@ -7,14 +7,14 @@ import { perfTier } from '../../tier.js'
 import { dp } from './look.js'
 import { textWidth } from '../details/measure.js'
 import PreviewStage from './PreviewStage.jsx'
-import * as settings from '../../../state/settings.js'
 import { getStore } from '../../../state/store.js'
 import { onHomeRowsShown } from '../../../state/homeRows.js'
 import { settingsPick, triedOverrides } from '../previews/scenePick.js'
+import { sceneOfRow } from '../../../pages/Settings/previewRows.js'
 import { rowOptionsHome } from '../previews/rowOptionsHome.js'
 import { lineCount } from '../previews/kit.js'
 import { chipRowLayout } from '../previews/chipRow.js'
-import { keyed } from '../library/pageKit.js'
+import { keyed, sameFields } from '../library/pageKit.js'
 import { focusScroll } from '../nav/focusScroll.js'
 
 // The live preview beside the settings list: the scene chips, the stage drawing the
@@ -142,23 +142,21 @@ export default function LivePreview(props) {
   const frameX = () => (COL_W - frameW()) / 2
   const ins = () => inspector() || { title: '', titleY: 0, desc: '', descY: 0, options: [], status: null }
   const status = () => ins().status || { y: 0, dot: NONE, color: NONE, text: '' }
-  // The picker's focused value, as the scene tries it.
-  const overrides = createMemo(() => {
+  // The settings with the picker's focused value over them.
+  const withTried = createMemo(() => {
     const tried = props.tried
     const key = tried && Object.keys(tried)[0]
-    return key ? triedOverrides(props.scene, { key, value: tried[key] }) : null
+    return key ? { ...props.settings, ...triedOverrides({ key, value: tried[key] }) } : props.settings
   })
-  const withTried = () => {
-    const all = settings.all()
-    return overrides() ? { ...all, ...overrides() } : all
-  }
-  const stagePick = createMemo(() => settingsPick(props.scene, props.row, withTried()))
-  // The Row Options and the settings for Home's rows and cards draw Home's own rows, loaded and
-  // laid out with the value being tried, with a notice or caption over the frame.
+  // A setting the preview doesn't show leaves it on what the last one drew.
+  const drawnRow = createMemo((before) => (props.row && props.row.key && !sceneOfRow(props.row) ? before : props.row))
+  const stagePick = createMemo(() => settingsPick(props.drawnScene, drawnRow(), withTried()), undefined, { equals: sameFields })
+  // Home's own rows, loaded and laid out with the value being tried, with a notice or caption over
+  // the frame.
   const rowOptions = createMemo(() => {
     roTick()
-    if (props.scene !== 'home') return null
-    const row = props.row
+    if (props.drawnScene !== 'home') return null
+    const row = drawnRow()
     return rowOptionsHome({
       key: row ? row.key : null,
       s: withTried(),
@@ -168,7 +166,7 @@ export default function LivePreview(props) {
       onChange: () => setRoTick(roTick() + 1),
     })
   })
-  const stageRows = () => (rowOptions() ? rowOptions().rows : null)
+  const stageRows = createMemo(() => (rowOptions() ? rowOptions().rows : null))
   // The notice: text 380dp wide at most, centered in the frame over 70% black.
   const notice = createMemo(() => {
     const text = rowOptions() && rowOptions().notice
@@ -187,17 +185,17 @@ export default function LivePreview(props) {
     const h = 2 * dp(8) + lineCount(text, NOTE_FS, 'regular', maxW) * lh
     return { text, y: frameH() - h, h, ty: dp(8) + cssShift(NOTE_FS), maxW, lh }
   })
-  // The music and book styles draw the first music or book library, and everything else the first
-  // video library, or else the music one, or else the book one.
+  // The music style and the book settings draw the first music or book library, and everything else
+  // the first video library, or else the music one, or else the book one.
   const library = createMemo(() => {
     const libs = store.libraries
-    const key = props.row ? props.row.key : null
+    const key = drawnRow() ? drawnRow().key : null
     const video = firstLibrary(libs, ['movies', 'tvshows'])
     const music = firstLibrary(libs, ['music'])
     const books = firstLibrary(libs, ['books', 'audiobooks'])
-    return (key === 'musicLibraryStyle' && music) || (key === 'bookLibraryStyle' && books) || video || music || books
+    return (key === 'musicLibraryStyle' && music) || ((key === 'bookLibraryStyle' || key === 'showBookDiscoverTab') && books) || video || music || books
   })
-  const options = keyed(() => ins().options, (o) => o.k)
+  const options = keyed(() => ins().options, (o) => o.k, sameFields)
   const focusedChip = () => (active() ? cur() : -1)
   const chipGlow = () => (perfTier() === 'low' ? chipRing() : softGlow())
   // Home writes its rows as each section loads, and the preview draws every write.
@@ -310,7 +308,7 @@ export default function LivePreview(props) {
           w={frameW()}
           h={frameH()}
           pick={stagePick()}
-          tried={overrides()}
+          settings={withTried()}
           library={library()}
           homeRows={stageRows()}
           hasLiveTv={props.hasLiveTv}

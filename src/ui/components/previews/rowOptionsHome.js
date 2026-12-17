@@ -1,21 +1,19 @@
-// The Home preview drawn from Home's own rows. A Row Options setting draws Home the way it looks with the D-pad on
-// the first row it changes: that row on top with its first card focused, loaded in the sort being
-// looked at, and Home's own rows below it in Home's order. The settings that change which rows show
-// or how their cards look draw Home's rows from the first one they change, and the media bar ones
-// take Home's first row for the rows peeking under the bar.
-// shortcut: Home's rows are the ones it built with the saved settings, so a tried merge of Continue
-// Watching and Next Up, of the recent rows, or Hide Watched in them shows once it's saved. Build the
-// rows from Home's raw sections if those should preview too.
+// The Home preview drawn from Home's own rows, in the order the settings being looked at give them.
+// A setting that changes which rows Home has or what's in them puts the first row it changes on top,
+// loaded with the value being tried, with the rows under it as on Home. One that changes how cards
+// look starts from the first row that shows it, and the rest start from Home's first row.
 import $L from '../../../services/i18n.js'
-import { GROUPS, groupOf, homeRowsOf, offReason } from '../../../pages/Settings/rowOptionsBlocked.js'
-import { HOME_LOOK_KEYS, MEDIA_BAR_KEYS } from '../../../pages/Settings/previewRows.js'
-import { homeRowsShown, loadHomeSection, planHomeRows } from '../../../state/homeRows.js'
+import { GROUPS, groupOf, offReason } from '../../../pages/Settings/rowOptionsBlocked.js'
+import { homeRowsShown, homeSections, planHomeRows, readHomeSection } from '../../../state/homeRows.js'
 import { getServerUrl, getUserId } from '../../../services/jellyfinApi.js'
-import { isRowEnabledBySetting } from '../../../utils/homeRowGates.js'
+import { isPickedRow } from '../../../utils/pickedRows.js'
 import { showsWatchedCheck } from '../../../utils/playedState.js'
+import { isUnownedSeerrTitle } from '../../../utils/tmdbThumb.js'
 import { classicEpisodeArtwork, modernCardImageUrl, requestedArtwork } from '../home/cardArtwork.js'
 import { isCarouselRow, isStaticLibraryCard } from '../home/modernCardLayout.js'
-import { classicShape, imageTypeRowId, rowCardType, rowImageType } from '../home/rowPeek.js'
+import { classicShape, rowCardType, rowImageType } from '../home/rowPeek.js'
+import { labelsIdOf, showsMediaTypeBadges } from '../home/cards.js'
+import { typeBadge } from '../seerr/look.js'
 import { adaptItem } from './previewData.js'
 import { rowSettings, rowTypeId, rowTypesOf, showsBand } from '../../../utils/homeRowTypes.js'
 
@@ -64,16 +62,61 @@ const offNotice = (group, reason, s) => {
     .replace('{disabled}', $L('Disabled'))
 }
 
-// What came back for each group and sort, kept for a few minutes so scrubbing back to a sort
-// draws it at once. A load that failed or timed out isn't kept, so the next look asks again.
+const RECENT_KEYS = ['mergeRecentRowsByType', 'hideWatchedInRecentRows']
+// The settings each section outside the groups is read with. The since you watched rows share theirs.
+const READ_WITH = {
+  nextup: ['nextUpMaxDays'],
+  'continue-nextup': ['nextUpMaxDays'],
+  'latest-media': RECENT_KEYS,
+  'recently-released': [...RECENT_KEYS, 'recentlyReleasedSeriesType'],
+  rewatch: ['rewatchSortBy', 'rewatchIncludeMovies', 'rewatchIncludeShows', 'rewatchIncludeCollections'],
+  sinceyouwatched: ['sinceYouWatchedSource', 'sinceYouWatchedSourceType', 'sinceYouWatchedSourceItem', 'sinceYouWatchedIncludeWatched'],
+  seasonal: ['seasonalRowAllYear', 'seasonalRowCountry', 'seasonalRowHiddenHolidays'],
+}
+const readWith = (id) => READ_WITH[id.replace(/^sinceyouwatched\d+$/, 'sinceyouwatched')] || []
+const WATCHING_ROWS = ['continue-nextup', 'resume', 'nextup']
+// The sections a setting puts on Home or takes off it.
+const CHANGED_ROWS = {
+  mergeContinueWatchingNextUp: WATCHING_ROWS,
+  displayRewatchRow: ['rewatch'],
+  seasonalRow: ['seasonal'],
+}
+// Continue Watching stands in for the merged row, and the other way round, until the new one loads.
+const STAND_INS = { 'continue-nextup': 'resume', resume: 'continue-nextup' }
+
+// The sections among Home's [sections] that the setting [key], or the row [focusRowId] on Rows, changes.
+const changedSections = (sections, key, group, focusRowId) => {
+  if (group) {
+    const rows = sections.filter((section) => GROUPS[group].rowIds.indexOf(section.id) >= 0)
+    // The single collections, genres and playlists added in Rows are sorted the same way.
+    return rows.length && key !== 'collectionsRowShowEpisodes'
+      ? rows
+      : sections.filter((section) => isPickedRow(section) && section.source === group).slice(0, ROWS_SHOWN)
+  }
+  const ids = focusRowId ? [focusRowId] : CHANGED_ROWS[key] || []
+  return sections.filter(({ id }) => ids.indexOf(id) >= 0 || readWith(id).indexOf(key) >= 0 || (id === 'continue-nextup' && ids.some((x) => WATCHING_ROWS.indexOf(x) >= 0)))
+}
+
+// The settings a section's rows are read with, as one key. Rows read with other values are loaded again.
+const readKey = (section, s) => {
+  const group = isPickedRow(section) ? section.source : Object.keys(GROUPS).find((id) => GROUPS[id].rowIds.indexOf(section.id) >= 0)
+  const keys = GROUPS[group] ? GROUPS[group].keys : readWith(section.id)
+  return JSON.stringify(keys.map((name) => s[name]))
+}
+
+// What came back for each section and the settings it was read with, kept for a few minutes so
+// scrubbing back to a choice draws it at once. A load that failed or timed out isn't kept, so the
+// next look asks again.
 const SAMPLE_TTL = 5 * 60 * 1000
 const SAMPLE_TIMEOUT = 8000
-// Wait this long after a sort changes before asking for it, so scrubbing through the choices
-// only loads the one that's stopped on.
+// Wait this long after a choice changes before asking for it, so scrubbing through them only loads
+// the one that's stopped on.
 const SETTLE_MS = 150
 // The focused row and up to this many below it, which is all the preview has room for.
 const ROWS_SHOWN = 4
 const samples = {}
+// Counts the loads that came back, so one that only brought some of its sections still redraws.
+let loads = 0
 
 const cachedSample = (key) => {
   const entry = samples[key]
@@ -87,26 +130,14 @@ const fetchSample = (key, load) => {
   const timeout = new Promise((resolve) => {
     timer = setTimeout(() => resolve(null), SAMPLE_TIMEOUT)
   })
-  const pending = Promise.race([load().catch(() => null), timeout]).then((rows) => {
+  const pending = Promise.race([load(), timeout]).then((rows) => {
     clearTimeout(timer)
+    loads++
     if (rows) samples[key] = { rows, at: Date.now() }
     else delete samples[key]
-    return rows
   })
   samples[key] = { pending, at: Date.now() }
   return pending
-}
-
-// The group's rows through Home's own loaders, with the settings being tried.
-const loadGroup = (s, libraries, ids) => {
-  const { ctx } = planHomeRows(libraries, s)
-  return Promise.all(ids.map((id) => loadHomeSection({ id }, ctx))).then((lists) => [].concat(...lists))
-}
-
-const byId = (rows) => {
-  const out = {}
-  ;(rows || []).forEach((row) => (out[row.id] = row))
-  return out
 }
 
 // Whether an item wears a watched indicator: watch progress, the watched mark or a count of episodes left.
@@ -115,19 +146,15 @@ const hasIndicator = (item) => {
   return data.PlayedPercentage > 0 || showsWatchedCheck(item) || data.UnplayedItemCount > 0
 }
 
-// The first of Home's rows that shows what [key] changes: the row being given an image type,
-// a row with watched indicators, one with episodes, or My Media. Null for a setting any row shows.
-const rowShowing = (key, focusRowId) => {
-  if (focusRowId) {
-    return (row) => {
-      const id = imageTypeRowId(row)
-      return id === focusRowId || (id === 'continue-nextup' && (focusRowId === 'resume' || focusRowId === 'nextup'))
-    }
-  }
+// The first of Home's rows whose cards show what [key] changes: one with watched indicators, with
+// episodes, with shows or with outside titles. Null for a setting any row shows.
+const rowShowing = (key) => {
   if (key === 'watchedIndicatorBehavior') return (row) => row.items.some(hasIndicator)
   if (key === 'hideHomeWatchProgress') return (row) => row.items.some((item) => (item.UserData || {}).PlayedPercentage > 0)
   if (key === 'hideHomeUnwatchedCount') return (row) => row.items.some((item) => (item.UserData || {}).UnplayedItemCount > 0)
   if (key === 'useSeriesThumbnails') return (row) => row.items.some((item) => item.Type === 'Episode')
+  if (key === 'recentlyReleasedSeriesType') return (row) => row.items.some((item) => ['Series', 'Season', 'Episode'].indexOf(item.Type) >= 0)
+  if (key === 'mediaTypeBadgeBehavior') return (row) => row.items.some(isUnownedSeerrTitle)
   return null
 }
 
@@ -149,7 +176,7 @@ const previewItem = (item, look) => {
   return {
     ...adapted,
     cardUrl: item._studioLogoUrl || (episode && episode.url) || requestedArtwork(art, look.imageType, itemServerUrl) || wide ||
-      (art === item ? adapted : adaptItem(art)).posterUrl,
+      (art === item ? adapted : adaptItem(art)).posterUrl || modernCardImageUrl(item, false, { itemServerUrl }),
   }
 }
 
@@ -163,10 +190,15 @@ const previewRow = (row, saved, serverUrl) => {
   const modern = s.homeRowsStyle !== 'v1'
   const staticCards = modern && isStaticLibraryCard(row.id === 'library-tiles', s)
   const look = { modern, imageType, shape, serverUrl, useSeriesThumbnails: s.useSeriesThumbnails, isStaticMyMedia: staticCards }
+  const typeBadges = showsMediaTypeBadges(s.mediaTypeBadgeBehavior, row.items)
   return {
     id: row.id,
     title: row.title,
-    items: row.items.slice(0, 8).map((item) => previewItem(item, look)),
+    items: row.items.slice(0, 8).map((item) => ({
+      ...previewItem(item, look),
+      labeled: !row.isOnlineRecoRow && !row.isGenreRow && labelsIdOf(item, s, item._serverUrl || serverUrl) ? item : null,
+      typeBadge: typeBadges && isUnownedSeerrTitle(item) ? typeBadge(item._seerrMediaType) : null,
+    })),
     shape,
     staticCards,
     modern,
@@ -176,104 +208,89 @@ const previewRow = (row, saved, serverUrl) => {
   }
 }
 
-// Home's rows in Home's order with the group's rows as loaded for the sort being tried. A group
-// row Home doesn't show yet goes where Rows orders it, and a row a tried switch turns off leaves.
-export const homeOrder = (shown, config, wanted, s) => {
-  const at = (id) => {
-    const want = id === 'continue-nextup' ? 'resume' : id
-    for (let i = 0; i < config.length; i++) if (config[i].id === want) return i
-    return -1
-  }
-  const order = shown.order.filter((id) => isRowEnabledBySetting(id, s))
-  wanted.forEach((id) => {
-    if (order.indexOf(id) >= 0) return
-    const mine = at(id)
-    let pos = 0
-    order.forEach((other, i) => {
-      const theirs = at(other)
-      if (theirs >= 0 && theirs < mine) pos = i + 1
-    })
-    order.splice(pos, 0, id)
-  })
-  return order
-}
-
-let held = null
+// Each section's rows as last drawn, which stay up until the ones for a new choice are in.
+let held = { owner: '', rows: {} }
 let settle = null
-let waiting = null
+let waiting = ''
 let last = null
+// The rows last drawn and what they were drawn from.
+let drawn = { from: [], s: null, rows: null }
 
 // What the Home preview draws for the setting [key] with [s], the saved settings with the value
-// being tried laid over them, and [focusRowId] the row whose settings are open. Null for a
-// setting it doesn't draw. Otherwise [rows] are Home's rows to draw, the focused one first, or null
-// to draw the sample rows, [notice] says why a Row Options setting's rows can't be on Home, and
-// [caption] is a note under the preview. [onChange] is called when a sample it waits on comes in.
+// being tried laid over them, and [focusRowId] the row whose settings are open. [rows] are Home's
+// rows to draw, the focused one first, or null to draw the sample rows, [notice] says why a Row
+// Options setting's rows can't be on Home, and [caption] is a note under the preview. [onChange] is
+// called when a sample it waits on comes in.
 export const rowOptionsHome = ({ key, s, focusRowId = null, hasMultipleServers = false, libraries = [], onChange = null }) => {
   const group = groupOf(key)
-  if (!group && HOME_LOOK_KEYS.indexOf(key) < 0 && MEDIA_BAR_KEYS.indexOf(key) < 0) return null
   const owner = getServerUrl() + '|' + getUserId()
   const reason = group ? offReason(group, s, hasMultipleServers) : null
-  const displayOn = !!(group && s[GROUPS[group].display])
-  const config = homeRowsOf(s)
-  const wanted = group ? config.filter((row) => row.enabled && GROUPS[group].rowIds.indexOf(row.id) >= 0).map((row) => row.id) : []
-  const active = !!(group && !reason && displayOn && wanted.length > 0)
-  const sampleKey = active ? [owner, group, wanted.join(',')].concat(GROUPS[group].keys.map((name) => s[name])).join('|') : null
-  const cached = sampleKey ? cachedSample(sampleKey) : undefined
-  const ready = cached !== undefined
-  if (ready && (!held || held.key !== sampleKey)) held = { key: sampleKey, group, rows: byId(cached) }
-  else if (active && waiting !== sampleKey) {
+  const { sections } = homeSections(s)
+  const wanted = reason ? [] : changedSections(sections, key, group, focusRowId)
+  const shown = homeRowsShown()
+  const own = shown.owner === owner ? shown : { rows: {}, readWith: {} }
+  if (held.owner !== owner) held = { owner, rows: {} }
+  const sampleKey = (section) => [owner, section.id, readKey(section, s)].join('|')
+  // A section's rows as these settings read them, or undefined until they're loaded.
+  const rowsOf = (section) => {
+    const rows = own.rows[section.id]
+    return rows && readKey(section, own.readWith[section.id]) === readKey(section, s) ? rows : cachedSample(sampleKey(section))
+  }
+  const missing = wanted.filter((section) => !rowsOf(section))
+  const due = missing.map(sampleKey).join('|')
+  // A load that failed isn't asked for again until something else has been looked at.
+  if (waiting !== due) {
     clearTimeout(settle)
-    waiting = sampleKey
-    settle = setTimeout(() => {
-      fetchSample(sampleKey, () => loadGroup(s, libraries, wanted)).then((rows) => {
-        // A failed sort isn't asked for again until another one has been looked at.
-        if (waiting !== sampleKey) return
-        held = { key: sampleKey, group, rows: byId(rows) }
-        if (onChange) onChange()
-      })
-    }, SETTLE_MS)
+    waiting = due
+    if (due) {
+      settle = setTimeout(() => {
+        const { ctx } = planHomeRows(libraries, s)
+        Promise.all(missing.map((section) => fetchSample(sampleKey(section), () => readHomeSection(section, ctx)))).then(() => {
+          if (waiting === due && onChange) onChange()
+        })
+      }, SETTLE_MS)
+    }
   }
 
-  const shown = homeRowsShown()
-  const memo = [key, s, focusRowId, hasMultipleServers, shown.version, held, ready]
+  const ready = missing.length === 0
+  const memo = [key, s, focusRowId, hasMultipleServers, shown.version, loads, held, ready]
   if (last && last.memo.every((value, i) => value === memo[i])) return last.out
 
-  const own = shown.owner === owner ? shown : { order: [], rows: {} }
-  const groupIds = active ? GROUPS[group].rowIds : []
-  // A row loaded for an older sort stays up until the new one is in, and until the group's rows
-  // first load, Home's own rows stand in for them. A row that failed to load keeps Home's.
-  const results = ready ? byId(cached) : held && held.group === group ? held.rows : {}
-  const fetched = {}
-  wanted.forEach((id) => {
-    fetched[id] = results[id] || (own.rows[id] && own.rows[id][0]) || null
-  })
   const rows = []
-  homeOrder(own, config, active ? wanted : [], s).forEach((id) => {
-    const list = groupIds.indexOf(id) >= 0 ? (fetched[id] ? [fetched[id]] : []) : own.rows[id] || []
-    // The preview builds Home from its loaders' rows alone, leaving out the Seerr and outside list rows.
+  const showing = rowShowing(key)
+  let firstWanted = -1
+  sections.forEach((section) => {
+    const got = rowsOf(section)
+    if (got) held.rows[section.id] = got
+    const list = got || held.rows[section.id] || own.rows[section.id] || own.rows[STAND_INS[section.id]] || []
+    // Seerr's rows and Watching on MDBList draw cards of their own, so the preview leaves them out.
     list.forEach((row) => {
-      if (row && row.items && row.items.length > 0 && !row.isSeerrRow && !row.isExternalRow) rows.push(row)
+      if (!row || !row.items || !row.items.length || row.isSeerrRow || row.isWatchingNowRow) return
+      if (firstWanted < 0 && wanted.indexOf(section) >= 0 && (!showing || showing(row))) firstWanted = rows.length
+      rows.push(row)
     })
   })
-  const groupAt = rows.findIndex((row) => groupIds.indexOf(row.id) >= 0)
-  const showing = rowShowing(key, focusRowId)
-  const focusedAt = groupAt >= 0 ? groupAt : Math.max(0, showing ? rows.findIndex(showing) : 0)
-  const serverUrl = getServerUrl()
-  const drawn = rows.length > 0 ? rows.slice(focusedAt, focusedAt + ROWS_SHOWN).map((row) => previewRow(row, s, serverUrl)) : null
-  const empty = active && ready && wanted.every((id) => !fetched[id] || fetched[id].items.length === 0)
+  const focusedAt = firstWanted >= 0 ? firstWanted : Math.max(0, showing ? rows.findIndex(showing) : 0)
+  // Most settings leave the rows as they are, and the same list back draws nothing again.
+  const from = rows.slice(focusedAt, focusedAt + ROWS_SHOWN)
+  if (drawn.s !== s || drawn.from.length !== from.length || from.some((row, i) => row !== drawn.from[i])) {
+    const serverUrl = getServerUrl()
+    drawn = { from, s, rows: from.length ? from.map((row) => previewRow(row, s, serverUrl)) : null }
+  }
 
-  let out
-  const caption = key === 'collectionsRowShowEpisodes'
-    ? $L('This only changes rows for a single collection added in Rows. The Collections row looks the same.')
-    : null
-  if (!group) out = { rows: drawn, notice: null, caption: null }
-  else if (reason) out = { rows: drawn, notice: offNotice(group, reason, s), caption: null }
-  // With the switch off Home simply goes without these rows, which is what it already shows.
-  else if (!displayOn) out = { rows: drawn, notice: null, caption }
-  // Only single collections added in Rows are on Home, and the preview doesn't draw those.
-  else if (wanted.length === 0) out = { rows: drawn, notice: null, caption: $L('The Collections row is off, so this only changes the single collections added in Rows.') }
-  // Home leaves an empty row out.
-  else out = { rows: drawn, notice: groupAt < 0 && empty ? NOTICES[group].empty() : null, caption }
+  let notice = null
+  let caption = null
+  if (reason) notice = offNotice(group, reason, s)
+  else if (group) {
+    if (key === 'collectionsRowShowEpisodes') caption = $L('This only changes rows for a single collection added in Rows. The Collections row looks the same.')
+    // With the switch off Home goes without these rows, which is what it already shows.
+    if (s[GROUPS[group].display]) {
+      if (!sections.some((section) => GROUPS[group].rowIds.indexOf(section.id) >= 0)) {
+        caption = $L('The Collections row is off, so this only changes the single collections added in Rows.')
+      } else if (firstWanted < 0 && ready && wanted.length) notice = NOTICES[group].empty()
+    }
+  }
+  const out = { rows: drawn.rows, notice, caption }
   last = { memo, out }
   return out
 }

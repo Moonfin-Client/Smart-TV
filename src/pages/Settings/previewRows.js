@@ -10,7 +10,7 @@ const ratingRows = (surface) => ['mdblistEnabled', 'ratingSources', 'showRatingL
 // Settings whose home preview is the media bar rather than the navbar and rows.
 export const MEDIA_BAR_KEYS = [
 	'featuredBarStyle', 'featuredItemCount', 'mediaBarRowPeek', 'mediaBarOverlayColor', 'mediaBarOverlayOpacity', 'mediaBarNewReleaseBanner',
-	'mediaBarNewReleaseDays', 'mediaBarNewReleaseKinds', 'mediaBarNewMovieDays', 'mediaBarNewMovieDetail', 'themeMediaBarLayout', ...ratingRows('mediaBar')
+	'mediaBarNewReleaseKinds', 'mediaBarNewMovieDetail', 'themeMediaBarLayout', ...ratingRows('mediaBar')
 ];
 
 // The home rows' own ratings, which the modern rows draw under the focused card.
@@ -34,21 +34,20 @@ const SCREENSAVER_KEYS = [
 	'screensaverEnabled', 'screensaverDimmingLevel', 'screensaverBackdrop', 'screensaverComponent', 'screensaverMovement',
 	'screensaverSize', 'screensaverPosition'
 ];
-// The Calendar screen's settings and its Libraries link. Week start draws the month grid. The Radarr
-// release types are shared with the Upcoming Movies row and the select action only acts on a press, so
-// those are left out.
+// The Calendar screen's settings and its Libraries link. Week start draws the month grid. The select
+// action only acts on a press, so it's left out.
 const CALENDAR_KEYS = [
 	'calendarStyle', 'calendarWeekStart', 'calendarScope', 'calendarShowEpisodes', 'calendarShowMovies', 'calendarLibraries',
 	'calendarIncludeUnmonitored', 'calendarShowSpecials', 'calendarShowBadges', 'calendarColorBy', 'calendarImageType',
-	'calendarSpoilerSafe', 'calendarRequestButton'
+	'calendarSpoilerSafe', 'calendarRequestButton', 'radarrCalendarShowCinema', 'radarrCalendarShowDigital', 'radarrCalendarShowPhysical'
 ];
 // The seasonal effect's settings, which draw the effect over home with the follower on the card
 // the preview holds in focus.
 export const SEASONAL_KEYS = ['seasonalTheme', 'seasonalDensity', 'seasonalFollower'];
-// The library settings. The music and book styles draw their own libraries and the rest the video library.
+// The library settings. The music and book ones draw their own libraries and the rest the video library.
 const LIBRARY_KEYS = [
-	'libraryStyle', 'musicLibraryStyle', 'bookLibraryStyle', 'groupItemsIntoCollections', 'showMediaDetailsOnLibraryPage',
-	'libraryCardTitles', 'libraryOriginalTitleMode', 'hideBackdropsInLibraries', 'useDetailedSubHeadings', 'hideLibraryWatchProgress', 'hideLibraryUnwatchedCount'
+	'libraryStyle', 'musicLibraryStyle', 'bookLibraryStyle', 'showBookDiscoverTab', 'groupItemsIntoCollections', 'showMediaDetailsOnLibraryPage',
+	'libraryCardTitles', 'libraryOriginalTitleMode', 'hideBackdropsInLibraries', 'useDetailedSubHeadings'
 ];
 
 // The Row Options settings for the rows they sort, which draw Home with the D-pad on the first
@@ -64,14 +63,15 @@ const ROW_OPTION_KEYS = [
 	...PLAYLISTS_ROW_OPTION_KEYS, ...STUDIOS_ROW_OPTION_KEYS
 ];
 
-// The settings that change which of Home's rows show or how their cards look, drawn on Home's
-// own rows since the sample ones can't show them. The links stand in for the Rows, image type
-// and Seasonal Row screens.
-export const HOME_LOOK_KEYS = [
+// The settings that change which of Home's rows show, what's in them or how their cards look. The
+// links stand in for the Rows, image type and Seasonal Row screens.
+const HOME_LOOK_KEYS = [
 	'homeRows', 'homeRowTypes', 'seasonalRow', 'mergeContinueWatchingNextUp', 'mergeRecentRowsByType', 'hideWatchedInRecentRows',
 	'displayRewatchRow', 'watchedIndicatorBehavior', 'useSeriesThumbnails', 'cardFocusZoom', 'classicHomeRowsPadding',
-	'modernHomeRowsPadding', 'showPosterLabels',
-	'hideHomeWatchProgress', 'hideHomeUnwatchedCount'
+	'modernHomeRowsPadding', 'fullScreenRows', 'showPosterLabels', 'mediaTypeBadgeBehavior',
+	'hideHomeWatchProgress', 'hideHomeUnwatchedCount', 'nextUpMaxDays', 'recentlyReleasedSeriesType',
+	'rewatchSortBy', 'rewatchIncludeMovies', 'rewatchIncludeShows', 'rewatchIncludeCollections',
+	'sinceYouWatchedSource', 'sinceYouWatchedSourceType', 'sinceYouWatchedSourceItem', 'sinceYouWatchedIncludeWatched'
 ];
 
 // The screens and sections whose every tile keeps the stage on one look, with the scene it's
@@ -94,6 +94,7 @@ const sceneFor = (keys, scene) => Object.fromEntries(keys.map((key) => [key, sce
 export const SCENE_BY_KEY = {
 	showClock: 'home',
 	clockDisplay: 'home',
+	timeOffsetHours: 'home',
 	navbarPosition: 'home',
 	topNavbarStyle: 'home',
 	sidebarStyle: 'home',
@@ -107,7 +108,6 @@ export const SCENE_BY_KEY = {
 	backdropBlurHome: 'home',
 	homeRowsStyle: 'home',
 	homeRowsPosterSize: 'home',
-	fullScreenRows: 'home',
 	hideHomeMediaDescription: 'home',
 	homeBackdropStyle: 'home',
 	...sceneFor(MEDIA_BAR_KEYS, 'home'),
@@ -122,6 +122,7 @@ export const SCENE_BY_KEY = {
 	detailButtons: 'details',
 	detailButtonsMaxVisible: 'details',
 	detailMetadata: 'details',
+	detailSections: 'details',
 	detailExpandedTabs: 'details',
 	detailShowTechnicalDetails: 'details',
 	detailShowFullDate: 'details',
@@ -145,6 +146,8 @@ export const SCENE_BY_KEY = {
 	], 'player'),
 	subtitleMode: 'player',
 	subtitleLanguage: 'player',
+	secondarySubtitlesEnabled: 'player',
+	preferredSecondarySubtitleLanguage: 'player',
 	...sceneFor([
 		'introAction', 'outroAction', 'nextUpBehavior', 'nextUpCountdownStyle', 'nextUpTimeout', 'replaceSkipOutroWithNextUp', 'showNextAirDate',
 		'dateFormat'
@@ -163,8 +166,11 @@ let rowsBySpotlightId = null;
 // The screens built outside the schema report their rows as the link that opens them.
 const SCREEN_LINKS = [
 	[/^homerows?-/, 'setting-homeRows'],
-	[/^seasonal-|^setting-seasonalRow(Enabled|AllYear)$/, 'setting-seasonalRow']
+	[/^seasonal-|^setting-seasonalRow(Enabled|AllYear)$/, 'setting-seasonalRow'],
+	[/^detail-section-(logo|poster|cast|studios|chapters|extras|moreLikeThis)$/, 'setting-detailSections']
 ];
+// Rows of the editors that more than one link opens. Each stands for the link it was opened from.
+const OPENER_ROWS = /^(layoutbtn|rating-sources?)-/;
 
 // Each row keeps the labels on its way: the category, every screen opened to reach it the
 // way the search breadcrumb names them, and the section it sits under.
@@ -228,12 +234,13 @@ const pathText = (parts, title, ctx) => {
 // and for a picker every choice with the saved one marked. A category keeps its description,
 // and stage names the look its screen keeps on the preview. [schema] is the context Settings
 // resolves its rows with, so labels like the Seerr name and the platform read the same here.
+// [opener] is the row that opened the screen it's on.
 // The index only keeps the schema's own rows, so every label is resolved fresh on each call.
-export const describeRow = (spotlightId, settings, schema = null) => {
+export const describeRow = (spotlightId, settings, schema = null, opener = null) => {
 	if (!spotlightId) return null;
 	if (!rowsBySpotlightId) rowsBySpotlightId = indexRows();
 	const link = rowsBySpotlightId[spotlightId] ? null : SCREEN_LINKS.find(([pattern]) => pattern.test(spotlightId));
-	const row = rowsBySpotlightId[link ? link[1] : spotlightId];
+	const row = rowsBySpotlightId[link ? link[1] : OPENER_ROWS.test(spotlightId) ? opener : spotlightId];
 	if (!row) return null;
 	const ctx = {...schema, settings};
 	// A row on Rows or its own page is named for the Home row, under the screen's own name.

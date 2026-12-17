@@ -2,8 +2,9 @@
 // alive. A page keeps the element that last had focus inside it, and gets it back when it's on top
 // again. A new page gets focus on its root, so a page root picks its first focus with forwardFocus
 // (an index, or a function that focuses a ref). Pages get their route params and navigation data as
-// props, plus `page` ({ active, entry, focus }), and can read it anywhere below with usePage().
-import { For, createContext, createEffect, createMemo, createSignal, on, onMount, useContext } from 'solid-js'
+// props, plus `page` ({ active, entry, focus, whenDrawn }), and can read it anywhere below with
+// usePage().
+import { For, createContext, createEffect, createMemo, createSignal, on, onMount, untrack, useContext } from 'solid-js'
 import { useLocation, useNavigate } from '@solidjs/router'
 import { activeElement, createComponent } from '@solidtv/solid'
 import { current, entries, router, setMirror } from './router.js'
@@ -49,12 +50,16 @@ const PageView = (props) => {
   const entry = props.entry
   let root
   const active = createMemo(() => current() === entry)
+  const drawn = createMemo(() => active() || under() === entry)
+  // A memo for what's costly to draw again. One that changes while the page is covered keeps what it
+  // had and catches up once as the page shows again, so a press in Settings never redraws it.
+  const whenDrawn = (fn) => createMemo((kept) => (kept === undefined || untrack(drawn) ? fn() : (drawn(), kept)))
   const focus = () => {
     const last = entry.lastFocus
     if (last && !last.destroyed && isInside(last, root) && shown(last, root)) last.setFocus()
     else if (root) root.setFocus()
   }
-  const page = { entry, active, focus }
+  const page = { entry, active, focus, whenDrawn }
   createEffect(
     on(active, (on, was) => {
       if (!on) return
@@ -80,7 +85,7 @@ const PageView = (props) => {
       }}
       width={1920}
       height={1080}
-      alpha={active() || under() === entry ? 1 : 0}
+      alpha={drawn() ? 1 : 0}
       forwardFocus={0}
     >
       <PageContext.Provider value={page}>

@@ -2,7 +2,7 @@ import { For, Match, Show, Switch, createMemo, createSignal } from 'solid-js'
 import { cssShift, fontFor, textWidth, uiFont } from '../../text.js'
 import { hex } from '../../color.js'
 import { getServerUrl } from '../../../services/jellyfinApi.js'
-import { formatClockTime } from '../../../utils/clock.js'
+import { formatClockTime, shiftedNow } from '../../../utils/clock.js'
 import { homeBackdropStyle } from '../../../utils/homeBackdropStyle.js'
 import { isKidsMode } from '../../../utils/kidsMode.js'
 import { isLiveTvLibrary, librariesForNav } from '../../../utils/liveTvLibrary.js'
@@ -10,22 +10,24 @@ import { scrimSrc } from '../../../utils/scrimImage.js'
 import { isMdblistEnabled } from '../../../services/mdblistApi.js'
 import { seerrState } from '../../../state/seerr.js'
 import { getStore } from '../../../state/store.js'
-import { legacy } from '../../tier.js'
 import { userImageUrl } from '../../images.js'
 import { navEntries } from '../nav/navEntries.js'
+import { friendsState } from '../nav/friends.js'
 import Tabline from '../nav/Tabline.jsx'
 import Atlas from '../nav/Atlas.jsx'
 import Reel from '../nav/Reel.jsx'
 import Mosaic from '../nav/Mosaic.jsx'
+import { TypeBadge } from '../home/ClassicCard.jsx'
 import RatingsRow from '../home/RatingsRow.jsx'
+import StillLabels from '../details/StillLabels.jsx'
 import BackdropLayer from '../shell/BackdropLayer.jsx'
 import SeasonalTheme from '../shell/SeasonalTheme.jsx'
 import { carouselPanelScrim } from '../home/modernCardLayout.js'
-import { keyed } from '../library/pageKit.js'
+import { keyed, sameFields } from '../library/pageKit.js'
 import { previewPalette } from './palette.js'
 import { gradientUrl } from './mediaBarKit.js'
 import { SAMPLE_RATINGS, ratedSample } from './sampleRatings.js'
-import { rowsColumn, peekRow, navbarFallback, homeRowsFallback } from './homeLayout.js'
+import { RING, newOut, rowsColumn, peekRow, navbarFallback, homeRowsFallback } from './homeLayout.js'
 import { COVER, borderOf, coverAt, lineCount } from './kit.js'
 
 // The Home previews on the 960 by 540 design screen, by [pick].kind:
@@ -39,11 +41,13 @@ import { COVER, borderOf, coverAt, lineCount } from './kit.js'
 // The classic bar and rail are drawn here, and Tabline, Atlas, Reel and Mosaic are the real nav
 // components at the TV's size scaled by half, handed the settings being tried through their
 // preview prop.
-// shortcut: Home's own rows don't wear their poster labels, the real nav styles keep the TV's width
-// under a UI scale being tried, and the seasonal effect draws without its follower on the held card.
-// Lay the navs out at a given width and add a preview target to the follower.
-const BAND_H = 27 + 95 + 27
-const BAND_MID = BAND_H / 2
+// shortcut: the real nav styles keep the TV's width under a UI scale being tried. Lay the navs out at a
+// given width if that should preview too.
+
+// The middle of Home's top bar, and where the rows start under it.
+const BAR_MID = 38
+const ROWS_TOP = 46
+const CLASSIC_ROWS_TOP = 30
 const RAIL_W = 72
 const NONE = '#00000000'
 const PANEL_ART = coverAt(0.5, 0.62)
@@ -72,7 +76,7 @@ const previewEntries = (s, store, rail, hasLiveTv) => {
       navLibraries,
       showLibraries: !kids && s.showLibrariesInToolbar !== false && (!libraries || navLibraries.length > 0),
       showMessages: s.showServerMessagesButton === true,
-      showFriends: false,
+      showFriends: friendsState().social && s.showFriendsButton === true,
       librariesIndividually: s.showLibrariesIndividually === true && !!libraries,
       seerrLabel: seerr.displayName || store.seerrName || 'Seerr',
     },
@@ -89,7 +93,7 @@ const rated = (cache, next, item, key) => {
   return next[id]
 }
 
-const EMPTY = { cards: [], rings: [], bars: [], badges: [], texts: [], chips: [], ratings: [], panels: [], pills: [], band: null }
+const EMPTY = newOut()
 const byK = (x) => x.k
 
 export default function HomePreview(props) {
@@ -103,7 +107,7 @@ export default function HomePreview(props) {
   const kind = () => p().kind || 'home'
   const list = () => props.items || []
   const rows = () => (kind() === 'home' && props.homeRows && props.homeRows.length ? props.homeRows : null)
-  const live = () => list().length > 0 || !!rows()
+  const live = () => !!rows() || list().length > 0
   const hasNav = () => kind() === 'home' || kind() === 'navbar' || kind() === 'navOnly'
   const left = () => (hasNav() ? (kind() === 'navbar' ? p().position === 'left' : props.s.navbarPosition === 'left') : false)
   const zoom = () => (kind() === 'home' && p().atUiScale ? Number(props.s.uiScale) || 1 : 1)
@@ -132,7 +136,7 @@ export default function HomePreview(props) {
     const pal = t()
     return previewEntries(props.s, store, left(), liveTv()).map((e, i) => ({ k: e.key, icon: e.icon, label: e.label, color: pal.navColorForSlot(i) || pal.onSurfaceA(0.6) }))
   })
-  const clock = () => (props.s.showClock === false ? '' : formatClockTime(new Date(), props.s.clockDisplay))
+  const clock = () => (props.s.showClock === false ? '' : formatClockTime(shiftedNow(props.s.timeOffsetHours), props.s.clockDisplay))
   const avatar = () => {
     const u = store.user
     return u && u.PrimaryImageTag ? userImageUrl(getServerUrl(), u.Id, u.PrimaryImageTag) : ''
@@ -180,10 +184,7 @@ export default function HomePreview(props) {
     if (k === 'peek') return { x: 0, y: p().top || 0, clipY: p().top || 0, w: screenW() }
     if (k === 'rows') return { x: 0, y: 0, clipY: 0, w: screenW() }
     if (left()) return { x: RAIL_W, y: 24, clipY: 0, w: screenW() - RAIL_W }
-    // Carousel rows come up into the band's empty lower part to sit under the pill.
-    const carousel = rows() ? !!rows()[0].carousel : props.s.homeRowsStyle === 'carousel'
-    const top = BAND_H - (carousel ? 75 : 0)
-    return { x: 0, y: top + 12, clipY: top, w: screenW() }
+    return { x: 0, y: (rows() ? rows()[0].modern : modern()) ? ROWS_TOP : CLASSIC_ROWS_TOP, clipY: 0, w: screenW() }
   })
   const lay = createMemo(() => {
     const k = kind()
@@ -191,30 +192,36 @@ export default function HomePreview(props) {
     rhTick()
     const ratingsH = (key) => heights[key] || 0
     const lines = (text, size, weight, maxW) => lineCount(text, size, weight, maxW)
-    const base = { s: props.s, t: t(), items: list(), colW: column().w, screenW: screenW(), ratingsH, lines }
+    const base = { s: props.s, t: t(), items: rows() ? [] : list(), colW: column().w, screenW: screenW(), ratingsH, lines }
     if (k === 'peek') {
       const row = p().row || {}
       return peekRow({ ...base, row: { ...row, items: row.items && row.items.length ? row.items : null }, modern: row.modern ?? props.s.homeRowsStyle !== 'v1' })
     }
     return rowsColumn({ ...base, rows: rows(), modern: modern(), focusFirst: focusFirst(), carousel: k === 'rows' ? p().carousel : undefined })
   })
-  const cards = keyed(() => lay().cards, byK)
-  const rings = keyed(() => lay().rings, byK)
-  const bars = keyed(() => lay().bars, byK)
-  const badges = keyed(() => lay().badges, byK)
-  const texts = keyed(() => lay().texts, byK)
-  const chips = keyed(() => lay().chips, byK)
-  const pills = keyed(() => lay().pills, byK)
-  const panels = keyed(() => lay().panels, byK)
+  const cards = keyed(() => lay().cards, byK, sameFields)
+  const rings = keyed(() => lay().rings, byK, sameFields)
+  const bars = keyed(() => lay().bars, byK, sameFields)
+  const badges = keyed(() => lay().badges, byK, sameFields)
+  const texts = keyed(() => lay().texts, byK, sameFields)
+  const chips = keyed(() => lay().chips, byK, sameFields)
+  const pills = keyed(() => lay().pills, byK, sameFields)
+  const panels = keyed(() => lay().panels, byK, sameFields)
+  const labels = keyed(() => lay().labels, byK, sameFields)
+  // The focused card on the TV's full size screen, where the seasonal follower sits.
+  const heldCard = createMemo(() => {
+    const r = lay().rings[0]
+    return r ? { left: (column().x + r.x + RING) * 2, top: (column().y + r.y + RING) * 2, width: (r.w - 2 * RING) * 2, height: (r.h - 2 * RING) * 2 } : null
+  })
   const bandBox = () => lay().band || { x: 0, y: 0, w: 0, h: 0 }
   const bandTexts = keyed(() => {
     const b = lay().band
     return b ? b.texts.map((x) => ({ ...x, x: x.x - b.x, y: x.y - b.y })) : []
-  }, byK)
+  }, byK, sameFields)
   const bandChips = keyed(() => {
     const b = lay().band
     return b ? b.chips.map((c) => ({ ...c, x: c.x - b.x, y: c.y - b.y })) : []
-  }, byK)
+  }, byK, sameFields)
   const plugin = () => isMdblistEnabled(props.s, 'homeRows')
   // The ratings rows, each tagged with its slot so its size comes back to the right place. A new
   // item mounts a new row, since one handed an item with fewer chips kept the old ones up.
@@ -225,7 +232,7 @@ export default function HomePreview(props) {
     const out = all.map((r) => ({ ...r, rated: rated(ratedCache, next, r.item, r.k), rk: r.k + '|' + (r.item.id || r.item.title) }))
     ratedCache = next
     return out
-  }, (r) => r.rk)
+  }, (r) => r.rk, sameFields)
   const onRatingsLayout = (key, box) => {
     const h = box && !box.empty ? box.h : 0
     if (Math.abs((heights[key] || 0) - h) < 0.01) return
@@ -235,8 +242,7 @@ export default function HomePreview(props) {
   const backdrop = createMemo(() => {
     if (kind() !== 'home' || !live()) return { url: '', placement: 'off' }
     const placement = homeBackdropStyle(props.s)
-    // An older TV never draws one here.
-    if (placement === 'off' || legacy) return { url: '', placement }
+    if (placement === 'off') return { url: '', placement }
     // The first sample with a backdrop, so the placement shows even when the first card has none.
     const pick = (rows() ? rows()[0].items : []).concat(list()).find((it) => it && it.backdropUrl)
     return { url: pick ? pick.backdropUrl : '', placement }
@@ -357,6 +363,19 @@ export default function HomePreview(props) {
               </For>
             </view>
             <view>
+              <For each={labels.keys()}>
+                {(k) => {
+                  const lb = labels.item(k)
+                  return (
+                    <view x={lb().x} y={lb().y} scale={0.5} pivot={0}>
+                      <StillLabels w={lb().w * 2} h={lb().h * 2} item={lb().item} scale={0.85} topRight={lb().topRight} bottom={lb().bottom} />
+                      <TypeBadge card={{ typeBadge: lb().typeBadge, topY: 8 }} ink={t().onBadge} />
+                    </view>
+                  )
+                }}
+              </For>
+            </view>
+            <view>
               <For each={rings.keys()}>
                 {(k) => {
                   const r = rings.item(k)
@@ -455,13 +474,13 @@ export default function HomePreview(props) {
         </view>
 
         <view alpha={topBar().on ? 1 : 0}>
-          <view alpha={avatar() ? 0.85 : 0} x={24} y={BAND_MID - 16} width={32} height={32} borderRadius={16} src={avatar()} color={avatar() ? '#ffffffff' : NONE} textureOptions={COVER} />
-          <view alpha={avatar() ? 0 : 1} x={24} y={BAND_MID - 16} width={32} height={32} borderRadius={16} color="#ffffff1a">
+          <view alpha={avatar() ? 0.85 : 0} x={24} y={BAR_MID - 16} width={32} height={32} borderRadius={16} src={avatar()} color={avatar() ? '#ffffffff' : NONE} textureOptions={COVER} />
+          <view alpha={avatar() ? 0 : 1} x={24} y={BAR_MID - 16} width={32} height={32} borderRadius={16} color="#ffffff1a">
             <text fontFamily={semi} fontSize={12.8} x={16} mountX={0.5} y={9.6} color="#ffffffff">
               {initial()}
             </text>
           </view>
-          <view x={topBar().pillX} y={BAND_MID - 17.5} width={topBar().pillW || 1} height={35} borderRadius={t().navPill.square ? 0 : 17.5} color={t().navPill.fill} border={borderOf(t().navPill.border)} clipping>
+          <view x={topBar().pillX} y={BAR_MID - 17.5} width={topBar().pillW || 1} height={35} borderRadius={t().navPill.square ? 0 : 17.5} color={t().navPill.fill} border={borderOf(t().navPill.border)} clipping>
             <view>
               <For each={topBar().buttons}>{(pb) => <view x={pb.x} y={8.5} width={18} height={18} src={pb.icon} color={pb.color} />}</For>
             </view>
@@ -475,7 +494,7 @@ export default function HomePreview(props) {
               </For>
             </view>
           </view>
-          <text fontFamily={semi} fontSize={14} lineHeight={33} x={screenW() - 24} mountX={1} y={BAND_MID - 15} color={t().onSurfaceA(0.8)}>
+          <text fontFamily={semi} fontSize={14} lineHeight={33} x={screenW() - 24} mountX={1} y={BAR_MID - 15} color={t().onSurfaceA(0.8)}>
             {topBar().clock}
           </text>
         </view>
@@ -484,6 +503,7 @@ export default function HomePreview(props) {
           <view>
             <Show when={kind() === 'home' && live() && !!p().seasonal}>
               <SeasonalTheme layer="particles" on prefs={props.s} />
+              <SeasonalTheme layer="follower" on prefs={props.s} held={heldCard()} />
             </Show>
           </view>
           <view>

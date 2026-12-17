@@ -43,8 +43,8 @@ export default function MediaBarMoonfin(props) {
       <view width={960} height={540} src={item().backdropUrl || ''} textureOptions={COVER} color={artColor(item().backdropUrl, props.t)} />
       <MediaBarLogo x={40} y={56} w={280} h={120} align="bottomLeft" url={item().logoUrl} title={item().title} size={28} weight="bold" lh={29.4} ink={props.t.onSurface} />
       <view>
-        <Show when={item().newRelease}>
-          <MediaBarRelease x={40} y={184} />
+        <Show when={item().newRelease} keyed>
+          {(release) => <MediaBarRelease x={40} y={184} release={release} />}
         </Show>
       </view>
       <view x={24} y={panel().y} width={912} height={panel().h} borderRadius={16} color={props.t.overlayA(0.75)} border={border()}>

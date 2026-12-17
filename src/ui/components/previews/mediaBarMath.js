@@ -1,7 +1,9 @@
 // The media bar previews' pure layout, importing only what runs in node so mediaBarMath.check.mjs can
 // test it.
+import $L from '../../../services/i18n.js'
 import { modernCardMetrics } from '../home/modernCardLayout.js'
 import { classicCardSize, rowPeekHeight } from '../home/rowPeek.js'
+import { NEW_EPISODES, NEW_MOVIE, NEW_SEASON, NEW_SERIES, newReleaseKindsOf } from '../../../utils/mediaBarNewRelease.js'
 
 // The dots: one mark per item Item Count gives the bar, up to [max], each [gap] in from
 // either side, all centered on one line. The first is [active] wide (and tall, unless [pill]),
@@ -53,12 +55,23 @@ export const rowPeekCover = (s, mode, row, modern) => {
   return (modern ? 7 : 24) + 19 + 5 + (!modern && wide ? thumbHeight : posterHeight) / 2
 }
 
-// The bar only labels a series when something aired lately, so while the banner is on the first
-// series stands in with a sample new season, moved to the front where every mode draws it.
-export const withNewReleasePreview = (items, on) => {
-  const lead = on ? items.findIndex((item) => item.type === 'Series') : -1
+// The bar only labels a title when something came out lately, so while the banner is on the first
+// series or movie stands in with a sample of the first label picked, moved to the front where every
+// mode draws it. Show Tagline draws the one label it changes.
+const SAMPLE_RELEASES = [
+  { kind: NEW_SEASON, season: 2 },
+  { kind: NEW_SERIES, season: 1 },
+  { kind: NEW_EPISODES, season: 2, episode: 5 },
+  { kind: NEW_MOVIE },
+]
+export const withNewReleasePreview = (items, s, focusKey = null) => {
+  if (!s.mediaBarNewReleaseBanner) return items
+  const picked = newReleaseKindsOf(s.mediaBarNewReleaseKinds)
+  const label = SAMPLE_RELEASES.find(({ kind }) => picked.indexOf(kind) >= 0 && (focusKey !== 'mediaBarNewMovieDetail' || kind === NEW_MOVIE))
+  const lead = label ? items.findIndex((item) => item.type === (label.kind === NEW_MOVIE ? 'Movie' : 'Series')) : -1
   if (lead < 0) return items
-  return [{ ...items[lead], newRelease: { kind: 'newSeason', season: 2 } }].concat(items.filter((_, i) => i !== lead))
+  const tagline = label.kind === NEW_MOVIE && s.mediaBarNewMovieDetail !== false ? items[lead].tagline || $L('Tagline') : ''
+  return [{ ...items[lead], newRelease: { ...label, tagline } }].concat(items.filter((_, i) => i !== lead))
 }
 
 // The stand-in bar drawn while the sample items load, on its 320 by 140 box: { k, x, y, w, h, r, c,

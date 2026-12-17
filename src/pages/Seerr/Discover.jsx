@@ -70,11 +70,11 @@ export default function Discover(props) {
   })
 
   // Every row follows All rows, so a type, details or image type a row has on Home doesn't carry over.
-  const s = createMemo(() => ({ ...settings.all(), homeRowImageTypes: {} }))
-  const look = createMemo(() => homeLook(s()))
+  const s = props.page.whenDrawn(() => ({ ...settings.all(), homeRowImageTypes: {} }))
+  const look = props.page.whenDrawn(() => homeLook(s()))
   const rowTypes = createMemo(() => ({ all: rowTypesOf(s()).all, rows: {} }))
   const rowLooks = createRowLooks(look)
-  const shaped = createMemo(() => shapeRows(rows(), s(), rowTypes(), rowLooks()))
+  const shaped = props.page.whenDrawn(() => shapeRows(rows(), s(), rowTypes(), rowLooks()))
   const L = () => (look().left ? SIDEBAR_LAYOUT : TOP_NAV_LAYOUT)
   const hasBand = () => allRowsBand(rowTypes())
   const band = createMemo(

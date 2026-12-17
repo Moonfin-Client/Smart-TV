@@ -1,7 +1,10 @@
 // node src/ui/components/previews/mediaBarMath.check.mjs
 // Holds the media bar previews' layout to the measured values at 960x540.
 import assert from 'node:assert/strict'
-import { dotsLayout, containBox, rowPeekCover, withNewReleasePreview, fallbackShapes, toBottomRight } from './mediaBarMath.js'
+import { stubUnloadable } from '../../../../scripts/stubUnloadable.mjs'
+
+stubUnloadable()
+const { dotsLayout, containBox, rowPeekCover, withNewReleasePreview, fallbackShapes, toBottomRight } = await import('./mediaBarMath.js')
 
 const near = (a, b, msg) => assert.ok(Math.abs(a - b) < 0.02, `${msg}: ${a} vs ${b}`)
 
@@ -47,13 +50,20 @@ assert.equal(rowPeekCover(s, 'banner', row, true), 0)
 assert.equal(rowPeekCover(s, 'off', row, true), 0)
 assert.equal(rowPeekCover({ ...s, mediaBarRowPeek: false }, 'moonfin', row, true), 0)
 
-// The first series moves to the front with a sample new season, and only while the banner is on.
+// The first series moves to the front with a sample of the label picked, and only while the banner is on.
 const items = [{ type: 'Movie', title: 'a' }, { type: 'Series', title: 'b' }, { type: 'Series', title: 'c' }]
-const lead = withNewReleasePreview(items, true)
-assert.equal(lead[0].title, 'b')
-assert.deepEqual(lead[0].newRelease, { kind: 'newSeason', season: 2 })
+const labels = { mediaBarNewReleaseBanner: true, mediaBarNewReleaseKinds: 'newSeries,newSeason,newEpisodes,newMovie' }
+const lead = withNewReleasePreview(items, labels)
+assert.deepEqual(lead[0].newRelease, { kind: 'newSeason', season: 2, tagline: '' })
 assert.deepEqual(lead.map((i) => i.title), ['b', 'a', 'c'])
-assert.equal(withNewReleasePreview(items, false), items)
+assert.equal(withNewReleasePreview(items, { ...labels, mediaBarNewReleaseBanner: false }), items)
+assert.equal(withNewReleasePreview(items, { ...labels, mediaBarNewReleaseKinds: '' }), items)
+assert.equal(withNewReleasePreview(items, { ...labels, mediaBarNewReleaseKinds: 'newEpisodes' })[0].newRelease.kind, 'newEpisodes')
+// Show Tagline draws a movie, with its tagline or a stand-in until it's turned off.
+const tagged = withNewReleasePreview(items, labels, 'mediaBarNewMovieDetail')[0]
+assert.equal(tagged.title, 'a')
+assert.ok(tagged.newRelease.tagline)
+assert.equal(withNewReleasePreview(items, { ...labels, mediaBarNewMovieDetail: false }, 'mediaBarNewMovieDetail')[0].newRelease.tagline, '')
 
 // The stand ins match the wizard's measured boxes.
 const t = { onSurfaceA: (a) => `a${a}` }

@@ -7,9 +7,9 @@ import { padIndex, rgbA } from '../home/barMath.js'
 import { gradientUrl } from './mediaBarKit.js'
 import { COVER, artColor, itemAt } from './kit.js'
 
-// The Bookshelf bar preview: the first title face out in the middle of a wooden shelf, a row of
-// book spines either side in their genre's color, each numbered with its title running up it, all
-// standing on a plank along the bottom.
+// The Bookshelf bar preview: the first sample face out in the middle of a wooden shelf that holds Item
+// Count's titles, with up to a side's worth of spines either side in their genre's color, each
+// numbered with its title running up it, all standing on a plank along the bottom.
 const ACTIVE_H = 540 * 0.84
 const ACTIVE_W = ACTIVE_H * 0.72
 const SPINE_H = 540 * 0.76
@@ -37,8 +37,10 @@ export default function MediaBarBookshelf(props) {
   const active = () => props.items[0]
   const spines = createMemo(() => {
     const out = []
+    const count = props.s.featuredItemCount || 10
+    const at = Math.min(MAX_SIDE, Math.floor(count / 2))
     const add = (i, slot) => {
-      const item = itemAt(props.items, i)
+      const item = itemAt(props.items, i < at ? i + 1 : i)
       const glow = rgbA(genreGlowRgb(item.genres))
       out.push({
         k: 's' + i,
@@ -48,8 +50,8 @@ export default function MediaBarBookshelf(props) {
         src: gradientUrl({ w: SPINE_W, h: SPINE_H, angle: 90, stops: [['#00000059', 0], ['#ffffff1f', 0.25], [glow, 0.6], ['#00000073', 1]] }),
       })
     }
-    for (let i = MAX_SIDE, slot = 0; i >= 1; i--, slot++) add(i, slot)
-    for (let i = MAX_SIDE + 1, slot = MAX_SIDE; i <= MAX_SIDE * 2; i++, slot++) add(i, slot)
+    for (let i = 0; i < at; i++) add(i, MAX_SIDE - at + i)
+    for (let i = at + 1; i < count && i <= at + MAX_SIDE; i++) add(i, MAX_SIDE + i - at - 1)
     return out
   })
   return (

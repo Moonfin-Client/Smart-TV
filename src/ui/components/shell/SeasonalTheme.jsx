@@ -24,6 +24,8 @@ const rectOf = (node) => {
   return { left: gt.tx, top: gt.ty, width: lng.w * gt.ta, height: lng.h * gt.td }
 }
 
+const cardFocus = (rect) => ({ landing: 'card', rect, screenWidth: 1920, screenHeight: 1080, scale: 1 })
+
 // What has focus on Home or in the nav, or null for anything else. The nav's root says so with
 // seasonalZone="nav" and Home's rows with seasonalZone="rows". A list that draws its focused card
 // itself names that card's art with focusTarget={() => node}, and the nav gives its rail's right
@@ -36,7 +38,7 @@ const readFocus = () => {
   const target = (typeof el.focusTarget === 'function' && el.focusTarget()) || el
   const rect = rectOf(target)
   if (!rect) return null
-  const focus = { landing: 'card', rect, screenWidth: 1920, screenHeight: 1080, scale: 1 }
+  const focus = cardFocus(rect)
   if (zone.seasonalZone === 'nav') {
     // It lands beside the classic sidebar's tall rail and below anything else, the Reel and Mosaic
     // controls included, whose nav container has no size.
@@ -50,8 +52,9 @@ const readFocus = () => {
 // The seasonal effect on Home: the falling, flying and bursting particles, and the drawing that
 // follows focus. App mounts it twice, with layer="particles" under the nav and layer="follower"
 // over it. `on` says when it shows: Home with no screensaver or Shuffle overlay over it. `prefs`
-// stands in for the saved settings, for the settings live preview. The particles are renderer
-// nodes moved straight from one clock per frame, outside Solid.
+// stands in for the saved settings, for the settings live preview, which also gives the card it holds
+// as `held`, a rect on the 1920 by 1080 screen. The particles are renderer nodes moved straight from
+// one clock per frame, outside Solid.
 export default function SeasonalTheme(props) {
   let root
   let built
@@ -118,7 +121,7 @@ export default function SeasonalTheme(props) {
     let seen = null
     let placed = null
     poll = setInterval(() => {
-      const focus = readFocus()
+      const focus = props.held ? cardFocus(props.held) : readFocus()
       const r = focus && focus.rect
       const key = r ? [focus.landing, Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height), focus.navRight].join() : 'none'
       if (key === seen && key !== placed) {

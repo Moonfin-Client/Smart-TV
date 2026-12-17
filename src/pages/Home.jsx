@@ -18,7 +18,7 @@ import { onScreen } from '../ui/components/home/onScreen.js'
 import { backdropFor, createBackdropFocus, createRowLooks, createRowPreview, infoBand, sameBand, shapeRows } from '../ui/components/home/rowStack.js'
 import { setNavFeatured } from '../ui/components/nav/navEntries.js'
 import { uiFont } from '../ui/text.js'
-import { forgetSharedReads, homeRowsKey, isExternalItem, loadHomeSection, pageRow, parseHiddenMap, placeholderRow, planHomeRows, readHomeSection, serverLibraries, withHiddenLists } from '../state/homeRows.js'
+import { forgetSharedReads, homeRowsKey, isExternalItem, loadHomeSection, noteHomeRows, pageRow, parseHiddenMap, placeholderRow, planHomeRows, readHomeSection, serverLibraries, withHiddenLists } from '../state/homeRows.js'
 import * as cache from '../state/browseCache.js'
 import * as storage from '../services/storage.js'
 import * as userDataSync from '../services/userDataSync.js'
@@ -121,15 +121,16 @@ function FullHome(props) {
   let stale = false
   const active = () => (page ? page.active() : true)
 
-  const s = createMemo(() => settings.all())
+  const whenDrawn = page ? page.whenDrawn : createMemo
+  const s = whenDrawn(() => settings.all())
   // The page's look, from All rows. Each row is drawn in its own type's look.
-  const look = createMemo(() => homeLook(s()))
+  const look = whenDrawn(() => homeLook(s()))
   const rowTypes = createMemo(() => rowTypesOf(s()))
   const rowLooks = createRowLooks(look)
   // The rows' node as a signal too, so the band follows the row they're on.
   const [rowsList, setRowsList] = createSignal(null)
   const partyRow = createMemo(() => (partyRooms().length && partiesEnabled() ? partyRowOf(partyRooms(), look(), store.serverType === 'jellyfin') : null))
-  const shaped = createMemo(() => (partyRow() ? [partyRow()] : []).concat(shapeRows(rows(), s(), rowTypes(), rowLooks())))
+  const shaped = whenDrawn(() => (partyRow() ? [partyRow()] : []).concat(shapeRows(rows(), s(), rowTypes(), rowLooks())))
   // The first row's title and the top half of its cards along the bottom of the bar.
   const rowPeek = createMemo(() => {
     const first = shaped()[0]
@@ -413,6 +414,7 @@ function FullHome(props) {
       slot.started = true
       slot.loaded = true
       slot.rows = (rowData || []).filter((r) => r._section === slot.section.id)
+      if (slot.rows.length) noteHomeRows(slot.section.id, slot.rows, ctx.s)
     })
     publish()
   }
@@ -715,7 +717,7 @@ function FullHome(props) {
   let settingsTimer = null
   createEffect(
     on(
-      s,
+      settings.all,
       () => {
         party.setActive(untrack(active))
         clearTimeout(settingsTimer)

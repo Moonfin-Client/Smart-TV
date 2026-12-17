@@ -8,7 +8,6 @@ import { scrimSrc } from '../../../utils/scrimImage.js'
 import { formatPersonalRatingBadge, personalRatingOf, ratingIntervalsOn } from '../../../utils/personalRating.js'
 import { getServerType } from '../../../services/jellyfinApi.js'
 import { getSelectionSource, isMdblistEnabled, isRatingSourceEnabled } from '../../../services/mdblistApi.js'
-import { hidesMediaDescription } from '../../../pages/Details/detailsMedia.js'
 import { premiereDim, premiereScrim } from '../../../pages/Details/premiere/premiereRules.js'
 import { quickLookSurface } from '../../../pages/Details/quickLook/quickLookRules.js'
 import RatingsRow from '../home/RatingsRow.jsx'
@@ -16,6 +15,7 @@ import { keyed } from '../library/pageKit.js'
 import { gradientUrl, toBottomRight } from './mediaBarKit.js'
 import { SAMPLE_RATINGS, SAMPLE_USER_DATA, ratedSample } from './sampleRatings.js'
 import { detailScene, detailFallback } from './detailLayout.js'
+import { detailSamples, ratingFirst } from './detailRules.js'
 import { rgbTriplet } from '../../themeColor.js'
 import { seerrState } from '../../../state/seerr.js'
 
@@ -70,10 +70,7 @@ export default function DetailPreview(props) {
   const [ratingsH, setRatingsH] = createSignal(0)
   const [ratingsW, setRatingsW] = createSignal(0)
   const [fontsIn, setFontsIn] = createSignal(0)
-  const shown = createMemo(() => {
-    const list = props.items || []
-    return list.map((it) => (hidesMediaDescription({ Type: it.type }, props.s) ? { ...it, overview: '' } : it))
-  })
+  const shown = createMemo(() => (props.items && props.items.length ? detailSamples(props.items, props.s, props.focusKey) : []))
   const live = () => shown().length > 0
   const item = () => shown()[0] || null
   const v = () => props.variant || 'v9'
@@ -95,7 +92,7 @@ export default function DetailPreview(props) {
       surface = hexOf(quickLookSurface(bgRgb, themeTriplet(theme.colors.onBackground)))
     }
     return detailScene({
-      s: props.s,
+      s: ratingFirst(props.s, props.focusKey),
       t: props.t,
       item: it,
       items: shown(),

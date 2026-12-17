@@ -6,6 +6,8 @@ import { getImageUrl, getBackdropId, getPrimaryImageId, getLogoUrl } from '../..
 import { showsWatchedCheck } from '../../../utils/playedState.js'
 import { getEpisodeLabels } from '../home/modernCardLayout.js'
 
+const FIELDS = 'PrimaryImageAspectRatio,Overview,Genres,OfficialRating,OriginalTitle,Taglines'
+
 let items = []
 let loading = false
 const listeners = []
@@ -32,6 +34,8 @@ export const adaptItem = (item) => {
   return {
     id: item.Id,
     title: item.Name || '',
+    originalTitle: item.OriginalTitle || null,
+    tagline: (item.Taglines || [])[0] || null,
     seriesName: item.Type === 'Episode' ? item.SeriesName || null : null,
     episodeLine: (labels && labels.full) || null,
     type: item.Type || null,
@@ -43,7 +47,7 @@ export const adaptItem = (item) => {
     overview: item.Overview || null,
     communityRating: typeof item.CommunityRating === 'number' ? item.CommunityRating : null,
     posterUrl: posterId ? getImageUrl(serverUrl, posterId, 'Primary', { maxHeight: 360, quality: 80 }) : null,
-    backdropUrl: backdropId ? getImageUrl(serverUrl, backdropId, 'Backdrop', { maxWidth: 1280, quality: 85 }) : null,
+    backdropUrl: backdropId ? getImageUrl(serverUrl, backdropId, 'Backdrop', { maxWidth: 960, quality: 80 }) : null,
     logoUrl: getLogoUrl(serverUrl, item, { maxWidth: 800, quality: 90 }),
     played: showsWatchedCheck(item),
     playedPercentage: (item.UserData && item.UserData.PlayedPercentage) || 0,
@@ -51,10 +55,14 @@ export const adaptItem = (item) => {
   }
 }
 
+// Not every server leaves out the titles without a backdrop when asked to, so the ones with the most to
+// draw come first.
+const detail = (item) => (item.backdropUrl ? 2 : 0) + (item.overview ? 1 : 0)
+
 const applyFetched = (result) => {
   const fetched = ((result && result.Items) || []).filter((item) => item.Type !== 'BoxSet')
   if (fetched.length === 0) return false
-  items = fetched.map(adaptItem)
+  items = fetched.map(adaptItem).sort((a, b) => detail(b) - detail(a))
   notify()
   return true
 }
@@ -68,7 +76,7 @@ export const ensurePreviewItemsLoaded = async () => {
     let delay = 2000
     for (let attempt = 0; attempt < 4; attempt++) {
       try {
-        if (applyFetched(await api.getRandomItems('both', 10))) return
+        if (applyFetched(await api.getRandomItems('both', 10, null, null, FIELDS))) return
       } catch (e) {
         console.warn('[SetupWizard] Preview fetch failed:', (e && e.message) || e)
       }
