@@ -1,6 +1,7 @@
 // The plugin's live events for whoever is signed in. Emby sends them on the session socket as
 // MoonfinEvent frames, the Jellyfin plugin and Moonbase for Plex on the settings stream. A
-// notification shows as a banner and a broadcast reloads the admin's messages.
+// notification shows as a banner, a broadcast reloads the admin's messages and a settings change
+// made on another device is pulled in.
 import * as serverSocket from '../services/serverSocket.js'
 import { getApiKey, getServerType, getServerUrl } from '../services/jellyfinApi.js'
 import { moonbaseAssetUrl } from '../services/moonbaseEndpoint.js'
@@ -21,12 +22,13 @@ const streamUrl = (info) => {
   return null
 }
 
-const onEvent = (event) => {
+const onEvent = (event, onSettings) => {
   if (!event || typeof event !== 'object') return
   if (event.type === 'seerrNotification') {
     if (shellApp()) shellApp().showStreamNotification(event)
   } else if (event.type === 'adminMessage') loadMessages().catch(() => {})
   else if (event.type === 'themesChanged') updateServerThemes(getServerUrl(), getApiKey())
+  else if (event.type === 'settingsUpdated') onSettings()
 }
 
 export const stopServerEvents = () => {
@@ -35,20 +37,20 @@ export const stopServerEvents = () => {
 }
 
 // pluginInfo is the plugin's ping for the signed-in server.
-export const startServerEvents = (pluginInfo) => {
+export const startServerEvents = (pluginInfo, onSettings) => {
   stopServerEvents()
   if (!pluginInfo) return
   let source = null
   let retry = null
   const stopSocket = serverSocket.onMessage((message) => {
-    if (message && message.MessageType === 'MoonfinEvent') onEvent(message.Data)
+    if (message && message.MessageType === 'MoonfinEvent') onEvent(message.Data, onSettings)
   })
   const url = typeof EventSource !== 'undefined' ? streamUrl(pluginInfo) : null
   const open = () => {
     source = new EventSource(url)
     source.onmessage = (e) => {
       try {
-        onEvent(JSON.parse(e.data))
+        onEvent(JSON.parse(e.data), onSettings)
       } catch (err) {
         // Not an event this app reads.
       }

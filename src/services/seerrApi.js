@@ -298,12 +298,12 @@ const normalizeKeys = (obj) => {
 	return result;
 };
 
-const pingOnce = async (sUrl, sToken) => {
+const pingOnce = async (sUrl, sToken, profile) => {
 	if (!sUrl || !sToken) {
 		throw new Error('Server URL and token required');
 	}
 
-	const result = await moonbaseFetch(sUrl, sToken, `/Moonfin/Ping`, {
+	const result = await moonbaseFetch(sUrl, sToken, `/Moonfin/Ping?profile=${encodeURIComponent(profile)}`, {
 		method: 'GET',
 		headers: {
 			'Accept': 'application/json',
@@ -327,9 +327,10 @@ const pingOnce = async (sUrl, sToken) => {
 };
 
 // More than one caller pings at launch, so a ping still on its way is shared.
-const sharedPing = sharePending((sUrl, sToken) => `${sUrl}|${sToken}`, pingOnce);
+const sharedPing = sharePending((sUrl, sToken, profile) => `${sUrl}|${sToken}|${profile}`, pingOnce);
 
-export const moonfinPing = (serverUrl, token) => sharedPing(serverUrl || jellyfinServerUrl, token || jellyfinAccessToken);
+// Brings the admin's defaults for that profile along.
+export const moonfinPing = (serverUrl, token, profile = 'tv') => sharedPing(serverUrl || jellyfinServerUrl, token || jellyfinAccessToken, profile);
 
 // The messages the admin wrote for this viewer, as the plugin sends them.
 export const getMoonfinMessages = async (serverUrl, token) => {
