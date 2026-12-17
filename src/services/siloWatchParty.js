@@ -503,8 +503,8 @@ const createWatchParty = ({silo, moonbase = () => null, sync = syncPlay, now = (
 	let bufferingTimer = null;
 	let bufferingReported = false;
 	let hostStopping = false;
-	// The move to the next episode under way, so the player's end and the room's don't both move it. A stop or leaving
-	// the room drops it, so its late lookup moves nothing.
+	// The move to the next episode under way, so the player ending and the room ending don't both make it. A pick, a
+	// stop or leaving the room cancels it.
 	let movingOn = null;
 	// A start the host asked to pick up part way: Silo starts every room at the beginning, so the host seeks the room
 	// there once its player is in, while the room still holds everyone paused waiting for them to load.
@@ -797,35 +797,22 @@ const createWatchParty = ({silo, moonbase = () => null, sync = syncPlay, now = (
 		emit();
 	};
 
-	// The series' episode after the room's one, or null.
-	const nextEpisodeAfter = async (contentId) => {
-		try {
-			const raw = await selectedItem();
-			if (raw?.Type !== 'Episode' || !raw.SeriesId) return null;
-			const episodes = (await client.getEpisodes(raw.SeriesId))?.Items || [];
-			return nextEpisodeId(episodes, contentId);
-		} catch (err) {
-			console.warn('[WatchParty] Finding the next episode failed', err);
-			return null;
-		}
-	};
-
-	// Next episode, staged for the host when one finishes.
-	const stageNextEpisode = async (contentId) => {
-		const next = await nextEpisodeAfter(contentId);
-		// Only while the lobby still holds the finished episode.
-		if (next && room && !isRoomPlaying(room) && room.selectedContentId === contentId) await stage(next); // eslint-disable-line no-use-before-define
-	};
-
-	// Host, from the player's Next or the end of an episode: moves everyone on to the series' next episode.
-	const playNextEpisode = async (contentId) => {
+	// Host: moves the room on to the series' next episode, played for everyone or only staged.
+	const moveOn = async (contentId, play) => {
 		if (movingOn) return;
 		const move = {};
 		movingOn = move;
 		try {
-			const next = await nextEpisodeAfter(contentId);
-			// Only while this move still stands and the room still holds that episode.
-			if (next && movingOn === move && room?.selectedContentId === contentId) await playNow(next); // eslint-disable-line no-use-before-define
+			const raw = await selectedItem();
+			if (raw?.Type !== 'Episode' || !raw.SeriesId) return;
+			const episodes = (await client.getEpisodes(raw.SeriesId))?.Items || [];
+			const next = nextEpisodeId(episodes, contentId);
+			// The lookup takes a moment, and by then the host may have canceled the move or picked something else.
+			if (!next || movingOn !== move || room?.selectedContentId !== contentId) return;
+			if (play) await playNow(next); // eslint-disable-line no-use-before-define
+			else if (!isRoomPlaying(room)) await stage(next); // eslint-disable-line no-use-before-define
+		} catch (err) {
+			console.warn('[WatchParty] Moving on to the next episode failed', err);
 		} finally {
 			if (movingOn === move) movingOn = null;
 		}
@@ -893,9 +880,7 @@ const createWatchParty = ({silo, moonbase = () => null, sync = syncPlay, now = (
 			const finished = !hostStopping;
 			hostStopping = false;
 			if (finished && next.isHost && !next.isVoting && next.selectedContentId === previous.selectedContentId) {
-				// With autoplay on, the room goes on as the host's player would.
-				if (settings.get('autoPlay') !== false) playNextEpisode(previous.selectedContentId);
-				else stageNextEpisode(previous.selectedContentId);
+				moveOn(previous.selectedContentId, settings.get('autoPlay') !== false);
 			}
 			openedRevision = null;
 			stopFollowing();
@@ -1269,7 +1254,6 @@ const createWatchParty = ({silo, moonbase = () => null, sync = syncPlay, now = (
 		return hostAction((a, id) => a.stage(id, contentId, fileId));
 	};
 
-	// Plays the title for everyone from its start, in place of what the room plays.
 	const playNow = (contentId, fileId = null) => hostAction((a, id) => a.playNow(id, contentId, fileId));
 
 	const setVoting = async (voting) => {
@@ -1414,18 +1398,17 @@ const createWatchParty = ({silo, moonbase = () => null, sync = syncPlay, now = (
 		// voting is switched off for it. Opens a room first when there's none. `fileId` is the version the host chose
 		// there, which the room then plays, while a vote is for the title.
 		pick: async (picked, fileId = null) => {
+			movingOn = null;
 			if (room?.isVoting) {
 				if (picked.Type === 'Movie') return suggestMovie(picked);
 				if (!(await setVoting(false))) return false;
 				return stageOrVoteAgain(picked.Id, fileId);
 			}
-			// While the room plays, the pick plays for everyone straight away.
 			if (isRoomPlaying(room)) return playNow(picked.Id, fileId);
 			return stage(picked.Id, fileId);
 		},
-		// The player's Next: the host's moves everyone on to the next episode, and a guest's goes nowhere.
 		playNext: () => {
-			if (room?.isHost && isRoomPlaying(room)) playNextEpisode(room.selectedContentId);
+			if (room?.isHost && isRoomPlaying(room)) moveOn(room.selectedContentId, true);
 		},
 		// `atSeconds` picks the title up part way for everyone, where resumePoint says the room got to.
 		startPlayback: async (atSeconds = 0) => {

@@ -299,6 +299,11 @@ export const stepInRoom = (step) => {
   return true
 }
 
+export const isRoomGuest = () => {
+  const room = watchParty.state().room
+  return isRoomPlaying(room) && !room.isHost
+}
+
 const init = () => {
   if (inited) return
   inited = true

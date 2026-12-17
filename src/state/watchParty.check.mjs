@@ -242,6 +242,9 @@ const makePlayer = (extra) => {
   assert.deepEqual(sp, [])
   assert.equal(party.stepInRoom(1), true)
   assert.deepEqual(sp, [['playNext']])
+  assert.equal(party.isRoomGuest(), true)
+  globalThis.__partyRoom = { phase: 'playing', isHost: true }
+  assert.equal(party.isRoomGuest(), false)
   globalThis.__partyRoom = undefined
 }
 console.log('watchParty ok')
