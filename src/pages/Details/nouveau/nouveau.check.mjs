@@ -48,4 +48,31 @@ assert.ok(Math.abs(overviewHeight({ canToggle: true, lines: 4 }, false, false) -
 assert.ok(Math.abs(overviewHeight({ canToggle: true, lines: 4 }, false, true) - 152.44) < 0.01)
 assert.ok(Math.abs(overviewHeight({ canToggle: true, lines: 4 }, true, true) - 176.92) < 0.01)
 assert.equal(overviewHeight({ canToggle: true, lines: 20 }, true, false), 319)
+// The facts line follows the Metadata Row's order and switches for its three pieces, as on Core.
+const { nouveauMetaPieces } = await import('./nouveauMetaPieces.js')
+const movie = { item: { Type: 'Movie' }, year: 2020, officialRating: 'PG', runtime: '2h' }
+assert.deepEqual(nouveauMetaPieces(movie), ['2020', 'PG', '2h'])
+assert.deepEqual(nouveauMetaPieces({ ...movie, order: ['runtimeAndSeasons', 'year'], hidden: ['parentalRating'] }), ['2h', '2020'])
+// Every type but a series says when it would end.
+assert.deepEqual(nouveauMetaPieces({ ...movie, endsAt: 'Ends at 21:34' }), ['2020', 'PG', '2h', 'Ends at 21:34'])
+assert.deepEqual(nouveauMetaPieces({ ...movie, item: { Type: 'Series' }, seasonCount: 2, endsAt: 'Ends at 21:34' }), ['2020', 'PG', '2 Seasons'])
+// A season page opens from the seasons, from an episode before they're read, and never on itself.
+const { groupEpisodesBySeason, seasonPageId, showsSeasonTabs } = await import('./nouveauSeasons.js')
+const ep = (season) => ({ ParentIndexNumber: season, SeasonId: `s${season}` })
+const show = { Id: 'show', Type: 'Series' }
+const lists = { seasons: [{ Id: 's1', IndexNumber: 1 }, { Id: 's2', IndexNumber: 2 }], seriesEpisodes: [ep(1), ep(2)] }
+assert.equal(seasonPageId(show, lists, 2), 's2')
+assert.equal(seasonPageId(show, { ...lists, seasons: [] }, 2), 's2')
+assert.equal(seasonPageId(show, lists, 3), null)
+assert.equal(seasonPageId(show, lists, null), null)
+assert.equal(seasonPageId({ Id: 's2', Type: 'Season' }, { seasons: [], episodes: [ep(2)] }, 2), null)
+// An episode with no season number counts as a special, the way the tabs group it.
+assert.equal(seasonPageId(show, { seasons: [], seriesEpisodes: [{ SeasonId: 's0' }] }, 0), 's0')
+// One season gets its tab on a show and an episode, never on its own page or when the episodes name no season.
+const oneSeason = groupEpisodesBySeason([ep(1), ep(1)])
+assert.equal(showsSeasonTabs(show, oneSeason), true)
+assert.equal(showsSeasonTabs({ Type: 'Episode' }, oneSeason), true)
+assert.equal(showsSeasonTabs({ Type: 'Season' }, oneSeason), false)
+assert.equal(showsSeasonTabs(show, groupEpisodesBySeason([{ SeasonId: 's0' }])), false)
+assert.equal(showsSeasonTabs(show, groupEpisodesBySeason([])), false)
 console.log('nouveau ok')

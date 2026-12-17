@@ -1,6 +1,7 @@
 import $L from '../../services/i18n.js'
 import { isRoomPlaying } from '../../services/siloWatchParty.js'
 import { formatPlaybackDuration } from '../../utils/playbackTimeLabels.js'
+import { episodeCode, seasonEpisodeCode } from '../../utils/episodeLabel.js'
 
 export const stateLabel = (state) =>
   ({ Idle: $L('Idle'), Waiting: $L('Waiting'), Paused: $L('Paused'), Playing: $L('Playing') }[state] || state || $L('Idle'))
@@ -18,15 +19,14 @@ export const statusLabel = (room, connected) => {
 export const itemTitle = (item) => {
   if (!item) return ''
   if (item.Type !== 'Episode') return item.Name || ''
-  const number = item.ParentIndexNumber != null && item.IndexNumber != null ? `S${item.ParentIndexNumber}:E${item.IndexNumber} ` : ''
+  const number = seasonEpisodeCode(item) ? `${seasonEpisodeCode(item)} ` : ''
   return `${item.SeriesName ? `${item.SeriesName} · ` : ''}${number}${item.Name || ''}`
 }
 
 export const partyTitle = (room) => {
   if (!room || !room.contentTitle) return ''
   if (room.contentType !== 'Episode') return room.contentTitle
-  const number = room.season != null && room.episode != null ? ` · S${room.season}:E${room.episode}` : ''
-  return `${room.seriesName || room.contentTitle}${number}`
+  return [room.seriesName || room.contentTitle, episodeCode(room.season, room.episode)].filter(Boolean).join(' · ')
 }
 
 export const endedText = (reason) => {

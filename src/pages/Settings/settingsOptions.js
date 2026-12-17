@@ -1,6 +1,7 @@
 import $L from '../../services/i18n.js';
 import {isRoku} from '../../platform.js';
 import {SUBTITLE_FONTS} from '../../services/subtitleFonts';
+import {languageTag, normalizeLanguageCode} from '../../utils/audioLanguage';
 
 import {PLAYBACK_TIME_DISPLAYS, PLAYBACK_TIME_SLOTS} from '../../utils/playbackTimeLabels';
 import {NEW_EPISODES, NEW_MOVIE, NEW_SEASON, NEW_SERIES} from '../../utils/mediaBarNewRelease';
@@ -94,6 +95,19 @@ export const getFeaturedBarStyleOptions = () => [
 	{ value: 'off', label: $L('Off') }
 ];
 
+// A length synced from another app that this list doesn't offer is kept as is
+export const getAutoAdvanceIntervalOptions = (ctx) => {
+	const stored = Number(ctx.settings.autoAdvanceInterval);
+	const options = [
+		{ value: 5, label: $L('5 seconds') },
+		{ value: 10, label: $L('10 seconds') },
+		{ value: 15, label: $L('15 seconds') },
+		{ value: 30, label: $L('30 seconds') }
+	];
+	if (stored > 0 && !options.some((o) => o.value === stored)) options.push({ value: stored, label: `${stored}s` });
+	return options.sort((a, b) => a.value - b.value);
+};
+
 export const getFeaturedItemCountOptions = () => [
 	{ value: 5, label: $L('5 items') },
 	{ value: 10, label: $L('10 items') },
@@ -103,12 +117,14 @@ export const getFeaturedItemCountOptions = () => [
 	{ value: 30, label: $L('30 items') }
 ];
 
+// 0 to 25 like every client's blur. 3.1's 10 to 40 steps halve onto the same labels.
 export const getBlurOptions = () => [
 	{ value: 0, label: $L('Off') },
-	{ value: 10, label: $L('Light') },
-	{ value: 20, label: $L('Medium') },
-	{ value: 30, label: $L('Strong') },
-	{ value: 40, label: $L('Heavy') }
+	{ value: 5, label: $L('Light') },
+	{ value: 10, label: $L('Medium') },
+	{ value: 15, label: $L('Strong') },
+	{ value: 20, label: $L('Heavy') },
+	{ value: 25, label: $L('Maximum') }
 ];
 
 export const getDetailsOpacityOptions = () => [
@@ -329,12 +345,6 @@ export const getImageTypeOptions = () => [
 	{ value: 'banner', label: $L('Banner') }
 ];
 
-export const getHomeRowsStyleOptions = () => [
-	{ value: 'v2', label: $L('Modern') },
-	{ value: 'v1', label: $L('Classic') },
-	{ value: 'carousel', label: $L('Carousel') }
-];
-
 export const getHomeBackdropStyleOptions = () => [
 	{ value: 'off', label: $L('Off') },
 	{ value: 'fullScreen', label: $L('Full Screen') },
@@ -383,6 +393,7 @@ export const getDetailScreenStyleOptions = () => [
 	{ value: 'v7', label: $L('Premiere') },
 	{ value: 'v8', label: $L('Quick Look') },
 	{ value: 'v9', label: $L('Frost') },
+	{ value: 'v10', label: $L('Marquee') },
 	{ value: 'v1', label: $L('Classic') }
 ];
 
@@ -391,6 +402,15 @@ export const getPersonalRatingStyleOptions = () => [
 	{ value: 'stars', label: $L('5 stars') },
 	{ value: 'numeric', label: $L('Numeric score out of 10') }
 ];
+
+export const getPersonalRatingIntervalOptions = (style) => {
+	const [whole, half, quarter] = style === 'stars' ? [6, 11, 21] : [11, 21, 41];
+	return [
+		{ value: whole, label: $L('Whole (1)') },
+		{ value: half, label: $L('Half (0.5)') },
+		{ value: quarter, label: $L('Quarter (0.25)') }
+	];
+};
 
 export const getHomeRowSortOptions = () => [
 	{ value: 'SortName', label: $L('Name') },
@@ -470,6 +490,7 @@ export const getNextUpMaxDaysOptions = () => [
 
 export const getAudioLanguageOptions = () => [
 	{ value: '', label: $L('Auto') },
+	{ value: 'originallanguage', label: $L('Original Language') },
 	{ value: 'eng', label: $L('English') },
 	{ value: 'spa', label: $L('Spanish') },
 	{ value: 'fra', label: $L('French') },
@@ -530,7 +551,7 @@ export const getAudioLanguageOptions = () => [
 
 export const getSubtitleLanguageOptions = () => [
 	{ value: '', label: $L('None') },
-	...getAudioLanguageOptions().slice(1)
+	...getAudioLanguageOptions().filter((o) => o.value && o.value !== 'originallanguage')
 ];
 
 // The stored values are what the player acts on, so Flagged keeps the value 'default'. It asks
@@ -575,6 +596,12 @@ export const getExternalRowSortOrderOptions = () => [
 export const getSeerrBadgeStyleOptions = () => [
 	{ value: 'badge', label: $L('Badge') },
 	{ value: 'banner', label: $L('Banner') }
+];
+
+export const getMediaTypeBadgeOptions = () => [
+	{ value: 'always', label: $L('Always') },
+	{ value: 'mixedRowsOnly', label: $L('Mixed Rows Only') },
+	{ value: 'never', label: $L('Never') }
 ];
 
 export const getOledModeOptions = () => [
@@ -771,6 +798,15 @@ export const getUiLanguageOptions = () => [
 	{ value: 'yue-HK', label: '粵語 (繁體)' },
 	{ value: 'ko', label: '한국어' }
 ];
+
+// A track's language in its own name, like Español, for Kids Mode's language button.
+export const languageOwnName = (code) => {
+	const two = languageTag(code);
+	const own = two && getUiLanguageOptions().find((o) => o.value.split('-')[0] === two);
+	if (own) return own.label.replace(/\s*\(.*\)$/, '');
+	const english = getAudioLanguageOptions().find((o) => o.value && o.value === normalizeLanguageCode(code));
+	return english ? english.label : code;
+};
 
 export const getNextUpCountdownStyleOptions = () => [
 	{ value: 'progressBar', label: $L('Progress Bar') },

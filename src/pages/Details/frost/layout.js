@@ -1,19 +1,21 @@
 // Frost's tabs laid out as display lists in the glass window's own pixels, from what Details hands
-// the page. Each tab gives back what never changes with focus (`list`), the pictures that grow when
-// their tile is focused (`zoom`), and each focus key's box (`keys`), with `clipY` where a picture
-// sits off center in its box. The scrolling tabs also say how tall they run (`h`).
+// the page. Each tab gives back its display list (`list`), the pictures drawn on views of their own
+// (`zoom`), and each focus key's box (`keys`), with `clipY` where a picture sits off center in its
+// box. The scrolling tabs also say how tall they run (`h`).
 import $L from '../../../services/i18n.js'
-import { textWidth, wrapLines } from '../../../ui/components/details/measure.js'
+import { taglineBlock, textWidth, wrapLines } from '../../../ui/components/details/measure.js'
 import { cssShift, fontFor, themeSpacing } from '../../../ui/text.js'
 import { formatDuration, getImageUrl } from '../../../utils/helpers.js'
-import { castPhotoUrl } from '../detailsMedia.js'
+import { formatPlaybackDuration } from '../../../utils/playbackTimeLabels.js'
+import { castPhotoUrl, hidesMediaDescription } from '../detailsMedia.js'
+import { minimalistCardUrl } from '../minimalist/minimalistRules.js'
 import { spotlightItemImageUrl } from '../spotlight/spotlightImages.js'
-import { ratingEntries } from '../modern/hero.js'
-import { ratingValues } from '../modern/meta.js'
 import { resumeLine } from '../stage/stageRules.js'
 import { emptyList } from '../stage/Draw.js'
+import { drawStatusPill, drawStatusPills, statusPillH, statusPillsW, statusPillW } from '../statusPill.js'
 import { FROST_COLUMNS } from './frostRules.js'
 import { detailOriginalTitleSubtitle, eligibleOriginalTitle, formatInlineTitle } from '../../../utils/originalTitle.js'
+import { episodeNumberText, seasonEpisodeCode } from '../../../utils/episodeLabel.js'
 
 export const wa = (hex, a) => `${String(hex).slice(0, 7)}${Math.round(Math.max(0, Math.min(1, a)) * 255).toString(16).padStart(2, '0')}`
 
@@ -31,6 +33,7 @@ export const frostColors = (th) => ({
   surface: (a) => wa(th.surface, a),
   focusFill: (a) => wa(th.buttonFocused, a),
   progress: th.rangeProgress,
+  rangeTrack: th.rangeTrack,
   accent: th.accent,
 })
 
@@ -40,45 +43,28 @@ const metaLine = (out, v, x0, y0, maxW, c) => {
   const pieces = (v.meta || []).map((p) => (p.kind === 'text' && v.item.OfficialRating && p.text === v.item.OfficialRating ? { ...p, rating: true } : p))
   if (v.techSize) pieces.push({ kind: 'text', text: v.techSize })
   const items = []
-  const pillW = (pill) => 32 + width(pill.text, 19, 'bold')
   pieces.forEach((p, i) => {
     const lead = i ? 12 + width('·', 27, 'medium') + 12 : 0
     if (p.kind === 'seerr') {
-      // Seerr's pills, 47px tall, so the line grows to hold them and the rest centers on it.
-      if (p.pills && p.pills.length) items.push({ p, lead, w: p.pills.reduce((sum, pill, j) => sum + (j ? 12 : 0) + pillW(pill), 0), row: true })
+      if (p.pills && p.pills.length) items.push({ p, lead, w: statusPillsW(p.pills), row: true })
       return
     }
-    const chip = p.rating || p.kind === 'status' || p.kind === 'upcoming'
-    const w = chip ? (p.rating ? 1.5 * 2 + 18 + width(p.text, 18, 'bold', 0.9) : 18 + (p.kind === 'upcoming' ? 24 : 0) + width(p.text, 18, 'bold')) : width(p.text, 27, 'medium')
+    const w = p.kind === 'pill' ? statusPillW(p.pill) : p.rating ? 1.5 * 2 + 18 + width(p.text, 18, 'bold', 0.9) : width(p.text, 27, 'medium')
     items.push({ p, lead, w, row: true })
   })
-  const firstH = items.some((it) => it.p.kind === 'seerr') ? 47 : 33
   let x = x0
-  let y = y0 + (firstH - 33) / 2
+  let y = y0
+  const py = y0 + (33 - statusPillH()) / 2
   items.forEach((it, i) => {
     if (it.lead) T(out, `md${i}`, x + 12, y, '·', 27, 'medium', c.ink(0.78), { lh: 33 })
     x += it.lead
     const p = it.p
-    if (p.kind === 'seerr') {
-      let px = x
-      p.pills.forEach((pill, j) => {
-        const pw = pillW(pill)
-        out.rects.push({ k: `mp${i}-${j}`, x: px, y: y0, w: pw, h: 47, r: 9, color: pill.fill, bw: 1, bc: pill.border })
-        T(out, `mpt${i}-${j}`, px + 16, y0 + 7, pill.text, 19, 'bold', pill.ink, { lh: 33 })
-        px += pw + 12
-      })
-    } else if (p.rating) {
+    if (p.kind === 'seerr') drawStatusPills(out, `mp${i}-`, x, py, p.pills)
+    else if (p.rating) {
       out.rects.push({ k: `mr${i}`, x, y, w: it.w, h: 33, r: 7.5, color: '#00000001', bw: 1.5, bc: c.ink(0.55) })
       T(out, `mt${i}`, x + 10.5, y, p.text, 18, 'bold', c.ink(0.85), { lh: 33, ls: 0.9 })
-    } else if (p.kind === 'status' || p.kind === 'upcoming') {
-      out.rects.push({ k: `mr${i}`, x, y: y + 1.5, w: it.w, h: 30, r: 7.5, color: p.kind === 'upcoming' ? c.accent : p.ended ? '#b71c1cff' : '#2e7d32ff' })
-      let tx = x + 9
-      if (p.kind === 'upcoming') {
-        out.imgs.push({ k: `mi${i}`, x: tx, y: y + 7.5, w: 18, h: 18, src: 'icons/d/calendar.webp' })
-        tx += 24
-      }
-      T(out, `mt${i}`, tx, y + 1.5, p.text, 18, 'bold', '#ffffffff', { lh: 30 })
-    } else T(out, `mt${i}`, x, y, p.text, 27, 'medium', c.ink(0.78), { lh: 33 })
+    } else if (p.kind === 'pill') drawStatusPill(out, `mt${i}`, x, py, p.pill)
+    else T(out, `mt${i}`, x, y, p.text, 27, 'medium', c.ink(0.78), { lh: 33 })
     x += it.w
   })
   // The codec chips follow on the same line while they fit, then wrap.
@@ -88,19 +74,19 @@ const metaLine = (out, v, x0, y0, maxW, c) => {
     const gap = i === 0 ? (items.length ? 21 : 0) : 9
     if (x + gap + w > x0 + maxW && x > x0) {
       x = x0
-      y += lines === 1 ? 33 + (firstH - 33) / 2 : 33
+      y += 33
       lines++
     } else x += gap
     out.rects.push({ k: `tc${i}`, x, y, w, h: 33, r: 7.5, color: '#00000001', bw: 1.5, bc: c.ink(0.55) })
     T(out, `tt${i}`, x + 10.5, y, label, 18, 'bold', c.ink(0.85), { lh: 33, ls: 0.9 })
     x += w
   })
-  return firstH + (lines - 1) * 33
+  return lines * 33
 }
 
 // The ratings strip: up to seven sources, a column each, the name over the score.
 const strip = (out, v, x0, y0, w, c) => {
-  const entries = ratingEntries(ratingValues(v.item, v.settings, v.mdbRatings || [])).slice(0, 7)
+  const entries = v.ratings.slice(0, 7)
   if (!entries.length) return 0
   out.rects.push({ k: 'stripTop', x: x0, y: y0, w, h: 1.5, color: c.ink(0.14) })
   out.rects.push({ k: 'stripBottom', x: x0, y: y0 + 148.5, w, h: 1.5, color: c.ink(0.14) })
@@ -117,6 +103,13 @@ const strip = (out, v, x0, y0, w, c) => {
   return 150
 }
 
+// The show a season or an episode belongs to, for the line over its title, with an episode's number.
+export const showLine = (it) => {
+  if (it.Type !== 'Season' && it.Type !== 'Episode') return ''
+  const code = it.Type === 'Episode' ? seasonEpisodeCode(it) : ''
+  return [String(it.SeriesName || '').trim(), code].filter(Boolean).join(' · ')
+}
+
 // The overview tab, laid out up from the window's foot.
 export const overviewTab = (v, ww, wh, c, { tracks, credits, resume, status, watch }) => {
   const out = emptyList()
@@ -126,8 +119,10 @@ export const overviewTab = (v, ww, wh, c, { tracks, credits, resume, status, wat
   const origMode = v.settings && v.settings.detailOriginalTitleMode
   const origTitle = eligibleOriginalTitle(v.item)
   const origSub = detailOriginalTitleSubtitle(v.item.Name || '', origTitle, origMode, false)
-  const title = wrapLines(formatInlineTitle(v.item.Name || '', origTitle, origMode), 96, 'bold', cw).slice(0, 2)
-  parts.push({ gap: 0, h: title.length * 105, draw: (y) => title.forEach((ln, i) => T(out, `t${i}`, x0, y + i * 105, ln, 96, 'bold', c.ink(1), { lh: 105, ls: -2.4 })) })
+  const title = wrapLines(formatInlineTitle(v.item.Name || '', origTitle, origMode), 96, 'bold', cw, 2)
+  const show = showLine(v.item)
+  if (show) parts.push({ gap: 0, h: 42, draw: (y) => T(out, 'show', x0, y, show, 33, 'bold', c.ink(0.6), { lh: 42, maxw: cw, maxlines: 1 }) })
+  parts.push({ gap: show ? 6 : 0, h: title.length * 105, draw: (y) => title.forEach((ln, i) => T(out, `t${i}`, x0, y + i * 105, ln, 96, 'bold', c.ink(1), { lh: 105, ls: -2.4 })) })
   if (origSub) {
     parts.push({ gap: 6, h: 34, draw: (y) => T(out, 'origTitle', x0, y, origSub, 26, 'medium', c.ink(0.72), { lh: 34, maxw: cw, maxlines: 1 }) })
   }
@@ -139,7 +134,7 @@ export const overviewTab = (v, ww, wh, c, { tracks, credits, resume, status, wat
   }
   // A title only in Seerr: where it stands, with a bar while it downloads and the arr's reason under it.
   if (status) {
-    const reason = status.reason ? wrapLines(status.reason, 21, 'regular', cw).slice(0, 3) : []
+    const reason = status.reason ? wrapLines(status.reason, 21, 'regular', cw, 3) : []
     parts.push({
       gap: 21, h: 33 + (reason.length ? 6 + reason.length * 26.25 : 0),
       draw: (y) => {
@@ -147,7 +142,7 @@ export const overviewTab = (v, ww, wh, c, { tracks, credits, resume, status, wat
         out.rects.push({ k: 'sdot', x: sx, y: y + 9, w: 15, h: 15, r: 7.5, color: status.color })
         sx += 15 + 18
         if (status.fraction != null) {
-          out.rects.push({ k: 'sbt', x: sx, y: y + 12.75, w: 165, h: 7.5, r: 4.5, color: '#ffffff40' })
+          out.rects.push({ k: 'sbt', x: sx, y: y + 12.75, w: 165, h: 7.5, r: 4.5, color: c.rangeTrack })
           out.rects.push({ k: 'sbf', x: sx, y: y + 12.75, w: 165 * status.fraction, h: 7.5, r: 4.5, color: status.color })
           sx += 165 + 18
         }
@@ -160,7 +155,7 @@ export const overviewTab = (v, ww, wh, c, { tracks, credits, resume, status, wat
     parts.push({
       gap: 21, h: 33,
       draw: (y) => {
-        out.rects.push({ k: 'rt', x: x0, y: y + 12.75, w: 165, h: 7.5, r: 4.5, color: '#ffffff40' })
+        out.rects.push({ k: 'rt', x: x0, y: y + 12.75, w: 165, h: 7.5, r: 4.5, color: c.rangeTrack })
         out.rects.push({ k: 'rf', x: x0, y: y + 12.75, w: (165 * resume.percent) / 100, h: 7.5, r: 4.5, color: c.progress })
         T(out, 'rl', x0 + 165 + 18, y, resume.label, 24, 'medium', c.ink(0.8), { lh: 33 })
       },
@@ -168,8 +163,10 @@ export const overviewTab = (v, ww, wh, c, { tracks, credits, resume, status, wat
   }
   const stripH = strip(emptyList(), v, 0, 0, cw, c)
   if (stripH) parts.push({ gap: 21, h: 150, draw: (y) => strip(out, v, x0, y, cw, c) })
+  const tagline = taglineBlock(v.tagline, 27, 39, cw)
+  if (tagline.h) parts.push({ gap: 21, h: tagline.h, draw: (y) => tagline.draw(out, x0, y, c.ink(0.82), { ls: themeSpacing() }) })
   const overview = v.hideDescription ? '' : v.overviewText
-  const body = overview ? wrapLines(overview, 27, 'regular', 960) : []
+  const body = overview ? wrapLines(overview, 27, 'regular', 960, 4) : []
   // The last line shown keeps where it wrapped and takes an ellipsis after it, and its maxLines cuts
   // characters only when the ellipsis doesn't fit.
   const shown = body.slice(0, 3)
@@ -259,20 +256,20 @@ const gridOf = (name, list, areaW, spec, tile) => {
   return { list: out, zoom, keys, h: y - spec.rowGap + 6 }
 }
 
-export const episodesTab = (episodes, areaW, server, c) => {
+export const episodesTab = (episodes, areaW, server, c, settings) => {
   const out = emptyList()
   const zoom = []
   const keys = {}
   let y = 6
   episodes.forEach((ep, i) => {
-    const tag = ep.ImageTags && ep.ImageTags.Primary
+    const still = minimalistCardUrl(server, ep, { settings, cardWidth: 200 })
     keys[`episodes:${i}`] = { x: 0, y, w: areaW, h: 180, r: 42 }
     out.rects.push({ k: `sb${i}`, x: 9, y: y + 9, w: 288, h: 162, r: 33, color: c.surface(1) })
-    if (tag) zoom.push({ k: `si${i}`, fk: `episodes:${i}`, x: 9, y: y + 9, w: 288, h: 162, r: 33, src: getImageUrl(server, ep.Id, 'Primary', { maxWidth: 400, quality: 90, tag }), zoom: 1.05 })
+    if (still) zoom.push({ k: `si${i}`, x: 9, y: y + 9, w: 288, h: 162, r: 33, src: still })
     const textX = 330
     const textW = areaW - textX - 33 - 210
-    const caps = ep.IndexNumber != null ? $L('Episode {number}').replace('{number}', ep.IndexNumber).toUpperCase() : ''
-    const wrapped = ep.Overview ? wrapLines(ep.Overview, 22.5, 'regular', textW) : []
+    const caps = ep.IndexNumber != null ? $L('Episode {number}').replace('{number}', episodeNumberText(ep)).toUpperCase() : ''
+    const wrapped = ep.Overview && !hidesMediaDescription(ep, settings) ? wrapLines(ep.Overview, 22.5, 'regular', textW, 3) : []
     const overview = wrapped.slice(0, 2)
     if (wrapped.length > 2) overview[1] = `${overview[1]}…`
     const blockH = (caps ? 24 + 4.5 : 0) + 39 + (overview.length ? 4.5 + overview.length * 30 : 0)
@@ -295,7 +292,7 @@ export const episodesTab = (episodes, areaW, server, c) => {
     if (ep.UserData && ep.UserData.Played) out.imgs.push({ k: `ep${i}`, x: sideR - rw - (runtime ? 10.5 : 0) - 25.5, y: sy + 2.25, w: 25.5, h: 25.5, src: 'icons/d/core_check_circle.webp', color: c.ink(0.62) })
     sy += 30
     if (progress) {
-      out.rects.push({ k: `ebt${i}`, x: sideR - 150, y: sy + 12, w: 150, h: 7.5, r: 4.5, color: '#ffffff40' })
+      out.rects.push({ k: `ebt${i}`, x: sideR - 150, y: sy + 12, w: 150, h: 7.5, r: 4.5, color: c.rangeTrack })
       out.rects.push({ k: `ebf${i}`, x: sideR - 150, y: sy + 12, w: (150 * progress.percent) / 100, h: 7.5, r: 4.5, color: c.progress })
       const lw = width(progress.label, 21, 'medium')
       T(out, `el${i}`, sideR - lw, sy + 31.5, progress.label, 21, 'medium', c.ink(0.72), { lh: 27 })
@@ -306,8 +303,8 @@ export const episodesTab = (episodes, areaW, server, c) => {
   return { list: out, zoom, keys, h: y + 6 }
 }
 
-// A show only in Seerr: each season with its poster, its numbers and where it stands.
-export const seasonsTab = (seasons, areaW, c, statusOf, posterOf) => {
+// A show only in Seerr: each season (seerrSeasonCards) with its poster, its numbers and where it stands.
+export const seasonsTab = (seasons, areaW, c, statusOf) => {
   const out = emptyList()
   const zoom = []
   const keys = {}
@@ -315,8 +312,7 @@ export const seasonsTab = (seasons, areaW, c, statusOf, posterOf) => {
   seasons.forEach((season, i) => {
     keys[`seasons:${i}`] = { x: 0, y, w: areaW, h: 180, r: 42 }
     out.rects.push({ k: `sp${i}`, x: 9, y: y + 9, w: 108, h: 162, r: 24, color: c.surface(1) })
-    const poster = posterOf(season)
-    if (poster) zoom.push({ k: `spi${i}`, fk: `seasons:${i}`, x: 9, y: y + 9, w: 108, h: 162, r: 24, src: poster, zoom: 1.05 })
+    if (season.poster) zoom.push({ k: `spi${i}`, x: 9, y: y + 9, w: 108, h: 162, r: 24, src: season.poster })
     const status = statusOf(season)
     const pillW = 24 + 15 + 13.5 + width(status.label, 24, 'bold') + 24
     const pillX = areaW - 39 - pillW
@@ -325,15 +321,15 @@ export const seasonsTab = (seasons, areaW, c, statusOf, posterOf) => {
     T(out, `spl${i}`, pillX + 24 + 15 + 13.5, y + (180 - 33) / 2, status.label, 24, 'bold', c.ink(1), { lh: 33 })
     const textX = 9 + 108 + 33
     const textW = pillX - 24 - textX
-    const number = $L('Season {number}').replace('{number}', season.seasonNumber)
+    const number = $L('Season {number}').replace('{number}', season.number)
     const year = season.airDate ? String(season.airDate).slice(0, 4) : ''
     const caps = [number, year].filter(Boolean).join(' · ').toUpperCase()
-    const count = season.episodeCount > 0 ? $L('{count} episodes').replace('{count}', season.episodeCount) : ''
+    const count = season.episodes > 0 ? $L('{count} episodes').replace('{count}', season.episodes) : ''
     const blockH = 24 + 4.5 + 42 + (count ? 4.5 + 30 : 0)
     let ty = y + 9 + (162 - blockH) / 2
     T(out, `sc${i}`, textX, ty, caps, 19.5, 'bold', c.ink(0.62), { lh: 24, ls: 0.9, maxw: textW, maxlines: 1 })
     ty += 24 + 4.5
-    T(out, `sn${i}`, textX, ty, season.name || number, 33, 'bold', c.ink(1), { lh: 42, maxw: textW, maxlines: 1 })
+    T(out, `sn${i}`, textX, ty, season.name, 33, 'bold', c.ink(1), { lh: 42, maxw: textW, maxlines: 1 })
     ty += 42 + 4.5
     if (count) T(out, `so${i}`, textX, ty, count, 22.5, 'regular', c.ink(0.65), { lh: 30, maxw: textW, maxlines: 1 })
     y += 180
@@ -345,7 +341,7 @@ export const castTab = (cast, areaW, server, c) => gridOf('cast', cast, areaW, {
   const ax = x + (tw - 174) / 2
   out.rects.push({ k: `cb${i}`, x: ax, y: y + 21, w: 174, h: 174, r: 87, color: c.surface(1) })
   const photo = castPhotoUrl(person, server, 240)
-  if (photo) zoom.push({ k: `ci${i}`, fk: `cast:${i}`, x: ax, y: y + 21, w: 174, h: 174, r: 87, src: photo, zoom: 1.06, clipY: 0.2 })
+  if (photo) zoom.push({ k: `ci${i}`, x: ax, y: y + 21, w: 174, h: 174, r: 87, src: photo, clipY: 0.2 })
   else out.imgs.push({ k: `cp${i}`, x: ax + 57, y: y + 21 + 57, w: 60, h: 60, src: 'icons/d/core_person.webp', color: c.ink(0.62) })
   const name = person.Name || ''
   const nw = Math.min(tw - 24, width(name, 27, 'bold'))
@@ -361,21 +357,30 @@ export const castTab = (cast, areaW, server, c) => gridOf('cast', cast, areaW, {
 export const extrasTab = (extras, areaW, server, c) => gridOf('extras', extras, areaW, { tileW: (w) => (w - 30) / 3, gap: 15, rowGap: 15, radius: 45 }, (out, zoom, extra, i, x, y, tw) => {
   out.rects.push({ k: `xb${i}`, x: x + 15, y: y + 15, w: tw - 30, h: 288, r: 30, color: c.surface(1) })
   const url = spotlightItemImageUrl(server, extra)
-  if (url) zoom.push({ k: `xi${i}`, fk: `extras:${i}`, x: x + 15, y: y + 15, w: tw - 30, h: 288, r: 30, src: url, zoom: 1.04 })
+  if (url) zoom.push({ k: `xi${i}`, x: x + 15, y: y + 15, w: tw - 30, h: 288, r: 30, src: url })
   T(out, `xn${i}`, x + 21, y + 15 + 288 + 21, extra.Name || '', 27, 'bold', c.ink(1), { lh: 34.5, maxw: tw - 42, maxlines: 1 })
   return 15 + 288 + 21 + 34.5 + 24
 })
 
+// A chapter's tile is an extra's with its start time under its name.
+export const chaptersTab = (item, areaW, server, c) => gridOf('chapters', item.Chapters, areaW, { tileW: (w) => (w - 30) / 3, gap: 15, rowGap: 15, radius: 45 }, (out, zoom, ch, i, x, y, tw) => {
+  out.rects.push({ k: `hb${i}`, x: x + 15, y: y + 15, w: tw - 30, h: 288, r: 30, color: c.surface(1) })
+  if (ch.ImageTag) zoom.push({ k: `hi${i}`, x: x + 15, y: y + 15, w: tw - 30, h: 288, r: 30, src: getImageUrl(server, item.Id, `Chapter/${i}`, { maxWidth: 600, tag: ch.ImageTag }) })
+  T(out, `hn${i}`, x + 21, y + 15 + 288 + 21, `${i + 1} · ${ch.Name || ''}`, 27, 'bold', c.ink(1), { lh: 34.5, maxw: tw - 42, maxlines: 1 })
+  T(out, `ht${i}`, x + 21, y + 15 + 288 + 21 + 34.5, formatPlaybackDuration((ch.StartPositionTicks || 0) / 10000000), 22.5, 'regular', c.ink(0.65), { lh: 28.5 })
+  return 15 + 288 + 21 + 34.5 + 28.5 + 24
+})
+
 // The poster tiles sit flush, so a row ends 54px short. A Seerr title's dot (or its banner across
-// the top) sits in the poster's thumb and grows with it on focus, so it rides on the zoomed picture:
-// `marksOf(entry, w)` gives {dot, banner} for a poster `w` wide, or null.
+// the top) rides on the poster's picture: `marksOf(entry, w)` gives {dot, banner} for a poster `w`
+// wide, or null.
 export const postersTab = (name, posters, areaW, server, c, statusOf, marksOf) => gridOf(name, posters, areaW, { tileW: (w) => (w - 54) / 7, gap: 0, rowGap: 9, radius: 36 }, (out, zoom, entry, i, x, y, tw) => {
   const th = (tw - 24) * 1.5
   out.rects.push({ k: `pb${i}`, x: x + 12, y: y + 12, w: tw - 24, h: th, r: 24, color: c.surface(1) })
   const url = spotlightItemImageUrl(server, entry)
   const marks = marksOf ? marksOf(entry, tw - 24) : null
   if (url || marks) {
-    zoom.push({ k: `pi${i}`, fk: `${name}:${i}`, x: x + 12, y: y + 12, w: tw - 24, h: th, r: 24, src: url || '', zoom: 1.05, dot: marks && marks.dot, banner: marks && marks.banner })
+    zoom.push({ k: `pi${i}`, x: x + 12, y: y + 12, w: tw - 24, h: th, r: 24, src: url || '', dot: marks && marks.dot, banner: marks && marks.banner })
   }
   T(out, `pt${i}`, x + 15, y + 12 + th + 15, entry.Name || '', 22.5, 'bold', c.ink(0.9), { lh: 28.5, maxw: tw - 30, maxlines: 1 })
   const status = statusOf ? statusOf(entry) : null
@@ -408,7 +413,7 @@ export const groupsTab = (groups, ww, c) => {
         }
         const labelW = width(label, 24, 'regular')
         const valueW = colW - 27 - 27 - (logo ? 69 : 0) - labelW - 24
-        const lines = value ? wrapLines(String(value), 24, 'regular', valueW).slice(0, 2) : []
+        const lines = value ? wrapLines(String(value), 24, 'regular', valueW, 2) : []
         const rh = 27 + Math.max(logo ? 45 : 33, lines.length * 33)
         if (logo) {
           out.imgs.push({ k: `gl${cx}-${gi}-${ri}`, x: lx, y: y + (rh - 45) / 2, w: 45, h: 45, src: logo, r: 12 })

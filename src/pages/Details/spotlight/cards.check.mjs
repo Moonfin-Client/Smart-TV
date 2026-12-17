@@ -34,6 +34,12 @@ assert.deepEqual(ids(spotlightCardsFor(state({
 const person = { Id: 'p1', Name: 'A' }
 assert.equal(spotlightCardsFor(state({ cast: [person], crew: [person] }))[0].subtitle, '1 person')
 
+// A person or a collection only Seerr knows gets its own kind's cards, not a Seerr title's.
+const seerrPerson = spotlightCardsFor(state({ seerrOnly: true, item: { Id: 'seerr-person-1', Type: 'Person' }, seerrAppearances: [child('a1')], seerr: { recommendations: [child('r1')] } }))
+assert.deepEqual(ids(seerrPerson), ['appearances'])
+const seerrSet = spotlightCardsFor(state({ seerrOnly: true, item: { Id: 'seerr-collection-1', Type: 'BoxSet' }, collectionItems: [child('m1')], seerr: { recommendations: [child('r1')] }, showsSection: (id) => id !== 'playlistOrder' }))
+assert.deepEqual(ids(seerrSet), ['boxset_items'])
+
 // A series leads with its seasons, named for the show once open.
 const series = spotlightCardsFor(state({ item: { Id: 'item-1', Type: 'Series', Name: 'Deadwood' }, seasons: [child('season-1', 'Season')] }))
 assert.equal(series[0].id, 'seasons')
@@ -57,8 +63,23 @@ assert.deepEqual(ids(box), ['boxset_items', 'playlist_order'])
 assert.deepEqual(box[0].sections.map((s) => s.title), ['Movies', 'TV Shows'])
 assert.equal(box[1].headerAction.label, 'Server Order')
 
-// The facts line draws the runtime as a clock, and a status pill on a series.
-const meta = spotlightMetaPieces({ item: { Type: 'Series', Status: 'Ended' }, year: 2001, seasonCount: 3, genres: ['A', 'B'] })
-assert.deepEqual(meta.map((p) => p.kind), ['text', 'text', 'status', 'text'])
-assert.equal(meta[2].ended, true)
+// Seerr's facts stay on a library title with every list hidden, a Seerr title with only streaming
+// services still gets its card, and the collection it's part of is a poster that opens it.
+const factsOnly = spotlightCardsFor(state({ seerr: { chipCount: 0, factCount: 2, streamingCount: 1 } }))
+assert.deepEqual(ids(factsOnly), ['similar'])
+assert.equal(factsOnly[0].title, 'Details')
+assert.equal(factsOnly[0].subtitle, '2 facts')
+const streamingOnly = spotlightCardsFor(state({ seerrOnly: true, seerr: { streamingCount: 3 } }))
+assert.deepEqual(ids(streamingOnly), ['seerr_details'])
+assert.equal(streamingOnly[0].subtitle, 'Streaming')
+const partOf = spotlightCardsFor(state({ seerrOnly: true, seerr: { collection: { id: 7, name: 'Saga', posterPath: '/p.jpg' } } }))
+assert.equal(partOf[0].sections[0].kind, 'seerr')
+assert.equal(partOf[0].sections[0].items[0]._seerrCollection.id, 7)
+
+// The facts line has a status pill on a series, and a runtime with when it would end on the rest.
+const meta = spotlightMetaPieces({ item: { Type: 'Series', Status: 'Ended', RunTimeTicks: 1 }, year: 2001, seasonCount: 3, runtimeTicks: 1, endsAt: 'Ends at 21:34', genres: ['A', 'B'] })
+assert.deepEqual(meta.map((p) => p.kind), ['text', 'text', 'pill', 'text'])
+assert.equal(meta[2].pill.text, 'Ended')
+const movie = spotlightMetaPieces({ item: { Type: 'Movie' }, runtimeTicks: 5520 * 10000000, endsAt: 'Ends at 21:34' })
+assert.deepEqual(movie.map((p) => p.text), ['1h 32m', 'Ends at 21:34'])
 console.log('spotlight cards ok')

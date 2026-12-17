@@ -67,8 +67,8 @@ export const layoutPanelDialog = (d, t = theme()) => {
       let x = 37 + (contentW - made.reduce((sum, b) => sum + b.w, 0) - 12 * Math.max(0, made.length - 1)) / 2
       made.forEach((b) => {
         out.focusables.push({ id: b.id, x, y, w: b.w, h: 47, r: 14, fill: true, focusFill: FOCUS, disabled: !!b.disabled })
-        out.boxes.push({ k: `fb-${b.id}`, id: b.id, x, y, w: b.w, h: 47, r: 14, color: b.primary && !b.disabled ? FOCUS : t.os(0.1), a: b.disabled ? 0.7 : 1 })
-        text(`fb-${b.id}t`, x + (b.w - textWidth(b.label, 18, 'bold')) / 2, y + 13 + cssShift(18), b.label, 18, 'bold', b.primary && !b.disabled ? t.onAccent : t.onSurface, { lh: 21, a: b.disabled ? 0.7 : 1, id: b.id, inkOn: t.onAccent })
+        out.boxes.push({ k: `fb-${b.id}`, id: b.id, x, y, w: b.w, h: 47, r: 14, color: b.disabled ? t.buttonDisabled : b.primary ? FOCUS : t.os(0.1) })
+        text(`fb-${b.id}t`, x + (b.w - textWidth(b.label, 18, 'bold')) / 2, y + 13 + cssShift(18), b.label, 18, 'bold', b.disabled ? t.onButtonDisabled : b.primary ? t.onAccent : t.onSurface, { lh: 21, id: b.id, inkOn: t.onAccent })
         x += b.w + 12
       })
       y += 47 + (d.form === 'confirm' || d.form === 'create' ? 8 : 0)
@@ -238,6 +238,7 @@ export default function PanelDialog(props) {
     <view
       ref={props.ref}
       width={1920}
+      pointerModal
       height={1080}
       onUp={() => {
         move(0, -1)
@@ -284,9 +285,17 @@ export default function PanelDialog(props) {
           color="#00000000"
           shadow={{ color: shadowColor('#00000066'), x: 0, y: 8, blur: 32, spread: 0 }}
         />
-        <view width={laid().w} height={laid().h} borderRadius={24} color={rgba(theme().surface, 0.97)} border={{ width: 1, color: hex(theme().os(0.12)) }} />
+        <view width={laid().w} height={laid().h} borderRadius={24} color={rgba(theme().surface, 0.97)} border={{ width: 1, color: hex(theme().chipBorder.color) }} />
         <view x={1} y={1} width={laid().w - 2} height={laid().h - 2} clipping>
-        <view x={-1} y={-1 - scroll()} width={laid().w} height={laid().fullH}>
+        <view
+          x={-1}
+          y={-1 - scroll()}
+          width={laid().w}
+          height={laid().fullH}
+          // The Magic Remote's cursor focuses the control under it, and OK then picks it (app/pointer.js).
+          pointerItems={() => laid().focusables}
+          onPointerItem={(it, i) => !it.disabled && cur() !== i && setCur(i)}
+        >
         <Rects list={boxes()} />
         <view
           alpha={focus() && focus().fill ? 1 : 0}

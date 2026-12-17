@@ -24,10 +24,11 @@ export const DETAIL_BUTTONS = [
 	{id: 'seerrRequest4k', label: 'Request 4K'},
 	{id: 'shuffle', label: 'Shuffle'},
 	{id: 'version', label: 'Version'},
+	{id: 'server', label: 'Server'},
 	{id: 'audio', label: 'Audio'},
 	{id: 'subtitles', label: 'Subtitle'},
 	{id: 'trailer', label: 'Trailer'},
-	{id: 'watchWithGroup', label: 'Watch with group', subtitle: "Only shows while you're in a SyncPlay group"},
+	{id: 'watchWithGroup', label: 'Watch with group', subtitle: 'Shows in a SyncPlay group, or where you can pick for a Watch Party'},
 	{id: 'watched', label: 'Mark Watched'},
 	{id: 'favorite', label: 'Favorite'},
 	{id: 'personalRating', label: 'Rate'},
@@ -51,6 +52,7 @@ export const OSD_BUTTONS = [
 	{id: 'favorite', label: 'Favorite'},
 	{id: 'chapters', label: 'Chapters'},
 	{id: 'episodes', label: 'Episodes'},
+	{id: 'queue', label: 'Playback queue'},
 	{id: 'subtitles', label: 'Subtitles'},
 	{id: 'audio', label: 'Audio'},
 	{id: 'castAndCrew', label: 'Cast and Crew'},
@@ -142,9 +144,10 @@ export const withUnknownIds = (catalogue, saved, stored) => {
 };
 
 // With nothing in the library to play, mark or add anywhere, the actions left worth offering are
-// the ones that ask Seerr for the title, and the trailer, which Seerr supplies along with them.
+// the ones that ask Seerr for the title, and the trailer, which Seerr supplies along with them. A
+// person keeps Display, which sorts and groups their Seerr credits.
 export const seerrOnlyRow = (buttons) =>
-	buttons.filter((item) => item.id.startsWith('seerr') || item.id === 'trailer');
+	buttons.filter((item) => item.id.startsWith('seerr') || item.id === 'trailer' || item.id === 'personDisplay');
 
 // A slot the viewer arranges as one can show more than one button, and each counts toward the
 // row's limit and its overflow menu on its own.

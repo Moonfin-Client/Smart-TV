@@ -32,6 +32,16 @@ const queryParams = (url) => {
 	return params;
 };
 
+// The bitrate a transcode asks the server for: its streaming cap, or else its video and audio
+// targets together. 0 when it names neither.
+const targetBitrate = (params) => {
+	const video = number(params.videobitrate);
+	const audio = number(params.audiobitrate);
+	return number(params.maxstreamingbitrate) || (video > 0 && audio > 0 ? video + audio : 0);
+};
+
+export const transcodeTargetBitrate = (url) => targetBitrate(queryParams(url));
+
 // The session sends an array where older servers send one comma separated string.
 const reasonList = (value) => {
 	const reasons = [];
@@ -317,19 +327,34 @@ export const buildPlaybackInfo = ({
 	const audioConverted = typeof info?.IsAudioDirect === 'boolean' ? !info.IsAudioDirect : audio.converted || deliveredChannels != null;
 	const audioOut = audioConverted ? lower(info?.AudioCodec) || audio.codec : null;
 
+	// Converting only to fit a bitrate cap isn't about what this device can play.
+	const bitrateOnly = !transcodeForced && reasons.length > 0 && reasons.every((reason) => BITRATE_REASONS.indexOf(lower(reason)) !== -1);
 	let note = null;
 	if (method === 'DirectPlay') note = $L('Playing the original file as is.');
 	else if (method === 'DirectStream' && isLiveTV) note = $L('The server is relaying the channel without converting it.');
 	else if (method === 'DirectStream') note = $L('The server is repackaging the file without converting it.');
-	else if (transcoding && videoConverted && audioConverted) note = $L('The server is converting the video and audio so this device can play it.');
-	else if (transcoding && videoConverted) note = $L('The server is converting the video so this device can play it.');
-	else if (transcoding && audioConverted) note = $L('The server is converting the audio so this device can play it.');
-	else if (transcoding) note = $L('The server is converting this file so this device can play it.');
+	else if (transcoding && videoConverted && audioConverted) {
+		note = bitrateOnly
+			? $L('The server is converting the video and audio to stay under the streaming limit.')
+			: $L('The server is converting the video and audio so this device can play it.');
+	} else if (transcoding && videoConverted) {
+		note = bitrateOnly
+			? $L('The server is converting the video to stay under the streaming limit.')
+			: $L('The server is converting the video so this device can play it.');
+	} else if (transcoding && audioConverted) {
+		note = bitrateOnly
+			? $L('The server is converting the audio to stay under the streaming limit.')
+			: $L('The server is converting the audio so this device can play it.');
+	} else if (transcoding) {
+		note = bitrateOnly
+			? $L('The server is converting this file to stay under the streaming limit.')
+			: $L('The server is converting this file so this device can play it.');
+	}
 
 	const methodName = {DirectPlay: $L('Direct Play'), DirectStream: $L('Direct Stream'), Transcode: $L('Transcoding')}[method];
 	const sourceBitrate = source.Bitrate;
 	const container = containerName(source);
-	const streamingTarget = number(params.maxstreamingbitrate) || (videoTarget > 0 && audioTarget > 0 ? videoTarget + audioTarget : 0);
+	const streamingTarget = targetBitrate(params);
 	const why = transcoding ? whyLines(reasons, {
 		forced: transcodeForced,
 		video: videoStream,

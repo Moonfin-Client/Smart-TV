@@ -1,6 +1,6 @@
 import seerrApi from '../services/seerrApi';
 import {getServerUrl} from '../services/jellyfinApi';
-import {isSameServer, isSeerrSliderRow} from './pickedRows';
+import {isSameServer, isSeerrSliderRow, makeSeerrSliderRow} from './pickedRows';
 
 // Types 1 to 12 are Seerr's own rows, which this app draws itself, so only the custom ones an admin
 // adds are read.
@@ -60,6 +60,10 @@ const sliderQuery = ({type, data}) => {
 
 // A slider without a title has nothing to label its row with.
 export const isSupportedSlider = (slider) => slider.enabled && slider.title !== '' && sliderQuery(slider) !== null;
+
+// The Home row an admin's slider stands for on this server, switched on, at `order`.
+export const sliderRow = (slider, order = 0) =>
+	makeSeerrSliderRow({serverUrl: getServerUrl(), sliderId: slider.id, sliderType: slider.type, name: slider.title}, true, order);
 
 let cached = null;
 // The last list Seerr answered with, which the Home Sections editor reads to hide the rows of
@@ -121,11 +125,9 @@ export const loadSliderPage = async (slider, page = 1) => {
 	return {results, totalPages: body?.totalPages || 1};
 };
 
-// The first page of a slider a Home row stands for, with Seerr's current version of the slider. A
-// slider Seerr no longer has, or has switched off, gives no row.
-export const loadSliderHomeRow = async (row) => {
+// Seerr's current version of the slider a Home row stands for. A slider Seerr no longer has, or has
+// switched off, gives none.
+export const homeRowSlider = async (row) => {
 	const slider = sliderFor(row, await loadDiscoverSliders());
-	if (!slider || !isSupportedSlider(slider)) return null;
-	const {results} = await loadSliderPage(slider, 1);
-	return {slider, results};
+	return slider && isSupportedSlider(slider) ? slider : null;
 };

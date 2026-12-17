@@ -7,6 +7,10 @@ import * as settings from '../../../state/settings.js'
 
 const BACK = [461, 10009, 27, 65385]
 const DONE = [13, 65376]
+// The remote's voice prompt closes the VKB and takes the page's focus while it listens, then types what it heard into
+// the field once the page has focus back. So the VKB closing, or a blur while the page is away, only closes the field
+// once the page has had focus this long with the VKB still gone.
+const SETTLE_MS = 800
 
 let el = null
 let session = null
@@ -24,11 +28,13 @@ const close = (submitted, key) => {
   const s = session
   if (!s) return
   session = null
+  clearTimeout(s.timer)
   el.removeEventListener('input', s.onInput)
   el.removeEventListener('keydown', s.onKey)
   el.removeEventListener('keyup', s.onKeyUp)
   el.removeEventListener('blur', s.onBlur)
   document.removeEventListener('keyboardStateChange', s.onVkb)
+  window.removeEventListener('focus', s.onPageFocus)
   el.blur()
   el.style.display = 'none'
   if (s.onClose) s.onClose(!!submitted, key || '')
@@ -77,16 +83,29 @@ export const openNativeInput = ({ value = '', password = false, maxLength, rect,
     }
   }
   s.onKeyUp = (e) => e.stopPropagation()
-  s.onBlur = () => close(false)
+  s.settle = () => {
+    s.held = true
+    clearTimeout(s.timer)
+    s.timer = setTimeout(() => {
+      if (document.hasFocus()) close(false)
+    }, SETTLE_MS)
+  }
+  s.onBlur = () => (document.hasFocus() ? close(false) : s.settle())
   // webOS closes its keyboard without blurring the field.
   s.onVkb = (e) => {
-    if (!(e.detail && e.detail.visibility)) close(false)
+    if (!(e.detail && e.detail.visibility)) return s.settle()
+    s.held = false
+    clearTimeout(s.timer)
+  }
+  s.onPageFocus = () => {
+    if (s.held) s.settle()
   }
   el.addEventListener('input', s.onInput)
   el.addEventListener('keydown', s.onKey)
   el.addEventListener('keyup', s.onKeyUp)
   el.addEventListener('blur', s.onBlur)
   document.addEventListener('keyboardStateChange', s.onVkb)
+  window.addEventListener('focus', s.onPageFocus)
   session = s
   el.focus()
   try {

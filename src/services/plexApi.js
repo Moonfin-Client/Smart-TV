@@ -7,7 +7,7 @@ import {classifyError} from '../utils/connectionErrors';
 import {
 	PLEX_FAVORITE_RATING, PLEX_GENRE_PREFIX, PLEX_PERSON_PREFIX, PLEX_SECTION_PREFIX, PLEX_STUDIO_PREFIX, PLEX_TYPE_NUMBERS,
 	epoch, list, plexAdditionalParts, plexItems, plexItemsResult, plexItemToJellyfin, plexKeyOf, plexPartItem, plexPartOf,
-	plexPersonToJellyfin, plexSectionToView, plexSourceOf, plexVersion
+	plexPersonToJellyfin, plexSectionToView, plexSourceOf, plexVersion, PLEX_FOLDER_PREFIX, plexFolderOf, plexFolderToJellyfin
 } from './plexMapper';
 import {PREFIXED_ID, plexImageUrl, plexQuery, trimSlash, withPlexToken} from '../utils/plexUrls';
 import {findPlexMoonbase} from './plexMoonbase';
@@ -326,6 +326,35 @@ export const createPlexApi = ({getBaseUrl, getToken, getUserId, getDeviceInfo, g
 	// Plex keeps one watched state and rating for a movie split over several files, so a file's id stands for the movie.
 	const keyOf = (itemId) => plexPartOf(itemId)?.key ?? itemId;
 
+	// Plex can't look a folder up by its id, so every folder listed is kept for getItem.
+	const readFolder = async (section, dir, parentId) => {
+		const state = here();
+		const folders = state.folders || (state.folders = {});
+		const result = await container(`/library/sections/${section}/folder`, dir == null ? {} : {parent: dir});
+		const entries = [];
+		list(result.Metadata).forEach((m) => {
+			if (!m || typeof m !== 'object') return;
+			const child = /[?&]parent=(\d+)/.exec(String(m.key || ''));
+			if (m.ratingKey != null) entries.push(plexItemToJellyfin(m));
+			else if (child) {
+				const id = `${PLEX_FOLDER_PREFIX}${section}-${child[1]}`;
+				entries.push(folders[id] = plexFolderToJellyfin(id, typeof m.title === 'string' ? m.title : '', parentId));
+			}
+		});
+		return entries;
+	};
+
+	// This reads one level of a library's folders. Plex lists the subfolders ahead of the files and keeps its own order whatever
+	// sort is asked for. Types and paging apply here, and later pages of a folder reuse its first read.
+	const folderItems = async ({section, dir}, includeItemTypes, excludeItemTypes, startIndex, limit) => {
+		const state = here();
+		const parentId = dir == null ? `${PLEX_SECTION_PREFIX}${section}` : `${PLEX_FOLDER_PREFIX}${section}-${dir}`;
+		const last = state.lastFolder;
+		const entries = startIndex > 0 && last && last.id === parentId ? last.entries : await readFolder(section, dir, parentId);
+		state.lastFolder = {id: parentId, entries};
+		return page(ofTypes(entries, includeItemTypes).filter((item) => !excludeItemTypes.includes(item.Type)), startIndex, limit);
+	};
+
 	const getItems = async (q = {}) => {
 		const includeItemTypes = splitList(q.IncludeItemTypes);
 		const excludeItemTypes = splitList(q.ExcludeItemTypes);
@@ -373,6 +402,16 @@ export const createPlexApi = ({getBaseUrl, getToken, getUserId, getDeviceInfo, g
 
 		// An artist's albums are its children and its tracks are its leaves.
 		const parent = artistIds[0] || q.ParentId || null;
+
+		// A library browsed one level at a time goes through its folders on disk.
+		const folderSection = flag(q.Recursive) === false ? plexKeyOf(parent, PLEX_SECTION_PREFIX) : null;
+		const folder = plexFolderOf(parent) || (folderSection ? {section: folderSection, dir: null} : null);
+		if (folder) {
+			// Plex's folder list takes no filters, so a filtered one answers with nothing too.
+			const filtered = filters.length > 0 || isFavorite || isHd != null || is4K != null ||
+				[q.Genres, q.GenreIds, q.Studios, q.Tags, q.Years, q.OfficialRatings, q.AudioLanguages, q.SubtitleLanguages].some((v) => splitList(v).length);
+			return filtered ? plexItemsResult([]) : folderItems(folder, includeItemTypes, excludeItemTypes, startIndex, limit);
+		}
 
 		// A search across every library goes through Plex's hub search, which also lists titles it matched through their
 		// cast, artist or genre. Those carry a reason and are left out, so only titles that match the query stay.
@@ -466,6 +505,9 @@ export const createPlexApi = ({getBaseUrl, getToken, getUserId, getDeviceInfo, g
 			if (!section) throw notFound(`Plex library ${sectionKey}`);
 			return plexSectionToView(section);
 		}
+		// A folder not listed yet only knows its library.
+		const folder = plexFolderOf(itemId);
+		if (folder) return (state.folders && state.folders[itemId]) || plexFolderToJellyfin(itemId, '', `${PLEX_SECTION_PREFIX}${folder.section}`);
 		const personKey = plexKeyOf(itemId, PLEX_PERSON_PREFIX);
 		if (personKey) {
 			const person = first((await container(`/library/people/${personKey}`)).Directory);
@@ -605,11 +647,20 @@ export const createPlexApi = ({getBaseUrl, getToken, getUserId, getDeviceInfo, g
 
 	const decide = async (transcoder, query, itemId) => {
 		const decision = await container(`${transcoder}/decision`, query, {timeoutMs: PLAYBACK_TIMEOUT_MS});
-		const decided = first(first(first(decision.Metadata)?.Media)?.Part)?.decision;
+		const decidedPart = first(first(first(decision.Metadata)?.Media)?.Part);
+		const decided = decidedPart?.decision;
 		if (decided !== 'directplay' && decided !== 'transcode') {
-			throw new Error(decision.generalDecisionText || `Plex can't play item ${itemId}`);
+			// The general text only says it can't play, and the transcode one says why the conversion was turned down.
+			const general = decision.generalDecisionText || `Plex can't play item ${itemId}`;
+			const why = decision.transcodeDecisionText;
+			throw Object.assign(new Error(why ? `${general} ${why}` : general), {refused: true, reason: why || general});
 		}
-		return {directPlay: decided === 'directplay', why: decision.directPlayDecisionText || null};
+		const videoDecision = list(decidedPart?.Stream).find((s) => s && s.streamType === 1)?.decision;
+		return {
+			directPlay: decided === 'directplay',
+			videoDirect: decided === 'directplay' || videoDecision === 'copy',
+			why: decision.directPlayDecisionText || null
+		};
 	};
 
 	const livePlaybackInfo = async (itemId, channel, request) => {
@@ -732,7 +783,19 @@ export const createPlexApi = ({getBaseUrl, getToken, getUserId, getDeviceInfo, g
 			'X-Plex-Session-Identifier': session
 		};
 		// Plex can refuse a start whose session has no decision of its own.
-		if (!directPlay) await decide(transcoder, start, itemId);
+		let videoDirect = false;
+		if (!directPlay) {
+			try {
+				({videoDirect} = await decide(transcoder, start, itemId));
+			} catch (err) {
+				// Plex keeps the subtitle stored on the part, so a burn it turned down would leave the title refused until
+				// the subtitle is changed on another client. The one Plex had goes back.
+				if (err.refused && burnSubtitle && subtitleIndex != null) {
+					await send(`/library/parts/${part.id}`, {method: 'PUT', query: {allParts: 1, subtitleStreamID: selected(3)?.id ?? 0}}).catch(() => {});
+				}
+				throw err;
+			}
+		}
 		if (parts.length > 1) {
 			spans[session] = {
 				key,
@@ -760,6 +823,7 @@ export const createPlexApi = ({getBaseUrl, getToken, getUserId, getDeviceInfo, g
 			result.TranscodingSubProtocol = 'hls';
 			result.TranscodingContainer = 'ts';
 			result.TranscodeReasons = why ? [why] : [];
+			result.IsVideoDirect = videoDirect;
 			if (burnSubtitle) {
 				result.MediaStreams = result.MediaStreams.map((stream) => (stream.Type === 'Subtitle' && stream.Index === shownSubtitle
 					? {...stream, DeliveryMethod: 'Encode'}

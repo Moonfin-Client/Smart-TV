@@ -10,6 +10,20 @@ export const MEDIA_STATUS = {
 	DELETED: 7
 };
 
+// Adult titles, going by TMDB's flag or these words.
+const NSFW_PATTERNS = [
+	/\bsex\b/i, /sexual/i, /\bporn\b/i, /erotic/i, /\bnude\b/i, /nudity/i,
+	/\bxxx\b/i, /adult film/i, /prostitute/i, /stripper/i, /\bescort\b/i,
+	/seduction/i, /\baffair\b/i, /threesome/i, /\borgy\b/i, /kinky/i,
+	/fetish/i, /\bbdsm\b/i, /dominatrix/i
+];
+export const isNsfw = (item) =>
+	!!item?.adult || NSFW_PATTERNS.some((p) => p.test(`${item?.title || item?.name || ''} ${item?.overview || ''}`));
+
+// A title Seerr blocks, or an adult one, which no list of Seerr's titles shows.
+export const hiddenSeerrItem = (item) =>
+	item?.mediaInfo?.status === MEDIA_STATUS.BLOCKLISTED || item?.mediaInfo?.status4k === MEDIA_STATUS.BLOCKLISTED || isNsfw(item);
+
 export const REQUEST_STATUS = {
 	PENDING: 1,
 	APPROVED: 2,
@@ -86,6 +100,8 @@ export const getRequestStatusInfo = (req) => {
 };
 
 export const getIssueStatusInfo = (issue) => {
+	// Silo's admin can dismiss an issue, which closes it without a fix.
+	if (issue.dismissed) return {label: $L('Dismissed'), color: 'muted'};
 	return issue.status === ISSUE_STATUS.OPEN
 		? {label: $L('Open'), color: 'pending'}
 		: {label: $L('Resolved'), color: 'available'};

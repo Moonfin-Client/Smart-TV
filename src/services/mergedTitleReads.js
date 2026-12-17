@@ -150,3 +150,14 @@ export const findEveryCopy = async (item, waitMs = FIND_WAIT_MS) => {
 		clearTimeout(timer);
 	}
 };
+
+// The copies of `item`'s title on every server but those in `except`. Each server is searched for the title's name and
+// what shares an id with it is kept, which is far lighter than reading every title, so any TV can do it.
+export const findCopiesOf = async (item, except = []) => {
+	const keys = titleMatchKeys(item);
+	if (!LOOKUPS[item?.Type] || !item.Name || !keys.length) return [];
+	const found = await connectionPool.executeAll((api, server) => (except.indexOf(server.serverId) >= 0 || !api.search
+		? []
+		: api.search(item.Name, 20, item.Type).then((result) => result?.Items || []))).catch(() => []);
+	return found.filter((copy) => titleMatchKeys(copy).some((key) => keys.indexOf(key) >= 0));
+};

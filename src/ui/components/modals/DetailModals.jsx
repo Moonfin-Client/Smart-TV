@@ -9,6 +9,7 @@ import SeerrSheets from './SeerrSheets.jsx'
 import SubtitleSearch from './SubtitleSearch.jsx'
 import TrailerPicker from './TrailerPicker.jsx'
 import ReviewDialog from './ReviewDialog.jsx'
+import CollectionRequestSheet from './CollectionRequestSheet.jsx'
 import OverflowMenu from './OverflowMenu.jsx'
 import Keyboard from '../Keyboard.jsx'
 import { OverNav } from '../../layers.jsx'
@@ -32,13 +33,18 @@ import {
 import { saveAudioPref, saveSubtitlePref } from '../../../services/subtitlePrefs.js'
 import { fromServerStream } from '../../../utils/seriesTrackPrefs.js'
 import { audioTrackDetail, isExternalSubtitleStream, numberedTrackName, subtitleTrackDetail } from '../../../utils/trackLabels.js'
-import { clampRating, clearedRatingPatch, displayRatingLikes, numericRatingPatch, personalRatingOf, starsFromRating, thumbRatingPatch } from '../../../utils/personalRating.js'
+import {
+  clearedRatingPatch, displayRatingLikes, formatPersonalRatingNumber, numericRatingPatch,
+  personalRatingMaxDecimals, personalRatingOf, snapPersonalRatingToGrid, starsFromRating, stepPersonalRating, thumbRatingPatch,
+} from '../../../utils/personalRating.js'
 import { playedFilterOptions, playlistSortOptions, PLAYLIST_SORT_RANDOM, SORT_DIR_ASC, SORT_DIR_DESC } from '../../../utils/playlistSortFilter.js'
 import { getStore, toast } from '../../../state/store.js'
 import { freshOtherOwners, ownersCoverServer, sharedDeleteText } from '../../../services/recordingOwners.js'
 import * as settings from '../../../state/settings.js'
+import { browseRefresh } from '../../../state/browseCache.js'
 import { parseHiddenMap } from '../../../state/homeRows.js'
 import { router } from '../../../app/router.js'
+import { detailsData } from '../../../state/libraryRoutes.js'
 import { collectionSortOptions } from '../../../pages/Details/nouveau/nouveauCollectionSort.js'
 import { TRANSCODE_QUALITIES } from '../../../pages/Details/detailsMedia.js'
 import { fetchItem, loadTrailerChoices } from '../../../pages/Details/load.js'
@@ -56,17 +62,35 @@ const describeError = (err) => {
   if (status) return `HTTP ${status}`
   return (err && err.message) || 'HTTP error'
 }
-// Emby, Plex and Silo take an item off resume and keep its progress. Jellyfin can only clear the
-// play state, and audio is always cleared. A watched item keeps its watched state and play count,
-// so the hide on this device is all it gets there.
-const hideFromResume = (a, item, serverType) => {
-  const audio = item.Type === 'Audio' || item.Type === 'AudioBook' || item.MediaType === 'Audio'
-  if (serverType === 'silo') return a.hideFromResume(item.Id, item).catch(() => {})
-  if ((serverType === 'emby' || serverType === 'plex') && !audio) return a.hideFromResume(item.Id).catch(() => {})
-  if (item.UserData && item.UserData.Played) return Promise.resolve()
-  return a.setWatched(item.Id, false).catch(() => {})
+// Silo's own hide holds on every device and keeps the resume point, so Home reads its rows again and
+// nothing is kept on this device. When Silo can't hide it, the hide on this device stands in.
+const hiddenBySilo = async (serverType, hide) => {
+  if (serverType !== 'silo') return false
+  const account = `${getUserId()}@${getServerUrl()}`
+  try {
+    await hide()
+  } catch (e) {
+    // Another account signed in meanwhile: its hidden lists aren't the ones this hide was for.
+    if (`${getUserId()}@${getServerUrl()}` !== account) return true
+    console.warn('[menu] Silo hide failed, hiding on this device:', describeError(e))
+    return false
+  }
+  browseRefresh({ continueWatching: true })
+  return true
 }
-const hideFromNextUp = (a, item, serverType) => (serverType === 'silo' ? a.hideFromNextUp(item).catch(() => {}) : hideFromResume(a, item, serverType))
+// Emby and Plex take an item off resume and keep its progress. Jellyfin can only clear the play
+// state, and audio is always cleared. A watched item keeps its watched state and play count, so the
+// hide on this device is all it gets there, as on Silo when its own hide failed.
+const isAudio = (item) => item.Type === 'Audio' || item.Type === 'AudioBook' || item.MediaType === 'Audio'
+// Quiet unless told otherwise, since the hide on this device covers a failure.
+const hideFromResume = (a, item, serverType, quiet = true) => {
+  if (serverType === 'silo') return Promise.resolve()
+  if ((serverType === 'emby' || serverType === 'plex') && !isAudio(item)) return a.hideFromResume(item.Id).catch(() => {})
+  if (item.UserData && item.UserData.Played) return Promise.resolve()
+  return a.setWatched(item.Id, false).catch((e) => {
+    if (!quiet) throw e
+  })
+}
 // The card menu, Seerr's sheets, the trailer picker, a review and Genres and Tags draw over the
 // nav. The other dialogs sit in the details page's own layer, under it.
 const OVER_NAV = { menu: true, seerr: true, trailers: true }
@@ -163,6 +187,7 @@ export default function DetailModals(props) {
         collectionMemberships: m.collections,
         isContinueWatchingOrNextUp: Boolean(ctx.isContinueWatchingOrNextUp),
         playImmediately: Boolean(ctx.playImmediately),
+        onScreen: router.state.path,
       })
     const actions = actionsOf()
     if (!actions.length) return false
@@ -197,22 +222,34 @@ export default function DetailModals(props) {
   }
   const runMenuAction = async (id, item, ctx, m) => {
     const ud = item.UserData || {}
-    const s = settings.all()
-    const hide = (stored, key) => JSON.stringify({ ...parseHiddenMap(stored), [key]: new Date().toISOString() })
+    // Read as it's written: Silo's hide is awaited first, and another hide or a sync can land meanwhile.
+    const hide = (name, key) => JSON.stringify({ ...parseHiddenMap(settings.get(name)), [key]: new Date().toISOString() })
     try {
-      if (id === 'play') p.playCard(item)
+      if (id === 'play' || id === 'restart') p.playCard(item, id === 'restart')
       else if (id === 'viewDetails') p.open(item)
-      else if (id === 'watched') await api.setWatched(item.Id, !ud.Played)
+      else if (id === 'markWatched' || id === 'markUnwatched') await api.setWatched(item.Id, id === 'markWatched')
       else if (id === 'favorite') await api.setFavorite(item.Id, !ud.IsFavorite)
       else if (id === 'hideContinueWatching') {
-        settings.set('hiddenContinueWatchingItems', hide(s.hiddenContinueWatchingItems, item.SeriesId || item.Id))
-        await hideFromResume(api, item, item._serverType || getServerType())
+        const type = item._serverType || getServerType()
+        if (!(await hiddenBySilo(type, () => api.hideFromResume(item.Id, item)))) {
+          settings.set('hiddenContinueWatchingItems', hide('hiddenContinueWatchingItems', item.SeriesId || item.Id))
+          // Home's rows filter this device's list, so they read again before the server answers.
+          browseRefresh({ continueWatching: true })
+          // Continue Listening has no list on this device, so it reads again once the server has
+          // cleared the play state, and a failed clear is reported so it can be tried again.
+          await hideFromResume(api, item, type, !isAudio(item))
+          if (isAudio(item)) browseRefresh({ continueWatching: true })
+        }
       } else if (id === 'hideNextUp') {
-        settings.update({
-          hiddenNextUpSeries: hide(s.hiddenNextUpSeries, item.SeriesId),
-          hiddenContinueWatchingItems: hide(s.hiddenContinueWatchingItems, item.SeriesId),
-        })
-        await hideFromNextUp(api, item, item._serverType || getServerType())
+        const type = item._serverType || getServerType()
+        if (!(await hiddenBySilo(type, () => api.hideFromNextUp(item)))) {
+          settings.update({
+            hiddenNextUpSeries: hide('hiddenNextUpSeries', item.SeriesId),
+            hiddenContinueWatchingItems: hide('hiddenContinueWatchingItems', item.SeriesId),
+          })
+          browseRefresh({ continueWatching: true })
+          await hideFromResume(api, item, type)
+        }
       } else if (id === 'addToCollection') h.openAddTo('collection', item)
       else if (id === 'addToPlaylist') h.openAddTo('playlist', item)
       else if (id === 'removeFromCollection') {
@@ -234,6 +271,7 @@ export default function DetailModals(props) {
         h.openIdentify(tvChild ? { Id: item.SeriesId, Type: 'Series', Name: item.SeriesName, ProductionYear: null } : item)
       } else if (id === 'changeArtwork') h.openArtwork(item)
       else if (id === 'goToSeries') router.to(`/details/${item.SeriesId}`)
+      else if (id === 'goToSeason') router.to(`/details/${item.SeasonId}`, detailsData(item))
     } catch (e) {
       toast($L('Action failed: {err}').replace('{err}', (e && e.message) || ''))
     }
@@ -346,14 +384,11 @@ export default function DetailModals(props) {
         variant: 'track',
         title: $L('Select Version'),
         items: it.MediaSources.map((src, i) => {
-          const video = streamsOf(src, 'Video')[0]
-          const w = video && video.Width
-          const res = w >= 3800 ? '4K' : w >= 1900 ? '1080p' : w >= 1260 ? '720p' : w ? `${w}p` : ''
           const rate = src.Bitrate ? `${(src.Bitrate / 1000000).toFixed(1)} Mbps` : ''
           return {
             id: String(i), label: src.Name || `${$L('Version')} ${i + 1}`,
             detail: [
-              res, (src.Container || '').toUpperCase(), rate, src.RunTimeTicks > 0 ? formatPlaybackDuration(src.RunTimeTicks / 1e7) : '', formatFileSize(src.Size),
+              (src.Container || '').toUpperCase(), rate, src.RunTimeTicks > 0 ? formatPlaybackDuration(src.RunTimeTicks / 1e7) : '', formatFileSize(src.Size),
             ].filter(Boolean).join(' · '),
             selected: i === tr.version,
           }
@@ -436,7 +471,7 @@ export default function DetailModals(props) {
       toSubtitleLanguage(s.subtitleLanguage, cur && cur.Language, audios[tracks.audio] && audios[tracks.audio].Language, subs[0] && subs[0].Language),
     )
     subCtx = { item, version: tracks.version }
-    raise('subsearch', { itemId: item.Id, languages })
+    raise('subsearch', { itemId: item.Id, mediaSourceId: ms && ms.Id, languages })
   }
   // The server saves the file and only then lists it, so the new track is waited for.
   const onRemoteSubtitlePick = async (result) => {
@@ -445,7 +480,7 @@ export default function DetailModals(props) {
     const old = subsOf(item).map((x) => x.Index)
     await api.downloadRemoteSubtitle(item.Id, result.id)
     const appeared = await pollForSubtitleAppearance(async () => {
-      const position = subsOf((await api.getItemMediaInfo(item.Id)) || {}).findIndex((x) => old.indexOf(x.Index) < 0)
+      const position = subsOf((await api.getItemMediaInfo(item.Id, { subtitles: true })) || {}).findIndex((x) => old.indexOf(x.Index) < 0)
       return position >= 0 ? { position } : null
     })
     if (!appeared) return remoteSubtitleNotAppearedMessage()
@@ -467,14 +502,16 @@ export default function DetailModals(props) {
     raise('trailers', { choices, item })
   }
 
-  // Rate: thumbs, half stars or a score out of ten, all saved to the same score.
-  h.openRating = (item, style) => {
+  // Rate: thumbs, stars or a score out of ten at the configured interval, all saved to the same score.
+  h.openRating = (item, style, intervals) => {
     const ud = item.UserData || {}
-    const draft = { v: clampRating(personalRatingOf(ud) == null ? 0 : personalRatingOf(ud)) }
+    const maxDecimals = personalRatingMaxDecimals(style, intervals)
+    const draft = { v: snapPersonalRatingToGrid(personalRatingOf(ud), style, intervals) }
     const spec = () => {
       const base = {
         kind: 'rating', title: $L('Rate'), style, likes: displayRatingLikes(ud), stars: starsFromRating(draft.v),
-        scoreLabel: $L('{rating} / 10').replace('{rating}', draft.v), hint: $L('{rating} / 5').replace('{rating}', starsFromRating(draft.v)),
+        scoreLabel: $L('{rating} / 10').replace('{rating}', formatPersonalRatingNumber(draft.v, maxDecimals)),
+        hint: $L('{rating} / 5').replace('{rating}', formatPersonalRatingNumber(starsFromRating(draft.v), maxDecimals)),
       }
       const buttons = [{ id: 'cancel', label: $L('Cancel') }]
       if (style !== 'thumbs') buttons.push({ id: 'save', label: $L('Save') })
@@ -494,7 +531,7 @@ export default function DetailModals(props) {
     show('dialog', {
       dialog: spec(),
       onAdjust: (d) => {
-        draft.v = clampRating(draft.v + d * 0.5)
+        draft.v = stepPersonalRating(draft.v, style, intervals, d > 0)
         setDialog({ ...spec(), initial: 'stars' })
       },
       onPick: (id) => {
@@ -502,7 +539,7 @@ export default function DetailModals(props) {
         if (id === 'like' || id === 'dislike') return save(thumbRatingPatch(id === 'like'), () => api.setRating(item.Id, id === 'like'))
         if (id === 'clear') return save(clearedRatingPatch(), () => api.clearRating(item.Id))
         if (id === 'down' || id === 'up') {
-          draft.v = clampRating(id === 'up' ? Math.floor(draft.v) + 1 : Math.ceil(draft.v) - 1)
+          draft.v = stepPersonalRating(draft.v, style, intervals, id === 'up')
           setDialog({ ...spec(), initial: id })
           return
         }
@@ -686,6 +723,7 @@ export default function DetailModals(props) {
   }
 
   h.openReview = (review) => raise('review', { review }, true)
+  h.openCollectionRequest = (request) => raise('collectionRequest', { request }, true)
 
   // A person's Display Options: how their credits sort, and whether one title's roles group.
   h.openPersonDisplay = () => {
@@ -848,7 +886,7 @@ export default function DetailModals(props) {
         />
       </Match>
       <Match when={mode() === 'subsearch'}>
-        <SubtitleSearch ref={ref} variant="details" itemId={a().itemId} languages={a().languages} onRemoteSubtitlePick={onRemoteSubtitlePick} onSubtitleSearchClose={close} />
+        <SubtitleSearch ref={ref} variant="details" itemId={a().itemId} mediaSourceId={a().mediaSourceId} languages={a().languages} onRemoteSubtitlePick={onRemoteSubtitlePick} onSubtitleSearchClose={close} />
       </Match>
       <Match when={mode() === 'more'}>
         <OverflowMenu
@@ -865,6 +903,9 @@ export default function DetailModals(props) {
       </Match>
       <Match when={mode() === 'review'}>
         <ReviewDialog ref={ref} review={a().review} onReviewClose={close} />
+      </Match>
+      <Match when={mode() === 'collectionRequest'}>
+        <CollectionRequestSheet ref={ref} request={a().request} onSheetClose={close} onSheetDone={() => p.onItemRefreshed && p.onItemRefreshed()} />
       </Match>
       <Match when={mode() === 'trailers'}>
         <TrailerPicker

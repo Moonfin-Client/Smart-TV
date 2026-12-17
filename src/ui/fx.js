@@ -44,4 +44,12 @@ export const tx = (spec) => {
   return out
 }
 
+// Moves one prop of a node to a value. node.animate() starts beside an animation still running on that
+// prop, and the older one wins until it ends. This one is stopped by the next ease or write instead.
+export const ease = (node, prop, to, timing) => {
+  node.transition = { [prop]: timing }
+  node[prop] = to
+  node.transition = undefined
+}
+
 export const EASE_OUT = 'cubic-bezier(0.33, 1, 0.68, 1)'

@@ -43,19 +43,21 @@ const ICONS = {
 const navHint = (withBack) =>
   ['◀ ▶ ' + $L('Navigate'), 'OK ' + $L('Menu')].concat(withBack ? [$L('Back') + ' ' + $L('Close')] : []).join('   ')
 
-let styled = false
+// One style sheet, written again on each open so a theme picked since restyles the reader.
+let style = null
 const ensureStyle = () => {
-  if (styled) return
-  styled = true
   const t = theme()
   const css = (c) => {
     const v = String(c).replace('#', '')
     const a = v.length > 6 ? parseInt(v.slice(6, 8), 16) / 255 : 1
     return 'rgba(' + parseInt(v.slice(0, 2), 16) + ',' + parseInt(v.slice(2, 4), 16) + ',' + parseInt(v.slice(4, 6), 16) + ',' + a.toFixed(3) + ')'
   }
-  const style = document.createElement('style')
-  style.textContent = readerCss({ accent: css(t.accent), accentA30: css(t.accentA(0.3)), onSurface: css(t.onSurface) })
-  document.head.appendChild(style)
+  const text = readerCss({ accent: css(t.accent), accentA30: css(t.accentA(0.3)), onSurface: css(t.onSurface) })
+  if (!style) {
+    style = document.createElement('style')
+    document.head.appendChild(style)
+  }
+  if (style.textContent !== text) style.textContent = text
 }
 
 // Reader sizes are set for a 960 by 540 page and scaled up to the screen.

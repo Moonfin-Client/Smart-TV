@@ -1,12 +1,15 @@
-import { Index, createMemo, createSignal } from 'solid-js'
+import { Index, createEffect, createMemo, createSignal, on } from 'solid-js'
 import { textWidth } from './measure.js'
+import { retainedIndex } from './keyed.js'
 import { themeSpacing, uiFont } from '../../text.js'
 import { hex } from '../../color.js'
 import { shadowColor } from '../../theme.js'
+import { pointerFocus } from '../../../app/pointer.js'
 
 // The details tab bar: pills butted together on one translucent track, the open tab filled with
-// the accent, the focused one ringed. A bar wider than the page scrolls inside its outline by the
-// least that shows the whole tab. With Expanded Tabs on, focus opens the tab it lands on.
+// the theme's buttonActive, the focused one ringed. A bar wider than the page scrolls inside its
+// outline by the least that shows the whole tab. With Expanded Tabs on, focus opens the tab it
+// lands on.
 //
 // Props: `tabs` [{id, label}], `active` (the open tab's id), `maxW`, `tokens`, `x`, `y`. Calls
 // onTabFocus(id) on each move, onTabEnter(id) on Enter and onTabsEdge('right') off the last tab.
@@ -56,6 +59,13 @@ export default function TabBar(props) {
     const tab = current()
     if (tab && props.onTabFocus) props.onTabFocus(tab.id)
   }
+  // Focus stays on its tab when tabs land or leave around it.
+  createEffect(
+    on(tabs, (list, before) => {
+      setCur(retainedIndex(list, before, cur()))
+      reveal()
+    }),
+  )
   const move = (d) => {
     const next = cur() + d
     if (next < 0 || next >= tabs().length) return false
@@ -64,9 +74,19 @@ export default function TabBar(props) {
     notify()
     return true
   }
+  // The Magic Remote's cursor focuses the tab under it, and OK then opens it (app/pointer.js).
+  let self
+  const point = (i) => {
+    pointerFocus(self)
+    if (cur() !== i) {
+      setCur(i)
+      reveal()
+    }
+  }
   return (
     <view
       ref={(n) => {
+        self = n
         n.current = current
         n.select = (id) => {
           const i = tabs().findIndex((tab) => tab.id === id)
@@ -104,9 +124,9 @@ export default function TabBar(props) {
         <view x={-scroll()} width={inner()} height={63}>
           <view width={inner()} height={63}>
             <Index each={pills()}>
-              {(p) => (
-                <view x={p().x} y={4} width={p().w} height={PILL_H}>
-                  <view width={p().w} height={PILL_H} borderRadius={square() ? 0 : 27.5} color={p().on ? t().accent : '#00000000'} />
+              {(p, i) => (
+                <view x={p().x} y={4} width={p().w} height={PILL_H} onPointerOver={() => point(i)}>
+                  <view width={p().w} height={PILL_H} borderRadius={square() ? 0 : 27.5} color={p().on ? t().buttonActive || t().accent : '#00000000'} />
                   <text
                     x={25}
                     y={15.7}
@@ -114,7 +134,7 @@ export default function TabBar(props) {
                     fontSize={19}
                     lineHeight={26.6}
                     letterSpacing={themeSpacing()}
-                    color={p().on ? t().onAccent : t().os(0.75)}
+                    color={p().on ? t().onButtonActive || t().onAccent : t().os(0.75)}
                   >
                     {p().label}
                   </text>

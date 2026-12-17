@@ -8,7 +8,7 @@ import {
 	siloProgressToUserData, siloSortFor, siloStudioNameOf, siloTypeOfId, siloTypesForQuery, siloWantsRandom, splitList, SILO_SUPPORTED_TYPES
 } from './siloMapper';
 import {createSiloPager, siloPage, siloPageSignature} from './siloPager';
-
+import {SILO_STORED_SUBTITLES_KEY} from './siloMediaSources';
 import {createSiloShuffles} from './siloShuffles';
 import {shuffled as shuffle} from '../utils/shuffled';
 import {siloSectionTitle} from '../utils/siloSectionTitle';
@@ -24,6 +24,9 @@ const FILTERED_LIST_TTL = 2 * 60 * 1000;
 const FILTERED_LIST_MAX = 4;
 const READ_ALL_CHUNK = 1000;
 const LIST_READ_TTL = 10 * 1000;
+const STORED_SUBTITLES_TIMEOUT_MS = 5000;
+// How long a multi-episode file's detail waits for its season row's range, name and overview.
+const SEASON_ROW_TIMEOUT_MS = 2000;
 
 const empty = (startIndex) => ({Items: [], TotalRecordCount: 0, StartIndex: startIndex || 0});
 
@@ -153,6 +156,7 @@ export const createSiloItems = ({call, images, getConfiguration, mediaSources, g
 	const map = (raw, extra) => siloItemToBaseItem(raw, {images, mediaSources, ...extra});
 
 	const details = keptReads(LIST_READ_TTL, 32);
+	const storedReads = keptReads(LIST_READ_TTL, 32);
 	const seasonLists = keptReads(LIST_READ_TTL, 16);
 	const episodeLists = keptReads(LIST_READ_TTL, 32);
 	const viewsRead = keptReads(5 * 60 * 1000);
@@ -166,6 +170,7 @@ export const createSiloItems = ({call, images, getConfiguration, mediaSources, g
 	// The caches of this profile's catalog and home, dropped when something they show changes.
 	const forgetAll = () => {
 		details.forget();
+		storedReads.forget();
 		seasonLists.forget();
 		episodeLists.forget();
 		filteredLists.clear();
@@ -374,7 +379,11 @@ export const createSiloItems = ({call, images, getConfiguration, mediaSources, g
 			`${CATALOG}/items/${encodeURIComponent(seasonId)}/episodes`,
 			{query: {image_size: SILO_LIST_IMAGE_SIZE}}
 		))));
-		return raw.map((episode) => map(episode, {type: 'episode', series})).filter(Boolean);
+		return raw.map((episode) => map(episode, {type: 'episode', series})).filter(Boolean).map((episode) => {
+			if (episode.SeasonId == null) episode.SeasonId = seasonId;
+			if (episode.ParentId == null) episode.ParentId = seasonId;
+			return episode;
+		});
 	};
 
 	const getEpisodes = async (seriesId, seasonId = null) => {
@@ -481,15 +490,62 @@ export const createSiloItems = ({call, images, getConfiguration, mediaSources, g
 
 	const person = async (personId) => siloPersonToBaseItem(await call(`${CATALOG}/people/${encodeURIComponent(personId)}`), register);
 
-	const getItem = async (itemId, mediaSourceId = null) => {
+	// The subtitles Silo keeps beside a file, oldest first as the playback plan numbers them. They're an extra, so none
+	// when they can't be read in a few seconds.
+	const storedSubtitles = (fileId) => storedReads.get(String(fileId), () =>
+		call(`/api/v2/subtitles/${encodeURIComponent(fileId)}`, {timeoutMs: STORED_SUBTITLES_TIMEOUT_MS})
+	).then((json) => (Array.isArray(json?.subtitles) ? copy(json.subtitles) : []), () => []);
+
+	const addStoredSubtitles = (versions) => Promise.all(versions.filter((v) => v?.file_id != null).map(async (version) => {
+		version[SILO_STORED_SUBTITLES_KEY] = await storedSubtitles(version.file_id);
+	}));
+
+	// An unmatched series' seasons have plain number ids, which can't be built from the series id, so an episode's
+	// season comes from its series' season list. Without that list it still opens, only without a link to its season.
+	const addSeasonOf = async (episode) => {
+		if (!episode.SeriesId || episode.ParentIndexNumber == null) return;
+		const seasons = await getSeasons(episode.SeriesId).then((r) => r.Items, () => []);
+		const season = seasons.find((s) => s.IndexNumber === episode.ParentIndexNumber);
+		if (season) episode.SeasonId = episode.ParentId = season.Id;
+	};
+
+	// A multi-episode file's detail has only its files' range and the first episode's name and overview. The season
+	// list folds the later episodes into this row only when none has a file of its own, and names the row after each
+	// one ("Boxed In / Beekeepers", overviews joined the same way), so the detail and player take its range, name and
+	// overview. A slow or failed list doesn't hold up the detail or playback: what the detail said stays, and the list
+	// read is still kept. A Silo from before folding (silo-server#5516) lists every episode as its own row, so the
+	// range is dropped only when this list shows folding; the name and overview are taken only from a folded row,
+	// so an unfolded one keeps the detail's own (possibly translated) text.
+	const matchSeasonRow = async (episode) => {
+		let timer;
+		const late = new Promise((resolve) => { timer = setTimeout(resolve, SEASON_ROW_TIMEOUT_MS, null); });
+		const listed = seasonEpisodes(episode.SeasonId).catch(() => null);
+		const list = await Promise.race([listed, late]).finally(() => clearTimeout(timer));
+		const row = list?.find((e) => e.Id === episode.Id);
+		if (!row) return;
+		const spanned = row._silo?.spanned_episodes;
+		if (row.IndexNumberEnd != null) episode.IndexNumberEnd = row.IndexNumberEnd;
+		else if (list.some((e) => e._silo?.episode_number_end != null)) delete episode.IndexNumberEnd;
+		if (!Array.isArray(spanned) || !spanned.length) return;
+		if (row.Name) episode.Name = row.Name;
+		if (row.Overview) episode.Overview = row.Overview;
+	};
+
+	// `withStored` adds the subtitles Silo keeps beside the files, which take a request for each version.
+	const getItem = async (itemId, mediaSourceId = null, withStored = false) => {
 		const libraryId = siloLibraryIdOf(itemId);
 		if (libraryId) {
-			// A number is a library, or else a person: Silo's person ids are numbers too.
+			// Libraries, people, and the seasons and episodes of an unmatched series all have plain number ids, so
+			// they're tried in that order.
 			try {
 				return await libraryView(libraryId);
 			} catch (err) {
 				if (err.status !== 404) throw err;
-				return person(libraryId);
+			}
+			try {
+				return await person(libraryId);
+			} catch (err) {
+				if (err.status !== 404) throw err;
 			}
 		}
 		if (siloTypeOfId(itemId) === 'season') return seasonById(itemId);
@@ -498,9 +554,13 @@ export const createSiloItems = ({call, images, getConfiguration, mediaSources, g
 		const studio = siloStudioNameOf(itemId);
 		if (studio) return siloNamedItem(studio, true);
 		if (parseSiloCollectionId(itemId)) return collection(itemId);
-		const item = map(await detailJson(itemId, mediaSourceId));
+		const json = await detailJson(itemId, mediaSourceId);
+		if (withStored && Array.isArray(json?.versions)) await addStoredSubtitles(json.versions);
+		const item = map(json);
 		if (!item) throw Object.assign(new Error(`Silo item ${itemId} has a type the app can't show`), {status: 404});
 		rememberSeries(item);
+		if (item.Type === 'Episode' && item.SeasonId == null) await addSeasonOf(item);
+		if (item.Type === 'Episode' && item.IndexNumberEnd != null && item.SeasonId) await matchSeasonRow(item);
 		return withKnownLibrary(item);
 	};
 
@@ -1085,6 +1145,7 @@ export const createSiloItems = ({call, images, getConfiguration, mediaSources, g
 		detailJson,
 		// A title with one of its files read in full, for playback.
 		readItem: (itemId, fileId) => getItem(itemId, fileId),
+		storedSubtitles,
 		rememberRow: (items, libraryId) => items.forEach((item) => {
 			rememberSeries(item);
 			if (libraryId) rememberLibrary(item.Id, libraryId);
@@ -1098,9 +1159,10 @@ export const createSiloItems = ({call, images, getConfiguration, mediaSources, g
 		getAllLibraries: () => getViews(true),
 		getItems,
 		getItem: (itemId) => getItem(itemId),
-		getItemForDetail: (itemId) => getItem(itemId),
+		getItemForDetail: (itemId, {subtitles = true} = {}) => getItem(itemId, null, subtitles),
 		getItemWithChapters: (itemId) => getItem(itemId),
-		getItemMediaInfo: (itemId) => getItem(itemId),
+		// Only a wait for a downloaded subtitle asks for `subtitles`. Previews read the files alone.
+		getItemMediaInfo: (itemId, {subtitles = false} = {}) => getItem(itemId, null, subtitles),
 		getSeasons,
 		getEpisodes,
 		getAncestors,

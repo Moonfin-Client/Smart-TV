@@ -49,9 +49,7 @@ const SLIDER_TRACK_H = dp(48)
 const SLIDER_TRACK_MARGIN = dp(24)
 const MAX_TICKS = 30
 
-// [look] is the theme's settings type (faces.js rowLook), null for the stock one: [px] scales the
-// rows' text (a pixel theme's 60 percent, in the same line boxes), and [bubble] measures a value
-// bubble set in the theme's face ({size, width(text)}).
+// [look] measures a value bubble set in the theme's face (faces.js rowLook), null for stock.
 const trailWidth = (e, look) => {
   switch (e.trail) {
     case 'toggle':
@@ -100,9 +98,7 @@ const trailHeight = (e, look) => {
 // [plainCard] is a plain list item, edge to edge with no card, 72 units tall, and a [static] one
 // only heads the list under it.
 export const layoutCard = (e, look) => {
-  const px = look ? look.px : 1
-  const heading = ROW.heading * px
-  const headingLH = ROW.headingLH * px
+  const { heading, headingLH } = ROW
   const plain = e.plainCard === true
   const tight = e.tight === true
   const padX = plain ? dp(16) : ROW.padX
@@ -116,8 +112,8 @@ export const layoutCard = (e, look) => {
   const bodyW = innerW - (hasIcon ? iconBlock : 0) - trailW
   const sub = e.sub == null || e.sub === '' ? '' : String(e.sub)
   const small = e.three === true
-  const subSize = (small ? ROW.small : ROW.caption) * px
-  const subLH = e.static ? dp(16) : (small ? ROW.smallLH : ROW.captionLH) * px
+  const subSize = small ? ROW.small : ROW.caption
+  const subLH = e.static ? dp(16) : small ? ROW.smallLH : ROW.captionLH
   const titleLines = Math.max(1, lineCount(e.title, heading, 'bold', bodyW))
   const subLines = sub ? lineCount(sub, subSize, 'regular', bodyW) : 0
   let bodyH
@@ -129,8 +125,8 @@ export const layoutCard = (e, look) => {
     const pad = dp(8)
     titleY = pad
     subY = titleY + titleLines * headingLH
-    sliderValueY = subY + subLines * ROW.captionLH * px
-    sliderTrackY = sliderValueY + ROW.captionLH * px
+    sliderValueY = subY + subLines * ROW.captionLH
+    sliderTrackY = sliderValueY + ROW.captionLH
     bodyH = sliderTrackY + SLIDER_TRACK_H + pad
   } else if (e.static) {
     titleY = 0
@@ -155,10 +151,9 @@ export const layoutCard = (e, look) => {
     subY = titleY + titleLines * headingLH
     bodyH = subY + subLines * subLH + dp(8)
   } else {
-    // A pixel theme's smaller text sits lower in the same two-line row.
     bodyH = ROW.twoLine
-    titleY = px < 1 ? dp(25) : dp(19)
-    subY = titleY + headingLH + (px < 1 ? dp(10.85) : dp(5.45))
+    titleY = dp(19)
+    subY = titleY + headingLH + dp(5.45)
   }
   const iconH = hasIcon ? (plain ? dp(24) : ROW.tile) : 0
   const minH = plain && !e.static ? dp(72) - 2 : 0

@@ -10,27 +10,9 @@ import { goHome } from '../library/goHome.js'
 import { browseRefresh } from '../../../state/browseCache.js'
 import { isKidsMode } from '../../../utils/kidsMode.js'
 import { isLiveTvLibrary, librariesForNav } from '../../../utils/liveTvLibrary.js'
-import { isGameLibrary } from '../../../utils/gameLibrary.js'
+import { libraryIcon } from '../../../utils/libraryLook.js'
 import { isInGroup, state as partyState } from '../../../state/watchParty.js'
 import { friendsState } from './friends.js'
-
-const ICON_BY_COLLECTION_TYPE = {
-  movies: 'movie_rounded',
-  tvshows: 'tv_rounded',
-  music: 'music_note_rounded',
-  books: 'menu_book_rounded',
-  audiobooks: 'menu_book_rounded',
-  livetv: 'live_tv_rounded',
-  homevideos: 'photo_library_rounded',
-  photos: 'photo_library_rounded',
-  boxsets: 'collections_bookmark_rounded',
-  playlists: 'playlist_play_rounded',
-}
-
-const libraryIcon = (lib) => {
-  if (isGameLibrary(lib.Id, lib.CollectionType, lib.Name)) return 'icons/nav_sports_esports.webp'
-  return `icons/nav_${ICON_BY_COLLECTION_TYPE[(lib.CollectionType || '').toLowerCase()] || 'video_library_rounded'}.webp`
-}
 
 // `store` is read so a computed that calls this re-runs when the libraries, Seerr or the settings
 // change, and `friendsTick` is a count the style bumps on onFriendsChange, so the Friends button
@@ -49,7 +31,7 @@ export const navVisibility = (store, friendsTick = 0, prefs = null) => {
     showGenres: s.showGenresButton !== false,
     showFavorites: s.showFavoritesButton !== false,
     showLiveTv,
-    showSeerr: !kids && !!seerr.enabled && s.showSeerrButton !== false,
+    showSeerr: !kids && !!(seerr.enabled || seerr.issuesOnly) && s.showSeerrButton !== false,
     showCalendar: !kids && s.showCalendarButton !== false && !!(seerr.pluginInfo && seerr.pluginInfo.calendarAvailable === true),
     showSyncPlay: !kids && s.syncplayEnabled !== false && s.showSyncPlayButton !== false,
     navLibraries,
@@ -57,7 +39,7 @@ export const navVisibility = (store, friendsTick = 0, prefs = null) => {
     showMessages: s.showServerMessagesButton === true && shell.messages > 0,
     // Only where the Achievement Badges plugin has friends switched on, so it never takes a color
     // slot for a button that can't open.
-    showFriends: !kids && friends.social && s.showFriendsButton === true,
+    showFriends: friends.social && s.showFriendsButton === true,
     friendsBadge: friends.badge,
     librariesIndividually: s.showLibrariesIndividually === true,
     seerrLabel: seerr.displayName || store.seerrName || 'Seerr',
@@ -84,7 +66,7 @@ export const navEntries = (vis, { side = false, splitLibraries = false, nowPlayi
   const syncPlay = { key: 'syncplay', label: $L('Watch Parties'), icon: 'icons/nav_syncplay.webp', action: 'party', active: vis.watchPartyActive }
   add(true, { key: 'home', view: 'home', label: $L('Home'), icon: 'icons/nav_home.webp', route: '/home' })
   add(true, { key: 'search', view: 'search', label: $L('Search'), icon: 'icons/nav_search.webp', route: '/search' })
-  add(vis.showShuffle, { key: 'shuffle', label: $L('Shuffle'), icon: 'icons/nav_shuffle.webp', action: 'shuffle' })
+  add(vis.showShuffle, { key: 'shuffle', label: $L('Surprise me'), icon: 'icons/nav_featured_seasonal_and_gifts.webp', action: 'shuffle' })
   add(vis.showGenres, { key: 'genres', view: 'genres', label: $L('Genres'), icon: 'icons/nav_genres.webp', route: '/genres' })
   add(vis.showFavorites, { key: 'favorites', view: 'favorites', label: $L('Favorites'), icon: 'icons/nav_favorites.webp', route: '/favorites' })
   add(vis.showLiveTv, { key: 'livetv', view: 'livetv', label: $L('Live TV'), icon: 'icons/nav_live_tv.webp', route: '/livetv' })
@@ -123,7 +105,7 @@ export const openEntry = (nav, entry) => {
   const app = shellApp()
   if (entry.library) {
     nav.$store.navSection = entry.library.Id
-    nav.$router.to(routeForLibrary(entry.library))
+    nav.$router.to(routeForLibrary(entry.library), { library: entry.library })
     return
   }
   if (entry.action === 'account') {

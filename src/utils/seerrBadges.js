@@ -36,8 +36,9 @@ const trackPill = (status, declined) => {
 	}
 };
 
-// The word a poster's banner shows for a media status.
+// The word a poster's banner shows for a media status, and its pill's color name.
 export const mediaStatusLabel = (status) => trackPill(status, false).label;
+export const mediaStatusColor = (status) => trackPill(status, false).color;
 
 const hasAnyState = (status, declined) => declined || (status != null && status > MEDIA_STATUS.UNKNOWN);
 
@@ -65,8 +66,8 @@ export const getStatusPills = (hdStatus, status4k, hdDeclined, fourKDeclined) =>
 export const formatDate = (dateStr) => {
 	if (!dateStr) return null;
 	try {
-		const date = new Date(dateStr);
-		return localeDate(date, {year: 'numeric', month: 'long', day: 'numeric'});
+		// Seerr's dates are bare days, which JavaScript reads as midnight UTC
+		return localeDate(new Date(dateStr), {year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC'});
 	} catch {
 		return null;
 	}

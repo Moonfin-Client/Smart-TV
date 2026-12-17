@@ -424,7 +424,7 @@
     "Show Favorites Button": "显示收藏夹按钮",
     "Show Genres Button": "显示流派按钮",
     "Show Less": "显示更少",
-    "Show Libraries in Toolbar": "在工具栏中显示库",
+    "Show Libraries Button": "在工具栏中显示库",
     "Show MDBList and TMDB ratings": "显示 MDBList 和 TMDB 评级",
     "Show More": "显示更多",
     "Show Shuffle Button": "显示随机播放按钮",
@@ -808,5 +808,13 @@
     "Text Stroke Color": "文字描边颜色",
     "Dolby Vision": "Dolby Vision",
     "Unavailable": "不可用",
-    "Recently Released Episodes": "Recently Released Episodes"
+    "Recently Released Episodes": "Recently Released Episodes",
+    "Go to Album": "前往相册",
+    "Go to Artist": "前往艺术家",
+    "Syncing playback to {groupName}": "Syncing playback to {groupName}",
+    "SyncPlay Group": "SyncPlay 组",
+    "Born {date}": "出生{date}",
+    "Died {date}": "死了{date}",
+    "Age {age}": "年龄{age}",
+    "Track {number}": "追踪{number}"
 }

@@ -5,7 +5,8 @@ import { activeThemeId } from '../../theme.js'
 import { resolveThemeById } from '../../../theme/themeRegistry.js'
 import { applyOledMode } from '../../../utils/oledMode.js'
 import { scrimSrc } from '../../../utils/scrimImage.js'
-import { normalizeRatingStyle, personalRatingOf } from '../../../utils/personalRating.js'
+import { formatPersonalRatingBadge, personalRatingOf, ratingIntervalsOn } from '../../../utils/personalRating.js'
+import { getServerType } from '../../../services/jellyfinApi.js'
 import { getSelectionSource, isMdblistEnabled, isRatingSourceEnabled } from '../../../services/mdblistApi.js'
 import { premiereDim, premiereScrim } from '../../../pages/Details/premiere/premiereRules.js'
 import { quickLookSurface } from '../../../pages/Details/quickLook/quickLookRules.js'
@@ -14,7 +15,9 @@ import { keyed } from '../library/pageKit.js'
 import { gradientUrl, toBottomRight } from './mediaBarKit.js'
 import { SAMPLE_RATINGS, SAMPLE_USER_DATA, ratedSample } from './sampleRatings.js'
 import { detailScene, detailFallback } from './detailLayout.js'
+import { detailSamples, ratingFirst } from './detailRules.js'
 import { rgbTriplet } from '../../themeColor.js'
+import { seerrState } from '../../../state/seerr.js'
 
 // The detail style preview: the sample film on the details screen in [variant] (v1 Classic to v9
 // Frost), drawn from detailLayout.js on the 960 by 540 design screen, or the style's drawn stand-in
@@ -28,7 +31,7 @@ const themeTriplet = (hex) => rgbTriplet('#' + String(hex).replace('#', '').slic
 const stripEntries = (s, item, plugin) => {
   const mine = isRatingSourceEnabled(s, 'personal') ? personalRatingOf(SAMPLE_USER_DATA) : null
   const out = []
-  if (mine !== null) out.push({ k: 'personal', name: $L('My Rating'), value: normalizeRatingStyle(s.personalRatingStyle) === 'stars' ? `${(mine / 2).toFixed(1)}/5` : mine.toFixed(1) })
+  if (mine !== null) out.push({ k: 'personal', name: $L('My Rating'), value: formatPersonalRatingBadge(mine, s.personalRatingStyle, ratingIntervalsOn(getServerType(), s.personalRatingIntervals)) })
   if (isRatingSourceEnabled(s, 'stars') && item.communityRating) out.push({ k: 'community', name: $L('Community'), value: item.communityRating.toFixed(1) })
   let list = plugin ? SAMPLE_RATINGS : []
   const enabled = s.mdblistRatingSources
@@ -67,10 +70,7 @@ export default function DetailPreview(props) {
   const [ratingsH, setRatingsH] = createSignal(0)
   const [ratingsW, setRatingsW] = createSignal(0)
   const [fontsIn, setFontsIn] = createSignal(0)
-  const shown = createMemo(() => {
-    const list = props.items || []
-    return props.s.hideDetailsMediaDescription ? list.map((it) => ({ ...it, overview: '' })) : list
-  })
+  const shown = createMemo(() => (props.items && props.items.length ? detailSamples(props.items, props.s, props.focusKey) : []))
   const live = () => shown().length > 0
   const item = () => shown()[0] || null
   const v = () => props.variant || 'v9'
@@ -92,11 +92,13 @@ export default function DetailPreview(props) {
       surface = hexOf(quickLookSurface(bgRgb, themeTriplet(theme.colors.onBackground)))
     }
     return detailScene({
-      s: props.s,
+      s: ratingFirst(props.s, props.focusKey),
       t: props.t,
       item: it,
       items: shown(),
       variant,
+      tree: props.tree,
+      seerr: seerrState().available,
       logoDim: it.logoUrl && logoFor() === it.logoUrl ? logoDim() : null,
       ratingsH: ratingsH(),
       strip: variant === 'v9' ? stripEntries(props.s, it, plugin()) : [],

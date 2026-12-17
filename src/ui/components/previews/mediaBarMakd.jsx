@@ -1,11 +1,14 @@
 import $L from '../../../services/i18n.js'
 import { For, Show, createMemo, createSignal, onMount } from 'solid-js'
+import { isMdblistEnabled, isRatingSourceEnabled, ratingSettingsFor } from '../../../services/mdblistApi.js'
 import { formatPlaybackEndsAt } from '../../../utils/playbackTimeLabels.js'
 import { face, facesReady, textWidth } from '../home/faces.js'
+import RatingsRow from '../home/RatingsRow.jsx'
 import { hex } from '../../color.js'
-import MediaBarLogo, { MediaBarRelease, RELEASE_H } from './mediaBarLogo.jsx'
+import MediaBarLogo, { MediaBarRelease, releaseRoom } from './mediaBarLogo.jsx'
 import { dotsLayout, gradientUrl } from './mediaBarKit.js'
 import { artColor, coverAt } from './kit.js'
+import { SAMPLE_RATINGS, ratedSample } from './sampleRatings.js'
 import { keyed } from '../library/pageKit.js'
 
 // The MakD bar preview in its v6 Classic look on the half size screen: the art under MakD's shade
@@ -15,6 +18,9 @@ const COL_W = 441.6
 const LOGO_H = 118.8
 const LINE = 33
 const SEP_W = 15
+// The ratings row's scale, and its margin either side on the facts line.
+const RATINGS_ZOOM = 0.415
+const RATINGS_PAD = 5 * RATINGS_ZOOM
 const ART_FIT = coverAt(0.5, 0.2)
 const RING = { width: 1, color: hex('#ffffff59') }
 // The page shows through the fade: clear up to 2% from the bottom, half at 6%, solid art from 8%.
@@ -77,6 +83,9 @@ export default function MediaBarMakd(props) {
     if (tw()[key] !== d.w) setTw({ ...tw(), [key]: d.w })
   }
   const item = () => props.items[0]
+  const plugin = () => isMdblistEnabled(props.s, 'mediaBar')
+  const [ratings, setRatings] = createSignal({ w: 0, h: 0 })
+  const rated = createMemo(() => ratedSample(item()))
   // The shade and the wash are one tint, so they go down as one layer: each stop's alpha over the
   // shade's. The result runs straight with the wash's, so the merged stops are exact.
   const wash = createMemo(() => {
@@ -90,7 +99,8 @@ export default function MediaBarMakd(props) {
     fontsIn()
     const it = item()
     const parts = []
-    if (it.communityRating) {
+    if (plugin()) parts.push({ k: 'ratings', text: '', w: ratings().w + 2 * RATINGS_PAD })
+    else if (it.communityRating && isRatingSourceEnabled(ratingSettingsFor(props.s, 'mediaBar'), 'stars')) {
       const text = it.communityRating.toFixed(1)
       const f = face('archivo', 500, text)
       parts.push({ k: 'stars', text, f, w: 14 + 1.75 + widthOf(text, 10, f), dx: 15.75, star: true })
@@ -136,16 +146,16 @@ export default function MediaBarMakd(props) {
     fontsIn()
     const bottom = 540 - (props.peek || 0) - 17.5
     const ovLines = Math.min(3, lineCount(overview(), 10, overviewFont(), COL_W))
-    const rel = !!item().newRelease
+    const relH = releaseRoom(item().newRelease)
     const infoH = info().lines ? 9 + info().lines * LINE : 0
     const genresH = genres().lines ? 9 + genres().lines * LINE : 0
     const ovBox = ovLines ? 9 + (ovH() || ovLines * 13.5) : 0
-    const total = LOGO_H + 4 + (rel ? 8 + RELEASE_H : 0) + infoH + genresH + ovBox + 13 + 25
+    const total = LOGO_H + 4 + relH + infoH + genresH + ovBox + 13 + 25
     let y = bottom - total
     const logoY = y
     y += LOGO_H + 4
     const relY = y + 8
-    if (rel) y += 8 + RELEASE_H
+    y += relH
     const infoY = y + 9
     y += infoH
     const genresY = y + 9
@@ -168,8 +178,8 @@ export default function MediaBarMakd(props) {
       <view x={38.4} width={COL_W + 100} height={540}>
         <MediaBarLogo y={col().logoY} w={COL_W} h={LOGO_H} align="bottomLeft" url={item().logoUrl} title={item().title} size={40} weight="regular" lh={44} ink="#ffffffff" />
         <view>
-          <Show when={item().newRelease}>
-            <MediaBarRelease y={col().relY} />
+          <Show when={item().newRelease} keyed>
+            {(release) => <MediaBarRelease y={col().relY} release={release} />}
           </Show>
         </view>
         <view y={col().infoY} width={COL_W} height={info().lines * LINE}>
@@ -187,6 +197,26 @@ export default function MediaBarMakd(props) {
               )
             }}
           </For>
+          <view>
+            <Show when={plugin()}>
+              <RatingsRow
+                x={RATINGS_PAD}
+                y={(LINE - ratings().h) / 2}
+                item={rated()}
+                surface="mediaBar"
+                compact
+                labels={false}
+                badges={false}
+                font="archivo"
+                sampleRatings={SAMPLE_RATINGS}
+                pluginEnabled
+                zoom={RATINGS_ZOOM}
+                maxW={(COL_W - 2 * RATINGS_PAD) / RATINGS_ZOOM}
+                prefs={props.s}
+                onLayout={(b) => setRatings({ w: b.w, h: b.h })}
+              />
+            </Show>
+          </view>
         </view>
         <view y={col().genresY} width={COL_W} height={genres().lines * LINE}>
           <For each={genreList.keys()}>

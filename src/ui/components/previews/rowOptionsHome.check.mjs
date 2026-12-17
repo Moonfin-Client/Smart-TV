@@ -6,7 +6,8 @@ stubUnloadable()
 const store = {}
 globalThis.localStorage = globalThis.localStorage || { getItem: (k) => store[k] ?? null, setItem: (k, v) => (store[k] = String(v)), removeItem: (k) => delete store[k] }
 globalThis.window = globalThis.window || globalThis
-const { homeOrder, rowOptionsHome } = await import('./rowOptionsHome.js')
+const { rowOptionsHome } = await import('./rowOptionsHome.js')
+const { homeSections, noteHomeRows } = await import('../../../state/homeRows.js')
 
 const config = [
   { id: 'resume', order: 0, enabled: true },
@@ -16,14 +17,13 @@ const config = [
   { id: 'favoriteMovies', order: 4, enabled: false },
 ]
 const on = { displayGenresRows: true, displayFavoritesRows: true }
-// A group row Home doesn't show yet goes where Rows orders it, after the merged Continue Watching.
-assert.deepEqual(homeOrder({ order: ['continue-nextup', 'latest-media'] }, config, ['genres'], on), ['continue-nextup', 'genres', 'latest-media'])
-// One Home already shows stays put, and a row whose Display switch is tried off leaves.
-assert.deepEqual(homeOrder({ order: ['resume', 'genres', 'latest-media'] }, config, ['genres'], on), ['resume', 'genres', 'latest-media'])
-assert.deepEqual(homeOrder({ order: ['resume', 'genres', 'latest-media'] }, config, [], { displayGenresRows: false }), ['resume', 'latest-media'])
+const ids = (s) => homeSections({ homeRows: config, ...s }).sections.map((section) => section.id).filter((id) => config.some((row) => row.id === id) || id === 'continue-nextup')
+// The rows go where Rows orders them, the merged Continue Watching first, and a row whose Display
+// switch is tried off leaves.
+assert.deepEqual(ids({ ...on, mergeContinueWatchingNextUp: true }), ['continue-nextup', 'genres', 'latest-media'])
+assert.deepEqual(ids({ ...on, mergeContinueWatchingNextUp: false }), ['resume', 'nextup', 'genres', 'latest-media'])
+assert.deepEqual(ids({ displayGenresRows: false, mergeContinueWatchingNextUp: false }), ['resume', 'nextup', 'latest-media'])
 
-// Settings the preview doesn't draw on Home's rows get nothing.
-assert.equal(rowOptionsHome({ key: 'navbarColor', s: on }), null)
 // A group switched off, or on with every row off in Rows, says what to turn on.
 const off = rowOptionsHome({ key: 'favoritesRowSortBy', s: { homeRows: config, displayFavoritesRows: false } })
 assert.match(off.notice, /first turn on Display Favorites Rows/)
@@ -38,4 +38,30 @@ assert.equal(picked.notice, null)
 assert.match(picked.caption, /single collections added in Rows/)
 // A Home look setting draws Home's rows (none loaded here) with no notice.
 assert.deepEqual(rowOptionsHome({ key: 'watchedIndicatorBehavior', s: on }), { rows: null, notice: null, caption: null })
+
+// The first row a setting changes is drawn on top, and the old rows stay up until the new ones load.
+const saved = { homeRows: config, homeRowsStyle: 'v2', mergeContinueWatchingNextUp: false, hideWatchedInRecentRows: false }
+const film = (id) => ({ Id: id, Name: id, Type: 'Movie', UserData: {} })
+noteHomeRows('resume', [{ id: 'resume', title: 'Continue Watching', items: [film('a')] }], saved)
+noteHomeRows('latest-media', [{ id: 'latest-x', isLatestRow: true, title: 'Recently Added', items: [film('b')] }], saved)
+const rowIds = (key, s, more) => rowOptionsHome({ key, s: { ...saved, ...s }, ...more }).rows.map((row) => row.id)
+assert.deepEqual(rowIds('fullScreenRows'), ['resume', 'latest-x'])
+// Moving between settings that leave the rows alone hands back the same ones, which draws nothing again.
+assert.equal(rowOptionsHome({ key: 'navbarColor', s: saved }).rows, rowOptionsHome({ key: 'uiScale', s: saved }).rows)
+assert.deepEqual(rowIds('hideWatchedInRecentRows', { hideWatchedInRecentRows: true }), ['latest-x'])
+assert.deepEqual(rowIds('mergeContinueWatchingNextUp', { mergeContinueWatchingNextUp: true }), ['resume', 'latest-x'])
+assert.deepEqual(rowIds('homeRows', {}, { focusRowId: 'latest-media' }), ['latest-x'])
+assert.deepEqual(rowIds('homeRows', { homeRows: config.map((row) => (row.id === 'latest-media' ? { ...row, order: -1 } : row)) }), ['latest-x', 'resume'])
+noteHomeRows('nextup', [{ id: 'nextup', title: 'Next Up', items: [{ ...film('c'), _seerr: true, _seerrMediaType: 'movie' }] }], saved)
+assert.deepEqual(rowIds('nextUpMaxDays', { nextUpMaxDays: 30 }), ['nextup', 'latest-x'])
+// Recently Released Series Sort By passes the movies for the shows.
+const released = { homeRows: [{ id: 'recently-released', enabled: true, order: 0 }] }
+noteHomeRows('recently-released', [{ id: 'rr-movies', items: [film('d')] }, { id: 'rr-shows', items: [{ ...film('e'), Type: 'Series' }] }], { ...saved, ...released })
+assert.deepEqual(rowIds('recentlyReleasedSeriesType', released), ['rr-shows'])
+// Media Type Badges draws the first row holding a title the server doesn't have.
+const pill = (mediaTypeBadgeBehavior) => rowOptionsHome({ key: 'mediaTypeBadgeBehavior', s: { ...saved, mediaTypeBadgeBehavior } }).rows[0].items[0].typeBadge
+assert.equal(pill('always').label, 'MOVIE')
+assert.equal(pill('mixedRowsOnly'), null)
 console.log('rowOptionsHome ok')
+// The loads those asked for have no server to answer them.
+process.exit(0)

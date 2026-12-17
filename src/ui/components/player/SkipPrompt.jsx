@@ -17,7 +17,8 @@ const NO_PROMPT = { type: 'intro', start: 0, remainingSeconds: 0, progress: 0 }
 // a minute, with both countdowns on, the ring holds the seconds instead of the timer text.
 // `prompt` is popups.js' { type, start, remainingSeconds, progress }, `show` draws it. It sits
 // right 35, bottom clear of the controls bar (its 212 plus 6), which stays laid out while the
-// controls are hidden. Enter calls skipSegment() on its holder, and the other keys go on to it.
+// controls are hidden. `bottom` lifts it over Kids Mode's taller controls. Enter calls skipSegment() on its
+// holder, and the other keys go on to it.
 export default function SkipPrompt(props) {
   const [active, setActive] = createSignal(false)
   const font = uiFont('bold')
@@ -46,7 +47,7 @@ export default function SkipPrompt(props) {
       w,
       h,
       x: 1885 - w,
-      y: 862 - h,
+      y: (props.bottom || 862) - h,
       r: Math.min(41, h / 2),
       label,
       labelX,
@@ -67,15 +68,17 @@ export default function SkipPrompt(props) {
       width={look().w}
       height={look().h}
       alpha={props.show ? 1 : 0}
+      // A click with the Magic Remote's cursor skips (app/pointer.js).
+      onPointerClick={() => props.show && props.skipSegment && props.skipSegment()}
       onFocusChanged={setActive}
       onEnter={() => {
         if (props.skipSegment) props.skipSegment()
         return true
       }}
     >
-      <view width={look().w} height={look().h} borderRadius={look().r} color="#00000000" shadow={shadow} />
-      <view width={look().w} height={look().h} borderRadius={look().r} color={fill} />
-      <view width={look().w} height={look().h} borderRadius={look().r} color="#00000000" border={{ width: 1, color: hex(t.focus) }} alpha={active() ? 1 : 0} />
+      <view width={look().w} height={look().h} borderRadius={t.isPixel ? 0 : look().r} color="#00000000" shadow={shadow} />
+      <view width={look().w} height={look().h} borderRadius={t.isPixel ? 0 : look().r} color={fill} />
+      <view width={look().w} height={look().h} borderRadius={t.isPixel ? 0 : look().r} color="#00000000" border={{ width: 1, color: hex(t.focus) }} alpha={active() ? 1 : 0} />
       <view x={30} y={(look().h - 29) / 2} width={29} height={29} src="icons/skip_next.webp" color={t.accent} />
       <text fontFamily={font} fontSize={22} x={look().labelX} y={look().h / 2 - 11} lineHeight={26} color={t.onSurface}>
         {look().label}

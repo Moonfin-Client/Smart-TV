@@ -560,7 +560,7 @@
     "Show Genres rows in Home Sections.": "在首頁中顯示類型列。",
     "Show Individual Episodes": "顯示單集",
     "Show Less": "顯示更少",
-    "Show Libraries in Toolbar": "在工具列中顯示庫",
+    "Show Libraries Button": "在工具列中顯示庫",
     "Show MDBList and TMDB ratings": "顯示 MDBList 和 TMDB 評級",
     "Show Media Details": "顯示媒體詳細資訊",
     "Show More": "顯示更多",
@@ -1041,5 +1041,16 @@
     "Unavailable": "不可用",
     "Recently Released Episodes": "最近發行的單集",
     "Date Added (Newest First)": "加入日期（由新到舊）",
-    "Date Added (Oldest First)": "加入日期（由舊到新）"
+    "Date Added (Oldest First)": "加入日期（由舊到新）",
+    "Go to Album": "前往相簿",
+    "Go to Artist": "前往藝術家",
+    "This theme couldn't be loaded.": "無法載入此主題。",
+    "Syncing playback to {groupName}": "正在將播放同步至 {groupName}",
+    "SyncPlay Group": "SyncPlay 組",
+    "Options": "選項",
+    "Replay": "重播",
+    "Born {date}": "{date} 出生",
+    "Died {date}": "{date} 逝世",
+    "Age {age}": "{age} 歲",
+    "Track {number}": "曲目 {number}"
 }

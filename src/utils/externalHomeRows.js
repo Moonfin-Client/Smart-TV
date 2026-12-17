@@ -2,6 +2,7 @@ import $L, {currentLocale} from '../services/i18n.js';
 import seerrApi from '../services/seerrApi';
 import {fetchCustomRow, constructSourceUrl} from '../services/externalRowsApi';
 import {airsText, daysBetween} from './calendarEntries';
+import {episodeCode} from './episodeLabel';
 import {fetchWithTimeout} from './fetchTimeout';
 import {arrBaseUrl, isoDate, pickDefaultServer} from './arrServers';
 import {seasonalTitle} from './seasonalTitles';
@@ -455,7 +456,7 @@ const fetchSonarrItems = async (settings) => {
 	return Object.values(bySeries).map(({ep, series, air}) => {
 		const tmdbId = series.tmdbId ? String(series.tmdbId) : null;
 		const imdbId = series.imdbId || null;
-		const epInfo = settings.sonarrCalendarShowEpisodeInfo ? `S${ep.seasonNumber ?? 0}:E${ep.episodeNumber ?? 0}` : '';
+		const epInfo = settings.sonarrCalendarShowEpisodeInfo ? episodeCode(ep.seasonNumber ?? 0, ep.episodeNumber ?? 0) : '';
 		const dateStr = settings.sonarrCalendarShowDate ? airsText(new Date(air), today, settings.dateFormat) : '';
 		const subtitle = [epInfo, dateStr].filter(Boolean).join(' \u00b7 ');
 		const fanart = series.images?.find((i) => i.coverType === 'fanart');

@@ -39,4 +39,28 @@ assert.ok(classic.boxes.some((b) => Math.abs(b.x - 103) < 0.01 && b.w === 58))
 const fb = detailFallback('v1', t)
 assert.ok(fb.boxes.every((b) => b.x >= 48 && b.x + b.w <= 912 && b.y >= 0 && b.y + b.h <= 540))
 assert.equal(detailFallback('v7', t).boxes.length, 2)
+// A theme's tree draws Stage's parts where it puts them, at half the TV's size: here the backdrop in
+// a card across the top, then a row of the poster beside the title and Play.
+const { DETAILS_CATALOG, parse } = await import('../../../theme/screenLayout.js')
+const tree = parse({ type: 'column', gap: 'large', children: [
+  { type: 'overlay', surface: 'card', height: 0.3, children: [{ block: 'backdrop', options: { scrim: 'bottom' } }] },
+  { type: 'row', children: [{ block: 'poster', flex: 1 }, { type: 'column', flex: 3, children: ['title', 'actions'] }] },
+] }, DETAILS_CATALOG).root
+const laid = scene('layout', {}, { tree })
+const card = laid.boxes.find((b) => b.r === 13.5 && b.color === t.surfaceA(0.75))
+assert.ok(card && card.x === 40 && card.y === 86 && card.w === 880, 'The card spans the page under its backdrop')
+const picture = laid.boxes.find((b) => b.src === 'b')
+assert.ok(picture && laid.boxes.indexOf(picture) > laid.boxes.indexOf(card) && picture.x === 40 + 13.5 && picture.r === 13.5, 'and the backdrop fills it, rounded, over it')
+assert.ok(laid.boxes.some((b) => b.src === 'p' && b.w === 194 && b.y > picture.y + picture.h), 'The poster sits under it at half its size')
+const play = accent(laid)
+assert.ok(play && play.w < 200 && laid.boxes.some((b) => b.w === 45 && b.x > play.x + play.w), 'and in its wide cell Play leads a line of circles')
+// Seerr's blocks show only with Seerr on, and reviews only through the plugin.
+const seerrTree = parse({ type: 'column', children: [{ type: 'grid', columns: 3, children: ['actions', 'reviews', 'seerrTags', 'seerrFacts', 'streaming', 'seerrCollection', 'seerrRows'] }] }, DETAILS_CATALOG).root
+const titles = (o) => o.texts.map((x) => x.text)
+const bare = titles(scene('layout', {}, { tree: seerrTree }))
+assert.ok(['Reviews', 'Genres and Tags', 'Streaming on', 'Part of', 'Recommendations'].every((x) => bare.indexOf(x) < 0), 'Nothing of Seerr or reviews without them')
+const full = titles(scene('layout', { useMoonfinPlugin: true }, { tree: seerrTree, seerr: true }))
+assert.ok(['Reviews', 'Genres and Tags', 'Streaming on', 'Part of', 'Recommendations'].every((x) => full.indexOf(x) >= 0), 'and each with them')
+assert.ok(titles(scene('layout', { useMoonfinPlugin: true, hiddenDetailSectionsTv: ['seerrStreaming'] }, { tree: seerrTree, seerr: true })).indexOf('Streaming on') < 0, 'A hidden section stays hidden')
+assert.deepEqual(detailFallback('layout', t).boxes, detailFallback('v6', t).boxes, "The stand-ins are Stage's")
 console.log('detailLayout ok')

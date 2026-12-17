@@ -1,5 +1,5 @@
 import $L from '../../services/i18n.js'
-import { For, batch, createEffect, on, onCleanup, onMount } from 'solid-js'
+import { For, batch, createEffect, createMemo, on, onCleanup, onMount } from 'solid-js'
 import GuideRow from '../../ui/components/livetv/GuideRow.jsx'
 import GuidePopup from '../../ui/components/livetv/GuidePopup.jsx'
 import Spinner from '../../ui/components/Spinner.jsx'
@@ -15,6 +15,7 @@ import { api, getServerUrl } from '../../services/jellyfinApi.js'
 import { createLiveTvGuideStore } from '../../services/liveTvGuideStore.js'
 import { getLiveTvLastChannelId, loadLiveTvLastChannel, setLiveTvLastChannelId } from '../../services/liveTvLastChannel.js'
 import { canManageLiveTv, isLiveTvLibrary } from '../../utils/liveTvLibrary.js'
+import { seasonEpisodeCode } from '../../utils/episodeLabel.js'
 import { getImageUrl } from '../../utils/helpers.js'
 import { formatClockTime, formatDayLabel } from '../../utils/clock.js'
 import { KEYS, pageDirection, remoteShortcut } from '../../utils/keys.js'
@@ -22,7 +23,7 @@ import { heldPaging } from '../../utils/longPress.js'
 import {
   CELL_KINDS, CHANNEL_SORTS, DEFAULT_SERIES_CHOICE, GUIDE_FILTERS, artworkSource, buildRowCells, clampAnchorInto,
   episodeTitleOf, floorToHalfHour, genreFor, guideLeftEdge, hasSeriesTimer, hasTimer, isLiveAt, programAiringAt, programEnd, programStart,
-  reanchorSelection, recordingMark, resolveCellIndexAt, seasonEpisodeLabel, seriesChoiceFlags, seriesChoiceOf,
+  reanchorSelection, recordingMark, resolveCellIndexAt, seriesChoiceFlags, seriesChoiceOf,
 } from '../../utils/liveTvGuide.js'
 import { RECORD_OUTCOME, outcomeAddsFutureShowing, recordAiring, recordAiringMessage, recordPromptChannel } from '../../utils/recordAiring.js'
 import {
@@ -33,6 +34,7 @@ import {
   claimRecording, freshOtherOwners, lookupOwners, ownersSupported, programOwners,
 } from '../../services/recordingOwners.js'
 import { sameId } from '../Player/liveRecording.js'
+import { rgba, theme, themeColorKey } from '../../ui/theme.js'
 
 // The program guide: filter chips, the hero that previews the focused program, the window bar, and
 // the grid of channels and their programs, with liveTvGuideStore holding the data. Only the rows near
@@ -573,7 +575,7 @@ export default function LiveTV(props) {
     const clockDisplay = settings.get('clockDisplay')
     const episodeTitle = preview ? episodeTitleOf(preview) : ''
     const suffix = episodeTitle && episodeTitle !== (preview && preview.Name) ? ` - ${episodeTitle}` : ''
-    const label = preview ? seasonEpisodeLabel(preview) : null
+    const label = seasonEpisodeCode(preview)
     const genre = preview ? genreFor(preview) : null
     const heroProps = {
       title: (channel && channel.Name) || (preview && preview.Name) || $L('Guide Timeline'),
@@ -1007,6 +1009,25 @@ export default function LiveTV(props) {
       focusCellAt(my.row, i + 1)
     } else shiftWindow(HALF_HOUR)
   }
+  // The Magic Remote's cursor (app/pointer.js): the filters and the buttons take focus on hover; in
+  // the grid, which scrolls to the focused row, a click focuses the channel or the program and OK
+  // then presses it.
+  const pointChip = (i) => !st.popup && !(st.zone === 'chips' && st.chipCur === i) && focusChip(i)
+  const pointBar = (i) => !st.popup && !(st.zone === 'bar' && st.barCur === i) && focusBar(i)
+  const pointCell = (row, key) => {
+    const ch = my.channels[row]
+    if (st.popup || !ch || !my.store) return false
+    if (key === 'ch') {
+      focusChannelRow(row)
+      return true
+    }
+    const cells = cellsFor(ch.Id)
+    if (isLoadingCells(cells)) return false
+    const at = cells.findIndex((c) => `${c.kind}-${c.start}` === key)
+    if (at < 0) return false
+    focusCellAt(row, at)
+    return true
+  }
   const enterKey = () => {
     if (st.zone === 'chips') {
       const c = st.chips[st.chipCur]
@@ -1086,6 +1107,15 @@ export default function LiveTV(props) {
     if (root && active()) root.setFocus()
   })
   createEffect(on(active, (on) => on && enter(), { defer: true }))
+  // The rows, chips and hero hold the theme's colors, so a theme change builds them again.
+  createEffect(
+    on(createMemo(themeColorKey), () => {
+      if (!my.store) return
+      my.heroKey = null
+      refresh()
+      updateHero()
+    }, { defer: true }),
+  )
   onCleanup(() => {
     if (my.unsub) my.unsub()
     if (my.unsubArt) my.unsubArt()
@@ -1099,7 +1129,7 @@ export default function LiveTV(props) {
       ref={root}
       width={1920}
       height={1080}
-      color="#000000"
+      color={theme().darkFill('#000000')}
       forwardFocus={() => {
         if (!st.popup || !popupRef) return false
         popupRef.setFocus()
@@ -1120,7 +1150,7 @@ export default function LiveTV(props) {
           {(k) => {
             const c = chips.item(k)
             return (
-              <view x={c().x} y={12} width={c().w} height={44}>
+              <view x={c().x} y={12} width={c().w} height={44} onPointerOver={() => pointChip(c().i)}>
                 <view width={c().w} height={44} borderRadius={19} color={c().bg} border={{ width: 3, color: hex(c().border) }} />
                 <view
                   width={c().w}
@@ -1139,9 +1169,9 @@ export default function LiveTV(props) {
         </For>
       </view>
 
-      <view x={35} y={59} width={1850} height={209} borderRadius={23} color="#1a1a1a73" />
+      <view x={35} y={59} width={1850} height={209} borderRadius={23} color={rgba(theme().surface, 0.45)} />
       <view alpha={plate() ? 1 : 0}>
-        <view x={35} y={59} width={157} height={209} borderRadius={PLATE_R} color={plate() && plate().artwork ? '#00000000' : '#353940f0'} />
+        <view x={35} y={59} width={157} height={209} borderRadius={PLATE_R} color={plate() && plate().artwork ? '#00000000' : theme().darkFill('#353940f0', theme().surfaceVariant)} />
         <view
           x={35 + (157 - st.plateW) / 2}
           y={59 + (209 - st.plateH) / 2}
@@ -1218,7 +1248,7 @@ export default function LiveTV(props) {
           y={(syn() ? syn().ty : 0) - st.synY}
           lineHeight={27.6}
           maxWidth={syn() ? syn().w : 1}
-          color="#ffffffb8"
+          color={theme().os(0.72)}
         >
           {syn() ? syn().text : ''}
         </text>
@@ -1229,11 +1259,11 @@ export default function LiveTV(props) {
           {(k) => {
             const b = barButtons.item(k)()
             return (
-              <view x={b.x} y={b.y} width={b.w} height={b.h}>
-                <view width={b.w} height={b.h} borderRadius={b.r} color="#ffffff1a" alpha={barOn(b.i) ? 0 : 1} />
-                <view width={b.w} height={b.h} borderRadius={b.r} color="#00a4dc" alpha={barOn(b.i) ? 1 : 0} />
-                <view x={b.ix} y={b.iy} width={b.is} height={b.is} src={b.src} alpha={b.src ? 1 : 0} color={barOn(b.i) ? '#ffffff' : '#ffffffcc'} />
-                <text fontFamily={b.font} fontSize={19} x={b.tx} y={b.ty} lineHeight={1} color={barOn(b.i) ? '#ffffff' : '#ffffffcc'}>
+              <view x={b.x} y={b.y} width={b.w} height={b.h} onPointerOver={() => pointBar(b.i)}>
+                <view width={b.w} height={b.h} borderRadius={b.r} color={theme().os(0.1)} alpha={barOn(b.i) ? 0 : 1} />
+                <view width={b.w} height={b.h} borderRadius={b.r} color={theme().accent} alpha={barOn(b.i) ? 1 : 0} />
+                <view x={b.ix} y={b.iy} width={b.is} height={b.is} src={b.src} alpha={b.src ? 1 : 0} color={barOn(b.i) ? theme().onAccent : theme().os(0.8)} />
+                <text fontFamily={b.font} fontSize={19} x={b.tx} y={b.ty} lineHeight={1} color={barOn(b.i) ? theme().onAccent : theme().os(0.8)}>
                   {b.label}
                 </text>
               </view>
@@ -1241,7 +1271,7 @@ export default function LiveTV(props) {
           }}
         </For>
       </view>
-      <text fontFamily={st.winFont} fontSize={20} x={bar.labelX} y={274.5 + 2} lineHeight={33} maxWidth={bar.labelW} maxLines={1} color="#ffffffcc">
+      <text fontFamily={st.winFont} fontSize={20} x={bar.labelX} y={274.5 + 2} lineHeight={33} maxWidth={bar.labelW} maxLines={1} color={theme().os(0.8)}>
         {st.winLabel}
       </text>
 
@@ -1251,14 +1281,14 @@ export default function LiveTV(props) {
             {(k) => {
               const sl = slots.item(k)
               return (
-                <text fontFamily={font} fontSize={17} x={sl().x} y={sl().y} lineHeight={34} color="#ffffffb3">
+                <text fontFamily={font} fontSize={17} x={sl().x} y={sl().y} lineHeight={34} color={theme().os(0.7)}>
                   {sl().label}
                 </text>
               )
             }}
           </For>
         </view>
-        <view x={35} y={348} width={1850} height={1} color="#8ec8f054" />
+        <view x={35} y={348} width={1850} height={1} color={theme().chipBorder.color} />
         <view x={35} y={349} width={1850} height={708} clipping>
           <view transition={{ y: { duration: 200, easing: 'ease-in-out' } }} y={-st.scrollY} width={1850} height={Math.max(708, st.count * ROW_H)}>
             <For each={rows.keys()}>
@@ -1273,6 +1303,7 @@ export default function LiveTV(props) {
                     focusKey={focused() ? gridKey() : ''}
                     mq={focused() ? st.mq : []}
                     mqOn={focused() ? st.mqOn && st.zone === 'grid' : false}
+                    onPointerCell={(key) => pointCell(row().idx, key)}
                   />
                 )
               }}
@@ -1282,7 +1313,7 @@ export default function LiveTV(props) {
       </view>
 
       <Spinner x={928} y={660} size={64} alpha={st.status === 'loading' ? 1 : 0} />
-      <text fontFamily={font} fontSize={20} x={960} y={669 + 2} mountX={0.5} lineHeight={33} color="#ffffffb3" alpha={st.message ? 1 : 0}>
+      <text fontFamily={font} fontSize={20} x={960} y={669 + 2} mountX={0.5} lineHeight={33} color={theme().os(0.7)} alpha={st.message ? 1 : 0}>
         {st.message}
       </text>
 

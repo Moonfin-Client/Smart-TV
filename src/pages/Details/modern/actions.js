@@ -12,7 +12,7 @@ export const ratingIcon = (style, ud) => {
   return displayRatingLikes(ud) === false ? 'rating_thumbDown' : 'rating_thumbUp'
 }
 
-export const ratingLabel = (style, ud) => {
+export const ratingLabel = (style, ud, intervals) => {
   const rating = personalRatingOf(ud)
   if (style === 'thumbs') {
     const likes = displayRatingLikes(ud)
@@ -20,7 +20,7 @@ export const ratingLabel = (style, ud) => {
     return likes ? $L('Like') : $L('Dislike')
   }
   if (rating === null) return $L('Rate')
-  if (style === 'stars') return starRatingLabel(rating) || $L('Rate')
+  if (style === 'stars') return starRatingLabel(rating, intervals) || $L('Rated')
   return $L('Rated')
 }
 
@@ -31,7 +31,7 @@ const offersGoToSeries = (p) => {
 
 // Every button but Play and Resume, in declaration order, each with whether it applies. A slot can
 // hold more than one button (`parts`), and each counts on its own.
-export const catalogue = (p) => {
+const catalogue = (p) => {
   const it = p.item
   const t = it.Type
   const ud = it.UserData || {}
@@ -51,14 +51,15 @@ export const catalogue = (p) => {
     { id: 'shuffle', icon: 'shuffle', label: $L('Shuffle'),
       when: t === 'Series' || t === 'Season' || t === 'BoxSet' || (isPlaylist && (tracks ? tracks.length > 1 : (it.ChildCount > 1 || it.RecursiveItemCount > 1))) },
     { id: 'version', icon: 'version', label: $L('Version'), when: p.hasMultipleVersions },
+    { id: 'server', icon: 'core_dns', label: p.serverName, when: Boolean(p.serverName) },
     { id: 'audio', icon: 'audio', label: $L('Audio'), when: p.hasMultipleAudio },
     { id: 'subtitles', icon: 'subtitle', label: $L('Subtitle'), when: p.supportsMediaSourceSelection },
     { id: 'trailer', icon: 'trailer', label: $L('Trailer'), when: p.hasTrailer },
-    { id: 'watchWithGroup', icon: 'group', label: $L('Watch with group'), when: p.inSyncPlayGroup && t !== 'Book' && !isPerson },
+    { id: 'watchWithGroup', icon: 'group', label: $L('Watch with group'), when: p.inSyncPlayGroup && t !== 'Book' && t !== 'Photo' && !isPerson },
     { id: 'watched', icon: 'watched', label: ud.Played ? $L('Watched') : $L('Mark as Watched'), active: !!ud.Played, when: !isPerson },
     { id: 'favorite', icon: 'favorite', label: ud.IsFavorite ? $L('Favorited') : $L('Favorite'), active: !!ud.IsFavorite, when: offersFavorite(isPerson, p.serverUrl) },
     { id: 'personDisplay', icon: 'tune', label: $L('Display'), when: isPerson },
-    { id: 'personalRating', icon: ratingIcon(p.ratingStyle, ud), label: ratingLabel(p.ratingStyle, ud), when: p.showsPersonalRating },
+    { id: 'personalRating', icon: ratingIcon(p.ratingStyle, ud), label: ratingLabel(p.ratingStyle, ud, p.ratingIntervals), when: p.showsPersonalRating },
     { id: 'goToSeries', icon: 'series', label: $L('Go to Series'), when: offersGoToSeries(p) },
     { id: 'playlist', icon: 'playlist', label: $L('Add to Playlist'), when: !isPerson },
     { id: 'collection', icon: 'collection', label: $L('Add to Collection'), when: p.canAddToCollection },
@@ -76,24 +77,32 @@ export const catalogue = (p) => {
   ]
 }
 
+const TRACK_BUTTONS = ['version', 'audio', 'subtitles']
+
+// The buttons after the lead in every style's row: the catalog's that apply, in the viewer's Action
+// Buttons order with what they hid left out, and each part of a slot as a button of its own.
+// `omitTrackButtons` leaves out the pickers a style draws elsewhere.
+export const arrangedButtons = (p, omitTrackButtons) => {
+  const s = p.settings
+  const shown = catalogue(p).filter((b) => b.when && !(omitTrackButtons && TRACK_BUTTONS.indexOf(b.id) >= 0))
+  // A Seerr-only title has nothing to play, so only Seerr's buttons and the trailer stay.
+  const offered = p.seerrOnly ? seerrOnlyRow(shown) : shown
+  return splitSlots(isKidsMode(s) ? kidsModeButtons(offered, true) : arrange(offered, { order: s[DETAIL_ORDER_KEY], hidden: s[DETAIL_HIDDEN_KEY] }))
+}
+
 // The row and what folds behind More Actions. Modern passes no options: every button stays inline
 // unless Action Buttons on Screen sets a number. The other styles pass `omitTrackButtons` (the
 // pickers drawn elsewhere), `buttonCap` (a cap the viewer's count can lower but never lift),
 // `maxVisibleButtons` with `overflowAsMenu`, `extras` and `collectionItems` (a label) for the
 // buttons that follow Play, and `longLabels` for Stage, Premiere and Frost's "Resume from" label.
-const TRACK_BUTTONS = ['version', 'audio', 'subtitles']
-
 export const actionRow = (p, o = {}) => {
   const s = p.settings
   const it = p.item
   const t = it.Type
   const isPerson = t === 'Person'
   const isBook = t === 'Book'
-  const shown = catalogue(p).filter((b) => b.when && !(o.omitTrackButtons && TRACK_BUTTONS.indexOf(b.id) >= 0))
-  // A Seerr-only title has nothing to play, so only Seerr's buttons and the trailer stay.
-  const offered = p.seerrOnly ? seerrOnlyRow(shown) : shown
   const kids = isKidsMode(s)
-  const rest = splitSlots(kids ? kidsModeButtons(offered, true) : arrange(offered, { order: s[DETAIL_ORDER_KEY], hidden: s[DETAIL_HIDDEN_KEY] }))
+  const rest = arrangedButtons(p, o.omitTrackButtons)
   const hasPosition = (it.UserData && it.UserData.PlaybackPositionTicks > 0) || false
   const showsResume = !p.seerrOnly && !isPerson && hasPosition && !isBook
   const showsPlay = !p.seerrOnly && !isPerson && (isBook ? p.isReadableBook : true) && (t !== 'Playlist' || (p.playlistTracks ? p.playlistTracks.length > 0 : true))

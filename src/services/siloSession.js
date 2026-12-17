@@ -10,7 +10,7 @@ import {getFromStorage, saveToStorage} from './storage';
 import {mediaServerQueue} from '../utils/requestQueue';
 import {classifyError} from '../utils/connectionErrors';
 import {normalizeServerUrl} from '../utils/serverUrl';
-import {registerSiloImage, registerSiloServer} from '../utils/siloUrls';
+import {registerSiloImage, registerSiloServer, siloAvatarUrl} from '../utils/siloUrls';
 
 const STORAGE_KEY = 'siloSessions';
 const DEFAULT_TIMEOUT_MS = 15000;
@@ -241,13 +241,14 @@ const readBody = async (response) => {
 	}
 };
 
-const send = async (url, {method = 'GET', headers, body, timeoutMs = DEFAULT_TIMEOUT_MS}) => {
+// A rawBody (a FormData) goes out as is, and the browser names its own multipart Content-Type.
+const send = async (url, {method = 'GET', headers, body, rawBody, timeoutMs = DEFAULT_TIMEOUT_MS}) => {
 	let response;
 	try {
 		response = await mediaServerQueue.run(() => corsFreeFetch(url, {
 			method,
 			headers: {Accept: 'application/json, application/problem+json', ...(body !== undefined ? {'Content-Type': 'application/json'} : null), ...headers},
-			body: body !== undefined ? JSON.stringify(body) : undefined
+			body: rawBody !== undefined ? rawBody : body !== undefined ? JSON.stringify(body) : undefined
 		}, timeoutMs));
 	} catch (err) {
 		const typed = new Error(err.message);
@@ -316,7 +317,7 @@ export const refreshSiloSession = (session, deviceInfo, platform) => {
  */
 export const siloRequest = async (server, path, {
 	session = null, profileId = null, profile = true, refresh = true,
-	method, query, body, headers, timeoutMs, deviceInfo, platform, raw = false
+	method, query, body, rawBody, headers, timeoutMs, deviceInfo, platform, raw = false
 } = {}) => {
 	const base = siloServerKey(server);
 	const params = query ? Object.keys(query)
@@ -349,7 +350,7 @@ export const siloRequest = async (server, path, {
 	if (session && !session.tokens) throw siloError(401, null);
 	const sentToken = session?.tokens?.accessToken;
 	try {
-		const result = await send(url, {method, headers: headersNow(), body, timeoutMs});
+		const result = await send(url, {method, headers: headersNow(), body, rawBody, timeoutMs});
 		return raw ? result : result.data;
 	} catch (err) {
 		if (err.status !== 401 || !session || !refresh || session.identity !== identity) throw err;
@@ -357,7 +358,7 @@ export const siloRequest = async (server, path, {
 		const fresh = session.tokens?.accessToken && session.tokens.accessToken !== sentToken;
 		if (!fresh && !(await refreshSiloSession(session, deviceInfo, platform))) throw err;
 		if (session.identity !== identity) throw changed();
-		const result = await send(url, {method, headers: headersNow(), body, timeoutMs});
+		const result = await send(url, {method, headers: headersNow(), body, rawBody, timeoutMs});
 		return raw ? result : result.data;
 	}
 };
@@ -378,7 +379,7 @@ export const refreshSiloAvatars = async (accounts, {deviceInfo, platform} = {}) 
 			session, profile: false, refresh: false, timeoutMs: 10000, deviceInfo, platform
 		}).then((answer) => {
 			registerSiloServer(account.url);
-			(answer?.items || []).forEach((profile) => registerSiloImage(account.url, String(profile.id), 'Primary', profile.avatar_url));
+			(answer?.items || []).forEach((profile) => registerSiloImage(account.url, String(profile.id), 'Primary', siloAvatarUrl(profile)));
 			return true;
 		}, () => false);
 	});

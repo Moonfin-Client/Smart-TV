@@ -10,6 +10,7 @@ const NONE = {
   enabled: false,
   authenticated: false,
   available: false,
+  issuesOnly: false,
   displayName: 'Seerr',
   user: null,
   pluginInfo: null,
@@ -34,6 +35,8 @@ const probe = async (server, token) => {
     enabled,
     authenticated,
     available: authenticated,
+    // Set for Silo with requests off but issues on, where the Seerr entry opens only the Issues tab.
+    issuesOnly: !authenticated && !!(status && status.issuesOnly),
     displayName: (config && config.displayName) || 'Seerr',
     user: authenticated
       ? {

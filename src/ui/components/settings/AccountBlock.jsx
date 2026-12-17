@@ -12,8 +12,7 @@ import { COLUMN_W } from './layoutRows.js'
 // The account and system blocks from screens/account.js: the Settings Sync cards ('acct.sync'), the
 // legacy action buttons ('acct.actions'), the playback time preview ('acct.playbackTime'), the QR
 // code ('acct.qr'), the log filters and lines ('acct.logFilters', 'acct.log') and the theme cards
-// ('acct.themes'). A pixel theme squares off the cards and chips and sets the Sync card's text at
-// 60 percent.
+// ('acct.themes'). A pixel theme squares off the cards and chips, and the text stays in Roboto.
 const NONE = '#00000000'
 const LOAD = 'sync-profile-load'
 const SAVE = 'sync-profile-save'
@@ -24,10 +23,8 @@ export default function AccountBlock(props) {
   const m = () => props.m
   const p = () => props.p
   const kind = () => m().block
-  const pixel = () => !!theme().isPixel
-  const sq = (r) => (pixel() ? 0 : r)
-  const sz = (v) => (pixel() ? v * 0.6 : v)
-  const dy = (v, font) => reDy(v, sz(v), font)
+  const sq = (r) => (theme().isPixel ? 0 : r)
+  const dy = (v, font) => reDy(v, v, font)
   const lit = (sid) => sid === props.focusSid
   const statusOn = () => lit('setting-useMoonfinPlugin')
   const listOf = (k, field) => () => (kind() === k ? m()[field] || [] : [])
@@ -61,7 +58,7 @@ export default function AccountBlock(props) {
             <view x={43.4} y={60.07} width={36.73} height={36.73} src={'icons/settings/' + m().icon + '.webp'} color={statusOn() ? p().soft : p().onSurface} />
             <text
               fontFamily={bold()}
-              fontSize={sz(26.71)}
+              fontSize={26.71}
               lineHeight={40.07}
               letterSpacing={0.25}
               x={118.52}
@@ -73,7 +70,7 @@ export default function AccountBlock(props) {
             <view x={118.52} y={93.4} width={13.36} height={13.36} borderRadius={6.68} color={m().statusDot} />
             <text
               fontFamily={rowFont(m().statusText || '')}
-              fontSize={sz(20.03)}
+              fontSize={20.03}
               lineHeight={26.71}
               letterSpacing={0.67}
               x={m().statusDot === NONE ? 118.52 : 141.9}
@@ -87,7 +84,7 @@ export default function AccountBlock(props) {
             <SettingsSwitch x={COLUMN_W - 158.59} y={38.36} on={m().on} p={p()} slide={props.slide} />
             <text
               fontFamily={bold()}
-              fontSize={sz(18.37)}
+              fontSize={18.37}
               lineHeight={26.71}
               letterSpacing={0.83}
               x={COLUMN_W - 115.2}
@@ -116,7 +113,7 @@ export default function AccountBlock(props) {
               >
                 <text
                   fontFamily={medium()}
-                  fontSize={sz(18.37)}
+                  fontSize={18.37}
                   lineHeight={26.71}
                   letterSpacing={0.83}
                   x={c().w / 2}
@@ -137,12 +134,12 @@ export default function AccountBlock(props) {
             const sec = sections.item(k)
             return (
               <view x={20.03} y={sec().y} width={(COLUMN_W - 40.06)} height={120}>
-                <text fontFamily={bold()} fontSize={sz(20.03)} lineHeight={28.65} letterSpacing={2} x={26.71} y={35.09 + dy(20.03, bold())} color={p().accent}>
+                <text fontFamily={bold()} fontSize={20.03} lineHeight={28.65} letterSpacing={2} x={26.71} y={35.09 + dy(20.03, bold())} color={p().accent}>
                   {sec().text || ' '}
                 </text>
                 <text
                   fontFamily={regular()}
-                  fontSize={sz(20.03)}
+                  fontSize={20.03}
                   lineHeight={26.71}
                   letterSpacing={0.67}
                   x={26.71}
@@ -235,10 +232,10 @@ export default function AccountBlock(props) {
                   alpha={lit(sid) ? 1 : 0}
                 />
                 <view x={21.7} y={(tr().btnH - 40.07) / 2} width={40.07} height={40.07} src={'icons/settings/' + icon + '.webp'} color={lit(sid) ? p().soft : p().accent} />
-                <text fontFamily={bold()} fontSize={sz(23.37)} lineHeight={33.39} letterSpacing={0.17} x={78.47} y={23.7 + dy(23.37, bold())} color={lit(sid) ? p().strong : p().onSurface}>
+                <text fontFamily={bold()} fontSize={23.37} lineHeight={33.39} letterSpacing={0.17} x={78.47} y={23.7 + dy(23.37, bold())} color={lit(sid) ? p().strong : p().onSurface}>
                   {label() || ' '}
                 </text>
-                <text fontFamily={regular()} fontSize={sz(20.03)} lineHeight={26.71} letterSpacing={0.67} x={78.47} y={56.8 + dy(20.03, regular())} color={lit(sid) ? p().inkSeventy : p().caption}>
+                <text fontFamily={regular()} fontSize={20.03} lineHeight={26.71} letterSpacing={0.67} x={78.47} y={56.8 + dy(20.03, regular())} color={lit(sid) ? p().inkSeventy : p().caption}>
                   {sub() || ' '}
                 </text>
               </view>
@@ -258,13 +255,13 @@ export default function AccountBlock(props) {
                     alpha={lit(RESET) ? 1 : 0}
                   />
                   <view x={18.37} y={15.03} width={33.39} height={33.39} src="icons/settings/restart_alt.webp" color={p().error} />
-                  <text fontFamily={bold()} fontSize={sz(23.37)} lineHeight={33.39} letterSpacing={0.17} x={65.12} y={17.02 + dy(23.37, bold())} color={p().error}>
+                  <text fontFamily={bold()} fontSize={23.37} lineHeight={33.39} letterSpacing={0.17} x={65.12} y={17.02 + dy(23.37, bold())} color={p().error}>
                     {tr().resetLabel || ' '}
                   </text>
                 </view>
                 <text
                   fontFamily={rowFont(tr().message || '')}
-                  fontSize={sz(20.03)}
+                  fontSize={20.03}
                   lineHeight={26.71}
                   x={tr().resetX - 20.03}
                   y={tr().messageY - tr().y + 1.7 + dy(20.03, regular())}
@@ -424,9 +421,23 @@ export default function AccountBlock(props) {
                     />
                   </Show>
                 </view>
-                <text fontFamily={bold()} fontSize={14} lineHeight={33} x={21} y={tc().footY + 1.19} color={p().accent}>
+                <text fontFamily={bold()} fontSize={14} lineHeight={33} x={21} y={tc().actionY + 1.19} color={p().accent}>
                   {tc().action || ' '}
                 </text>
+                <view
+                  x={tc().previewX}
+                  y={17}
+                  width={tc().previewW}
+                  height={33}
+                  borderRadius={sq(10)}
+                  alpha={tc().previewSid ? 1 : 0}
+                  color={lit(tc().previewSid) ? p().tileFocusFill : p().buttonNormal}
+                  border={{ width: 2, color: hex(lit(tc().previewSid) ? p().t.focus : p().tileBorder) }}
+                >
+                  <text fontFamily={bold()} fontSize={14} lineHeight={33} x={tc().previewW / 2} mountX={0.5} y={1.19} color={lit(tc().previewSid) ? p().onButtonFocused : p().onButtonNormal}>
+                    {tc().previewLabel || ' '}
+                  </text>
+                </view>
               </view>
             )
           }}

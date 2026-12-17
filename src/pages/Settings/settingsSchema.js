@@ -4,12 +4,16 @@ import {isTrickplayOn} from '../../utils/trickplayLayout.js';
 import {mediaPreviewMode, mediaPreviewSettings} from '../../utils/mediaPreviewMode.js';
 import {homeBackdropStyle, homeBackdropSettings} from '../../utils/homeBackdropStyle.js';
 import {studioRowSortBy} from '../../utils/studioRowSort.js';
+import {blurStep} from '../../utils/blurScale.js';
 import {ratingKey} from '../../utils/ratingSources.js';
+import {effectivePersonalRatingIntervals, fractionalRatings, normalizeRatingStyle} from '../../utils/personalRating.js';
 import {retrySubtitleFont, subtitleFontFailed} from '../../services/subtitleFonts.js';
 import {toggleHideWatched} from '../../utils/hideWatchedRecentRows.js';
 import {newReleaseKindsOf} from '../../utils/mediaBarNewRelease.js';
 import {smoothScrollingFor} from '../../utils/perfTier.js';
+import {notificationChoicesKept} from '../../services/notificationPrefs.js';
 import {browseRefresh} from '../../state/browseCache.js';
+import {kidsGrownUpNames, kidsGrownUpTitles} from '../../utils/kidsMode.js';
 
 // Merging changes which libraries exist, so every screen listing them reloads them.
 const toggleMergeLibraries = (settings, setSetting) => {
@@ -21,6 +25,7 @@ import {
 	getAccentColorOptions,
 	getAgeRatingOptions,
 	getAudioLanguageOptions,
+	getAutoAdvanceIntervalOptions,
 	getAutoLoginOptions,
 	getBitrateOptions,
 	getBlurOptions,
@@ -37,7 +42,6 @@ import {
 	getGenresRowItemFilterOptions,
 	getHomeRowSortOptions, getPlaylistCollectionSortOptions, getStudioSortOptions,
 	getHomeBackdropStyleOptions,
-	getHomeRowsStyleOptions,
 	getBookLibraryStyleOptions,
 	getLibraryStyleOptions,
 	getDateFormatOptions,
@@ -69,10 +73,12 @@ import {
 	getNextUpMaxDaysOptions,
 	getOledModeOptions,
 	getSeerrBadgeStyleOptions,
+	getMediaTypeBadgeOptions,
 	getOverlayColorOptions,
 	getPassthroughModeOptions,
 	getPerformanceModeOptions,
 	getPersonalRatingStyleOptions,
+	getPersonalRatingIntervalOptions,
 	getPlaybackTimeDisplayOptions,
 	getPlaybackTimeSlotOptions,
 	getPosterSizeOptions,
@@ -124,6 +130,10 @@ import {
 import {overlaySwatchColor} from '../../theme/overlayColors.js';
 import {getKeyboardStyleOptions} from '../../ui/components/account/keyboardStyles.js';
 import {MAX_SUBTITLE_DOWNLOAD_LANGUAGES} from '../../ui/components/modals/remoteSubtitleUtils.js';
+import {anyRowIs, everyRowShowsBand, mixesSpacing, rowTypesOf} from '../../utils/homeRowTypes.js';
+import {MEDIA_BAR_SWITCH, SWITCH, activeHasTree, detailSettingsStyle, detailsTree, drawnBarStyle, mediaBarTree} from '../../state/themeTrees.js';
+import {resolveThemeById} from '../../theme/themeRegistry.js';
+import {pickScreen} from '../Details/screenPick.js';
 
 // Every settings screen as data. Settings.jsx draws it and the search index reads it, so a
 // row only has to be written once.
@@ -163,6 +173,8 @@ export const resolve = (value, ctx) => (typeof value === 'function' ? value(ctx)
 // has no episode ratings.
 const ratingsRows = (prefix, rowWhen) => {
 	const key = (name) => ratingKey(prefix, name);
+	const labelsWhen = prefix === 'mediaBar' ? whenMediaBarRatingLabels : null;
+	const badgesWhen = prefix === 'mediaBar' ? whenMediaBarRatingBadges : null;
 	const rows = [
 		{kind: KIND.SECTION, id: key('ratings'), label: () => $L('Ratings')},
 		{kind: KIND.TOGGLE, key: key('mdblistEnabled'), label: () => $L('Additional Ratings'), desc: () => $L('Show MDBList and TMDB ratings'), icon: 'star'},
@@ -175,8 +187,8 @@ const ratingsRows = (prefix, rowWhen) => {
 			action: (ctx) => ctx.actions.openRatingSources(prefix)
 		},
 		prefix !== 'mediaBar' && {kind: KIND.TOGGLE, key: key('tmdbEpisodeRatingsEnabled'), label: () => $L('Episode Ratings'), desc: () => $L('Show ratings on individual episodes'), icon: 'stars'},
-		{kind: KIND.TOGGLE, key: key('showRatingLabels'), label: () => $L('Rating Labels'), desc: () => $L('Show labels next to rating icons'), icon: 'label'},
-		{kind: KIND.TOGGLE, key: key('showRatingBadges'), label: () => $L('Rating Badges'), desc: () => $L('Show decorative badges behind ratings'), icon: 'style'},
+		{kind: KIND.TOGGLE, key: key('showRatingLabels'), label: () => $L('Rating Labels'), desc: () => $L('Show labels next to rating icons'), icon: 'label', when: labelsWhen},
+		{kind: KIND.TOGGLE, key: key('showRatingBadges'), label: () => $L('Rating Badges'), desc: () => $L('Show decorative badges behind ratings'), icon: 'style', when: badgesWhen},
 		{
 			kind: KIND.NAV,
 			id: key('resetRatings'),
@@ -188,7 +200,7 @@ const ratingsRows = (prefix, rowWhen) => {
 			action: (ctx) => ctx.actions.resetRatingsSettings(prefix)
 		}
 	].filter(Boolean);
-	return rowWhen ? rows.map((row) => ({...row, when: rowWhen})) : rows;
+	return rowWhen ? rows.map((row) => ({...row, when: row.when || rowWhen})) : rows;
 };
 
 // The focus id the row carries once it's drawn, which is what a search result focuses
@@ -216,17 +228,35 @@ const whenHdrSubtitles = (ctx) => ctx.settings.subtitleHdrSeparate;
 const whenSubtitleDropShadow = (ctx) => ctx.settings.subtitleDropShadow;
 const whenSeerr = (ctx) => ctx.seerr.isEnabled;
 const whenSeerrManager = (ctx) => whenSeerr(ctx) && Boolean(ctx.seerr.api?.canManageRequests(ctx.seerr.user?.permissions));
-// A Seerr notification choice, kept per user on the server rather than in the settings.
-const notificationRow = (key, label, desc, icon, when = whenSeerr) => ({
+// A notification choice, kept per user on the server rather than in the settings.
+const notificationRow = (key, label, desc, icon, when) => ({
 	kind: KIND.TOGGLE, key, label, desc, icon, when,
 	isOn: (ctx) => ctx.notificationPrefs[key],
-	onToggle: (ctx) => ctx.actions.toggleNotificationPref(key)
+	onToggle: (ctx) => ctx.actions.setNotificationPref(key, !ctx.notificationPrefs[key])
 });
+const whenNotificationCenter = (ctx) => ctx.seerr.pluginInfo?.notificationCenter === true;
+const whenNewMediaFilters = (ctx) => whenNotificationCenter(ctx) && ctx.notificationPrefs.notifyOnNewMedia;
+const getNewMediaScopeOptions = () => [
+	{value: 'all', label: $L('All shows')},
+	{value: 'watching', label: $L('Only shows I watch')}
+];
 const whenCalendar = (ctx) => ctx.seerr.pluginInfo?.calendarAvailable === true;
 const whenScreensaver = (ctx) => ctx.settings.screensaverEnabled;
 const whenMediaPreview = (ctx) => mediaPreviewMode(ctx.settings) !== 'off';
+// Each switch shows under its screen's style while the theme lays that screen out.
+const themeLayoutRow = (key, ...screens) => ({kind: KIND.TOGGLE, key, label: () => $L("Use the Theme's Layout"), desc: () => $L('The theme lays out this page its own way, in place of the style above'), icon: 'dashboard_customize_outlined', when: (ctx) => screens.some((screen) => activeHasTree(ctx.settings, screen))});
+// A theme's tree never draws playlists, so the picked style decides whether Modern does.
+const whenModernTabs = (ctx) => pickScreen({type: 'Playlist', style: ctx.settings.detailScreenStyle, has: () => true}) === 'v2';
 // Aya, Bookshelf and Off draw no ratings, so their media bar has nothing for these to change.
-const whenMediaBarRatings = (ctx) => ['moonfin', 'makd', 'gallery', 'banner'].includes(ctx.settings.featuredBarStyle);
+const whenMediaBarRatings = (ctx) => ['moonfin', 'makd', 'gallery', 'banner'].includes(drawnBarStyle(ctx.settings));
+// The Moonfin and MakD bars draw the overlay, and so do a theme's own cards on any bar.
+const whenMediaBarOverlay = (ctx) => Boolean(mediaBarTree(ctx.settings)) || ['moonfin', 'makd'].includes(drawnBarStyle(ctx.settings));
+// MakD and Banner draw their ratings without labels or badges, and Gallery without badges, so those
+// switches do nothing there.
+const whenMediaBarRatingLabels = (ctx) => ['moonfin', 'gallery'].indexOf(drawnBarStyle(ctx.settings)) >= 0;
+const whenMediaBarRatingBadges = (ctx) => drawnBarStyle(ctx.settings) === 'moonfin';
+// Banner and Bookshelf never play a trailer.
+const whenMediaBarTrailers = (ctx) => ['banner', 'bookshelf'].indexOf(drawnBarStyle(ctx.settings)) < 0;
 const whenScreensaverLibrary = (ctx) => ctx.settings.screensaverEnabled && ctx.settings.screensaverBackdrop === 'library';
 const whenScreensaverComponent = (ctx) => ctx.settings.screensaverEnabled && ctx.settings.screensaverComponent !== 'none';
 const whenScreensaverStatic = (ctx) => whenScreensaverComponent(ctx) && ctx.settings.screensaverMovement === 'staticCorner';
@@ -244,6 +274,8 @@ const whenCertificateChoice = (ctx) => ctx.isWebOS || ctx.isVega || ctx.isXbox;
 // Samsung sets decode AC3 and E-AC3 themselves, so these two toggles only do anything on webOS
 const whenWebOSPassthrough = (ctx) => whenPassthrough(ctx) && ctx.isWebOS;
 const whenWatchParties = (ctx) => ctx.settings.syncplayEnabled !== false;
+// Plex has one backdrop per item, so a details page there has none to move through.
+const whenBackdropCycling = (ctx) => ctx.settings.detailsBackdropEnabled !== false && ctx.serverType !== 'plex';
 // The drift correction rows are for SyncPlay groups and Moonbase's rooms. Silo's own rooms correct drift themselves.
 const whenDriftCorrection = (ctx) => whenWatchParties(ctx) && ctx.serverType !== 'silo';
 const whenSyncCorrection = (ctx) => whenDriftCorrection(ctx) && ctx.settings.syncPlayAdvancedCorrectionEnabled !== false;
@@ -254,6 +286,11 @@ const whenTruehdOptIn = (ctx) => ctx.settings.audioPassthroughMode !== 'disabled
 const whenSubtitlesOn = (ctx) => ctx.settings.subtitleMode !== 'none';
 
 const countLabel = (count) => $L('{count} selected').replace('{count}', String(count));
+
+const unreadLabel = (count) => {
+	if (!count) return $L('Nothing unread');
+	return count === 1 ? $L('1 unread') : $L('{count} unread').replace('{count}', String(count));
+};
 
 // What a checklist row's bubble says: the picked labels it knows, or the empty label
 const pickedLabels = (picked, options, emptyLabel) => {
@@ -482,7 +519,7 @@ export const SETTINGS_SCHEMA = [
 					{kind: KIND.TOGGLE, key: 'cardFocusZoom', label: () => $L('Focus Expansion Animation'), desc: () => $L('Scale focused or hovered cards and tiles'), icon: 'zoom_in'},
 					{kind: KIND.OPTION, key: 'uiScale', label: () => $L('UI Scaling'), options: getUiScaleOptions, fallback: () => $L('Default'), icon: 'zoom_out_map'},
 					{kind: KIND.OPTION, key: 'oledMode', label: () => $L('OLED Mode'), desc: () => $L('Deepen blacks and enrich artwork. Best on OLED displays.'), options: getOledModeOptions, fallback: () => $L('Off'), icon: 'contrast'},
-					{kind: KIND.OPTION, key: 'backdropBlurHome', label: () => $L('Browsing Background Blur'), options: getBlurOptions, fallback: () => $L('Medium'), icon: 'blur_circular'},
+					{kind: KIND.OPTION, key: 'backdropBlurHome', label: () => $L('Browsing Background Blur'), options: getBlurOptions, value: (ctx) => blurStep(ctx.settings.backdropBlurHome), fallback: () => $L('Medium'), icon: 'blur_circular'},
 					{kind: KIND.OPTION, key: 'watchedIndicatorBehavior', label: () => $L('Watched Indicators'), options: getWatchedIndicatorOptions, fallback: () => $L('Always'), icon: 'check_circle'},
 					// Only when the server gives this viewer labels, since it would switch nothing otherwise.
 					{kind: KIND.TOGGLE, key: 'showPosterLabels', label: () => $L('Poster Labels'), desc: () => $L('Show the labels on posters, such as 4K or HDR'), icon: 'label_outline', when: (ctx) => ctx.posterLabelsAvailable},
@@ -507,7 +544,7 @@ export const SETTINGS_SCHEMA = [
 					{kind: KIND.SLIDER, key: 'navbarOpacity', label: () => $L('Navbar Opacity'), min: 0, max: 100, step: 5, format: percent, icon: 'opacity'},
 					{kind: KIND.TOGGLE, key: 'navbarAlwaysExpanded', label: () => $L('Always Expand Navbar Labels'), desc: () => $L('Always show text labels in the top navigation bar'), icon: 'unfold_more', when: (ctx) => ctx.settings.navbarPosition !== 'left'},
 					{kind: KIND.SECTION, id: 'navButtons', label: () => $L('Buttons')},
-					{kind: KIND.TOGGLE, key: 'showShuffleButton', label: () => $L('Show Shuffle Button'), desc: () => $L('Show the shuffle button in the navigation bar'), icon: 'shuffle'},
+					{kind: KIND.TOGGLE, key: 'showShuffleButton', label: () => $L('Show Surprise Me Button'), desc: () => $L('Show the Surprise me button in the navigation bar'), icon: 'featured_seasonal_and_gifts'},
 					{kind: KIND.OPTION, key: 'shuffleContentType', label: () => $L('Shuffle Content Type Filter'), options: getContentTypeOptions, fallback: () => $L('Movies & TV Shows'), icon: 'shuffle', when: (ctx) => ctx.settings.showShuffleButton, valueAsSubtitle: true},
 					{kind: KIND.TOGGLE, key: 'showGenresButton', label: () => $L('Show Genres Button'), desc: () => $L('Show the genres button in the navigation bar'), icon: 'theater_comedy'},
 					{kind: KIND.TOGGLE, key: 'showFavoritesButton', label: () => $L('Show Favorites Button'), desc: () => $L('Show the favorites button in the navigation bar'), icon: 'favorite'},
@@ -515,7 +552,7 @@ export const SETTINGS_SCHEMA = [
 					{kind: KIND.TOGGLE, key: 'showLibrariesInToolbar', label: () => $L('Show Libraries in Toolbar'), desc: () => $L('Show the libraries button in the navigation bar'), icon: 'video_library'},
 					{kind: KIND.TOGGLE, key: 'showLibrariesIndividually', label: () => $L('Show Libraries Individually'), desc: () => $L('Show each library as its own button in the navigation bar instead of in the Libraries menu'), icon: 'video_library', when: (ctx) => ctx.settings.showLibrariesInToolbar !== false},
 					{kind: KIND.TOGGLE, key: 'showSyncPlayButton', label: () => $L('Watch Parties Button'), desc: () => $L('Show the Watch Parties button on the navigation bar'), icon: 'groups', when: (ctx) => ctx.settings.syncplayEnabled !== false},
-					{kind: KIND.TOGGLE, key: 'showSeerrButton', label: (ctx) => $L('Show {seerrLabel} Button').replace('{seerrLabel}', ctx.seerrLabel), desc: () => $L('Show the Seerr button in the navigation bar'), when: whenSeerr, icon: 'seerr'},
+					{kind: KIND.TOGGLE, key: 'showSeerrButton', label: (ctx) => $L('Show {seerrLabel} Button').replace('{seerrLabel}', ctx.seerrLabel), desc: () => $L('Show the Seerr button in the navigation bar'), when: (ctx) => whenSeerr(ctx) || ctx.seerr.issuesOnly, icon: 'seerr'},
 					{kind: KIND.TOGGLE, key: 'showCalendarButton', label: () => $L('Show Calendar Button'), desc: () => $L('Show the calendar of upcoming episodes and movies in the navigation bar'), when: whenCalendar, icon: 'calendar_month_rounded'},
 					{kind: KIND.TOGGLE, key: 'showServerMessagesButton', label: () => $L('Show Messages Button'), desc: () => $L('Adds a button to the menu for messages sent by your server admin'), icon: 'info_outline_rounded'},
 					{kind: KIND.TOGGLE, key: 'showFriendsButton', label: () => $L('Show Friends Button'), desc: () => $L('Friends and chat from the Achievement Badges plugin'), icon: 'people_alt_rounded', when: (ctx) => ctx.achievements.socialAvailable}
@@ -530,19 +567,15 @@ export const SETTINGS_SCHEMA = [
 				description: () => $L('Rows, media bar, looks, and external sources'),
 				rows: [
 					{kind: KIND.SECTION, id: 'contents', label: () => $L('Contents')},
-					{kind: KIND.NAV, id: 'homeRows', label: () => $L('Rows'), desc: () => $L('Turn rows on or off and change their order'), icon: 'list', action: (ctx) => ctx.actions.openHomeRows()},
+					{kind: KIND.NAV, id: 'homeRows', label: () => $L('Rows'), desc: () => $L('Turn rows on or off, change their order and pick how each one looks'), icon: 'list', keywords: () => [$L('Row Type'), $L('Carousel'), $L('Modern'), $L('Classic'), $L('Image Type'), $L('Details')], action: (ctx) => ctx.actions.openHomeRows()},
 					{kind: KIND.NAV, id: 'rowOptions', label: () => $L('Row Options'), desc: () => $L('Sorting and content for each row'), icon: 'tune', action: (ctx) => ctx.actions.openScreen('appearance', 'rowOptions', 'setting-rowOptions')},
 					{kind: KIND.NAV, id: 'mediaBar', label: () => $L('Media Bar'), desc: () => $L('Featured content, appearance'), icon: 'featured_play_list', action: (ctx) => ctx.actions.openScreen('appearance', 'mediaBar', 'setting-mediaBar')},
 					{kind: KIND.SECTION, id: 'looks', label: () => $L('Looks')},
-					{kind: KIND.OPTION, key: 'homeRowsStyle', label: () => $L('Row Type'), desc: () => $L('Classic keeps per-row image type and info overlay. Modern uses portrait-to-backdrop rows.'), options: getHomeRowsStyleOptions, fallback: () => $L('Modern'), icon: 'view_carousel'},
-					{kind: KIND.TOGGLE, key: 'modernCardsOnMyMediaRow', label: () => $L('Modern cards on My Media row'), desc: () => $L('Display customizable posters that expand on focus. Disable to always show landscape thumbnail.'), icon: 'photo_library_outlined', when: (ctx) => ctx.settings.homeRowsStyle !== 'v1'},
-					{kind: KIND.OPTION, key: 'modernCardTransitionSpeed', label: () => $L('Modern Cards Transition Speed'), desc: () => $L('Adjusts animation speed when expanding focused modern cards'), options: getModernCardTransitionSpeedOptions, fallback: () => $L('Off'), icon: 'auto_awesome_motion_outlined', when: (ctx) => ctx.settings.homeRowsStyle !== 'v1'},
-					{kind: KIND.SLIDER, key: 'classicHomeRowsPadding', label: () => $L('Row Padding'), desc: () => $L('Customize padding between home rows'), min: 10, max: 130, step: 20, format: pixels, icon: 'unfold_more', when: (ctx) => ctx.settings.homeRowsStyle === 'v1' && !ctx.settings.fullScreenRows && !ctx.settings.homeRowOverlay},
-					{kind: KIND.SLIDER, key: 'modernHomeRowsPadding', label: () => $L('Row Padding'), desc: () => $L('Customize padding between home rows'), min: 360, max: 560, step: 20, format: pixels, icon: 'unfold_more', when: (ctx) => ctx.settings.homeRowsStyle !== 'v1' && !ctx.settings.fullScreenRows},
+					{kind: KIND.OPTION, key: 'modernCardTransitionSpeed', label: () => $L('Modern Cards Transition Speed'), desc: () => $L('Adjusts animation speed when expanding focused modern cards'), options: getModernCardTransitionSpeedOptions, fallback: () => $L('Off'), icon: 'auto_awesome_motion_outlined', when: (ctx) => anyRowIs(rowTypesOf(ctx.settings), (kind) => kind !== 'classic')},
+					{kind: KIND.SLIDER, key: 'modernHomeRowsPadding', label: (ctx) => (ctx.settings.homeRowsStyle !== 'v1' ? $L('Row Padding') : $L('Modern Row Padding')), desc: () => $L('Customize padding between home rows'), min: 360, max: 560, step: 20, format: pixels, icon: 'unfold_more', when: (ctx) => !ctx.settings.fullScreenRows && (ctx.settings.homeRowsStyle !== 'v1' || mixesSpacing(ctx.settings))},
+					{kind: KIND.SLIDER, key: 'classicHomeRowsPadding', label: (ctx) => (ctx.settings.homeRowsStyle === 'v1' ? $L('Row Padding') : $L('Classic Row Padding')), desc: () => $L('Customize padding between home rows'), min: 10, max: 130, step: 20, format: pixels, icon: 'unfold_more', when: (ctx) => !ctx.settings.fullScreenRows && (ctx.settings.homeRowsStyle === 'v1' ? !everyRowShowsBand(ctx.settings) : mixesSpacing(ctx.settings))},
 					{kind: KIND.TOGGLE, key: 'fullScreenRows', label: () => $L('Expanded Rows'), desc: () => $L('Limit home rows to 1 row per screen'), icon: 'image_aspect_ratio'},
 					{kind: KIND.OPTION, key: 'homeRowsPosterSize', label: () => $L('Card Size'), options: getPosterSizeOptions, fallback: () => $L('Default'), icon: 'photo_size_select_large'},
-					{kind: KIND.OPTION, key: 'homeRowsImageType', label: () => $L('Home Rows Image Type'), desc: () => $L('The artwork rows use unless a row overrides it'), options: getImageTypeOptions, fallback: () => $L('Poster'), icon: 'image'},
-					{kind: KIND.NAV, id: 'rowImageTypes', label: () => $L('Image Type per Row'), desc: () => $L('Configure image type for each enabled home row'), icon: 'image_outlined', when: (ctx) => ctx.settings.homeRowsStyle === 'v1', action: (ctx) => ctx.actions.openRowImageTypes()},
 					{kind: KIND.TOGGLE, key: 'useSeriesThumbnails', label: () => $L('Display Series Thumbnails'), desc: () => $L('For TV series, use the main series artwork instead of the episode thumbnail.'), icon: 'image_aspect_ratio'},
 					{
 						kind: KIND.OPTION,
@@ -557,7 +590,6 @@ export const SETTINGS_SCHEMA = [
 					},
 					{kind: KIND.TOGGLE, key: 'previewAudioEnabled', label: () => $L('Preview Audio'), desc: () => $L('Play the preview with sound.'), icon: 'volume_up', when: whenMediaPreview},
 					{kind: KIND.SLIDER, key: 'previewVolume', label: () => $L('Preview Volume'), desc: () => $L('How loud media previews on cards play'), min: 0, max: 100, step: 5, format: percent, icon: 'volume_down', when: whenMediaPreview},
-					{kind: KIND.TOGGLE, key: 'homeRowOverlay', label: () => $L('Home Row Info Overlay'), desc: () => $L('Show title and metadata when browsing home rows'), icon: 'info_outline', when: (ctx) => ctx.settings.homeRowsStyle === 'v1'},
 					{
 						kind: KIND.OPTION,
 						key: 'homeBackdropStyle',
@@ -586,7 +618,8 @@ export const SETTINGS_SCHEMA = [
 						icon: 'tune_outlined',
 						action: (ctx) => ctx.actions.openExternalCustomRows(),
 						when: whenPlugin
-					}
+					},
+					{kind: KIND.OPTION, key: 'mediaTypeBadgeBehavior', label: () => $L('Media Type Badges'), desc: () => $L('Show MOVIE / SERIES labels on external home-row cards'), options: getMediaTypeBadgeOptions, fallback: () => $L('Always'), icon: 'info_outline', when: whenPlugin}
 				]
 			},
 			{
@@ -657,12 +690,13 @@ export const SETTINGS_SCHEMA = [
 				rows: [
 					{kind: KIND.SECTION, id: 'mediaBarGeneral', label: () => $L('General')},
 					{kind: KIND.OPTION, key: 'featuredBarStyle', label: () => $L('Media Bar Style'), desc: () => $L('Choose between various media bar styles, or turn the media bar off'), options: getFeaturedBarStyleOptions, fallback: () => $L('Moonfin'), icon: 'featured_play_list', padded: true},
-					{kind: KIND.TOGGLE, key: 'mediaBarRowPeek', label: () => $L('Peek Home Rows'), desc: () => $L('Show the top half of the first row along the bottom of the media bar'), icon: 'vertical_align_bottom', when: (ctx) => ctx.settings.featuredBarStyle !== 'banner' && ctx.settings.featuredBarStyle !== 'off'},
+					themeLayoutRow(MEDIA_BAR_SWITCH, 'mediaBar'),
+					{kind: KIND.TOGGLE, key: 'mediaBarRowPeek', label: () => $L('Peek Home Rows'), desc: () => $L('Show the top half of the first row along the bottom of the media bar'), icon: 'vertical_align_bottom', when: (ctx) => ['banner', 'off'].indexOf(drawnBarStyle(ctx.settings)) < 0},
 					{kind: KIND.OPTION, key: 'featuredContentType', label: () => $L('Content Type'), options: getContentTypeOptions, fallback: () => $L('Movies & TV Shows'), icon: 'category', padded: true},
 					{kind: KIND.OPTION, key: 'featuredItemCount', label: () => $L('Item Count'), options: getFeaturedItemCountOptions, fallback: () => $L('10 items'), icon: 'format_list_numbered', padded: true},
 					{kind: KIND.OPTION, key: 'mediaBarSortOrder', label: () => $L('Sort Order'), desc: () => $L('Order in which selected media bar slides are displayed'), options: getMediaBarSortOrderOptions, fallback: () => $L('Source Default'), icon: 'sort', keywords: () => ['sort', 'order', 'random', 'date added', 'release date', 'newest', 'oldest'], padded: true},
-					{kind: KIND.OPTION, key: 'mediaBarOverlayColor', label: () => $L('Overlay Color'), options: getOverlayColorOptions, fallback: () => $L('Gray'), icon: 'palette'},
-					{kind: KIND.SLIDER, key: 'mediaBarOverlayOpacity', label: () => $L('Overlay Opacity'), min: 0, max: 100, step: 5, format: percent, icon: 'opacity'},
+					{kind: KIND.OPTION, key: 'mediaBarOverlayColor', label: () => $L('Overlay Color'), options: getOverlayColorOptions, fallback: () => $L('Gray'), icon: 'palette', when: whenMediaBarOverlay},
+					{kind: KIND.SLIDER, key: 'mediaBarOverlayOpacity', label: () => $L('Overlay Opacity'), min: 0, max: 100, step: 5, format: percent, icon: 'opacity', when: whenMediaBarOverlay},
 					{kind: KIND.SECTION, id: 'mediaSources', label: () => $L('Media Sources')},
 					{kind: KIND.OPTION, key: 'mediaBarSourceType', label: () => $L('Source'), options: getMediaBarSourceOptions, fallback: () => $L('Random'), icon: 'source', keywords: () => ['random', 'recently added', 'recently released', 'newest', 'new seasons', 'new episodes', 'new movies'], padded: true},
 					{
@@ -728,12 +762,12 @@ export const SETTINGS_SCHEMA = [
 					{kind: KIND.TOGGLE, key: 'mediaBarFollowedFirst', label: () => $L('Followed Series First'), desc: () => $L("Series you've started or marked as favorite come first."), icon: 'playlist_play', keywords: () => ['favorite', 'started', 'series', 'order'], when: (ctx) => ctx.settings.featuredContentType !== 'movies'},
 					{kind: KIND.SECTION, id: 'mediaBarBehavior', label: () => $L('Behavior')},
 					{kind: KIND.TOGGLE, key: 'autoAdvance', label: () => $L('Auto Advance'), desc: () => $L('Automatically advance to next slide'), icon: 'skip_next'},
-					{kind: KIND.SLIDER, key: 'autoAdvanceInterval', label: () => $L('Auto Advance Interval'), min: 2, max: 20, step: 1, format: seconds, icon: 'timer', when: (ctx) => ctx.settings.autoAdvance},
-					{kind: KIND.SECTION, id: 'trailers', label: () => $L('Trailers')},
-					{kind: KIND.TOGGLE, key: 'featuredTrailerPreview', label: () => $L('Trailer Preview'), desc: () => $L('Auto-play trailers in the media bar after 3 seconds'), icon: 'movie_outlined'},
-					{kind: KIND.TOGGLE, key: 'featuredTrailerMuted', label: () => $L('Mute Trailer Audio'), desc: () => $L('Mute trailer previews in the featured media bar'), icon: 'volume_up', when: (ctx) => ctx.settings.featuredTrailerPreview},
-					{kind: KIND.SLIDER, key: 'trailerVolume', label: () => $L('Trailer Volume'), desc: () => $L('How loud trailers play in the featured media bar and details screen'), min: 0, max: 100, step: 5, format: percent, icon: 'volume_down', when: (ctx) => ctx.settings.featuredTrailerPreview},
-					{kind: KIND.TOGGLE, key: 'mediaBarTrailerCaptions', label: () => $L('Trailer Captions'), desc: () => $L('Show captions on YouTube trailers'), icon: 'closed_caption_outlined'},
+					{kind: KIND.OPTION, key: 'autoAdvanceInterval', label: () => $L('Auto Advance Interval'), options: getAutoAdvanceIntervalOptions, fallback: () => $L('10 seconds'), icon: 'timer', when: (ctx) => ctx.settings.autoAdvance},
+					{kind: KIND.SECTION, id: 'trailers', label: () => $L('Trailers'), when: whenMediaBarTrailers},
+					{kind: KIND.TOGGLE, key: 'featuredTrailerPreview', label: () => $L('Trailer Preview'), desc: () => $L('Auto-play trailers in the media bar after 3 seconds'), icon: 'movie_outlined', when: whenMediaBarTrailers},
+					{kind: KIND.TOGGLE, key: 'featuredTrailerMuted', label: () => $L('Mute Trailer Audio'), desc: () => $L('Mute trailer previews in the featured media bar'), icon: 'volume_up', when: (ctx) => whenMediaBarTrailers(ctx) && ctx.settings.featuredTrailerPreview},
+					{kind: KIND.SLIDER, key: 'trailerVolume', label: () => $L('Trailer Volume'), desc: () => $L('How loud trailers play in the featured media bar and details screen'), min: 0, max: 100, step: 5, format: percent, icon: 'volume_down', when: (ctx) => whenMediaBarTrailers(ctx) && ctx.settings.featuredTrailerPreview},
+					{kind: KIND.TOGGLE, key: 'mediaBarTrailerCaptions', label: () => $L('Trailer Captions'), desc: () => $L('Show captions on YouTube trailers'), icon: 'closed_caption_outlined', when: whenMediaBarTrailers},
 					...ratingsRows('mediaBar', whenMediaBarRatings)
 				]
 			},
@@ -777,20 +811,57 @@ export const SETTINGS_SCHEMA = [
 				description: () => $L('Layout, buttons, sections, ratings, and theme music'),
 				rows: [
 					{kind: KIND.SECTION, id: 'detailsDisplay', label: () => $L('Display')},
-					{kind: KIND.OPTION, key: 'detailScreenStyle', label: () => $L('Details Screen Style'), desc: () => $L('How a movie or show looks when you open it.'), options: getDetailScreenStyleOptions, fallback: () => $L('Modern'), icon: 'movie_outlined'},
-					{kind: KIND.OPTION, key: 'personalRatingStyle', label: () => $L('Personal Rating Style'), options: getPersonalRatingStyleOptions, fallback: () => $L('Like / dislike'), icon: 'rate_review'},
+					{kind: KIND.OPTION, key: 'detailScreenStyle', label: () => $L('Details Screen Style'), desc: (ctx) => (detailsTree(ctx.settings) ? $L("Used for music, books and playlists while {name}'s layout is on").replace('{name}', () => resolveThemeById(ctx.activeThemeId).displayName) : $L('How a movie or show looks when you open it.')), options: getDetailScreenStyleOptions, fallback: () => $L('Modern'), icon: 'movie_outlined'},
+					themeLayoutRow(SWITCH, 'details', 'person'),
+					{
+						kind: KIND.OPTION,
+						key: 'personalRatingStyle',
+						label: () => $L('Personal Rating Style'),
+						options: getPersonalRatingStyleOptions,
+						fallback: () => $L('Like / dislike'),
+						icon: 'rate_review',
+						// Switching style also saves the steps as a count the new style offers.
+						onSelect: (ctx, style) => ctx.actions.setSettings(style === 'thumbs'
+							? {personalRatingStyle: style}
+							: {personalRatingStyle: style, personalRatingIntervals: effectivePersonalRatingIntervals(style, ctx.settings.personalRatingIntervals)})
+					},
+					{
+						kind: KIND.OPTION,
+						key: 'personalRatingIntervals',
+						value: (ctx) => effectivePersonalRatingIntervals(ctx.settings.personalRatingStyle, ctx.settings.personalRatingIntervals),
+						label: () => $L('Rating Intervals'),
+						options: (ctx) => getPersonalRatingIntervalOptions(normalizeRatingStyle(ctx.settings.personalRatingStyle)),
+						icon: 'tune',
+						when: (ctx) => fractionalRatings(ctx.serverType) && normalizeRatingStyle(ctx.settings.personalRatingStyle) !== 'thumbs'
+					},
 					{kind: KIND.TOGGLE, key: 'detailsBackdropEnabled', label: () => $L('Details Screen Backdrop'), icon: 'photo'},
+					{kind: KIND.TOGGLE, key: 'detailsBackdropShuffle', label: () => $L('Shuffle Backdrops'), desc: () => $L('Display backdrops in server or randomized order'), icon: 'shuffle', when: whenBackdropCycling},
+					{
+						kind: KIND.OPTION,
+						key: 'detailsBackdropIntervalMs',
+						label: () => $L('Backdrop Duration'),
+						options: () => [
+							{value: 5000, label: $L('5 seconds')},
+							{value: 10000, label: $L('10 seconds')},
+							{value: 15000, label: $L('15 seconds')},
+							{value: 30000, label: $L('30 seconds')}
+						],
+						fallback: () => $L('15 seconds'),
+						icon: 'timer',
+						when: whenBackdropCycling
+					},
 					{
 						kind: KIND.OPTION,
 						key: 'backdropBlurDetail',
 						icon: 'opacity',
-						label: (ctx) => (ctx.settings.detailScreenStyle === 'v1'
+						label: (ctx) => (detailSettingsStyle(ctx.settings) === 'v1'
 							? $L('Background Blur')
 							: $L('Background Opacity')),
-						options: (ctx) => (ctx.settings.detailScreenStyle === 'v1'
+						options: (ctx) => (detailSettingsStyle(ctx.settings) === 'v1'
 							? getBlurOptions()
 							: getDetailsOpacityOptions()),
-						fallback: (ctx) => (ctx.settings.detailScreenStyle === 'v1' ? $L('Medium') : '80%')
+						value: (ctx) => blurStep(ctx.settings.backdropBlurDetail),
+						fallback: (ctx) => (detailSettingsStyle(ctx.settings) === 'v1' ? $L('Medium') : '80%')
 					},
 					{kind: KIND.NAV, id: 'detailButtons', label: () => $L('Action Buttons'), desc: () => $L('Choose which buttons the details screen shows'), icon: 'smart_button_outlined', action: (ctx) => ctx.actions.openDetailButtons()},
 					{
@@ -798,20 +869,30 @@ export const SETTINGS_SCHEMA = [
 						key: 'detailButtonsMaxVisible',
 						padded: true,
 						label: () => $L('Action Buttons on Screen'),
-						desc: () => $L('Customize how many action buttons appear before folding into the More Actions menu.'),
+						// Stage, Quick Look, Frost and Marquee cap the row whatever this says.
+						desc: (ctx) => {
+							const st = detailSettingsStyle(ctx.settings)
+							if (st === 'v10') return $L('Marquee shows at most 6 buttons. The rest are under More.')
+							return ['v6', 'v8', 'v9'].indexOf(st) >= 0
+								? $L('Stage shows at most 5 buttons, and Quick Look and Frost at most 6. The rest are under More.')
+								: $L('Customize how many action buttons appear before folding into the More Actions menu.')
+						},
 						options: getDetailButtonsMaxVisibleOptions,
 						fallback: () => $L('Auto (Theme Default)'),
 						icon: 'more_horiz'
 					},
+					{kind: KIND.SLIDER, key: 'trailerVolume', label: () => $L('Trailer Volume'), desc: () => $L('How loud trailers play in the featured media bar and details screen'), min: 0, max: 100, step: 5, format: percent, icon: 'volume_down'},
+					{kind: KIND.TOGGLE, key: 'mediaBarTrailerCaptions', label: () => $L('Trailer Captions'), desc: () => $L('Show captions on YouTube trailers'), icon: 'closed_caption_outlined'},
 					{kind: KIND.SECTION, id: 'mediaDetailsAndSpoilers', label: () => $L('Media Details and Spoilers')},
 					{kind: KIND.NAV, id: 'detailMetadata', label: () => $L('Metadata Row'), desc: () => $L('Choose and reorder what metadata the details screen shows'), icon: 'view_headline_outlined', action: (ctx) => ctx.actions.openDetailMetadata()},
 					{kind: KIND.NAV, id: 'detailSections', label: () => $L('Sections'), desc: () => $L('Choose which parts of the Details screen to show'), icon: 'dashboard_customize_outlined', keywords: () => ['sections', 'hide', 'logo', 'tagline', 'cast', 'crew', 'studios', 'chapters', 'extras', 'collections', 'similar', 'more like this', 'episodes', 'media info', 'seerr', 'recommendations', 'biography'], action: (ctx) => ctx.actions.openDetailSections()},
-					{kind: KIND.TOGGLE, key: 'detailExpandedTabs', label: () => $L('Expanded Tabs'), desc: () => $L('Automatically show tab content while browsing tabs. Turn off to open and close each tab manually.'), icon: 'tab', when: (ctx) => ctx.settings.detailScreenStyle === 'v2'},
+					{kind: KIND.TOGGLE, key: 'detailExpandedTabs', label: () => $L('Expanded Tabs'), desc: () => $L('Automatically show tab content while browsing tabs. Turn off to open and close each tab manually.'), icon: 'tab', when: whenModernTabs},
 					{kind: KIND.TOGGLE, key: 'detailShowTechnicalDetails', label: () => $L('Show Technical Details'), desc: () => $L('Show codec, resolution, and stream information in banner summary'), icon: 'info_outline'},
+					{kind: KIND.TOGGLE, key: 'minimalistEpisodeDetails', label: () => $L('Minimalist Episode Details'), desc: () => $L("Show each episode's description, runtime and progress on Minimalist's episode cards."), icon: 'description_outlined', keywords: () => ['episode', 'description', 'runtime', 'progress'], when: (ctx) => detailSettingsStyle(ctx.settings) === 'v5'},
 					{kind: KIND.TOGGLE, key: 'detailShowFullDate', label: () => $L('Show Full Date'), desc: () => $L('Show the full release or air date instead of only the year on details pages'), icon: 'calendar_today_outlined'},
 					{kind: KIND.OPTION, key: 'detailOriginalTitleMode', label: () => $L('Show Original Title'), desc: () => $L('Display the original title on detail pages when it differs from the localized title'), options: getDetailOriginalTitleModeOptions, fallback: () => $L('Off'), icon: 'language'},
-					{kind: KIND.TOGGLE, key: 'hideDetailsMediaDescription', label: () => $L('Hide Media Description'), desc: () => $L('Hide the movie or episode descriptive text.'), icon: 'description_outlined'},
-					{kind: KIND.TOGGLE, key: 'detailUseSeriesThumbnails', label: () => $L('Use Series Thumbnails'), desc: () => $L('Replace thumbnails on the details page with the series thumbnail'), icon: 'image_outlined', when: (ctx) => ['v1', 'v4', 'v5', 'v6', 'v7'].indexOf(ctx.settings.detailScreenStyle) >= 0},
+					{kind: KIND.NAV, id: 'mediaDescriptionVisibility', label: () => $L('Toggle Media Description Visibility'), desc: () => $L('Hide media descriptions from various detail pages.'), icon: 'description_outlined', keywords: () => ['description', 'overview', 'spoiler', 'movie', 'show', 'season', 'episode', 'collection'], action: (ctx) => ctx.actions.openScreen('appearance', 'mediaDescriptionVisibility', 'setting-mediaDescriptionVisibility')},
+					{kind: KIND.TOGGLE, key: 'detailUseSeriesThumbnails', label: () => $L('Use Series Thumbnails'), desc: () => $L('Replace thumbnails on the details page with the series thumbnail'), icon: 'image_outlined', when: (ctx) => detailSettingsStyle(ctx.settings) !== 'v3'},
 					{kind: KIND.SECTION, id: 'recommendations', label: () => $L('Recommendations')},
 					{kind: KIND.OPTION, key: 'recommendationSystemSource', label: () => $L('Recommendation System'), desc: () => $L('Moonfin scores your own library, Server takes the picks from your media server, TMDb uses Seerr, and Hybrid leads with the server then tops up locally'), options: getRecommendationSystemSourceOptions, fallback: () => $L('Moonfin Recommends'), icon: 'auto_awesome'},
 					...ratingsRows(''),
@@ -820,6 +901,20 @@ export const SETTINGS_SCHEMA = [
 					{kind: KIND.SLIDER, key: 'themeMusicVolume', label: () => $L('Theme Music Volume'), min: 0, max: 100, step: 5, format: percent, icon: 'volume_down'},
 					{kind: KIND.TOGGLE, key: 'themeMusicOnHomeRows', label: () => $L('Theme Music on Home Rows'), desc: () => $L('Play when browsing home screen'), icon: 'queue_music'},
 					{kind: KIND.TOGGLE, key: 'themeMusicLoop', label: () => $L('Loop Theme Music'), desc: () => $L('Repeat the track instead of playing it once'), icon: 'repeat'}
+				]
+			},
+			{
+				id: 'mediaDescriptionVisibility',
+				icon: 'description_outlined',
+				menu: false,
+				label: () => $L('Media Description Visibility'),
+				description: () => $L('Hide media descriptions from various detail pages.'),
+				rows: [
+					{kind: KIND.TOGGLE, key: 'hideDetailsMediaDescriptionMovie', label: () => $L('Movie Pages'), desc: () => $L('Hide descriptions on movie detail pages'), icon: 'movie_outlined'},
+					{kind: KIND.TOGGLE, key: 'hideDetailsMediaDescriptionShow', label: () => $L('Show Pages'), desc: () => $L('Hide descriptions on TV show detail pages'), icon: 'tv'},
+					{kind: KIND.TOGGLE, key: 'hideDetailsMediaDescriptionSeason', label: () => $L('Season Pages'), desc: () => $L('Hide descriptions on season detail pages'), icon: 'video_library_outlined'},
+					{kind: KIND.TOGGLE, key: 'hideDetailsMediaDescriptionEpisode', label: () => $L('Episode Pages'), desc: () => $L('Hide descriptions on episode detail pages, season episode lists, and player drawer'), icon: 'play_circle_outline'},
+					{kind: KIND.TOGGLE, key: 'hideDetailsMediaDescriptionBoxSet', label: () => $L('Collection Pages'), desc: () => $L('Hide descriptions on collection and box set pages'), icon: 'collections_bookmark_outlined'}
 				]
 			},
 			{
@@ -862,8 +957,8 @@ export const SETTINGS_SCHEMA = [
 				rows: [
 					{kind: KIND.SECTION, id: 'screensaverGeneral', label: () => $L('General Settings')},
 					{kind: KIND.TOGGLE, key: 'screensaverEnabled', label: () => $L('In-App Screensaver'), desc: () => $L('Enable the built-in screensaver'), icon: 'wallpaper'},
-					{kind: KIND.OPTION, key: 'screensaverTimeout', label: () => $L('Timeout'), options: getScreensaverTimeoutOptions, fallback: () => $L('90 seconds'), icon: 'timer', when: whenScreensaver},
-					{kind: KIND.OPTION, key: 'screensaverDimmingLevel', label: () => $L('Dimming Level'), options: getScreensaverDimmingOptions, fallback: '50%', icon: 'brightness_6', when: whenScreensaver},
+					{kind: KIND.OPTION, key: 'screensaverTimeout', label: () => $L('Timeout'), options: getScreensaverTimeoutOptions, fallback: (ctx) => $L('{minutes} min').replace('{minutes}', ctx.settings.screensaverTimeout / 60), icon: 'timer', when: whenScreensaver},
+					{kind: KIND.OPTION, key: 'screensaverDimmingLevel', label: () => $L('Dimming Level'), options: getScreensaverDimmingOptions, fallback: (ctx) => `${ctx.settings.screensaverDimmingLevel}%`, icon: 'brightness_6', when: whenScreensaver},
 					{kind: KIND.TOGGLE, key: 'screensaverDuringAudio', label: () => $L('Show During Music and Audiobooks'), desc: () => $L("Let the screensaver start while audio plays, so cover art doesn't sit on screen for hours."), icon: 'music_note', when: whenScreensaver},
 					{kind: KIND.OPTION, key: 'sleepAfterIdle', label: () => $L('Let TV Sleep After'), desc: () => $L("Close Moonfin after this long without a button press so your TV's own screensaver and sleep timer can take over. Anything paused is stopped first, so it keeps its resume point."), options: getSleepAfterIdleOptions, fallback: () => $L('Off'), icon: 'bedtime', when: (ctx) => !inBrowserElement(ctx)},
 					{kind: KIND.SECTION, id: 'screensaverVisual', label: () => $L('Visual Components'), when: whenScreensaver},
@@ -1003,7 +1098,7 @@ export const SETTINGS_SCHEMA = [
 					{kind: KIND.SECTION, id: 'audioStream', label: () => $L('Audio Stream')},
 					{kind: KIND.OPTION, key: 'audioLanguage', label: () => $L('Default Audio Language'), options: getAudioLanguageOptions, fallback: () => $L('Auto'), icon: 'language', padded: true},
 					{kind: KIND.OPTION, key: 'fallbackAudioLanguage', label: () => $L('Fallback Audio Language'), options: getSubtitleLanguageOptions, fallback: () => $L('None'), icon: 'language', padded: true},
-					{kind: KIND.TOGGLE, key: 'preferDefaultAudioTrack', label: () => $L('Prefer Default Audio Track'), desc: () => $L('Prefer original audio track over localized dub.'), icon: 'audiotrack'},
+					{kind: KIND.TOGGLE, key: 'preferDefaultAudioTrack', label: () => $L('Prefer Default Audio Track'), desc: () => $L('Pick the track the file marks as default before matching languages'), icon: 'audiotrack'},
 					{kind: KIND.TOGGLE, key: 'preferAudioDescription', label: () => $L('Prefer Audio Description Tracks'), desc: () => $L('Prefer audio description tracks over normal tracks.'), icon: 'hearing'},
 					{kind: KIND.SECTION, id: 'audioOutput', label: () => $L('Audio Output')},
 					{kind: KIND.TEXT, id: 'xboxAudioOutput', text: () => $L("Unless Passthrough is on, Moonfin decodes all sound on the console and sends it on as PCM, so TrueHD, DTS-HD and Atmos do not reach a receiver as they are. What the receiver shows follows the console's own audio settings."), when: (ctx) => ctx.isXbox && !xboxPassesThrough(ctx)},
@@ -1017,7 +1112,7 @@ export const SETTINGS_SCHEMA = [
 					{kind: KIND.TOGGLE, key: 'dtsPassthrough', label: () => $L('DTS Core Passthrough'), desc: () => $L('Bitstream DTS audio to AVR only; requires receiver support and DTS source track'), icon: 'audiotrack', when: whenPassthrough},
 					{kind: KIND.TOGGLE, key: 'dtshdPassthrough', label: () => $L('DTS-HD MA Passthrough'), desc: () => $L('Bitstream DTS-HD, including DTS:X.'), icon: 'high_quality', when: whenPassthrough},
 					{kind: KIND.TOGGLE, key: 'truehdPassthrough', label: () => $L('TrueHD Passthrough'), desc: () => $L('Bitstream TrueHD, including Dolby Atmos.'), icon: 'graphic_eq', when: (ctx) => whenPassthrough(ctx) && !ctx.isWebOS},
-					{kind: KIND.TOGGLE, key: 'experimentalTruehd', label: () => $L('Experimental TrueHD Attempt'), desc: () => $L('May fall back to PCM, DD+, or AC3. Requires eARC + receiver. Not for TV speakers.'), icon: 'speaker', when: (ctx) => whenTruehdOptIn(ctx) && ctx.isTizen, onToggle: (ctx) => ctx.actions.toggleExperimentalTruehd()},
+					{kind: KIND.TOGGLE, key: 'experimentalTruehd', label: () => $L('Experimental TrueHD Attempt'), desc: (ctx) => (ctx.isWebOS ? $L('Only for LG TVs changed to bitstream TrueHD, such as rooted ones running dts_restore_plus. Requires eARC + receiver and Digital Sound Output set to Pass Through.') : $L('May fall back to PCM, DD+, or AC3. Requires eARC + receiver. Not for TV speakers.')), icon: 'speaker', when: (ctx) => whenTruehdOptIn(ctx) && (ctx.isTizen || ctx.isWebOS), onToggle: (ctx) => ctx.actions.toggleExperimentalTruehd()},
 					{kind: KIND.SECTION, id: 'audioAdvanced', label: () => $L('Advanced')},
 					{kind: KIND.OPTION, key: 'maxAudioChannels', label: () => $L('Max Audio Channels'), desc: () => $L('Configure the maximum channels of your audio setup. Multichannel streams exceeding this limit will downmix or transcode.'), options: getMaxAudioChannelsOptions, fallback: () => $L('Auto Detect'), icon: 'speaker_group', padded: true},
 					{
@@ -1043,6 +1138,8 @@ export const SETTINGS_SCHEMA = [
 					{kind: KIND.OPTION, key: 'subtitleMode', label: () => $L('Subtitle Mode'), options: getSubtitleModeOptions, subtitleOf: subtitleModeHint, fallback: () => $L('Flagged'), icon: 'subtitles'},
 					// Shown whatever the mode, since it matters most with subtitles off.
 					{kind: KIND.TOGGLE, key: 'rewindSubtitles', label: () => $L('Subtitles on Short Rewind'), desc: () => $L('With subtitles off, going back 30 seconds or less shows them until playback catches up.'), icon: 'replay', keywords: () => ['rewind', 'skip back', 'captions', 'dialogue']},
+					{kind: KIND.TOGGLE, key: 'quickSubtitleToggle', label: () => $L('Quick Subtitle Toggle'), desc: () => $L('Press Up while controls are hidden or press the Subtitles remote button to toggle subtitles on and off. Use the player controls to pick a track.'), icon: 'closed_caption_outlined', keywords: () => ['quick toggle', 'captions', 'cc', 'dpad']},
+					{kind: KIND.TOGGLE, key: 'quickSubtitleToggleToast', label: () => $L('Subtitle Toggle Notification'), desc: () => $L('Show a brief notification when quick-toggling subtitles.'), icon: 'info_outline', keywords: () => ['toast', 'notification', 'captions', 'cc'], when: (ctx) => ctx.settings.quickSubtitleToggle === true},
 					{
 						kind: KIND.NAV,
 						id: 'subtitleDownloadLanguages',
@@ -1253,11 +1350,6 @@ export const SETTINGS_SCHEMA = [
 						icon: 'label_outline',
 						when: (ctx) => whenSeerr(ctx) && ctx.settings.showSeerrAvailabilityBadges !== false
 					},
-					{kind: KIND.SECTION, id: 'seerrNotifications', label: () => $L('Notifications'), when: whenSeerr},
-					notificationRow('notifyOnNewRequests', () => $L('New Request Notifications'), () => $L('Alert me when someone submits a request'), 'playlist_add', whenSeerrManager),
-					notificationRow('notifyOnLibraryAdded', () => $L('Request Updates'), () => $L('Approved, declined, and added to your library'), 'library_add'),
-					notificationRow('notifyOnIssues', () => $L('Issue Updates'), () => $L('New issues, replies, and resolutions'), 'report_problem_outlined'),
-					notificationRow('notifyOnNewMedia', () => $L('New Media Added'), () => $L('Anything new added to the server library'), 'new_releases_outlined'),
 					{kind: KIND.INFO, id: 'seerrVariant', label: () => $L('Detected Variant'), value: (ctx) => $L('{seerrLabel} (Seerr v3+)').replace('{seerrLabel}', ctx.seerrLabel), when: (ctx) => ctx.isSeerr, icon: 'info_outline'}
 				]
 			},
@@ -1319,6 +1411,66 @@ export const SETTINGS_SCHEMA = [
 				description: () => $L('Play and save games with your RomM account'),
 				when: (ctx) => !!ctx.romm?.available,
 				rows: [{kind: KIND.CUSTOM, render: 'rommPanel'}]
+			},
+			{
+				id: 'notifications',
+				when: (ctx) => notificationChoicesKept(ctx.seerr.pluginInfo, ctx.serverType),
+				clean: true,
+				icon: 'notifications',
+				label: () => $L('Notifications'),
+				description: () => $L('Alerts from your server and their history'),
+				rows: [
+					{kind: KIND.SECTION, id: 'notificationsLibrary', label: () => $L('Library')},
+					notificationRow('notifyOnNewMedia', () => $L('New Media Added'), () => $L('Anything new added to the server library'), 'new_releases_outlined'),
+					{
+						kind: KIND.OPTION,
+						key: 'newMediaScope',
+						label: () => $L('New Episodes'),
+						desc: () => $L('Movies always notify. Shows you watch are ones you favorited or have started.'),
+						options: getNewMediaScopeOptions,
+						fallback: () => $L('All shows'),
+						icon: 'live_tv',
+						value: (ctx) => ctx.notificationPrefs.newMediaScope,
+						onSelect: (ctx, scope) => ctx.actions.setNotificationPref('newMediaScope', scope),
+						when: whenNewMediaFilters
+					},
+					{
+						kind: KIND.NAV,
+						id: 'newMediaLibraries',
+						label: () => $L('Libraries'),
+						bubble: (ctx) => pickedLabels(ctx.notificationPrefs.newMediaLibraryIds, ctx.newMediaLibraries, $L('All Libraries')),
+						icon: 'video_library_outlined',
+						when: (ctx) => whenNewMediaFilters(ctx) && ctx.newMediaLibraries.length > 0,
+						action: (ctx) => ctx.actions.openNewMediaLibraries()
+					},
+					// Moonbase for Plex sends no recording notifications.
+					notificationRow('notifyOnRecordings', () => $L('Recordings'), () => $L('When a recording you scheduled finishes or fails'), 'event_available_outlined',
+						(ctx) => whenNotificationCenter(ctx) && (ctx.serverType === 'jellyfin' || ctx.serverType === 'emby')),
+					{kind: KIND.SECTION, id: 'notificationsSeerr', label: (ctx) => ctx.seerrLabel, when: whenSeerr},
+					notificationRow('notifyOnNewRequests', () => $L('New Request Notifications'), () => $L('Alert me when someone submits a request'), 'playlist_add', whenSeerrManager),
+					notificationRow('notifyOnLibraryAdded', () => $L('Request Updates'), () => $L('Approved, declined, and added to your library'), 'library_add', whenSeerr),
+					notificationRow('notifyOnIssues', () => $L('Issue Updates'), () => $L('New issues, replies, and resolutions'), 'report_problem_outlined', whenSeerr),
+					{kind: KIND.SECTION, id: 'notificationsOther', label: () => $L('Other'), when: whenNotificationCenter},
+					{
+						kind: KIND.NAV,
+						id: 'notificationHistory',
+						label: () => $L('Notification History'),
+						desc: (ctx) => unreadLabel(ctx.notificationUnread),
+						icon: 'history',
+						when: whenNotificationCenter,
+						action: (ctx) => ctx.actions.openNotificationHistory()
+					},
+					{
+						kind: KIND.NAV,
+						id: 'notificationTest',
+						label: () => $L('Send Test Notification'),
+						desc: (ctx) => ctx.notificationTest || $L('Shows a test alert here and on your phones'),
+						icon: 'notifications_active',
+						chevron: false,
+						when: whenNotificationCenter,
+						action: (ctx) => ctx.actions.sendTestNotification()
+					}
+				]
 			}
 		]
 	},
@@ -1439,7 +1591,7 @@ export const SETTINGS_SCHEMA = [
 				rows: [
 					{kind: KIND.SECTION, id: 'logging', label: () => $L('Logging')},
 					{kind: KIND.TOGGLE, key: 'diagnosticLoggingEnabled', label: () => $L('Diagnostic Logging'), desc: () => $L('Capture media, Seerr login, network and other diagnostics so they can be sent to the server as a report.'), icon: 'bug_report'},
-					{kind: KIND.TOGGLE, key: 'serverLogging', label: () => $L('Server Logging'), desc: () => $L('Send logs to Jellyfin server for troubleshooting'), icon: 'cloud_upload'},
+					{kind: KIND.TOGGLE, key: 'serverLogging', label: () => $L('Server Logging'), desc: () => $L('Send logs to your server for troubleshooting'), icon: 'cloud_upload'},
 					{kind: KIND.SECTION, id: 'reports', label: () => $L('Reports')},
 					{kind: KIND.NAV, id: 'viewLogs', label: () => $L('View Logs'), desc: () => $L('Read the recorded log and send a report'), icon: 'troubleshoot', action: (ctx) => ctx.actions.openDiagnostics()},
 					{kind: KIND.NAV, id: 'deviceProbe', label: () => $L('Device Probe'), desc: () => $L('Test what this device can play and send the report to your server'), icon: 'tv', when: (ctx) => !!ctx.actions.openDeviceProbe, action: (ctx) => ctx.actions.openDeviceProbe()}
@@ -1456,6 +1608,15 @@ export const SETTINGS_SCHEMA = [
 		icon: 'lock_open',
 		when: (ctx) => ctx.settings.kidsModeEnabled,
 		subcategories: [
+			{
+				id: 'kidsModeAsk',
+				icon: 'forum',
+				label: (ctx) => $L('Ask {names}').replace('{names}', () => kidsGrownUpNames(kidsGrownUpTitles(ctx.settings.kidsModeGrownUps), $L('{first} or {last}'))),
+				description: () => $L('Sends them a message to turn off Kids Mode'),
+				when: (ctx) => whenNotificationCenter(ctx) && kidsGrownUpTitles(ctx.settings.kidsModeGrownUps).length > 0,
+				opensView: 'kidsAsk',
+				rows: []
+			},
 			{
 				id: 'kidsModeExit',
 				icon: 'lock_open',

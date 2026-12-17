@@ -250,7 +250,7 @@ const buildMsix = (version) => {
   execFileSync(msbuild, msbuildArgs, { stdio: 'inherit', env: { ...process.env, PackageCertificatePassword: certificate.password } })
 
   const extension = flag('--store') ? 'msixupload' : 'msix'
-  const packageName = flag('--store') ? /^Moonfin\.Moonfin_.*\.msixupload$/ : /^Moonfin\.Xbox(\.SolidTV)?_.*\.(msix|appx)$/
+  const packageName = flag('--store') ? /^Moonfin\.Xbox_.*\.msixupload$/ : /^Moonfin\.Xbox(\.SolidTV)?_.*\.(msix|appx)$/
   const built = findFiles(PACKAGES_DIR, (name) => packageName.test(name))[0]
   if (!built) throw new Error(`No package found under ${PACKAGES_DIR}`)
 

@@ -1,11 +1,9 @@
 import { For, createEffect, createMemo, createSignal, on } from 'solid-js'
 import { hex } from '../../color.js'
-import { shadowColor } from '../../theme.js'
+import { shadowColor, theme } from '../../theme.js'
 import { holdGuard } from '../modals/holdGuard.js'
-import { ACCENT } from './guideModels.js'
 
 const SHADOW = { color: shadowColor('#00000099'), x: 0, y: 12, blur: 48, spread: 0 }
-const RING = { width: 3, color: hex(ACCENT) }
 // The models give borders as { w, color }.
 const edge = (b) => (b && b.w ? { width: b.w, color: hex(b.color) } : undefined)
 
@@ -84,6 +82,26 @@ export default function GuidePopup(props) {
       reveal()
     }),
   )
+  // The Magic Remote's cursor (app/pointer.js). An option in full view takes focus on hover, one the
+  // list would scroll to only on a click; the action buttons take it on hover.
+  const pointOption = (i) => {
+    const model = m()
+    const o = model && model.options[i]
+    if (!o || cur() === i || o.y < scroll() || o.y + o.h > scroll() + model.listH) return
+    setCur(i)
+  }
+  const pointButton = (i) => {
+    if (options().length || cur() === i) return
+    setCur(i)
+  }
+  // The buttons' box, so their hit area leaves the option list alone.
+  const btnBox = createMemo(() => {
+    const list = m() ? m().buttons : []
+    if (!list.length) return { x: 0, y: 0, w: 0, h: 0 }
+    const x = Math.min(...list.map((b) => b.x))
+    const y = Math.min(...list.map((b) => b.y))
+    return { x, y, w: Math.max(...list.map((b) => b.x + b.w)) - x, h: Math.max(...list.map((b) => b.y + b.h)) - y }
+  })
   const say = (id) => {
     if (props.onPopup) props.onPopup(id)
     return true
@@ -127,7 +145,7 @@ export default function GuidePopup(props) {
       <view width={1920} height={1080} color="#0000008a" />
       <view x={m() ? m().x : 0} y={m() ? m().y : 0}>
         <view width={m() ? m().w : 0} height={m() ? m().h : 0} borderRadius={42} color="#00000000" shadow={SHADOW} />
-        <view width={m() ? m().w : 0} height={m() ? m().h : 0} borderRadius={42} color={m() ? m().bg : '#1a1a1a'} />
+        <view width={m() ? m().w : 0} height={m() ? m().h : 0} borderRadius={42} color={m() ? m().bg : '#00000000'} />
         <view>
           <For each={m() ? m().boxes : []}>
             {(bx) => <view x={bx.x} y={bx.y} width={bx.w} height={bx.h} borderRadius={bx.r} color={bx.color} border={edge(bx.border)} />}
@@ -182,20 +200,38 @@ export default function GuidePopup(props) {
                 )}
               </For>
             </view>
+            <view
+              width={m() ? m().w : 0}
+              height={m() ? Math.max(m().listH, m().listFull || 0) : 0}
+              pointerItems={() => options().map((o) => ({ x: o.x, y: o.y, w: o.w, h: o.h }))}
+              onPointerItem={(_, i) => pointOption(i)}
+              onPointerItemClick={(_, i) => {
+                move(i)
+                return true
+              }}
+            />
           </view>
         </view>
         <view>
           <For each={m() ? m().buttons : []}>
             {(b) => (
               <view x={b.x} y={b.y} width={b.w} height={b.h}>
-                <view width={b.w} height={b.h} borderRadius={b.h / 2} color={b.focusBg} border={RING} alpha={focusId() === b.id ? 1 : 0} />
-                <text fontFamily={b.font} fontSize={21} x={18} y={b.ty} lineHeight={1} color={focusId() === b.id ? '#ffffff' : b.color}>
+                <view width={b.w} height={b.h} borderRadius={b.h / 2} color={b.focusBg} border={{ width: 3, color: hex(theme().focus) }} alpha={focusId() === b.id ? 1 : 0} />
+                <text fontFamily={b.font} fontSize={21} x={18} y={b.ty} lineHeight={1} color={focusId() === b.id ? theme().onSurface : b.color}>
                   {b.label}
                 </text>
               </view>
             )}
           </For>
         </view>
+        <view
+          x={btnBox().x}
+          y={btnBox().y}
+          width={btnBox().w}
+          height={btnBox().h}
+          pointerItems={() => (m() ? m().buttons : []).map((b) => ({ x: b.x - btnBox().x, y: b.y - btnBox().y, w: b.w, h: b.h }))}
+          onPointerItem={(_, i) => pointButton(i)}
+        />
       </view>
     </view>
   )

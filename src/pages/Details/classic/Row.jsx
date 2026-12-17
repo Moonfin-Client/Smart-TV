@@ -4,10 +4,11 @@ import StillLabels from '../../../ui/components/details/StillLabels.jsx'
 import { byKey } from '../../../ui/components/details/keyed.js'
 import { cssShift, displayFont, fontFor, uiFont } from '../../../ui/text.js'
 import { hex } from '../../../ui/color.js'
-import { glowShadow } from '../../../ui/theme.js'
+import { glowShadow, rgba, theme } from '../../../ui/theme.js'
 import { holdPress } from '../../../utils/longPress.js'
 import { rowScroll } from './scroll.js'
 import { tx } from '../../../ui/fx.js'
+import { pointerFocus } from '../../../app/pointer.js'
 
 // One of Classic's sections from sections.js: its heading and its cards in a lane that scrolls
 // sideways. Only cards near the lane's view are built.
@@ -19,7 +20,8 @@ import { tx } from '../../../ui/fx.js'
 // reveal().
 const WINDOW = 700
 const HOLD_KINDS = ['media', 'episode', 'seasonEp', 'track']
-const GROWS = { episode: 1.03, seasonEp: 1, nextup: 1.01 }
+// The cards that carry anime markers, and whether the card's info row hides what runs past its edge.
+const PILL_CLIP = { episode: true, seasonEp: false, nextup: true }
 // The anime markers' two sizes: compact 13px on 1 by 9 padding, and the default 15px on 2 by 11,
 // each with a 1px border and the text on a 1.5 line.
 const pillSize = (size) =>
@@ -31,11 +33,7 @@ const FADE = { alpha: { duration: 200 } }
 const GLIDE = { x: { duration: 220, easing: 'cubic-bezier(0.33, 1, 0.68, 1)' } }
 const STILL = {}
 const COVER = { resizeMode: { type: 'cover' } }
-// Neon Pulse's look: a pink glow on titles, cyan copy, pink edges.
-const NEON_TEXT_GLOW = { color: '#ff2e9259', x: 0, y: 0, blur: 8 }
-const NEON_CYAN = '#00e5ffff'
-const NEON_EDGE = hex('#ff2e9273')
-const NEON_GLOW = glowShadow({ color: '#ff2e9233', x: 0, y: 0, blur: 14, spread: 0 }).shadow
+const NO_GLOW = glowShadow({ color: '#00000000', x: 0, y: 0, blur: 14, spread: 0 }).shadow
 const COUNT_SHADOW = glowShadow({ color: '#00000099', x: 0, y: 1.5, blur: 4, spread: 0 }).shadow
 const SEASON_SHADOW = glowShadow({ color: '#00000099', x: 0, y: 8, blur: 24, spread: 0 }).shadow
 const DEFAULT_T = {
@@ -44,10 +42,10 @@ const DEFAULT_T = {
 }
 const NO_ROW = { k: '', cells: [], title: '', kind: 'none', mode: 'none', cardsY: 0, clipX: 0, clipW: 0, h: 0 }
 const GONE = {
-  k: '', idx: -1, x: 0, w: 0, h: 0, cardW: 0, cardH: 0, thumbH: 0, progress: 0, numW: 0, nameW: 0, nameX: 0, roleX: 0, runX: 0, rateX: 0, countW: 0, markY: 0,
+  k: '', idx: -1, x: 0, w: 0, h: 0, cardW: 0, cardH: 0, thumbH: 0, progress: 0, numW: 0, nameW: 0, nameX: 0, roleX: 0, runX: 0, countW: 0, markY: 0,
   textW: 0, infoX: 0, infoW: 0, durX: 0, nameY: 0, ovY: 0, ctaX: 0, pills: [], pillsX: 0, pillsY: 0, name: '', item: null, dot: null,
 }
-const GONE_PILL = { k: '', x: 0, y: 0, w: 0, vw: 0, h: 0, r: 0, font: 13, tx: 0, ty: 0, fill: '#00000000', border: '#00000000', ink: '#00000000', label: '', idx: -1, grow: 1, pvx: 0, pvy: 0 }
+const GONE_PILL = { k: '', x: 0, y: 0, w: 0, vw: 0, h: 0, r: 0, font: 13, tx: 0, ty: 0, fill: '#00000000', border: '#00000000', ink: '#00000000', label: '', idx: -1 }
 const GONE_FACT = { k: '', x: 0, y: 0, w: 0, h: 0, r: 0, color: '#00000000', bw: 0, bc: '#00000000', src: '', text: '', size: 14, font: 'roboto', lh: 33 }
 
 export default function ClassicRow(props) {
@@ -63,10 +61,18 @@ export default function ClassicRow(props) {
   const regular = () => uiFont('regular')
   // Pixel themes square off the episode, chapter, Next Up, season poster and season episode cards.
   const sq = (r) => (t().isPixel ? 0 : r)
-  // Neon Pulse sets body copy 0.6px apart, and its titles and cast names in its display face.
+  // The theme's body spacing on body copy, and its display face, spacing and glow on titles and cast
+  // names. Accent titles put the copy under them in accentSecondary, and an edge-glow theme edges and
+  // glows the cards in its accent.
   const sp = () => t().spacing || 0
-  const neon = () => !!t().neon
-  const titleFace = (f) => (neon() && f.indexOf('-web') < 0 ? displayFont('bold') : f)
+  const titleFace = (f) => (t().displayFace && f.indexOf('-web') < 0 ? displayFont('bold') : f)
+  const titleLs = () => t().titleSpacing || 0
+  const titleGlow = () => t().titleGlow || undefined
+  const sub = (plain) => (t().accentTitles ? t().accentSecondary : plain)
+  const edge = createMemo(() =>
+    t().edgeGlow ? { line: hex(t().accentA(0.45)), glow: glowShadow({ color: t().accentA(0.2), x: 0, y: 0, blur: 14, spread: 0 }).shadow } : { line: 0, glow: NO_GLOW },
+  )
+  const edgeOn = () => !!t().edgeGlow
   const clipH = () => r().h - r().cardsY + (r().clipPad || 0)
   // The lane spans its cards, so the renderer never culls it while it scrolls.
   const laneW = () => {
@@ -86,21 +92,19 @@ export default function ClassicRow(props) {
     return cells().filter((c) => c.x + c.w >= lo && c.x <= hi)
   })
   const shownKeys = createMemo(() => shown().map((c) => c.k))
-  // The episodes' anime markers, laid flat beside the cards. On a card that grows when focused they
-  // grow about the card's middle with it, and a card's info row hides what runs past its edge.
+  // The episodes' anime markers, laid flat beside the cards.
   const pills = byKey(() => {
-    const grow = GROWS[kind()]
-    if (!grow) return []
+    if (!(kind() in PILL_CLIP)) return []
     const out = []
     shown().forEach((c) =>
       (c.pills || []).forEach((p) => {
         const z = pillSize(c.pillSize)
         const x = c.pillsX + p.x
-        const vw = grow > 1 ? Math.min(p.w, c.w - 1 - x) : p.w
+        const vw = PILL_CLIP[kind()] ? Math.min(p.w, c.w - 1 - x) : p.w
         if (vw <= 0) return
         out.push({
           k: `${c.k}:${p.key}`, x: (c.x || 0) + x, y: c.pillsY, w: p.w, vw, fill: p.fill, border: p.border, ink: p.text, label: p.label,
-          idx: c.idx, grow, pvx: (c.w / 2 - x) / vw, pvy: (c.h / 2 - c.pillsY) / z.h, ...z,
+          idx: c.idx, ...z,
         })
       }),
     )
@@ -137,6 +141,7 @@ export default function ClassicRow(props) {
     const c = current()
     if (c) setScroll(rowScroll.toShow(props.row, scroll(), c))
   }
+  let self
   const move = (d) => {
     const next = cur() + d
     if (next < 0 || next >= cells().length) return false
@@ -159,9 +164,9 @@ export default function ClassicRow(props) {
   const CastCell = (p) => {
     const c = () => p.c
     return (
-      <view x={c().x} width={145} height={216} pivot={0.5} transition={GROW} scale={p.on ? 1.05 : 1}>
-        <view alpha={neon() ? 1 : 0} x={6} width={133} height={133} borderRadius={66.5} color="#00000000" shadow={NEON_GLOW} />
-        <view x={6} width={133} height={133} borderRadius={66.5} color="#ffffff0d" />
+      <view x={c().x} width={145} height={216}>
+        <view alpha={edgeOn() ? 1 : 0} x={6} width={133} height={133} borderRadius={66.5} color="#00000000" shadow={edge().glow} />
+        <view x={6} width={133} height={133} borderRadius={66.5} color={theme().os(0.05)} />
         <text letterSpacing={sp()}
           alpha={c().photo ? 0 : 1}
           x={6}
@@ -172,12 +177,12 @@ export default function ClassicRow(props) {
           maxWidth={133}
           contain="width"
           textAlign="center"
-          color="#ffffff4d"
+          color={theme().os(0.3)}
         >
           {c().initial}
         </text>
         <view alpha={c().photo ? 1 : 0} x={7} y={1} width={131} height={131} borderRadius={65.5} src={c().photo || undefined} textureOptions={COVER} />
-        <view x={6} width={133} height={133} borderRadius={66.5} color="#00000001" border={{ width: 1, color: NEON_EDGE }} alpha={neon() && !p.on ? 1 : 0} />
+        <view x={6} width={133} height={133} borderRadius={66.5} color="#00000001" border={{ width: 1, color: edge().line }} alpha={edgeOn() && !p.on ? 1 : 0} />
         <view x={6} width={133} height={133} borderRadius={66.5} color="#00000001" border={{ width: 1, color: hex(t().focus) }} alpha={p.on ? 1 : 0} />
         <text
           x={c().nameX}
@@ -185,15 +190,15 @@ export default function ClassicRow(props) {
           fontFamily={titleFace(c().nameFont)}
           fontSize={17}
           lineHeight={33}
-          letterSpacing={neon() ? 0.4 : 0}
-          textShadow={neon() ? NEON_TEXT_GLOW : undefined}
+          letterSpacing={titleLs()}
+          textShadow={titleGlow()}
           maxWidth={145}
           maxLines={1}
           color={t().onSurface}
         >
           {c().name}
         </text>
-        <text letterSpacing={sp()} x={c().roleX} y={184.5} fontFamily={c().roleFont} fontSize={16} lineHeight={33} maxWidth={145} maxLines={1} color={neon() ? NEON_CYAN : '#ffffff99'}>
+        <text letterSpacing={sp()} x={c().roleX} y={184.5} fontFamily={c().roleFont} fontSize={16} lineHeight={33} maxWidth={145} maxLines={1} color={sub(theme().os(0.6))}>
           {c().role}
         </text>
       </view>
@@ -204,9 +209,9 @@ export default function ClassicRow(props) {
     const c = () => p.c
     const dot = () => c().dot
     return (
-      <view x={c().x} width={224} height={375} pivot={0.5} transition={GROW} scale={p.on ? 1.05 : 1}>
+      <view x={c().x} width={224} height={375}>
         <view width={224} height={332} borderRadius={sq(12)} color="#00000000" shadow={SEASON_SHADOW} transition={FADE} alpha={p.on ? 1 : 0} />
-        <view width={224} height={332} borderRadius={sq(12)} color="#ffffff0d" />
+        <view width={224} height={332} borderRadius={sq(12)} color={theme().os(0.05)} />
         <view alpha={c().img ? 0 : 1} x={3} y={3} width={218} height={326} borderRadius={sq(9)} color="#323232cc">
           <text letterSpacing={sp()} x={12} y={148} fontFamily={c().nameFont} fontSize={17} lineHeight={33} maxWidth={194} contain="width" textAlign="center" color="#ffffffb3">
             {c().name}
@@ -265,7 +270,7 @@ export default function ClassicRow(props) {
     return (
       <>
         <view x={1} y={1} width={p.w} height={p.h} borderRadius={p.r} color={t().surface} />
-        <view alpha={c().thumb ? 0 : 1} x={(p.w + 2 - 40) / 2} y={(p.h - 40) / 2 + (p.dy == null ? 1 : p.dy)} width={40} height={40} src="icons/episode_placeholder.webp" color="#ffffff26" />
+        <view alpha={c().thumb ? 0 : 1} x={(p.w + 2 - 40) / 2} y={(p.h - 40) / 2 + (p.dy == null ? 1 : p.dy)} width={40} height={40} src="icons/episode_placeholder.webp" color={theme().os(0.15)} />
         <view alpha={c().thumb ? 1 : 0} x={1} y={1} width={p.w} height={p.h} borderRadius={p.r} src={c().thumb || undefined} textureOptions={COVER} />
         <view alpha={c().progress > 0 ? 1 : 0} x={1} y={p.h - 2} width={p.w} height={3} color="#00000080">
           <view width={p.w * (c().progress || 0)} height={3} color={t().accent} />
@@ -284,34 +289,33 @@ export default function ClassicRow(props) {
   const EpisodeCell = (p) => {
     const c = () => p.c
     return (
-      <view x={c().x} width={302} height={224} pivot={0.5} transition={GROW} scale={p.on ? 1.03 : 1}>
-        <view width={302} height={224} borderRadius={sq(8)} color={c().current ? t().accentA(0.08) : '#00000000'} />
+      <view x={c().x} width={302} height={c().h}>
+        <view width={302} height={c().h} borderRadius={sq(8)} color={c().current ? t().accentA(0.08) : '#00000000'} />
         <Still c={c()} w={300} h={169} r={sq(7)} />
         <Mark show={c().played} x={265} fill={t().badgeWatched} icon="icons/cls_check_compact.webp" />
         <Mark show={c().fav} x={9} fill={t().recordingActive} ring icon="icons/cls_heart.webp" />
         <StillLabels x={1} y={1} w={300} h={169} item={c().item} top={c().fav ? 42 : 8} topRight={c().played ? 42 : 8} />
-        <text letterSpacing={sp()} x={13} y={181.5} fontFamily={bold()} fontSize={15} lineHeight={33} color="#ffffff80">
+        <text letterSpacing={sp()} x={13} y={181.5} fontFamily={bold()} fontSize={15} lineHeight={33} color={theme().os(0.5)}>
           {c().num}
         </text>
-        <text letterSpacing={sp()} x={21 + c().numW} y={181.5} fontFamily={c().nameFont} fontSize={17} lineHeight={33} maxWidth={c().nameW || 1} maxLines={1} color="#ffffffe6">
+        <text letterSpacing={sp()} x={21 + c().numW} y={181.5} fontFamily={c().nameFont} fontSize={17} lineHeight={33} maxWidth={c().nameW || 1} maxLines={1} color={theme().os(0.9)}>
           {c().name}
         </text>
-        <text letterSpacing={sp()} x={1 + c().runX} y={181.5} fontFamily={regular()} fontSize={14} lineHeight={33} color="#ffffff66">
+        <text letterSpacing={sp()} x={1 + c().runX} y={181.5} fontFamily={regular()} fontSize={14} lineHeight={33} color={theme().os(0.4)}>
           {c().runtime}
         </text>
-        <view alpha={c().rating ? 1 : 0} x={1 + c().rateX} y={190} width={14} height={14} src="icons/ratings/tmdb.webp" />
-        <text letterSpacing={sp()} x={18 + c().rateX} y={181.5} fontFamily={regular()} fontSize={14} lineHeight={33} color="#ffffffb3">
-          {c().rating}
+        <text letterSpacing={sp()} x={13} y={210} fontFamily={c().overviewFont} fontSize={14} lineHeight={c().ovLh} maxWidth={c().ovW} maxLines={2} color={theme().os(0.55)}>
+          {c().overview}
         </text>
         <view
           width={302}
-          height={224}
+          height={c().h}
           borderRadius={sq(8)}
           color="#00000001"
           border={{ width: 1, color: hex(t().accentA(0.4)) }}
           alpha={c().current && !p.on ? 1 : 0}
         />
-        <view width={302} height={224} borderRadius={sq(8)} color="#00000001" border={{ width: 1, color: hex(t().focus) }} alpha={p.on ? 1 : 0} />
+        <view width={302} height={c().h} borderRadius={sq(8)} color="#00000001" border={{ width: 1, color: hex(t().focus) }} alpha={p.on ? 1 : 0} />
       </view>
     )
   }
@@ -319,7 +323,7 @@ export default function ClassicRow(props) {
   const ChapterCell = (p) => {
     const c = () => p.c
     return (
-      <view x={c().x} width={282} height={213} pivot={0.5} transition={GROW} scale={p.on ? 1.03 : 1}>
+      <view x={c().x} width={282} height={213}>
         <view x={1} y={1} width={280} height={158} borderRadius={sq(7)} color={t().surface} />
         <view
           alpha={c().thumb ? 0 : 1}
@@ -328,13 +332,13 @@ export default function ClassicRow(props) {
           width={40}
           height={40}
           src={c().chapterKind === 'extra' ? 'icons/cls_extra.webp' : 'icons/cls_chapter.webp'}
-          color="#ffffff26"
+          color={theme().os(0.15)}
         />
         <view alpha={c().thumb ? 1 : 0} x={1} y={1} width={280} height={158} borderRadius={sq(7)} src={c().thumb || undefined} textureOptions={COVER} />
-        <text letterSpacing={sp()} x={13} y={170.5} fontFamily={c().nameFont} fontSize={16} lineHeight={33} maxWidth={c().nameW || 1} maxLines={1} color="#ffffffe6">
+        <text letterSpacing={sp()} x={13} y={170.5} fontFamily={c().nameFont} fontSize={16} lineHeight={33} maxWidth={c().nameW || 1} maxLines={1} color={theme().os(0.9)}>
           {c().name}
         </text>
-        <text letterSpacing={sp()} x={269} y={170.5} mountX={1} fontFamily={regular()} fontSize={14} lineHeight={33} color="#ffffff66">
+        <text letterSpacing={sp()} x={269} y={170.5} mountX={1} fontFamily={regular()} fontSize={14} lineHeight={33} color={theme().os(0.4)}>
           {c().time}
         </text>
         <view width={282} height={213} borderRadius={sq(8)} color="#00000001" border={{ width: 1, color: hex(t().focusA(0.5)) }} alpha={p.on ? 1 : 0} />
@@ -355,10 +359,10 @@ export default function ClassicRow(props) {
     const c = () => p.c
     return (
       <view x={c().x} width={520} height={250}>
-        <view width={520} height={250} borderRadius={16} color={p.on ? '#34343cd1' : '#24242ab8'} />
+        <view width={520} height={250} borderRadius={16} color={theme().os(p.on ? 0.12 : 0.06)} />
         <view width={520} height={250} borderRadius={16} color="#00000001" border={{ width: 3, color: hex(t().focus) }} alpha={p.on ? 1 : 0} />
-        <view x={27} y={31} width={56} height={56} borderRadius={28} color="#ffffff29">
-          <text letterSpacing={sp()} y={13.5} fontFamily={bold()} fontSize={26} lineHeight={34} maxWidth={56} contain="width" textAlign="center" color="#ffffffff">
+        <view x={27} y={31} width={56} height={56} borderRadius={28} color={theme().accentA(0.35)}>
+          <text letterSpacing={sp()} y={13.5} fontFamily={bold()} fontSize={26} lineHeight={34} maxWidth={56} contain="width" textAlign="center" color={theme().onSurface}>
             {c().initial}
           </text>
           <view alpha={c().avatar ? 1 : 0} width={56} height={56} borderRadius={28} src={c().avatar || undefined} textureOptions={COVER} />
@@ -371,14 +375,14 @@ export default function ClassicRow(props) {
           lineHeight={33}
           maxWidth={394}
           maxLines={1}
-          color="#ffffffff"
+          color={theme().onSurface}
         >
           {c().author}
         </text>
-        <text letterSpacing={sp()} x={99} y={61.5} fontFamily={regular()} fontSize={18} lineHeight={33} color="#ffffffa8">
+        <text letterSpacing={sp()} x={99} y={61.5} fontFamily={regular()} fontSize={18} lineHeight={33} color={theme().os(0.66)}>
           {c().meta}
         </text>
-        <text letterSpacing={sp()} x={27} y={111} fontFamily={c().previewFont} fontSize={20} lineHeight={28} maxWidth={466} maxLines={4} color="#ffffffd1">
+        <text letterSpacing={sp()} x={27} y={111} fontFamily={c().previewFont} fontSize={20} lineHeight={28} maxWidth={466} maxLines={4} color={theme().os(0.82)}>
           {c().preview}
         </text>
       </view>
@@ -388,17 +392,17 @@ export default function ClassicRow(props) {
   const NextCell = (p) => {
     const c = () => p.c
     return (
-      <view x={c().x} width={c().w} height={171} pivot={0.5} transition={GROW} scale={p.on ? 1.01 : 1}>
-        <view width={c().w} height={171} borderRadius={sq(8)} color={t().os(0.06)} />
+      <view x={c().x} width={c().w} height={171}>
+        <view width={c().w} height={171} borderRadius={sq(8)} color={t().outlinePanels ? '#00000000' : t().os(0.06)} />
         <Still c={c()} w={300} h={169} r={sq(7)} />
         <StillLabels x={1} y={1} w={300} h={169} item={c().item} />
-        <text letterSpacing={sp()} x={321} y={c().nameY + 1.5} fontFamily={c().nameFont} fontSize={18} lineHeight={33} maxWidth={c().textW || 1} maxLines={1} color="#fffffff2">
+        <text letterSpacing={sp()} x={321} y={c().nameY + 1.5} fontFamily={c().nameFont} fontSize={18} lineHeight={33} maxWidth={c().textW || 1} maxLines={1} color={theme().os(0.95)}>
           {c().name}
         </text>
-        <text letterSpacing={sp()} x={321} y={c().ovY + 1.5} fontFamily={c().overviewFont} fontSize={18} lineHeight={24.3} maxWidth={c().textW || 1} maxLines={3} color="#ffffff8c">
+        <text letterSpacing={sp()} x={321} y={c().ovY + 1.5} fontFamily={c().overviewFont} fontSize={18} lineHeight={24.3} maxWidth={c().textW || 1} maxLines={3} color={theme().os(0.55)}>
           {c().overview}
         </text>
-        <view x={c().w - 61} y={65.5} width={40} height={40} src="icons/cls_play_circle.webp" color="#ffffff66" />
+        <view x={c().w - 61} y={65.5} width={40} height={40} src="icons/cls_play_circle.webp" color={theme().os(0.4)} />
         <view width={c().w} height={171} borderRadius={sq(8)} color="#00000001" border={{ width: 1, color: hex(t().focus) }} alpha={p.on ? 1 : 0} />
       </view>
     )
@@ -420,19 +424,19 @@ export default function ClassicRow(props) {
   const BannerCell = (p) => {
     const c = () => p.c
     return (
-      <view x={c().x} width={1162} height={83} pivot={0.5} transition={GROW} scale={p.on ? 1.01 : 1}>
-        <view width={1162} height={83} borderRadius={12} color="#181818ff" />
+      <view x={c().x} width={1162} height={83}>
+        <view width={1162} height={83} borderRadius={12} color={rgba(theme().surface, 1)} />
         <view alpha={c().art ? 1 : 0} x={3} y={3} width={1156} height={77} borderRadius={9} src={c().art || undefined} textureOptions={COVER} />
         <view x={3} y={3} width={1156} height={77} borderRadius={9} colorLeft="#000000d1" colorRight="#0000008c" />
         <view x={31} y={27.5} width={28} height={28} src="icons/d/watchlist.webp" color="#ffffffff" />
         <text letterSpacing={sp()} x={75} y={27} fontFamily={c().labelFont} fontSize={24} lineHeight={33} maxWidth={868} maxLines={1} color="#ffffffff">
           {c().label}
         </text>
-        <text letterSpacing={sp()} x={c().ctaX} y={27} fontFamily={bold()} fontSize={20} lineHeight={33} color="#00a4dcff">
+        <text letterSpacing={sp()} x={c().ctaX} y={27} fontFamily={bold()} fontSize={20} lineHeight={33} color={theme().accent}>
           {c().cta}
         </text>
-        <view x={1107} y={29.5} width={24} height={24} src="icons/d/chevronRight.webp" color="#00a4dcff" />
-        <view width={1162} height={83} borderRadius={12} color="#00000001" border={{ width: 3, color: hex(p.on ? '#ffffffff' : '#ffffff1f') }} />
+        <view x={1107} y={29.5} width={24} height={24} src="icons/d/chevronRight.webp" color={theme().accent} />
+        <view width={1162} height={83} borderRadius={12} color="#00000001" border={{ width: 3, color: hex(p.on ? theme().onSurface : theme().os(0.12)) }} />
       </view>
     )
   }
@@ -441,21 +445,17 @@ export default function ClassicRow(props) {
     const c = () => p.c
     return (
       <view x={c().x} width={c().w} height={c().h}>
-        <view alpha={neon() ? 1 : 0} width={c().w} height={c().h} borderRadius={sq(12)} color="#00000000" shadow={NEON_GLOW} />
-        <view width={c().w} height={c().h} borderRadius={sq(12)} color={t().os(p.on ? 0.08 : 0.04)} />
+        <view alpha={edgeOn() ? 1 : 0} width={c().w} height={c().h} borderRadius={sq(12)} color="#00000000" shadow={edge().glow} />
+        <view width={c().w} height={c().h} borderRadius={sq(12)} color={t().outlinePanels ? '#00000000' : t().os(p.on ? 0.08 : 0.04)} />
         <Still c={c()} w={340} h={c().thumbH} r={0} dy={0} />
         <Mark show={c().played} x={305} fill={t().badgeWatched} icon="icons/cls_check.webp" />
         <Mark show={c().fav} x={9} fill={t().recordingActive} ring icon="icons/cls_heart.webp" />
         <StillLabels x={1} y={1} w={340} h={c().thumbH} item={c().item} top={c().fav ? 42 : 8} topRight={c().played ? 42 : 8} />
-        <text x={361} y={2.5} fontFamily={bold()} fontSize={16} lineHeight={33} letterSpacing={0.5} color="#ffffff80">
+        <text x={361} y={2.5} fontFamily={bold()} fontSize={16} lineHeight={33} letterSpacing={0.5} color={theme().os(0.5)}>
           {c().num}
         </text>
-        <text letterSpacing={sp()} x={c().runX} y={2.5} fontFamily={regular()} fontSize={16} lineHeight={33} color={neon() ? NEON_CYAN : '#ffffff66'}>
+        <text letterSpacing={sp()} x={c().runX} y={2.5} fontFamily={regular()} fontSize={16} lineHeight={33} color={sub(theme().os(0.4))}>
           {c().runtime}
-        </text>
-        <view alpha={c().rating ? 1 : 0} x={c().rateX} y={10} width={14} height={14} src="icons/ratings/tmdb.webp" />
-        <text letterSpacing={sp()} x={c().rateX + 17} y={2.5} fontFamily={regular()} fontSize={14} lineHeight={33} color={neon() ? NEON_CYAN : '#ffffffb3'}>
-          {c().rating}
         </text>
         <text
           x={361}
@@ -463,18 +463,18 @@ export default function ClassicRow(props) {
           fontFamily={titleFace(c().nameFont)}
           fontSize={24}
           lineHeight={33}
-          letterSpacing={neon() ? 0.4 : 0}
-          textShadow={neon() ? NEON_TEXT_GLOW : undefined}
+          letterSpacing={titleLs()}
+          textShadow={titleGlow()}
           maxWidth={c().textW || 1}
           maxLines={1}
           color={t().onSurface}
         >
           {c().name}
         </text>
-        <text letterSpacing={sp()} x={361} y={78} fontFamily={c().overviewFont} fontSize={20} lineHeight={30} maxWidth={c().textW || 1} maxLines={3} color={neon() ? NEON_CYAN : '#ffffff8c'}>
+        <text letterSpacing={sp()} x={361} y={78} fontFamily={c().overviewFont} fontSize={20} lineHeight={30} maxWidth={c().textW || 1} maxLines={3} color={sub(theme().os(0.55))}>
           {c().overview}
         </text>
-        <view width={c().w} height={c().h} borderRadius={sq(12)} color="#00000001" border={{ width: 1, color: NEON_EDGE }} alpha={neon() && !p.on ? 1 : 0} />
+        <view width={c().w} height={c().h} borderRadius={sq(12)} color="#00000001" border={{ width: 1, color: edge().line }} alpha={edgeOn() && !p.on ? 1 : 0} />
         <view width={c().w} height={c().h} borderRadius={sq(12)} color="#00000001" border={{ width: 1, color: hex(t().focus) }} alpha={p.on ? 1 : 0} />
       </view>
     )
@@ -484,7 +484,7 @@ export default function ClassicRow(props) {
     const c = () => p.c
     return (
       <view x={c().x} width={c().w} height={c().h}>
-        <view width={c().w} height={c().h} borderRadius={8} color="#ffffff1f" alpha={p.on ? 1 : 0} />
+        <view width={c().w} height={c().h} borderRadius={8} color={theme().os(0.12)} alpha={p.on ? 1 : 0} />
         <view width={c().w} height={c().h} borderRadius={8} color="#00000001" border={{ width: 2, color: hex(t().focusA(0.6)) }} alpha={p.on ? 1 : 0} />
         <text letterSpacing={sp()}
           x={16}
@@ -495,7 +495,7 @@ export default function ClassicRow(props) {
           maxWidth={36}
           contain="width"
           textAlign="center"
-          color="#ffffff80"
+          color={theme().os(0.5)}
         >
           {c().num}
         </text>
@@ -503,10 +503,10 @@ export default function ClassicRow(props) {
         <text letterSpacing={sp()} x={c().infoX} y={14} fontFamily={c().nameFont} fontSize={24} lineHeight={33} maxWidth={c().infoW || 1} maxLines={1} color={t().onSurface}>
           {c().name}
         </text>
-        <text letterSpacing={sp()} x={c().infoX} y={49.5} fontFamily={c().subFont} fontSize={18} lineHeight={35} maxWidth={c().infoW || 1} color="#ffffff80">
+        <text letterSpacing={sp()} x={c().infoX} y={49.5} fontFamily={c().subFont} fontSize={18} lineHeight={35} maxWidth={c().infoW || 1} color={theme().os(0.5)}>
           {c().sub}
         </text>
-        <text letterSpacing={sp()} x={c().durX} y={(c().h - 33) / 2 + 2} mountX={1} fontFamily={regular()} fontSize={20} lineHeight={33} color="#ffffff80">
+        <text letterSpacing={sp()} x={c().durX} y={(c().h - 33) / 2 + 2} mountX={1} fontFamily={regular()} fontSize={20} lineHeight={33} color={theme().os(0.5)}>
           {c().dur}
         </text>
         <text letterSpacing={sp()} alpha={c().ordered ? 1 : 0} x={c().w - 32} y={c().h / 2 - 18} fontFamily={fontFor('▲')} fontSize={16} lineHeight={16} color={c().upInk}>
@@ -524,6 +524,7 @@ export default function ClassicRow(props) {
   return (
     <view
       ref={(n) => {
+        self = n
         n.current = current
         n.focusEntry = () => {
           const row = props.row
@@ -587,7 +588,20 @@ export default function ClassicRow(props) {
       </text>
       <view x={r().clipX} y={r().cardsY - (r().clipPad || 0)} width={r().clipW || 1920} height={clipH()} clipping={r().mode !== 'none'}>
         <view transition={tx(r().mode === 'glide' ? GLIDE : STILL)} x={-r().clipX - scroll()} y={r().clipPad || 0} width={laneW()} height={clipH()}>
-          <view width={laneW()} height={clipH()}>
+          <view
+            width={laneW()}
+            height={clipH()}
+            // The row slides to its focused card, so the Magic Remote's cursor rings a card and a click
+            // focuses it and opens it (app/pointer.js).
+            pointerChildRing
+            onPointerChildClick={(i) => {
+              const c = at(shownKeys()[i])
+              if (!c) return false
+              pointerFocus(self)
+              if (c.idx !== cur()) move(c.idx - cur())
+              return true
+            }}
+          >
             <Switch>
               <Match when={kind() === 'cast'}>{cellsOf(CastCell)}</Match>
               <Match when={kind() === 'season'}>{cellsOf(SeasonCell)}</Match>
@@ -613,10 +627,6 @@ export default function ClassicRow(props) {
                     width={pl().vw}
                     height={pl().h}
                     clipping={pl().vw < pl().w}
-                    pivotX={pl().pvx}
-                    pivotY={pl().pvy}
-                    transition={GROW}
-                    scale={isOn(pl().idx) ? pl().grow : 1}
                   >
                     <view width={pl().w} height={pl().h} borderRadius={pl().r} color={pl().fill} border={{ width: 1, color: hex(pl().border) }} />
                     <text x={pl().tx} y={pl().ty} fontFamily={bold()} fontSize={pl().font} lineHeight={33} letterSpacing={0.2} color={pl().ink}>

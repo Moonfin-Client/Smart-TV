@@ -3,11 +3,11 @@ import { cssShift } from '../../text.js'
 import { hex } from '../../color.js'
 import { CARD_W, ellipsize } from './carouselModels.js'
 import { barMask } from './canvasArt.js'
+import { theme } from '../../theme.js'
 
 // Text sits on CSS line boxes (1.17 on the number, name and metadata, 27px on the title) moved by
 // cssShift. The 61px header row centers its items, and the title starts at 88.5.
 const TITLE_Y = 88.5
-const ACCENT_EDGE = { width: 3, color: hex('#00a4dcff') }
 
 // One channel in the live TV channel carousel: the genre bar, the number, name, marks and logo over
 // the program title, its metadata line and its progress. The centered card has a 3px accent border
@@ -58,11 +58,11 @@ export default function CarouselCard(props) {
           lineHeight={37.44}
           x={23 + props.m.numX}
           y={30.78}
-          color="#ffffffff"
+          color={theme().onSurface}
         >
           {props.m.number || ' '}
         </text>
-        <text fontFamily={props.m.nameFont} fontSize={23} lineHeight={26.91} x={23 + props.m.nameX} y={35.045} color="#ffffffff">
+        <text fontFamily={props.m.nameFont} fontSize={23} lineHeight={26.91} x={23 + props.m.nameX} y={35.045} color={theme().onSurface}>
           {nameText() || ' '}
         </text>
         <view alpha={props.m.mark ? 1 : 0} x={markX() + 4} y={33.75} width={25.5} height={25.5} src={props.m.mark} color={props.m.markColor} />
@@ -87,20 +87,20 @@ export default function CarouselCard(props) {
           y={90.5}
           maxWidth={cw()}
           maxLines={2}
-          color="#ffffffff"
+          color={theme().onSurface}
         >
           {props.m.title || ' '}
         </text>
-        <view alpha={props.m.loading ? 1 : 0} x={23} y={88.5} width={cw()} height={14.5} borderRadius={4.5} color="#ffffff1f" />
-        <view alpha={props.m.loading ? 1 : 0} x={23} y={111.5} width={cw() / 2} height={11.5} borderRadius={4.5} color="#ffffff1f" />
-        <text alpha={props.m.meta ? 1 : 0} fontFamily={props.m.metaFont} fontSize={20} lineHeight={23.4} x={23} y={metaY()} maxWidth={cw()} maxLines={1} color="#ffffff99">
+        <view alpha={props.m.loading ? 1 : 0} x={23} y={88.5} width={cw()} height={14.5} borderRadius={4.5} color={theme().os(0.12)} />
+        <view alpha={props.m.loading ? 1 : 0} x={23} y={111.5} width={cw() / 2} height={11.5} borderRadius={4.5} color={theme().os(0.12)} />
+        <text alpha={props.m.meta ? 1 : 0} fontFamily={props.m.metaFont} fontSize={20} lineHeight={23.4} x={23} y={metaY()} maxWidth={cw()} maxLines={1} color={theme().os(0.6)}>
           {props.m.meta || ' '}
         </text>
-        <view alpha={props.m.live ? 1 : 0} x={17.5} y={201.45 - 2 * bw()} width={411.8 - 2 * bw()} height={6} borderRadius={3} color="#404040ff">
-          <view width={(411.8 - 2 * bw()) * props.m.progress} height={6} borderRadius={3} color="#00a4dcff" />
+        <view alpha={props.m.live ? 1 : 0} x={17.5} y={201.45 - 2 * bw()} width={411.8 - 2 * bw()} height={6} borderRadius={3} color={theme().rangeTrack}>
+          <view width={(411.8 - 2 * bw()) * props.m.progress} height={6} borderRadius={3} color={theme().rangeProgress} />
         </view>
       </view>
-      <view width={440.8} height={218.95} borderRadius={14.5} color="#00000000" border={ACCENT_EDGE} alpha={props.centered ? 1 : 0} />
+      <view width={440.8} height={218.95} borderRadius={14.5} color="#00000000" border={{ width: 3, color: hex(theme().focus) }} alpha={props.centered ? 1 : 0} />
     </view>
   )
 }

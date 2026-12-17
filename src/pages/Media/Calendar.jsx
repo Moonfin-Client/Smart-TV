@@ -51,7 +51,7 @@ export default function Calendar(props) {
   const reload = () => load(true)
   const openMonth = () => router.to('/calendar/month')
 
-  const sig = createMemo(lookKey)
+  const sig = createMemo(() => lookKey(props.prefs))
   createEffect(
     on(
       sig,

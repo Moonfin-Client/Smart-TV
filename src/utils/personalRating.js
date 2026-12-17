@@ -5,12 +5,63 @@
 
 const PERSONAL_RATING_STYLES = ['thumbs', 'stars', 'numeric'];
 
+// How many points the 0 to 10 scale is split into. The default of 11 rates in half stars or whole
+// numbers.
+const DEFAULT_PERSONAL_RATING_INTERVALS = 11;
+
 // The score at which a rating counts as liked.
 const LIKED_RATING_THRESHOLD = 6.5;
 
 export const normalizeRatingStyle = (style) => (
 	PERSONAL_RATING_STYLES.indexOf(style) >= 0 ? style : 'thumbs'
 );
+
+// Only Jellyfin and Emby keep a score between whole points. Silo rounds it and Plex has no score,
+// so those stay on the default steps.
+export const fractionalRatings = (serverType) => serverType === 'jellyfin' || serverType === 'emby';
+
+export const ratingIntervalsOn = (serverType, configured) => (
+	fractionalRatings(serverType) ? configured : DEFAULT_PERSONAL_RATING_INTERVALS
+);
+
+// The configured count as one the style offers: 6, 11 or 21 for stars and 11, 21 or 41 for numbers.
+export const effectivePersonalRatingIntervals = (style, configured) => {
+	const n = Number(configured);
+	const normalized = normalizeRatingStyle(style);
+	if (normalized === 'stars') return n === 6 ? 6 : n === 21 || n === 41 ? 21 : 11;
+	if (normalized === 'numeric') return n === 21 || n === 41 ? n : 11;
+	return DEFAULT_PERSONAL_RATING_INTERVALS;
+};
+
+const ratingStep = (style, intervals) => 10 / (effectivePersonalRatingIntervals(style, intervals) - 1);
+
+// How many decimals one step needs on the scale the rating shows in, which is out of five for stars.
+export const personalRatingMaxDecimals = (style, intervals) => {
+	const step = ratingStep(style, intervals) / (normalizeRatingStyle(style) === 'stars' ? 2 : 1);
+	return step >= 1 ? 0 : step >= 0.5 ? 1 : 2;
+};
+
+// The rating moved to the nearest step, so the badge, the button and the dialog agree on a rating
+// saved with finer steps. Every step is a quarter, half, one or two, so the result stays exact.
+export const snapPersonalRatingToGrid = (rating, style, intervals) => {
+	const step = ratingStep(style, intervals);
+	return Math.round(clampRating(rating) / step) * step;
+};
+
+export const formatPersonalRatingNumber = (value, maxDecimals) => String(Number(value.toFixed(maxDecimals)));
+
+export const formatPersonalRatingBadge = (rating, style, intervals) => {
+	const snapped = snapPersonalRatingToGrid(rating, style, intervals);
+	const decimals = personalRatingMaxDecimals(style, intervals);
+	return normalizeRatingStyle(style) === 'stars'
+		? `${formatPersonalRatingNumber(snapped / 2, decimals)}/5`
+		: formatPersonalRatingNumber(snapped, decimals);
+};
+
+export const stepPersonalRating = (current, style, intervals, up) => {
+	const step = ratingStep(style, intervals);
+	return clampRating((up ? Math.floor(current / step) + 1 : Math.ceil(current / step) - 1) * step);
+};
 
 export const personalRatingOf = (userData) => {
 	// Clearing a rating leaves a null behind, which Number would read as a score
@@ -36,11 +87,10 @@ export const clampRating = (rating) => {
 
 export const starsFromRating = (rating) => (rating === null ? 0 : rating / 2);
 
-// Full stars with a half added when the remainder is close enough to earn one.
-export const starRatingLabel = (rating) => {
-	const stars = starsFromRating(rating);
-	const full = Math.floor(stars);
-	return `${'★'.repeat(full)}${stars - full >= 0.25 ? '½' : ''}`;
+// Full stars and a quarter, half or three quarter star on the configured steps, or empty for none.
+export const starRatingLabel = (rating, intervals) => {
+	const quarters = Math.round(snapPersonalRatingToGrid(rating, 'stars', intervals) * 2);
+	return '★'.repeat(Math.floor(quarters / 4)) + ['', '¼', '½', '¾'][quarters % 4];
 };
 
 // The user data a rating leaves behind, applied before the server answers so the

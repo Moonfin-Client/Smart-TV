@@ -549,7 +549,7 @@
     "Show Genres Button": "Nút hiển thị thể loại",
     "Show Genres rows in Home Sections.": "Hiển thị các hàng Thể loại trong Phần Trang chủ.",
     "Show Less": "Hiển thị ít hơn",
-    "Show Libraries in Toolbar": "Hiển thị Thư viện trong Thanh công cụ",
+    "Show Libraries Button": "Hiển thị Thư viện trong Thanh công cụ",
     "Show MDBList and TMDB ratings": "Hiển thị xếp hạng MDBList và TMDB",
     "Show Media Details": "Hiển thị chi tiết nội dung",
     "Show More": "Hiển thị thêm",
@@ -1028,5 +1028,16 @@
     "Unavailable": "Không có sẵn",
     "Recently Released Episodes": "Các tập phát hành gần đây",
     "Date Added (Newest First)": "Ngày thêm (Mới nhất trước)",
-    "Date Added (Oldest First)": "Ngày thêm (Cũ nhất trước)"
+    "Date Added (Oldest First)": "Ngày thêm (Cũ nhất trước)",
+    "Go to Album": "Đi tới Anbom",
+    "Go to Artist": "Chuyển đến Nghệ sĩ",
+    "This theme couldn't be loaded.": "Không tải được chủ đề này.",
+    "Syncing playback to {groupName}": "Đang đồng bộ hóa quá trình phát lại với {groupName}",
+    "SyncPlay Group": "Nhóm SyncPlay",
+    "Options": "Tùy chọn",
+    "Replay": "Phát lại",
+    "Born {date}": "Sinh ra {date}",
+    "Died {date}": "Đã chết {date}",
+    "Age {age}": "Tuổi {age}",
+    "Track {number}": "Theo dõi {number}"
 }

@@ -11,12 +11,17 @@ import { normalizeSeasonalHiddenHolidays, normalizeSeasonalRowCountry } from '..
 import { sharePending } from '../utils/sharePending.js'
 import { isPlexServer } from '../utils/plexUrls.js'
 import { isValidHexColor } from '../theme/themeSpec.js'
+import { blurFromServer } from '../utils/blurScale.js'
+import { resolveSortOrder } from '../utils/homeRowSorting.js'
+import { findMissingTheme, hydrateServerThemes, refreshServerThemes, updateServerThemes } from './serverThemes.js'
 import { LEGACY_MEDIA_BAR_SOURCES, MEDIA_BAR_SORT_ORDERS, MEDIA_BAR_SOURCES, NEW_MOVIE_DAYS, NEW_RELEASE_DAYS } from '../utils/mediaBarNewRelease.js'
 import { DATE_FORMATS } from '../utils/dateFormat.js'
 import { DETAIL_ORIGINAL_TITLE_MODES, LIBRARY_ORIGINAL_TITLE_MODES } from '../utils/originalTitle.js'
 import { SUBTITLE_FONTS } from '../services/subtitleFonts.js'
 import {
   hasSeenServerLayout,
+  homeRowIdFromServer,
+  homeRowIdToServer,
   homeRowImageTypesFromServer,
   homeRowImageTypesToServer,
   homeRowsFromProfile,
@@ -24,6 +29,7 @@ import {
   homeRowsToRowOrder,
   homeRowsToSections,
 } from '../utils/homeLayout.js'
+import { decodeRowTypes, encodeRowTypes, readRowTypes, withServerFields } from '../utils/homeRowTypes.js'
 import * as settings from './settings.js'
 import { SETUP_QUESTION_KEYS, noteAnsweredSettings } from '../utils/setupWizardGate.js'
 import { POSITION_LAYOUT, SIZE_LAYOUT, SPEED_MULTIPLIER } from '../ui/components/shell/loading/layout.js'
@@ -47,7 +53,6 @@ const SERVER_TO_LOCAL = {
   enableMultiServerLibraries: 'unifiedLibraryMode',
   seasonalSurprise: 'seasonalTheme',
   detailsScreenBlur: 'backdropBlurDetail',
-  detailsBackdropBlur: 'backdropBlurDetail',
   browsingBlur: 'backdropBlurHome',
   homeBackdropEnabled: 'showHomeBackdrop',
   use24HourClock: 'clockDisplay',
@@ -80,12 +85,26 @@ const SERVER_TO_LOCAL = {
   subtitlesShadowBlur: 'subtitleDropShadowBlur',
   subtitlesFont: 'subtitleFont',
   unpauseRewindDuration: 'unpauseRewind',
+  screensaverDimming: 'screensaverDimmingLevel',
+  pgsDirectPlay: 'enablePgsRendering',
   confirmExit: 'exitConfirmation',
+}
+const LOCAL_TO_SERVER = Object.fromEntries(Object.entries(SERVER_TO_LOCAL).map(([s, l]) => [l, s]))
+
+// Older names still read on a pull but never pushed. The current name wins when both are there.
+const LEGACY_SERVER_KEYS = {
+  detailsBackdropBlur: 'detailsScreenBlur',
   DetailMetadataOrderTv: 'detailMetadataOrderTv',
   HiddenDetailMetadataTv: 'hiddenDetailMetadataTv',
   HiddenDetailSectionsTv: 'hiddenDetailSectionsTv',
 }
-const LOCAL_TO_SERVER = Object.fromEntries(Object.entries(SERVER_TO_LOCAL).map(([s, l]) => [l, s]))
+
+// This app keeps the built-in themes' snake ids, and visualTheme goes out under Core's camelCase names.
+const VISUAL_THEME_NAMES = { moonfin: 'moonfin', neon_pulse: 'neonPulse', glass: 'glass', '8bit_hero': 'eightbitHero' }
+const visualThemeFromServer = (v) =>
+  Object.keys(VISUAL_THEME_NAMES).find((id) => id === v || VISUAL_THEME_NAMES[id].toLowerCase() === String(v).toLowerCase())
+
+const blurSetting = { toServer: (v) => String(v), fromServer: blurFromServer }
 
 // Synced values are all JSON, so comparing structure is enough. Key order and webOS's _id don't count.
 const sameSyncedValue = (left, right) => {
@@ -103,7 +122,7 @@ const normalizeHomeRowsStyle = (value) => {
   return value === 'v1' || value === 'v2' || value === 'carousel' ? value : 'v2'
 }
 
-const DETAIL_STYLE_NAMES = { v1: 'classic', v2: 'modern', v3: 'spotlight', v4: 'nouveau', v5: 'minimalist', v6: 'stage', v7: 'premiere', v8: 'quickLook', v9: 'frost' }
+const DETAIL_STYLE_NAMES = { v1: 'classic', v2: 'modern', v3: 'spotlight', v4: 'nouveau', v5: 'minimalist', v6: 'stage', v7: 'premiere', v8: 'quickLook', v9: 'frost', v10: 'marquee' }
 const detailStyleFromServer = (value) =>
   Object.prototype.hasOwnProperty.call(DETAIL_STYLE_NAMES, value)
     ? value
@@ -118,14 +137,45 @@ const normalizeGuid = (id) => {
 }
 const normalizeGuidArray = (arr) => (Array.isArray(arr) ? arr.map(normalizeGuid) : arr)
 
-// This app says tv where the other clients say tvshows.
-const CONTENT_TYPE_TO_SERVER = { both: 'both', movies: 'movies', tv: 'tvshows' }
-const CONTENT_TYPE_FROM_SERVER = Object.fromEntries(Object.entries(CONTENT_TYPE_TO_SERVER).map(([l, s]) => [s, l]))
+// For choices the server names differently. This app's own names still read, since older builds
+// sent them.
+const words = (toServer) => {
+  const fromServer = {}
+  Object.keys(toServer).forEach((local) => {
+    fromServer[local] = local
+    fromServer[toServer[local]] = local
+  })
+  return { toServer: (v) => toServer[v], fromServer: (v) => fromServer[v] }
+}
 
-// Above this an auto advance interval has to be milliseconds, since its slider stops at 20 seconds.
-const MIN_INTERVAL_MS = 100
-const secondsToMs = (v) => (typeof v === 'number' ? Math.round(v * 1000) : undefined)
-const msToSeconds = (v) => (typeof v === 'number' ? Math.round(v / 1000) : undefined)
+const contentType = words({ both: 'both', movies: 'movies', tv: 'tvshows' })
+const rowSort = words({
+  PlaylistOrder: 'playlistOrder', SortName: 'name', DateCreated: 'dateAdded', PremiereDate: 'premiereDate',
+  OfficialRating: 'rating', Runtime: 'runtime', Random: 'random', CriticRating: 'criticRating', CommunityRating: 'communityRating',
+})
+const rowSortOrder = words({ Ascending: 'ascending', Descending: 'descending' })
+// Each has a SortBy and a SortOrder that go together, since what Auto means depends on the sort.
+const SORTED_ROWS = ['favoritesRow', 'collectionsRow', 'genresRow', 'playlistsRow', 'studiosRow', 'audioRows']
+
+// An older word for no preference, which is stored empty.
+const trackLanguage = { fromServer: (v) => (v === 'anyLanguage' ? '' : v) }
+
+// The server only knows these minutes, so 30 and 90 seconds go out as the next one up.
+const SCREENSAVER_MINUTES = [1, 2, 3, 5, 10, 15, 30]
+const screensaverTimeout = {
+  toServer: (v) => `m${SCREENSAVER_MINUTES.find((m) => m * 60 >= v) || 30}`,
+  fromServer: (v) => {
+    const minutes = SCREENSAVER_MINUTES.find((m) => `m${m}` === v)
+    return minutes && minutes * 60
+  },
+}
+
+// Below this a time is the seconds an older build sent, since nothing stored as milliseconds is this short.
+const MIN_MS = 100
+const seconds = {
+  toServer: (v) => (typeof v === 'number' ? Math.round(v * 1000) : undefined),
+  fromServer: (v) => (typeof v !== 'number' ? undefined : v < MIN_MS ? v : v / 1000),
+}
 
 // A choice this app doesn't offer is left out, so the one already picked stays.
 const oneOf = (values) => ({ fromServer: (v) => (values.includes(v) ? v : undefined) })
@@ -173,7 +223,7 @@ const VALUE_CONVERSIONS = {
   mediaBarCollectionIds: { fromServer: normalizeGuidArray },
   screensaverLibraryIds: { fromServer: normalizeGuidArray },
   screensaverCollectionIds: { fromServer: normalizeGuidArray },
-  featuredContentType: { toServer: (v) => CONTENT_TYPE_TO_SERVER[v], fromServer: (v) => CONTENT_TYPE_FROM_SERVER[v] },
+  featuredContentType: contentType,
   mediaBarSourceType: {
     fromServer: (v) => (MEDIA_BAR_SOURCES.includes(v) ? v : LEGACY_MEDIA_BAR_SOURCES.includes(v) ? 'random' : undefined),
   },
@@ -194,13 +244,14 @@ const VALUE_CONVERSIONS = {
   musicLibraryStyle: oneOf(['classic', 'quickAccess', 'immersive']),
   keyboardStyle: oneOf(['native', 'classic', 'glass', 'docked']),
   seerrBadgeStyle: oneOf(['badge', 'banner']),
+  mediaTypeBadgeBehavior: oneOf(['always', 'mixedRowsOnly', 'never']),
   seasonalRowCountry: { fromServer: normalizeSeasonalRowCountry },
   seasonalRowHiddenHolidays: { fromServer: normalizeSeasonalHiddenHolidays },
-  screensaverContentType: { toServer: (v) => CONTENT_TYPE_TO_SERVER[v], fromServer: (v) => CONTENT_TYPE_FROM_SERVER[v] },
+  screensaverContentType: contentType,
   // A toggle here and a three way choice elsewhere. Anything but "never" shows a clock.
   showClock: { toServer: (v) => (v ? 'always' : 'never'), fromServer: (v) => v !== 'never' },
   screensaverMode: { fromServer: (v) => (v === 'off' ? undefined : v) },
-  nextUpTimeout: { toServer: secondsToMs, fromServer: msToSeconds },
+  nextUpTimeout: seconds,
   // Both sides label an empty preference Auto, but the other clients store the word.
   audioLanguage: { toServer: (v) => (v === '' ? 'auto' : v), fromServer: (v) => (v === 'auto' ? '' : v) },
   subtitleBold: subtitleWeight,
@@ -208,25 +259,58 @@ const VALUE_CONVERSIONS = {
   subtitleFont: oneOf(['', ...SUBTITLE_FONTS.map((font) => font.family)]),
   // This app predates the foreign mode and calls the flagged one default.
   subtitleMode: { toServer: (v) => (v === 'default' ? 'flagged' : v), fromServer: (v) => (v === 'flagged' ? 'default' : v) },
-  unpauseRewind: { toServer: secondsToMs, fromServer: msToSeconds },
-  autoAdvanceInterval: {
-    toServer: secondsToMs,
-    // A small number is the seconds an older build pushed before this was converted.
-    fromServer: (v) => (typeof v === 'number' && v < MIN_INTERVAL_MS ? v : msToSeconds(v)),
-  },
+  unpauseRewind: seconds,
+  videoStartDelay: seconds,
+  // The admin's default says shows.
+  shuffleContentType: { toServer: contentType.toServer, fromServer: (v) => contentType.fromServer(v === 'shows' ? 'tv' : v) },
+  watchedIndicatorBehavior: words({ always: 'always', hideCount: 'hideUnwatched', episodesOnly: 'episodesOnly', never: 'never' }),
+  genresRowItemFilter: words({ all: 'both', Movie: 'movies', Series: 'series' }),
+  ...Object.fromEntries(SORTED_ROWS.map((row) => [`${row}SortBy`, rowSort])),
+  ...Object.fromEntries(SORTED_ROWS.map((row) => [`${row}SortOrder`, rowSortOrder])),
+  // The server only lists studios by name, so this row has fewer sorts.
+  studiosRowSortBy: words({ SortName: 'name', Random: 'random' }),
+  subtitleLanguage: trackLanguage,
+  fallbackAudioLanguage: trackLanguage,
+  fallbackSubtitleLanguage: trackLanguage,
+  screensaverTimeout,
+  autoAdvanceInterval: seconds,
   mdblistRatingSources: { toServer: ratingSourcesToServer, fromServer: normalizeRatingSources },
   homeRowsMdblistRatingSources: surfaceRatingSources,
   mediaBarMdblistRatingSources: surfaceRatingSources,
   homeRowImageTypes: { toServer: homeRowImageTypesToServer, fromServer: homeRowImageTypesFromServer },
+  // Not homeRows, which is this app's row list. An unreadable value keeps the rows' own choices.
+  homeRowTypes: {
+    toServer: (v) => {
+      const rt = readRowTypes(v)
+      return rt ? encodeRowTypes(rt, homeRowIdToServer) : undefined
+    },
+    fromServer: (v) => decodeRowTypes(v, homeRowIdFromServer),
+  },
   detailScreenStyle: { toServer: (v) => DETAIL_STYLE_NAMES[v], fromServer: detailStyleFromServer },
+  visualTheme: { toServer: (v) => VISUAL_THEME_NAMES[v] || v, fromServer: visualThemeFromServer },
+  backdropBlurDetail: blurSetting,
+  backdropBlurHome: blurSetting,
   detailOriginalTitleMode: oneOf(DETAIL_ORIGINAL_TITLE_MODES),
   libraryOriginalTitleMode: oneOf(LIBRARY_ORIGINAL_TITLE_MODES),
+  navbarPosition: oneOf(['top', 'left']),
+  topNavbarStyle: oneOf(['classic', 'tabline', 'atlas']),
+  sidebarStyle: oneOf(['classic', 'reel', 'mosaic']),
+  featuredBarStyle: oneOf(['moonfin', 'makd', 'bookshelf', 'gallery', 'banner', 'aya', 'off']),
+  homeRowsStyle: { fromServer: (v) => (['v1', 'v2', 'carousel', 'classic', 'modern'].includes(v) ? normalizeHomeRowsStyle(v) : undefined) },
+  calendarStyle: oneOf(['agenda', 'countdown']),
+  homeBackdropStyle: oneOf(['off', 'fullScreen', 'corner', 'top']),
+  detailsBackdropEnabled: oneOf([true, false]),
+  detailExpandedTabs: oneOf([true, false]),
   // homeRows is missing on purpose. The layout is two server fields that move together.
 }
 
+// Kids Mode's picks and grown-ups, set by a server admin. They're read only, since a push from the
+// device would overwrite the admin's choice.
+const KIDS_MODE_PICKS = ['kidsModeShowIds', 'kidsModeMovieIds', 'kidsModeGameIds', 'kidsModeGrownUps']
+
 export const SYNCABLE_KEYS = [
   'showShuffleButton', 'shuffleContentType', 'showGenresButton',
-  'showFavoritesButton', 'showLiveTvButton', 'showLibrariesInToolbar', 'showLibrariesIndividually',
+  'showFavoritesButton', 'showFriendsButton', 'showLiveTvButton', 'showLibrariesInToolbar', 'showLibrariesIndividually',
   'mergeContinueWatchingNextUp',
   'continueWatchingDefaultAction',
   'nextUpMaxDays',
@@ -253,24 +337,27 @@ export const SYNCABLE_KEYS = [
   'excludedGenres',
   'autoAdvance', 'autoAdvanceInterval',
   'displayFavoritesRows', 'displayCollectionsRows', 'displayGenresRows', 'displayPlaylistsRows',
-  'displayAudioRows', 'displayRewatchRow', 'playlistsRowShowEpisodes',
-  'favoritesRowSortBy', 'collectionsRowSortBy', 'genresRowSortBy', 'genresRowItemFilter', 'collectionsRowShowEpisodes',
+  'displayAudioRows', 'displayStudiosRows', 'displayRewatchRow', 'playlistsRowShowEpisodes',
+  ...SORTED_ROWS.map((row) => `${row}SortBy`), ...SORTED_ROWS.map((row) => `${row}SortOrder`),
+  'genresRowItemFilter', 'collectionsRowShowEpisodes',
+  'displayAudioLatest', 'displayAudioLastPlayed', 'displayAudioFavorites', 'displayAudioPlaylists',
+  'displayAudioAlbumArtists', 'displayAudioArtists', 'displayAudioAlbums', 'audioSortOption',
   'stillWatchingBehavior', 'watchedIndicatorBehavior', 'showPosterLabels',
   'playbackTimeAboveLeft', 'playbackTimeAboveCenter', 'playbackTimeAboveRight',
   'playbackTimeBelowLeft', 'playbackTimeBelowCenter', 'playbackTimeBelowRight',
   'musicPlaybackTimeDisplay', 'liveTvChannelSortBy',
   'autoPlay', 'nextUpBehavior', 'nextUpTimeout', 'nextUpCountdownStyle',
   'replaceSkipOutroWithNextUp',
-  'showHomeBackdrop', 'homeBackdropStyle', 'detailsBackdropEnabled', 'backdropBlurHome', 'backdropBlurDetail',
+  'showHomeBackdrop', 'homeBackdropStyle', 'detailsBackdropEnabled', 'detailsBackdropShuffle', 'detailsBackdropIntervalMs', 'backdropBlurHome', 'backdropBlurDetail',
   'mediaBarSourceType', 'mediaBarSortOrder', 'mediaBarLibraryIds', 'mediaBarCollectionIds', 'mediaBarExternalLists',
   'mediaBarNewReleaseBanner', 'mediaBarNewReleaseDays', 'mediaBarNewReleaseKinds', 'mediaBarNewMovieDays', 'mediaBarNewMovieDetail', 'mediaBarFollowedFirst',
   'mediaBarOverlayColor', 'mediaBarOverlayOpacity',
-  'homeRows', 'homeRowsStyle', 'modernCardsOnMyMediaRow', 'detailScreenStyle', 'detailOriginalTitleMode', 'detailExpandedTabs', 'fullScreenRows', 'homeRowsPosterSize', 'useSeriesThumbnails',
+  'homeRows', 'homeRowsStyle', 'homeRowTypes', 'modernCardsOnMyMediaRow', 'detailScreenStyle', 'detailOriginalTitleMode', 'detailExpandedTabs', 'fullScreenRows', 'homeRowsPosterSize', 'useSeriesThumbnails',
   'episodePreviewEnabled', 'mediaPreviewMode', 'previewAudioEnabled', 'previewVolume',
-  'hideDetailsMediaDescription', 'detailUseSeriesThumbnails', 'detailShowFullDate', 'hideHomeMediaDescription',
-  'hideHomeWatchProgress', 'hideHomeUnwatchedCount',
+  'hideDetailsMediaDescription', 'detailUseSeriesThumbnails', 'detailShowFullDate', 'minimalistEpisodeDetails', 'hideHomeMediaDescription',
+  'hideHomeWatchProgress', 'hideHomeUnwatchedCount', 'mediaTypeBadgeBehavior',
   'personPageSortOption', 'personPageGroupItems',
-  'personalRatingStyle', 'recentlyReleasedSeriesType', 'mergeRecentRowsByType', 'hideWatchedInRecentRows', 'playlistsGroupByType', 'groupItemsIntoCollections',
+  'personalRatingStyle', 'personalRatingIntervals', 'recentlyReleasedSeriesType', 'mergeRecentRowsByType', 'hideWatchedInRecentRows', 'playlistsGroupByType', 'groupItemsIntoCollections',
   'useDetailedSubHeadings', 'showMediaDetailsOnLibraryPage', 'libraryCardTitles', 'libraryOriginalTitleMode', 'hideBackdropsInLibraries', 'hideLibraryWatchProgress', 'hideLibraryUnwatchedCount', 'libraryStyle', 'bookLibraryStyle', 'showBookDiscoverTab', 'bookFoldersAsSeries', 'musicLibraryStyle',
   'libraryPosterSize', 'playlistPosterSize',
   'keyboardStyle',
@@ -282,14 +369,15 @@ export const SYNCABLE_KEYS = [
   'videoStartDelay', 'cinemaModeEnabled', 'cinemaModeEpisodesEnabled', 'cinemaModeSkipEnabled',
   'audioLanguage', 'fallbackAudioLanguage', 'preferDefaultAudioTrack', 'preferAudioDescription',
   'subtitleLanguage', 'fallbackSubtitleLanguage', 'preferSdhSubtitles', 'preferTextSubtitles', 'preferExternalSubtitles', 'subtitleMode',
+  'quickSubtitleToggle', 'quickSubtitleToggleToast',
   'subtitleBold', 'subtitleBoldHdr', 'subtitleStrokeWidth', 'subtitleDropShadow', 'subtitleDropShadowIntensity',
   'subtitleDropShadowOffset', 'subtitleDropShadowBlur', 'subtitleFont',
-  'assDirectPlay',
-  'resumeSubtractDuration', 'unpauseRewind', 'skipBackLength', 'skipForwardLength', 'showChapterMarkers',
+  'assDirectPlay', 'enablePgsRendering',
+  'resumeSubtractDuration', 'unpauseRewind', 'skipBackLength', 'skipForwardLength', 'showChapterMarkers', 'showDescriptionOnPause',
   'controlsHideDelay', 'hdrControlsDimming',
   'maxVideoResolution', 'playerZoomMode', 'mediaSegmentAutoHide',
   'exitConfirmation',
-  'diagnosticLoggingEnabled',
+  'diagnosticLoggingEnabled', 'updateNotificationsEnabled',
   'uiLanguage',
   'mergeRadarrSonarrCalendars',
   'radarrCalendarShowCinema', 'radarrCalendarShowDigital', 'radarrCalendarShowPhysical',
@@ -301,7 +389,7 @@ export const SYNCABLE_KEYS = [
   'calendarImageType', 'calendarSpoilerSafe', 'calendarSelectAction', 'calendarRequestButton', 'calendarRowSeeAll',
   'showNextAirDate',
   'showServerMessagesButton',
-  'screensaverMode', 'screensaverClockMode',
+  'screensaverEnabled', 'screensaverTimeout', 'screensaverDimmingLevel', 'screensaverMode', 'screensaverClockMode',
   'screensaverBackdrop', 'screensaverComponent', 'screensaverMovement',
   'screensaverPosition', 'screensaverSize', 'screensaverContentType',
   'screensaverLibraryIds', 'screensaverCollectionIds', 'screensaverExcludedGenres',
@@ -313,6 +401,8 @@ export const SYNCABLE_KEYS = [
   'showCastButton',
   'classicHomeRowsPadding', 'modernHomeRowsPadding',
   'detailShowTechnicalDetails',
+  'hideDetailsMediaDescriptionMovie', 'hideDetailsMediaDescriptionShow', 'hideDetailsMediaDescriptionSeason',
+  'hideDetailsMediaDescriptionEpisode', 'hideDetailsMediaDescriptionBoxSet',
   'recommendationSystemSource', 'recommendationsApplyParentalRatingCap',
   'calendarReminders',
   'detailButtonsMaxVisible',
@@ -328,8 +418,11 @@ export const SYNCABLE_KEYS = [
 export const profileToLocal = (serverProfile) => {
   if (!serverProfile) return {}
   const local = {}
-  for (const [key, value] of Object.entries(serverProfile)) {
+  for (const [rawKey, value] of Object.entries(serverProfile)) {
     if (value === null || value === undefined) continue
+    const current = LEGACY_SERVER_KEYS[rawKey]
+    if (current && serverProfile[current] != null) continue
+    const key = current || rawKey
     const localKey = SERVER_TO_LOCAL[key] || key
     if (SYNCABLE_KEYS.includes(localKey)) {
       const conv = VALUE_CONVERSIONS[localKey]
@@ -339,19 +432,29 @@ export const profileToLocal = (serverProfile) => {
       local[localKey] = converted
     }
   }
+  // The old single switch stands in for the movie and episode switches until those are set.
+  if (typeof local.hideDetailsMediaDescription === 'boolean') {
+    if (local.hideDetailsMediaDescriptionMovie === undefined) local.hideDetailsMediaDescriptionMovie = local.hideDetailsMediaDescription
+    if (local.hideDetailsMediaDescriptionEpisode === undefined) local.hideDetailsMediaDescriptionEpisode = local.hideDetailsMediaDescription
+  }
   // Continue Watching syncs on its own server key, while this app keeps it with the other rows.
   const continueWatching = rowImageTypeFromServer(serverProfile.homeImageTypeContinueWatching)
   if (continueWatching) local.homeRowImageTypes = { ...local.homeRowImageTypes, resume: continueWatching }
   // The TMDB and MDBList keys are read only and never pushed back.
   if (serverProfile.tmdbApiKey !== undefined && serverProfile.tmdbApiKey !== null) local.tmdbApiKey = serverProfile.tmdbApiKey
   if (serverProfile.mdblistApiKey !== undefined && serverProfile.mdblistApiKey !== null) local.mdblistApiKey = serverProfile.mdblistApiKey
+  KIDS_MODE_PICKS.forEach((key) => {
+    if (Array.isArray(serverProfile[key])) local[key] = serverProfile[key]
+  })
   return local
 }
 
 // With a key list only those keys go out, since every value sent outranks the admin's later
 // defaults. Without one the whole profile goes.
-const localToProfile = (localSettings, keys) => {
+export const localToProfile = (localSettings, keys) => {
   const wanted = keys ? new Set(keys) : null
+  const sorts = SORTED_ROWS.map((row) => [`${row}SortBy`, `${row}SortOrder`]).filter((pair) => !wanted || pair.some((key) => wanted.has(key)))
+  if (wanted) sorts.forEach((pair) => pair.forEach((key) => wanted.add(key)))
   const profile = {}
   for (const key of SYNCABLE_KEYS) {
     if (key === 'homeRows') continue
@@ -364,6 +467,10 @@ const localToProfile = (localSettings, keys) => {
     if (converted === undefined) continue
     profile[serverKey] = converted
   }
+  // Auto has no name on the server, so it goes out as the direction it gives the row.
+  sorts.forEach(([by, order]) => {
+    if (localSettings[order] !== undefined) profile[order] = rowSortOrder.toServer(resolveSortOrder(localSettings[by], localSettings[order]))
+  })
   // Sent even when unset, so a cleared Continue Watching doesn't come back from the server.
   if (profile.homeRowImageTypes !== undefined) {
     profile.homeImageTypeContinueWatching = localSettings.homeRowImageTypes.resume || ''
@@ -383,7 +490,7 @@ const DEVICE_SYNC_PROFILE = 'tv'
 export const activeSyncProfile = (syncProfile) => (SYNC_PROFILES.includes(syncProfile) ? syncProfile : DEVICE_SYNC_PROFILE)
 
 // The active profile wins, then global, then the admin defaults.
-const resolveFromEnvelope = (envelope, adminDefaults, profile) => {
+export const resolveFromEnvelope = (envelope, adminDefaults, profile) => {
   const active = activeSyncProfile(profile)
   const sources =
     active === 'global'
@@ -397,6 +504,11 @@ const resolveFromEnvelope = (envelope, adminDefaults, profile) => {
     const layer = firstWith(key)
     if (layer) resolved[key] = layer[key]
   }
+  // A direction from another profile than the sort's was picked for a different sort.
+  SORTED_ROWS.forEach((row) => {
+    const layer = firstWith(`${row}SortBy`)
+    if (layer) resolved[`${row}SortOrder`] = layer[`${row}SortOrder`]
+  })
   const firstStored = (key) => {
     const source = sources.find((s) => s && s[key] != null)
     return source ? source[key] : undefined
@@ -407,10 +519,18 @@ const resolveFromEnvelope = (envelope, adminDefaults, profile) => {
   }).homeRowImageTypes
   if (rowImageTypes) resolved.homeRowImageTypes = rowImageTypes
   else delete resolved.homeRowImageTypes
+  // Core always sends its universal image type, which only applies with its override on. The row
+  // types carry All rows' own.
+  if (resolved.homeRowTypes && firstStored('homeRowsImageTypeOverride') === false) delete resolved.homeRowsImageType
   const tmdbLayer = firstWith('tmdbApiKey')
   if (tmdbLayer) resolved.tmdbApiKey = tmdbLayer.tmdbApiKey
   const mdblistLayer = firstWith('mdblistApiKey')
   if (mdblistLayer) resolved.mdblistApiKey = mdblistLayer.mdblistApiKey
+  // An admin clearing a list sends no key at all, so a missing one clears this device's copy.
+  KIDS_MODE_PICKS.forEach((key) => {
+    const layer = firstWith(key)
+    resolved[key] = layer ? layer[key] : []
+  })
 
   // The first profile with any layout supplies all of it.
   const enabledById = {
@@ -487,20 +607,30 @@ const noteChanged = (keys) => {
   pushTimer = setTimeout(flushProfilePush, PUSH_DEBOUNCE_MS)
 }
 
+// Whether the server's value is just what this device sent, so 90 seconds and Auto stay as picked.
+const comesFromHere = (key, incoming, prev, resolved) => {
+  if (key === 'screensaverTimeout') return screensaverTimeout.toServer(prev[key]) === screensaverTimeout.toServer(incoming)
+  if (!key.endsWith('SortOrder') || prev[key] !== 'auto') return false
+  const by = key.replace('SortOrder', 'SortBy')
+  return resolveSortOrder(resolved[by] || prev[by], 'auto') === incoming
+}
+
 // Reads the plugin's profile and applies what changed. Only reads from the server.
 const pullFromServer = async (serverUrl, token) => {
   try {
     creds = { serverUrl, token }
+    const before = settings.all()
     let adminDefaults = null
     let pluginAnswered = false
     try {
-      const ping = await moonfinPing(serverUrl, token)
+      const ping = await moonfinPing(serverUrl, token, activeSyncProfile(before.syncProfile))
       pluginAnswered = !!ping && ping.installed !== false && ping.settingsSyncEnabled !== false
       if (ping && ping.defaultSettings) adminDefaults = ping.defaultSettings
     } catch (e) {
       // the ping is optional
     }
-    const serverData = await getMoonfinSettings(serverUrl, token)
+    // The server's themes land first, so a theme the profile picks is there to draw.
+    const [serverData] = await Promise.all([getMoonfinSettings(serverUrl, token), refreshServerThemes(serverUrl, token)])
     if (!serverData && !adminDefaults) return pluginAnswered ? 'empty' : 'unavailable'
 
     const resolved = resolveFromEnvelope(serverData, adminDefaults, settings.get('syncProfile'))
@@ -511,14 +641,22 @@ const pullFromServer = async (serverUrl, token) => {
     noteAnsweredSettings(SETUP_QUESTION_KEYS.filter((key) => resolved[key] !== undefined))
 
     const prev = settings.all()
+    // An older app only changes the old row style fields, so where they no longer say what the
+    // server's row types work out to, that change goes on top.
+    if (resolved.homeRowTypes) resolved.homeRowTypes = withServerFields(resolved.homeRowTypes, resolved, prev)
     const patch = {}
     for (const key of SYNCABLE_KEYS) {
       const incoming = key === 'homeRowImageTypes' && resolved[key] ? { ...prev[key], ...resolved[key] } : resolved[key]
       if (incoming === undefined || unpushedKeys.has(key) || sameSyncedValue(incoming, prev[key])) continue
+      // Changed here while the server's answer was on its way.
+      if (prev[key] !== before[key] || comesFromHere(key, incoming, prev, resolved)) continue
       patch[key] = incoming
     }
     if (resolved.tmdbApiKey !== undefined && resolved.tmdbApiKey !== prev.tmdbApiKey) patch.tmdbApiKey = resolved.tmdbApiKey
     if (resolved.mdblistApiKey !== undefined && resolved.mdblistApiKey !== prev.mdblistApiKey) patch.mdblistApiKey = resolved.mdblistApiKey
+    KIDS_MODE_PICKS.forEach((key) => {
+      if (!sameSyncedValue(resolved[key], prev[key])) patch[key] = resolved[key]
+    })
     const homeRowsStyle = normalizeHomeRowsStyle('homeRowsStyle' in patch ? patch.homeRowsStyle : prev.homeRowsStyle)
     if (homeRowsStyle !== prev.homeRowsStyle) patch.homeRowsStyle = homeRowsStyle
     else delete patch.homeRowsStyle
@@ -526,6 +664,7 @@ const pullFromServer = async (serverUrl, token) => {
     if (detailScreenStyle !== prev.detailScreenStyle) patch.detailScreenStyle = detailScreenStyle
     else delete patch.detailScreenStyle
     if (Object.keys(patch).length) settings.update(patch, { silent: true })
+    findMissingTheme()
     return 'applied'
   } catch (e) {
     console.warn('[settingsSync] pull failed:', e.message)
@@ -572,8 +711,11 @@ export const syncOnLogin = async (serverUrl = getServerUrl(), token = getApiKey(
   running[key] = true
   holdPushesForLoginSync = true
   try {
+    await hydrateServerThemes(serverUrl)
     if (await isServerSyncInitialized(serverUrl)) {
       if (settings.get('useMoonfinPlugin')) await syncFromServer(serverUrl, token)
+      // With sync off the theme list still refreshes, and nothing is pulled or pushed.
+      else updateServerThemes(serverUrl, token)
       return
     }
     const outcome = await syncFromServer(serverUrl, token)
@@ -590,6 +732,23 @@ export const syncOnLogin = async (serverUrl = getServerUrl(), token = getApiKey(
     if (pendingPush && !pushTimer) pushTimer = setTimeout(flushProfilePush, PUSH_DEBOUNCE_MS)
     applyLogging()
   }
+}
+
+// Takes in what other devices changed. Whatever waits here goes out first, so the pull can't bring an
+// older value back over it.
+let latestPull = Promise.resolve()
+export const pullLatestSettings = () => {
+  latestPull = latestPull.catch(() => {}).then(async () => {
+    if (!creds || holdPushesForLoginSync) return
+    if (!settings.get('useMoonfinPlugin')) {
+      updateServerThemes(creds.serverUrl, creds.token)
+      return
+    }
+    await flushProfilePush()
+    await syncFromServer(creds.serverUrl, creds.token)
+    applyLogging()
+  })
+  return latestPull
 }
 
 const currentCreds = () => creds || { serverUrl: getServerUrl(), token: getApiKey() }
@@ -612,19 +771,29 @@ export const selectSyncProfile = (profile) => {
 // shortcut: no Reset, which deletes the profile on the server. Add resetProfile if it's wanted.
 export const loadSyncProfile = async () => {
   const c = currentCreds()
-  const resolved = await getMoonfinResolvedProfile(activeSyncProfile(settings.get('syncProfile')), c.serverUrl, c.token)
+  const [resolved] = await Promise.all([
+    getMoonfinResolvedProfile(activeSyncProfile(settings.get('syncProfile')), c.serverUrl, c.token),
+    refreshServerThemes(c.serverUrl, c.token),
+  ])
   if (!resolved) return false
   if (pushTimer) clearTimeout(pushTimer)
   pushTimer = null
   pendingPush = null
   forgetUnpushedMarks()
   const local = profileToLocal(resolved)
+  // As on a pull, an older app's change to the old row style fields goes on top of the row types,
+  // leaving out Core's universal image type while its override is off.
+  if (local.homeRowTypes) {
+    const fields = resolved.homeRowsImageTypeOverride === false ? { ...local, homeRowsImageType: undefined } : local
+    local.homeRowTypes = withServerFields(local.homeRowTypes, fields, settings.all())
+  }
   const homeRows = homeRowsFromProfile(resolved, {
     seasonal: local.seasonalRowEnabled === true,
     mdblist_watching_now: local.mdblistWatchingNowEnabled === true,
   })
   if (homeRows !== undefined) local.homeRows = homeRows
   settings.update(local, { silent: true })
+  findMissingTheme()
   applyLogging()
   return true
 }

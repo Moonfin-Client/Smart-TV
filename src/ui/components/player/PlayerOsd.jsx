@@ -7,8 +7,8 @@ import { keyed } from '../library/pageKit.js'
 import TrickplayPreview from './TrickplayPreview.jsx'
 import SubtitleFetchIndicator from './SubtitleFetchIndicator.jsx'
 import { BAR, BTN, LIVE_BTN, bottomLayout, buttonXs, logoCrop, logoHeight, topLayout } from './osdLayout.js'
+import { localPoint } from '../../../app/pointer.js'
 
-const ACTIVE = '#00a4dc'
 const CLEAR = '#00000000'
 const FADE = { duration: 300, easing: 'ease' }
 const RING_FADE = { duration: 200, easing: 'ease' }
@@ -111,7 +111,7 @@ export default function PlayerOsd(props) {
       src: `icons/${btn.icon}.webp`,
       ix: (sz - icon) / 2,
       is: icon,
-      color: btn.color || (btn.active ? ACTIVE : '#ffffff'),
+      color: btn.color || (btn.active ? t().accent : '#ffffff'),
       alpha: btn.disabled ? 0.3 : 1,
       chip: isLive(),
     }))
@@ -125,7 +125,7 @@ export default function PlayerOsd(props) {
     return { on: !!b, label: (b && b.label) || ' ', x: x - w / 2, w }
   })
   const ring = createMemo(() =>
-    isLive() ? { fill: '#00a4dc4d', border: { width: 1, color: hex(t().focus) } } : { fill: '#ffffff38', border: { width: 3, color: hex('#ffffff') } }
+    isLive() ? { fill: t().accentA(0.3), border: { width: 1, color: hex(t().focus) } } : { fill: '#ffffff38', border: { width: 3, color: hex('#ffffff') } }
   )
   const ringAlpha = () => {
     const b = focusBtn()
@@ -136,6 +136,15 @@ export default function PlayerOsd(props) {
   const liveProgress = () => (props.live && props.live.progress) || 0
   const liveWindow = () => !!(props.live && props.live.window)
 
+  // The Magic Remote's cursor focuses a button or the bar, and OK then uses it (app/pointer.js).
+  const point = (r, id) => {
+    if (props.onOsdPointer) props.onOsdPointer()
+    if (r === 'progress' && isLive()) return
+    if (row() !== r) setRow(r)
+    if (r !== 'bottom') return
+    const i = list().findIndex((b) => b.id === id)
+    if (i >= 0 && i !== cur()) moveTo(i)
+  }
   const moveTo = (i) => {
     const x = (btns()[i] || {}).x || 0
     // Already there: the showing ring only needs to sit on the button, which a new model can move.
@@ -301,8 +310,8 @@ export default function PlayerOsd(props) {
       >
         {top().title || ' '}
       </text>
-      <view alpha={isLive() && top().badge ? 1 : 0} x={24} y={top().badgeY || 0} width={top().badgeW || 1} height={45} borderRadius={6} color="#00a4dcff">
-        <text fontFamily={boldFont} fontSize={24} lineHeight={33} x={15} y={8} color="#ffffffff">
+      <view alpha={isLive() && top().badge ? 1 : 0} x={24} y={top().badgeY || 0} width={top().badgeW || 1} height={45} borderRadius={6} color={t().accent}>
+        <text fontFamily={boldFont} fontSize={24} lineHeight={33} x={15} y={8} color={t().onAccent}>
           {top().badge || ' '}
         </text>
       </view>
@@ -371,7 +380,7 @@ export default function PlayerOsd(props) {
           {slot('above', 2) || ' '}
         </text>
         <view x={24} y={lay().barY} width={1872} height={6} borderRadius={3} color={props.barColors ? props.barColors.track : t().rangeTrack}>
-          <view height={6} borderRadius={3} width={1872 * (props.buffered || 0)} color={t().rangeTrack.slice(0, 7) + 'cc'} />
+          <view height={6} borderRadius={3} width={1872 * (props.buffered || 0)} color={t().seekbarBuffered} />
           <view height={6} borderRadius={3} width={1872 * (props.progress || 0)} color={props.barColors ? props.barColors.fill : t().rangeProgress} />
         </view>
         <view x={thumbX()} y={lay().barY + 3} width={21} height={21} mountX={0.5} mountY={0.5} scale={barFocused() ? 1.3 : 1}>
@@ -414,6 +423,20 @@ export default function PlayerOsd(props) {
         >
           {slot('below', 2) || ' '}
         </text>
+        {/* The bar's reach for the Magic Remote's cursor, wider than the bar. It comes after the thumb, marks
+            and labels so they don't take the click. Hover focuses it and a click seeks to where it lands
+            (app/pointer.js). */}
+        <view
+          x={BAR.X}
+          y={lay().barY - 17}
+          width={BAR.W}
+          height={40}
+          onPointerOver={() => point('progress')}
+          onPointerClick={(n, p) => {
+            point('progress')
+            if (props.onSeekAt) props.onSeekAt(Math.max(0, Math.min(1, localPoint(n, p).x / BAR.W)))
+          }}
+        />
       </view>
 
       <view alpha={isLive() && props.live ? 1 : 0} width={1920} height={1080}>
@@ -482,7 +505,7 @@ export default function PlayerOsd(props) {
             {(k) => {
               const b = kept.item(k)
               return (
-                <view x={b().x} width={size()} height={size()} alpha={b().alpha}>
+                <view x={b().x} width={size()} height={size()} alpha={b().alpha} onPointerOver={() => point('bottom', k)}>
                   <view alpha={b().chip ? 1 : 0} width={size()} height={size()} borderRadius={size() / 2} color="#ffffff24" border={CHIP_BORDER} />
                   <view x={b().ix} y={b().ix} width={b().is} height={b().is} src={b().src} color={b().color} />
                 </view>

@@ -2,6 +2,7 @@ import { For, Show, createMemo } from 'solid-js'
 import * as player from '../../../state/audioPlayer.js'
 import { fontFor } from '../../text.js'
 import { trackArt } from './trackArt.js'
+import { theme } from '../../theme.js'
 
 const { audio } = player
 
@@ -31,8 +32,8 @@ export default function SidebarMusicCard(props) {
     <view x={props.x} y={props.y} alpha={props.alpha}>
       <view>
         <Show when={!props.open}>
-          <view x={1} y={16} width={56} height={56} borderRadius={28} color="#ffffff1a">
-            <view x={12} y={12} width={32} height={32} src="icons/mus_note.webp" color="#ffffff80" />
+          <view x={1} y={16} width={56} height={56} borderRadius={28} color={theme().os(0.1)}>
+            <view x={12} y={12} width={32} height={32} src="icons/mus_note.webp" color={theme().os(0.5)} />
           </view>
           <view>
             <Show when={art()}>
@@ -43,19 +44,19 @@ export default function SidebarMusicCard(props) {
       </view>
       <view y={16} width={props.w} height={150} alpha={props.open ? 1 : 0}>
         <view width={props.w} height={150} borderRadius={16} color="#00000000" border={{ width: 1, color: 0xffffff26 }} />
-        <view x={12} y={12} width={props.w - 24} height={64} borderRadius={10} color="#ffffff26" alpha={props.focus === 0 ? 1 : 0} />
-        <view x={16} y={16} width={56} height={56} borderRadius={8} color="#ffffff1a">
-          <view x={12} y={12} width={32} height={32} src="icons/mus_note.webp" color="#ffffff80" />
+        <view x={12} y={12} width={props.w - 24} height={64} borderRadius={10} color={theme().os(0.15)} alpha={props.focus === 0 ? 1 : 0} />
+        <view x={16} y={16} width={56} height={56} borderRadius={8} color={theme().os(0.1)}>
+          <view x={12} y={12} width={32} height={32} src="icons/mus_note.webp" color={theme().os(0.5)} />
         </view>
         <view>
           <Show when={props.open && art()}>
             <view x={16} y={16} width={56} height={56} borderRadius={8} src={art()} textureOptions={{ resizeMode: { type: 'cover' } }} />
           </Show>
         </view>
-        <text fontFamily={fontFor(audio.title, 'bold')} fontSize={16} x={84} y={22} maxWidth={props.w - 100} maxLines={1} color="#ffffffff">
+        <text fontFamily={fontFor(audio.title, 'bold')} fontSize={16} x={84} y={22} maxWidth={props.w - 100} maxLines={1} color={theme().onSurface}>
           {audio.title}
         </text>
-        <text fontFamily={fontFor(audio.artist)} fontSize={13} x={84} y={45} maxWidth={props.w - 100} maxLines={1} color="#ffffff99">
+        <text fontFamily={fontFor(audio.artist)} fontSize={13} x={84} y={45} maxWidth={props.w - 100} maxLines={1} color={theme().os(0.6)}>
           {audio.artist}
         </text>
         <view>
@@ -67,7 +68,7 @@ export default function SidebarMusicCard(props) {
                 width={bt.s}
                 height={bt.s}
                 borderRadius={bt.s / 2}
-                color={props.focus === bt.i ? '#ffffffff' : '#ffffff1a'}
+                color={props.focus === bt.i ? theme().onSurface : theme().os(0.1)}
               >
                 <view
                   x={(bt.s - bt.g) / 2}
@@ -75,7 +76,7 @@ export default function SidebarMusicCard(props) {
                   width={bt.g}
                   height={bt.g}
                   src={'icons/' + bt.icon + '.webp'}
-                  color={props.focus === bt.i ? '#111111ff' : '#ffffffff'}
+                  color={props.focus === bt.i ? theme().surface.slice(0, 7) + 'ff' : theme().onSurface}
                 />
               </view>
             )}

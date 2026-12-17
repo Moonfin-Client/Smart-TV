@@ -18,7 +18,8 @@ import * as gamesApi from '../services/gamesApi.js'
 import { findServerSection, isActiveServerRow, isPickedRow, isPickedRowShown, isSameServer, isSeerrSliderRow, otherSavedServerKeys } from '../utils/pickedRows.js'
 import { apiSortBy, getGenresIncludeTypes, isPlaylistOrder, resolveSortOrder } from '../utils/homeRowSorting.js'
 import { collapseLatestTvItems, latestMediaFetchLimitForCollection, normalizeLatestMediaItems, withSeriesUserData } from '../utils/latestMediaRowNormalizer.js'
-import { genericCollectionLabel, mergeRecentRows } from '../utils/mergeRecentRows.js'
+import { genericCollectionLabel, latestAddedDate, mergeRecentRows } from '../utils/mergeRecentRows.js'
+import { parseServerDate } from '../utils/serverDate.js'
 import {
   buildSeasonalRow, fetchCalendarRows, fetchCustomHomeRow, fetchExternalPresetRow, formatWatchingNowSubtitle, getExternalHomeRowConfigs,
   normalizeWatchingNowItem, sortExternalItems,
@@ -28,8 +29,9 @@ import { studioRowSortBy } from '../utils/studioRowSort.js'
 import { studioLogoIndex } from '../pages/Details/studioLogos.js'
 import { pickRepresentative } from './genreSamples.js'
 import { loadCollectionRowItems } from '../utils/collectionRowItems.js'
-import { SEERR_SECTION_TO_CONFIG, fetchSeerrHomeRow, getSeerrHomeRowConfigs, normalizeMediaItem } from '../utils/seerrHomeRows.js'
-import { loadSliderHomeRow } from '../utils/seerrSliders.js'
+import { SEERR_SECTION_TO_CONFIG, fetchSeerrHomeRow, getSeerrHomeRowConfigs, seerrTitleRow } from '../utils/seerrHomeRows.js'
+import { homeRowSlider, loadSliderPage } from '../utils/seerrSliders.js'
+import seerrApi from '../services/seerrApi.js'
 import { seasonalCountryParam } from '../utils/seasonalRow.js'
 import { setTmdbThumbsAvailable } from '../utils/tmdbThumb.js'
 import { resolveDeviceCountry } from '../utils/deviceCountry.js'
@@ -82,6 +84,18 @@ const ROW_SETTINGS = [
   'radarrCalendarHideDownloaded', 'sonarrCalendarShowDate', 'sonarrCalendarShowEpisodeInfo', 'sonarrCalendarHideDownloaded',
 ]
 export const homeRowsKey = () => JSON.stringify(ROW_SETTINGS.map((k) => settings.get(k)))
+// The key rows built under `key` would have with only this device's hidden lists changed since, which
+// a hide reads again in place. Anything else changed needs the rows built again.
+const HIDDEN_LISTS = ['hiddenContinueWatchingItems', 'hiddenNextUpSeries']
+export const withHiddenLists = (key) => {
+  try {
+    const values = JSON.parse(key)
+    HIDDEN_LISTS.forEach((k) => (values[ROW_SETTINGS.indexOf(k)] = settings.get(k)))
+    return JSON.stringify(values)
+  } catch (e) {
+    return key
+  }
+}
 
 const itemsOf = (res) => (Array.isArray(res) ? res : (res && res.Items) || [])
 
@@ -93,7 +107,7 @@ const expandPlaylistsToItems = async (playlists, limit, usePlaylistOrder, sortBy
     try {
       const result = usePlaylistOrder
         ? await api.getPlaylistItems(playlist.Id, limit)
-        : await api.getItems({ ParentId: playlist.Id, SortBy: sortBy, SortOrder: sortOrder, Limit: limit, Fields: HOME_ROW_ITEM_FIELDS })
+        : await api.getItems({ ParentId: playlist.Id, SortBy: sortBy, SortOrder: sortOrder, CollapseBoxSetItems: false, Limit: limit, Fields: HOME_ROW_ITEM_FIELDS })
       const items = itemsOf(result)
       return items.length ? items : [playlist]
     } catch (e) {
@@ -226,7 +240,7 @@ const recentRows = async (ctx, released, read) => {
     )
   ).filter((r) => r && r.items.length)
   if (ctx.s.mergeRecentRowsByType) {
-    return mergeRecentRows(results.filter((r) => r.lib), released ? 'PremiereDate' : 'DateCreated')
+    return mergeRecentRows(results.filter((r) => r.lib), released ? (item) => parseServerDate(item.PremiereDate) : latestAddedDate)
       .map((m) => row(`${prefix}-merged-${m.collectionType}`, label(genericCollectionLabel(m.collectionType)), m.items, m.cardType === 'square' ? 'square' : 'poster', released ? { isRecentlyReleasedRow: true } : { isLatestRow: true }))
       .concat(results.filter((r) => r.key))
   }
@@ -299,8 +313,17 @@ const recentlyPlayed = () =>
     .getItems({ IncludeItemTypes: 'Episode', Filters: 'IsPlayed', Recursive: true, SortBy: 'DatePlayed', SortOrder: 'Descending', Limit: 100, Fields: 'UserData,SeriesId', EnableTotalRecordCount: false })
     .then(itemsOf)
     .catch(() => [])
-const resume = (ctx) => ctx.resume || (ctx.resume = readResume(ctx)(RESUME_LIMIT).catch(() => NONE))
-const nextUp = (ctx) => ctx.nextUp || (ctx.nextUp = readNextUp(ctx)(NEXT_UP_LIMIT).catch(() => NONE))
+// One read of each serves every section that shows it. The first load shows whatever came back, while
+// a failed reread fails the sections built on it, so they keep their rows (readHomeSection gives null).
+const orNone = (ctx, read) => (ctx.reread ? read : read.catch(() => NONE))
+const resume = (ctx) => ctx.resume || (ctx.resume = orNone(ctx, readResume(ctx)(RESUME_LIMIT)))
+const nextUp = (ctx) => ctx.nextUp || (ctx.nextUp = orNone(ctx, readNextUp(ctx)(NEXT_UP_LIMIT)))
+// Drops the shared reads, so the sections read next ask the server again (after playback, say).
+export const forgetSharedReads = (ctx) => {
+  ctx.resume = null
+  ctx.nextUp = null
+  ctx.reread = true
+}
 const notIn = (items, others) => {
   const ids = {}
   others.forEach((it) => (ids[it.Id] = true))
@@ -580,15 +603,25 @@ const seerrSignedIn = async (ctx) => {
   return seerr && seerr.enabled && seerr.authenticated ? seerr : null
 }
 
+const seerrSort = (ctx) => (items) => sortExternalItems(items, ctx.s.seerrRowsSortBy, ctx.s.seerrRowsSortOrder)
+// Seerr's account, read once for the rows that check its permissions.
+const seerrUser = (ctx) => ctx.seerrUser || (ctx.seerrUser = seerrApi.getUser().catch(() => null))
+
+// `ctx.withoutDiscover` leaves the Discover tile off the shortcuts, for Discover's own rows.
 const loadSeerr = async (ctx, section) => {
   const seerr = await seerrSignedIn(ctx)
   const cfg = seerr && getSeerrHomeRowConfigs().find((c) => c.id === SEERR_SECTION_TO_CONFIG[section.id])
   if (!cfg) return []
-  const items = await fetchSeerrHomeRow(cfg.id, { userId: seerr.user && seerr.user.seerrUserId })
-  const sorted = cfg.type === 'shortcut' ? items : sortExternalItems(items, ctx.s.seerrRowsSortBy, ctx.s.seerrRowsSortOrder)
+  const got = await fetchSeerrHomeRow(cfg.id, {
+    userId: seerr.user && seerr.user.seerrUserId,
+    user: () => seerrUser(ctx),
+    sort: seerrSort(ctx),
+    withoutDiscover: !!ctx.withoutDiscover,
+  })
   const tiles = cfg.type === 'genre' || cfg.type === 'studio' || cfg.type === 'network' || cfg.type === 'shortcut'
   const type = cfg.cardType === 'portrait' ? 'poster' : cfg.cardType === 'logo' ? 'logo' : 'landscape'
-  return [row(section.id, cfg.title, sorted, type, { isSeerrRow: true, isTileRow: tiles })]
+  const r = row(section.id, cfg.title, got.items, type, { isSeerrRow: true, isTileRow: tiles })
+  return [got.readHead ? pageable(r, got.result, ROW_LIMIT, got.readHead) : r]
 }
 
 // MDBList's Watching Now chart. Owned titles become library items so they open and play without Seerr.
@@ -603,9 +636,11 @@ const loadWatchingNow = async (ctx) => {
 
 const loadSlider = async (ctx, section) => {
   if (!(await seerrSignedIn(ctx))) return []
-  const loaded = await loadSliderHomeRow(section).catch(() => null)
-  if (!loaded || !loaded.results.length) return []
-  return [row(section.id, loaded.slider.title, sortExternalItems(loaded.results.map(normalizeMediaItem), ctx.s.seerrRowsSortBy, ctx.s.seerrRowsSortOrder), 'poster', { isSeerrRow: true })]
+  const slider = await homeRowSlider(section).catch(() => null)
+  if (!slider) return []
+  const got = await seerrTitleRow((page) => loadSliderPage(slider, page), seerrSort(ctx)).catch(() => null)
+  if (!got || !got.items.length) return []
+  return [pageable(row(section.id, slider.title, got.items, 'poster', { isSeerrRow: true }), got.result, ROW_LIMIT, got.readHead)]
 }
 
 // A collection, genre, playlist or Silo section picked as a row of its own (the Moonbase plugin sections).
@@ -633,7 +668,7 @@ const readPicked = async (ctx, section, limit) => {
   const readPlaylist = (size) =>
     isPlaylistOrder(s.playlistsRowSortBy)
       ? api.getPlaylistItems(section.itemId, size)
-      : api.getItems({ ...query, Limit: size, ParentId: section.itemId, SortBy: sortBy, SortOrder: resolveSortOrder(sortBy, s.playlistsRowSortOrder) })
+      : api.getItems({ ...query, Limit: size, ParentId: section.itemId, CollapseBoxSetItems: false, SortBy: sortBy, SortOrder: resolveSortOrder(sortBy, s.playlistsRowSortOrder) })
   if (s.playlistsRowShowEpisodes) return (await readPlaylist(limit)) || { Items: [] }
   // A series' episodes fold into one card, so a head of cards can take a longer read.
   return readFoldedHead(async (size) => itemsOf(await readPlaylist(size)), collapseLatestTvItems, limit)
@@ -662,11 +697,8 @@ const loadPicked = async (ctx, section) => {
   return [pageable(row(section.id, title, itemsOf(first), 'poster', { isPluginRow: true, collection }), first, PICKED_ROW_LIMIT, readHead)]
 }
 
-// The enabled sections in the user's order, each a unit Home loads on its own, and what the loaders share.
-// [tried] plans with those settings instead of the saved ones, for Settings' live preview, and
-// leaves the rows Home has shown alone.
-export const planHomeRows = (libraries, tried = null) => {
-  const s = tried || settings.all()
+// The sections [s] puts on Home in the user's order, and which of them are the calendars.
+export const homeSections = (s) => {
   const serverUrl = getServerUrl()
   const others = otherSavedServerKeys(serverUrl, getStore().servers)
   // A layout from a client that predates the seasonal or Watching Now row lacks it, so its own
@@ -702,9 +734,16 @@ export const planHomeRows = (libraries, tried = null) => {
   // The lists the viewer pasted come after every row with a place in the order.
   const custom = !isKidsMode(s) && s.useMoonfinPlugin ? s.customHomeRows || [] : []
   custom.filter((r) => r && r.enabled).forEach((r) => sections.push({ id: `external-${r.id}`, custom: r }))
+  return { sections, charts, calendarIds, calendarsMerged }
+}
 
+// The enabled sections, each a unit Home loads on its own, and what the loaders share.
+// [tried] plans with those settings instead of the saved ones, for Settings' live preview, and
+// leaves the rows Home has shown alone.
+export const planHomeRows = (libraries, tried = null) => {
+  const s = tried || settings.all()
+  const { sections, charts, calendarIds, calendarsMerged } = homeSections(s)
   const audioSort = apiSortBy(s.audioRowsSortBy || 'SortName')
-  if (!tried) noteHomePlan(sections)
   const ctx = {
     s,
     tried: !!tried,
@@ -771,7 +810,8 @@ const loadSectionRows = async (section, ctx) => {
   if (section.custom) return loadCustom(ctx, section)
   if (CALENDAR_IDS.indexOf(section.id) >= 0) return loadCalendar(ctx, section)
   if (section.id.indexOf('sinceyouwatched') === 0) return loadSinceYouWatchedSection(ctx, section)
-  await ctx.libsReady
+  // Continue Watching and Next Up don't read the libraries, so they don't wait for them.
+  if (['resume', 'nextup', 'continue-nextup'].indexOf(section.id) < 0) await ctx.libsReady
   return LOADERS[section.id](ctx)
 }
 
@@ -824,34 +864,34 @@ export const placeholderRow = (section, ctx) => ({
   isPlaceholder: true,
 })
 
-// One section's rows without the empty ones. A failed section leaves no row.
-export const loadHomeSection = async (section, ctx) => {
+// One section's rows without the empty ones, or null when the read failed.
+export const readHomeSection = async (section, ctx) => {
   try {
     const rows = (await loadSectionRows(section, ctx)).filter((r) => r.items.length)
-    if (!ctx.tried && rows.length) noteHomeRows(section.id, rows)
+    if (!ctx.tried && rows.length) noteHomeRows(section.id, rows, ctx.s)
     return rows
   } catch (e) {
     console.warn('[home] row failed', section.id, e)
-    return []
+    return null
   }
 }
+// One section's rows without the empty ones. A failed section leaves no row.
+export const loadHomeSection = async (section, ctx) => (await readHomeSection(section, ctx)) || []
 
 // How long to wait before each new read of the libraries while a server hasn't answered.
 const LIBRARY_RETRY_DELAYS_MS = [3000, 8000, 20000, 45000]
 let libraryRetry = null
 
-// The rows Home last loaded, by section in Home's order, for Settings' live preview. A reload keeps
-// a section's rows until Home has them again, and another user starts over.
-const shown = { owner: '', order: [], rows: {}, version: 0 }
+// The rows Home last loaded, by section, and the settings each was read with, for Settings' live
+// preview. A reload keeps a section's rows until Home has them again, and another user starts over.
+const shown = { owner: '', rows: {}, readWith: {}, version: 0 }
 const shownListeners = []
-const noteHomePlan = (sections) => {
+export const noteHomeRows = (id, rows, s) => {
   const owner = getServerUrl() + '|' + getUserId()
   if (owner !== shown.owner) shown.rows = {}
   shown.owner = owner
-  shown.order = sections.map((section) => section.id)
-}
-const noteHomeRows = (id, rows) => {
   shown.rows[id] = rows
+  shown.readWith[id] = s
   shown.version++
   shownListeners.slice().forEach((fn) => fn())
 }

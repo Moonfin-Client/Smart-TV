@@ -22,11 +22,13 @@ const STUBS = {
     export const waitForDecoderRelease = async () => log.push(['decoder'])
     export const resumesAfterFirstFrame = () => !!globalThis.__afterFrame
     export const showHostSubtitle = (video, index) => (log.push(['host', index]), true)
-    export const isAudioStreamPlayable = () => true`,
+    export const isAudioStreamPlayable = (stream) => stream.Codec !== 'truehd'`,
   'services/playback.js': `export const getCurrentSession = () => ({ capabilities: { screenWidth: 3840, screenHeight: 2160 } })`,
   'services/systemVolume.js': `export const getVolumeState = async () => null
     export const setMuted = async () => true`,
   'platform/tizen/deviceProfile.js': `export const detectTizenVersion = () => globalThis.__tizenVersion || 8`,
+  'services/serverLogger.js': `const logged = (message) => (globalThis.__logged ||= []).push(message)
+    export default { LOG_CATEGORIES: {}, playback: logged, warn: (category, message) => logged(message), error: (category, message) => logged(message) }`,
 }
 registerHooks({
   resolve(spec, ctx, next) {
@@ -255,6 +257,29 @@ globalThis.__platform = 'tizen'
   globalThis.__tizenVersion = 8
 }
 
+// Tizen: an embedded subtitle the viewer puts on while the stream waits for its first buffer stays on.
+{
+  const tracks = [
+    { type: 'VIDEO', index: 0 },
+    { type: 'TEXT', index: 1 },
+  ]
+  const av = makeAvplay({ tracks })
+  globalThis.webapis = { avplay: av }
+  const subs = [{ index: 3, isEmbeddedNative: true, isTextBased: true }]
+  const opening = engine.open({
+    url: 'http://s/master.m3u8',
+    playMethod: 'Transcode',
+    mediaSource: { Bitrate: 8000000, MediaStreams: [{ Type: 'Video', Width: 1920, Height: 1080 }] },
+  })
+  await wait(20)
+  assert.equal(engine.selectNativeSubtitle(subs[0], subs), true)
+  av.listener.onbufferingcomplete()
+  await opening
+  assert.deepEqual(av.calls.filter((c) => c[0] === 'silent').at(-1), ['silent', false], 'not silenced after the open')
+  assert.equal(engine.nativeSubtitleOn(), true)
+  await engine.stop()
+}
+
 // Tizen: a stream AVPlay refuses at prepare rejects the open.
 {
   globalThis.webapis = { avplay: makeAvplay({ failPrepare: true }) }
@@ -299,6 +324,167 @@ globalThis.__platform = 'tizen'
   await engine.stop()
 }
 
+// Tizen: a seek AVPlay never answers is given up on after 10 s, so the seek and the pause queued behind it still go out.
+{
+  const av = makeAvplay()
+  globalThis.webapis = { avplay: av }
+  await engine.open({ url: 'http://s/v.mkv', playMethod: 'DirectPlay', mediaSource: {} })
+  globalThis.__logged = []
+  const answering = av.seekTo
+  av.seekTo = (ms) => av.calls.push(['seek', ms, 'unanswered'])
+  const realSet = globalThis.setTimeout
+  let giveUp = null
+  globalThis.setTimeout = (fn, ms, ...rest) => (ms === 10000 ? (giveUp = fn) : realSet(fn, ms, ...rest))
+  const first = engine.seek(620)
+  globalThis.setTimeout = realSet
+  av.seekTo = answering
+  const next = engine.seek(660)
+  engine.pause()
+  const seeks = () => av.calls.filter((c) => c[0] === 'seek').map((c) => c[1])
+  assert.deepEqual(seeks(), [620000], 'the next seek waits its turn')
+  assert.equal(av.calls.some((c) => c[0] === 'pause'), false, 'so does the pause')
+  assert.equal(typeof giveUp, 'function', 'the seek has a give-up timer')
+  giveUp()
+  await assert.rejects(first)
+  await next
+  assert.deepEqual(seeks(), [620000, 660000])
+  assert.ok(av.calls.some((c) => c[0] === 'pause'))
+  assert.deepEqual(globalThis.__logged, ['Playback: AVPlay never answered a seek'])
+  await engine.stop()
+}
+
+// Tizen: a direct stream whose time sits still for 20 s while it plays is reported as a stall. Time moving or a pause
+// starts the count over, and a live stream isn't watched.
+{
+  const av = makeAvplay()
+  globalThis.webapis = { avplay: av }
+  const realInterval = globalThis.setInterval
+  const realNow = Date.now
+  let tick = null
+  globalThis.setInterval = (fn, ms) => (ms === 1000 ? ((tick = fn), 0) : realInterval(fn, ms))
+  await engine.open({ url: 'http://s/live.ts', playMethod: 'DirectStream', mediaSource: {}, isLive: true })
+  assert.equal(tick, null)
+  await engine.open({ url: 'http://s/v.mkv', playMethod: 'DirectPlay', mediaSource: {} })
+  globalThis.setInterval = realInterval
+  const errors = named('error').length
+  const after = (ms) => {
+    Date.now = () => realNow() + ms
+    tick()
+  }
+  av.listener.oncurrentplaytime(5000)
+  after(0)
+  after(19000)
+  av.listener.oncurrentplaytime(5500)
+  after(19000)
+  after(38000)
+  engine.pause()
+  after(60000)
+  engine.play()
+  after(79000)
+  assert.equal(named('error').length, errors)
+  after(80000)
+  Date.now = realNow
+  assert.deepEqual(named('error').slice(errors), [['error', { code: null, message: 'stalled', kind: 'stall' }]])
+  await engine.stop()
+}
+
+// Tizen: a buffer fill is reported as the first one, one after a seek, or a stall.
+{
+  const av = makeAvplay()
+  globalThis.webapis = { avplay: av }
+  globalThis.__logged = []
+  const opening = engine.open({ url: 'http://s/master.m3u8', playMethod: 'DirectStream', mediaSource: {} })
+  await wait(20)
+  av.listener.onbufferingstart()
+  av.listener.onbufferingcomplete()
+  await opening
+  await engine.seek(60)
+  av.listener.onbufferingstart()
+  av.listener.onbufferingcomplete()
+  const realNow = Date.now
+  Date.now = () => realNow() + 5000
+  av.listener.onbufferingstart()
+  av.listener.onbufferingcomplete()
+  Date.now = realNow
+  assert.deepEqual(globalThis.__logged, [
+    'Playback: opening the stream',
+    'Playback: stream prepared',
+    'Playback: first buffer filled',
+    'Playback: play issued',
+    'Playback: buffered after a seek',
+    'Playback: stalled to buffer',
+  ])
+  await engine.stop()
+}
+
+// Tizen: a play AVPlay takes but never starts on is an error after 20 s. One that starts isn't.
+for (const starts of [false, true]) {
+  const av = makeAvplay()
+  if (!starts) av.play = () => av.calls.push(['play'])
+  globalThis.webapis = { avplay: av }
+  const realSet = globalThis.setTimeout
+  let deadline = null
+  globalThis.setTimeout = (fn, ms, ...rest) => (ms === 20000 ? ((deadline = fn), 0) : realSet(fn, ms, ...rest))
+  await engine.open({ url: 'http://s/v.mkv', playMethod: 'DirectPlay', mediaSource: {} })
+  globalThis.setTimeout = realSet
+  const errors = named('error').length
+  if (starts) {
+    av.listener.oncurrentplaytime(0)
+    av.listener.oncurrentplaytime(500)
+  }
+  deadline()
+  assert.deepEqual(named('error').slice(errors), starts ? [] : [['error', { code: null, message: 'never started, AVPlay READY', kind: 'start' }]])
+  await engine.stop()
+}
+
+// Tizen: a mustApply pick AVPlay hasn't paired by its 5 s deadline has the server send it, without guessing at AVPlay's
+// own numbering. Any other pick keeps the old guess.
+for (const mustApply of [true, false]) {
+  // Three file tracks against AVPlay's two: the pick (stream 3) can't be paired, but AVPlay lists an index 3 of its own.
+  const av = makeAvplay({ tracks: [{ type: 'VIDEO', index: 0 }, { type: 'AUDIO', index: 1 }, { type: 'AUDIO', index: 3 }], current: [{ type: 'AUDIO', index: 1 }] })
+  globalThis.webapis = { avplay: av }
+  events.length = 0
+  await engine.open({
+    url: 'http://s/v.mkv',
+    playMethod: 'DirectPlay',
+    mediaSource: { MediaStreams: [{ Type: 'Video', Width: 1920, Height: 1080 }] },
+    audio: { streamIndex: 3, audioStreams: [{ index: 1, codec: 'opus', isDefault: true }, { index: 2, codec: 'opus' }, { index: 3, codec: 'opus' }], mustApply },
+  })
+  await wait(10)
+  const realNow = Date.now
+  Date.now = () => realNow() + 6000
+  try {
+    av.listener.onbufferingcomplete()
+  } finally {
+    Date.now = realNow
+  }
+  assert.deepEqual(named('audioMismatch'), mustApply ? [['audioMismatch', 3]] : [])
+  assert.deepEqual(av.calls.filter((c) => c[0] === 'select' && c[1] === 'AUDIO'), mustApply ? [] : [['select', 'AUDIO', 3]])
+  await engine.stop()
+}
+// Tizen: a selection AVPlay keeps refusing counts as unapplied at the deadline too, so a mustApply pick goes to the server.
+for (const mustApply of [true, false]) {
+  const av = makeAvplay({ tracks: [{ type: 'VIDEO', index: 0 }, { type: 'AUDIO', index: 1 }, { type: 'AUDIO', index: 2 }], current: [{ type: 'AUDIO', index: 1 }] })
+  av.setSelectTrack = () => { throw new Error('PLAYER_ERROR_INVALID_OPERATION') }
+  globalThis.webapis = { avplay: av }
+  events.length = 0
+  await engine.open({
+    url: 'http://s/v.mkv',
+    playMethod: 'DirectPlay',
+    mediaSource: { MediaStreams: [{ Type: 'Video', Width: 1920, Height: 1080 }] },
+    audio: { streamIndex: 2, audioStreams: [{ index: 1, codec: 'opus', isDefault: true }, { index: 2, codec: 'opus' }], mustApply },
+  })
+  await wait(10)
+  const realNow = Date.now
+  Date.now = () => realNow() + 6000
+  try {
+    av.listener.onbufferingcomplete()
+  } finally {
+    Date.now = realNow
+  }
+  assert.deepEqual(named('audioMismatch'), mustApply ? [['audioMismatch', 2]] : [])
+  await engine.stop()
+}
 // webOS: the <video> path.
 globalThis.__platform = 'webos'
 const makeVideo = (audioTracks) => {
@@ -401,6 +587,56 @@ const makeVideo = (audioTracks) => {
   await engine.open({ url: 'http://s/v.mkv', playMethod: 'DirectPlay', audio: { streamIndex: 2, audioStreams: [{ index: 1, codec: 'aac' }, { index: 2, codec: 'aac' }] } })
   v.fire('timeupdate')
   assert.deepEqual(named('audioMismatch'), [['audioMismatch', 2]])
+  await engine.stop()
+}
+// Silo sent the original file for a pick it trusted the player with (mustApply): a TV that lists no tracks, or one that
+// isn't the pick, has the server send it. Any other pick keeps what the TV plays, as before.
+const twoAac = [{ index: 1, language: 'jpn', codec: 'aac', isDefault: true }, { index: 2, language: 'eng', codec: 'aac' }]
+for (const [tracks, mustApply, afterReload, mismatch] of [
+  [undefined, true, false, true],
+  [[{ language: 'jpn', enabled: true }], true, false, true],
+  [undefined, false, false, false],
+  [[{ language: 'jpn', enabled: true }], false, false, false],
+  [undefined, true, true, false],
+  [[], true, false, true],
+]) {
+  const v = makeVideo(tracks)
+  globalThis.__video = v
+  events.length = 0
+  await engine.open({ url: 'http://s/v.mkv', playMethod: 'DirectPlay', audio: { streamIndex: 2, audioStreams: twoAac, mustApply, afterReload } })
+  v.fire('timeupdate')
+  if (tracks && mustApply) {
+    // A listed but short list may still fill, so the server is asked only once it has had its few seconds.
+    assert.deepEqual(named('audioMismatch'), [], JSON.stringify({ tracks, early: true }))
+    const realNow = Date.now
+    Date.now = () => realNow() + 3001
+    try { v.fire('timeupdate') } finally { Date.now = realNow }
+  }
+  assert.deepEqual(named('audioMismatch'), mismatch ? [['audioMismatch', 2]] : [], JSON.stringify({ tracks, mustApply, afterReload }))
+  await engine.stop()
+}
+{
+  // A list that fills during the wait is paired as usual, with no server ask.
+  const v = makeVideo([{ language: 'jpn', enabled: true }])
+  globalThis.__video = v
+  events.length = 0
+  await engine.open({ url: 'http://s/v.mkv', playMethod: 'DirectPlay', audio: { streamIndex: 2, audioStreams: twoAac, mustApply: true } })
+  v.fire('timeupdate')
+  v.audioTracks.push({ language: 'eng', enabled: false })
+  v.fire('timeupdate')
+  assert.deepEqual(named('audioMismatch'), [])
+  assert.equal(v.audioTracks[1].enabled, true)
+  await engine.stop()
+}
+{
+  // One listed track that is the pick (the TV left out a track it can't play) is put on.
+  const v = makeVideo([{ language: 'eng', enabled: false }])
+  globalThis.__video = v
+  events.length = 0
+  await engine.open({ url: 'http://s/v.mkv', playMethod: 'DirectPlay', audio: { streamIndex: 2, audioStreams: [{ index: 1, language: 'jpn', codec: 'truehd', isDefault: true }, { index: 2, language: 'eng', codec: 'aac' }], mustApply: true } })
+  v.fire('timeupdate')
+  assert.deepEqual(named('audioMismatch'), [])
+  assert.equal(v.audioTracks[0].enabled, true)
   await engine.stop()
 }
 {

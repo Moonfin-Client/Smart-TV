@@ -1,4 +1,5 @@
 import { For, createEffect, createSelector, createSignal, on, onCleanup, untrack } from 'solid-js'
+import { activeElement } from '@solidtv/solid'
 import ActionButtons from '../../../ui/components/details/ActionButtons.jsx'
 import Overview from '../../../ui/components/details/Overview.jsx'
 import SeerrStatusDownloads, { downloadsLayout } from '../../../ui/components/seerr/SeerrStatusDownloads.jsx'
@@ -9,35 +10,35 @@ import { roundedZoom } from '../../../ui/components/home/zoomShader.js'
 import SectionModal from './SectionModal.jsx'
 import { cssShift, fontFor } from '../../../ui/text.js'
 import { hex } from '../../../ui/color.js'
-import { shadowColor, sideNavRoom } from '../../../ui/theme.js'
+import { rgba, shadowColor, sideNavRoom, theme } from '../../../ui/theme.js'
 import { wrapLines } from '../../../ui/components/details/measure.js'
 import { getServerType } from '../../../services/jellyfinApi.js'
 import { formatDetailReleaseDate } from '../../../utils/dateFormat.js'
-import { getBackdropId, getImageUrl } from '../../../utils/helpers.js'
-import { scrimSrc } from '../../../utils/scrimImage.js'
-import { checkSeerr } from '../../../state/seerr.js'
-import { buildMediaFacts } from '../../../utils/seerrMediaFacts.js'
+import { getBackdropId } from '../../../utils/helpers.js'
+import { scrimFor, scrimSrc } from '../../../utils/scrimImage.js'
 import { sortLabel } from '../nouveau/nouveauCollectionSort.js'
 import { loadMoreCollectionItems } from '../load.js'
 import { actionRow } from '../modern/actions.js'
-import { overviewHeight } from '../modern/hero.js'
+import { overviewHeight, ratingRowStyle } from '../modern/hero.js'
 import { detailTokens } from '../modern/tokens.js'
 import { layoutSpotlightHero, seerrPillsOf } from './hero.js'
+import { detailBackdropUrls, glassBackdropUrl } from '../detailsBackdropCycle.js'
 import { heroWidth, spotlightCardFor, spotlightCardsFor, spotlightMetaPieces, summaryCardHeight, summaryCardWidth } from './cards.js'
 import { spotlightCardFallbackUrl } from './spotlightImages.js'
-import { loadSeerrPersonCredits, seerrPersonCards } from '../seerrPersonCredits.js'
-import { alphaHex } from '../../../ui/themeColor.js'
+import { seerrPersonCards } from '../seerrPersonCredits.js'
+import { seerrFactsAndStreaming } from '../../../utils/seerrMediaFacts.js'
 import { detailOriginalTitleSubtitle, eligibleOriginalTitle, formatInlineTitle } from '../../../utils/originalTitle.js'
+import { backdropBlur } from '../stage/page.jsx'
 
 // The Spotlight style: the backdrop under a baked scrim, the hero column at the top left, and a band
 // of summary cards along the bottom, each opening a panel with the sections it sums up. The page
 // scrolls only when the hero runs into the band, and the band slides sideways to keep the focused
 // card on screen.
-const SCRIM = [
-  { to: 'right', rgb: '11, 13, 16', stops: [[0, 1], [0.35, 0.9], [0.6, 0.45], [0.85, 0]] },
-  { to: 'top', rgb: '11, 13, 16', stops: [[0, 1], [0.45, 0.8], [0.8, 0]] },
-  { at: [0.5, 0.5], rgb: '11, 13, 16', stops: [[0.7, 0], [1, 0.32]] },
-]
+const SCRIM = scrimFor((page) => [
+  { to: 'right', rgb: page, stops: [[0, 1], [0.35, 0.9], [0.6, 0.45], [0.85, 0]] },
+  { to: 'top', rgb: page, stops: [[0, 1], [0.45, 0.8], [0.8, 0]] },
+  { at: [0.5, 0.5], rgb: page, stops: [[0.7, 0], [1, 0.32]] },
+])
 const CARD_SCRIM = [{ to: 'bottom', rgb: '0, 0, 0', stops: [[0.35, 0.05], [0.65, 0.45], [1, 0.85]] }]
 const PAD = 40
 const SCROLL_PADDING = 24
@@ -53,7 +54,6 @@ const EASE = { duration: 150, easing: 'ease-out' }
 const FADE = { duration: 150 }
 const EDGE = hex('#ffffff1f')
 // The focused card's glow, drawn by a clear node the size of the card.
-const GLOW = { color: shadowColor('#ffffff59'), x: 0, y: 0, blur: 12, spread: 0 }
 // Card art keeps its top when it's cropped.
 const TOP_COVER = { resizeMode: { type: 'cover', clipY: 0 } }
 
@@ -77,13 +77,12 @@ export default function Spotlight(props) {
   const [pscroll, setPscroll] = createSignal(0)
   const [contentH, setContentH] = createSignal(1080)
   const [tokens, setTokens] = createSignal(detailTokens())
-  const [logoProbe, setLogoProbe] = createSignal('')
   const cards = byKey(cardList, GONE_CARD)
   const isFocus = createSelector(fcur)
   const cardScrim = scrimSrc(CARD_SCRIM)
 
   // Plain state that nothing needs to react to.
-  const m = { bag: null, itemId: null, credits: NO_CREDITS, openId: null, logo: null, cardState: null, cards: [], zone: 'actions' }
+  const m = { bag: null, itemId: null, openId: null, cardState: null, cards: [], zone: 'actions' }
   let root
   let actions
   let overview
@@ -130,7 +129,7 @@ export default function Spotlight(props) {
     const type = getServerType()
     const backId = getBackdropId(it)
     if (!back || it._externalBackdropUrl || !backId || (type !== 'jellyfin' && type !== 'emby')) return null
-    return { src: `${getImageUrl(server, backId, 'Backdrop', { maxWidth: 640, quality: 90 })}&blur=3`, shade: shadeColor, scrim: scrimUrl }
+    return { src: glassBackdropUrl(back), shade: shadeColor, scrim: scrimUrl }
   }
 
   const paint = (bag) => {
@@ -145,7 +144,6 @@ export default function Spotlight(props) {
     const isPerson = it.Type === 'Person'
     if (m.itemId !== it.Id) {
       m.itemId = it.Id
-      m.credits = NO_CREDITS
       m.openId = null
       m.zone = 'actions'
       setOverviewExpanded(false)
@@ -153,17 +151,16 @@ export default function Spotlight(props) {
       setBscroll(0)
       setPscroll(0)
       if (modal) modal.close()
-      if (isPerson) loadCredits(it)
     }
 
     // The backdrop and its scrim. The blur setting only sets how dark the shade under the scrim is.
-    const blur = Number(s.backdropBlurDetail != null ? s.backdropBlurDetail : 20)
+    const blur = backdropBlur(s)
     const opacity = Math.min(1, blur / 25)
-    const backId = getBackdropId(it)
-    const backdropUrl = it._externalBackdropUrl || (backId ? getImageUrl(server, backId, 'Backdrop', { maxWidth: 1920, quality: 90 }) : null)
-    const back = s.detailsBackdropEnabled !== false && backdropUrl ? backdropUrl : ''
-    const shadeColor = `#000000${alphaHex(opacity * (isPerson ? 0.4 : 0.8))}`
-    const scrimUrl = scrimSrc(SCRIM, 0.3 + 0.7 * opacity)
+    // Cards with no art of their own take the first backdrop, which holds still while the page's backdrops change.
+    const backdropUrl = it._externalBackdropUrl || detailBackdropUrls(server, it)[0] || null
+    const back = s.detailsBackdropEnabled !== false && backdropUrl ? bag.backdropUrl || backdropUrl : ''
+    const shadeColor = theme().scrimA(opacity * (isPerson ? 0.4 : 0.8))
+    const scrimUrl = scrimSrc(SCRIM(theme().pageRgb), 0.3 + 0.7 * opacity)
     setBackdrop(back)
     setShade(shadeColor)
     setScrim(scrimUrl)
@@ -176,26 +173,18 @@ export default function Spotlight(props) {
     const row = actionRow(bag.actionInput, { maxVisibleButtons: 5, overflowAsMenu: true })
     page.setBehind(row.behind)
 
-    // The logo's size comes from a probe of its own, since Modern's sits in a layer this style hides
-    // and a hidden node never loads its image.
     let logo = null
-    const logoUrl = bag.logoUrl && !isPerson ? bag.logoUrl : ''
-    if (!m.logo || m.logo.url !== logoUrl) {
-      m.logo = { url: logoUrl, w: 0, h: 0, failed: false }
-      setLogoProbe(logoUrl)
-    }
-    if (logoUrl && !m.logo.failed) {
-      const max = it.Type === 'Episode' ? { w: 360, h: 72 } : { w: 480, h: 120 }
-      const nw = m.logo.w
-      const nh = m.logo.h
-      const k = nw ? Math.min(1, max.w / nw, max.h / nh) : 0
-      logo = { url: logoUrl, w: nw * k, h: nh * k }
+    const lg = isPerson ? null : bag.logoAt(400)
+    if (lg) {
+      const max = it.Type === 'Episode' ? { w: 360, h: 72 } : it.Type === 'Season' ? { w: 240, h: 80 } : { w: 480, h: 120 }
+      const k = lg.w ? Math.min(1, max.w / lg.w, max.h / lg.h) : 0
+      logo = { url: lg.url, w: lg.w * k, h: lg.h * k }
     }
     const ms = bag.mediaSource
     const multipleVersions = bag.supportsSelection && (it.MediaSources || []).length > 1
     const version = multipleVersions && ms && bag.showsSection('versionBadge') ? `[ ${ms.Name || 'Default'} ]` : ''
     const meta = spotlightMetaPieces({
-      item: it, year: isPerson ? '' : formatDetailReleaseDate(it, { showFullDate: Boolean(s.detailShowFullDate), dateFormat: s.dateFormat }), officialRating: it.OfficialRating || '', seasonCount: it.ChildCount || L.seasons.length || 0,
+      item: it, year: isPerson ? '' : formatDetailReleaseDate(it, { showFullDate: Boolean(s.detailShowFullDate), dateFormat: s.dateFormat }), officialRating: it.OfficialRating || '', runtimeTicks: bag.runtimeTicks, endsAt: bag.endsAt, seasonCount: it.ChildCount || L.seasons.length || 0,
       episodeCount: L.episodes.length || it.ChildCount || 0, genres: it.Genres || [], upcomingEpisodeText: bag.upcoming,
       hasSeerrPills: Boolean(bag.seerr.statusPills && bag.seerr.statusPills.length), settings: s,
     })
@@ -206,9 +195,9 @@ export default function Spotlight(props) {
       x0, y0, W: HERO_W, person: isPerson, avatar: bag.posterUrl, born: bag.born, ringColor: t.focus,
       title: formatInlineTitle((bag.bookSeriesItem ? bag.bookSeriesItem.Name : it.Name) || '', eligibleOriginalTitle(bag.bookSeriesItem || it), s.detailOriginalTitleMode),
       originalSubtitle: detailOriginalTitleSubtitle((bag.bookSeriesItem ? bag.bookSeriesItem.Name : it.Name) || '', eligibleOriginalTitle(bag.bookSeriesItem || it), s.detailOriginalTitleMode, Boolean(logo && logo.w && it.Type !== 'Episode')),
-      tagline: bag.tagline, episode: it.Type === 'Episode', seriesLabel: it.SeriesName || '', logo, version,
+      tagline: bag.tagline, episode: it.Type === 'Episode', seriesLabel: it.SeriesName || '', logo, version, seasonName: it.Type === 'Season' ? it.Name || '' : '',
       meta, seerrPills: seerrPillsOf(bag.seerr), techSize: bag.techSize, techChips: bag.techChips, ratings: bag.ratings,
-      ratingStyle: { labels: s.showRatingLabels !== false, badges: s.showRatingBadges !== false },
+      ratingStyle: ratingRowStyle(s),
       overview: overviewText, overviewExpanded: untrack(overviewExpanded), hasActions: row.buttons.length > 0, incomplete: bag.incomplete, downloadsH: bars.h,
     }, t)
     setHero({ rects: laid.rects, imgs: laid.imgs, texts: laid.texts })
@@ -226,7 +215,7 @@ export default function Spotlight(props) {
     setBand({ x: x0, y: bandY, viewW: 1920 - (x0 - PAD) })
     setCardList(
       built.map((c, i) => {
-        const titleLines = Math.min(2, wrapLines(c.title, 20, 'bold', 302).length)
+        const titleLines = wrapLines(c.title, 20, 'bold', 302, 2).length
         const blockH = titleLines * 24 + (c.subtitle ? 2 + 33 : 0)
         const top = 1 + CARD_H - 10 - blockH
         return {
@@ -237,6 +226,8 @@ export default function Spotlight(props) {
     )
     if (untrack(fcur) >= built.length) setFcur(built.length - 1)
     if (m.zone === 'band' && !built.length) focusZone('actions')
+    // Cards take focus from a row Seerr has left empty, once it has answered
+    else if (m.zone === 'actions' && bag.seerrDone && built.length && !row.buttons.length && actions && activeElement() === actions) focusCard(0)
     // An open card follows the data as it fills in.
     if (m.openId) {
       const card = spotlightCardFor(m.openId, state)
@@ -251,10 +242,11 @@ export default function Spotlight(props) {
     const L = bag.lists
     const sr = bag.seerr
     const film = bag.filmography
-    const credits = m.credits || NO_CREDITS
+    const credits = bag.seerrCredits || NO_CREDITS
+    const { facts, providers } = seerrFactsAndStreaming(sr)
     return {
       item: it, serverUrl: bag.server, settings: s, showsSection: bag.showsSection, seerrOnly: Boolean(bag.actionInput && bag.actionInput.seerrOnly), mediaSource: bag.mediaSource,
-      tracks: bag.tracks, seasons: L.seasons, episodes: L.episodes, seriesEpisodes: L.seriesEpisodes, similar: bag.similar,
+      tracks: bag.tracks, seasons: L.seasons.length ? L.seasons : bag.seerrSeasons || [], episodes: L.episodes, seriesEpisodes: L.seriesEpisodes, similar: bag.similar,
       similarSource: L.similarSource, reviews: L.reviews, extras: bag.extras, cast: bag.cast, crew: bag.crew, nextUp: bag.nextUp,
       collectionItems: bag.collectionItems, missingCollectionItems: [], parentCollections: bag.parentCollections,
       albumTracks: L.albumTracks, artistAlbums: L.artistAlbums,
@@ -266,40 +258,20 @@ export default function Spotlight(props) {
       seerr: {
         details: sr.details, recommendations: sr.recommendationCards || [], similar: sr.similarCards || [],
         chipCount: sr.pieces && sr.pieces.chips ? seerrChipCount(sr.details) : 0,
-        factCount: sr.pieces && sr.pieces.facts ? buildMediaFacts(sr.details, sr.mediaType).length : 0,
-        streamingCount: sr.pieces && sr.pieces.streaming ? (sr.streamingProviders || []).length : 0,
+        facts: facts || [], providers: providers || [], factCount: facts ? facts.length : 0, streamingCount: providers ? providers.length : 0,
         collection: sr.pieces && sr.pieces.collection && sr.details ? sr.details.collection : null,
         seasonMarkers: s.showSeerrAvailabilityBadges !== false ? sr.seasonMarkers : null,
-        overlay: sr,
       },
       fallbackImageUrl: spotlightCardFallbackUrl(bag.server, it, backdropUrl),
     }
   }
   const repaint = () => m.bag && paint(m.bag)
-  const onLogo = (dim) => {
-    if (!m.logo || !dim || !dim.w) return
-    m.logo.w = dim.w
-    m.logo.h = dim.h
-    repaint()
-  }
-  const onLogoError = () => {
-    if (!m.logo) return
-    m.logo.failed = true
-    repaint()
-  }
-  const loadCredits = async (it) => {
-    const tmdbId = it.ProviderIds && it.ProviderIds.Tmdb
-    const seerr = await Promise.resolve(checkSeerr()).catch(() => null)
-    if (!tmdbId || !seerr || !seerr.available) return
-    const credits = await loadSeerrPersonCredits(tmdbId).catch(() => null)
-    if (!credits || m.itemId !== it.Id || !m.bag) return
-    m.credits = credits
-    repaint()
-  }
 
   // The page keeps the focused piece 24px clear of the screen's edges, and the band keeps the
   // focused card on screen.
   const focusZone = (zone) => {
+    // A row with no buttons, like a person only Seerr knows, hands its turn to the cards
+    if (zone === 'actions' && m.bag && m.bag.seerrDone && !untrack(act).buttons.length && m.cards.length) return focusCard(Math.max(0, untrack(fcur)))
     m.zone = zone
     if (zone !== 'band') setFcur(-1)
     const ref = { actions, overview, modal }[zone]
@@ -395,11 +367,22 @@ export default function Spotlight(props) {
   return (
     <view
       ref={root}
+      // The part the Magic Remote's cursor focuses becomes the zone (app/pointer.js).
+      onPointerFocus={(n) => {
+        if (m.zone === 'modal') return true
+        for (let p = n; p; p = p.parent) {
+          const z = p === actions ? 'actions' : p === overview ? 'overview' : ''
+          if (!z) continue
+          if (m.zone !== z) focusZone(z)
+          return true
+        }
+        return false
+      }}
       width={1920}
       height={1080}
       onUp={() => {
-        if (m.zone === 'band') focusPrimary()
-        else if (m.zone === 'actions' && ov().show && ov().box && ov().box.canToggle) focusZone('overview')
+        if (m.zone === 'band' && untrack(act).buttons.length) focusPrimary()
+        else if ((m.zone === 'actions' || m.zone === 'band') && ov().show && ov().box && ov().box.canToggle) focusZone('overview')
         else return page.upFromTop()
         return true
       }}
@@ -428,12 +411,12 @@ export default function Spotlight(props) {
         return true
       }}
     >
-      <view alpha={painted() ? 1 : 0} width={1920} height={1080} color="#0b0d10ff" />
+      <view alpha={painted() ? 1 : 0} width={1920} height={1080} color={theme().page} />
       <view alpha={backdrop() ? 1 : 0} width={1920} height={1080} src={backdrop() || undefined} textureOptions={{ resizeMode: { type: 'cover' } }} />
       <view width={1920} height={1080} color={shade()} />
       <view alpha={scrim() ? 1 : 0} width={1920} height={1080} src={scrim() || undefined} />
 
-      <view y={-pscroll()} width={1920} height={contentH()} alpha={painted() ? 1 : 0}>
+      <view y={-pscroll()} width={1920} height={contentH()} alpha={painted() && !props.held ? 1 : 0}>
         <Draw list={hero()} />
         <Overview
           ref={(n) => (overview = n)}
@@ -467,14 +450,28 @@ export default function Spotlight(props) {
         <SeerrStatusDownloads x={dl().x} y={dl().y} bars={dl().bars} />
 
         <view x={band().x - 40} y={band().y - 16} width={band().viewW} height={234} clipping>
-          <view x={40 - bscroll()} y={16} width={Math.max(1, cardList().length * STEP)} height={CARD_H + 2}>
+          <view
+            x={40 - bscroll()}
+            y={16}
+            width={Math.max(1, cardList().length * STEP)}
+            height={CARD_H + 2}
+            // The band slides to its focused card, so the Magic Remote's cursor rings a card and a click
+            // focuses it and opens it (app/pointer.js).
+            pointerChildRing
+            onPointerChildClick={(i) => {
+              const c = cards.at(cards.keys()[i])
+              if (!c || m.zone === 'modal') return false
+              focusCard(c.i)
+              return true
+            }}
+          >
             <For each={cards.keys()}>
               {(k) => {
                 const c = () => cards.at(k)
                 const on = () => isFocus(c().i)
                 return (
-                  <view x={c().x} width={CARD_W + 2} height={CARD_H + 2} pivot={0.5} transition={{ scale: EASE }} scale={on() ? 1.03 : 1}>
-                    <view width={CARD_W + 2} height={CARD_H + 2} borderRadius={14} color="#00000000" shadow={GLOW} transition={{ alpha: FADE }} alpha={on() ? 1 : 0} />
+                  <view x={c().x} width={CARD_W + 2} height={CARD_H + 2}>
+                    <view width={CARD_W + 2} height={CARD_H + 2} borderRadius={14} color="#00000000" shadow={{ color: shadowColor(rgba(theme().focus, 0.35)), x: 0, y: 0, blur: 12, spread: 0 }} transition={{ alpha: FADE }} alpha={on() ? 1 : 0} />
                     <CardArt src={c().img} on={on()} />
                     <view x={1} y={1} width={CARD_W} height={CARD_H} borderRadius={13} src={cardScrim || undefined} />
                     <view width={CARD_W + 2} height={CARD_H + 2} borderRadius={14} color="#00000001" border={{ width: 1, color: EDGE }} />
@@ -514,16 +511,6 @@ export default function Spotlight(props) {
         </view>
       </view>
 
-      <view
-        width={1}
-        height={1}
-        alpha={0.001}
-        src={logoProbe() || undefined}
-        onEvent={{
-          loaded: (_, e) => onLogo(e && e.dimensions),
-          failed: () => onLogoError(),
-        }}
-      />
       <SectionModal ref={(n) => (modal = n)} tokens={tokens()} onModalAction={onModalAction} onModalClose={onModalClose} />
     </view>
   )

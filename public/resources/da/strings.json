@@ -831,7 +831,7 @@
     "Series Recordings": "Serie optagelser",
     "Show Clock": "Vis ur",
     "Show Description on Pause": "Vis beskrivelse på pause",
-    "Show Libraries in Toolbar": "Vis biblioteker i værktøjslinjen",
+    "Show Libraries Button": "Vis biblioteker i værktøjslinjen",
     "Show Media Details": "Vis mediedetaljer",
     "Show More": "Vis mere",
     "Sign In": "Log ind",
@@ -1194,5 +1194,16 @@
     "Unavailable": "Ikke tilgængelig",
     "Recently Released Episodes": "Nyligt udgivne afsnit",
     "Date Added (Newest First)": "Tilføjelsesdato (nyeste først)",
-    "Date Added (Oldest First)": "Tilføjelsesdato (ældste først)"
+    "Date Added (Oldest First)": "Tilføjelsesdato (ældste først)",
+    "Go to Album": "Gå til Album",
+    "Go to Artist": "Gå til kunstner",
+    "This theme couldn't be loaded.": "Dette tema kunne ikke indlæses.",
+    "Syncing playback to {groupName}": "Synkroniserer afspilning til {groupName}",
+    "SyncPlay Group": "SyncPlay gruppe",
+    "Options": "Indstillinger",
+    "Replay": "Afspil igen",
+    "Born {date}": "Født {date}",
+    "Died {date}": "Død {date}",
+    "Age {age}": "Alder {age}",
+    "Track {number}": "Spor {number}"
 }

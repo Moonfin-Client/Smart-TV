@@ -1,7 +1,7 @@
 import $L from '../../../services/i18n.js'
 import { For, Show, batch, createEffect, createMemo, createSelector, createSignal, on, onMount } from 'solid-js'
 import { hex } from '../../color.js'
-import { shadowColor } from '../../theme.js'
+import { rgba, shadowColor, theme } from '../../theme.js'
 import { fontFor, uiFont } from '../../text.js'
 import { keyed } from '../library/pageKit.js'
 import { menuHold } from '../modals/menuHold.js'
@@ -24,6 +24,7 @@ import {
 } from '../../../utils/bookLibrary.js'
 import { serverBlurredUrl } from '../../../utils/serverBlur.js'
 import BookShelf from './BookShelf.jsx'
+import { bookPointer } from './bookParts.js'
 import { bookCard } from './bookCards.js'
 import { ellipsize, textWidth } from './bookText.js'
 import { CARD_W, avatarCard, byName, chipCard, classicShelves, loadClassicRows, scopedAuthors } from './classicShelves.js'
@@ -35,10 +36,7 @@ const SCOPE_H = 70
 const SHELF_HEAD = 28 + 56 + 6
 const SHELF_PAD = [8, 33, 8, 48]
 const SCROLL_PAD = 16
-// Classic keeps this accent on every theme.
-const ACCENT = '#00a4dc'
 const CLEAR = '#00000000'
-const WHITE_RING = { width: 4, color: hex('#ffffff') }
 const COVER = { resizeMode: { type: 'cover' } }
 const COVER_SHADOW = { color: shadowColor('#00000080'), x: 0, y: 17, blur: 40, spread: 0 }
 const NO_HERO = { none: true, image: '', backdrop: '', eyebrow: '', title: '', subtitle: '', cta: '', ctaW: 0, percent: 0, meta: '', titleY: 0, subtitleY: 0, actionsY: 0, textTop: 0 }
@@ -73,15 +71,33 @@ function ChipRow(props) {
           const i = () => index()[k]
           const lit = () => isFocused(i())
           return chip() ? (
-            <view x={48 + i() * (card().w + 20)} width={250} height={73} pivot={0.5} transition={{ scale: { duration: 150 } }} scale={lit() ? 1.04 : 1}>
+            <view
+              x={48 + i() * (card().w + 20)}
+              width={250}
+              height={73}
+              pivot={0.5}
+              transition={{ scale: { duration: 150 } }}
+              scale={lit() ? 1.04 : 1}
+              pointerRing={36.5}
+              onPointerClick={() => props.onPointerCard(i())}
+            >
               <view width={250} height={73} borderRadius={36.5} color={props.look.os08} />
-              <view x={-4} y={-4} width={258} height={81} borderRadius={40.5} color={CLEAR} border={WHITE_RING} alpha={lit() ? 1 : 0} />
-              <text fontFamily={card().labelFont} fontSize={22} x={125} mountX={0.5} y={25} color="#ffffff">
+              <view x={-4} y={-4} width={258} height={81} borderRadius={40.5} color={CLEAR} border={{ width: 4, color: hex(theme().focus) }} alpha={lit() ? 1 : 0} />
+              <text fontFamily={card().labelFont} fontSize={22} x={125} mountX={0.5} y={25} color={props.look.onSurface}>
                 {card().label}
               </text>
             </view>
           ) : (
-            <view x={48 + i() * (card().w + 20)} width={198} height={242} pivot={0.5} transition={{ scale: { duration: 150 } }} scale={lit() ? 1.05 : 1}>
+            <view
+              x={48 + i() * (card().w + 20)}
+              width={198}
+              height={242}
+              pivot={0.5}
+              transition={{ scale: { duration: 150 } }}
+              scale={lit() ? 1.05 : 1}
+              pointerRing={99}
+              onPointerClick={() => props.onPointerCard(i())}
+            >
               <view
                 width={198}
                 height={198}
@@ -351,6 +367,32 @@ export default function ClassicOverview(props) {
     const card = row.cards[col()]
     if (card) props.host.openItem(card.raw)
   }
+  // The Magic Remote's cursor (app/pointer.js). Each stop scrolls the page to itself, so the button
+  // and the scope bar take focus on hover only while the page already sits there, and on a click
+  // otherwise. The shelves glide to their focused card, so a card or See All rings and takes focus
+  // on a click.
+  const point = bookPointer(props, has)
+  const sits = (s) => (s.kind === 'hero' ? 0 : Math.max(0, Math.min(s.y - SCROLL_PAD, Math.max(0, layoutRows().height - props.viewH)))) === scrollY()
+  const pointStop = (kind, click) => {
+    const n = layoutRows().stops.findIndex((s) => s.kind === kind)
+    if (n < 0) return false
+    return point(() => go(n), { whole: sits(layoutRows().stops[n]), lit: has() && node() === n, click })
+  }
+  const pointRow = (r, i, all) => {
+    const n = layoutRows().stops.findIndex((s) => s.kind === 'row' && s.r === r)
+    if (n < 0) return false
+    return point(
+      () => {
+        batch(() => {
+          setNode(n)
+          setCol(all ? lastCols[r] || 0 : i)
+          setSeeAll(all)
+        })
+        reveal()
+      },
+      { click: true },
+    )
+  }
   const focusedBook = () => {
     const s = stop()
     if (!s || s.kind !== 'row' || seeAll()) return null
@@ -411,8 +453,8 @@ export default function ClassicOverview(props) {
               <view x={-58} y={-18} width={2036} height={630} src={hero().backdrop} textureOptions={COVER} />
             </Show>
           </view>
-          <view width={1920} height={327} colorTop="#0a0a0a40" colorBottom="#0a0a0a99" />
-          <view y={327} width={1920} height={267} colorTop="#0a0a0a99" colorBottom="#0a0a0aff" />
+          <view width={1920} height={327} colorTop={rgba(look().bg, 0.25)} colorBottom={rgba(look().bg, 0.6)} />
+          <view y={327} width={1920} height={267} colorTop={rgba(look().bg, 0.6)} colorBottom={rgba(look().bg, 1)} />
           <view x={1640} y={254} width={200} height={300}>
             <view width={200} height={300} borderRadius={15} color={CLEAR} shadow={COVER_SHADOW} />
             <view width={200} height={300} borderRadius={15} color="#ffffff1a" />
@@ -423,7 +465,7 @@ export default function ClassicOverview(props) {
             </view>
           </view>
           <view x={80} y={hero().textTop}>
-            <text fontFamily={boldFont} fontSize={17} letterSpacing={2.3} y={8} color={ACCENT}>
+            <text fontFamily={boldFont} fontSize={17} letterSpacing={2.3} y={8} color={look().accent}>
               {hero().eyebrow}
             </text>
             <text fontFamily={hero().titleFont || 'roboto-bold'} fontSize={50} lineHeight={54} y={hero().titleY + 2} maxWidth={1507} color={look().onSurface}>
@@ -433,16 +475,24 @@ export default function ClassicOverview(props) {
               {hero().subtitle}
             </text>
             <view y={hero().actionsY}>
-              <view width={hero().ctaW} height={63} pivot={0.5} transition={{ scale: { duration: 150, easing: 'ease-out' } }} scale={ctaFocused() ? 1.06 : 1}>
-                <view x={-4} y={-4} width={hero().ctaW + 8} height={71} borderRadius={35.5} color={CLEAR} border={WHITE_RING} alpha={ctaFocused() ? 1 : 0} />
-                <view width={hero().ctaW} height={63} borderRadius={31.5} color={ACCENT} />
-                <view x={27} y={18} width={27} height={27} src="icons/book_play_arrow.webp" color="#ffffff" />
-                <text fontFamily={boldFont} fontSize={22} x={64} y={20} color="#ffffff">
+              <view
+                width={hero().ctaW}
+                height={63}
+                pivot={0.5}
+                transition={{ scale: { duration: 150, easing: 'ease-out' } }}
+                scale={ctaFocused() ? 1.06 : 1}
+                onPointerOver={() => pointStop('hero', false)}
+                onPointerClick={() => pointStop('hero', true)}
+              >
+                <view x={-4} y={-4} width={hero().ctaW + 8} height={71} borderRadius={35.5} color={CLEAR} border={{ width: 4, color: hex(look().focus) }} alpha={ctaFocused() ? 1 : 0} />
+                <view width={hero().ctaW} height={63} borderRadius={31.5} color={look().accent} />
+                <view x={27} y={18} width={27} height={27} src="icons/book_play_arrow.webp" color={look().onAccent} />
+                <text fontFamily={boldFont} fontSize={22} x={64} y={20} color={look().onAccent}>
                   {hero().cta}
                 </text>
               </view>
               <view x={hero().ctaW + 27} y={29} width={367} height={5} borderRadius={2.5} color={look().os(0.18)} alpha={hero().percent > 0 ? 1 : 0}>
-                <view width={367 * hero().percent} height={5} color={ACCENT} />
+                <view width={367 * hero().percent} height={5} color={look().accent} />
               </view>
               <text fontFamily={textFont} fontSize={19} x={hero().ctaW + (hero().percent > 0 ? 27 + 367 + 17 : 17)} y={22} color={look().os(0.7)}>
                 {hero().meta}
@@ -467,16 +517,24 @@ export default function ClassicOverview(props) {
             }}
           </For>
         </view>
-        <view x={scopeBar().x} y={layoutRows().scopeY + 13} width={scopeBar().w} height={57} alpha={mixed() ? 1 : 0}>
-          <view x={-4} y={-4} width={scopeBar().w + 8} height={65} borderRadius={32.5} color={CLEAR} border={WHITE_RING} alpha={scopeFocused() ? 1 : 0} />
+        <view
+          x={scopeBar().x}
+          y={layoutRows().scopeY + 13}
+          width={scopeBar().w}
+          height={57}
+          alpha={mixed() ? 1 : 0}
+          onPointerOver={() => pointStop('scope', false)}
+          onPointerClick={() => pointStop('scope', true) && false}
+        >
+          <view x={-4} y={-4} width={scopeBar().w + 8} height={65} borderRadius={32.5} color={CLEAR} border={{ width: 4, color: hex(look().focus) }} alpha={scopeFocused() ? 1 : 0} />
           <view width={scopeBar().w} height={57} borderRadius={28.5} color={look().os08} />
-          <view transition={{ x: { duration: 200, easing: 'ease-out' } }} x={scopeBar().thumbX} width={scopeBar().segW} height={57} borderRadius={28.5} color={ACCENT} />
+          <view transition={{ x: { duration: 200, easing: 'ease-out' } }} x={scopeBar().thumbX} width={scopeBar().segW} height={57} borderRadius={28.5} color={look().accent} />
           <view>
             <For each={segs.keys()}>
               {(k) => {
                 const sg = segs.item(k)
                 return (
-                  <text fontFamily={sg().on ? boldFont : mediumFont} fontSize={22} x={sg().x} mountX={0.5} y={16} color={sg().on ? '#ffffff' : look().os75}>
+                  <text fontFamily={sg().on ? boldFont : mediumFont} fontSize={22} x={sg().x} mountX={0.5} y={16} color={sg().on ? look().onAccent : look().os75}>
                     {sg().label}
                   </text>
                 )
@@ -509,13 +567,27 @@ export default function ClassicOverview(props) {
                     <text fontFamily={textFont} fontSize={18} x={12} y={15} color={look().os(0.7)}>
                       {seeAllLabel}
                     </text>
+                    <view width={rw().seeAllW} height={49} pointerRing={16} onPointerClick={() => rw().seeAll && pointRow(rw().r, 0, true)} />
                   </view>
                   <view y={90} width={1920} height={rw().h} clipping>
                     <Show
                       when={rw().kind}
-                      fallback={<BookShelf cards={rw().cards} top focus={focus()} gap={20} pad={SHELF_PAD} viewW={1920} look={look()} zoom={props.zoom} />}
+                      fallback={
+                        <BookShelf
+                          cards={rw().cards}
+                          top
+                          focus={focus()}
+                          gap={20}
+                          pad={SHELF_PAD}
+                          viewW={1920}
+                          look={look()}
+                          zoom={props.zoom}
+                          pointerRing={12}
+                          onPointerCard={(i, o) => o.click && pointRow(rw().r, i, false)}
+                        />
+                      }
                     >
-                      <ChipRow row={rw()} focus={focus()} look={look()} />
+                      <ChipRow row={rw()} focus={focus()} look={look()} onPointerCard={(i) => pointRow(rw().r, i, false)} />
                     </Show>
                   </view>
                 </view>

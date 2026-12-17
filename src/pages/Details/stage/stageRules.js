@@ -2,6 +2,8 @@ import $L from '../../../services/i18n.js';
 
 import {DETAIL_HIDDEN_KEY, hiddenSet} from '../../../utils/buttonLayout';
 import {formatDuration, getImageUrl} from '../../../utils/helpers';
+import {seasonEpisodeCode} from '../../../utils/episodeLabel';
+import {blurStep} from '../../../utils/blurScale.js';
 
 // The item types Stage, Premiere, Quick Look and Frost draw. Everything else, a person, an album or a
 // playlist, goes to Modern, which already knows how to lay those out.
@@ -30,7 +32,7 @@ export const STAGE_BUTTON_CAP = 5;
 // The page sits on the picture rather than beside it, so the darkening keeps a floor even with the
 // opacity slider at the bottom.
 export const stageScrimAlpha = (blurAmount) =>
-	0.55 + Math.min(1, Math.max(0, Number(blurAmount ?? 20) / 25)) * 0.3;
+	0.55 + (blurStep(blurAmount) / 25) * 0.3;
 
 const SERIES_PART = ['Season', 'Episode'];
 
@@ -51,9 +53,7 @@ export const stagePoster = (serverUrl, item, settings) => {
 };
 
 // An episode's place in its show, like S1:E2.
-const episodeCode = (item) => (item.ParentIndexNumber != null && item.IndexNumber != null
-	? `S${item.ParentIndexNumber}:E${item.IndexNumber}`
-	: null);
+const episodeCode = (item) => seasonEpisodeCode(item) || null;
 
 // How far into the title the viewer is, or for a show into the episode it would resume, and the line
 // beside the bar, a rewatch of a watched one included. Null when there's nowhere to resume.

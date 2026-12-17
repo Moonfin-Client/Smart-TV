@@ -99,6 +99,15 @@ export const scrimStyle = (layers, s = 1) => {
 	return byScale[s];
 };
 
+// Layers made for a color ("r, g, b"), one copy per color, since scrimStyle caches by the layers.
+export const scrimFor = (build) => {
+	const made = new Map();
+	return (rgb) => {
+		if (!made.has(rgb)) made.set(rgb, build(rgb));
+		return made.get(rgb);
+	};
+};
+
 // The baked image's url on its own, for an image node's src. Empty when the bake failed.
 export const scrimSrc = (layers, scale) => {
 	const style = scrimStyle(layers, scale);

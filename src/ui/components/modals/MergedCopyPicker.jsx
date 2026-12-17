@@ -10,13 +10,17 @@ import { formatFileSize } from '../../../utils/formatFileSize.js'
 // Which server's copy to open when several servers hold a title (a merged library's card). Each
 // server is asked for its copy's details as it opens, and one that doesn't answer in 4s is listed
 // without them.
-// App mounts one. `await node.pick(item)` gives the chosen copy (without the other copies) or null
-// for Cancel and Back. It takes focus itself, and the caller puts focus back once the promise
-// settles. App's beforeEach asks it whenever hasMergedCopies(item).
+// App mounts one. `await node.pick(item, current)` gives the chosen copy (without the other copies)
+// or null for Cancel and Back. `current` is marked and focused first, as the copy already open. It
+// takes focus itself, and the caller puts focus back once the promise settles. App's beforeEach asks
+// it whenever hasMergedCopies(item), and Details' Server button through pickCopy.
 const DP = 1.66957
 const dp = (n) => n * DP
 const PANEL_W = dp(440)
 const DETAILS_TIMEOUT_MS = 4000
+
+let host = null
+export const pickCopy = (item, current) => (host ? host(item, current) : Promise.resolve(null))
 
 const withTimeout = (promise) =>
   new Promise((resolve) => {
@@ -58,6 +62,7 @@ export default function MergedCopyPicker(props) {
   let root
   let resolver = null
   let gen = 0
+  let marked = 0
   const t = () => theme()
   const nShift24 = normalShift(24)
   const nShift20 = normalShift(20)
@@ -79,7 +84,7 @@ export default function MergedCopyPicker(props) {
     out.rows = copiesOf(it).map((copy, i) => {
       const label = copy._serverName || $L('Server')
       const detail = Object.prototype.hasOwnProperty.call(known, i) ? describe(copy, known[i] || null) : $L('Loading...')
-      const row = { k: copyKey(copy), y, label, detail, selected: i === 0 }
+      const row = { k: copyKey(copy), y, label, detail, selected: i === marked }
       y += 94
       return row
     })
@@ -99,12 +104,13 @@ export default function MergedCopyPicker(props) {
   const focusRow = () => (onCancel() ? { y: L().cancelY, h: L().cancelH } : { y: L().rows[cur()].y, h: 94 })
 
   // Resolves with the picked copy, or null. A second pick while one is open replaces it.
-  const pick = (it) => {
+  const pick = (it, current) => {
     if (resolver) resolver(null)
     const mine = ++gen
+    marked = current ? Math.max(0, copiesOf(it).findIndex((copy) => copyKey(copy) === copyKey(current))) : 0
     setDetails({})
     setItem(it)
-    setCur(0)
+    setCur(marked)
     copiesOf(it).forEach((copy, i) => {
       const api = getApiForItem(copy)
       const ask = api && api.getItem ? withTimeout(api.getItem(copy.Id)) : Promise.resolve(null)
@@ -128,9 +134,11 @@ export default function MergedCopyPicker(props) {
       ref={(n) => {
         root = n
         n.pick = pick
+        host = pick
         if (props.ref) props.ref(n)
       }}
       width={1920}
+      pointerModal
       height={1080}
       alpha={item() ? 1 : 0}
       onUp={() => {
@@ -150,7 +158,7 @@ export default function MergedCopyPicker(props) {
     >
       <view width={1920} height={1080} color="#0000008a" />
       <view x={L().x} y={L().y}>
-        <view width={734.61} height={L().h} borderRadius={33.39} color={t().surface.slice(0, 7) + 'e6'} border={{ width: 1.67, color: hex('#8ec8f054') }} />
+        <view width={734.61} height={L().h} borderRadius={33.39} color={t().surface.slice(0, 7) + 'e6'} border={{ width: 1.67, color: hex(theme().chipBorder.color) }} />
         <view
           x={1}
           y={focusRow().y}
@@ -158,24 +166,24 @@ export default function MergedCopyPicker(props) {
           height={focusRow().h}
           color={onCancel() ? t().accentA(0.2) : t().accentA(0.3)}
         />
-        <text fontFamily={uiFont('bold')} fontSize={33.39} x={41.07} y={L().titleY} lineHeight={39.07} color="#ffffffff">
+        <text fontFamily={uiFont('bold')} fontSize={33.39} x={41.07} y={L().titleY} lineHeight={39.07} color={theme().onSurface}>
           {$L('Select Server')}
         </text>
-        <text fontFamily={fontFor(L().subtitle || '')} fontSize={21.7} x={41.07} y={L().subtitleY || 0} lineHeight={25.4} color="#ffffff8a">
+        <text fontFamily={fontFor(L().subtitle || '')} fontSize={21.7} x={41.07} y={L().subtitleY || 0} lineHeight={25.4} color={theme().os(0.54)}>
           {L().subtitle || ' '}
         </text>
-        <view x={1} y={L().dividerY} width={732.61} height={1.67} color="#ffffff14" />
+        <view x={1} y={L().dividerY} width={732.61} height={1.67} color={theme().os(0.08)} />
         <view>
           <Index each={L().rows}>
-            {(r) => (
-              <view x={1} y={r().y} width={732.61} height={94}>
+            {(r, i) => (
+              <view x={1} y={r().y} width={732.61} height={94} onPointerOver={() => cur() !== i && setCur(i)}>
                 <view
                   x={36}
                   y={32}
                   width={30}
                   height={30}
                   src={r().selected ? 'icons/d/radio_on.webp' : 'icons/d/radio_off.webp'}
-                  color={r().selected ? t().accent : '#ffffff8c'}
+                  color={r().selected ? t().accent : theme().os(0.55)}
                 />
                 <text
                   fontFamily={fontFor(r().label, 'bold')}
@@ -185,7 +193,7 @@ export default function MergedCopyPicker(props) {
                   lineHeight={1}
                   maxWidth={612}
                   maxLines={1}
-                  color="#ffffffff"
+                  color={theme().onSurface}
                 >
                   {r().label}
                 </text>
@@ -197,7 +205,7 @@ export default function MergedCopyPicker(props) {
                   lineHeight={1}
                   maxWidth={612}
                   maxLines={1}
-                  color="#ffffffb3"
+                  color={theme().os(0.7)}
                 >
                   {r().detail || ' '}
                 </text>
@@ -205,10 +213,11 @@ export default function MergedCopyPicker(props) {
             )}
           </Index>
         </view>
-        <view x={1} y={L().cancelDivider} width={732.61} height={1.67} color="#ffffff14" />
-        <text fontFamily={uiFont()} fontSize={26.71} x={41.07} y={L().cancelY + 23.37 + cssShift(dp(16))} lineHeight={31.25} color="#ffffff80">
+        <view x={1} y={L().cancelDivider} width={732.61} height={1.67} color={theme().os(0.08)} />
+        <text fontFamily={uiFont()} fontSize={26.71} x={41.07} y={L().cancelY + 23.37 + cssShift(dp(16))} lineHeight={31.25} color={theme().os(0.5)}>
           {$L('Cancel')}
         </text>
+        <view y={L().cancelY} width={734} height={L().cancelH} onPointerOver={() => !onCancel() && setCur(L().rows.length)} />
       </view>
     </view>
   )

@@ -7,6 +7,7 @@ import { classicShape, rowCardType, rowImageType } from '../home/rowPeek.js'
 import { rowCardHeights } from './mediaBarMath.js'
 import { metaLayout } from './mediaBarKit.js'
 import { ROW_LEFT_INSET, ROW_SCALE, SAMPLE_PILLS, itemAt, metaParts } from './kit.js'
+import { rowTypesOf } from '../../../utils/homeRowTypes.js'
 
 const LINE = 33
 const SHAPE_ASPECT = { portrait: 2 / 3, landscape: 16 / 9, square: 1, banner: 1168 / 216 }
@@ -18,8 +19,12 @@ const growsOnFocus = (item) => Boolean(item.year || item.genres.length || item.r
 // The panel's facts: a show's runtime is an episode's, which Home's panel leaves off.
 const panelParts = (item) => metaParts(item.type === 'Series' ? { ...item, runtimeMinutes: null } : item)
 
-// Every box a layout collects: cards, rings, bars, badges, texts, chips, ratings, panels, pills.
-const newOut = () => ({ cards: [], rings: [], bars: [], badges: [], texts: [], chips: [], ratings: [], panels: [], pills: [], band: null })
+// Every box a layout collects. Labels are the poster labels and type pills.
+export const newOut = () => ({ cards: [], labels: [], rings: [], bars: [], badges: [], texts: [], chips: [], ratings: [], panels: [], pills: [], band: null })
+
+// How far the focus ring sits outside a card.
+export const RING = 3.5
+const ring = (out, k, x, y, w, h) => out.rings.push({ k: k + 'r', x: x - RING, y: y - RING, w: w + 2 * RING, h: h + 2 * RING })
 
 const text = (out, k, value, x, y, size, weight, color, extra) => {
   out.texts.push({ k, text: value, x, y: y + cssShift(size), size, weight, color, maxw: 0, lines: 1, lh: LINE, ...extra })
@@ -35,9 +40,15 @@ const meta = (out, k, item, x, y, maxW, color) => {
 // The watched indicators on a card at x, y of w by h. [progress] runs from 0 to 1.
 const indicators = (out, k, item, progress, x, y, w, h, s, t) => {
   const behavior = s.watchedIndicatorBehavior || 'always'
-  if (!(behavior === 'always' || behavior === 'hideCount' || (behavior === 'episodesOnly' && item.type === 'Episode'))) return
-  const count = behavior !== 'hideCount' && !s.hideHomeUnwatchedCount && !item.played && item.unplayedCount > 0
-  if (progress > 0 && !s.hideHomeWatchProgress) {
+  const shown = behavior === 'always' || behavior === 'hideCount' || (behavior === 'episodesOnly' && item.type === 'Episode')
+  const count = shown && behavior !== 'hideCount' && !s.hideHomeUnwatchedCount && !item.played && item.unplayedCount > 0
+  const bar = shown && progress > 0 && progress < 1 && !s.hideHomeWatchProgress
+  // The admin's labels make room for the indicators the way Home's cards do.
+  if (item.labeled || item.typeBadge) {
+    out.labels.push({ k: k + 'l', x, y, w, h, item: item.labeled || null, typeBadge: item.typeBadge, topRight: (shown && item.played) || count ? 40 : 8, bottom: bar ? 26 : 8 })
+  }
+  if (!shown) return
+  if (bar) {
     const bw = w - 12
     out.bars.push({ k: k + 'p', x: x + 6, y: y + h - 12, w: bw, fill: (bw * Math.round(progress * 100)) / 100, fillColor: t.accent, rest: t.scrimA(0.54) })
   }
@@ -58,7 +69,7 @@ const card = (out, k, o, x, y, ctx) => {
   const textH = carousel ? 0 : 6 + LINE + (item.year ? 2 + LINE : 0)
   out.cards.push({ k, x, y, w, h: height, src: imageUrl || item.posterUrl || '', scale: grown ? 1.05 : 1, pivotY: (height + textH) / 2 / height })
   indicators(out, k, item, progress, x, y, w, height, s, t)
-  if (focused) out.rings.push({ k: k + 'r', x: x - 3.5, y: y - 3.5, w: w + 7, h: height + 7 })
+  if (focused) ring(out, k, x, y, w, height)
   if (!carousel) {
     text(out, k + 't', item.title, x, y + height + 6, 13, 'bold', t.onSurface, { maxw: w, truncate: true })
     if (item.year) text(out, k + 'y', String(item.year), x, y + height + 6 + LINE + 2, 12, 'regular', t.onSurfaceA(0.6))
@@ -66,12 +77,12 @@ const card = (out, k, o, x, y, ctx) => {
   return { w, h: height + textH }
 }
 
-const focusedCard = (out, k, item, posterHeight, carousel, x, y, ctx) => {
+const focusedCard = (out, k, item, posterHeight, carousel, details, x, y, ctx) => {
   const { s, t, screenW } = ctx
   const w = (posterHeight * 16) / 9
   out.cards.push({ k, x, y, w, h: posterHeight, src: item.focusUrl || item.backdropUrl || item.posterUrl || '', scale: 1, pivotY: 0.5 })
   indicators(out, k, item, (item.playedPercentage || 0) / 100, x, y, w, posterHeight, s, t)
-  out.rings.push({ k: k + 'r', x: x - 3.5, y: y - 3.5, w: w + 7, h: posterHeight + 7 })
+  ring(out, k, x, y, w, posterHeight)
   if (carousel) return { w, h: posterHeight }
   let ty = y + posterHeight + 6
   text(out, k + 't', item.title, x, ty, 13, 'bold', t.onSurface, { maxw: w, truncate: true })
@@ -81,6 +92,7 @@ const focusedCard = (out, k, item, posterHeight, carousel, x, y, ctx) => {
     ty += 2 + LINE
   }
   ty += 4
+  if (!details) return { w, h: ty - y }
   // The ratings and overview run to the end of the row, as on Home.
   const detailsWidth = screenW - ROW_LEFT_INSET - 20
   const zoom = 0.5 * ROW_SCALE
@@ -140,7 +152,7 @@ const panel = (out, k, item, x, y, w, ctx) => {
 // One row at y. Returns its height.
 const homeRow = (out, k, o, x0, y, ctx) => {
   const { t, modern, posterHeight, thumbHeight } = ctx
-  const { title, items, shape = 'portrait', offset = 0, withFocus = false, real = false, staticCards = false, carousel = false } = o
+  const { title, items, shape = 'portrait', offset = 0, withFocus = false, real = false, staticCards = false, carousel = false, details = true } = o
   const padTop = modern ? 6 : 16
   text(out, k + 'h', title, x0 + 16, y + padTop, 16, 'bold', t.onSurface)
   let cy = y + padTop + LINE + (modern ? 1 : 8) + 5
@@ -154,7 +166,7 @@ const homeRow = (out, k, o, x0, y, ctx) => {
     const focused = withFocus && i === 0
     let box
     if (focused && modern && cardShape === 'portrait' && growsOnFocus(item)) {
-      box = focusedCard(out, k + 'c' + i, item, posterHeight, carousel, x, cy, ctx)
+      box = focusedCard(out, k + 'c' + i, item, posterHeight, carousel, details, x, cy, ctx)
     } else {
       box = card(out, k + 'c' + i, {
         item,
@@ -184,22 +196,33 @@ const homeRow = (out, k, o, x0, y, ctx) => {
 const baseCtx = (s, t, modern, colW, screenW, ratingsH, lines) => ({ s, t, modern, colW, screenW, ratingsH, lines, ...rowCardHeights(s, modern) })
 
 // The rows column from its top left (its 64 of left padding and 16 of top padding
-// included). [rows] are Home's own rows, or null for the three sample ones. [carousel] left
-// undefined follows Row Type.
+// included). [rows] are Home's own rows, each drawn in its own type, or null for the three sample
+// ones. [carousel] left undefined follows Row Type.
 export const rowsColumn = ({ s, t, items, rows, modern, focusFirst = false, carousel: carouselStyle, colW, screenW, ratingsH, lines }) => {
   const out = newOut()
   const ctx = baseCtx(s, t, modern, colW, screenW, ratingsH, lines)
   const carousel = modern && (carouselStyle !== undefined && carouselStyle !== null ? carouselStyle : s.homeRowsStyle === 'carousel')
   const rowSettings = { ...s, homeRowsStyle: modern ? 'v2' : 'v1' }
-  const spacing = homeRowSpacing(rowSettings)
-  const rowGap = spacing === null ? 540 : spacing / 2
+  // There are only two answers, and copying every setting for each row took a fifth of opening
+  // Settings on webOS 3.
+  const gaps = {}
+  const gapOf = (rowModern) => {
+    const style = rowModern ? 'v2' : 'v1'
+    if (gaps[style] === undefined) {
+      const spacing = homeRowSpacing({ ...s, homeRowsStyle: style })
+      gaps[style] = spacing === null ? 540 : spacing / 2
+    }
+    return gaps[style]
+  }
   // A sample row takes the shape Home gives the row it stands for.
   const sampleShape = (row, cardType) => classicShape(rowCardType({ ...row, type: cardType }, rowSettings), rowImageType(row, rowSettings))
   const x0 = ROW_LEFT_INSET - 16
+  const bottom = (screenW * 9) / 16
   let y = 16
   const first = rows ? rows[0].items[0] : items[0]
-  if (!modern && s.homeRowOverlay !== false && first) {
-    // Classic keeps the info overlay band above the rows while Home Row Info Overlay is on.
+  const band = rows ? !!rows[0].band : !modern && s.homeRowOverlay !== false
+  if (band && first) {
+    // A Classic row with details shows them in the band above the rows.
     const bx = x0 + 16
     const by = y + 24
     const bw = colW - x0 - 32
@@ -219,8 +242,12 @@ export const rowsColumn = ({ s, t, items, rows, modern, focusFirst = false, caro
   }
   if (rows) {
     rows.forEach((row, index) => {
-      if (index > 0) y += rowGap
-      y += homeRow(out, 'r' + index, { real: true, title: row.title, items: row.items, shape: row.shape, staticCards: row.staticCards, carousel: row.carousel, withFocus: focusFirst && index === 0 }, x0, y, ctx)
+      // The space under a row is that row's own, as Home counts it.
+      if (index > 0) y += gapOf(rows[index - 1].modern)
+      // Rows past the bottom edge would be laid out and loaded for nothing.
+      if (y >= bottom) return
+      const rowCtx = row.modern === modern ? ctx : baseCtx(s, t, row.modern, colW, screenW, ratingsH, lines)
+      y += homeRow(out, 'r' + index, { real: true, title: row.title, items: row.items, shape: row.shape, staticCards: row.staticCards, carousel: row.carousel, details: row.details, withFocus: focusFirst && index === 0 }, x0, y, rowCtx)
     })
   } else {
     const sample = [
@@ -228,9 +255,11 @@ export const rowsColumn = ({ s, t, items, rows, modern, focusFirst = false, caro
       { title: $L('Recently Added'), shape: sampleShape({ isLatestRow: true }, 'portrait'), offset: 3 },
       { title: $L('Next Up'), shape: sampleShape({ id: 'nextup' }, 'landscape'), offset: 6 },
     ]
+    // The sample rows follow All rows' Details.
+    const details = rowTypesOf(s).all.details
     sample.forEach((row, index) => {
-      if (index > 0) y += rowGap
-      if (y < 540 * 2) y += homeRow(out, 'r' + index, { ...row, items, carousel }, x0, y, ctx)
+      if (index > 0) y += gapOf(modern)
+      if (y < bottom) y += homeRow(out, 'r' + index, { ...row, items, carousel, details }, x0, y, ctx)
     })
   }
   return out

@@ -1,6 +1,7 @@
 import $L from '../../../services/i18n.js';
 
 import {getImageUrl} from '../../../utils/helpers';
+import {blurStep} from '../../../utils/blurScale.js';
 import {seriesThumbUrl} from '../detailsMedia';
 import {getExtraCategoryLabel, groupExtrasByCategory} from '../extraCategories';
 
@@ -41,13 +42,24 @@ export const minimalistCollectionCard = (item, groups) => ({
 	}))
 });
 
+// What a title's Collections button opens, one poster grid per collection it's in, the collection
+// itself first.
+export const minimalistParentCollectionsCard = (sections) => ({
+	id: 'collection',
+	title: $L('Collections'),
+	icon: 'collectionsBookmarkOutlined',
+	sections: sections.map((c) => ({
+		kind: 'media', title: c.name, count: c.items.length, items: c.items, aspect: 'portrait'
+	}))
+});
+
 // A flat darkening rather than a gradient, since the title and buttons sit straight on the
 // artwork. It keeps a floor, so the bottom of the slider still leaves the screen readable.
 const MIN_ALPHA = 0.35;
 const MAX_ALPHA = 0.85;
 
 export const minimalistScrimAlpha = (blurAmount) => {
-	const factor = Math.min(1, Math.max(0, Number(blurAmount ?? 20) / 25));
+	const factor = blurStep(blurAmount) / 25;
 	return MIN_ALPHA + factor * (MAX_ALPHA - MIN_ALPHA);
 };
 

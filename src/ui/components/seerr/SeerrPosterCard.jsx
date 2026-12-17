@@ -2,7 +2,7 @@ import { For, Show } from 'solid-js'
 import { highMs } from '../../tier.js'
 import { uiFont } from '../../text.js'
 import { hex } from '../../color.js'
-import { shadowColor } from '../../theme.js'
+import { shadowColor, theme } from '../../theme.js'
 import { tx } from '../../fx.js'
 
 // A Seerr title's poster with its type badge, its status dot or banner, and its title and a line
@@ -39,7 +39,7 @@ export default function SeerrPosterCard(props) {
         pivotY={1}
         scale={props.focused && props.zoom ? 1.12 : 1}
       >
-        <view width={props.w} height={props.h} borderRadius={13} color="#ffffff0d" />
+        <view width={props.w} height={props.h} borderRadius={13} color={theme().os(0.05)} />
         <view>
           <Show when={src()}>
             <view width={props.w} height={props.h} borderRadius={13} src={src()} textureOptions={COVER} />
@@ -48,11 +48,11 @@ export default function SeerrPosterCard(props) {
         <view>
           <Show when={!src()}>
             <view width={props.w} height={props.h} borderRadius={13} color={c().placeholderIcon ? '#00000000' : '#2a2a4eff'}>
-              <text x={props.w / 2} y={props.h / 2} mountX={0.5} mountY={0.5} fontFamily={c().titleFont} fontSize={64} color="#666666ff">
+              <text x={props.w / 2} y={props.h / 2} mountX={0.5} mountY={0.5} fontFamily={c().titleFont} fontSize={64} color={theme().os(0.4)}>
                 {c().initial || ''}
               </text>
               <Show when={c().placeholderIcon}>
-                <view x={(props.w - 60) / 2} y={(props.h - 60) / 2} width={60} height={60} src={'icons/' + c().placeholderIcon + '.webp'} color="#ffffff4d" />
+                <view x={(props.w - 60) / 2} y={(props.h - 60) / 2} width={60} height={60} src={'icons/' + c().placeholderIcon + '.webp'} color={theme().os(0.3)} />
               </Show>
             </view>
           </Show>
@@ -115,7 +115,7 @@ export default function SeerrPosterCard(props) {
           height={props.h + 16}
           borderRadius={21}
           color="#00000000"
-          border={{ width: props.ringW || 5, color: hex(props.ring || '#00a4dcff') }}
+          border={{ width: props.ringW || 5, color: hex(props.ring || theme().focus) }}
           alpha={props.focused ? 1 : 0}
         />
       </view>
@@ -126,13 +126,13 @@ export default function SeerrPosterCard(props) {
         lineHeight={29}
         maxWidth={props.w}
         maxLines={1}
-        color={props.titleColor || '#ffffffff'}
+        color={props.titleColor || theme().onSurface}
       >
         {c().title || ''}
       </text>
       <view>
         <Show when={c().subtitle}>
-          <text y={props.h + 41} fontFamily={c().subtitleFont} fontSize={20} lineHeight={27} maxWidth={props.w} maxLines={1} color={props.subColor || '#ffffff99'}>
+          <text y={props.h + 41} fontFamily={c().subtitleFont} fontSize={20} lineHeight={27} maxWidth={props.w} maxLines={1} color={props.subColor || theme().os(0.6)}>
             {c().subtitle}
           </text>
         </Show>
@@ -140,7 +140,7 @@ export default function SeerrPosterCard(props) {
       <view>
         <For each={c().subParts || []}>
           {(sp) => (
-            <text x={sp.x} y={props.h + 41} fontFamily={sp.font} fontSize={20} lineHeight={27} maxWidth={props.w - sp.x} maxLines={1} color={props.subColor || '#ffffff99'}>
+            <text x={sp.x} y={props.h + 41} fontFamily={sp.font} fontSize={20} lineHeight={27} maxWidth={props.w - sp.x} maxLines={1} color={props.subColor || theme().os(0.6)}>
               {sp.text}
             </text>
           )}

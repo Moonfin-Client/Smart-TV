@@ -1,6 +1,6 @@
-// Runs between the legacy polyfills and the entry. When the update loader booted a release from
-// storage, SystemJS takes that release's chunks from there too, under their package URLs, so the
-// chunks match the entry and assets beside them still resolve. It ships inside every update.
+// Runs between SystemJS and the entry. When the update loader booted a release from storage,
+// SystemJS takes that release's chunks from there too, under their package URLs, so the chunks
+// match the entry and assets beside them still resolve. It ships inside every update.
 ;(function () {
   var ota = window.__moonfinOta
   if (!ota || !ota.read || !window.System) return

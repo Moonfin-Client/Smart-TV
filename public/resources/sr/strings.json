@@ -554,7 +554,7 @@
     "Show Genres Button": "Дугме за приказ жанрова",
     "Show Genres rows in Home Sections.": "Прикажи редове жанрова у одељцима почетног екрана.",
     "Show Less": "Покажи мање",
-    "Show Libraries in Toolbar": "Прикажи библиотеке на траци са алаткама",
+    "Show Libraries Button": "Прикажи библиотеке на траци са алаткама",
     "Show MDBList and TMDB ratings": "Прикажи MDBList и TMDB оцене",
     "Show Media Details": "Прикажи детаље медија",
     "Show More": "Прикажи више",
@@ -1740,5 +1740,16 @@
     "Unavailable": "Није доступно",
     "Recently Released Episodes": "Недавно објављене епизоде",
     "Date Added (Newest First)": "Датум додавања (од најновијег)",
-    "Date Added (Oldest First)": "Датум додавања (од најстаријег)"
+    "Date Added (Oldest First)": "Датум додавања (од најстаријег)",
+    "Go to Album": "Иди на албум",
+    "Go to Artist": "Иди на извођача",
+    "This theme couldn't be loaded.": "Учитавање ове теме није успело.",
+    "Syncing playback to {groupName}": "Синхронизује се репродукција са групом {groupName}",
+    "SyncPlay Group": "Група за синхронизовану репродукцију",
+    "Options": "Опције",
+    "Replay": "Пусти поново",
+    "Born {date}": "Рођен/а {date}",
+    "Died {date}": "Преминуо/ла {date}",
+    "Age {age}": "Узраст {age}",
+    "Track {number}": "Нумера {number}"
 }

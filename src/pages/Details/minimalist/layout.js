@@ -1,7 +1,7 @@
 // Minimalist's page: the content padded 40 56 44 and anchored to the bottom, the episodes at the
 // foot, and above them the headline (logo or title, the episode's name, the buttons) with the
 // episode's still beside it, both sitting on the same bottom edge.
-import { wrapLines } from '../../../ui/components/details/measure.js'
+import { taglineBlock, wrapLines } from '../../../ui/components/details/measure.js'
 
 const BOTTOM = 1080 - 44
 const RIGHT = 1920 - 56
@@ -18,18 +18,34 @@ export const logoBox = (nw, nh) => {
   return { w: nw * k, h: nh * k }
 }
 
-// `d`: left, episodesH (0 without a rail), logo {w, h} or null, title, episodeName, incomplete (bool), still (bool).
+// The tagline's line height, 20px at 1.3.
+export const TAGLINE_LH = 26
+
+// `d`: left, episodesH (0 without a rail), logo {w, h} or null, title, episodeName, incomplete (bool),
+// still (bool), tagline (text) and ratingsH (0 without ratings).
 export const layoutMinimalist = (d) => {
   const contentW = RIGHT - d.left
   const episodesY = BOTTOM - d.episodesH
   const upperBottom = d.episodesH ? episodesY - 34 : BOTTOM
   const actionsY = upperBottom - 75
   let top = actionsY - 26
+  // The ratings sit between the headline and the buttons, 14px under the headline.
+  let ratings = null
+  if (d.ratingsH) {
+    ratings = { y: top - d.ratingsH }
+    top = ratings.y - 14
+  }
   // The incomplete line, 8px under what's above it.
   let incomplete = null
   if (d.incomplete) {
     incomplete = { y: top - 33 }
     top = incomplete.y - 8
+  }
+  let tagline = null
+  if (d.tagline) {
+    const lines = taglineBlock(d.tagline, 20, TAGLINE_LH, HEADLINE_W).lines.length
+    tagline = { y: top - lines * TAGLINE_LH, lines }
+    top = tagline.y - (d.episodeName ? 10 : 12)
   }
   let originalSubtitle = null
   if (d.originalSubtitle) {
@@ -38,7 +54,7 @@ export const layoutMinimalist = (d) => {
   }
   let episodeName = null
   if (d.episodeName) {
-    const lines = Math.min(2, wrapLines(d.episodeName, 34, 'bold', HEADLINE_W).length)
+    const lines = wrapLines(d.episodeName, 34, 'bold', HEADLINE_W, 2).length
     episodeName = { y: top - lines * 35.7, lines }
     top = episodeName.y - 14
   }
@@ -46,7 +62,7 @@ export const layoutMinimalist = (d) => {
   let title = null
   if (d.logo) logo = { x: d.left, y: top - d.logo.h, w: d.logo.w, h: d.logo.h }
   else if (d.title) {
-    const lines = Math.min(2, wrapLines(d.title, 56, 'bold', HEADLINE_W).length)
+    const lines = wrapLines(d.title, 56, 'bold', HEADLINE_W, 2).length
     title = { y: top - lines * 58.8, lines }
   }
   let still = null
@@ -55,5 +71,5 @@ export const layoutMinimalist = (d) => {
     const h = w * 0.5625
     still = { x: d.left + Math.min(HEADLINE_W, contentW - 48 - w) + 48, y: upperBottom - h, w, h }
   }
-  return { headlineW: HEADLINE_W, actionsY, episodeName, originalSubtitle, incomplete, logo, title, still, episodesY, contentW }
+  return { headlineW: HEADLINE_W, actionsY, episodeName, originalSubtitle, incomplete, tagline, ratings, logo, title, still, episodesY, contentW }
 }

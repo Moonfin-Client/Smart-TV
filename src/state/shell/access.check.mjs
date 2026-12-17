@@ -11,7 +11,7 @@ const STUBS = {
   'utils/dateFormat.js': `export const localeDate = (d) => d.toDateString()
     export const formatShortDate = (d) => d.toDateString()`,
   'state/settings.js': `export const get = (k) => (k === 'clockDisplay' ? '24-hour' : 0)`,
-  'state/shell/shellState.js': `export const shell = (globalThis.__shell = { timesUp: false, nextAccess: '' })
+  'state/shell/shellState.js': `export const shell = (globalThis.__shell = { timesUp: false, nextAccess: null })
     const app = { onTimesUp: () => globalThis.__timesUp++ }
     export const shellApp = () => app`,
   'services/jellyfinApi.js': `const s = globalThis.__server
@@ -83,7 +83,7 @@ const reset = (fields) => {
   clock = MONDAY_8PM
 }
 
-const { watchAccess, stopAccess, recheckAccess } = await import('./access.js')
+const { watchAccess, stopAccess, recheckAccess, describeNextAccess, describeBackIn } = await import('./access.js')
 const start = async () => {
   watchAccess('u1')
   await settle()
@@ -93,7 +93,8 @@ const start = async () => {
 reset({ window: { allowed: false, secondsUntilOpen: 3600 } })
 await start()
 assert.equal(shell().timesUp, true)
-assert.equal(shell().nextAccess, 'You can use it again today at 21:00.')
+assert.equal(describeNextAccess(shell().nextAccess), 'You can use it again today at 21:00.')
+assert.equal(describeBackIn(shell().nextAccess), '', 'no countdown an hour or more out')
 assert.equal(globalThis.__timesUp, 1)
 assert.equal(server.userReads, 0)
 assert.equal(server.meReads, 0)
@@ -102,13 +103,29 @@ assert.equal(nextTimer(), 60 * 1000)
 server.window = { allowed: true, secondsUntilClose: 7200 }
 await advance(60 * 1000)
 assert.equal(shell().timesUp, false)
-assert.equal(shell().nextAccess, '')
+assert.equal(shell().nextAccess, null)
 stopAccess()
 
 // Names the opening to the nearest minute, so a clock a moment behind doesn't name the minute before.
 reset({ window: { allowed: false, secondsUntilOpen: 59 * 60 + 58 } })
 await start()
-assert.equal(shell().nextAccess, 'You can use it again today at 21:00.')
+assert.equal(describeNextAccess(shell().nextAccess), 'You can use it again today at 21:00.')
+stopAccess()
+
+// Counts down in whole minutes, rounded up, under an hour out.
+reset({ window: () => ({ allowed: false, secondsUntilOpen: (MONDAY_8PM + 600 * 1000 - clock) / 1000 }) })
+await start()
+assert.equal(describeBackIn(shell().nextAccess), 'Back in 10 minutes')
+await advance(9 * 60 * 1000 + 45 * 1000)
+assert.equal(describeBackIn(shell().nextAccess), 'Back in 1 minute')
+stopAccess()
+
+// Without the plugin, no time to come back is named, since the server's clock can be in another zone.
+reset({ window: httpError(404), me: httpError(403), user: { Policy: { AccessSchedules: [{ DayOfWeek: 'Everyday', StartHour: 21, EndHour: 22 }] } } })
+await start()
+assert.equal(shell().timesUp, true)
+assert.equal(shell().nextAccess, null)
+assert.equal(describeNextAccess(shell().nextAccess), '')
 stopAccess()
 
 // Checks again when it closes, not a minute later, and blocks then.

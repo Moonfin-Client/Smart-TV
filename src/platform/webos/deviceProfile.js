@@ -8,7 +8,8 @@ const DEFAULT_PASSTHROUGH_SETTINGS = {
 	ac3Passthrough: true,
 	eac3Passthrough: true,
 	dtsPassthrough: true,
-	dtshdPassthrough: true
+	dtshdPassthrough: true,
+	truehdPassthrough: true
 };
 
 const resolvePassthroughSettings = (options = {}) => ({
@@ -27,6 +28,17 @@ const isLosslessPassthroughOutput = (audioStatus = {}) => {
 	if (!/arc/.test(getActiveSoundOutput(audioStatus))) return false;
 	const digital = (audioStatus?.soundOutputDigital || '').toString().toLowerCase();
 	return digital !== 'pcm';
+};
+
+// LG only sends TrueHD out over eARC from an HDMI input, never from an app, and its player skips the
+// track and plays another one from the file instead (#668). Sets changed to bitstream it, such as rooted
+// ones running dts_restore_plus, can opt in with Settings > Audio > Experimental TrueHD Attempt.
+const isExperimentalTruehdEnabled = () => {
+	try {
+		return window.localStorage.getItem('moonfin.experimentalTruehd') === 'true';
+	} catch {
+		return false;
+	}
 };
 
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -51,15 +63,23 @@ export const lunaRequest = async (service, method, parameters) => {
 const queryAudioOutputStatus = () =>
 	lunaRequest('com.webos.service.avoutput', 'audio/getStatus');
 
+const querySoundSetting = async (key) => {
+	const result = await lunaRequest('com.webos.settingsservice', 'getSystemSettings', {category: 'sound', keys: [key]});
+	return result?.settings?.[key];
+};
+
 // The documented route to the sound path. com.webos.service.avoutput isn't public API
 // and answers an empty object on current firmware, which reads as no receiver and
-// switches off every passthrough check.
+// switches off every passthrough check. One key the set doesn't know fails the whole
+// request, and an LG C4 (webOS 10) calls the digital output soundOutputDigital and
+// refuses digitalSoundOutput, so each key is asked for on its own.
 const querySoundSettings = async () => {
-	const result = await lunaRequest('com.webos.settingsservice', 'getSystemSettings', {
-		category: 'sound',
-		keys: ['soundOutput', 'digitalSoundOutput']
-	});
-	return result?.settings || {};
+	const [soundOutput, soundOutputDigital, digitalSoundOutput] = await Promise.all(
+		['soundOutput', 'soundOutputDigital', 'digitalSoundOutput'].map(querySoundSetting)
+	);
+	const digital = soundOutputDigital || digitalSoundOutput;
+	// A set that answers to neither name reads as no receiver, as the one request did before.
+	return digital ? {soundOutput, digitalSoundOutput: digital} : {};
 };
 
 // A playback request reads the sound path for the capabilities and again for the profile, and a set
@@ -102,6 +122,8 @@ const applyAudioOutputPath = async (baseCaps, request) => {
 		...baseCaps,
 		dts,
 		dtshd: receiverPassthrough && !!(dts.mkv || dts.mp4 || dts.ts),
+		// Read at every playback, so a change of the setting needs no restart.
+		truehd: receiverPassthrough && isExperimentalTruehdEnabled(),
 		audioOutputStatus,
 		externalAudioPathActive: receiverPassthrough
 	};
@@ -117,7 +139,8 @@ const applyPassthroughSettings = (caps, options = {}) => {
 		ac3: !!caps.ac3 && !!prefs.ac3Passthrough,
 		eac3: !!caps.eac3 && !!prefs.eac3Passthrough,
 		dts: dtsSupport,
-		dtshd: !!caps.dtshd && passthroughAllowed && !!prefs.dtshdPassthrough
+		dtshd: !!caps.dtshd && passthroughAllowed && !!prefs.dtshdPassthrough,
+		truehd: !!caps.truehd && passthroughAllowed && !!prefs.truehdPassthrough
 	};
 };
 
@@ -271,8 +294,7 @@ const loadCapabilities = async () => {
 		dtsBase,
 		ac3: true,
 		eac3: true,
-		// LG only sends TrueHD out over eARC from an HDMI input, never from an app, and its player
-		// skips the track and plays another one from the file instead (#668).
+		// Only offered on opt-in, while a receiver takes the bitstream (applyAudioOutputPath).
 		truehd: false,
 		dtshd: false,
 		// The TV decodes FLAC to LPCM, so it direct plays in a video container on modern
@@ -397,6 +419,7 @@ const buildMkvAudioCodecs = (caps) => {
 	if (caps.eac3) mkvAudioCodecs.push('eac3');
 	if (dts.mkv) mkvAudioCodecs.push('dca', 'dts');
 	if (dts.mkv && caps.dtshd) mkvAudioCodecs.push('dts-hd', 'dtshd');
+	if (caps.truehd) mkvAudioCodecs.push('truehd');
 	if (caps.opus) mkvAudioCodecs.push('opus');
 	if (caps.flac) mkvAudioCodecs.push('flac');
 	return mkvAudioCodecs;
@@ -582,7 +605,7 @@ export const getJellyfinDeviceProfile = async (options = {}) => {
 	const directPlayProfiles = buildDirectPlayProfiles(caps);
 
 	const maxStreamingBitrate = 120_000_000;
-	const maxAudioChannels = caps.dolbyAtmos || caps.dtshd ? '8' : '6';
+	const maxAudioChannels = caps.dolbyAtmos || caps.dtshd || caps.truehd ? '8' : '6';
 
 	// fMP4 keeps the Dolby Vision RPU metadata that TS strips
 	const hlsContainer = caps.nativeHlsFmp4 ? 'mp4' : 'ts';
@@ -774,15 +797,16 @@ export const getJellyfinDeviceProfile = async (options = {}) => {
 			]
 		},
 		{
-			// The FLAC decoder handles up to 7.1 and downmixes for the output, so multichannel
-			// doesn't need a transcode
+			// Multichannel FLAC plays only its front left and right channels, so the centre (dialogue),
+			// LFE and surrounds are silent. The server converts a FLAC track with more than 2 channels
+			// to another codec, such as AAC 5.1.
 			Type: 'VideoAudio',
 			Codec: 'flac',
 			Conditions: [
 				{
 					Condition: 'LessThanEqual',
 					Property: 'AudioChannels',
-					Value: '8',
+					Value: '2',
 					IsRequired: false
 				}
 			]

@@ -548,7 +548,7 @@
     "Show Genres Button": "Montri Ĝenrojn Butonon",
     "Show Genres rows in Home Sections.": "Montru Ĝenrajn vicojn en Hejmaj Sekcioj.",
     "Show Less": "Montru Malpli",
-    "Show Libraries in Toolbar": "Montru Bibliotekojn en Ilobreto",
+    "Show Libraries Button": "Montru Bibliotekojn en Ilobreto",
     "Show MDBList and TMDB ratings": "Montru MDBList kaj TMDB-taksojn",
     "Show Media Details": "Montri aŭdvidajn detalojn",
     "Show More": "Montri Pli",
@@ -1028,5 +1028,16 @@
     "Unavailable": "Nedisponebla",
     "Recently Released Episodes": "Lastatempe Eldonitaj Epizodoj",
     "Date Added (Newest First)": "Aldondato (plej novaj unue)",
-    "Date Added (Oldest First)": "Aldondato (plej malnovaj unue)"
+    "Date Added (Oldest First)": "Aldondato (plej malnovaj unue)",
+    "Go to Album": "Iru al Albumo",
+    "Go to Artist": "Iru al Artisto",
+    "This theme couldn't be loaded.": "Ĉi tiu temo ne povis esti ŝargita.",
+    "Syncing playback to {groupName}": "Sinkronigante reproduktadon al {groupName}",
+    "SyncPlay Group": "SyncPlay Grupo",
+    "Options": "Opcioj",
+    "Replay": "Reludi",
+    "Born {date}": "Naskita {date}",
+    "Died {date}": "Mortis {date}",
+    "Age {age}": "Aĝo {age}",
+    "Track {number}": "Spuri {number}"
 }

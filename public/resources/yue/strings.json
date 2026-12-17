@@ -554,7 +554,7 @@
     "Show Genres Button": "顯示流派按鈕",
     "Show Genres rows in Home Sections.": "喺主畫面區段顯示類型列表。",
     "Show Less": "顯示更少",
-    "Show Libraries in Toolbar": "在工具列中顯示庫",
+    "Show Libraries Button": "在工具列中顯示庫",
     "Show MDBList and TMDB ratings": "顯示 MDBList 和 TMDB 評級",
     "Show Media Details": "顯示媒體詳情",
     "Show More": "顯示更多",
@@ -1027,5 +1027,16 @@
     "Unavailable": "不可用",
     "Recently Released Episodes": "最近上架嘅集數",
     "Date Added (Newest First)": "加入日期（由新到舊）",
-    "Date Added (Oldest First)": "加入日期（由舊到新）"
+    "Date Added (Oldest First)": "加入日期（由舊到新）",
+    "Go to Album": "前往相簿",
+    "Go to Artist": "前往藝術家",
+    "This theme couldn't be loaded.": "載入唔到呢個主題。",
+    "Syncing playback to {groupName}": "同步緊播放去 {groupName}",
+    "SyncPlay Group": "SyncPlay 組",
+    "Options": "選項",
+    "Replay": "重播",
+    "Born {date}": "{date} 出世",
+    "Died {date}": "{date} 逝世",
+    "Age {age}": "{age} 歲",
+    "Track {number}": "曲目 {number}"
 }

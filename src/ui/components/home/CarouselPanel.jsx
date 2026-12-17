@@ -2,15 +2,19 @@ import { Index, Show, createEffect, createMemo, createSignal, on, onCleanup } fr
 import RatingsRow from './RatingsRow.jsx'
 import { api, getServerUrl } from '../../../services/jellyfinApi.js'
 import { isMdblistEnabled } from '../../../services/mdblistApi.js'
+import { keptTitleDetails, outsideTitleDetails } from '../../../services/mediaPreviewSource.js'
+import { outsideTitleIds } from '../../../utils/tmdbThumb.js'
 import { formatDuration, getBackdropId, getBackdropTag, getImageUrl, toAbsoluteImageUrl, videoResolutionLabel } from '../../../utils/helpers.js'
 import { channelLayout, videoCodecName } from '../../../utils/mediaStreamFacts.js'
 import { videoRangeLabel } from '../../../utils/videoRange.js'
 import { scrimSrc } from '../../../utils/scrimImage.js'
+import { withTmdbDetails } from '../../../utils/tmdbDetails.js'
 import * as settings from '../../../state/settings.js'
 import { cssShift, fontFor, textWidth, uiFont } from '../../text.js'
-import { shadowColor } from '../../theme.js'
+import { rgba, shadowColor, theme } from '../../theme.js'
+import { rgbTriplet } from '../../themeColor.js'
 import { hex } from '../../color.js'
-import { CAROUSEL_PANEL_SCRIM, getCardDisplayTitle, getEpisodeLabels } from './modernCardLayout.js'
+import { carouselPanelScrim, getCardDisplayTitle, getEpisodeLabels } from './modernCardLayout.js'
 import { tx } from '../../fx.js'
 
 // The focused title's panel under a Carousel row's cards: its backdrop on the right behind a scrim,
@@ -22,7 +26,7 @@ import { tx } from '../../fx.js'
 const H = 556
 
 // Home's rows don't ask for media streams, so the panel fetches them once focus rests on a title,
-// and keeps what came back.
+// and keeps what came back. An outside title's genres and runtime come from TMDB the same way.
 const MEDIA_FETCH_DELAY_MS = 300
 const MEDIA_MEMORY = 200
 const mediaCache = new Map()
@@ -96,9 +100,6 @@ const pillsOf = (labels) => {
 }
 
 const SHADOW = { color: shadowColor('#00000073'), x: 0, y: 24, blur: 60, spread: 0 }
-const EDGE_ON = { width: 1, color: hex('#ffffff14') }
-const EDGE_EMPTY = { width: 1, color: hex('#ffffff1f') }
-const PILL_EDGE = { width: 1, color: hex('#ffffff59') }
 const BACKDROP = { resizeMode: { type: 'cover', clipX: 0.5, clipY: 0.62 } }
 
 export default function CarouselPanel(props) {
@@ -107,14 +108,16 @@ export default function CarouselPanel(props) {
   const [ratingsH, setRatingsH] = createSignal(0)
   const mdb = createMemo(() => isMdblistEnabled(settings.all(), 'homeRows'))
   const m = createMemo(() => {
-    const it = props.item
-    if (!it) return null
+    const raw = props.item
+    if (!raw) return null
+    fetched()
+    const details = keptTitleDetails(raw)
+    const it = details ? withTmdbDetails(raw, details) : raw
     const title = getCardDisplayTitle(it) || ''
     const labels = getEpisodeLabels(it)
     const ep = it.Type === 'Episode' ? (labels && labels.full) || it.Name || '' : ''
     const own = panelMediaPills(it)
     const key = `${it._serverUrl || ''}|${it.Id}`
-    fetched()
     const pills = own.length ? own : mediaCache.get(key) || []
     const overview = !props.hideOverview && typeof it.Overview === 'string' ? it.Overview.trim() : ''
     return {
@@ -128,6 +131,7 @@ export default function CarouselPanel(props) {
       info: infoParts(it),
       pills: pillsOf(pills),
       wantsPills: !own.length && !!it.Id && it.MediaType === 'Video' && !it._external && !it._seerr && !mediaCache.has(key),
+      wantsDetails: !details && !!outsideTitleIds(raw),
       overview,
       overviewFont: fontFor(overview),
     }
@@ -163,13 +167,18 @@ export default function CarouselPanel(props) {
 
   let timer = null
   let pillsFor = ''
-  const queuePills = () => {
+  const queueFetch = () => {
     const v = m()
-    if (!v || !v.wantsPills || !props.rowFocused || (timer && pillsFor === v.key)) return
+    if (!v || !(v.wantsPills || v.wantsDetails) || !props.rowFocused || (timer && pillsFor === v.key)) return
     clearTimeout(timer)
     pillsFor = v.key
+    const item = props.item
     timer = setTimeout(() => {
       timer = null
+      if (v.wantsDetails) {
+        outsideTitleDetails(item).then((details) => details && setFetched(fetched() + 1))
+        return
+      }
       api
         .getItemMediaInfo(v.id)
         .then((full) => {
@@ -186,7 +195,7 @@ export default function CarouselPanel(props) {
         clearTimeout(timer)
         timer = null
       }
-      queuePills()
+      queueFetch()
     }),
   )
   onCleanup(() => clearTimeout(timer))
@@ -206,7 +215,7 @@ export default function CarouselPanel(props) {
           <view width={props.w} height={H} borderRadius={28} color="#10121800" shadow={SHADOW} />
         </Show>
       </view>
-      <view width={props.w} height={H} borderRadius={28} color={m() ? '#101218ff' : '#ffffff0f'} border={m() ? EDGE_ON : EDGE_EMPTY} />
+      <view width={props.w} height={H} borderRadius={28} color={m() ? theme().darkFill('#101218ff', rgba(theme().surface, 1)) : theme().os(0.06)} border={{ width: 1, color: hex(theme().os(m() ? 0.08 : 0.12)) }} />
       {/* Each part that comes and goes keeps its place in a container of its own. */}
       <view>
         <Show when={m() && m().backdrop}>
@@ -219,7 +228,7 @@ export default function CarouselPanel(props) {
             textureOptions={BACKDROP}
             borderRadius={[0, 27, 27, 0]}
           />
-          <view x={1} y={1} width={props.w - 2} height={554} src={scrimSrc(CAROUSEL_PANEL_SCRIM)} borderRadius={27} />
+          <view x={1} y={1} width={props.w - 2} height={554} src={scrimSrc(carouselPanelScrim(theme().isLight ? rgbTriplet(theme().surface) : undefined))} borderRadius={27} />
         </Show>
       </view>
       <Show when={m()}>
@@ -232,12 +241,12 @@ export default function CarouselPanel(props) {
           letterSpacing={-1.32}
           maxWidth={contentW()}
           maxLines={2}
-          color="#ffffffff"
+          color={theme().onSurface}
           onEvent={{ loaded: (_, e) => e && e.type === 'text' && e.dimensions.h && setTitleH(e.dimensions.h) }}
         >
           {m().title}
         </text>
-        <text x={73} y={stack().epY} fontFamily={m().epFont} fontSize={26} lineHeight={33} maxWidth={contentW()} maxLines={1} color="#ffffffff">
+        <text x={73} y={stack().epY} fontFamily={m().epFont} fontSize={26} lineHeight={33} maxWidth={contentW()} maxLines={1} color={theme().onSurface}>
           {m().ep}
         </text>
         <view x={73} y={stack().infoY} width={contentW()} height={33} clipping>
@@ -246,20 +255,20 @@ export default function CarouselPanel(props) {
             {(p) => (
               <view>
                 <Show when={p().dotX >= 0}>
-                  <text x={p().dotX} fontFamily={dotFont} fontSize={21} lineHeight={33} color="#ffffff73">
+                  <text x={p().dotX} fontFamily={dotFont} fontSize={21} lineHeight={33} color={theme().os(0.45)}>
                     •
                   </text>
                 </Show>
                 <Show
                   when={p().chip}
                   fallback={
-                    <text x={p().x} fontFamily={p().font} fontSize={21} lineHeight={33} color="#ffffffd6">
+                    <text x={p().x} fontFamily={p().font} fontSize={21} lineHeight={33} color={theme().os(0.84)}>
                       {p().label}
                     </text>
                   }
                 >
-                  <view x={p().x} y={2.5} width={p().w} height={28} borderRadius={6} color="#ffffff14" border={PILL_EDGE}>
-                    <text x={11} y={4} fontFamily={p().font} fontSize={17} lineHeight={20} color="#ffffffd6">
+                  <view x={p().x} y={2.5} width={p().w} height={28} borderRadius={6} color={theme().chipBackground} border={{ width: theme().chipBorder.w, color: hex(theme().chipBorder.color) }}>
+                    <text x={11} y={4} fontFamily={p().font} fontSize={17} lineHeight={20} color={theme().os(0.84)}>
                       {p().label}
                     </text>
                   </view>
@@ -282,8 +291,8 @@ export default function CarouselPanel(props) {
         <view x={73} y={stack().pillsY}>
           <Index each={m().pills}>
             {(p) => (
-              <view x={p().x} width={p().w} height={43} borderRadius={6} color="#ffffff14" border={PILL_EDGE}>
-                <text x={10} y={6.5} fontFamily="roboto-bold" fontSize={16} lineHeight={33} letterSpacing={0.64} color="#ffffffff">
+              <view x={p().x} width={p().w} height={43} borderRadius={6} color={theme().chipBackground} border={{ width: theme().chipBorder.w, color: hex(theme().chipBorder.color) }}>
+                <text x={10} y={6.5} fontFamily="roboto-bold" fontSize={16} lineHeight={33} letterSpacing={0.64} color={theme().onSurface}>
                   {p().label}
                 </text>
               </view>
@@ -298,7 +307,7 @@ export default function CarouselPanel(props) {
           lineHeight={30}
           maxWidth={Math.min(820, contentW())}
           maxLines={3}
-          color="#ffffffcc"
+          color={theme().os(0.8)}
           onEvent={{ loaded: (_, e) => e && e.type === 'text' && e.dimensions.h && setOverviewH(e.dimensions.h) }}
         >
           {m().overview}

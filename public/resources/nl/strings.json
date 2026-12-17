@@ -778,7 +778,7 @@
     "People": "Mensen",
     "Playback Information": "Afspeelinformatie",
     "Show Favorites Button": "Knop Favorieten tonen",
-    "Show Libraries in Toolbar": "Bibliotheken weergeven in de werkbalk",
+    "Show Libraries Button": "Bibliotheken weergeven in de werkbalk",
     "Stereo": "Stereo",
     "Unknown": "Onbekend",
     "Logs": "Logboeken",
@@ -1279,5 +1279,16 @@
     "Unavailable": "Niet beschikbaar",
     "Recently Released Episodes": "Onlangs uitgebrachte afleveringen",
     "Date Added (Newest First)": "Datum toegevoegd (nieuwste eerst)",
-    "Date Added (Oldest First)": "Datum toegevoegd (oudste eerst)"
+    "Date Added (Oldest First)": "Datum toegevoegd (oudste eerst)",
+    "Go to Album": "Ga naar Album",
+    "Go to Artist": "Ga naar Artiest",
+    "This theme couldn't be loaded.": "Dit thema kon niet worden geladen.",
+    "Syncing playback to {groupName}": "Afspelen synchroniseren met {groupName}",
+    "SyncPlay Group": "SyncPlay-groep",
+    "Options": "Opties",
+    "Replay": "Opnieuw afspelen",
+    "Born {date}": "Geboren {date}",
+    "Died {date}": "Overleden {date}",
+    "Age {age}": "Leeftijd {age}",
+    "Track {number}": "Nummer {number}"
 }

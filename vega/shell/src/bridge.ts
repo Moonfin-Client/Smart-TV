@@ -52,6 +52,7 @@ export interface HttpRequest {
 export interface HttpAnswer {
 	id: number;
 	status: number;
+	headers?: Record<string, string>;
 	body: string;
 }
 

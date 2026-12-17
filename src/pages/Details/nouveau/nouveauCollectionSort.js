@@ -7,7 +7,7 @@ import {compareReleaseAscending} from '../collectionPlaylist';
 
 const SORT_SERVER = 'server';
 const SORT_ALPHABETICAL = 'alphabetical';
-const SORT_RELEASE_ASCENDING = 'releaseAscending';
+export const SORT_RELEASE_ASCENDING = 'releaseAscending';
 const SORT_RELEASE_DESCENDING = 'releaseDescending';
 export const SORT_CUSTOM = 'custom';
 

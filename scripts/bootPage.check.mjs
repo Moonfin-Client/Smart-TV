@@ -19,7 +19,9 @@ const legacyHtml = `<!DOCTYPE html>
   <script>try{delete Symbol.prototype[Symbol.toPrimitive]}catch(e){}</script></body>
 </html>
 `
-const modernHtml = `<html><head><script defer src="./assets/index-C.js"></script></head><body><div id="app"></div></body></html>`
+const modernHtml = `<html><head></head><body><div id="app"></div>
+    <script crossorigin id="vite-legacy-polyfill" src="./assets/polyfills-legacy-C.js"></script>
+    <script crossorigin id="vite-legacy-entry" data-src="./assets/index-legacy-D.js">System.import(document.getElementById('vite-legacy-entry').getAttribute('data-src'))</script></body></html>`
 
 const html = combine(legacyHtml, modernHtml, { headFirst: '<script src="$WEBAPIS/webapis/webapis.js"></script>' })
 assert.ok(html.indexOf('webapis.js') < html.indexOf(MODERN_PROBE), 'webapis first, then the probe')
@@ -40,7 +42,11 @@ const run = (modern) => {
 }
 const m = run(true)
 assert.equal(m.bundle, 'modern')
-assert.equal(m.written, '<script src="./assets/index-C.js"></script>')
+assert.equal(
+  m.written,
+  '<script id="vite-legacy-polyfill" src="./assets/polyfills-legacy-C.js"></script>' +
+    `<script id="vite-legacy-entry" data-src="./assets/index-legacy-D.js">System.import(document.getElementById('vite-legacy-entry').getAttribute('data-src'))</script>`
+)
 const l = run(false)
 assert.equal(l.bundle, 'legacy')
 assert.equal(
@@ -62,6 +68,6 @@ assert.ok(!withLoader.includes('__moonfinBundle'))
 assert.equal(withLoader.indexOf(MODERN_PROBE), html.indexOf(MODERN_PROBE) - '<script src="$WEBAPIS/webapis/webapis.js"></script>'.length)
 assert.deepEqual(bootTags(legacyHtml, modernHtml), { modern: m.written, legacy: l.written })
 
-assert.throws(() => combine(legacyHtml.replaceAll('vite-legacy-entry', 'x'), modernHtml), /SystemJS entry/)
-assert.throws(() => combine(legacyHtml, modernHtml.replace('defer ', '')), /one deferred bundle/)
+assert.throws(() => combine(legacyHtml.replaceAll('vite-legacy-entry', 'x'), modernHtml), /legacy index.html has no SystemJS entry/)
+assert.throws(() => combine(legacyHtml, modernHtml.replaceAll('vite-legacy-entry', 'x')), /modern index.html has no SystemJS entry/)
 console.log('bootPage ok')

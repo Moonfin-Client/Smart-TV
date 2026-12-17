@@ -2,16 +2,28 @@
 // section rows. Every number is in 1920x1080 pixels.
 import $L from '../../../services/i18n.js'
 import { cssShift, fontFor } from '../../../ui/text.js'
-import { textWidth, wrapLines } from '../../../ui/components/details/measure.js'
-import { arrange } from '../../../utils/buttonLayout.js'
-import { DETAIL_METADATA } from '../../../utils/detailMetadataLayout.js'
+import { overviewBox, taglineBlock, textWidth, wrapLines } from '../../../ui/components/details/measure.js'
+import { detailMetaLine } from '../../../utils/detailMetaLine.js'
 import { ratingsRow } from '../modern/hero.js'
-import { SEERR_PILL } from '../modern/meta.js'
+import { drawStatusPill, drawStatusPills, statusPillH, statusPillsW, statusPillW } from '../statusPill.js'
 import { drawAnimePills } from '../detailMarks.js'
 import { PILL_H } from '../../../ui/components/player/animePills.js'
+import { scrimFor } from '../../../utils/scrimImage.js'
+import { rgbTriplet } from '../../../ui/themeColor.js'
+import { factsPanel, theme } from '../../../ui/theme.js'
+import { seasonEpisodeCode } from '../../../utils/episodeLabel.js'
 
 export const PAD_TOP = 116
 export const PAD_BOTTOM = 58
+
+const SCRIM = scrimFor((rgb) => [{ to: 'bottom', rgb, stops: [[0, 0.3], [0.3, 0.5], [0.6, 0.85], [0.8, 0.95], [1, 1]] }])
+// An edge-glow theme tints the scrim with its own scrim and surface colors.
+const EDGE_SCRIM = scrimFor((key) => {
+  const [rgb, surface] = key.split('|')
+  return [{ to: 'bottom', rgb, stops: [[0, 0.2], [0.4, 0.55, surface], [0.7, 0.85], [1, 0.95]] }]
+})
+// The backdrop scrim's layers, the same array for the same colors, since the baked scrims are cached by it.
+export const classicScrim = (t) => (t.edgeGlow ? EDGE_SCRIM(`${rgbTriplet(t.scrim)}|${rgbTriplet(t.surface)}`) : SCRIM(rgbTriplet(t.scrim)))
 
 // The content's left edge beside the classic sidebar's rail, Reel and Mosaic's control, or nothing.
 export const classicLeft = (room) => (room === 'rail' ? 174 : room === 'control' ? 120 : 70)
@@ -46,53 +58,32 @@ export const text = (out, k, x, y, str, size, weight, color, extra) => {
 export const rect = (out, r) => out.rects.push({ r: 0, bw: 0, bc: '#00000000', shadow: null, ...r })
 export const img = (out, im) => out.imgs.push({ r: 0, fit: 'cover', color: '#ffffffff', ...im })
 
-// The facts line's pieces, in the viewer's Metadata Row order.
-const metaItems = (d) => {
-  const it = d.item
-  const t = it.Type
-  const isSeries = t === 'Series'
+// The facts line's pieces, in the viewer's Metadata Row order: the rating on a badge, genres split by
+// bullets, no episode numbers, a season's episode count only on its screen, and the file size last.
+const metaItems = (d, seasonScreen) => {
   const out = []
-  if (d.techSize) out.push({ kind: 'text', text: d.techSize })
-  const order = arrange(DETAIL_METADATA, { order: d.settings.detailMetadataOrderTv, hidden: d.settings.hiddenDetailMetadataTv })
-  order.forEach((def) => {
-    switch (def.id) {
-      case 'year':
-        if (d.year) out.push({ kind: 'text', text: String(d.year) })
-        break
-      case 'parentalRating':
-        if (d.officialRating) out.push({ kind: 'badge', text: d.officialRating, fill: 'rating' })
-        break
-      case 'runtimeAndSeasons':
-        if (isSeries && d.seasonCount > 0) out.push({ kind: 'text', text: `${d.seasonCount} ${d.seasonCount !== 1 ? $L('Seasons') : $L('Season')}` })
-        else if (d.runtime && !isSeries) {
-          out.push({ kind: 'text', text: d.runtime })
-          if (d.endsAt) out.push({ kind: 'text', text: d.endsAt })
-        }
-        break
-      case 'status':
-        if (isSeries && (it.Status === 'Continuing' || it.Status === 'Ended')) {
-          out.push({ kind: 'badge', text: it.Status === 'Continuing' ? $L('Continuing') : $L('Ended'), fill: it.Status === 'Continuing' ? 'continuing' : 'ended' })
-        }
-        break
-      case 'upcomingEpisodeDate':
-        if (d.upcoming) out.push({ kind: 'badge', text: d.upcoming, fill: 'upcoming', icon: true })
-        break
-      case 'genres':
-        if (d.genres.length) out.push({ kind: 'text', text: d.genres.slice(0, 3).join(' • ') })
-        break
-      case 'seerrAvailability':
-        if (d.seerr && d.seerr.statusPills && d.seerr.statusPills.length) {
-          out.push({ kind: 'seerr', pills: d.seerr.statusPills.map((p) => ({ text: p.text, ...(SEERR_PILL[p.color] || SEERR_PILL.gray) })) })
-        }
-        break
-      default:
-    }
+  detailMetaLine({
+    item: d.item, order: d.settings.detailMetadataOrderTv, hidden: d.settings.hiddenDetailMetadataTv, year: d.year, officialRating: d.officialRating,
+    runtime: d.runtime, endsAt: d.endsAt, seasonCount: d.seasonCount, episodeCount: seasonScreen ? d.lists.episodes.length : 0, genres: d.genres,
+    upcoming: d.upcoming, seerr: d.seerr && d.seerr.statusPills,
+  }).forEach((p) => {
+    if (p.id === 'parentalRating') out.push({ kind: 'badge', text: p.text })
+    else if (p.id === 'seasons') out.push({ kind: 'text', text: `${p.count} ${p.count !== 1 ? $L('Seasons') : $L('Season')}` })
+    else if (p.id === 'episodes') out.push({ kind: 'text', text: `${p.count} ${p.count !== 1 ? $L('Episodes') : $L('Episode')}` })
+    else if (p.id === 'genres') out.push({ kind: 'text', text: p.genres.join(' • ') })
+    else if (p.id === 'runtime') out.push({ kind: 'text', text: p.text })
+    else if (p.id !== 'episode') out.push(p)
   })
+  if (d.techSize) out.push({ kind: 'text', text: d.techSize })
   return out
 }
 
-// The upcoming badge keeps its blue on every theme.
-const BADGE_FILL = { rating: null, continuing: '#2e7d32ff', ended: '#b71c1cff', upcoming: '#00a4dcff' }
+// The season screen's facts line at x0, y, wrapping at w. Returns its height.
+export const seasonMetaLine = (out, d, x0, y, w, t) => {
+  const items = placeInfoItems(metaItems(d, true), w)
+  if (items.placed.length) drawInfoItems(out, items.placed, x0, y, t)
+  return items.h
+}
 
 // Each item after the first is led by a bullet, wrapped with 6px between lines.
 // Returns the items placed relative to the block's top left, and its size.
@@ -104,12 +95,10 @@ const placeInfoItems = (items, maxW) => {
     let h = 33
     if (p.kind === 'text') w = textWidth(p.text, 17, 'bold')
     else if (p.kind === 'badge') {
-      w = 18 + textWidth(p.text, 16, p.fill === 'rating' ? 'medium' : 'bold') + (p.icon ? 22 : 0)
+      w = 18 + textWidth(p.text, 16, 'medium')
       h = 39
-    } else {
-      w = p.pills.reduce((sum, pill, j) => sum + (j ? 12 : 0) + 32 + textWidth(pill.text, 19, 'bold'), 0)
-      h = 47
-    }
+    } else if (p.kind === 'pill') w = statusPillW(p.pill)
+    else w = statusPillsW(p.pills)
     return { p, lead, w, h }
   })
   const lines = []
@@ -152,23 +141,10 @@ const drawInfoItems = (out, placed, x0, y0, t) => {
     const p = it.p
     if (p.kind === 'text') text(out, k, x, y, p.text, 17, 'bold', t.os(0.9))
     else if (p.kind === 'badge') {
-      const fill = p.fill === 'rating' ? t.os(0.15) : BADGE_FILL[p.fill]
-      rect(out, { k: `${k}r`, x, y, w: it.w, h: 39, r: t.isPixel ? 0 : 6, color: fill })
-      let tx = x + 9
-      if (p.icon) {
-        img(out, { k: `${k}i`, x: tx, y: y + 11.5, w: 16, h: 16, src: 'icons/d/calendar.webp', color: '#ffffffff' })
-        tx += 22
-      }
-      text(out, k, tx, y + 3, p.text, 16, p.fill === 'rating' ? 'medium' : 'bold', p.fill === 'rating' ? t.os(0.9) : '#ffffffff')
-    } else {
-      let px = x
-      p.pills.forEach((pill, j) => {
-        const pw = 32 + textWidth(pill.text, 19, 'bold')
-        rect(out, { k: `${k}p${j}`, x: px, y, w: pw, h: 47, r: 9, color: pill.fill, bw: 1, bc: pill.border })
-        text(out, `${k}t${j}`, px + 16, y + 7, pill.text, 19, 'bold', pill.ink)
-        px += pw + 12
-      })
-    }
+      rect(out, { k: `${k}r`, x, y, w: it.w, h: 39, r: t.isPixel ? 0 : 6, color: t.os(0.15) })
+      text(out, k, x + 9, y + 3, p.text, 16, 'medium', t.os(0.9))
+    } else if (p.kind === 'pill') drawStatusPill(out, k, x, y + (it.h - statusPillH()) / 2, p.pill)
+    else drawStatusPills(out, `${k}p`, x, y + (it.h - statusPillH()) / 2, p.pills)
   })
 }
 
@@ -214,11 +190,11 @@ const infoColumn = (out, d, x0, top, w, t) => {
       text(out, 'series', x, at + 3, it.SeriesName, 23, 'medium', t.os(0.7))
       x += textWidth(it.SeriesName, 23, 'medium') + 12
     }
-    if (it.ParentIndexNumber !== undefined && it.IndexNumber !== undefined) {
-      const label = `S${it.ParentIndexNumber} E${it.IndexNumber}`
+    const label = seasonEpisodeCode(it)
+    if (label) {
       const pw = 24 + textWidth(label, 16, 'bold')
-      // Neon Pulse edges it in pink.
-      rect(out, { k: 'epPill', x, y: at, w: pw, h: 39, r: t.isPixel ? 0 : 17, color: t.os(0.15), ...(t.neon ? { bw: 1, bc: '#ff2e9280' } : null) })
+      // An edge-glow theme edges it in its accent.
+      rect(out, { k: 'epPill', x, y: at, w: pw, h: 39, r: t.isPixel ? 0 : 17, color: t.os(0.15), ...(t.edgeGlow ? { bw: 1, bc: t.accentA(0.5) } : null) })
       text(out, 'epNum', x + 12, at + 3, label, 16, 'bold', t.os(0.9))
     }
   }
@@ -250,8 +226,8 @@ const infoColumn = (out, d, x0, top, w, t) => {
       const cx = x0 + (sameLine && items.placed.length ? items.w : 0)
       const cy = at + (sameLine ? 0 : textBox) + 9
       chips.placed.forEach((c, i) => {
-        rect(out, { k: `chip${i}`, x: cx + c.x, y: cy + c.y, w: c.w, h: 43, r: 6, color: '#00000001', bw: 1, bc: '#ffffff4d' })
-        text(out, `chipT${i}`, cx + c.x + 13, cy + c.y + 5, c.label, 16, 'bold', '#ffffffcc')
+        rect(out, { k: `chip${i}`, x: cx + c.x, y: cy + c.y, w: c.w, h: 43, r: 6, color: '#00000001', bw: 1, bc: theme().os(0.3) })
+        text(out, `chipT${i}`, cx + c.x + 13, cy + c.y + 5, c.label, 16, 'bold', theme().os(0.8))
       })
     }
   }
@@ -274,18 +250,15 @@ const infoColumn = (out, d, x0, top, w, t) => {
     mb = -6
   }
 
-  if (!d.hideDescription) {
-    if (d.tagline) {
-      const lines = wrapLines(`“${d.tagline}”`, 20, 'regular', w)
-      const at = place(9, lines.length * 28, 12)
-      lines.forEach((ln, i) => text(out, `tagline${i}`, x0, at + i * 28, ln, 20, 'regular', t.os(0.7), { lh: 28, italic: true }))
-    }
-    if (d.overview) {
-      const box = overviewBox(d.overview, w)
-      // An opened box grows the header, which pushes the poster and everything under it down.
-      const at = place(12, overviewH(box, Boolean(d.overviewExpanded)), 0)
-      d.overviewAt = { x: x0, y: at, box }
-    }
+  if (d.tagline) {
+    const tag = taglineBlock(`“${d.tagline}”`, 20, 28, w)
+    tag.draw(out, x0, place(9, tag.h, 12), t.os(0.7))
+  }
+  if (!d.hideDescription && d.overview) {
+    const box = overviewBox(d.overview, 20, w, 4, Boolean(d.overviewExpanded))
+    // An opened box grows the header, which pushes the poster and everything under it down.
+    const at = place(12, overviewH(box, Boolean(d.overviewExpanded)), 0)
+    d.overviewAt = { x: x0, y: at, box }
   }
   return y + mb - top
 }
@@ -293,12 +266,6 @@ const infoColumn = (out, d, x0, top, w, t) => {
 // The overview: 20px at 1.4, plain when it fits four lines, else a box with 17px of padding and
 // Read More under it.
 const OV_LH = 28
-const overviewBox = (prose, width) => {
-  const plain = wrapLines(prose, 20, 'regular', width).length
-  const canToggle = plain > 4
-  const textW = canToggle ? width - 36 : width
-  return { canToggle, textW, lines: canToggle ? wrapLines(prose, 20, 'regular', textW).length : plain, width }
-}
 export const overviewH = (box, expanded) => {
   if (!box.canToggle) return box.lines * OV_LH
   const full = 36 + box.lines * OV_LH + 12 + 33
@@ -310,7 +277,7 @@ export const poster = (out, d, x, y, w, h, t, round = 12) => {
   const r = t.isPixel ? 0 : round
   rect(out, { k: 'posterBg', x, y, w, h, r, color: d.posterBg || t.os(0.05), shadow: d.posterShadow || { color: '#00000080', x: 0, y: 8, blur: 32, spread: 0 } })
   if (d.posterUrl) img(out, { k: 'poster', x, y, w, h, r, src: d.posterUrl })
-  else img(out, { k: 'posterPh', x: x + (w - 64) / 2, y: y + (h - 64) / 2, w: 64, h: 64, src: d.posterIcon || 'icons/d/movieOutlined.webp', color: '#ffffff26' })
+  else img(out, { k: 'posterPh', x: x + (w - 64) / 2, y: y + (h - 64) / 2, w: 64, h: 64, src: d.posterIcon || 'icons/d/movieOutlined.webp', color: theme().os(0.15) })
   const ud = d.item.UserData || {}
   if (ud.IsFavorite) badgeDot(out, 'posterFav', x + 8, y + 8, 30, t.recordingActive, 'icons/cls_heart.webp', 16, t.onBadge)
   if (ud.Played) badgeDot(out, 'posterWatched', x + w - 8 - 30, y + 8, 30, t.badgeWatched, 'icons/cls_check_compact.webp', 16, t.onBadge)
@@ -397,14 +364,15 @@ export const metadataCells = (item, showsCrew, showsStudios) => {
 }
 
 export const layoutMetadata = (out, cells, left, contentW, top) => {
-  rect(out, { k: 'metaBox', x: left, y: top, w: contentW, h: 100, r: 12, color: '#ffffff08', bw: 1, bc: '#ffffff0f' })
+  const t = theme()
+  rect(out, { k: 'metaBox', x: left, y: top, w: contentW, h: 100, r: 12, ...factsPanel() })
   const cw = (contentW - 2) / cells.length
   cells.forEach((c, i) => {
     const x = left + 1 + i * cw
-    if (i < cells.length - 1) rect(out, { k: `metaSep${i}`, x: Math.round(x + cw - 1), y: top + 1, w: 1, h: 98, color: '#ffffff26' })
-    text(out, `metaL${i}`, x + 20, top + 15, String(c.label).toUpperCase(), 15, 'bold', '#ffffff66', { ls: 0.5 })
+    if (i < cells.length - 1) rect(out, { k: `metaSep${i}`, x: Math.round(x + cw - 1), y: top + 1, w: 1, h: 98, color: t.outlinePanels ? t.accentA(0.8) : t.os(0.15) })
+    text(out, `metaL${i}`, x + 20, top + 15, String(c.label).toUpperCase(), 15, 'bold', theme().os(0.4), { ls: 0.5 })
     const vw = cw - 40 - (i < cells.length - 1 ? 1 : 0)
-    text(out, `metaV${i}`, x + 20, top + 52, clip(c.value, 19, 'regular', vw), 19, 'regular', '#ffffffd9', { maxw: vw + 20 })
+    text(out, `metaV${i}`, x + 20, top + 52, clip(c.value, 19, 'regular', vw), 19, 'regular', theme().os(0.85), { maxw: vw + 20 })
   })
   return 100
 }

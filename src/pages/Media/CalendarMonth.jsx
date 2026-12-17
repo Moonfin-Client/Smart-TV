@@ -6,7 +6,7 @@ import CalMessage from '../../ui/components/calendar/CalMessage.jsx'
 import { keyed } from '../../ui/components/library/pageKit.js'
 import { fontFor, uiFont } from '../../ui/text.js'
 import { hex } from '../../ui/color.js'
-import { navOnLeft } from '../../ui/theme.js'
+import { navOnLeft, theme } from '../../ui/theme.js'
 import { reactive } from '../../state/reactive.js'
 import * as settings from '../../state/settings.js'
 import { getStore } from '../../state/store.js'
@@ -224,12 +224,12 @@ export default function CalendarMonth(props) {
       inset,
       today,
       todayColor: look.accent,
-      bg: selected ? look.accentA(0.2) : inMonth ? '#ffffff0d' : '#ffffff05',
+      bg: selected ? look.accentA(0.2) : inMonth ? theme().os(0.05) : theme().os(0.02),
       number: String(d.getDate()),
       numberFont: uiFont('bold'),
       numberY: lineY(padTop, numLh, dp(15)),
       // The picked cell is tinted with the accent already.
-      numberColor: !inMonth ? '#ffffff4d' : today && !selected ? look.accent : '#fffffff2',
+      numberColor: !inMonth ? theme().os(0.3) : today && !selected ? look.accent : theme().os(0.95),
       // At most one NEW tag per cell, pushed right but never over the day's number.
       tag: { on: hasPremiere(entries, look.badges), label: tagLabel, font: uiFont('bold'), x: Math.max(dp(8) + textWidth(String(d.getDate()), dp(15), 'bold'), innerW - dp(8) - tagW), y: padTop + (numLh - tagH) / 2, w: tagW, h: tagH, ty: lineY(dp(2), tagLh, tagSize), color: look.accent, fill: look.accentA(0.18) },
       // Each entry is clipped where the cell's padding starts, as the cell's overflow cuts it.
@@ -244,7 +244,7 @@ export default function CalendarMonth(props) {
         title: fitLine(e.title, dp(12), 'regular', innerW - dp(8) * 2 - dp(3) - dp(5)),
         font: fontFor(e.title),
         ty: lineY(0, entryLh, dp(12)),
-        color: inMonth ? '#ffffffd9' : '#ffffff59',
+        color: inMonth ? theme().os(0.85) : theme().os(0.35),
       })),
       more: more > 0 ? $L('+{count} more').replace('{count}', String(more)) : '',
       moreFont: uiFont(),
@@ -380,12 +380,37 @@ export default function CalendarMonth(props) {
     const mid = b.x + b.w / 2 - my.at.left
     return Math.max(0, Math.min(6, Math.floor(mid / my.grid.colW)))
   }
+  // The Magic Remote's cursor (app/pointer.js). The buttons and Retry take focus on hover. A day
+  // changes the list beside the grid, so the cursor only rings a day (crossing the grid to the list
+  // would change it) and a click picks it. The list centers its focused row, so a row too rings and
+  // a click focuses it and opens it. Hover also takes focus back from the nav.
+  const point = (fn) => {
+    if (!my.s) return
+    batch(fn)
+    if (!has() && root) root.setFocus()
+  }
+  const gridBox = () => {
+    const list = my.cells || []
+    if (!list.length) return { x: 0, y: 0, w: 0, h: 0 }
+    const x = Math.min(...list.map((c) => c.x))
+    const y = Math.min(...list.map((c) => c.y))
+    return { x, y, w: Math.max(...list.map((c) => c.x + c.w)) - x, h: Math.max(...list.map((c) => c.y + c.h)) - y }
+  }
+  const pointDay = (i) => {
+    if (my.s && !st.message && my.days[i]) point(() => focusCellAt(i))
+    return false
+  }
+  const pointRow = (i) => {
+    if (!my.s || !st.rows[i]) return false
+    point(() => focusPanelRow(i))
+    return true
+  }
   const key = (fn) => () => {
     if (my.s) batch(fn)
     return true
   }
 
-  const sig = createMemo(lookKey)
+  const sig = createMemo(() => lookKey(props.prefs))
   createEffect(on(sig, () => my.data && load(false), { defer: true }))
   createEffect(
     on(
@@ -490,7 +515,7 @@ export default function CalendarMonth(props) {
         if (e) calendarActions(router, my.s).select(e)
       })}
     >
-      <text fontFamily={st.titleFont} fontSize={50.09} x={st.pl} y={st.titleY} letterSpacing={0.42} color="#ffffff">
+      <text fontFamily={st.titleFont} fontSize={50.09} x={st.pl} y={st.titleY} letterSpacing={0.42} color={theme().onSurface}>
         {st.title}
       </text>
       <view>
@@ -498,7 +523,21 @@ export default function CalendarMonth(props) {
           {(k) => {
             const b = buttons.item(k)
             return (
-              <CalPill x={b().x} y={b().y} p={b()} focused={st.zone === 'header' && st.btnAt === b().at && has()} ring={st.ring} fill={st.fill} ink={st.ink} />
+              <CalPill
+                x={b().x}
+                y={b().y}
+                p={b()}
+                focused={st.zone === 'header' && st.btnAt === b().at && has()}
+                ring={st.ring}
+                fill={st.fill}
+                ink={st.ink}
+                onPointerOver={() =>
+                  point(() => {
+                    st.zone = 'header'
+                    st.btnAt = b().at
+                  })
+                }
+              />
             )
           }}
         </For>
@@ -508,7 +547,7 @@ export default function CalendarMonth(props) {
           {(k) => {
             const w = weekdays.item(k)
             return (
-              <text fontFamily={w().font} fontSize={20.03} x={w().x} y={w().y} mountX={0.5} letterSpacing={0.42} color="#ffffff8c">
+              <text fontFamily={w().font} fontSize={20.03} x={w().x} y={w().y} mountX={0.5} letterSpacing={0.42} color={theme().os(0.55)}>
                 {w().label}
               </text>
             )
@@ -531,7 +570,7 @@ export default function CalendarMonth(props) {
                       {c().tag.label}
                     </text>
                   </view>
-                  <text fontFamily={c().moreFont} fontSize={18.37} x={13.36} y={c().moreY} maxWidth={c().moreW} letterSpacing={0.42} color="#ffffff8c">
+                  <text fontFamily={c().moreFont} fontSize={18.37} x={13.36} y={c().moreY} maxWidth={c().moreW} letterSpacing={0.42} color={theme().os(0.55)}>
                     {c().more}
                   </text>
                 </view>
@@ -565,20 +604,41 @@ export default function CalendarMonth(props) {
         border={{ width: 3, color: hex(st.ring) }}
         alpha={st.zone === 'grid' && has() && !st.message ? 1 : 0}
       />
+      <view
+        x={st.cells.length ? gridBox().x : 0}
+        y={st.cells.length ? gridBox().y : 0}
+        width={st.cells.length ? gridBox().w : 0}
+        height={st.cells.length ? gridBox().h : 0}
+        pointerItems={() => {
+          const box = gridBox()
+          return (my.cells || []).map((c) => ({ x: c.x - box.x, y: c.y - box.y, w: c.w, h: c.h }))
+        }}
+        pointerItemRing={16.7}
+        onPointerItemClick={(_, i) => pointDay(i)}
+      />
       <view>
         <Show when={st.message}>
-          {(m) => <CalMessage m={m()} retryFocused={st.zone === 'retry' && has()} ring={st.ring} fill={st.fill} ink={st.ink} />}
+          {(m) => (
+            <CalMessage
+              m={m()}
+              retryFocused={st.zone === 'retry' && has()}
+              ring={st.ring}
+              fill={st.fill}
+              ink={st.ink}
+              onPointerRetry={() => point(() => (st.zone = 'retry'))}
+            />
+          )}
         </Show>
       </view>
 
       <view x={st.panel.x} y={st.pt}>
-        <text fontFamily={st.panel.nameFont} fontSize={33.39} y={st.panel.nameY} letterSpacing={0.42} color="#ffffff">
+        <text fontFamily={st.panel.nameFont} fontSize={33.39} y={st.panel.nameY} letterSpacing={0.42} color={theme().onSurface}>
           {st.panel.name}
         </text>
-        <text fontFamily={st.panel.dateFont} fontSize={23.37} y={st.panel.dateY} letterSpacing={0.42} color="#ffffff8c">
+        <text fontFamily={st.panel.dateFont} fontSize={23.37} y={st.panel.dateY} letterSpacing={0.42} color={theme().os(0.55)}>
           {st.panel.date}
         </text>
-        <text fontFamily={st.panel.dateFont} fontSize={23.37} x={st.panel.w / 2} y={st.panel.emptyY} mountX={0.5} letterSpacing={0.42} color="#ffffff99">
+        <text fontFamily={st.panel.dateFont} fontSize={23.37} x={st.panel.w / 2} y={st.panel.emptyY} mountX={0.5} letterSpacing={0.42} color={theme().os(0.6)}>
           {st.panel.empty}
         </text>
         <view y={st.panel.listTop} width={st.panel.w} height={st.panel.listH} clipping>
@@ -599,6 +659,13 @@ export default function CalendarMonth(props) {
               color={CLEAR}
               border={{ width: 3, color: hex(st.ring) }}
               alpha={st.zone === 'panel' && has() ? 1 : 0}
+            />
+            <view
+              width={st.panel.w}
+              height={Math.max(st.panel.listH, st.panelH)}
+              pointerItems={() => st.rows.map((r) => ({ x: 0, y: r.y, w: st.panel.w, h: r.h }))}
+              pointerItemRing={16.7}
+              onPointerItemClick={(_, i) => pointRow(i)}
             />
           </view>
         </view>

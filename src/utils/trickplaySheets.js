@@ -23,6 +23,14 @@ export const trickplayTile = (info, positionMs) => {
 	};
 };
 
+// A tile's crop on a sheet that decoded at `scale` of its size, inside the tile's own edges so no neighbor shows.
+export const scaleTile = (tile, scale) => {
+	if (scale === 1) return tile;
+	const x = Math.ceil(tile.x * scale);
+	const y = Math.ceil(tile.y * scale);
+	return {x, y, width: Math.floor((tile.x + tile.width) * scale) - x, height: Math.floor((tile.y + tile.height) * scale) - y};
+};
+
 // The sheets the next few scrub steps land on, from where the scrub is now, so they're already
 // loaded when it gets there. A set, since neighboring steps usually share a sheet.
 export const planSeekSheetIndexes = ({info, positionMs, durationMs, stepMs, forward}) => {

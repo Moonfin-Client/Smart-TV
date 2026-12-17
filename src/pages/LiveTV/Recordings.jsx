@@ -1,12 +1,11 @@
 import $L from '../../services/i18n.js'
-import { For, Show, batch, createEffect, createSelector, on, onCleanup, onMount } from 'solid-js'
+import { For, Show, batch, createEffect, createMemo, createSelector, on, onCleanup, onMount } from 'solid-js'
 import GuidePopup from '../../ui/components/livetv/GuidePopup.jsx'
 import Spinner from '../../ui/components/Spinner.jsx'
 import IncompleteBadge from '../../ui/components/home/IncompleteBadge.jsx'
 import { keyed } from '../../ui/components/library/pageKit.js'
-import { NEON_GLOW } from '../../ui/components/library/libraryChrome.js'
-import { cssShift, displayFont, fontFor, normalShift, textWidth, uiFont } from '../../ui/text.js'
-import { activeThemeId } from '../../ui/theme.js'
+import { cssShift, displayFont, displaySpacing, fontFor, hasDisplayFace, normalShift, textWidth, uiFont } from '../../ui/text.js'
+import { theme, themeColorKey } from '../../ui/theme.js'
 import { hex } from '../../ui/color.js'
 import { reactive } from '../../state/reactive.js'
 import { getStore, toast } from '../../state/store.js'
@@ -42,18 +41,24 @@ const LANE_H = 244 + 2 * CARD_ROOM
 const RAIL_H = 18 + LH + 12 + LANE_H
 const CARD_STEP = 318
 const COVER = { resizeMode: { type: 'cover' } }
-const RING = { width: 3, color: hex('#ffffff') }
 // The owner badge's pictures: the user's own ringed in the accent cyan, which never reads as focus here,
 // and everyone else's thinly outlined so a dark picture still shows on dark artwork.
-const ME_RING = { width: 3, color: hex('#00a4dc') }
-const OWNER_RING = { width: 1.5, color: hex('#ffffff80') }
-// Under Neon Pulse the titles take the display face and glow pink, the subtitles turn cyan and the
-// focus ring is pink.
-const neonOn = () => activeThemeId(settings.all()) === 'neon_pulse'
-const NEON_RING = { width: 3, color: hex('#ff2e92') }
-// The dialog titles get the same look, and their subtitles turn cyan.
-const neonTitle = () =>
-  neonOn() ? { measure: 'neon-display-bold', font: (ln) => displayFont('bold', ln), color: '#ff2e92', spacing: 0.4, shadow: NEON_GLOW } : null
+// The titles take the theme's display face, spacing and text glow, accent titles put them in the
+// accent and the subtitles in accentSecondary, and an edge-glow theme rings focus in the focus color.
+const titleInk = () => (theme().accentTitles ? theme().accent : theme().onSurface)
+const subInk = (plain) => (theme().accentTitles ? theme().accentSecondary : plain)
+const ring = () => (theme().edgeGlow ? { width: theme().edgeRingW, color: hex(theme().focus) } : { width: 3, color: hex(theme().focus) })
+// The dialog titles get the same look.
+const themedTitle = () => {
+  const face = hasDisplayFace()
+  return {
+    measure: face ? displayFont('bold') : 'regular',
+    font: (ln) => (face ? displayFont('bold', ln) : fontFor(ln, 'regular')),
+    color: titleInk(),
+    spacing: displaySpacing(),
+    shadow: theme().titleGlow || undefined,
+  }
+}
 
 // A canceled, finished or failed timer, or one whose showing is over, has nothing left to record.
 const HIDDEN_TIMER_STATUSES = ['Cancelled', 'Completed', 'Error']
@@ -319,8 +324,8 @@ export default function Recordings(props) {
     k: `${ri}-${it.payload.Id}`, fk: `${ri}-${ci}`, c: ci, x: 90 + ci * CARD_STEP - my.scrollX[ri],
     // The card is as tall as its lines: the 168 thumb, 8 and a 33 title line, then 2 and a 33 subtitle line.
     h: it.sub ? 244 : 209,
-    image: it.image, series: !!it.series, icon: it.series ? 'icons/smart_record.webp' : 'icons/dvr.webp', iconColor: it.series ? '#ffffff26' : '#ffffff33',
-    title: it.title || '', titleFont: neonOn() ? displayFont('bold', it.title || '') : fontFor(it.title || '', 'medium'), tShift: cssShift(20),
+    image: it.image, series: !!it.series, icon: it.series ? 'icons/smart_record.webp' : 'icons/dvr.webp', iconColor: it.series ? theme().os(0.15) : theme().os(0.2),
+    title: it.title || '', titleFont: hasDisplayFace() ? displayFont('bold', it.title || '') : fontFor(it.title || '', 'medium'), tShift: cssShift(20),
     sub: it.sub || '', subFont: fontFor(it.sub || ''), sShift: cssShift(16),
     incomplete: it.kind === 'recording' && !!incompleteRecordingFor(it.payload.Id),
   })
@@ -419,22 +424,22 @@ export default function Recordings(props) {
       if (incomplete && canKeepAsComplete()) buttons.push({ id: 'keep', label: $L('Keep as Complete'), ...BTN() })
       buttons.push({ id: 'delete', label: $L('Delete'), ...REC_DANGER() }, { id: 'close', label: $L('Close'), ...BTN() })
       m = popupModel({
-        width: 840, title: item.Name || '', titleStyle: neonTitle(), titleGap: 18, buttons,
+        width: 840, title: item.Name || '', titleStyle: themedTitle(), titleGap: 18, buttons,
         body: (ctx) => {
           let y = 0
-          if (item.EpisodeTitle) y = addText(ctx, 'sub', y, item.EpisodeTitle, { size: 21, color: neonOn() ? '#00e5ff' : '#ffffffb3' })
-          if (item.Overview) y = addText(ctx, 'ov', y + 12, item.Overview, { size: 20, lh: 30, color: '#ffffff99' })
+          if (item.EpisodeTitle) y = addText(ctx, 'sub', y, item.EpisodeTitle, { size: 21, color: subInk(theme().os(0.7)) })
+          if (item.Overview) y = addText(ctx, 'ov', y + 12, item.Overview, { size: 20, lh: 30, color: theme().os(0.6) })
           const meta = joinParts(item.ChannelName, item.RunTimeTicks ? formatDuration(item.RunTimeTicks) : '')
-          y = addText(ctx, 'meta', y + 12, meta || ' ', { size: 18, color: '#ffffff80' })
+          y = addText(ctx, 'meta', y + 12, meta || ' ', { size: 18, color: theme().os(0.5) })
           return incomplete ? addText(ctx, 'inc', y + 12, incomplete, { size: 18, weight: 'bold', color: '#e0a33c' }) : y
         },
       })
       m.focus = 'play'
     } else if (kind === 'timer') {
       m = popupModel({
-        width: 700, bg: '#1a1a2e', title: $L('Cancel Recording?'), titleStyle: neonTitle(), titleGap: 18,
+        width: 700, bg: theme().darkFill('#1a1a2e', theme().surface), title: $L('Cancel Recording?'), titleStyle: themedTitle(), titleGap: 18,
         buttons: [{ id: 'no', label: $L('No'), ...BTN() }, { id: 'yes', label: $L('Yes, Cancel'), ...REC_DANGER() }],
-        body: (ctx) => addText(ctx, 'q', 0, $L('Cancel scheduled recording of "{name}"?').replace('{name}', item.Name || ''), { size: 21, color: '#ffffffcc' }),
+        body: (ctx) => addText(ctx, 'q', 0, $L('Cancel scheduled recording of "{name}"?').replace('{name}', item.Name || ''), { size: 21, color: theme().os(0.8) }),
       })
       // No is the default so a stray OK can't cancel anything.
       m.focus = 'no'
@@ -443,17 +448,17 @@ export default function Recordings(props) {
       const offerJoin = !!my.mine && isMine('series', item.Id) === false
       const line = my.mine ? ownerLineText(othersOf('series', item.Id)) : ''
       m = popupModel({
-        width: 700, bg: '#1a1a2e', title: item.Name || '', titleStyle: neonTitle(), titleGap: 18,
+        width: 700, bg: theme().darkFill('#1a1a2e', theme().surface), title: item.Name || '', titleStyle: themedTitle(), titleGap: 18,
         buttons: [
           { id: 'close', label: $L('Close'), ...BTN() },
           offerJoin ? { id: 'joinSeries', label: $L('Add Series to My Recordings'), ...BTN() } : { id: 'settings', label: $L('Series Settings'), ...BTN() },
           { id: 'cancelSeries', label: $L('Cancel Series Recording'), ...REC_DANGER() },
         ],
-        body: line ? (ctx) => addText(ctx, 'owners', 0, line, { size: 21, color: '#ffffffb3' }) : undefined,
+        body: line ? (ctx) => addText(ctx, 'owners', 0, line, { size: 21, color: theme().os(0.7) }) : undefined,
       })
       m.focus = 'close'
     } else if (kind === 'seriesChoice') {
-      m = seriesPopup(seriesChoiceOf(item), neonTitle())
+      m = seriesPopup(seriesChoiceOf(item), themedTitle())
     }
     st.popup = m
     if (popupRef) popupRef.setFocus()
@@ -543,6 +548,14 @@ export default function Recordings(props) {
     }
   }
 
+  // The Magic Remote's cursor (app/pointer.js): a pill takes focus on hover. Focus scrolls the rails
+  // to a card, so the cursor rings a card and a click focuses it and opens it.
+  const pointPill = (i) => !st.popup && !(st.zone === 'pills' && st.pillCur === i) && focusPills(i)
+  const pointCard = (ri, ci) => {
+    if (st.popup || !my.lanes[ri]) return false
+    focusCard(ri, ci)
+    return true
+  }
   const enterKey = () => {
     if (st.zone === 'none') return
     if (st.zone === 'lost') return focusCard(st.rail, st.col)
@@ -591,6 +604,7 @@ export default function Recordings(props) {
     if (root && active()) root.setFocus()
   })
   createEffect(on(active, (on) => on && enter(), { defer: true }))
+  createEffect(on(createMemo(themeColorKey), () => !st.loading && build(), { defer: true }))
   onCleanup(() => {
     if (offIncomplete) offIncomplete()
     if (offOwners) offOwners()
@@ -601,7 +615,7 @@ export default function Recordings(props) {
       ref={root}
       width={1920}
       height={1080}
-      color="#000000"
+      color={theme().darkFill('#000000')}
       forwardFocus={() => {
         if (!st.popup || !popupRef) return false
         popupRef.setFocus()
@@ -617,33 +631,33 @@ export default function Recordings(props) {
       <Spinner x={928} y={508} size={64} alpha={st.loading ? 1 : 0} />
       <view alpha={st.loading ? 0 : 1}>
         <text
-          fontFamily={neonOn() ? displayFont('bold') : uiFont('bold')}
+          fontFamily={hasDisplayFace() ? displayFont('bold') : uiFont('bold')}
           fontSize={39}
           x={36}
-          y={neonOn() ? 35.5 : 37 + 3.5}
+          y={hasDisplayFace() ? 35.5 : 37 + 3.5}
           lineHeight={33}
-          letterSpacing={neonOn() ? 0.4 : 0}
-          color={neonOn() ? '#ff2e92' : '#ffffff'}
-          textShadow={neonOn() ? NEON_GLOW : undefined}
+          letterSpacing={displaySpacing()}
+          color={titleInk()}
+          textShadow={theme().titleGlow || undefined}
         >
           {$L('Recordings')}
         </text>
-        <view x={st.track ? st.track.x : 0} y={29.5} width={st.track ? st.track.w : 0} height={48} borderRadius={30} color="#ffffff1a" alpha={st.track ? 1 : 0} />
+        <view x={st.track ? st.track.x : 0} y={29.5} width={st.track ? st.track.w : 0} height={48} borderRadius={30} color={theme().os(0.1)} alpha={st.track ? 1 : 0} />
         <view>
           <For each={pills.keys()}>
             {(k) => {
               const p = pills.item(k)
               return (
-                <view x={p().x} y={p().y} width={p().w} height={p().h}>
+                <view x={p().x} y={p().y} width={p().w} height={p().h} onPointerOver={() => pointPill(p().i)}>
                   <view
                     width={p().w}
                     height={p().h}
                     borderRadius={30}
-                    color={p().on ? '#00a4dcb3' : p().quiet ? '#00000000' : '#ffffff1a'}
+                    color={p().on ? theme().accentA(0.7) : p().quiet ? '#00000000' : theme().os(0.1)}
                     alpha={pillOn(p().i) ? 0 : 1}
                   />
-                  <view width={p().w} height={p().h} borderRadius={30} color="#00a4dc" alpha={pillOn(p().i) ? 1 : 0} />
-                  <text fontFamily={font} fontSize={20} x={21} y={p().ty} lineHeight={1} color={p().on || pillOn(p().i) ? '#ffffff' : '#ffffffcc'}>
+                  <view width={p().w} height={p().h} borderRadius={30} color={theme().accent} alpha={pillOn(p().i) ? 1 : 0} />
+                  <text fontFamily={font} fontSize={20} x={21} y={p().ty} lineHeight={1} color={p().on || pillOn(p().i) ? theme().onAccent : theme().os(0.8)}>
                     {p().label}
                   </text>
                 </view>
@@ -651,10 +665,10 @@ export default function Recordings(props) {
             }}
           </For>
         </view>
-        <view x={1815} y={30} width={69} height={47}>
-          <view width={69} height={47} borderRadius={30} color="#ffffff1a" alpha={pillOn(3) ? 0 : 1} />
-          <view width={69} height={47} borderRadius={30} color="#00a4dc" alpha={pillOn(3) ? 1 : 0} />
-          <view x={21} y={10} width={27} height={27} src="icons/arrow_back.webp" color={pillOn(3) ? '#ffffff' : '#ffffffcc'} />
+        <view x={1815} y={30} width={69} height={47} onPointerOver={() => pointPill(3)}>
+          <view width={69} height={47} borderRadius={30} color={theme().os(0.1)} alpha={pillOn(3) ? 0 : 1} />
+          <view width={69} height={47} borderRadius={30} color={theme().accent} alpha={pillOn(3) ? 1 : 0} />
+          <view x={21} y={10} width={27} height={27} src="icons/arrow_back.webp" color={pillOn(3) ? theme().onAccent : theme().os(0.8)} />
         </view>
 
         <view y={BODY_Y} width={1920} height={BODY_H} clipping>
@@ -669,7 +683,7 @@ export default function Recordings(props) {
                 {(k) => {
                   const rt = railTitles.item(k)
                   return (
-                    <text fontFamily={rt().font} fontSize={27} x={90} y={rt().y} lineHeight={33} color="#ffffff">
+                    <text fontFamily={rt().font} fontSize={27} x={90} y={rt().y} lineHeight={33} color={theme().onSurface}>
                       {rt().text}
                     </text>
                   )
@@ -697,8 +711,10 @@ export default function Recordings(props) {
                                 pivot={0.5}
                                 scale={on() ? 1.08 : 1}
                                 alpha={on() ? 1 : 0.75}
+                                pointerRing={6}
+                                onPointerClick={() => pointCard(my.lanes.findIndex((l) => l.k === lk), c().c)}
                               >
-                                <view width={300} height={168} borderRadius={6} color="#ffffff0f" />
+                                <view width={300} height={168} borderRadius={6} color={theme().os(0.06)} />
                                 <view
                                   x={114}
                                   y={48}
@@ -706,10 +722,10 @@ export default function Recordings(props) {
                                   height={72}
                                   src={c().icon}
                                   alpha={c().image ? 0 : 1}
-                                  color={c().series && on() ? '#ffffff66' : c().iconColor}
+                                  color={c().series && on() ? theme().os(0.4) : c().iconColor}
                                 />
                                 <view x={3} y={3} width={294} height={162} borderRadius={3} src={c().image} textureOptions={COVER} alpha={c().image ? 1 : 0} />
-                                <view width={300} height={168} borderRadius={6} color="#00000000" border={neonOn() ? NEON_RING : RING} alpha={on() ? 1 : 0} />
+                                <view width={300} height={168} borderRadius={6} color="#00000000" border={ring()} alpha={on() ? 1 : 0} />
                                 <view>
                                   <Show when={c().incomplete}>
                                     <IncompleteBadge x={8} y={8} />
@@ -724,15 +740,15 @@ export default function Recordings(props) {
                                           {o.plus || o.initial}
                                         </text>
                                         <view width={60} height={60} borderRadius={30} src={o.url || ''} textureOptions={COVER} alpha={o.url ? 1 : 0} />
-                                        <view width={60} height={60} borderRadius={30} color="#00000000" border={o.ring ? ME_RING : OWNER_RING} alpha={o.plus ? 0 : 1} />
+                                        <view width={60} height={60} borderRadius={30} color="#00000000" border={o.ring ? { width: 3, color: hex(theme().accent) } : { width: 1.5, color: hex(theme().os(0.5)) }} alpha={o.plus ? 0 : 1} />
                                       </view>
                                     )}
                                   </For>
                                 </view>
-                                <text fontFamily={c().titleFont} fontSize={20} y={176 + c().tShift} lineHeight={33} maxWidth={300} maxLines={1} letterSpacing={neonOn() ? 0.4 : 0} color={neonOn() ? '#ff2e92' : '#ffffff'} textShadow={neonOn() ? NEON_GLOW : undefined}>
+                                <text fontFamily={c().titleFont} fontSize={20} y={176 + c().tShift} lineHeight={33} maxWidth={300} maxLines={1} letterSpacing={displaySpacing()} color={titleInk()} textShadow={theme().titleGlow || undefined}>
                                   {c().title}
                                 </text>
-                                <text fontFamily={c().subFont} fontSize={16} y={211 + c().sShift} lineHeight={33} maxWidth={300} maxLines={1} color={neonOn() ? '#00e5ff' : '#ffffff80'}>
+                                <text fontFamily={c().subFont} fontSize={16} y={211 + c().sShift} lineHeight={33} maxWidth={300} maxLines={1} color={subInk(theme().os(0.5))}>
                                   {c().sub}
                                 </text>
                               </view>
@@ -747,7 +763,7 @@ export default function Recordings(props) {
             </view>
           </view>
         </view>
-        <text fontFamily={font} fontSize={21} x={960} y={215 + 2} mountX={0.5} lineHeight={33} color="#ffffff80" alpha={st.emptyText ? 1 : 0}>
+        <text fontFamily={font} fontSize={21} x={960} y={215 + 2} mountX={0.5} lineHeight={33} color={theme().os(0.5)} alpha={st.emptyText ? 1 : 0}>
           {st.emptyText}
         </text>
       </view>

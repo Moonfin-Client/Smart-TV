@@ -10,22 +10,23 @@ const toLeft = (colors) => [{ to: 'right', rgb: '0, 0, 0', stops: colors.slice()
 // radial-gradient(circle closest-side, ...) over the whole screen.
 const glow = (rgb, stops) => [{ at: [0.5, 0.5], radius: 0.5, rgb, stops }]
 
+// Each palette's layers are made once, since the baked scrims are cached by the layers array.
 const PALETTES = {
   moonfin: {
-    orbit: ['#1a0526', '#6b2087', '#aa5cc3', '#9c62c5', '#7672cb', '#3a8cd4', '#00c6ff', '#091426'],
+    orbit: toLeft(['#1a0526', '#6b2087', '#aa5cc3', '#9c62c5', '#7672cb', '#3a8cd4', '#00c6ff', '#091426']),
     accent: glow('0, 198, 255', [[0, 0.58], [0.65, 0.1], [1, 0]]),
   },
   calm: {
-    orbit: ['#071b0f', '#134223', '#1f6b38', '#2e8b57', '#48b369', '#68d388', '#287a43', '#0b2414'],
+    orbit: toLeft(['#071b0f', '#134223', '#1f6b38', '#2e8b57', '#48b369', '#68d388', '#287a43', '#0b2414']),
     accent: glow('104, 211, 136', [[0, 0.58], [0.65, 0.1], [1, 0]]),
   },
   aurora: {
-    orbit: ['#02111c', '#04483e', '#00b894', '#00cec9', '#6c5ce7', '#1a0e3d'],
+    orbit: toLeft(['#02111c', '#04483e', '#00b894', '#00cec9', '#6c5ce7', '#1a0e3d']),
     accent: glow('0, 206, 201', [[0, 0.58], [0.65, 0.1], [1, 0]]),
   },
   neonPulse: {
-    orbit: ['#080412', '#2b004e', '#c41264', '#9000d0', '#00b4d8', '#0b2742', '#05030d'],
-    flash: ['#080412', '#2b004e', '#ff78bd', '#d466ff', '#7affff', '#0b2742', '#05030d'],
+    orbit: toLeft(['#080412', '#2b004e', '#c41264', '#9000d0', '#00b4d8', '#0b2742', '#05030d']),
+    flash: toLeft(['#080412', '#2b004e', '#ff78bd', '#d466ff', '#7affff', '#0b2742', '#05030d']),
     accent: glow('255, 94, 171', [[0, 0.66], [0.65, 0.24], [1, 0]]),
   },
 }
@@ -36,9 +37,9 @@ export const isGradientBackdrop = (backdrop) => !!PALETTES[backdrop]
 export const gradientImages = (backdrop) => {
   const p = PALETTES[backdrop]
   return {
-    orbit: scrimSrc(toLeft(p.orbit)),
+    orbit: scrimSrc(p.orbit),
     accent: scrimSrc(p.accent),
-    flash: p.flash ? scrimSrc(toLeft(p.flash)) : '',
+    flash: p.flash ? scrimSrc(p.flash) : '',
   }
 }
 

@@ -547,7 +547,7 @@
     "Show Genres Button": "Poga Rādīt žanrus",
     "Show Genres rows in Home Sections.": "Rādīt Žanru rindas sākuma sadaļās.",
     "Show Less": "Rādīt mazāk",
-    "Show Libraries in Toolbar": "Rādīt bibliotēkas rīkjoslā",
+    "Show Libraries Button": "Rādīt bibliotēkas rīkjoslā",
     "Show MDBList and TMDB ratings": "Rādīt MDBList un TMDB vērtējumus",
     "Show Media Details": "Rādīt multivides informāciju",
     "Show More": "Rādīt vairāk",
@@ -1028,5 +1028,16 @@
     "Unavailable": "Nav pieejams",
     "Recently Released Episodes": "Nesen iznākušās sērijas",
     "Date Added (Newest First)": "Pievienošanas datums (jaunākie vispirms)",
-    "Date Added (Oldest First)": "Pievienošanas datums (vecākie vispirms)"
+    "Date Added (Oldest First)": "Pievienošanas datums (vecākie vispirms)",
+    "Go to Album": "Dodieties uz albumu",
+    "Go to Artist": "Dodieties uz Mākslinieks",
+    "This theme couldn't be loaded.": "Šo tēmu neizdevās ielādēt.",
+    "Syncing playback to {groupName}": "Notiek atskaņošanas sinhronizēšana ar {groupName}",
+    "SyncPlay Group": "SyncPlay grupa",
+    "Options": "Opcijas",
+    "Replay": "Atskaņot no jauna",
+    "Born {date}": "Dzimis {date}",
+    "Died {date}": "Miris {date}",
+    "Age {age}": "Vecums {age}",
+    "Track {number}": "Izsekot {number}"
 }

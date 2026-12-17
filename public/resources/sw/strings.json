@@ -546,7 +546,7 @@
     "Show Genres Button": "Onyesha Kitufe cha Aina",
     "Show Genres rows in Home Sections.": "Onyesha safu za Aina katika Sehemu za Nyumbani.",
     "Show Less": "Onyesha Chini",
-    "Show Libraries in Toolbar": "Onyesha Maktaba kwenye Upauzana",
+    "Show Libraries Button": "Onyesha Maktaba kwenye Upauzana",
     "Show MDBList and TMDB ratings": "Onyesha ukadiriaji wa MDBList na TMDB",
     "Show Media Details": "Onyesha Maelezo ya Maudhui",
     "Show More": "Onyesha Zaidi",
@@ -1027,5 +1027,16 @@
     "Unavailable": "Haipatikani",
     "Recently Released Episodes": "Vipindi Vilivyotolewa Hivi Karibuni",
     "Date Added (Newest First)": "Tarehe ya Kuongezwa (Mpya Kwanza)",
-    "Date Added (Oldest First)": "Tarehe ya Kuongezwa (Za Zamani Kwanza)"
+    "Date Added (Oldest First)": "Tarehe ya Kuongezwa (Za Zamani Kwanza)",
+    "Go to Album": "Nenda kwa Albamu",
+    "Go to Artist": "Nenda kwa Msanii",
+    "This theme couldn't be loaded.": "Mandhari hii haikuweza kupakiwa.",
+    "Syncing playback to {groupName}": "Inasawazisha uchezaji na {groupName}",
+    "SyncPlay Group": "SyncPlay Kikundi",
+    "Options": "Chaguo",
+    "Replay": "Cheza Tena",
+    "Born {date}": "Alizaliwa {date}",
+    "Died {date}": "Alifariki {date}",
+    "Age {age}": "Umri {age}",
+    "Track {number}": "Wimbo {number}"
 }

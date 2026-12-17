@@ -724,7 +724,7 @@
     "Show Description on Pause": "Afișează descrierea la pauză",
     "Show Genres Button": "Afișează butonul Genuri",
     "Show Less": "Arată mai puțin",
-    "Show Libraries in Toolbar": "Afișează bibliotecile în bara de instrumente",
+    "Show Libraries Button": "Afișează bibliotecile în bara de instrumente",
     "Show Media Details": "Afișează detaliile media",
     "Show More": "Arată mai mult",
     "Show Shuffle Button": "Afișează butonul Amestecare",
@@ -2356,5 +2356,16 @@
     "Unavailable": "Indisponibil",
     "Recently Released Episodes": "Episoade lansate recent",
     "Date Added (Newest First)": "Data adăugării (cele mai noi primele)",
-    "Date Added (Oldest First)": "Data adăugării (cele mai vechi primele)"
+    "Date Added (Oldest First)": "Data adăugării (cele mai vechi primele)",
+    "Go to Album": "Mergi la album",
+    "Go to Artist": "Mergi la artist",
+    "This theme couldn't be loaded.": "Această temă nu a putut fi încărcată.",
+    "Syncing playback to {groupName}": "Se sincronizează redarea cu {groupName}",
+    "SyncPlay Group": "Grup SyncPlay",
+    "Options": "Opțiuni",
+    "Replay": "Redă din nou",
+    "Born {date}": "Născut {date}",
+    "Died {date}": "Decedat la {date}",
+    "Age {age}": "Vârsta {age}",
+    "Track {number}": "Piesa {number}"
 }

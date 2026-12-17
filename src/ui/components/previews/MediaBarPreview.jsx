@@ -26,13 +26,13 @@ export default function MediaBarPreview(props) {
   const shown = createMemo(() => {
     if (!live()) return []
     const list = props.s.hideHomeMediaDescription ? props.items.map((item) => ({ ...item, overview: '' })) : props.items
-    return withNewReleasePreview(list, !!props.s.mediaBarNewReleaseBanner)
+    return withNewReleasePreview(list, props.s, props.focusKey)
   })
   const first = () => {
     const rows = props.homeRows
     return rows && rows.length ? rows[0] : { id: 'resume', title: $L('Continue Watching'), shape: 'landscape' }
   }
-  const peek = createMemo(() => (live() ? rowPeekCover(props.s, bar(), first(), props.s.homeRowsStyle !== 'v1') : 0))
+  const peek = createMemo(() => (live() ? rowPeekCover(props.s, bar(), first(), first().modern ?? props.s.homeRowsStyle !== 'v1') : 0))
   const peekPick = createMemo(() => ({ kind: 'peek', top: 540 - peek(), row: first() }))
   const fallback = createMemo(() => {
     if (live()) return []

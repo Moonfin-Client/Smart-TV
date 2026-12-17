@@ -3,7 +3,9 @@
 
 import $L from '../../services/i18n.js';
 
-import {getImageUrl} from '../../utils/helpers';
+import {getImageUrl, videoResolutionLabel} from '../../utils/helpers';
+import {isKidsMode} from '../../utils/kidsMode';
+import {isSeerrOnlyItem} from '../../utils/seerrTarget';
 import {videoRangeBadges} from '../../utils/videoRange';
 
 // Caps that match the mobile clients, so a title forced down on one device looks the
@@ -19,12 +21,24 @@ export const COLLECTION_ITEM_TYPES = ['Movie', 'Series', 'Season', 'Episode', 'V
 
 export const IDENTIFIABLE_TYPES = ['Movie', 'Series', 'Season', 'Episode', 'BoxSet', 'Person', 'MusicAlbum', 'MusicArtist', 'Book', 'Trailer', 'MusicVideo'];
 
-// Whether the summary is being kept back for someone avoiding spoilers. Only a
-// film or an episode gives the plot away, so a series or a season keeps its
-// description either way.
-export const hidesMediaDescription = (item, settings) =>
-	settings?.hideDetailsMediaDescription === true &&
-	(item?.Type === 'Movie' || item?.Type === 'Episode');
+// The per type switches for keeping the summary back. Movies and episodes follow their own switch
+// once it's set, and the old single switch until then. Shows, seasons and collections follow only
+// their own.
+const DESCRIPTION_SWITCHES = {
+	Movie: 'hideDetailsMediaDescriptionMovie',
+	Series: 'hideDetailsMediaDescriptionShow',
+	Season: 'hideDetailsMediaDescriptionSeason',
+	Episode: 'hideDetailsMediaDescriptionEpisode',
+	BoxSet: 'hideDetailsMediaDescriptionBoxSet'
+};
+
+export const hidesMediaDescription = (item, settings) => {
+	// A Seerr title isn't in the library yet, so its summary stays to help decide on a request.
+	if (isSeerrOnlyItem(item) && !isKidsMode(settings)) return false;
+	const own = settings?.[DESCRIPTION_SWITCHES[item?.Type]];
+	if (typeof own === 'boolean') return own;
+	return settings?.hideDetailsMediaDescription === true && (item?.Type === 'Movie' || item?.Type === 'Episode');
+};
 
 // The parent series artwork, for standing in where an episode still or a chapter
 // frame would give something away. Null when the series offers no artwork, which
@@ -110,9 +124,8 @@ export const getMediaBadges = (item, versionIndex = 0) => {
 	const audio = streams.find(s => s.Type === 'Audio');
 
 	if (video) {
-		if (video.Width >= 3800) badges.push({type: 'badge4k', label: $L('4K')});
-		else if (video.Width >= 1900) badges.push({type: 'badgeHd', label: $L('1080p')});
-		else if (video.Width >= 1260) badges.push({type: 'badgeHd', label: $L('720p')});
+		const resolution = videoResolutionLabel({MediaStreams: streams});
+		if (resolution) badges.push({type: 'badgeResolution', label: resolution});
 
 		videoRangeBadges(video).forEach((label) => {
 			badges.push({type: label.indexOf('DV') === 0 ? 'badgeDv' : 'badgeHdr', label: $L(label)});

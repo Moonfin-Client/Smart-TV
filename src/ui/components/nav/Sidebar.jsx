@@ -3,6 +3,7 @@ import { uiFont, fontFor, faceDy, themeSpacing } from '../../text.js'
 import { theme, rgba, glowShadow, SIDEBAR_W, SIDEBAR_OPEN_W } from '../../theme.js'
 import { highMs } from '../../tier.js'
 import { focusActivePage } from '../../../state/pages.js'
+import { focusNav } from '../../../app/focus.js'
 import { getStore } from '../../../state/store.js'
 import { router } from '../../../app/router.js'
 import { navVisibility, navEntries, openEntry, badgeText } from './navEntries.js'
@@ -152,16 +153,16 @@ export default function Sidebar(props) {
 
   const { avatar, name: userName, initial } = navUser(store)
   const clock = navClock(() => vis().showClock)
-  const clockColor = () => (t().id === 'neon_pulse' ? t().onSurface : rgba('#ffffff', 0.5))
-  const neonEdge = createMemo(() =>
-    t().id !== 'neon_pulse' || !open()
+  const clockColor = () => (t().accentTitles ? t().accentSecondary : rgba('#ffffff', 0.5))
+  const edgeGlows = createMemo(() =>
+    !t().edgeGlow || !open()
       ? []
       : [
-          glowShadow({ color: '#ff2e9266', x: 2, y: 0, blur: 12, spread: 0 }, 0),
-          glowShadow({ color: '#00e5ff54', x: 1, y: 0, blur: 10, spread: 0 }, 1),
+          glowShadow({ color: t().accentA(0.4), x: 2, y: 0, blur: 12, spread: 0 }, 0),
+          glowShadow({ color: t().accentSecondaryA(0.33), x: 1, y: 0, blur: 10, spread: 0 }, 1),
         ],
   )
-  const clockGlow = createMemo(() => (t().id === 'neon_pulse' ? textShadowCopies({ blur: 8, color: '#ff2e9259' }) : []))
+  const clockGlow = createMemo(() => (t().titleGlow ? textShadowCopies(t().titleGlow) : []))
   const glowList = createMemo(() => t().focusGlow.map(glowShadow))
   const userFocused = () => open() && cur() === 0
 
@@ -180,10 +181,25 @@ export default function Sidebar(props) {
     keepInView()
     return true
   }
+  // The Magic Remote's cursor focuses the nav and the item under it, and OK then opens it
+  // (app/pointer.js).
+  let pointIn = -1
+  const point = (i) => {
+    if (!open()) {
+      pointIn = i
+      if (!focusNav()) pointIn = -1
+      return
+    }
+    if (cur() !== i) {
+      setCur(i)
+      keepInView()
+    }
+  }
   const onFocusChanged = (has) => {
     if (has) {
-      // The sidebar always enters on Home.
-      setCur(1)
+      // The sidebar enters on Home, or on the item under the Magic Remote's cursor.
+      setCur(pointIn >= 0 ? pointIn : 1)
+      pointIn = -1
       setLibsOpen(false)
       setOpen(true)
       keepInView()
@@ -264,10 +280,10 @@ export default function Sidebar(props) {
         transition={{ x: grow, width: grow }}
       />
       <view>
-        <For each={neonEdge()}>{(e) => <view width={280} height={1080} color="#00000000" shadow={e.shadow} />}</For>
+        <For each={edgeGlows()}>{(e) => <view width={280} height={1080} color="#00000000" shadow={e.shadow} />}</For>
       </view>
       <view>
-        <Show when={t().id === 'neon_pulse' && open()}>
+        <Show when={t().edgeGlow && open()}>
           <view x={279} width={1} height={1080} color={t().accent} />
         </Show>
       </view>
@@ -323,16 +339,19 @@ export default function Sidebar(props) {
             </text>
           </view>
           <view>
-            <Show when={avatar()}>
-              <view
-                x={15}
-                y={15}
-                width={50}
-                height={50}
-                borderRadius={25}
-                src={avatar()}
-                textureOptions={{ resizeMode: { type: 'cover' } }}
-              />
+            {/* A fresh node per picture, since webOS once left a swapped src loaded but never drawn. */}
+            <Show when={avatar()} keyed>
+              {(src) => (
+                <view
+                  x={15}
+                  y={15}
+                  width={50}
+                  height={50}
+                  borderRadius={25}
+                  src={src}
+                  textureOptions={{ resizeMode: { type: 'cover' } }}
+                />
+              )}
             </Show>
           </view>
           <text
@@ -356,7 +375,7 @@ export default function Sidebar(props) {
             <For each={rowKeys()}>
               {(k) => (
                 <SidebarRow
-                  ref={(n) => (rowNodes[k] = n)}
+                  ref={(n) => ((rowNodes[k] = n), (n.onPointerOver = () => point(row(k).i)))}
                   x={10}
                   y={row(k).y}
                   slideMs={slideMs}

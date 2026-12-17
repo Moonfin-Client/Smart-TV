@@ -551,7 +551,7 @@
     "Show Genres Button": "ಪ್ರಕಾರಗಳ ಬಟನ್ ತೋರಿಸಿ",
     "Show Genres rows in Home Sections.": "ಹೋಮ್ ವಿಭಾಗಗಳಲ್ಲಿ ಪ್ರಕಾರಗಳ ಸಾಲುಗಳನ್ನು ತೋರಿಸಿ.",
     "Show Less": "ಕಡಿಮೆ ತೋರಿಸು",
-    "Show Libraries in Toolbar": "ಟೂಲ್‌ಬಾರ್‌ನಲ್ಲಿ ಲೈಬ್ರರಿಗಳನ್ನು ತೋರಿಸಿ",
+    "Show Libraries Button": "ಟೂಲ್‌ಬಾರ್‌ನಲ್ಲಿ ಲೈಬ್ರರಿಗಳನ್ನು ತೋರಿಸಿ",
     "Show MDBList and TMDB ratings": "MDBList ಮತ್ತು TMDB ರೇಟಿಂಗ್‌ಗಳನ್ನು ತೋರಿಸಿ",
     "Show Media Details": "ಮಾಧ್ಯಮ ವಿವರಗಳನ್ನು ತೋರಿಸಿ",
     "Show More": "ಇನ್ನಷ್ಟು ತೋರಿಸು",
@@ -1027,5 +1027,16 @@
     "Unavailable": "ಲಭ್ಯವಿಲ್ಲ",
     "Recently Released Episodes": "ಇತ್ತೀಚೆಗೆ ಬಿಡುಗಡೆಯಾದ ಸಂಚಿಕೆಗಳು",
     "Date Added (Newest First)": "ಸೇರಿಸಿದ ದಿನಾಂಕ (ಹೊಸದು ಮೊದಲು)",
-    "Date Added (Oldest First)": "ಸೇರಿಸಿದ ದಿನಾಂಕ (ಹಳೆಯದು ಮೊದಲು)"
+    "Date Added (Oldest First)": "ಸೇರಿಸಿದ ದಿನಾಂಕ (ಹಳೆಯದು ಮೊದಲು)",
+    "Go to Album": "ಆಲ್ಬಮ್‌ಗೆ ಹೋಗಿ",
+    "Go to Artist": "ಕಲಾವಿದರ ಬಳಿಗೆ ಹೋಗಿ",
+    "This theme couldn't be loaded.": "ಈ ಥೀಮ್ ಅನ್ನು ಲೋಡ್ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.",
+    "Syncing playback to {groupName}": "{groupName} ಗೆ ಪ್ಲೇಬ್ಯಾಕ್ ಸಿಂಕ್ ಮಾಡಲಾಗುತ್ತಿದೆ",
+    "SyncPlay Group": "SyncPlay ಗುಂಪು",
+    "Options": "ಆಯ್ಕೆಗಳು",
+    "Replay": "ಮತ್ತೆ ಪ್ಲೇ ಮಾಡಿ",
+    "Born {date}": "ಜನನ {date}",
+    "Died {date}": "ಮರಣ {date}",
+    "Age {age}": "ವಯಸ್ಸು {age}",
+    "Track {number}": "ಟ್ರ್ಯಾಕ್ {number}"
 }

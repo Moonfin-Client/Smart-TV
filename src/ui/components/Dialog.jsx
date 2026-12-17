@@ -1,9 +1,9 @@
 import { Index, Show, createMemo, createSignal, onMount } from 'solid-js'
-import { theme, shadowColor } from '../theme.js'
+import { rgba, shadowColor, theme } from '../theme.js'
 import { hex } from '../color.js'
 import { perfTier } from '../tier.js'
 import { cssShadow } from './account/gradient.js'
-import { displayFont, fontFor, textReady, themeSpacing, uiFont } from '../text.js'
+import { displayFont, displaySpacing, fontFor, textReady, themeSpacing, uiFont } from '../text.js'
 import { roboto } from './shell/MessageMarkdown.js'
 import { OverNav } from '../layers.jsx'
 import { alertLayout, cardLayout, dp } from './dialogLayout.js'
@@ -41,6 +41,10 @@ export default function Dialog(props) {
     if (i >= 0) setCur(i)
   }
   const answer = (id) => props.onDialog && props.onDialog(id)
+  // The Magic Remote's cursor focuses a button, and OK then answers with it (app/pointer.js).
+  const point = (i) => () => {
+    if (opened() && cur() !== i) setCur(i)
+  }
   const step = (dir) => {
     const n = buttons().length
     if (props.variant === 'exit') setCur(n - 1 - cur())
@@ -74,8 +78,8 @@ export default function Dialog(props) {
           y={L().titleY}
           lineHeight={53.29}
           maxWidth={L().contentW}
-          color={t().textGlow.length ? t().accent : t().onSurface}
-          letterSpacing={t().textGlow.length ? 0.4 : 0}
+          color={t().accentTitles ? t().accent : t().onSurface}
+          letterSpacing={displaySpacing()}
         >
           {props.title || ' '}
         </text>
@@ -103,6 +107,7 @@ export default function Dialog(props) {
           <Index each={L().btns}>
             {(b) => (
               <text
+                onPointerOver={point(b().i)}
                 fontFamily={uiFont('medium')}
                 fontSize={23.374}
                 x={b().x + 20.03}
@@ -121,7 +126,7 @@ export default function Dialog(props) {
   )
 
   // The glass blur only runs on the high tier, so the others get the near-solid fill instead.
-  const cardFill = () => (perfTier() === 'high' ? '#1e1e28d9' : '#1e1e28f7')
+  const cardFill = () => rgba(theme().surface, perfTier() === 'high' ? 0.85 : 0.97)
   const cardShadow = createMemo(() => cssShadow(L().w, L().h, 24, { x: 0, y: 8, blur: 32, spread: 0, color: shadowColor('#00000066') }))
   const focusIdx = () => (opened() ? cur() : -1)
   const Card = () => (
@@ -145,8 +150,8 @@ export default function Dialog(props) {
           color={NONE}
           shadow={cardShadow().shadow}
         />
-        <view width={L().w} height={L().h} borderRadius={24} color={cardFill()} border={{ width: 1, color: hex('#ffffff1f') }} />
-        <view x={20} y={1} width={L().w - 40} height={1} color="#ffffff14" />
+        <view width={L().w} height={L().h} borderRadius={24} color={cardFill()} border={{ width: 1, color: hex(theme().os(0.12)) }} />
+        <view x={20} y={1} width={L().w - 40} height={1} color={theme().os(0.08)} />
         <text
           fontFamily={fontFor(props.title || '', 'bold')}
           fontSize={30}
@@ -157,7 +162,7 @@ export default function Dialog(props) {
           contain="width"
           textAlign="center"
           letterSpacing={spacing()}
-          color="#ffffffff"
+          color={theme().onSurface}
         >
           {props.title || ' '}
         </text>
@@ -171,7 +176,7 @@ export default function Dialog(props) {
           contain="width"
           textAlign="center"
           letterSpacing={spacing()}
-          color="#ffffff99"
+          color={theme().os(0.6)}
         >
           {props.message || ' '}
         </text>
@@ -182,7 +187,7 @@ export default function Dialog(props) {
           height={56}
           borderRadius={17}
           color={NONE}
-          border={{ width: 1, color: hex('#ffffff26') }}
+          border={{ width: 1, color: hex(theme().os(0.15)) }}
           alpha={opened() ? 1 : 0}
         />
         <view>
@@ -191,13 +196,14 @@ export default function Dialog(props) {
               const on = () => b().i === focusIdx()
               return (
                 <view
+                  onPointerOver={point(b().i)}
                   x={b().x}
                   y={L().btnY}
                   width={b().w}
                   height={54}
                   borderRadius={16}
-                  color={on() ? (props.variant === 'exit' && b().primary ? '#00b4ecff' : '#00a4dcff') : '#ffffff1a'}
-                  border={{ width: 1, color: hex(on() ? '#ffffffff' : NONE) }}
+                  color={on() ? theme().accent : theme().os(0.1)}
+                  border={{ width: 1, color: hex(on() ? theme().focusOnAccent : NONE) }}
                 >
                   <text
                     fontFamily={uiFont('bold')}
@@ -207,7 +213,7 @@ export default function Dialog(props) {
                     mountX={0.5}
                     lineHeight={1}
                     letterSpacing={spacing()}
-                    color="#ffffffff"
+                    color={on() ? theme().onAccent : theme().onSurface}
                   >
                     {b().label}
                   </text>
@@ -230,6 +236,7 @@ export default function Dialog(props) {
         width={1920}
         height={1080}
         alpha={props.show === false ? 0 : 1}
+        pointerModal
         onFocusChanged={setOpened}
         onLeft={() => step(-1)}
         onRight={() => step(1)}

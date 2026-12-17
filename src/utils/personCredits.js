@@ -7,7 +7,7 @@ import {parseServerDate} from './serverDate';
 // A birthday is a calendar date, not a moment. Both servers send it anchored to
 // UTC, so reading it back in the viewer's zone moves it a day earlier for
 // anyone west of it. The parts are taken as written and rebuilt locally.
-export const personCalendarDate = (value) => {
+const personCalendarDate = (value) => {
 	const parsed = parseServerDate(value);
 	return parsed ? new Date(parsed.getUTCFullYear(), parsed.getUTCMonth(), parsed.getUTCDate()) : null;
 };
@@ -35,10 +35,11 @@ const sortByOption = (list, sortOption, titleOf, dateOf) => {
 	return sorted;
 };
 
+// Formatted in UTC, since an old engine and its formatter can disagree on daylight saving for a date
+// decades back, which moves local midnight to the day before.
 const formatPersonDate = (value) => {
-	const date = personCalendarDate(value);
-	if (!date) return null;
-	return localeDate(date, {year: 'numeric', month: 'long', day: 'numeric'});
+	const date = parseServerDate(value);
+	return date && localeDate(date, {year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC'});
 };
 
 const personAge = (birthValue, deathValue) => {
@@ -71,7 +72,7 @@ export const personDateLines = (birthValue, deathValue) => {
 
 const itemDate = (item) => parseServerDate(item.PremiereDate) || (item.ProductionYear ? new Date(item.ProductionYear, 0, 1) : null);
 
-const sortFilmography = (items, sortOption = 'alphabetical') => sortByOption(items, sortOption, (item) => item.Name || '', itemDate);
+export const sortFilmography = (items, sortOption = 'alphabetical') => sortByOption(items, sortOption, (item) => item.Name || '', itemDate);
 
 // The filmography comes back as one list, and each kind of work gets its own
 // row. An episode of a series the person is billed on is already covered by
@@ -82,13 +83,16 @@ export const splitFilmography = (items, showsSection = SHOWS_EVERYTHING, sortOpt
 	const all = sortFilmography(Array.isArray(items) ? items : [], sortOption);
 	const movies = all.filter((item) => item.Type === 'Movie');
 	const series = all.filter((item) => item.Type === 'Series');
-	const musicVideos = showsSection('musicVideos') ? all.filter((item) => item.Type === 'MusicVideo') : [];
+	const videos = all.filter((item) => item.Type === 'MusicVideo');
 	const seriesIds = new Set(series.map((item) => item.Id));
-	const guestAppearances = showsSection('guestAppearances')
-		? all.filter((item) => item.Type === 'Episode' && (!item.SeriesId || !seriesIds.has(item.SeriesId)))
-		: [];
+	const guests = all.filter((item) => item.Type === 'Episode' && (!item.SeriesId || !seriesIds.has(item.SeriesId)));
+	const showsGuests = showsSection('guestAppearances');
+	const showsVideos = showsSection('musicVideos');
+	// Everything the person is in, for a page with no other row. It can't bring back a hidden kind.
+	const hidden = new Set((showsGuests ? [] : guests).concat(showsVideos ? [] : videos).map((item) => item.Id));
+	const appearances = all.filter((item) => !hidden.has(item.Id));
 
-	return {movies, series, guestAppearances, musicVideos};
+	return {movies, series, guestAppearances: showsGuests ? guests : [], musicVideos: showsVideos ? videos : [], appearances};
 };
 
 // What the person plays in each title rides along as the card's second line,
@@ -105,60 +109,5 @@ const creditTitle = (credit) => credit.title || credit.name || credit.originalTi
 
 const creditDate = (credit) => credit.releaseDate || credit.release_date || credit.firstAirDate || credit.first_air_date || null;
 
-const creditPosterPath = (credit) => credit.posterPath || credit.poster_path || null;
-
-// Only what can be drawn as a poster, and never a job that amounts to a credit
-// list mention rather than work on the title.
-const EXCLUDED_JOBS = ['thanks', 'special thanks'];
-
-const usableCredits = (credits, isCrew = false) => (Array.isArray(credits) ? credits : []).filter((credit) => {
-	if (!creditPosterPath(credit)) return false;
-	if (!isCrew) return true;
-	const job = (credit.job || '').toLowerCase();
-	return !EXCLUDED_JOBS.includes(job);
-});
-
-// The same title turns up once per role, so the roles are joined onto a single
-// entry rather than repeating the poster down the row.
-const groupCredits = (credits, isCrew = false) => {
-	const list = Array.isArray(credits) ? credits : [];
-	const byId = new Map();
-
-	for (const credit of list) {
-		// A movie and a show can share a TMDB id, so the type is part of the key.
-		const key = `${credit.mediaType || credit.media_type || ''}:${credit.id}`;
-		const existing = byId.get(key);
-		if (existing) existing.push(credit);
-		else byId.set(key, [credit]);
-	}
-
-	const grouped = [];
-	for (const entries of byId.values()) {
-		const first = entries[0];
-		if (entries.length === 1) {
-			grouped.push(first);
-			continue;
-		}
-
-		const roles = [];
-		for (const entry of entries) {
-			const role = isCrew ? (entry.job || entry.department) : entry.character;
-			if (role && roles.indexOf(role) === -1) roles.push(role);
-		}
-
-		const joined = roles.join(', ');
-		grouped.push(isCrew
-			? {...first, job: joined || first.job}
-			: {...first, character: joined || first.character});
-	}
-
-	return grouped;
-};
-
 export const sortCredits = (credits, sortOption = 'alphabetical') =>
 	sortByOption(credits, sortOption, creditTitle, (credit) => personCalendarDate(creditDate(credit)));
-
-export const prepareCredits = (credits, {isCrew = false, group = false, sortOption = 'alphabetical'} = {}) => {
-	const usable = usableCredits(credits, isCrew);
-	return sortCredits(group ? groupCredits(usable, isCrew) : usable, sortOption);
-};

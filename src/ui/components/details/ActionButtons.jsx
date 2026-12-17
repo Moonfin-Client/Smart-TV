@@ -1,10 +1,13 @@
 import { Index, Show, createEffect, createMemo, createSignal, on } from 'solid-js'
 import { textWidth } from './measure.js'
+import { retainedIndex } from './keyed.js'
 import { uiFont } from '../../text.js'
 import { hex } from '../../color.js'
 import { holdPress } from '../../../utils/longPress.js'
 import { BACKDROP_BLUR } from './env.js'
 import LoopMarquee from './LoopMarquee.jsx'
+import { pointerFocus } from '../../../app/pointer.js'
+import { theme } from '../../theme.js'
 
 // Modern's action row: round glass buttons that open into a labeled pill while focused, Play and
 // Resume into a wider one with the icon beside the label. The row is clipped to the hero column and
@@ -15,13 +18,12 @@ import LoopMarquee from './LoopMarquee.jsx'
 // blurred backdrop, shade, scrim}, what each circle shows through itself) with `ox` and `oy`, where
 // the row sits on screen. Left off the first button and Right off the last call
 // onActionsEdge('left'|'right'), Enter onAction(id) (or onActionLong(id) when Play or Resume is
-// held), and every focus move onActionFocus(id). A label wider than the open pill scrolls
-// (LoopMarquee) while it has focus. Its node has current(), select(id) and selectFirst().
+// held), and every focus move onActionFocus(id). A label wider than the open pill scrolls through
+// once (LoopMarquee) when it takes focus. Its node has current(), select(id) and selectFirst().
 const H = 75
 const GAP = 12
 const CIRCLE = 72
 const LABEL_MAX = 175
-const RING = hex('#ffffff59')
 // The closed pill keeps an icon, since a src that goes away and comes back draws the icon white.
 const NO_PILL = { x: 0, w: CIRCLE, label: '', detail: '', icon: 'icons/d/play.webp', iconX: 0, textX: 0, labelY: 0, detailY: 0, textW: LABEL_MAX }
 
@@ -106,9 +108,11 @@ export default function ActionButtons(props) {
     notify()
     return true
   }
+  // Focus stays on the same button when others arrive or leave around it, as Seerr's do when they load late.
   createEffect(
-    on(buttons, (list) => {
-      if (cur() >= list.length) setCur(Math.max(0, list.length - 1))
+    on(buttons, (list, before) => {
+      setCur(retainedIndex(list, before, cur()))
+      reveal()
     }),
   )
 
@@ -137,6 +141,17 @@ export default function ActionButtons(props) {
       height={H}
       clipping
       alpha={props.held ? 0 : 1}
+      // The Magic Remote's cursor focuses the button under it, and OK then presses it (app/pointer.js).
+      pointerItems={() =>
+        placed().map((p) => (p ? { x: (p.open ? pill().x : p.x) - shift(), y: 0, w: p.open ? pill().w : CIRCLE, h: H } : null))
+      }
+      onPointerItem={(it, i, n) => {
+        pointerFocus(n)
+        if (cur() !== i) {
+          setCur(i)
+          reveal()
+        }
+      }}
       onFocusChanged={(has) => {
         setFocused(has)
         if (has) {
@@ -200,8 +215,8 @@ export default function ActionButtons(props) {
           <Index each={buttons()}>
             {(b, i) => (
               <view x={placed()[i] ? placed()[i].x : 0} width={CIRCLE} height={H} alpha={placed()[i] && placed()[i].open ? 0 : 1}>
-                <view width={CIRCLE} height={H} borderRadius={r()} color={b().active ? '#ff47572e' : '#ffffff0f'} border={{ width: 1, color: RING }} />
-                <view x={18.5} y={20} width={35} height={35} src={`icons/d/${b().icon}.webp`} color={b().active ? '#ff4757ff' : '#ffffffff'} />
+                <view width={CIRCLE} height={H} borderRadius={r()} color={b().active ? '#ff47572e' : theme().os(0.06)} border={{ width: 1, color: hex(theme().os(0.35)) }} />
+                <view x={18.5} y={20} width={35} height={35} src={`icons/d/${b().icon}.webp`} color={b().active ? '#ff4757ff' : theme().onSurface} />
               </view>
             )}
           </Index>
@@ -220,6 +235,7 @@ export default function ActionButtons(props) {
             y={pill().labelY}
             maxw={pill().textW}
             active={focused()}
+            passes={1}
             textcolor={t().onButtonFocused}
             alpha={focused() ? 1 : 0}
             transition={{ alpha: { duration: 150 } }}

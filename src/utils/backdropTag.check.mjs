@@ -12,6 +12,8 @@ registerHooks({
     return next(url, url.endsWith('.json') ? { ...ctx, importAttributes: { type: 'json' } } : ctx)
   },
 })
+// URLs as a modern engine builds them. jpegFormat.check.mjs covers the legacy ones.
+globalThis.createImageBitmap = () => {}
 const { getBackdropTag, getFeaturedBackdropUrl } = await import('./helpers.js')
 
 const S = 'http://jf'

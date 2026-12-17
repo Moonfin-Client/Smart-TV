@@ -4,10 +4,12 @@ import { theme, rgba, glowShadow } from '../../theme.js'
 import { hex } from '../../color.js'
 import { highMs } from '../../tier.js'
 import { focusActivePage } from '../../../state/pages.js'
+import { focusNav } from '../../../app/focus.js'
 import { getStore } from '../../../state/store.js'
 import { router } from '../../../app/router.js'
 import { audio } from '../../../state/audioPlayer.js'
 import { navVisibility, navEntries, openEntry, badgeText } from './navEntries.js'
+import { takeNavEntry } from '../../../app/focus.js'
 import { navClock, friendsTicker, fontsReady, sameFields, userOpacity } from './navKit.js'
 import { navBack } from './navBack.js'
 import { focusScroll } from './focusScroll.js'
@@ -138,24 +140,18 @@ export default function TopBar(props) {
   const isOn = createSelector(() => (open() ? cur() : null))
   const pillW = () => Math.min(PILL_MAX, placed().width)
   const pillX = () => Math.round(960 - pillW() / 2)
-  // Pixel themes square off the nav's pills and buttons.
-  const pillR = () => (t().isPixel ? 0 : 36)
-  const glass = () => t().id === 'glass'
-  // Glass frosts the pill instead of tinting it. The renderer can't blur what's behind, so it keeps
-  // only the frosted fill and border.
-  const pillFill = () => (glass() ? rgba('#ffffff', 0.08) : t().navFill)
+  const pillR = () => (t().navPill.square ? 0 : 36)
+  const pillFill = () => t().navPill.fill
   const pillBorder = createMemo(() => {
-    if (glass()) return { width: 1, color: hex(rgba('#ffffff', 0.12)) }
-    const b = t().navBorder
+    const b = t().navPill.border
     return b ? { width: b.w, color: hex(b.color) } : { width: 0, color: 0 }
   })
-  const neonGlow = createMemo(() =>
-    t().id === 'neon_pulse' ? [glowShadow({ color: t().accentA(0.35), x: 0, y: 0, blur: 6, spread: 0 })] : [],
+  const edgeGlows = createMemo(() =>
+    t().edgeGlow ? [glowShadow({ color: t().accentA(0.35), x: 0, y: 0, blur: 6, spread: 0 })] : [],
   )
   const clock = navClock(() => vis().showClock)
-  const clockShadow = () =>
-    t().id === 'neon_pulse' ? { color: '#ff2e9259', x: 0, y: 0, blur: 8 } : { color: '#00000080', x: 0, y: 2, blur: 4 }
-  const clockColor = () => (t().id === 'neon_pulse' ? t().onSurface : rgba('#ffffff', 0.9))
+  const clockShadow = () => t().titleGlow || { color: '#00000080', x: 0, y: 2, blur: 4 }
+  const clockColor = () => (t().accentTitles ? t().accentSecondary : rgba('#ffffff', 0.9))
   const slide = { duration: fx }
 
   const keepInView = () => {
@@ -184,10 +180,28 @@ export default function TopBar(props) {
       if (libsOpen() && !inLibs(cur())) closeLibs()
     }, 100)
   }
+  // The Magic Remote's cursor focuses the nav and the item under it, and OK then opens it
+  // (app/pointer.js).
+  let pointIn = -1
+  const point = (i) => {
+    if (!open()) {
+      pointIn = i
+      if (!focusNav()) pointIn = -1
+      return
+    }
+    if (cur() !== i) {
+      setCur(i)
+      afterMove()
+    }
+  }
   const onFocusChanged = (has) => {
     if (has) {
-      // The bar always enters on Home.
-      setCur(1)
+      // The bar enters on Home, on the entry App asked for (Surprise me, after its dialog closes), or on the
+      // entry under the Magic Remote's cursor.
+      const want = takeNavEntry()
+      const i = want ? items().findIndex((x) => x.key === want) : -1
+      setCur(pointIn >= 0 ? pointIn : i > 0 ? i : 1)
+      pointIn = -1
       setOpen(true)
       keepInView()
     } else {
@@ -281,9 +295,9 @@ export default function TopBar(props) {
       onEnter={enter}
       onBack={back}
     >
-      <NavAvatar ref={(n) => (nodes.user = n)} x={62} y={10} focused={isOn(0)} opacity={userOpacity()} />
+      <NavAvatar ref={(n) => ((nodes.user = n), (n.onPointerOver = () => point(0)))} x={62} y={10} focused={isOn(0)} opacity={userOpacity()} />
       <view>
-        <For each={neonGlow()}>
+        <For each={edgeGlows()}>
           {(n) => (
             <view
               x={pillX()}
@@ -316,7 +330,7 @@ export default function TopBar(props) {
               const at = createMemo(() => pill(k), undefined, { equals: sameFields })
               return (
                 <TopBarPill
-                  ref={(n) => (nodes[k] = n)}
+                  ref={(n) => ((nodes[k] = n), (n.onPointerOver = () => point(at().i)))}
                   x={at().x}
                   y={at().y}
                   item={at()}
@@ -345,7 +359,7 @@ export default function TopBar(props) {
       >
         {clock()}
       </text>
-      <MiniPlayer ref={(m) => (mini = m)} barBottom={92} surface={t().navFill} />
+      <MiniPlayer ref={(m) => (mini = m)} barBottom={92} />
     </view>
   )
 }

@@ -1,13 +1,13 @@
 // Nouveau's page laid out at 1920x1080 as plain lists the page draws. One column: the hero, then a
 // band per section, each 64px apart and the details footer 80px down, with 80px under the last.
-import $L from '../../../services/i18n.js'
 import { cssShift, fontFor } from '../../../ui/text.js'
-import { textWidth, wrapLines } from '../../../ui/components/details/measure.js'
+import { taglineBlock, textWidth } from '../../../ui/components/details/measure.js'
 import { ratingsRow } from '../modern/hero.js'
-import { SEERR_PILL } from '../modern/meta.js'
-import { OVERVIEW_W, overviewHeight, shrinkRow } from './geometry.js'
+import { drawStatusPill, seerrPill, statusPillH, statusPillW, upcomingPill } from '../statusPill.js'
+import { overviewHeight, shrinkRow } from './geometry.js'
 
 export const HERO_W = 680
+const BADGE_SIZE = 12
 const NO_BORDER = '#00000000'
 
 const out = () => ({ rects: [], imgs: [], texts: [] })
@@ -42,47 +42,41 @@ const wrapSpaced = (str, size, weight, spacing, maxW) => {
   return lines
 }
 
-// The overview box: three lines of plain copy, or a focusable box with Read More under it. Its 2px
-// focus border takes a pixel of padding off each side, so the page under it moves up 2px while it
-// holds focus.
-export const overviewBox = (prose) => {
-  const plain = wrapLines(prose, 18, 'regular', OVERVIEW_W).length
-  const canToggle = plain > 3
-  const textW = canToggle ? OVERVIEW_W - 36 : OVERVIEW_W
-  const lines = canToggle ? wrapLines(prose, 18, 'regular', textW).length : plain
-  return { canToggle, textW, lines }
-}
-
 // The hero column. `d` is what the page worked out about the item, and the result is the draw
 // lists, where the overview and the action row go, and where the hero ends.
 export const layoutHero = (d, t) => {
   const o = out()
+  // The theme's onSurface at alpha `a`, as Core's Nouveau hero draws its text, or white without tokens.
+  const ink = (a, white) => (t && t.os ? t.os(a) : white)
   const x0 = d.left
   let y = d.top
   if (d.genreLine) {
-    text(o, 'genres', x0, y, d.genreLine, 14.5, 'bold', '#ffffffa3', { lh: 14.5, ls: 1.7, maxw: HERO_W, ellipsis: true })
+    text(o, 'genres', x0, y, d.genreLine, 14.5, 'bold', ink(0.64, '#ffffffa3'), { lh: 14.5, ls: 1.7, maxw: HERO_W, ellipsis: true })
     y += 14.5 + 17
   } else if (d.reserveGenres) y += 31.5
 
-  // The branding: the title, the logo, or a season's series logo with its own name beside it.
-  // A person's name and facts take the theme's text colour, as Core's person header does.
-  const person = d.isPerson && t && t.os
-  if (!d.logo) {
-    const lines = wrapSpaced(d.name, 41, 'bold', -0.9, HERO_W)
+  // Up to two lines, the second cut short when there are more.
+  const twoLines = (k, lines, x, top, size, lh, ls, maxw) =>
     lines.slice(0, 2).forEach((ln, i) => {
       const last = i === 1 && lines.length > 2
-      text(o, `title${i}`, x0, y + i * 41.82, ln, 41, 'bold', person ? t.onSurface : '#ffffffff', { lh: 41.82, ls: -0.9, maxw: last ? HERO_W : 0, ellipsis: last })
+      text(o, `${k}${i}`, x, top + i * lh, ln, size, 'bold', ink(1, '#ffffffff'), { lh, ls, maxw: last ? maxw : 0, ellipsis: last })
     })
+  // The branding: the title, the logo, or a season's or episode's series logo with its own name beside it.
+  if (!d.logo) {
+    const lines = wrapSpaced(d.name, 41, 'bold', -0.9, HERO_W)
+    twoLines('title', lines, x0, y, 41, 41.82, -0.9, HERO_W)
     y += Math.min(2, lines.length) * 41.82
   } else {
     const L = d.logo
-    if (d.isSeason) {
+    if (d.companion) {
       const k = L.w ? Math.min(1, 201 / L.w, 80 / L.h) : 0
       const w = L.w * k
       const h = L.h * k
       if (w) o.imgs.push({ k: 'logo', x: x0, y: y + (106 - h) / 2, w, h, src: L.url, fit: 'contain' })
       const tx = x0 + (w ? w + 18 : 0)
-      text(o, 'companion', tx, y + (106 - 31.5) / 2, d.name, 30, 'bold', '#ffffffff', { lh: 31.5, ls: -0.6, maxw: 480 - (tx - x0), ellipsis: true })
+      const maxw = 480 - (tx - x0)
+      const lines = wrapSpaced(d.name, 30, 'bold', -0.6, maxw)
+      twoLines('companion', lines, tx, y + (106 - Math.min(2, lines.length) * 31.5) / 2, 30, 31.5, -0.6, maxw)
     } else if (L.w) {
       const k = Math.min(1, 480 / L.w, 106 / L.h)
       const w = L.w * k
@@ -94,52 +88,26 @@ export const layoutHero = (d, t) => {
   const origSub = d.logo ? (d.logo.w ? d.logoSubtitle : null) : d.fallbackSubtitle
   if (origSub) {
     y += 6
-    text(o, 'origTitle', x0, y, origSub, 20, 'medium', '#ffffffb8', { lh: 26, maxw: HERO_W, ellipsis: true })
+    text(o, 'origTitle', x0, y, origSub, 20, 'medium', ink(0.72, '#ffffffb8'), { lh: 26, maxw: HERO_W, ellipsis: true })
     y += 26
   }
 
-  // The series status, the next episode's date (in the focus color) and Seerr's pills, 9px apart
-  // and Seerr's 12px apart in a group of their own. A row wider than the column squeezes the status
-  // badges, whose words wrap, as flex-shrink does, while Seerr's pills keep their width.
-  const badges = []
-  const status = (text, fill) => {
-    const longest = Math.max(...String(text).split(/\s+/).map((w) => textWidth(w, 13, 'bold')))
-    badges.push({ kind: 'status', text, fill, base: 22 + textWidth(text, 13, 'bold'), min: 22 + longest })
-  }
-  if (d.status) status(d.status === 'Ended' ? $L('Ended') : $L('Continuing'), d.status === 'Ended' ? '#b71c1cff' : '#2e7d32ff')
-  if (d.upcoming) status(d.upcoming, t.focus)
-  const pills = (d.seerrPills || []).map((p) => ({ text: p.text, w: 32 + textWidth(p.text, 19, 'bold'), ...(SEERR_PILL[p.color] || SEERR_PILL.gray) }))
-  if (pills.length) {
-    const w = pills.reduce((sum, p) => sum + p.w, 0) + 12 * (pills.length - 1)
-    // shortcut: a squeezed Seerr pill group doesn't wrap onto a second line and the row doesn't clip
-    // past the column. Add both if a title ever needs them.
-    badges.push({ kind: 'seerr', pills, base: w, min: w })
-  }
+  // The series status, the next episode's date and Seerr's pills, 9px apart, at Nouveau's own 1x.
+  // A row wider than the column squeezes the next episode's date, which ends in an ellipsis, as
+  // flex-shrink does, while the rest keep their width.
+  const badges = (d.status ? [d.status] : []).concat(d.upcoming ? [upcomingPill(d.upcoming)] : [], (d.seerrPills || []).map(seerrPill))
   if (badges.length) {
     y += 28
-    const rowH = Math.max(...badges.map((b) => (b.kind === 'seerr' ? 47 : 38)))
-    const widths = shrinkRow(badges, HERO_W, 9)
+    const widths = shrinkRow(badges.map((b) => {
+      const base = statusPillW(b, BADGE_SIZE)
+      return { base, min: b.icon ? statusPillW({ ...b, text: '' }, BADGE_SIZE) : base }
+    }), HERO_W, 9)
     let bx = x0
     badges.forEach((b, i) => {
-      const w = widths[i]
-      if (b.kind === 'seerr') {
-        const by = y + (rowH - 47) / 2
-        let px = bx
-        b.pills.forEach((p, j) => {
-          o.rects.push({ k: `badge${i}-${j}`, x: px, y: by, w: p.w, h: 47, r: 9, color: p.fill, bw: 1, bc: p.border })
-          text(o, `badgeT${i}-${j}`, px + 16, by + 7, p.text, 19, 'bold', p.ink, { lh: 33 })
-          px += p.w + 12
-        })
-      } else {
-        const by = y + (rowH - 38) / 2
-        const lines = w < b.base ? wrapLines(b.text, 13, 'bold', w - 22) : [b.text]
-        o.rects.push({ k: `badge${i}`, x: bx, y: by, w, h: 38, r: 6, color: b.fill })
-        lines.forEach((ln, j) => text(o, `badgeT${i}-${j}`, bx + 11, by + 4 + (30 - lines.length * 13) / 2 + j * 13, ln, 13, 'bold', '#ffffffff', { lh: 13 }))
-      }
-      bx += w + 9
+      bx += drawStatusPill(o, `badge${i}`, bx, y, b, { size: BADGE_SIZE, maxW: widths[i] }) + 9
     })
     // With the facts line under them the two read as one block, so it sits 14px closer.
-    y += rowH + (d.meta.length ? 14 : 0)
+    y += statusPillH(BADGE_SIZE) + (d.meta.length ? 14 : 0)
   }
 
   // The facts line, a dot between each, wrapping 6px across and 7px down.
@@ -156,8 +124,8 @@ export const layoutHero = (d, t) => {
       mx += w + 6
     }
     d.meta.forEach((piece, i) => {
-      if (i) place(`metaDot${i}`, '·', dotW, person ? t.os(0.4) : '#ffffff66')
-      place(`meta${i}`, piece, textWidth(piece, 16, 'medium'), person ? t.os(0.66) : '#ffffffa8')
+      if (i) place(`metaDot${i}`, '·', dotW, ink(0.4, '#ffffff66'))
+      place(`meta${i}`, piece, textWidth(piece, 16, 'medium'), ink(0.66, '#ffffffa8'))
     })
     y += (line + 1) * 24.6 - 7
   }
@@ -180,8 +148,8 @@ export const layoutHero = (d, t) => {
         line++
       }
       const cy = y + line * 31.5
-      o.rects.push({ k: `chip${i}`, x: x0 + cx, y: cy, w, h: 24.5, r: 6, color: '#ffffff09', bw: 1, bc: '#ffffff1a' })
-      text(o, `chipT${i}`, x0 + cx + 11, cy + 6, label, 12.5, 'bold', '#ffffffb3', { lh: 12.5, ls: 0.1 })
+      o.rects.push({ k: `chip${i}`, x: x0 + cx, y: cy, w, h: 24.5, r: 6, color: ink(0.035, '#ffffff09'), bw: 1, bc: ink(0.1, '#ffffff1a') })
+      text(o, `chipT${i}`, x0 + cx + 11, cy + 6, label, 12.5, 'bold', ink(0.7, '#ffffffb3'), { lh: 12.5, ls: 0.1 })
       cx += w + 7
     })
     y += (line + 1) * 31.5 - 7
@@ -191,6 +159,11 @@ export const layoutHero = (d, t) => {
   if (!d.isPerson && d.ratings.length) {
     y += 15
     y += ratingsRow(o, d.ratings, x0, y, HERO_W, d.ratingStyle, t)
+  }
+
+  if (d.tagline) {
+    y += 20
+    y += taglineBlock(d.tagline, 19, 27, HERO_W).draw(o, x0, y, ink(0.82, '#ffffffd1'))
   }
 
   let overview = null

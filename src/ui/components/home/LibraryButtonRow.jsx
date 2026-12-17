@@ -1,9 +1,11 @@
 import { For, createMemo, createSelector, createSignal } from 'solid-js'
 import { fontFor, uiFont } from '../../text.js'
-import { tier } from '../../tier.js'
+import { theme } from '../../theme.js'
 import { hex } from '../../color.js'
 import { isGameLibrary } from '../../../utils/gameLibrary.js'
 import { menuHold } from '../modals/menuHold.js'
+import { pointerFocus } from '../../../app/pointer.js'
+import { clampIndex } from '../../../utils/profileCarousel.js'
 
 // Home's Library Buttons row: each library as a frosted square with its type's icon and its name,
 // filled with the accent and grown a little on focus. The row owns Left, Right and Enter like the
@@ -33,10 +35,10 @@ const iconFor = (lib) => {
 
 const SIZE = 180
 const GAP = 24
-// The oldest engines, which lack backdrop-filter, get the opaque fallback tint.
-const FILL = tier.legacy ? '#1e1e28d1' : '#1e1e288c'
-const EDGE_ON = { width: 3, color: hex('#ffffffff') }
-const EDGE_OFF = { width: 3, color: hex('#ffffff29') }
+// Core's grid button: the Focus Color with ink that reads on it when focused, the theme's button color at rest.
+const fill = (on) => (on ? theme().focus : theme().buttonNormal)
+const ink = (on) => (on ? theme().onFocus : theme().onButtonNormal)
+const edge = (on) => ({ width: 3, color: hex(on ? theme().focus : theme().os(0.16)) })
 const titleFont = () => uiFont('bold')
 
 export default function LibraryButtonRow(props) {
@@ -60,16 +62,28 @@ export default function LibraryButtonRow(props) {
     if (b && props.onRowSelect) props.onRowSelect({ raw: b.raw }, props.row.key, cur())
   }
   const hold = menuHold(() => (buttons()[cur()] || {}).raw || null, select)
+  // The Magic Remote's cursor rings a button, and a click focuses it and opens it (app/pointer.js). The
+  // row slides to its focused button, so hover doesn't move focus.
+  let self
+  const pick = (c) => {
+    if (!c) return false
+    pointerFocus(self)
+    if (props.onPointerRow) props.onPointerRow()
+    if (c.idx !== cur()) move(c.idx)
+    return true
+  }
   const move = (to) => {
-    if (to === cur() || to < 0 || to >= buttons().length) return
-    setCur(to)
-    if (props.onRowCur) props.onRowCur(props.row.key, to)
+    const at = clampIndex(to, buttons().length)
+    if (at === cur()) return
+    setCur(at)
+    if (props.onRowCur) props.onRowCur(props.row.key, at)
     notify()
   }
   return (
     <view
       ref={(n) => {
-        n.focusIndex = (i) => setCur(Math.max(0, Math.min(i, buttons().length - 1)))
+        self = n
+        n.focusIndex = (i) => setCur(clampIndex(i, buttons().length))
         n.cur = cur
         if (props.ref) props.ref(n)
       }}
@@ -83,11 +97,10 @@ export default function LibraryButtonRow(props) {
       onLeft={() => {
         if (cur() > 0) move(cur() - 1)
         else if (props.leftNav) return false
-        else move(buttons().length - 1)
         return true
       }}
       onRight={() => {
-        move(cur() < buttons().length - 1 ? cur() + 1 : 0)
+        move(cur() + 1)
         return true
       }}
       onCaptureEnter={hold.down}
@@ -102,15 +115,15 @@ export default function LibraryButtonRow(props) {
         {props.row.title || ''}
       </text>
       <view x={L().inset - L().lead} y={props.box.scrollerY} width={1920 - L().inset + L().lead} height={220} clipping>
-        <view y={20} x={L().lead - scroll()} width={L().pad * 2 + buttons().length * (SIZE + GAP) + 1920} height={200} transition={{ x: { duration: 220, easing: 'cubic-bezier(0.33, 1, 0.68, 1)' } }}>
+        <view y={20} x={L().lead - scroll()} width={L().pad * 2 + buttons().length * (SIZE + GAP) + 1920} height={200} transition={{ x: { duration: 220, easing: 'cubic-bezier(0.33, 1, 0.68, 1)' } }} pointerChildRing onPointerChildClick={(i) => pick(buttons()[i])}>
           <For each={buttons()}>
             {(b) => {
               const on = () => isCur(b.idx) && focused()
               return (
                 <view x={b.x} width={SIZE} height={SIZE} pivot={0.5} scale={on() ? 1.05 : 1} transition={{ scale: { duration: 150, easing: 'ease' } }}>
-                  <view width={SIZE} height={SIZE} borderRadius={12} color={on() ? '#00a4dcff' : FILL} border={on() ? EDGE_ON : EDGE_OFF} />
+                  <view width={SIZE} height={SIZE} borderRadius={12} color={fill(on())} border={edge(on())} />
                   <view x={3} y={3} width={174} height={61} borderRadius={[9, 9, 0, 0]} colorTop="#ffffff14" colorBottom="#ffffff00" />
-                  <view x={58} y={33.5} width={64} height={64} src={b.icon} color={on() ? '#ffffffff' : '#ffffffb3'} />
+                  <view x={58} y={33.5} width={64} height={64} src={b.icon} color={ink(on())} />
                   <text
                     x={19}
                     y={115.5}
@@ -121,7 +134,7 @@ export default function LibraryButtonRow(props) {
                     maxLines={1}
                     contain="width"
                     textAlign="center"
-                    color="#ffffffff"
+                    color={ink(on())}
                   >
                     {b.name}
                   </text>

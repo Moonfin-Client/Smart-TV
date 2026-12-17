@@ -36,6 +36,8 @@ export default function NoConnection(props) {
         if (props.ref) props.ref(n)
       }}
       width={1920}
+      // A click with the Magic Remote's cursor is its one action, as OK is (app/pointer.js).
+      onPointerClick={() => true}
       height={1080}
       onFocusChanged={setFocused}
       onEnter={() => {
@@ -58,8 +60,8 @@ export default function NoConnection(props) {
         width={retryW()}
         height={67}
         borderRadius={8}
-        color={focused() ? '#00a4dc66' : '#ffffff1a'}
-        border={{ width: 1, color: hex(focused() ? '#00a4dcff' : '#ffffff4d') }}
+        color={focused() ? theme().accentA(0.4) : '#ffffff1a'}
+        border={{ width: 1, color: hex(focused() ? theme().accent : '#ffffff4d') }}
       >
         <text
           fontFamily={face().body}

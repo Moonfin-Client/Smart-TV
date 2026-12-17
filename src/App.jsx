@@ -1,5 +1,5 @@
 import $L from './services/i18n.js'
-import { Show, createEffect, createMemo, createSignal, on, onCleanup, onMount, untrack } from 'solid-js'
+import { For, Show, batch, createEffect, createMemo, createSignal, on, onCleanup, onMount, untrack } from 'solid-js'
 import { activeElement } from '@solidtv/solid'
 import { useFocusManager } from '@solidtv/solid/primitives'
 import { HashRouter } from '@solidtv/solid/primitives/router'
@@ -8,6 +8,7 @@ import NavBar from './ui/components/NavBar.jsx'
 import Toast from './ui/components/Toast.jsx'
 import Dialog from './ui/components/Dialog.jsx'
 import AccountMenu from './ui/components/shell/AccountMenu.jsx'
+import AvatarPicker from './ui/components/shell/AvatarPicker.jsx'
 import ServerMessages from './ui/components/shell/ServerMessages.jsx'
 import ShuffleOverlay from './ui/components/library/ShuffleOverlay.jsx'
 import UpdateNotification from './ui/components/shell/UpdateNotification.jsx'
@@ -22,12 +23,13 @@ import PartyLayer from './ui/components/party/PartyLayer.jsx'
 import { badgeNotes, chatNote, muteChat } from './ui/components/shell/notifications.js'
 import { PageStack, isInside } from './app/PageStack.jsx'
 import { KEY_MAP } from './app/keys.js'
-import { current, router, setRouterHooks } from './app/router.js'
-import { focusNav } from './app/focus.js'
+import { current, entries, router, setRouterHooks } from './app/router.js'
+import { focusNav, focusNavEntry } from './app/focus.js'
 import { focusActivePage } from './state/pages.js'
 import { Details, WatchParty } from './routes.js'
 import { achievements, clearUnlocks, onAchievementsChange, shownIncomingMessage, syncAchievements } from './state/achievements.js'
 import * as audioPlayer from './state/audioPlayer.js'
+import { stopThemeMusic } from './state/themeMusic.js'
 import * as auth from './state/auth.js'
 import * as settings from './state/settings.js'
 import { getStore, toast } from './state/store.js'
@@ -39,16 +41,16 @@ import { startConnection } from './state/shell/connection.js'
 import { releaseVideos, startLifecycle } from './state/shell/lifecycle.js'
 import { dismissUpdate, scheduleUpdateCheck } from './state/shell/update.js'
 import { requestExit } from './state/shell/exit.js'
-import { checkSeerr } from './state/seerr.js'
+import { checkSeerr, seerrState } from './state/seerr.js'
 import { configureIncomplete } from './ui/components/livetv/incompleteSetup.js'
-import { loadSavedThemes, theme } from './ui/theme.js'
+import { theme } from './ui/theme.js'
 import { getPlatform, isVega } from './platform.js'
 import { activateApp, exitApp } from './utils/appLifecycle.js'
 import { setupPlatformLifecycle } from './services/video.js'
 import { recheckAccess } from './state/shell/access.js'
 import { afterHomeReady } from './utils/homeReady.js'
 import { isKidsMode } from './utils/kidsMode.js'
-import { hasMergedCopies, mergesLibraries } from './utils/mergedCopies.js'
+import { copiesOf, hasMergedCopies, mergesLibraries, rememberOpenedCopies } from './utils/mergedCopies.js'
 import { findEveryCopy } from './services/mergedTitleReads.js'
 import { hasMultipleServers } from './services/multiServerManager.js'
 import * as remoteControl from './services/remoteControl.js'
@@ -56,6 +58,9 @@ import { endSessionByServer, playsSiloSession } from './services/playback.js'
 import { roomBlocksTransport } from './services/syncPlay.js'
 import { setSiloPlaybackControlHandlers } from './services/siloPlaybackControl.js'
 import { offerRemoteSearch } from './pages/Search/remoteSearch.js'
+import { startPointer } from './app/pointer.js'
+import PointerRing from './ui/components/PointerRing.jsx'
+import { detailSettingsStyle } from './state/themeTrees.js'
 
 if (import.meta.env.VITE_LAB) import('./ui/components/shell/lab/Lab.jsx')
 
@@ -94,6 +99,10 @@ const Shell = (props) => {
   const [notes, setNotes] = createSignal({ streamNote: null, remoteNote: null, badgeNote: null, chatNote: null })
   const refs = {}
   let toNav = false
+  // The nav entry an overlay was opened from, which focus goes back to when the nav style can, and
+  // the page it opened over.
+  let navEntry = null
+  let navPage = null
   let fresh = false
   let badges = []
 
@@ -128,11 +137,13 @@ const Shell = (props) => {
   const restoreFocus = () => {
     if (shell.timesUp && timesUpRef) timesUpRef.setFocus()
     else if (refs[overlay()]) refs[overlay()].setFocus()
-    else if (toNav && chrome() && focusNav()) return
+    else if (toNav && chrome() && ((navEntry && focusNavEntry(navEntry)) || focusNav())) return
     else focusActivePage()
   }
   const openOverlay = (name, nav) => {
     toNav = !!nav
+    navEntry = typeof nav === 'string' ? nav : null
+    navPage = navEntry ? current() : null
     setOverlay(name)
   }
   const closeOverlay = () => {
@@ -149,6 +160,9 @@ const Shell = (props) => {
     $router: router,
     get overlay() {
       return overlay()
+    },
+    get quickLook() {
+      return Boolean(ql())
     },
     closeOverlay,
     freshStart() {
@@ -176,7 +190,7 @@ const Shell = (props) => {
       if (store.authenticated) openOverlay('party', nav)
     },
     openShuffle() {
-      if (store.authenticated) openOverlay('shuffle', true)
+      if (store.authenticated) openOverlay('shuffle', 'shuffle')
     },
     maybeUpdate() {
       if (!shell.update || overlay() || shell.timesUp || !store.authenticated || GATE_ROUTES.indexOf(routePath()) >= 0) return false
@@ -196,6 +210,8 @@ const Shell = (props) => {
       app.openMessages(false)
     },
     async onAccountMenu(action, account) {
+      // The avatar picker replaces the account menu, and Back in it returns focus to the nav.
+      if (action === 'avatar') return openOverlay('avatar', true)
       closeOverlay()
       if (action === 'close') return
       if (action === 'addUser' || action === 'addServer') return router.to('/login', { mode: action }, { inHistory: false })
@@ -215,8 +231,10 @@ const Shell = (props) => {
     },
     onTimesUp() {
       if (audioPlayer.audio.active) audioPlayer.stop()
+      stopThemeMusic()
       setOverlay('')
-      if (routePath().indexOf('/player') === 0) router.to('/home')
+      // A trailer, a game or a book plays in its own page, and only leaving the page stops it.
+      if (/^\/(player|trailer|games\/play|read|nowplaying)(\/|$)/.test(routePath())) router.to('/home')
     },
     // The account stays saved, so it can be picked again once its hours are back.
     onTimesUpSwitch() {
@@ -238,8 +256,7 @@ const Shell = (props) => {
     showEndedOnServer(reason) {
       setNote('remoteNote', { key: Date.now(), title: $L('Playback was ended on the Silo server.'), body: reason })
     },
-    // shortcut: there's no Seerr settings stream (state/seerr.js), so nothing calls this. Call it with
-    // the stream's seerrNotification events once there is one.
+    // The plugin's notifications as they arrive (state/serverEvents.js).
     showStreamNotification(event) {
       const title = event && typeof event.title === 'string' ? event.title : ''
       const body = event && typeof event.body === 'string' ? event.body : ''
@@ -304,6 +321,8 @@ const Shell = (props) => {
       focusActivePage()
       return false
     }
+    // Every copy is remembered so the page of the one that opens can switch to the others.
+    rememberOpenedCopies(copiesOf(card))
     to.data.item = copy
     if (copy.Id === item.Id) return true
     // The router opens what this returns in place of the card's own copy.
@@ -315,8 +334,19 @@ const Shell = (props) => {
   // belongs to its screen's stack entry, so leaving the screen puts it away and coming back brings
   // it back.
   const [ql, setQl] = createSignal(null)
+  // A put-away drawer stays built and hidden, so coming back to its screen doesn't load it again.
+  const [qlParked, setQlParked] = createSignal(null)
   let qlBypass = false
-  let qlParked = null
+  // Every title in the chain keeps its own drawer mounted, the covered ones too.
+  const drawers = createMemo(() => {
+    const stack = []
+    for (let q = ql() || qlParked(); q; q = q.previous) stack.unshift(q)
+    return stack
+  })
+  const focusDrawer = (q) => {
+    const n = q && q.node
+    if (n) (n.children[0] || n).setFocus()
+  }
   const quickLookFor = (to) => {
     if (qlBypass) {
       qlBypass = false
@@ -327,17 +357,19 @@ const Shell = (props) => {
     // A title only in Seerr (/seerr/item/:mediatype/:id) opens in the drawer too. A book opened from
     // its series is never drawn there, and keeps the series for its page.
     const seerr = /^\/seerr\/item\/(tv|movie)\/(\d+)/.exec(path)
-    if ((!seerr && path.indexOf('/details/') !== 0) || s.detailScreenStyle !== 'v8' || isKidsMode(s) || (to.data && to.data.bookSeries)) return false
+    if ((!seerr && path.indexOf('/details/') !== 0) || detailSettingsStyle(s) !== 'v8' || isKidsMode(s) || (to.data && to.data.bookSeries)) return false
     if (/^\/(details|person|player|seerr\/item)/.test(routePath())) return false
     const id = seerr ? seerr[2] : to.params && to.params.id
     if (!id) return false
-    setQl({ id, mt: seerr ? seerr[1] : '', server: to.data && to.data.server, autoPlay: Boolean(to.data && to.data.autoPlay), entry: current(), previous: untrack(ql) })
+    setQl({ id, mt: seerr ? seerr[1] : '', server: to.data && to.data.server, autoPlay: Boolean(to.data && to.data.autoPlay), resume: to.data && to.data.resume, entry: current(), previous: untrack(ql) })
     return true
   }
   const closeQuickLook = () => {
     const q = untrack(ql)
-    setQl((q && q.previous) || null)
-    if (!untrack(ql)) focusActivePage()
+    const back = (q && q.previous) || null
+    setQl(back)
+    if (back) focusDrawer(back)
+    else focusActivePage()
   }
   // Open full page swaps the drawer for the title's page, and a season's page opens over the
   // drawer, which comes back with Back.
@@ -351,13 +383,20 @@ const Shell = (props) => {
   const quickLookAfter = () => {
     const entry = current()
     const q = untrack(ql)
+    const parked = untrack(qlParked)
     if (q && entry !== q.entry) {
-      qlParked = q
-      setQl(null)
-    } else if (!q && qlParked && entry === qlParked.entry) {
-      setQl(qlParked)
-      qlParked = null
-    }
+      batch(() => {
+        setQlParked(q)
+        setQl(null)
+      })
+    } else if (!q && parked && entry === parked.entry) {
+      batch(() => {
+        setQl(parked)
+        setQlParked(null)
+      })
+      // The title is already loaded, so nothing else gives the drawer its focus back.
+      focusDrawer(parked)
+    } else if (!q && parked && untrack(entries).indexOf(parked.entry) < 0) setQlParked(null)
   }
 
   setRouterHooks({
@@ -371,6 +410,10 @@ const Shell = (props) => {
         return false
       }
       if (KIDS_BLOCKED.test(to.path) && isKidsMode(settings.all())) return '/home'
+      // In Kids Mode the nav's Search opens My Shows. A query or Say it still means search.
+      if (to.path === '/search' && !(to.data && Object.keys(to.data).length) && isKidsMode(settings.all())) return { path: '/kids/shows', data: { fromSearch: true } }
+      // Silo with requests off has nothing to discover, only its issues.
+      if (to.path === '/seerr' && seerrState().issuesOnly) return '/seerr/requests'
     },
     afterEach(to) {
       syncChat()
@@ -383,10 +426,7 @@ const Shell = (props) => {
           fresh = false
           router.clearHistory()
         }
-        // A Silo sign-in with several household profiles asks who's watching once Home is up, which
-        // is after setup and any PIN.
-        if (auth.takeHouseholdPick()) app.openAccount()
-        else app.maybePopup()
+        app.maybePopup()
       }
     },
   })
@@ -442,9 +482,9 @@ const Shell = (props) => {
     }
   }
   onMount(() => {
-    loadSavedThemes()
     onAchievementsChange(onAchievements)
     window.addEventListener('keydown', onKey, true)
+    onCleanup(startPointer())
     afterHomeReady().then(preloadDetails)
     startIdle()
     startConnection()
@@ -467,7 +507,7 @@ const Shell = (props) => {
           if (!store.authenticated || shellBusy()) return search.close()
           offerRemoteSearch(search)
           store.navSection = 'search'
-          router.to('/search')
+          router.to('/search', { remote: true })
         },
         // shortcut: playing and queueing sent from another client do nothing. Wire these to the
         // player and audioPlayer to support remote play.
@@ -528,10 +568,14 @@ const Shell = (props) => {
       {/* Quick Look's drawer. It holds focus while its title loads, so presses that land under the
           drawer stay in it, and Back closes it. */}
       <view>
-        <Show when={ql()} keyed>
+        <For each={drawers()}>
           {(q) => (
             <view
-              ref={(n) => n.setFocus()}
+              ref={(n) => {
+                q.node = n
+                if (untrack(ql) === q) n.setFocus()
+              }}
+              alpha={ql() === q ? 1 : 0}
               width={1920}
               height={1080}
               onUp={() => true}
@@ -549,18 +593,25 @@ const Shell = (props) => {
                 mediatype={q.mt}
                 server={q.server}
                 quickLook
+                parked={ql() !== q}
                 autoPlay={q.autoPlay}
+                resume={q.resume}
                 onAutoPlayed={() => (q.autoPlay = false)}
                 onQuickLookClose={closeQuickLook}
                 onQuickLookFull={quickLookFullPage}
               />
             </view>
           )}
-        </Show>
+        </For>
       </view>
       <view>
         <Show when={overlay() === 'account'}>
           <AccountMenu ref={keep('account')} onAccountMenu={app.onAccountMenu} />
+        </Show>
+      </view>
+      <view>
+        <Show when={overlay() === 'avatar'}>
+          <AvatarPicker ref={keep('avatar')} onClose={closeOverlay} />
         </Show>
       </view>
       <view>
@@ -573,8 +624,12 @@ const Shell = (props) => {
           <ShuffleOverlay
             ref={keep('shuffle')}
             onClose={(opened) => {
-              // A card it opened took the viewer to a page that takes focus itself.
-              if (opened) toNav = false
+              // A card it opened took the viewer to a page that takes focus itself. The page under it
+              // gives focus back to Surprise me when the viewer comes back to it.
+              if (opened) {
+                toNav = false
+                if (navPage) navPage.navEntry = navEntry
+              }
               closeOverlay()
             }}
           />
@@ -631,6 +686,7 @@ const Shell = (props) => {
       <NotificationToast lane="remoteNote" note={notes().remoteNote} onNoteDone={app.onNoteDone} />
       <NotificationToast lane="badgeNote" note={notes().badgeNote} onNoteDone={app.onNoteDone} />
       <NotificationToast lane="chatNote" note={notes().chatNote} onNoteDone={app.onNoteDone} />
+      <PointerRing />
       <view>
         <Show when={shell.saver || saverBuilt()}>
           <Screensaver visible={shell.saver} />

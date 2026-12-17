@@ -161,6 +161,7 @@ const PLAYBACK_TIMEOUT_MS = 120000;
 const PEOPLE_SEARCH_TIMEOUT_MS = 10000;
 // The playback information dialog waits on this, so it gives up quickly and goes without.
 const OWN_SESSION_TIMEOUT_MS = 1500;
+const LOGOUT_TIMEOUT_MS = 3000;
 // Emby's search has never asked for audiobooks, so only Jellyfin's does.
 const searchTypes = (kind) => `Book,${kind === 'jellyfin' ? 'AudioBook,' : ''}Movie,Series,Season,Episode,Video,MusicVideo,Trailer,Program,Playlist,MusicArtist,MusicAlbum,Audio,PhotoAlbum,Photo,BoxSet,Folder`;
 export const HOME_ROW_ITEM_FIELDS = 'DateCreated,PremiereDate,PrimaryImageAspectRatio,OfficialRating,Overview,Genres,GenreItems,ProductionYear,RunTimeTicks,CommunityRating,CriticRating,ProviderIds,ImageTags,BackdropImageTags,ParentBackdropImageTags,ParentBackdropItemId,ParentThumbItemId,ParentLogoItemId,ParentLogoImageTag,SeriesPrimaryImageTag,ParentPrimaryImageTag,SeriesName,SeriesId,ParentIndexNumber,IndexNumber,UserData,AlbumArtist,AlbumId,AlbumPrimaryImageTag';
@@ -266,7 +267,8 @@ const request = async (endpoint, options = {}) => {
 				'Content-Type': 'application/json',
 				...options.headers
 			},
-			body: options.body ? JSON.stringify(options.body) : undefined
+			// rawBody goes out as is, for the picture upload's base64 text.
+			body: options.rawBody !== undefined ? options.rawBody : options.body ? JSON.stringify(options.body) : undefined
 		}, options.timeoutMs || DEFAULT_TIMEOUT_MS);
 	} catch (err) {
 		const typed = new Error(err.message);
@@ -363,7 +365,7 @@ const matchOnEmby = async (wanted) => {
 	for (let i = 0; i < tokens.length; i += MATCH_CHUNK) {
 		const chunk = tokens.slice(i, i + MATCH_CHUNK);
 		const query = chunk.map((token) => encodeURIComponent(token)).join(',');
-		const res = await request(`${userRoutes.items()}Recursive=true&${OWNED_TYPES}&AnyProviderIdEquals=${query}&Fields=${HOME_ROW_ITEM_FIELDS}&Limit=${chunk.length * 2}`);
+		const res = await request(`${userRoutes.items()}Recursive=true&${OWNED_TYPES}&GroupItemsIntoCollections=false&AnyProviderIdEquals=${query}&Fields=${HOME_ROW_ITEM_FIELDS}&Limit=${chunk.length * 2}`);
 		for (const item of (res?.Items || [])) addToIndex(found, item, item);
 	}
 	return found;
@@ -378,7 +380,7 @@ const INDEX_TTL_MS = 30 * 60 * 1000;
 const indexPage = (start) => (serverType === 'plex'
 	// eslint-disable-next-line no-use-before-define
 	? api.getItems({IncludeItemTypes: 'Movie,Series', Fields: 'ProviderIds', StartIndex: start, Limit: INDEX_PAGE})
-	: request(`${userRoutes.items()}Recursive=true&${OWNED_TYPES}&Fields=ProviderIds&EnableImages=false&EnableUserData=false&EnableTotalRecordCount=false&StartIndex=${start}&Limit=${INDEX_PAGE}`));
+	: request(`${userRoutes.items()}Recursive=true&${OWNED_TYPES}&CollapseBoxSetItems=false&Fields=ProviderIds&EnableImages=false&EnableUserData=false&EnableTotalRecordCount=false&StartIndex=${start}&Limit=${INDEX_PAGE}`));
 
 const loadLibraryIndex = async () => {
 	const index = {};
@@ -554,6 +556,30 @@ const publishUserData = (itemId, patch) => (response) => {
 // progress bar under a watched mark.
 const playedUserData = (played) => ({Played: played, PlayedPercentage: null, PlaybackPositionTicks: 0});
 
+// Emby's own rating routes answer 200 and keep nothing, so Emby rates through Moonbase. Without
+// Moonbase that route is a 404 and there's nowhere to keep a rating, so it isn't an error.
+// A thumb goes through Jellyfin's rating route, which picks its own score, and a score is written
+// straight into the user data on its scale of ten.
+const ratingCallsVia = (send, type) => {
+	const viaMoonbase = (itemId, method, query = '') => send(`/Moonfin/UserRatings/${itemId}${query}`, {method})
+		.catch((err) => { if (err.status !== 404) throw err; });
+	const emby = () => type() === 'emby';
+	return {
+		setRating: (itemId, likes) => (emby()
+			? viaMoonbase(itemId, 'POST', `?Likes=${likes}`)
+			: send(`/UserItems/${itemId}/Rating?Likes=${likes}`, {method: 'POST'})
+		).then(publishUserData(itemId, {Likes: likes})),
+		setNumericRating: (itemId, rating) => (emby()
+			? viaMoonbase(itemId, 'POST', `?Rating=${rating}`)
+			: send(`/UserItems/${itemId}/UserData`, {method: 'POST', body: {Rating: rating}})
+		).then(publishUserData(itemId, {Rating: rating})),
+		clearRating: (itemId) => (emby()
+			? viaMoonbase(itemId, 'DELETE')
+			: send(`/UserItems/${itemId}/Rating`, {method: 'DELETE'})
+		).then(publishUserData(itemId, {Rating: null, Likes: null}))
+	};
+};
+
 export const api = {
 	getPublicInfo: () => request('/System/Info/Public'),
 
@@ -606,6 +632,13 @@ export const api = {
 
 	getUserConfiguration: () => readCurrentUser(),
 
+	// Jellyfin and Emby read the picture as base64 text. Always the signed-in user's own, since Emby quietly changes the
+	// caller's picture when a non-admin names someone else. The user is read fresh afterwards for the new image tag.
+	uploadUserImage: async (base64, contentType) => {
+		await request(`/Users/${currentUser}/Images/Primary`, {method: 'POST', rawBody: base64, headers: {'Content-Type': contentType}});
+		userRead = null;
+	},
+
 	getCurrentUser: () => request('/Users/Me'),
 
 	// The Moonfin plugin's answer to whether the user's access schedule lets them in, judged on
@@ -621,10 +654,10 @@ export const api = {
 	},
 
 	getLatest: (libraryId, limit = 20) =>
-		request(`${userRoutes.latest()}ParentId=${libraryId}&Limit=${limit}&Fields=${encodeURIComponent(HOME_ROW_ITEM_FIELDS)}&ImageTypeLimit=1&GroupItems=true`),
+		request(`${userRoutes.latest()}ParentId=${libraryId}&Limit=${limit}&Fields=${encodeURIComponent(`${HOME_ROW_ITEM_FIELDS},DateLastMediaAdded`)}&ImageTypeLimit=1&GroupItems=true`),
 
 	getRecentlyReleased: (libraryId, limit = 20, includeItemTypes = 'Movie,Series', hideWatched = null) =>
-		request(`${userRoutes.items()}IncludeItemTypes=${includeItemTypes}&Recursive=true&ParentId=${libraryId}&Limit=${limit}&Fields=${encodeURIComponent(HOME_ROW_ITEM_FIELDS)}&ImageTypeLimit=1&SortBy=PremiereDate&SortOrder=Descending&MaxPremiereDate=${encodeURIComponent(new Date().toISOString())}${hideWatched === true ? '&Filters=IsUnplayed' : ''}`),
+		request(`${userRoutes.items()}IncludeItemTypes=${includeItemTypes}&Recursive=true&ParentId=${libraryId}&Limit=${limit}&Fields=${encodeURIComponent(HOME_ROW_ITEM_FIELDS)}&ImageTypeLimit=1&SortBy=PremiereDate&SortOrder=Descending&${serverType === 'emby' ? 'GroupItemsIntoCollections=false' : 'CollapseBoxSetItems=false'}&MaxPremiereDate=${encodeURIComponent(new Date().toISOString())}${hideWatched === true ? '&Filters=IsUnplayed' : ''}`),
 
 	getCollections: (limit = 50, sortBy = 'SortName', sortOrder = 'Ascending') =>
 		request(`${userRoutes.items()}IncludeItemTypes=BoxSet&Recursive=true&SortBy=${encodeURIComponent(sortBy)}&SortOrder=${encodeURIComponent(sortOrder)}&Limit=${limit}&Fields=PrimaryImageAspectRatio,ProductionYear,OfficialRating`),
@@ -699,8 +732,8 @@ export const api = {
 	search: (query, limit = 240, types = searchTypes(serverType)) =>
 		request(`${userRoutes.items()}searchTerm=${encodeURIComponent(query)}&Limit=${limit}&Recursive=true&IncludeItemTypes=${types}&Fields=PrimaryImageAspectRatio,ProductionYear,AlbumArtist,SeriesName,ParentIndexNumber,IndexNumber,ProviderIds,UserData,OfficialRating&EnableTotalRecordCount=false`),
 
-	searchPeople: (query, limit = 24) =>
-		request(`/Persons?searchTerm=${encodeURIComponent(query)}&Limit=${limit}&Fields=PrimaryImageAspectRatio`, {timeoutMs: PEOPLE_SEARCH_TIMEOUT_MS}),
+	searchPeople: (query, limit = 24, fields = 'PrimaryImageAspectRatio') =>
+		request(`/Persons?searchTerm=${encodeURIComponent(query)}&Limit=${limit}&Fields=${fields}`, {timeoutMs: PEOPLE_SEARCH_TIMEOUT_MS}),
 
 	getSeasons: (seriesId) =>
 		request(`/Shows/${seriesId}/Seasons?UserId=${currentUser}&Fields=PrimaryImageAspectRatio,ChildCount,SpecialFeatureCount`),
@@ -760,7 +793,7 @@ export const api = {
 	// Episodes and music videos get their own rows on a person, and the newest
 	// work is the part worth opening on.
 	getItemsByPerson: (personId, limit = 100) =>
-		request(`${userRoutes.items()}PersonIds=${personId}&Recursive=true&IncludeItemTypes=Movie,Series,MusicVideo,Episode&SortBy=PremiereDate&SortOrder=Descending&Limit=${limit}&Fields=PrimaryImageAspectRatio,ProductionYear,OfficialRating,BasicSyncInfo,People`),
+		request(`${userRoutes.items()}PersonIds=${personId}&Recursive=true&IncludeItemTypes=Movie,Series,MusicVideo,Episode&SortBy=PremiereDate&SortOrder=Descending&Limit=${limit}&Fields=PrimaryImageAspectRatio,ProductionYear,OfficialRating,BasicSyncInfo,People&EnableTotalRecordCount=false`),
 
 	getFavorites: (limit = 50) =>
 		request(`${userRoutes.items()}IsFavorite=true&Recursive=true&Limit=${limit}&Fields=PrimaryImageAspectRatio,ProductionYear,OfficialRating`),
@@ -805,21 +838,7 @@ export const api = {
 		body: {PlaybackPositionTicks: ticks, LastPlayedDate: new Date().toISOString()}
 	}).then(publishUserData(itemId, {PlaybackPositionTicks: ticks})),
 
-	// A thumb rating goes through the dedicated endpoint, which stores the liked
-	// flag and a score of its own choosing.
-	setRating: (itemId, likes) => request(`/UserItems/${itemId}/Rating?Likes=${likes}`, {
-		method: 'POST'
-	}).then(publishUserData(itemId, {Likes: likes})),
-
-	// A score is written straight into the user data, on its scale of ten.
-	setNumericRating: (itemId, rating) => request(`/UserItems/${itemId}/UserData`, {
-		method: 'POST',
-		body: {Rating: rating}
-	}).then(publishUserData(itemId, {Rating: rating})),
-
-	clearRating: (itemId) => request(`/UserItems/${itemId}/Rating`, {
-		method: 'DELETE'
-	}).then(publishUserData(itemId, {Rating: null, Likes: null})),
+	...ratingCallsVia(request, () => serverType),
 
 	getIntros: (itemId) =>
 		request(userRoutes.extras(itemId, 'Intros')),
@@ -1091,8 +1110,6 @@ const plexApiFor = (readUrl, readToken, readUserId) => withEveryMethod(createPle
 	getUserName: () => savedUserName(readUrl(), readUserId())
 }), methodNames);
 
-const plexMethods = plexApiFor(() => currentServer, () => accessToken, () => currentUser);
-
 const siloApiFor = (readUrl, readToken, readUserId) => withEverySiloMethod(createSiloApi({
 	getBaseUrl: readUrl,
 	getToken: readToken,
@@ -1100,8 +1117,6 @@ const siloApiFor = (readUrl, readToken, readUserId) => withEverySiloMethod(creat
 	getDeviceInfo,
 	platform: platformTag
 }), methodNames);
-
-const siloMethods = siloApiFor(() => currentServer, () => accessToken, () => currentUser);
 
 // The Silo apis built for other servers (and profiles), oldest first.
 const siloApis = new Map();
@@ -1112,14 +1127,22 @@ onSiloTokensRotated((session, previousToken) => {
 	if (accessToken === previousToken && siloServerKey(currentServer) === session.server) accessToken = session.tokens.accessToken;
 });
 
-const METHODS_BY_TYPE = {plex: plexMethods, silo: siloMethods};
+// Built on the first sign-in to a server of that type, so launch doesn't build the ones it won't use.
+const API_BUILDERS = {plex: plexApiFor, silo: siloApiFor};
+const methodsByType = {};
+const methodsFor = (type) => {
+	const build = API_BUILDERS[type];
+	if (!build) return jellyfinMethods;
+	if (!methodsByType[type]) methodsByType[type] = build(() => currentServer, () => accessToken, () => currentUser);
+	return methodsByType[type];
+};
 let activeMethods = jellyfinMethods;
 
 // The api object everything imports stays the same object, with its methods swapped for the kind of server signed in.
 const applyServerType = () => {
 	if (serverType === 'plex') registerPlexServer(currentServer, accessToken);
 	if (serverType === 'silo') registerSiloServer(currentServer);
-	const wanted = METHODS_BY_TYPE[serverType] || jellyfinMethods;
+	const wanted = methodsFor(serverType);
 	if (wanted === activeMethods) return;
 	activeMethods = wanted;
 	// Plex and Silo add methods Jellyfin doesn't have, and those have to go again.
@@ -1239,7 +1262,7 @@ export const createApiForServer = (serverUrl, token, userId, serverTypeOverride 
 		getPerson: (itemId) => serverRequest(serverUserRoutes.item(itemId)),
 
 		getItemsByPerson: (personId, limit = 100) =>
-			serverRequest(`${serverUserRoutes.items()}PersonIds=${personId}&Recursive=true&IncludeItemTypes=Movie,Series,MusicVideo,Episode&SortBy=PremiereDate&SortOrder=Descending&Limit=${limit}&Fields=PrimaryImageAspectRatio,ProductionYear,OfficialRating,BasicSyncInfo,People`),
+			serverRequest(`${serverUserRoutes.items()}PersonIds=${personId}&Recursive=true&IncludeItemTypes=Movie,Series,MusicVideo,Episode&SortBy=PremiereDate&SortOrder=Descending&Limit=${limit}&Fields=PrimaryImageAspectRatio,ProductionYear,OfficialRating,BasicSyncInfo,People&EnableTotalRecordCount=false`),
 
 		getItems: (params = {}) => serverRequest(`${serverUserRoutes.items()}${toQuery(itemsQueryFor(params, serverTypeOverride))}`),
 
@@ -1342,6 +1365,8 @@ export const createApiForServer = (serverUrl, token, userId, serverTypeOverride 
 				method: 'POST'
 			}),
 
+		logout: () => serverRequest('/Sessions/Logout', {method: 'POST', timeoutMs: LOGOUT_TIMEOUT_MS}),
+
 		reportPlaybackStart: (data) => serverRequest('/Sessions/Playing', {
 			method: 'POST',
 			body: data
@@ -1384,18 +1409,7 @@ export const createApiForServer = (serverUrl, token, userId, serverTypeOverride 
 			body: {PlaybackPositionTicks: ticks, LastPlayedDate: new Date().toISOString()}
 		}).then(publishUserData(itemId, {PlaybackPositionTicks: ticks})),
 
-		setRating: (itemId, likes) => serverRequest(`/UserItems/${itemId}/Rating?Likes=${likes}`, {
-			method: 'POST'
-		}).then(publishUserData(itemId, {Likes: likes})),
-
-		setNumericRating: (itemId, rating) => serverRequest(`/UserItems/${itemId}/UserData`, {
-			method: 'POST',
-			body: {Rating: rating}
-		}).then(publishUserData(itemId, {Rating: rating})),
-
-		clearRating: (itemId) => serverRequest(`/UserItems/${itemId}/Rating`, {
-			method: 'DELETE'
-		}).then(publishUserData(itemId, {Rating: null, Likes: null})),
+		...ratingCallsVia(serverRequest, () => serverTypeOverride),
 
 		getAlbumArtists: (params = {}) => {
 			const merged = {userId: userId, Recursive: 'true'};

@@ -34,6 +34,12 @@ export const detailsData = (item) => {
   return server ? { server } : {}
 }
 
+// Jellyfin makes a library's id from its name, so two servers can share one and `opened` picks the server.
+export const findLibrary = (libraries, id, opened) => {
+  const serverId = opened && opened._serverId
+  return (libraries || []).find((l) => l.Id === id && (!serverId || l._serverId === serverId)) || null
+}
+
 // Where a library opens, by its collection type. A game library is whichever the Moonfin plugin
 // lists, and opens under the plugin's own id for it.
 export const routeForLibrary = (lib) => {
@@ -70,7 +76,7 @@ export const routeForItem = (item) => {
       return [`/player/${item.Id}`, { live: true }]
     case 'CollectionFolder':
     case 'UserView':
-      return [routeForLibrary(item), {}]
+      return [routeForLibrary(item), { library: item }]
     case 'Folder':
       return [`/library/${item.Id}`, {}]
     case 'PhotoAlbum':
@@ -79,15 +85,18 @@ export const routeForItem = (item) => {
       return [`/read/${item.Id}`, {}]
     case 'Playlist':
       return item.MediaType === 'Audio' ? [`/album/${item.Id}`, {}] : [`/details/${item.Id}`, detailsData(item)]
+    // Details draws the card's backdrop while the full item loads.
     default:
-      return [`/details/${item.Id}`, detailsData(item)]
+      return [`/details/${item.Id}`, { ...detailsData(item), card: item }]
   }
 }
 
 // For Play on a card's menu, Default Action Play and a Smart Hub tile: a title opens its page with
 // autoPlay, which starts it there, so Back from the player lands on that page. A song plays straight away, and whatever has no page opens as a pick would.
-export const playRoute = (item) => {
-  if (item && item.Type === 'Audio') return [`/player/${item.Id}`, detailsData(item)]
+// The menu's Restart passes `fromStart`, so the song or the title starts at the top.
+export const playRoute = (item, fromStart = false) => {
+  const restart = fromStart ? { resume: false } : null
+  if (item && item.Type === 'Audio') return [`/player/${item.Id}`, { ...detailsData(item), ...restart }]
   const [path, data] = routeForItem(item)
-  return /^\/(details|album)\//.test(path) ? [path, { ...data, autoPlay: true }] : [path, data]
+  return /^\/(details|album)\//.test(path) ? [path, { ...data, autoPlay: true, ...restart }] : [path, data]
 }

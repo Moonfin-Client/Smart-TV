@@ -552,7 +552,7 @@
     "Show Genres Button": "Төрөлүүдийг харуулах товч",
     "Show Genres rows in Home Sections.": "Нүүр хуудас хэсэгт Төрөл бүрийн мөрүүдийг харуулах.",
     "Show Less": "Бага харуулах",
-    "Show Libraries in Toolbar": "Хэрэгслийн самбарт номын санг харуулах",
+    "Show Libraries Button": "Хэрэгслийн самбарт номын санг харуулах",
     "Show MDBList and TMDB ratings": "MDBList болон TMDB үнэлгээг харуулах",
     "Show Media Details": "Медиагийн дэлгэрэнгүйг харуулах",
     "Show More": "Илүү харуулах",
@@ -1028,5 +1028,16 @@
     "Unavailable": "Боломжгүй",
     "Recently Released Episodes": "Саяхан гарсан ангиуд",
     "Date Added (Newest First)": "Нэмсэн огноо (шинээс)",
-    "Date Added (Oldest First)": "Нэмсэн огноо (хуучнаас)"
+    "Date Added (Oldest First)": "Нэмсэн огноо (хуучнаас)",
+    "Go to Album": "Цомог руу оч",
+    "Go to Artist": "Зураач руу оч",
+    "This theme couldn't be loaded.": "Энэ загварыг ачаалж чадсангүй.",
+    "Syncing playback to {groupName}": "{groupName} руу тоглуулахыг синк хийж байна",
+    "SyncPlay Group": "SyncPlay Групп",
+    "Options": "Сонголтууд",
+    "Replay": "Дахин тоглуулах",
+    "Born {date}": "Төрсөн {date}",
+    "Died {date}": "Нас барсан {date}",
+    "Age {age}": "Нас {age}",
+    "Track {number}": "{number}-р дуу"
 }

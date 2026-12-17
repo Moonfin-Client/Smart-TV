@@ -4,7 +4,7 @@ import { resolveThemeById } from '../../../theme/themeRegistry.js'
 import { isValidHexColor } from '../../../theme/themeSpec.js'
 import { makdTint, resolveOverlayColor } from '../../../theme/overlayColors.js'
 import { applyOledMode } from '../../../utils/oledMode.js'
-import { activeThemeId } from '../../theme.js'
+import { activeThemeId, navPillLook, navSurfaceFill, navSurfacePanel } from '../../theme.js'
 import { lc, hex2 } from '../../themeColor.js'
 
 // The color's own alpha is dropped for [a].
@@ -13,13 +13,16 @@ const withAlpha = (hex, a) => lc(hex).slice(0, 7) + hex2(Math.round(a * 1000) / 
 const corners = (r) => (r ? [r.topLeft, r.topRight, r.bottomRight, r.bottomLeft] : [0, 0, 0, 0])
 
 let lastKey = null
+let lastSpec = null
 let last = null
 
 export const previewPalette = (s) => {
   const id = activeThemeId(s)
   const key = [id, s.oledMode, s.focusBorderColor, s.mediaBarOverlayColor, s.mediaBarOverlayOpacity, s.navbarColor, s.navbarOpacity].join('|')
-  if (key === lastKey && last) return last
-  const theme = applyOledMode(resolveThemeById(id), s.oledMode)
+  // A server theme edited under the same id is a new spec.
+  const spec = resolveThemeById(id)
+  if (key === lastKey && spec === lastSpec && last) return last
+  const theme = applyOledMode(spec, s.oledMode)
   const c = theme.colors
   const b = theme.borders
   const overlayHex = resolveOverlayColor(s.mediaBarOverlayColor) || '#6B7280'
@@ -49,10 +52,11 @@ export const previewPalette = (s) => {
     surfaceA: (a) => withAlpha(c.surface, a),
     overlayA: (a) => withAlpha(overlayHex, a * overlayOpacity),
     makdA: (a) => withAlpha(makdTint(overlayHex), a * overlayOpacity),
-    // The rail wears the navbar color on every theme, and only the top bar clears it for a theme
-    // asking for a transparent nav surface.
-    navbarRail: navbarOverlay,
-    navbarSurface: theme.transparentNavbarSurface ? '#00000000' : navbarOverlay,
+    // The rail backs onto the navbar color, and the top bar fills by the theme's navSurface (ui/theme.js).
+    // The top pill fills and borders as the real one does, frosted under glass.
+    navbarRail: navSurfacePanel(theme.navSurface, navbarOverlay),
+    navbarSurface: navSurfaceFill(theme.navSurface, navbarOverlay),
+    navPill: navPillLook(theme, navbarOverlay),
     navBorder: b.navBorder ? { w: b.navBorder.width, color: lc(b.navBorder.color) } : null,
     navColorForSlot: (slot) => (cycle.length > 0 ? lc(cycle[slot % cycle.length]) : null),
     cardRadius: radius,
@@ -62,5 +66,6 @@ export const previewPalette = (s) => {
     focusBorderColor: lc(isValidHexColor(s.focusBorderColor) ? s.focusBorderColor : b.focusBorder.color),
   }
   lastKey = key
+  lastSpec = spec
   return last
 }

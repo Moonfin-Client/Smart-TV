@@ -7,7 +7,7 @@ import RatingsRow from '../home/RatingsRow.jsx'
 import { genreGlowRgb } from '../home/galleryGlow.js'
 import { padIndex, rgbA } from '../home/barMath.js'
 import { textWidth } from '../details/measure.js'
-import { MediaBarRelease, RELEASE_H } from './mediaBarLogo.jsx'
+import { MediaBarRelease, releaseRoom } from './mediaBarLogo.jsx'
 import { gradientUrl } from './mediaBarKit.js'
 import { COVER, artColor, itemAt, lineCount, runtimeText } from './kit.js'
 import { SAMPLE_RATINGS, ratedSample } from './sampleRatings.js'
@@ -90,14 +90,14 @@ export default function MediaBarGallery(props) {
   const col = createMemo(() => {
     const titleLines = Math.min(2, lineCount(title(), 34, 'bold', COL_W, 1))
     const ovLines = overview() ? Math.min(3, lineCount(overview(), 16, 'regular', COL_W)) : 0
-    const rel = !!active().newRelease
-    const total = titleLines * 34.68 + (rel ? 8 + RELEASE_H : 0) + 12 + badgeLayout().h + ratingsH() + (ovLines ? 14 + ovLines * 23.2 : 0)
+    const relH = releaseRoom(active().newRelease)
+    const total = titleLines * 34.68 + relH + 12 + badgeLayout().h + ratingsH() + (ovLines ? 14 + ovLines * 23.2 : 0)
     const bottom = ART_Y + artH() - 24
     let y = bottom - total
     const titleY = y
     y += titleLines * 34.68
     const relY = y + 8
-    if (rel) y += 8 + RELEASE_H
+    y += relH
     const badgesY = y + 12
     y += 12 + badgeLayout().h
     const ratingsY = y
@@ -126,8 +126,8 @@ export default function MediaBarGallery(props) {
               {title()}
             </text>
             <view>
-              <Show when={active().newRelease}>
-                <MediaBarRelease y={col().relY} />
+              <Show when={active().newRelease} keyed>
+                {(release) => <MediaBarRelease y={col().relY} release={release} />}
               </Show>
             </view>
             <view y={col().badgesY} width={COL_W} height={badgeLayout().h}>

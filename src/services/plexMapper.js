@@ -7,6 +7,8 @@ export const PLEX_GENRE_PREFIX = 'genre-';
 export const PLEX_STUDIO_PREFIX = 'studio-';
 // A movie split over several files plays one file at a time, and each file after the first is an item of its own.
 const PLEX_PART_PREFIX = 'part-';
+// A folder on disk. Plex only knows one by its library and a directory id of its own.
+export const PLEX_FOLDER_PREFIX = 'folder-';
 
 // Plex has no favorites, so a 10 rating stands in for one.
 export const PLEX_FAVORITE_RATING = 10;
@@ -74,6 +76,13 @@ export const plexSourceOf = (id) => {
 };
 
 export const plexKeyOf = (id, prefix) => (typeof id === 'string' && id.startsWith(prefix) ? id.substring(prefix.length) : null);
+
+export const plexFolderOf = (id) => {
+	const match = new RegExp(`^${PLEX_FOLDER_PREFIX}(\\d+)-(\\d+)$`).exec(String(id));
+	return match ? {section: match[1], dir: match[2]} : null;
+};
+
+export const plexFolderToJellyfin = (id, name, parentId) => ({Id: id, Name: name, Type: 'Folder', IsFolder: true, ParentId: parentId, ImageTags: {}});
 
 export const plexItemsResult = (items, total, startIndex = 0) => ({
 	Items: items,

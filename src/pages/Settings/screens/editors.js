@@ -1,7 +1,8 @@
-// The editor screens of Settings: Home's Rows, the action and player buttons and the
-// metadata row, the details Sections, the rating sources, the row image types, the Seerr, IMDb
+// The editor screens of Settings: Home's Rows and each row's own page, the action and player buttons
+// and the metadata row, the details Sections, the rating sources, the Seerr, IMDb
 // and TMDB lists, the Seasonal Row, the upcoming calendars, custom lists, and the libraries.
-// The rearranging editors work on a copy kept on their view and write it back when they close.
+// The rearranging editors work on a copy kept on their view and write it back when they close. Their
+// edits() gives the settings that copy changes, or null, so the preview can draw them before that.
 import $L from '../../../services/i18n.js'
 import * as settings from '../../../state/settings.js'
 import { api, createApiForServer, getServerType, getServerUrl, getUserId } from '../../../services/jellyfinApi.js'
@@ -10,9 +11,9 @@ import { ownersSupported } from '../../../services/recordingOwners.js'
 import { defaultSettings } from '../../../context/defaultSettings.js'
 import { DEFAULT_HOME_ROWS } from '../../../utils/homeLayout.js'
 import { ratingKey } from '../../../utils/ratingSources.js'
-import { findServerSection, isActiveServerRow, isPickedRow, isSectionTypeRow, isSeerrSliderRow, makePickedRow, makeSeerrSliderRow, mergeFoundRows, otherSavedServerKeys, serverKey } from '../../../utils/pickedRows.js'
+import { findServerSection, isActiveServerRow, isPickedRow, isSectionTypeRow, isSeerrSliderRow, makePickedRow, mergeFoundRows, otherSavedServerKeys, serverKey } from '../../../utils/pickedRows.js'
 import { getGenresIncludeTypes } from '../../../utils/homeRowSorting.js'
-import { isSupportedSlider, loadDiscoverSliders, reconcileSliderRows } from '../../../utils/seerrSliders.js'
+import { isSupportedSlider, loadDiscoverSliders, reconcileSliderRows, sliderRow } from '../../../utils/seerrSliders.js'
 import { getSeerrHomeRowConfigs, SEERR_CONFIG_TO_SECTION } from '../../../utils/seerrHomeRows.js'
 import { seasonalCountryLabel, seasonalTitle } from '../../../utils/seasonalTitles.js'
 import { SEASONAL_COUNTRY_OPTIONS, SEASONAL_HOLIDAYS } from '../../../utils/seasonalRow.js'
@@ -34,9 +35,18 @@ import { browseRefresh } from '../../../state/browseCache.js'
 import { getChipLabel, getExternalRowSortByOptions, getExternalRowSortOrderOptions, getImageTypeOptions, getLabel, getRatingSourceOptions } from '../settingsOptions.js'
 import { HOME_ROW_GROUPS, editorRowName, homeRowGroup, homeRowSource, isHomeRowVisibleByGates, pickedRowLabel } from '../homeSectionsModel.js'
 import { toggleEntry } from '../schemaEntries.js'
+import { mergesContinueWatchingNextUp } from '../../../utils/kidsMode.js'
+import { mergesLibraries } from '../../../utils/mergedCopies.js'
+import { MUSIC_ROWS, detailsFor, followedKindFor, followsAll, imageTypeFor, kindFor, rowTypesOf, skipsCarousel, withAll, withAllType, withRow, withRowType } from '../../../utils/homeRowTypes.js'
+import { detailsTree } from '../../../state/themeTrees.js'
 
 export const SCREENS = {}
 export const CUSTOM = {}
+
+const saveEdits = (page, view) => {
+  const held = SCREENS[view.view].edits(page, view)
+  if (held) settings.update(held)
+}
 
 const withOrder = (rows) => rows.map((row, order) => ({ ...row, order }))
 const listKey = (items) => items.map((item) => `${item.id}:${item.enabled ? 1 : 0}`).join(',')
@@ -257,6 +267,73 @@ const toggleRowIn = (list, id) => {
   return [...rest.slice(0, after), { ...row, enabled: true }, ...rest.slice(after)].map((entry, index) => ({ ...entry, order: index }))
 }
 
+// Each Home row's type, details and image type, saved as soon as they change. See homeRowTypes.js.
+const kindLabel = (kind) => ({ carousel: $L('Carousel'), modern: $L('Modern'), classic: $L('Classic') })[kind]
+const imageTypeLabel = (type) => getLabel(getImageTypeOptions(), type, $L('Poster'))
+const typeDescription = (kind, id) => {
+  if (kind === 'carousel') return $L('Details panel under the row')
+  if (kind === 'modern') return $L('Short info line under the card')
+  return skipsCarousel(id) ? $L('Cards keep their shape, no details') : $L('Pick an image type, details at the top of Home')
+}
+const detailsDescription = (kind) => {
+  if (kind === 'carousel') return $L("Show the focused item's details in the panel under the row")
+  if (kind === 'modern') return $L("Show the focused item's ratings and overview under its card")
+  return $L("Show the focused item's details at the top of Home")
+}
+
+// Next Up merged into Continue Watching is drawn under Continue Watching's id, so it has no look of
+// its own while the merge is on (the setting, or Kids Mode).
+const mergedNextUp = (id) => id === 'nextup' && mergesContinueWatchingNextUp(settings.all())
+
+// The line under a row in the Rows list, such as "Follow All rows (Carousel)" or "Classic · Poster · Details on".
+const rowTypeLine = (rt, id) => {
+  if (mergedNextUp(id)) return $L("Merged with Continue Watching, which sets this row's look.")
+  const kind = kindFor(rt, id)
+  if (followsAll(rt, id)) return $L('Follow All rows ({type})').replace('{type}', kindLabel(kind))
+  if (skipsCarousel(id)) return kindLabel(kind)
+  return [kindLabel(kind), kind === 'classic' ? imageTypeLabel(imageTypeFor(rt, id)) : '', detailsFor(rt, id) ? $L('Details on') : $L('Details off')]
+    .filter(Boolean)
+    .join(' · ')
+}
+
+const typeCard = (sid, title, sub, icon, bubble, press) => ({ type: 'card', sid, title, sub, subTone: 'desc', three: !!sub, tight: true, icon, iconStyle: 'tile', trail: 'bubble', bubble, press })
+const switchCard = (sid, title, sub, icon, on, press) => ({ type: 'card', sid, title, sub, subTone: 'desc', tight: true, icon, iconStyle: 'strong', trail: 'toggle', on, press })
+
+// A picker for row types. The preview draws each choice with focus on it before it's picked.
+// [next] gets the row types as they are when a choice is tried or picked, so a sync that lands
+// while the picker is open isn't undone.
+const pickRowTypes = (page, sid, title, options, value, next) => {
+  const apply = (picked) => next(picked, rowTypesOf(settings.all()))
+  page.openOptions({ title, options, value, settingKey: 'homeRowTypes', tryValue: apply, onSelect: (picked) => settings.set('homeRowTypes', apply(picked)), returnFocusTo: sid })
+}
+
+// The lists' rows, Watching on MDBList and Library Buttons draw their own cards, so they have no
+// page and follow All rows. Core gives the plugin's rows none either.
+const hasRowPage = (item) => !isPickedRow(item) && !isSeerrSliderRow(item) && item.id !== 'mdblist_watching_now' && item.id !== 'librarybuttons'
+
+const allRowsEntries = (page) => {
+  const rt = rowTypesOf(settings.all())
+  const kinds = ['carousel', 'modern', 'classic'].map((kind) => ({ value: kind, label: kindLabel(kind), hint: typeDescription(kind) }))
+  const out = [
+    { type: 'section', k: 'sec-all', text: $L('All rows') },
+    typeCard('homerows-type-all', $L('Row Type'), $L('Rows set to Follow All rows use this'), 'view_carousel', kindLabel(rt.all.type), (pg) =>
+      pickRowTypes(pg, 'homerows-type-all', $L('Row Type'), kinds, rt.all.type, (kind, now) => withAllType(now, kind))
+    ),
+    switchCard('homerows-details-all', $L('Details'), detailsDescription(rt.all.type), 'info_outline', rt.all.details, () =>
+      settings.set('homeRowTypes', withAll(rt, { details: !rt.all.details }))
+    ),
+  ]
+  if (rt.all.type === 'classic') {
+    const image = rt.all.imageType || 'poster'
+    out.push(
+      typeCard('homerows-image-all', $L('Image Type'), $L('Card image for rows set to Follow All rows'), 'image', imageTypeLabel(image), (pg) =>
+        pickRowTypes(pg, 'homerows-image-all', $L('Image Type'), getImageTypeOptions(), image, (type, now) => withAll(now, { imageType: type }))
+      )
+    )
+  }
+  return out
+}
+
 const homeRowsVisible = (page, view, row, others) => isHomeRowVisibleByGates(row, settings.all(), view.liveTv, getServerUrl(), page.ctx.seerr.pluginInfo, others)
 
 SCREENS.homeRows = {
@@ -305,19 +382,25 @@ SCREENS.homeRows = {
       view.rows = next.sort((x, y) => x.order - y.order)
       pg.refresh()
     }
-    const out = [{ type: 'section', k: 'sec-enabled', text: $L('Enabled') }]
+    const rt = rowTypesOf(settings.all())
+    const out = [...allRowsEntries(page), { type: 'section', k: 'sec-enabled', text: $L('Enabled') }]
     enabled.forEach((item, index) => {
+      const title = rowTitle(item, view.sections, others)
       const next = enabled[index + 1] || enabled[index - 1]
+      const withPage = hasRowPage(item)
       out.push(
         reorderEntry({
           sid: 'homerow-' + item.id,
-          title: rowTitle(item, view.sections, others),
-          subtitle: subtitle(item),
+          title,
+          subtitle: [subtitle(item), withPage ? rowTypeLine(rt, item.id) : ''].filter(Boolean).join(' · '),
           checkbox: true,
           enabled: true,
           isFirst: index === 0,
           isLast: index === enabled.length - 1,
-          onToggle: toggle(item.id, next ? 'homerow-' + next.id : 'homerows-group-' + homeRowGroup(item)),
+          // OK opens the row's own page, which also turns it off. A row without one switches off.
+          onToggle: withPage
+            ? (pg) => pg.push({ view: 'homeRowLook', parent: view, id: item.id, label: title, returnFocusTo: 'homerow-' + item.id })
+            : toggle(item.id, next ? 'homerow-' + next.id : 'homerows-group-' + homeRowGroup(item)),
           onMove: move(item.id),
         })
       )
@@ -374,11 +457,12 @@ SCREENS.homeRows = {
     })
     return out
   },
-  leave: (page, view) => {
-    if (!view.rows || view.loading) return
+  leave: saveEdits,
+  edits: (page, view) => {
+    if (!view.rows || view.loading) return null
     const added = view.found.added
     const rows = withOrder(view.rows.filter((row) => row.enabled || !added[row.id]))
-    if (listKey(rows) === view.opened) return
+    if (listKey(rows) === view.opened) return null
     const updates = { homeRows: rows }
     // Older app versions still show or hide these rows by their own switches, so each follows its row.
     const switchMap = {
@@ -393,7 +477,7 @@ SCREENS.homeRows = {
     rows.forEach((row) => {
       if (switchMap[row.id]) updates[switchMap[row.id]] = row.enabled
     })
-    settings.update(updates)
+    return updates
   },
 }
 
@@ -408,7 +492,7 @@ const LAYOUT_ICONS = {
   osd: {
     favorite: 'favorite_border', chapters: 'bookmark_outline_rounded', episodes: 'video_library_outlined', subtitles: 'subtitles_outlined',
     audio: 'audiotrack_outlined', castAndCrew: 'people_outline_rounded', quality: 'video_settings_outlined', zoom: 'zoom_out_map',
-    sleep: 'bedtime', info: 'info_outline_rounded',
+    sleep: 'bedtime', info: 'info_outline_rounded', queue: 'playlist_play_rounded',
   },
   metadata: {
     year: 'calendar_today_outlined', parentalRating: 'verified_user_outlined', runtimeAndSeasons: 'schedule_outlined', status: 'timelapse_outlined',
@@ -423,12 +507,17 @@ const LAYOUT_DESCRIPTIONS = {
 }
 
 // The details row, the player controls and the metadata row differ only in their keys and catalog.
-// Keep as Complete is only offered when the server has Live TV and its recordings can be managed, and
-// Add to My Recordings when it has Live TV and the plugin keeps recording owners.
-const layoutKeys = (kind, hasLiveTv) => {
+// Keep as Complete is only offered when the server has Live TV and its recordings can be managed,
+// Add to My Recordings when it has Live TV and the plugin keeps recording owners, and Server when
+// merged libraries put several servers' copies of a title on one card.
+const layoutKeys = (kind, ctx) => {
   if (kind === 'osd') return { catalog: OSD_BUTTONS, orderKey: OSD_ORDER_KEY, hiddenKey: OSD_HIDDEN_KEY }
   if (kind === 'metadata') return { catalog: DETAIL_METADATA, orderKey: DETAIL_METADATA_ORDER_KEY, hiddenKey: DETAIL_METADATA_HIDDEN_KEY }
-  const offered = { keepAsComplete: canKeepAsComplete() && hasLiveTv, addToMyRecordings: ownersSupported() && hasLiveTv }
+  const offered = {
+    keepAsComplete: canKeepAsComplete() && ctx.hasLiveTv,
+    addToMyRecordings: ownersSupported() && ctx.hasLiveTv,
+    server: mergesLibraries(settings.all(), ctx.hasMultipleServers),
+  }
   const catalog = DETAIL_BUTTONS.filter((item) => offered[item.id] !== false)
   return { catalog, orderKey: DETAIL_ORDER_KEY, hiddenKey: DETAIL_HIDDEN_KEY }
 }
@@ -438,14 +527,14 @@ SCREENS.buttonLayout = {
   title: (page, view) => (LAYOUT_TITLES[view.kind] || LAYOUT_TITLES.detail)(),
   action: () => RESET,
   onAction: (page, view) => {
-    view.buttons = layoutKeys(view.kind, page.ctx.hasLiveTv).catalog.map((btn) => ({ ...btn, enabled: true }))
+    view.buttons = layoutKeys(view.kind, page.ctx).catalog.map((btn) => ({ ...btn, enabled: true }))
     page.refresh()
   },
   entries: (page, view) => {
     const kind = LAYOUT_TITLES[view.kind] ? view.kind : 'detail'
     if (!view.buttons) {
       const s = settings.all()
-      const { catalog, orderKey, hiddenKey } = layoutKeys(kind, page.ctx.hasLiveTv)
+      const { catalog, orderKey, hiddenKey } = layoutKeys(kind, page.ctx)
       const off = hiddenSet(s[hiddenKey])
       view.buttons = ordered(catalog, s[orderKey]).map((btn) => ({ ...btn, enabled: !off.has(btn.id) }))
       view.opened = listKey(view.buttons)
@@ -485,17 +574,18 @@ SCREENS.buttonLayout = {
     })
     return out
   },
-  leave: (page, view) => {
-    if (!view.buttons || listKey(view.buttons) === view.opened) return
+  leave: saveEdits,
+  edits: (page, view) => {
+    if (!view.buttons || listKey(view.buttons) === view.opened) return null
     const s = settings.all()
     const kind = LAYOUT_TITLES[view.kind] ? view.kind : 'detail'
-    const { catalog, orderKey, hiddenKey } = layoutKeys(kind, page.ctx.hasLiveTv)
+    const { catalog, orderKey, hiddenKey } = layoutKeys(kind, page.ctx)
     const merged = withUnknownIds(
       catalog,
       { order: view.buttons.map((b) => b.id), hidden: view.buttons.filter((b) => !b.enabled).map((b) => b.id) },
       { order: s[orderKey], hidden: s[hiddenKey] }
     )
-    settings.update({ [orderKey]: merged.order, [hiddenKey]: merged.hidden })
+    return { [orderKey]: merged.order, [hiddenKey]: merged.hidden }
   },
 }
 
@@ -517,7 +607,7 @@ SCREENS.detailSections = {
     const s = settings.all()
     const ctx = page.ctx
     const shows = sectionVisibility(s.hiddenDetailSectionsTv)
-    const offered = offeredSections(s.detailScreenStyle, ctx.seerr.isEnabled)
+    const offered = offeredSections(s.detailScreenStyle, ctx.seerr.isEnabled, Boolean(detailsTree(s)))
     const out = [
       {
         type: 'text',
@@ -617,49 +707,62 @@ SCREENS.ratingSources = {
     })
     return out
   },
-  leave: (page, view) => {
-    if (!view.selected || view.selected.join(',') === view.opened) return
-    settings.set(ratingKey(view.surface || '', 'mdblistRatingSources'), view.selected)
-  },
+  leave: saveEdits,
+  edits: (page, view) =>
+    !view.selected || view.selected.join(',') === view.opened ? null : { [ratingKey(view.surface || '', 'mdblistRatingSources')]: view.selected },
 }
 
-// One row per enabled home section. A press cycles through Default and the image types, writing
-// through straight away.
-SCREENS.rowImageTypes = {
+// One Home row's page: whether it shows, and its own type, details and image type. Its sids start
+// with the row's on Rows, so the preview focuses the row.
+SCREENS.homeRowLook = {
   clean: true,
-  title: () => $L('Row Image Types'),
-  entries: () => {
-    const s = settings.all()
-    const rows = (s.homeRows || []).filter(
-      (row) => row.enabled && row.id !== 'librarybuttons' && row.id !== 'mdblist_watching_now' && !isPickedRow(row) && !isSeerrSliderRow(row)
+  edits: (page, view) => SCREENS.homeRows.edits(page, view.parent),
+  entries: (page, view) => {
+    const id = view.id
+    const rt = rowTypesOf(settings.all())
+    const row = view.parent.rows.find((entry) => entry.id === id)
+    const own = rt.rows[id] || {}
+    const kind = kindFor(rt, id)
+    const sid = (part) => 'homerow-' + id + '/' + part
+    const kinds = (skipsCarousel(id) ? ['modern', 'classic'] : ['carousel', 'modern', 'classic']).map((k) => ({ value: k, label: kindLabel(k), hint: typeDescription(k, id) }))
+    const following = $L('{type} right now').replace('{type}', kindLabel(followedKindFor(rt, id)))
+    const out = []
+    if (row) {
+      out.push(
+        switchCard(sid('show'), $L('Show on Home'), '', 'home', row.enabled, (pg) => {
+          view.parent.rows = toggleRowIn(view.parent.rows, id)
+          pg.refresh()
+        })
+      )
+    }
+    if (mergedNextUp(id)) {
+      out.push({ type: 'text', style: 'caption', k: 'note', text: $L("Merged with Continue Watching, which sets this row's look.") })
+      return out
+    }
+    out.push({ type: 'section', k: 'sec-options', text: $L('Options') })
+    out.push(
+      typeCard(sid('type'), $L('Row Type'), own.type ? typeDescription(kind, id) : following, 'view_carousel', own.type ? kindLabel(kind) : $L('Follow All rows'), (pg) =>
+        pickRowTypes(pg, sid('type'), $L('Row Type'), [{ value: '', label: $L('Follow All rows'), hint: following }, ...kinds], own.type || '', (type, now) => withRowType(now, id, type))
+      )
     )
-    const overrides = s.homeRowImageTypes || {}
-    const globalLabel = getLabel(getImageTypeOptions(), s.homeRowsImageType, $L('Poster'))
-    const out = [{ type: 'text', k: 'desc', text: $L('Choose the artwork each classic home row uses. Default follows the global Home Rows Image Type.') }]
-    rows.forEach((row) => {
-      const current = overrides[row.id]
-      const label = current
-        ? (getImageTypeOptions().find((o) => o.value === current) || {}).label || current
-        : $L('Default ({global})').replace('{global}', globalLabel)
-      out.push({
-        type: 'card',
-        sid: 'row-image-type-' + row.id,
-        title: row.name,
-        sub: label,
-        subTone: 'caption',
-        trail: 'none',
-        press: () => {
-          const now = settings.get('homeRowImageTypes') || {}
-          const order = [undefined, ...getImageTypeOptions().map((o) => o.value)]
-          const next = order[(order.indexOf(now[row.id]) + 1) % order.length]
-          const updated = { ...now }
-          if (next === undefined) delete updated[row.id]
-          else updated[row.id] = next
-          settings.set('homeRowImageTypes', updated)
-        },
-      })
-    })
-    if (!rows.length) out.push({ type: 'text', k: 'none', text: $L('No home rows are enabled') })
+    if (own.type && !skipsCarousel(id)) {
+      const details = detailsFor(rt, id)
+      out.push(switchCard(sid('details'), $L('Details'), detailsDescription(kind), 'info_outline', details, () => settings.set('homeRowTypes', withRow(rt, id, { ...own, details: !details }))))
+    }
+    // A Classic row picks its card image while it follows All rows too.
+    if (kind === 'classic' && !skipsCarousel(id)) {
+      const image = imageTypeFor(rt, id)
+      out.push(
+        typeCard(sid('image'), $L('Image Type'), $L('Card image for this row'), 'image', imageTypeLabel(image), (pg) =>
+          pickRowTypes(pg, sid('image'), $L('Image Type'), getImageTypeOptions(), image, (type, now) => withRow(now, id, { ...now.rows[id], imageType: type }))
+        )
+      )
+    }
+    if (MUSIC_ROWS.indexOf(id) >= 0) {
+      out.push({ type: 'text', style: 'caption', k: 'note', text: $L("Music rows keep square covers and never show details, so Carousel, Image Type and Details aren't offered here.") })
+    } else if (skipsCarousel(id)) {
+      out.push({ type: 'text', style: 'caption', k: 'note', text: $L("My Media keeps its library tiles and never shows details, so Carousel, Image Type and Details aren't offered here.") })
+    }
     return out
   },
 }
@@ -788,13 +891,13 @@ SCREENS.seerrHomeRows = {
     })
     if (view.sliders.length) out.push({ type: 'section', k: 'sec-sliders', text: $L('Seerr Discover Sliders') })
     view.sliders.forEach((slider) => {
-      const entry = makeSeerrSliderRow({ serverUrl: getServerUrl(), sliderId: slider.id, sliderType: slider.type, name: slider.title }, true, 0)
+      const entry = sliderRow(slider)
       const shown = (s.homeRows || []).some((row) => row.id === entry.id && row.enabled)
       out.push(
         toggleItem('seerrslider-' + slider.id, slider.title, shown, () => {
           // A slider put on Home for the first time joins the end. One taken off keeps its entry.
           const current = Array.isArray(settings.get('homeRows')) ? settings.get('homeRows') : []
-          const made = makeSeerrSliderRow({ serverUrl: getServerUrl(), sliderId: slider.id, sliderType: slider.type, name: slider.title }, true, current.length)
+          const made = sliderRow(slider, current.length)
           const existing = current.find((row) => row.id === made.id)
           settings.set('homeRows', existing ? current.map((row) => (row.id === made.id ? { ...row, enabled: !row.enabled } : row)) : [...current, made])
         })
@@ -1262,9 +1365,12 @@ SCREENS.libraries = {
     const unified = !!view.unified
     const configs = unified ? view.configs || [] : [{ serverType: getServerType() }]
     const plex = configs.length > 0 && configs.every((cfg) => cfg.serverType === 'plex')
+    const somePlex = configs.some((cfg) => cfg.serverType === 'plex')
     const desc = plex
       ? $L("Hidden libraries stay hidden on this device only, since Plex doesn't keep this setting.")
-      : $L('Hidden libraries are removed from all Jellyfin clients. This is a server-level setting.')
+      : somePlex
+        ? $L('Hidden Plex libraries stay hidden on this device only. Other hidden libraries are removed from all clients.')
+        : $L('Hidden libraries are removed from all clients. This is a server-level setting.')
     const out = [{ type: 'text', k: 'desc', text: desc }]
     if (view.loading) {
       out.push({ type: 'text', style: 'loading', k: 'loading', text: $L('Loading libraries...') })
@@ -1309,19 +1415,22 @@ const loadLibraryOrder = async (page, view) => {
   view.account = { server: getServerUrl(), user: getUserId() }
   try {
     let loaded
-    let configurations
+    let hidden
     if (view.unified) {
       const [all, configs] = await Promise.all([connectionPool.getAllLibrariesFromAllServers(), connectionPool.getUserConfigFromAllServers()])
       loaded = all
-      configurations = configs.map((config) => config.configuration)
+      hidden = configs.reduce(
+        (acc, cfg) => acc.concat(((cfg.configuration && cfg.configuration.MyMediaExcludes) || []).map((id) => libraryKey(cfg.serverUrl, id))),
+        [],
+      )
     } else {
       const [views, user] = await Promise.all([api.getAllLibraries(), api.getUserConfiguration()])
       loaded = (views && views.Items) || []
-      configurations = [user && user.Configuration]
+      hidden = (user && user.Configuration && user.Configuration.MyMediaExcludes) || []
     }
     view.libraries = loaded
     view.saved = loaded
-    view.hidden = configurations.reduce((ids, c) => ids.concat((c && c.MyMediaExcludes) || []), [])
+    view.hidden = hidden
   } catch (e) {
     view.loadFailed = true
   }
@@ -1378,7 +1487,8 @@ const saveLibraryOrder = (page, view) => {
   })
 }
 
-const rowIdOf = (library) => 'library-order-' + library.Id
+const orderKeyOf = (library) => (library._serverUrl ? libraryKey(library._serverUrl, library.Id) : library.Id)
+const rowIdOf = (library) => 'library-order-' + orderKeyOf(library)
 
 SCREENS.libraryOrder = {
   clean: true,
@@ -1422,7 +1532,7 @@ SCREENS.libraryOrder = {
         reorderEntry({
           sid: rowIdOf(library),
           title: libraryName(library, view.unified),
-          subtitle: view.hidden.indexOf(library.Id) >= 0 ? $L('Hidden') : '',
+          subtitle: view.hidden.indexOf(orderKeyOf(library)) >= 0 ? $L('Hidden') : '',
           icon: libraryOrderIcon(library),
           plain: true,
           isFirst: isFirstOfServer(libs, index),

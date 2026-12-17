@@ -21,16 +21,21 @@ export const isUnownedSeerrTitle = (item) => Boolean(item?._seerr) &&
 	(!item._seerrType || item._seerrType === 'item') &&
 	(item._seerrMediaType === 'movie' || item._seerrMediaType === 'tv');
 
+// The type and the TMDB or IMDb id of an outside movie or show: a Seerr card, an outside list's
+// title or a Radarr or Sonarr calendar title. Null for tiles, shortcuts and owned titles.
+export const outsideTitleIds = (item) => {
+	if (!isUnownedSeerrTitle(item)) return null;
+	const tmdbId = item._seerrRaw?.mediaId ?? item.ProviderIds?.Tmdb;
+	const imdbId = item._seerrRaw?.imdbId ?? item.ProviderIds?.Imdb;
+	return tmdbId || imdbId ? {type: item._seerrMediaType, tmdbId, imdbId} : null;
+};
+
 // Image tags can't send auth headers, so the token rides in the query. An IMDb id only
 // counts when there's no TMDB id.
 export const seerrThumbUrl = (item) => {
-	if (!thumbsAvailable || !isUnownedSeerrTitle(item)) return null;
-	const tmdbId = item._seerrRaw?.mediaId ?? item.ProviderIds?.Tmdb;
-	const imdbId = item._seerrRaw?.imdbId ?? item.ProviderIds?.Imdb;
-	let id;
-	if (tmdbId) id = `tmdbId=${encodeURIComponent(tmdbId)}`;
-	else if (imdbId) id = `imdbId=${encodeURIComponent(imdbId)}`;
-	else return null;
+	const ids = thumbsAvailable ? outsideTitleIds(item) : null;
+	if (!ids) return null;
+	const id = ids.tmdbId ? `tmdbId=${encodeURIComponent(ids.tmdbId)}` : `imdbId=${encodeURIComponent(ids.imdbId)}`;
 
 	const server = (getServerUrl() || '').replace(/\/+$/, '');
 	const token = getApiKey();

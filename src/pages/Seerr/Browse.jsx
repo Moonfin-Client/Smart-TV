@@ -22,9 +22,12 @@ import * as settings from '../../state/settings.js'
 import { checkSeerr } from '../../state/seerr.js'
 import { posterModel, openSeerrItem } from './seerrModels.js'
 import {
-  browseGridMetrics, browseStateKey, cardSubtitle, gridScrollFor, matchesBrowseFilters, readBrowseState, statusLabel,
+  browseGridMetrics, browseStateKey, cardSubtitle, gridScrollFor, matchesBrowseFilters, readBrowseState,
   writeBrowseState, yearOf,
 } from './browseGrid.js'
+import { MEDIA_STATUS } from '../../utils/seerrStatus.js'
+import { mediaStatusColor, mediaStatusLabel } from '../../utils/seerrBadges.js'
+import { drawStatusPill, seerrPillColor } from '../Details/statusPill.js'
 
 // Every title of a genre, studio, network or keyword (or all movies or series) in a poster
 // grid, with the status chips, the A to Z bar, the sort and filter panel and the poster size
@@ -109,7 +112,6 @@ export default function Browse(props) {
   const chipOnFont = uiFont('bold')
   const letterFont = uiFont('medium')
   const letterOnFont = uiFont('bold')
-  const badgeFont = uiFont('bold')
   const footFont = uiFont()
   let root
   let dialogRef = null
@@ -204,7 +206,6 @@ export default function Browse(props) {
     const name = e.title || e.name || ''
     const year = yearOf(e)
     const status = e.mediaInfo && e.mediaInfo.status
-    const label = statusLabel(status)
     const texts = []
     let star = null
     let badge = null
@@ -220,11 +221,11 @@ export default function Browse(props) {
       texts.push({ key: 'rating', text: rating, x: x + 26 })
       x += 26 + textWidth(rating, 23, 'medium') + 13
     }
-    if (label) {
-      const w = textWidth(label, 18, 'bold') + 20
-      const key = status === 4 || status === 5 ? 'available' : 'downloading'
-      badge = { text: label, x, w, color: t().status[key], ink: t().statusInk[key] }
-      x += w + 13
+    // Pending, requested and available get Seerr's status pill, as on the details page.
+    if (status >= MEDIA_STATUS.PENDING && status <= MEDIA_STATUS.AVAILABLE) {
+      const pill = { rects: [], imgs: [], texts: [] }
+      x += drawStatusPill(pill, 'badge', x, 127.6, { text: mediaStatusLabel(status), color: seerrPillColor(mediaStatusColor(status)) }) + 13
+      badge = { box: pill.rects[0], label: pill.texts[0] }
     }
     if (e.mediaType) text(e.mediaType === 'tv' ? $L('Series') : $L('Movie'))
     return { title: name, titleFont: fontFor(name, 'bold'), texts, star, badge }
@@ -338,6 +339,15 @@ export default function Browse(props) {
     const m = metrics()
     const drawn = (Math.floor((st.scroll + GRID_H) / m.pitchY) + 4) * m.columns - 1
     if (st.items.length && drawn >= st.items.length - 8) loadMore()
+  }
+  // The Magic Remote's cursor focuses a tool, a chip or a letter, and OK then uses it (app/pointer.js).
+  const pointAt = (z, i) => {
+    if (st.dialog) return
+    batch(() => {
+      st.zone = z
+      if (z === 'tools') st.toolIdx = i
+      else st.alphaIdx = i
+    })
   }
   const focusGrid = (i) => {
     batch(() => {
@@ -664,9 +674,17 @@ export default function Browse(props) {
       <view>
         <Show when={focusLine().badge}>
           {(b) => (
-            <view x={b().x} y={129.2} width={b().w} height={25.6} borderRadius={7} color={b().color}>
-              <text x={10} y={4} fontFamily={badgeFont} fontSize={18} lineHeight={21.6} color={b().ink}>
-                {b().text}
+            <view x={b().box.x} y={b().box.y} width={b().box.w} height={b().box.h} borderRadius={b().box.r} color={b().box.color}>
+              <text
+                x={b().label.x - b().box.x}
+                y={b().label.y - b().box.y}
+                fontFamily={b().label.font}
+                fontSize={b().label.size}
+                lineHeight={b().label.lh}
+                letterSpacing={b().label.ls}
+                color={b().label.color}
+              >
+                {b().label.text}
               </text>
             </view>
           )}
@@ -678,7 +696,7 @@ export default function Browse(props) {
           {(tool) => {
             const focused = () => toolFocus() === tool.i
             return (
-              <view x={tool.x} y={185} width={70} height={70}>
+              <view x={tool.x} y={185} width={70} height={70} onPointerOver={() => pointAt('tools', tool.i)}>
                 <view width={70} height={70} borderRadius={10} color={t().buttonFocused} alpha={focused() ? 1 : 0} />
                 <view width={70} height={70} borderRadius={10} color="#00000000" border={{ width: 2, color: hex(t().focus) }} alpha={focused() ? 1 : 0} />
                 <view x={11.5} y={11.5} width={47} height={47} src={'icons/' + tool.icon + '.webp'} color={focused() ? t().onButtonFocused : t().ob(0.5)} />
@@ -690,7 +708,7 @@ export default function Browse(props) {
       <view>
         <For each={tools().slice(3)}>
           {(chip) => (
-            <view x={chip.x} y={201} width={chip.w} height={38}>
+            <view x={chip.x} y={201} width={chip.w} height={38} onPointerOver={() => pointAt('tools', chip.i)}>
               <view width={chip.w} height={38} borderRadius={19} color={chip.on ? t().status.downloading : t().ob(0.08)} />
               <view width={chip.w} height={38} borderRadius={19} color="#00000000" border={{ width: 2, color: hex(t().focus) }} alpha={toolFocus() === chip.i ? 1 : 0} />
               <text x={17} y={9} fontFamily={chip.on ? chipOnFont : chipFont} fontSize={20} lineHeight={24} color={chip.on ? t().statusInk.downloading : t().ob(0.7)}>
@@ -704,7 +722,7 @@ export default function Browse(props) {
       <view>
         <For each={letters()}>
           {(lt) => (
-            <view x={lt.x} y={268} width={lt.w} height={57}>
+            <view x={lt.x} y={268} width={lt.w} height={57} onPointerOver={() => pointAt('alpha', lt.i)}>
               <view width={lt.w} height={57} borderRadius={7} color={t().ob(0.1)} alpha={lt.on ? 1 : 0} />
               <view width={lt.w} height={57} borderRadius={7} color="#00000000" border={{ width: 2, color: hex(t().focus) }} alpha={letterFocus() === lt.i ? 1 : 0} />
               <text
@@ -724,7 +742,23 @@ export default function Browse(props) {
       </view>
 
       <view x={metrics().edge} y={356} width={1920 - 2 * metrics().edge} height={GRID_H} clipping>
-        <view transition={{ y: { duration: 250, easing: 'ease-out' } }} y={-st.scroll} width={1920} height={gridH()}>
+        <view
+          transition={{ y: { duration: 250, easing: 'ease-out' } }}
+          y={-st.scroll}
+          width={1920}
+          height={gridH()}
+          // The grid scrolls to its focused line, so the cursor rings a title and a click focuses it and
+          // opens it.
+          pointerChildRing
+          onPointerChildClick={(j) => {
+            if (st.dialog) return false
+            const i = visibleRows()[0] * metrics().columns + j
+            if (!st.items[i]) return false
+            st.zone = 'grid'
+            focusGrid(i)
+            return true
+          }}
+        >
           <For each={slots.keys()}>
             {(k) => {
               const c = () => slots.item(k)().card

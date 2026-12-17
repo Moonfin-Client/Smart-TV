@@ -1,5 +1,5 @@
 import { For, Show, createEffect, createMemo, createSignal, on, untrack } from 'solid-js'
-import { keyed } from '../library/pageKit.js'
+import { keyed, sameFields } from '../library/pageKit.js'
 import SettingsRow from './SettingsRow.jsx'
 import SettingsBlock from './SettingsBlock.jsx'
 import { BAR } from './look.js'
@@ -40,29 +40,32 @@ export default function SettingsList(props) {
     const hi = scroll() + view() + MARGIN
     return rows().filter((r) => r.y + (r.h || 0) >= lo && r.y <= hi)
   })
-  const cards = keyed(() => shown().filter((r) => r.type === 'card'), (r) => r.rk)
+  const cards = keyed(() => shown().filter((r) => r.type === 'card'), (r) => r.rk, sameFields)
   const blocks = keyed(() => shown().filter((r) => r.type === 'block'), (r) => r.k)
-  const sections = keyed(() => shown().filter((r) => r.type === 'section' && r.text), (r) => r.k)
-  const dividers = keyed(() => shown().filter((r) => r.type === 'divider'), (r) => r.k)
-  const texts = keyed(() => shown().filter((r) => r.type === 'text'), (r) => r.k)
+  const sections = keyed(() => shown().filter((r) => r.type === 'section' && r.text), (r) => r.k, sameFields)
+  const dividers = keyed(() => shown().filter((r) => r.type === 'divider'), (r) => r.k, sameFields)
+  const texts = keyed(() => shown().filter((r) => r.type === 'text'), (r) => r.k, sameFields)
   const lit = () => (active() ? sid() : '')
-  const faces = createMemo(() => settingsFaces(props.clean))
+  const faces = createMemo(() => settingsFaces(props.clean, props.title || ''))
   const titleX = () => (props.root ? BAR.titleRootX : BAR.titleX)
 
   const stopBySid = (s) => stops().find((x) => x.sid === s) || null
-  const follow = () => {
+  // `still` (the Magic Remote's cursor) scrolls only as far as shows all of the stop, so the list
+  // doesn't move from under the cursor.
+  const follow = (still) => {
     const stop = stopBySid(sid())
     if (!stop) return
-    const wanted = stop.y - FOLLOW * (view() - stop.h)
+    const at = scroll()
+    const wanted = still ? Math.min(stop.y, Math.max(at, stop.y + stop.h - view())) : stop.y - FOLLOW * (view() - stop.h)
     setScroll(Math.max(0, Math.min(Math.max(0, (props.height || 0) - view()), wanted)))
   }
   // Puts focus on [s], scrolls to it and tells the holder.
-  const focusSid = (s, quiet) => {
+  const focusSid = (s, quiet, still) => {
     const stop = stopBySid(s)
     if (!stop) return false
     setSid(s)
     at = stops().indexOf(stop)
-    follow()
+    follow(still)
     if ((!quiet || active()) && props.onListFocus) props.onListFocus(s, stop)
     return true
   }
@@ -174,7 +177,18 @@ export default function SettingsList(props) {
       <view width={COLUMN_W} height={viewH()} borderRadius={corners()} color={p().view} />
       <view y={top()} width={COLUMN_W} height={view()} clipping>
         {/* Sized to the content, so the renderer keeps drawing it however far it scrolls. */}
-        <view transition={fx('y', props.scrollMs || 0, EASE_OUT)} y={-scroll()} width={COLUMN_W} height={trackH()}>
+        <view
+          transition={fx('y', props.scrollMs || 0, EASE_OUT)}
+          y={-scroll()}
+          width={COLUMN_W}
+          height={trackH()}
+          // The Magic Remote's cursor focuses the setting under it, and OK then uses it (app/pointer.js).
+          pointerItems={() => stops()}
+          onPointerItem={(it) => {
+            if (props.onListPointer) props.onListPointer(it.sid)
+            else if (it.sid !== sid()) focusSid(it.sid, false, true)
+          }}
+        >
           <view width={COLUMN_W} height={trackH()}>
             <For each={sections.keys()}>
               {(k) => {
@@ -249,7 +263,7 @@ export default function SettingsList(props) {
       <view width={COLUMN_W} height={93.5} borderRadius={[corners()[0], corners()[1], 0, 0]} color={p().bar} alpha={top() ? 1 : 0} />
       <view width={COLUMN_W} height={93.5} borderRadius={[corners()[0], corners()[1], 0, 0]} color={p().barTint} alpha={props.tinted && scroll() > 0 ? 1 : 0} />
       <text
-        fontFamily={faces().title(props.title || '')}
+        fontFamily={faces().title}
         fontSize={faces().titleSize}
         lineHeight={46.75}
         x={titleX()}

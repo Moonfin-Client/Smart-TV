@@ -5,6 +5,11 @@
 //   CDP=... node tools/cdp.mjs keys 450 Down Down Right
 //   CDP=... node tools/cdp.mjs bench <label> <intervalMs> <reps> KEY...
 //   CDP=... node tools/cdp.mjs shot out.png
+//   CDP=... TRACE_OUT=t.json PROFILE=1 node tools/cdp.mjs trace 3000 Reload
+// trace writes TRACE_OUT as a Chrome JSON trace that ui.perfetto.dev and trace_processor open, with
+// PROFILE=1 folding a CPU profile in as a "JS samples" thread. Reload in the key list reloads the page,
+// to trace a launch. On Tizen 8 a page reloaded while the profiler runs hangs, so trace its launch
+// without PROFILE.
 import { writeFileSync, appendFileSync } from 'node:fs'
 
 const base = process.env.CDP || 'http://127.0.0.1:9222'
@@ -138,6 +143,57 @@ function summarize(frames, keys) {
   }
 }
 
+// Each run of CPU profile samples that share a frame becomes a complete event on a thread of its own,
+// so Perfetto shows the JS under each task.
+function profileToEvents(prof, traceEvents) {
+  const pid = (traceEvents.find((e) => e.name === 'TracingStartedInPage') || traceEvents[0] || { pid: 1 }).pid
+  const tid = 999999
+  const nodes = new Map()
+  const parent = new Map()
+  const walk = (n, p) => {
+    nodes.set(n.id, n)
+    if (p) parent.set(n.id, p.id)
+    for (const c of n.children || []) walk(c, n)
+  }
+  if (prof.head) walk(prof.head, null)
+  else for (const n of prof.nodes) {
+    nodes.set(n.id, n)
+    for (const c of n.children || []) parent.set(c, n.id)
+  }
+  const frame = (id) => {
+    const cf = nodes.get(id).callFrame || nodes.get(id)
+    return `${cf.functionName || '(anonymous)'} ${(cf.url || '').split('/').pop()}:${cf.lineNumber}`
+  }
+  const stackOf = (id) => {
+    const s = []
+    for (let x = id; x !== undefined; x = parent.get(x)) s.unshift(x)
+    return s
+  }
+  // Chrome 38 sends each sample's time and newer engines the gap before it, both in microseconds.
+  let times = prof.timestamps
+  if (!times || !times.length) {
+    let t = prof.startTime
+    times = prof.timeDeltas.map((d) => (t += d))
+  }
+  const out = [{ ph: 'M', pid, tid, name: 'thread_name', args: { name: 'JS samples (CPU profile)' } }]
+  const open = []
+  const closeTo = (depth, ts) => {
+    while (open.length > depth) {
+      const o = open.pop()
+      out.push({ ph: 'X', pid, tid, ts: o.ts, dur: Math.max(1, ts - o.ts), name: o.name, cat: 'cpu_profile' })
+    }
+  }
+  for (let i = 0; i < prof.samples.length; i++) {
+    const stack = stackOf(prof.samples[i]).slice(1)
+    let k = 0
+    while (k < open.length && k < stack.length && open[k].id === stack[k]) k++
+    closeTo(k, times[i])
+    for (let d = k; d < stack.length; d++) open.push({ id: stack[d], name: frame(stack[d]), ts: times[i] })
+  }
+  closeTo(0, times[times.length - 1])
+  return out
+}
+
 const { ws, send } = await connect()
 try {
   if (cmd === 'eval') {
@@ -198,6 +254,7 @@ try {
     // Chrome tracing while pressing keys: total and per-press time by event name and thread.
     const [interval, ...names] = args
     const events = []
+    const profiled = !!process.env.PROFILE
     const orig = ws.onmessage
     let done
     const finished = new Promise((r) => (done = r))
@@ -210,20 +267,45 @@ try {
     await send('Tracing.start', {
       categories: process.env.TRACE_CATS || 'devtools.timeline,disabled-by-default-devtools.timeline,viz,gpu,cc,blink,v8',
       transferMode: 'ReportEvents',
+      // Chrome 38 requires it.
+      options: '',
     })
+    if (profiled) {
+      // Starting the profiler runs two full GCs on Chrome 38, so a profiled trace shows them too.
+      await send('Profiler.enable')
+      await send('Profiler.setSamplingInterval', { interval: 1000 }).catch(() => {})
+      await send('Profiler.start')
+    }
     for (const n of names) {
-      await press(send, n)
+      if (n === 'Reload') await send('Page.reload', {})
+      else await press(send, n)
       await sleep(Number(interval))
     }
+    const prof = profiled ? (await send('Profiler.stop')).profile : null
     await send('Tracing.end')
     await finished
+    if (prof) events.push(...profileToEvents(prof, events))
+    if (process.env.TRACE_OUT) writeFileSync(process.env.TRACE_OUT, JSON.stringify({ traceEvents: events }))
     const threads = new Map()
     for (const e of events) if (e.name === 'thread_name') threads.set(`${e.pid}:${e.tid}`, e.args.name)
     const agg = new Map()
-    for (const e of events) {
-      if (e.ph !== 'X' || !e.dur) continue
+    const add = (e, ms) => {
       const key = `${(threads.get(`${e.pid}:${e.tid}`) || e.tid).toString().padEnd(28)} ${e.name}`
-      agg.set(key, (agg.get(key) || 0) + e.dur / 1000)
+      agg.set(key, (agg.get(key) || 0) + ms)
+    }
+    // Chrome 38 writes main-thread work as B and E pairs rather than complete events.
+    const begun = new Map()
+    for (const e of events) {
+      if (e.cat === 'cpu_profile') continue
+      if (e.ph === 'X' && e.dur) add(e, e.dur / 1000)
+      else if (e.ph === 'B') {
+        const k = `${e.pid}:${e.tid}`
+        if (!begun.has(k)) begun.set(k, [])
+        begun.get(k).push(e)
+      } else if (e.ph === 'E') {
+        const b = (begun.get(`${e.pid}:${e.tid}`) || []).pop()
+        if (b) add(b, (e.ts - b.ts) / 1000)
+      }
     }
     const rows = [...agg.entries()].sort((a, b) => b[1] - a[1]).slice(0, Number(process.env.TOP || 30))
     for (const [k, v] of rows) console.log(`${v.toFixed(0).padStart(7)} ms  ${(v / names.length).toFixed(1).padStart(6)}/press  ${k}`)

@@ -5,7 +5,7 @@ import { hex } from '../../color.js'
 import { textWidth, wrapLines } from './measure.js'
 import { byKey } from './keyed.js'
 import { api } from '../../../services/jellyfinApi.js'
-import { buildDirectPlayReasonItems } from '../../../utils/directPlayReasons.js'
+import { buildDirectPlayReasonItems, directPlayReasonLabel } from '../../../utils/directPlayReasons.js'
 import { localeDate } from '../../../utils/dateFormat.js'
 import { parseServerDate } from '../../../utils/serverDate.js'
 import { all } from '../../../state/settings.js'
@@ -220,14 +220,16 @@ export default function FileInfo(props) {
       if (mine !== key) return
       if (!result) return setPlayStatus('empty')
       const src = result.source || {}
+      const direct = result.directPlayReasons || []
       const reasons = result.supportsDirectPlay
-        ? []
+        ? direct.map((reason) => ({ description: directPlayReasonLabel(reason) }))
         : buildDirectPlayReasonItems({
             serverReasons: result.transcodeReasons,
             mediaSource: {
               Container: src.Container != null ? src.Container : ms.Container,
               Bitrate: src.Bitrate != null ? src.Bitrate : ms.Bitrate,
               MediaStreams: src.MediaStreams && src.MediaStreams.length ? src.MediaStreams : ms.MediaStreams,
+              TranscodingUrl: src.TranscodingUrl,
             },
             deviceProfile: result.deviceProfile,
             settings: s,

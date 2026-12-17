@@ -2,7 +2,7 @@
 // for, the line under a card, how big its cards are, and the rows of the Sort & Filter, Display and
 // Group By dialogs.
 import $L from '../../services/i18n.js'
-import { formatDuration } from '../../utils/helpers.js'
+import { formatDuration, videoResolutionLabel } from '../../utils/helpers.js'
 import { FOCUS_SCALE, POSTER_HEIGHTS, POSTER_SIZE_OPTIONS, focusOverhang, horizontalCellPad } from '../../utils/gridChrome.js'
 import { facetRows } from '../../utils/libraryFilters.js'
 import { LIBRARY_GROUP_OPTIONS, groupByLabel } from '../../utils/libraryGroupBy.js'
@@ -143,12 +143,8 @@ export const cardSubtitle = (item, isFolder, detailed) => {
     const dur = formatDuration(item.RunTimeTicks)
     if (dur !== '0m') parts.push(dur)
   }
-  const sources = item.MediaSources && item.MediaSources[0]
-  const video = sources && sources.MediaStreams ? sources.MediaStreams.find((s) => s.Type === 'Video') : null
-  const width = video && video.Width
-  if (width >= 3800) parts.push('• 4K')
-  else if (width >= 1900) parts.push('• 1080p')
-  else if (width >= 1260) parts.push('• 720p')
+  const resolution = videoResolutionLabel(item) || videoResolutionLabel(item.MediaSources && item.MediaSources[0])
+  if (resolution) parts.push(`• ${resolution}`)
   if (item.CommunityRating) parts.push(`★ ${item.CommunityRating.toFixed(1)}`)
   return parts.length ? parts.join('  ') : null
 }

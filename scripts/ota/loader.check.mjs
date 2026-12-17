@@ -508,7 +508,7 @@ publish('1.6.0', { tamper: true })
   assert.deepEqual(broken.ran.map((s) => s.src || s.text), ['./assets/poly-legacy1.js', 'System.import(1)'])
 }
 
-// The modern bundle: only its one script is stored, decoded as UTF-8, and it boots inline.
+// The modern bundle: only its own files are stored, decoded as UTF-8, and they boot inline.
 {
   reset()
   const page = launch({ key: KEY, modern: true })

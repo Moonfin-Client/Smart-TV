@@ -10,11 +10,12 @@ import {
   isRatingSourceEnabled,
   ratingSettingsFor,
 } from '../../../services/mdblistApi.js'
-import { normalizeRatingStyle, personalRatingOf } from '../../../utils/personalRating.js'
+import { formatPersonalRatingBadge, personalRatingOf, ratingIntervalsOn } from '../../../utils/personalRating.js'
+import { getServerType } from '../../../services/jellyfinApi.js'
 import * as settings from '../../../state/settings.js'
 import { theme, rgba } from '../../theme.js'
 import { cssShift, themeSpacing } from '../../text.js'
-import { serverOf } from './barKit.js'
+import { inScale, serverOf } from './barKit.js'
 import { face, facesReady, textWidth, themeFace } from './faces.js'
 import { flowWrap } from './makdLayout.js'
 
@@ -155,24 +156,25 @@ export default function RatingsRow(props) {
     if (!it) return []
     const s = s_()
     const t = t_()
-    const compact = props.compact && !props.inline
     const out = []
     const mine = isRatingSourceEnabled(s, 'personal') ? personalRatingOf(it.UserData) : null
     if (mine !== null) {
-      const value = normalizeRatingStyle(s.personalRatingStyle) === 'stars' ? `${(mine / 2).toFixed(1)}/5` : mine.toFixed(1)
-      out.push({ k: 'personal', star: '#00a4dc', value, name: $L('My Rating') })
+      const value = formatPersonalRatingBadge(mine, s.personalRatingStyle, ratingIntervalsOn(getServerType(), s.personalRatingIntervals))
+      out.push({ k: 'personal', star: t.accent, value, name: $L('My Rating') })
     }
-    if (isRatingSourceEnabled(s, 'stars') && it.CommunityRating) {
+    const community = inScale(it.CommunityRating, 10)
+    if (isRatingSourceEnabled(s, 'stars') && community) {
       out.push({
         k: 'community',
-        star: compact ? t.recordingScheduled : '#ffc107',
-        value: it.CommunityRating.toFixed(1),
+        star: '#ffc107',
+        value: community.toFixed(1),
         name: $L('Community'),
       })
     }
     // The server's critic score stands in until the plugin's ratings arrive.
-    if (shown().length === 0 && it.CriticRating != null) {
-      out.push({ k: 'critic', icon: rtFallback(it.CriticRating), value: `${it.CriticRating}%`, name: $L('Rotten Tomatoes') })
+    const critic = inScale(it.CriticRating, 100)
+    if (shown().length === 0 && critic != null) {
+      out.push({ k: 'critic', icon: rtFallback(critic), value: `${Math.round(critic)}%`, name: $L('Rotten Tomatoes') })
     }
     const enabled = s.mdblistRatingSources
     let list = shown()

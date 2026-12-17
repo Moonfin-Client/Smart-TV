@@ -64,4 +64,4 @@ const LOOK_KEYS = [
   'radarrCalendarShowPhysical', 'navbarPosition', 'visualTheme', 'customThemeId', 'oledMode', 'focusBorderColor',
   'clockDisplay', 'dateFormat', 'timeOffsetHours', 'calendarWeekStart',
 ]
-export const lookKey = () => LOOK_KEYS.map((k) => JSON.stringify(settings.get(k))).join('|')
+export const lookKey = (s = settings.all()) => LOOK_KEYS.map((k) => JSON.stringify(s[k])).join('|')

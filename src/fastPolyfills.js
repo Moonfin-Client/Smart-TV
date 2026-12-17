@@ -100,6 +100,14 @@ define(Array.prototype, 'includes', function includes(value, fromIndex) {
   for (; i < len; i++) if (this[i] === value || (nan && this[i] !== this[i])) return true
   return false
 })
+// hls.js finds where each video frame starts with this, so every HLS stream it plays needs it.
+define(Uint8Array.prototype, 'indexOf', function indexOf(value, fromIndex) {
+  const len = this.length
+  let i = fromIndex | 0
+  if (i < 0) i = Math.max(len + i, 0)
+  for (; i < len; i++) if (this[i] === value) return i
+  return -1
+})
 define(String.prototype, 'includes', function includes(search, position) {
   return String(this).indexOf(search, position) !== -1
 })

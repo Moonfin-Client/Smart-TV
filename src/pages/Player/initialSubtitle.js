@@ -2,22 +2,37 @@ import {getItemSubtitlePref, getSeriesSubtitlePref} from '../../services/subtitl
 import {languageMatches, normalizeLanguageCode} from '../../utils/audioLanguage';
 import {fromServerStream, matchSeriesTrackIndex} from '../../utils/seriesTrackPrefs';
 import {isForcedTrack, streamTitleText} from '../../utils/streamTitle';
-import {isTextSubtitleCodec} from '../../utils/subtitleCodecs';
+import {
+	isAssSubtitleCodec,
+	isBurnInSubtitleCodec,
+	isPgsSubtitleCodec,
+	isTextSubtitleCodec
+} from '../../utils/subtitleCodecs';
 
 const SPECIAL = /\b(commentary|commentaries|jump\s*scare)\b/;
 const SDH = /\b(sdh|cc|hoh|hearing\s*impaired|closed\s*caption)\b/;
 
-const PGS_CODECS = ['pgs', 'pgssub', 'hdmv_pgs_subtitle', 'dvdsub', 'vobsub'];
-const ASS_CODECS = ['ass', 'ssa'];
+// Server codecs that always burn in on Smart-TV beyond subtitleCodecs's list
+// (Silo's dvd_subtitle and Plex's vobsub; kept local so Xbox host-rendering stays scoped).
+const EXTRA_BURN_IN_CODECS = ['dvd_subtitle', 'vobsub'];
 
 const getCodec = (s) => String(s?.codec || s?.Codec || '').trim().toLowerCase();
 const getLanguage = (s) => s?.language || s?.Language || '';
 const getIsDefault = (s) => s?.isDefault === true || s?.IsDefault === true;
 const getIsHearingImpaired = (s) => s?.isHearingImpaired === true || s?.IsHearingImpaired === true;
 const getIsCommentary = (s) => s?.isCommentary === true || s?.IsCommentary === true;
-const isExternal = (s) => s?.isExternal === true || s?.IsExternal === true ||
-	String(s?.deliveryMethod || s?.DeliveryMethod || '').trim().toLowerCase() === 'external';
+const isExternal = (s) => {
+	if (typeof s?.isExternal === 'boolean') return s.isExternal;
+	if (typeof s?.IsExternal === 'boolean') return s.IsExternal;
+	return String(s?.deliveryMethod || s?.DeliveryMethod || '').trim().toLowerCase() === 'external';
+};
 const isText = (s) => s?.IsTextSubtitleStream === true || isTextSubtitleCodec(getCodec(s));
+const isBurnInFormat = (s) => {
+	const codec = getCodec(s);
+	if (isBurnInSubtitleCodec(codec) || EXTRA_BURN_IN_CODECS.includes(codec)) return true;
+	if (s?.isBurnIn === true) return true;
+	return String(s?.deliveryMethod || s?.DeliveryMethod || '').trim().toLowerCase() === 'encode';
+};
 
 const isSdh = (stream) => getIsHearingImpaired(stream) || SDH.test(streamTitleText(stream));
 
@@ -28,9 +43,10 @@ const isSpecial = (stream) => getIsCommentary(stream) || SPECIAL.test(streamTitl
 // A format the player can put on screen itself beats one it can't, but only
 // once language and the flags above have had their say.
 const formatPriority = (stream, {pgsDirectPlay, assDirectPlay}) => {
+	if (isBurnInFormat(stream)) return -1;
 	const codec = getCodec(stream);
-	if (PGS_CODECS.indexOf(codec) >= 0 && pgsDirectPlay) return 2;
-	if (ASS_CODECS.indexOf(codec) >= 0 && assDirectPlay) return 1;
+	if (isPgsSubtitleCodec(codec)) return pgsDirectPlay ? 2 : -1;
+	if (isAssSubtitleCodec(codec)) return assDirectPlay ? 1 : -1;
 	return 0;
 };
 
@@ -185,6 +201,24 @@ export const rewindSubtitle = (streams, settings, secIndex) => {
 	const usable = (streams || []).filter((s) => !isForcedTrack(s) && !s.isBurnIn && s.index !== secIndex &&
 		!(s.isImageBased && !pgsOn));
 	return pickBy(usable, settings, null, 'always') || null;
+};
+
+/**
+ * The track Kids Mode's Words on screen switch turns on, or null when none is in a language this home reads.
+ * The spoken language comes first when the profile or the app uses it, then the subtitle language, its
+ * fallback and the app's language. Forced tracks never count, and the secondary track is left out.
+ */
+export const kidsSubtitle = (streams, spoken, appLanguage, settings, secIndex) => {
+	const full = (streams || []).filter((s) => !isForcedTrack(s) && s.index !== secIndex);
+	const homeSpeaksIt = [settings.subtitleLanguage, settings.fallbackSubtitleLanguage, settings.audioLanguage, appLanguage]
+		.some((language) => languageMatches(spoken, language));
+	const languages = [homeSpeaksIt ? spoken : '', settings.subtitleLanguage, settings.fallbackSubtitleLanguage, appLanguage];
+	for (let i = 0; i < languages.length; i++) {
+		const matching = full.filter((s) => languageMatches(getLanguage(s), languages[i]));
+		const pick = matching.length ? pickBy(matching, settings, null, 'always') : null;
+		if (pick) return pick;
+	}
+	return null;
 };
 
 /**

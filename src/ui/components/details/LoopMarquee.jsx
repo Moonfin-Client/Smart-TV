@@ -10,7 +10,8 @@ import { tx } from '../../fx.js'
 // LoopMarquee has its own box and lift, so this one stays separate.
 //
 // Props: `text`, `font`, `weight` (measure.js's, for the width), `size`, `lh` (the line height the
-// text uses), `textcolor`, `maxw` (the box), `active`, `x`, `y`, `alpha`.
+// text uses), `textcolor`, `maxw` (the box), `active`, `passes` (how many times it scrolls before it
+// rests at the start, unset for as long as it's active), `x`, `y`, `alpha`.
 const MS_PER_PIXEL = 50 / 1.45
 const PAUSE_MS = 1500
 const DOT = 6
@@ -22,6 +23,7 @@ const marqueeDuration = (distance) => distance * MS_PER_PIXEL
 export default function LoopMarquee(props) {
   let mover
   let timer = null
+  let passes = 0
   const size = () => props.size || 20
   const textW = createMemo(() => textWidth(props.text || '', size(), props.weight || 'regular'))
   const overflows = createMemo(() => Boolean(props.active) && textW() > (props.maxw || 0) + 0.5)
@@ -32,10 +34,12 @@ export default function LoopMarquee(props) {
   const stop = () => {
     clearTimeout(timer)
     timer = null
+    passes = 0
     if (mover) mover.x = 0
   }
   // Rest, scroll one copy along, snap back. A marquee nobody can see waits without drawing.
   const cycle = () => {
+    if (props.passes && passes >= props.passes) return
     timer = setTimeout(() => {
       if (!mover || !drawn(mover)) return cycle()
       const d = distance()
@@ -44,6 +48,7 @@ export default function LoopMarquee(props) {
       mover.animate({ x: -d }, { duration: ms, easing: 'linear' }).start()
       timer = setTimeout(() => {
         if (mover) mover.x = 0
+        passes++
         cycle()
       }, ms)
     }, PAUSE_MS)

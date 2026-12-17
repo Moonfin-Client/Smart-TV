@@ -8,16 +8,19 @@ import {
 } from './siloSession';
 import {createSiloAdminItems} from './siloAdminItems';
 import {createSiloRemoteSubtitles} from './siloRemoteSubtitles';
+import {createSiloSubtitleSync} from './siloSubtitleSync';
 import {createSiloEvents, noteSiloPlaybackEnded} from './siloEvents';
 import {findSiloMoonbase} from './siloMoonbase';
 import {createSiloItems} from './siloItems';
 import {createSiloPlayback} from './siloPlayback';
+import {getDeviceCapabilities} from './deviceProfile';
 import {endSiloPlaybackControl, followSiloPlaybackControl, forgetSiloPlaybackControlServer} from './siloPlaybackControl';
 import {createSiloPlayerExtras, siloPlayingFile} from './siloPlayerExtras';
 import {createSiloTrackChoices} from './siloTrackChoices';
 import {siloItemMediaSources} from './siloMediaSources';
 import * as userDataSync from './userDataSync';
-import {registerSiloImage, registerSiloServer, siloImageTagFor} from '../utils/siloUrls';
+import {registerSiloImage, registerSiloServer, siloAvatarUrl, siloImageTagFor} from '../utils/siloUrls';
+import {base64ToBlob} from '../utils/avatarPack';
 import {TIMEOUT} from '../utils/connectionErrors';
 import {
 	SILO_SETTING_KEYS, configurationToSiloSettings, isSiloSystemInfo, siloProfileToUser, siloPublicInfo,
@@ -126,7 +129,7 @@ export const createSiloApi = ({getBaseUrl, getToken, getUserId, getDeviceInfo, p
 
 	// A profile's avatar is recorded as the profile's picture, where the user image lookups find it.
 	const withAvatar = (user, profile) => {
-		const tag = images.register(user.Id, 'Primary', profile.avatar_url);
+		const tag = images.register(user.Id, 'Primary', siloAvatarUrl(profile));
 		return {...user, PrimaryImageTag: tag || null};
 	};
 
@@ -138,7 +141,7 @@ export const createSiloApi = ({getBaseUrl, getToken, getUserId, getDeviceInfo, p
 		const promise = Promise.all([
 			call('/api/v2/account/me', {profile: false}),
 			call('/api/v2/profiles', {profile: false})
-		]).then(([account, profiles]) => ({account, profiles: profiles?.items || []}));
+		]).then(([account, profiles]) => ({account, profiles: profiles?.items || [], avatarUploads: profiles?.avatar_upload_enabled === true}));
 		promise.catch(() => {
 			if (accountRead?.promise === promise) accountRead = null;
 		});
@@ -159,12 +162,13 @@ export const createSiloApi = ({getBaseUrl, getToken, getUserId, getDeviceInfo, p
 	};
 
 	const currentUser = async () => {
-		const [{account, profiles}, values] = await Promise.all([accountAndProfiles(), readSettings()]);
+		const [{account, profiles, avatarUploads}, values] = await Promise.all([accountAndProfiles(), readSettings()]);
 		const wanted = getUserId();
 		const profile = profiles.find((p) => String(p.id) === String(wanted)) ||
 			(wanted ? null : profiles.find((p) => p.is_primary));
 		if (!profile) throw siloError(404, {title: `Silo profile ${wanted} no longer exists on this account`});
-		return withAvatar(siloProfileToUser(profile, account, siloSettingsToConfiguration(values)), profile);
+		// Whether Silo takes uploaded avatars, which it doesn't without an avatar store.
+		return {...withAvatar(siloProfileToUser(profile, account, siloSettingsToConfiguration(values)), profile), SiloAvatarUploads: avatarUploads};
 	};
 
 	const moonbaseGet = async (path) => {
@@ -270,8 +274,10 @@ export const createSiloApi = ({getBaseUrl, getToken, getUserId, getDeviceInfo, p
 			if (current && needsStreamRefresh(current.tokens)) await refreshSiloSession(current, getDeviceInfo(), platform).catch(() => false);
 		},
 		getDeviceInfo,
+		getCapabilities: getDeviceCapabilities,
 		platform,
 		getItem: (itemId, fileId) => items.readItem(itemId, fileId),
+		getStoredSubtitles: (fileId) => items.storedSubtitles(fileId),
 		onPlaying: extras.notePlayingFile,
 		// The lane is this server's: its tickets, URL and token, whichever server is signed in.
 		onSessionPlaying: ({sessionId, installationId, live, retire}) => followSiloPlaybackControl({
@@ -299,17 +305,20 @@ export const createSiloApi = ({getBaseUrl, getToken, getUserId, getDeviceInfo, p
 
 	const adminItems = createSiloAdminItems({call, forget: forgetCatalog});
 
-	// The file playing for the title, or the default file of its first version.
+	// The version asked for, else the file playing for the title, or the default file of its first version.
 	const remoteSubtitles = createSiloRemoteSubtitles({
 		call,
-		fileOf: async (itemId) => siloPlayingFile(base(), itemId)?.fileId || (await items.getItem(itemId))?.MediaSources?.[0]?.Id || null,
+		fileOf: async (itemId, mediaSourceId) => mediaSourceId || siloPlayingFile(base(), itemId)?.fileId || (await items.getItem(itemId))?.MediaSources?.[0]?.Id || null,
 		forget: () => items.forget()
 	});
+
+	const subtitleSync = createSiloSubtitleSync({call, scope: () => `${base()}|${getUserId() || ''}`});
 
 	return {
 		...items,
 		...adminItems,
 		...remoteSubtitles,
+		...subtitleSync,
 		siloEvents: events,
 		getMediaSegments: extras.getMediaSegments,
 		getTrickplayManifest: extras.getTrickplayManifest,
@@ -319,6 +328,7 @@ export const createSiloApi = ({getBaseUrl, getToken, getUserId, getDeviceInfo, p
 		getPlaybackInfo: playback.getPlaybackInfo,
 		previewPlaybackInfo: playback.previewPlaybackInfo,
 		reportPlaybackStart: playback.reportPlaybackStart,
+		noteAudioPlaying: playback.noteAudioPlaying,
 		reportPlaybackProgress: playback.reportPlaybackProgress,
 		reportPlaybackStopped: async (info) => {
 			const answer = await playback.reportPlaybackStopped(info);
@@ -514,6 +524,17 @@ export const createSiloApi = ({getBaseUrl, getToken, getUserId, getDeviceInfo, p
 			await call(`/api/v2/profiles/${encodeURIComponent(profileId)}`, {method: 'PATCH', body: {pin: pin || null}});
 			accountRead = null;
 			if (pin) await proveProfilePin(profileId, pin);
+		},
+
+		// The account read is dropped so the next one has the new picture.
+		uploadUserImage: async (base64, contentType) => {
+			const form = new FormData();
+			form.append('avatar', base64ToBlob(base64, contentType), `avatar.${contentType.split('/')[1]}`);
+			try {
+				await call(`/api/v2/profiles/${encodeURIComponent(getUserId())}/avatar`, {method: 'PUT', rawBody: form});
+			} finally {
+				accountRead = null;
+			}
 		},
 
 		// A plain request to Silo's /api/v2 as the acting profile, for the request screens (siloSeerr.js).

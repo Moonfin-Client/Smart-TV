@@ -89,7 +89,8 @@ const labelBox = (badge, scale, maxW, env) => {
   const lead = icon ? iconS + gap : flag ? flagW + gap : 0
   const contentH = Math.max(hasText ? font * LINE_HEIGHT : 0, icon ? iconS : 0, flag ? flagH : 0)
   const textW = hasText ? env.measure(badge.label, font) + 0.8 * badge.label.length : 0
-  const w = Math.min(maxW, lead + textW + 2 * padH + 2 * bw)
+  const natural = lead + textW + 2 * padH + 2 * bw
+  const w = Math.min(maxW, natural)
   const h = contentH + 2 * padV + 2 * bw
   const inX = bw + padH
   const inY = bw + padV
@@ -113,13 +114,17 @@ const labelBox = (badge, scale, maxW, env) => {
     font,
     textX: inX + lead,
     textY: inY + (contentH - font * LINE_HEIGHT) / 2 + env.shift(font),
-    textMax: Math.max(0, w - lead - 2 * padH - 2 * bw),
+    // The renderer lays text out a bit wider than the measure, so only a capped box limits it. 0 means
+    // no limit.
+    textMax: w < natural ? Math.max(0, w - lead - 2 * padH - 2 * bw) : 0,
   }
 }
 
 // The labels over an art box `w` by `h`, each corner stacked away from its corner 6px apart, in
-// the admin's order and at most `perCorner` to a corner. The left corners and the right ones come
-// back apart, so a card that grows can carry its right side along. Null when there's nothing.
+// the admin's order and at most `perCorner` to a corner. A label the app adds itself (`own`, the
+// anime pill) stacks with them but doesn't take one of the admin's places. The left corners and
+// the right ones come back apart, so a card that grows can carry its right side along. Null when
+// there's nothing.
 export const posterLabelBoxes = (badges, { w, h, perCorner = 2, scale = 0.85, inset = 8, top = 8, topRight = 8, bottom = 8, bottomLeft = bottom }, env) => {
   const shown = {}
   const out = { left: [], right: [] }
@@ -128,7 +133,7 @@ export const posterLabelBoxes = (badges, { w, h, perCorner = 2, scale = 0.85, in
   ;(badges || []).forEach((badge, i) => {
     const corner = CORNERS.indexOf(badge.corner) >= 0 ? badge.corner : 'topLeft'
     const list = shown[corner] || (shown[corner] = [])
-    if (list.length >= perCorner) return
+    if (!badge.own && list.filter((b) => !b.own).length >= perCorner) return
     const box = labelBox(badge, scale, maxW, env)
     if (!box) return
     const right = corner === 'topRight' || corner === 'bottomRight'
@@ -137,6 +142,7 @@ export const posterLabelBoxes = (badges, { w, h, perCorner = 2, scale = 0.85, in
     box.x = right ? w - inset - box.w : inset
     box.y = bottomSide ? h - (corner === 'bottomLeft' ? bottomLeft : bottom) - before - box.h : (right ? topRight : top) + before
     box.k = `${corner}${list.length}-${i}`
+    box.own = !!badge.own
     list.push(box)
     out[right ? 'right' : 'left'].push(box)
     any = true

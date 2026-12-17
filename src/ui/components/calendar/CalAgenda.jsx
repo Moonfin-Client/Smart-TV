@@ -6,7 +6,7 @@ import CalMessage from './CalMessage.jsx'
 import { keyed } from '../library/pageKit.js'
 import { fontFor, uiFont } from '../../text.js'
 import { hex } from '../../color.js'
-import { navOnLeft } from '../../theme.js'
+import { navOnLeft, theme } from '../../theme.js'
 import { reactive } from '../../../state/reactive.js'
 import * as settings from '../../../state/settings.js'
 import { router } from '../../../app/router.js'
@@ -208,7 +208,7 @@ export default function CalAgenda(props) {
           h: padTop + nameLh + dp(8),
           name,
           font: uiFont('bold'),
-          color: isToday ? my.look.accent : '#ffffff',
+          color: isToday ? my.look.accent : theme().onSurface,
           nameY: lineY(padTop, nameLh, dp(16)),
           date,
           dateFont: uiFont(),
@@ -307,8 +307,8 @@ export default function CalAgenda(props) {
     const add = (k, text, size, weight, lh, lines, color, mt, ls = LS) =>
       parts.push({ k, text, size, weight, lh, lines: lines || text.split('\n').length, color, mt, ls })
     add('kicker', kicker, dp(13), 'bold', dp(13) * LH, 1, look.color(e, now), 0, KICKER_LS)
-    add('title', fitLines(e.title, dp(32), 'bold', innerW, 2), dp(32), 'bold', dp(32) * LH, 0, '#ffffff', dp(6))
-    if (subtitle) add('sub', fitLines(subtitle, dp(16), 'regular', innerW, 99), dp(16), 'regular', dp(16) * LH, 0, '#ffffffcc', dp(4))
+    add('title', fitLines(e.title, dp(32), 'bold', innerW, 2), dp(32), 'bold', dp(32) * LH, 0, theme().onSurface, dp(6))
+    if (subtitle) add('sub', fitLines(subtitle, dp(16), 'regular', innerW, 99), dp(16), 'regular', dp(16) * LH, 0, theme().os(0.8), dp(4))
     let y = 0
     const texts = []
     parts.forEach((p) => {
@@ -324,7 +324,7 @@ export default function CalAgenda(props) {
       const lh = dp(15) * 1.35
       const ov = fitLines(overview, dp(15), 'regular', innerW, 3)
       const lines = ov.split('\n').length
-      texts.push({ k: 'overview', text: ov, font: fontFor(overview), size: dp(15), lh, lines, ls: LS, color: '#ffffffbf', y: linesY(y, dp(15)) })
+      texts.push({ k: 'overview', text: ov, font: fontFor(overview), size: dp(15), lh, lines, ls: LS, color: theme().os(0.75), y: linesY(y, dp(15)) })
       y += lh * lines
     }
     let buttonsTop = y
@@ -357,6 +357,20 @@ export default function CalAgenda(props) {
     my.focusedKey = null
     my.shown = -1
     build()
+  }
+  // The Magic Remote's cursor (app/pointer.js): the tabs, Retry and the preview's buttons take focus
+  // on hover. The list centers its focused row, so the cursor rings a row and a click focuses it
+  // and opens it. Hover also takes focus back from the nav.
+  let self = null
+  const point = (fn) => {
+    if (!my.s) return
+    batch(fn)
+    if (!has() && self) self.setFocus()
+  }
+  const pointRow = (i) => {
+    if (!my.s || !my.list[i]) return false
+    point(() => focusRow(i))
+    return true
   }
   const press = () => {
     const actions = calendarActions(router, my.s)
@@ -410,7 +424,10 @@ export default function CalAgenda(props) {
 
   return (
     <view
-      ref={(n) => props.ref && props.ref(n)}
+      ref={(n) => {
+        self = n
+        if (props.ref) props.ref(n)
+      }}
       width={1920}
       height={1080}
       color={st.pg}
@@ -455,7 +472,7 @@ export default function CalAgenda(props) {
       })}
       onEnter={key(press)}
     >
-      <text fontFamily={st.titleFont} fontSize={50.09} x={st.pl} y={st.titleY} letterSpacing={0.42} color="#ffffff">
+      <text fontFamily={st.titleFont} fontSize={50.09} x={st.pl} y={st.titleY} letterSpacing={0.42} color={theme().onSurface}>
         {heading}
       </text>
       <view>
@@ -471,6 +488,7 @@ export default function CalAgenda(props) {
                 ring={st.ring}
                 fill={st.fill}
                 ink={st.ink}
+                onPointerOver={() => point(() => focusTab(t().at))}
               />
             )
           }}
@@ -488,7 +506,7 @@ export default function CalAgenda(props) {
                     <text fontFamily={d().font} fontSize={26.71} y={d().nameY} letterSpacing={0.42} color={d().color}>
                       {d().name}
                     </text>
-                    <text fontFamily={d().dateFont} fontSize={23.37} x={d().dateX} y={d().dateY} letterSpacing={0.42} color="#ffffff8c">
+                    <text fontFamily={d().dateFont} fontSize={23.37} x={d().dateX} y={d().dateY} letterSpacing={0.42} color={theme().os(0.55)}>
                       {d().date}
                     </text>
                   </view>
@@ -513,17 +531,33 @@ export default function CalAgenda(props) {
             border={{ width: 3, color: hex(st.ring) }}
             alpha={st.zone === 'list' && has() ? 1 : 0}
           />
+          <view
+            width={st.listW}
+            height={Math.max(st.listH, st.contentH)}
+            pointerItems={() => my.rowsAt.map((it) => ({ x: 0, y: it.y, w: st.listW - 13.36, h: it.h }))}
+            pointerItemRing={16.7}
+            onPointerItemClick={(_, i) => pointRow(i)}
+          />
         </view>
       </view>
       <view>
         <Show when={st.message}>
-          {(m) => <CalMessage m={m()} retryFocused={st.zone === 'retry' && has()} ring={st.ring} fill={st.fill} ink={st.ink} />}
+          {(m) => (
+            <CalMessage
+              m={m()}
+              retryFocused={st.zone === 'retry' && has()}
+              ring={st.ring}
+              fill={st.fill}
+              ink={st.ink}
+              onPointerRetry={() => point(() => (st.zone = 'retry'))}
+            />
+          )}
         </Show>
       </view>
 
       <view x={st.pv.x} y={st.pv.y} alpha={st.pv.on ? 1 : 0}>
-        <view width={st.pv.w} height={st.pv.h} borderRadius={26.71} color="#ffffff0f">
-          <view x={st.pv.w / 2 - 20} y={st.pv.h / 2 - 20} width={40} height={40} src={st.pv.icon} color="#ffffff4d" />
+        <view width={st.pv.w} height={st.pv.h} borderRadius={26.71} color={theme().os(0.06)}>
+          <view x={st.pv.w / 2 - 20} y={st.pv.h / 2 - 20} width={40} height={40} src={st.pv.icon} color={theme().os(0.3)} />
           <view width={st.pv.w} height={st.pv.h} borderRadius={26.71} src={st.pv.src} textureOptions={COVER} alpha={st.pv.src ? 1 : 0} />
           <view width={st.pv.w} height={st.pv.h / 2} borderRadius={[26.71, 26.71, 0, 0]} colorTop={st.pv.scrimTop.top} colorBottom={st.pv.scrimTop.bottom} />
           <view y={st.pv.h / 2} width={st.pv.w} height={st.pv.h / 2} borderRadius={[0, 0, 26.71, 26.71]} colorTop={st.pv.scrimBottom.top} colorBottom={st.pv.scrimBottom.bottom} />
@@ -566,6 +600,12 @@ export default function CalAgenda(props) {
                     ring={st.ring}
                     fill={st.fill}
                     ink={st.ink}
+                    onPointerOver={() =>
+                      point(() => {
+                        st.zone = 'preview'
+                        st.btnAt = b().at
+                      })
+                    }
                   />
                 )
               }}

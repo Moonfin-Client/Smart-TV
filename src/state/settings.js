@@ -5,6 +5,8 @@
 import { defaultSettings } from '../context/defaultSettings.js'
 import { getFromStorage, saveToStorage } from '../services/storage.js'
 import { withoutRetiredRows } from '../utils/homeLayout.js'
+import { migrateBlurs } from '../utils/blurScale.js'
+import { withRowTypesPatch } from '../utils/homeRowTypes.js'
 import { getStore } from './store.js'
 
 let settings = { ...defaultSettings }
@@ -22,7 +24,7 @@ const tell = (keys, options) => {
 
 const track = () => getStore().settingsVersion
 
-// Tizen's playback code reads the TrueHD opt-in from localStorage, since it can't reach this store.
+// The Tizen and webOS playback code reads the TrueHD opt-in from localStorage, since it can't reach this store.
 const mirrorTruehd = () => {
   try {
     if (settings.experimentalTruehd) window.localStorage.setItem('moonfin.experimentalTruehd', 'true')
@@ -39,6 +41,16 @@ export const loadSettings = async () => {
   const stored = await getFromStorage('settings')
   settings = { ...defaultSettings, ...(stored || {}) }
   settings.homeRows = withoutRetiredRows(settings.homeRows)
+  if (stored && stored.blurScale !== 25) {
+    settings = migrateBlurs(settings)
+    persist()
+  }
+  if (stored && stored.hideDetailsMediaDescription === true) {
+    if (stored.hideDetailsMediaDescriptionMovie === undefined) settings.hideDetailsMediaDescriptionMovie = true
+    if (stored.hideDetailsMediaDescriptionEpisode === undefined) settings.hideDetailsMediaDescriptionEpisode = true
+  }
+  // The media bar used to follow the screens switch, so settings saved before it had its own start from that.
+  if (stored && stored.themeMediaBarLayout === undefined) settings.themeMediaBarLayout = stored.themeScreenLayouts === true
   mirrorTruehd()
   // Anything computed from the defaults before this ran computes again.
   bump()
@@ -61,14 +73,12 @@ const persist = () => {
 
 export const set = (key, value, options) => {
   if (settings[key] === value) return
-  settings = { ...settings, [key]: value }
-  mirrorTruehd()
-  persist()
-  bump()
-  tell([key], options)
+  update({ [key]: value }, options)
 }
 
+// Home's row types and the old row style fields are kept in step, see homeRowTypes.js.
 export const update = (patch, options) => {
+  patch = withRowTypesPatch(settings, patch)
   settings = { ...settings, ...patch }
   mirrorTruehd()
   persist()

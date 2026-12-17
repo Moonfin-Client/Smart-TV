@@ -551,7 +551,7 @@
     "Show Genres Button": "வகை பட்டனைக் காட்டு",
     "Show Genres rows in Home Sections.": "முகப்புப் பிரிவுகளில் வகை வரிசைகளைக் காட்டும்.",
     "Show Less": "குறைவாகக் காட்டு",
-    "Show Libraries in Toolbar": "கருவிப்பட்டியில் நூலகங்களைக் காட்டு",
+    "Show Libraries Button": "கருவிப்பட்டியில் நூலகங்களைக் காட்டு",
     "Show MDBList and TMDB ratings": "MDBList மற்றும் TMDB மதிப்பீடுகளைக் காட்டு",
     "Show Media Details": "மீடியா விவரங்களைக் காட்டு",
     "Show More": "மேலும் காட்டு",
@@ -1027,5 +1027,16 @@
     "Unavailable": "கிடைக்கவில்லை",
     "Recently Released Episodes": "சமீபத்தில் வெளியான அத்தியாயங்கள்",
     "Date Added (Newest First)": "சேர்த்த தேதி (புதியது முதலில்)",
-    "Date Added (Oldest First)": "சேர்த்த தேதி (பழையது முதலில்)"
+    "Date Added (Oldest First)": "சேர்த்த தேதி (பழையது முதலில்)",
+    "Go to Album": "ஆல்பத்திற்கு செல்க",
+    "Go to Artist": "கலைஞரிடம் செல்லுங்கள்",
+    "This theme couldn't be loaded.": "இந்தத் தீமை ஏற்ற முடியவில்லை.",
+    "Syncing playback to {groupName}": "{groupName} உடன் இயக்கத்தை ஒத்திசைக்கிறது",
+    "SyncPlay Group": "SyncPlay குழு",
+    "Options": "விருப்பங்கள்",
+    "Replay": "மீண்டும் இயக்கு",
+    "Born {date}": "பிறப்பு {date}",
+    "Died {date}": "இறப்பு {date}",
+    "Age {age}": "வயது {age}",
+    "Track {number}": "தடம் {number}"
 }

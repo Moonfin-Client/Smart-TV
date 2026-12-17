@@ -1,3 +1,4 @@
+import { activeElement } from '@solidtv/solid'
 import $L from '../../services/i18n.js'
 import { For, Show, batch, createEffect, createMemo, createSignal, on, onCleanup, onMount, untrack } from 'solid-js'
 import Keyboard from '../../ui/components/Keyboard.jsx'
@@ -7,7 +8,7 @@ import SearchRow from './SearchRow.jsx'
 import SearchGrid from './SearchGrid.jsx'
 import { Kept, keyed, pageTimers } from '../../ui/components/library/pageKit.js'
 import { uiFont, fontFor, textWidth, cssShift } from '../../ui/text.js'
-import { theme, navOnLeft, glowShadow } from '../../ui/theme.js'
+import { glowShadow, navOnLeft, rgba, theme } from '../../ui/theme.js'
 import { hex } from '../../ui/color.js'
 import { api, getServerUrl, getServerType } from '../../services/jellyfinApi.js'
 import * as seerrApi from '../../services/seerrApi.js'
@@ -40,6 +41,7 @@ import { labelsIdOf } from '../../ui/components/home/cards.js'
 import { listenRemoteSearch, pendingRemoteSearch } from './remoteSearch.js'
 import { menuHold } from '../../ui/components/modals/menuHold.js'
 import { initialCardCount } from '../../utils/rowWindow.js'
+import { seasonEpisodeCode } from '../../utils/episodeLabel.js'
 
 // The route isn't kept alive, so coming back from a result opens a fresh Search. Recent searches
 // stay on this device.
@@ -62,6 +64,9 @@ const CARET_BLINK_MS = 530
 const TABS_Y = 268
 const CONTENT_Y = 355
 const GRID_Y = 383
+// The "Still searching" line under the tabs, and the room it takes above the results.
+const STILL_H = 36
+const STILL_ROOM = STILL_H + 12
 const ROW_GAP = 40
 const CARD_GAP = 20
 const CHIPS_Y = 365
@@ -71,7 +76,7 @@ const withinGrace = (promise, ms) => Promise.race([promise, new Promise((resolve
 const jellyfinSubtitle = (item) => {
   switch (item.Type) {
     case 'Episode':
-      return `${item.SeriesName || ''} S${item.ParentIndexNumber != null ? item.ParentIndexNumber : '?'}E${item.IndexNumber != null ? item.IndexNumber : '?'}`
+      return [item.SeriesName, seasonEpisodeCode(item)].filter(Boolean).join(' ')
     case 'Program':
       return episodeLine(item) || item.ProductionYear || ''
     case 'Person':
@@ -189,6 +194,10 @@ export default function Search(props) {
   const [groups, setGroups] = createSignal([])
   const [seerrResults, setSeerrResults] = createSignal([])
   const [gameResults, setGameResults] = createSignal([])
+  // Seerr and Games answer after the library, so the page keeps searching instead of saying no results.
+  const [seerrPending, setSeerrPending] = createSignal(false)
+  const [gamesPending, setGamesPending] = createSignal(false)
+  const searching = () => loading() || seerrPending() || gamesPending()
   // How many cards each row has built, as {rowKey: count}.
   const [grown, setGrown] = createSignal({})
   const [smartItems, setSmartItems] = createSignal([])
@@ -232,6 +241,13 @@ export default function Search(props) {
   const totalCount = () =>
     groups().reduce((sum, g) => sum + g.items.length, 0) + seerrResults().length + gameResults().length + smartItems().length + smartSeerr().length
   const hasResults = () => totalCount() > 0
+  // Names the sources still out, the way their rows and tabs do.
+  const stillSearching = createMemo(() => {
+    const pending = [seerrPending() && seerrLabel(), gamesPending() && $L('Games')].filter(Boolean)
+    return pending.length ? $L('Still searching {sources}').replace('{sources}', pending.join(' · ')) : ''
+  })
+  const stillLine = () => (hasResults() ? stillSearching() : '')
+  const stillRoom = () => (stillLine() ? STILL_ROOM : 0)
   const tabs = createMemo(() => {
     const list = []
     if (seerrResults().length) list.push({ id: 'seerr', label: `${seerrLabel()}: ${seerrResults().length}` })
@@ -297,7 +313,7 @@ export default function Search(props) {
   const rowTops = createMemo(() => {
     const active = activeRow()
     const heights = rowHeights()
-    let y = CONTENT_Y
+    let y = CONTENT_Y + stillRoom()
     return rows().map((r) => {
       const top = y
       y += (Math.abs(r.i - active) <= 1 ? heights[r.i] : r.ph) + ROW_GAP
@@ -323,7 +339,7 @@ export default function Search(props) {
     const cellW = (cards[0] ? cards[0].w : 157) + CARD_GAP
     const columns = Math.max(1, Math.floor((1920 - lft - 120 + CARD_GAP) / cellW))
     // Each wrapped line is as tall as its tallest card, 30 apart.
-    let y = GRID_Y
+    let y = GRID_Y + stillRoom()
     for (let at = 0; at < cards.length; at += columns) {
       const line = cards.slice(at, at + columns)
       const lineH = line.reduce((m, c) => Math.max(m, c.h), 0)
@@ -348,7 +364,7 @@ export default function Search(props) {
   }
   const message = createMemo(() => {
     if (hasResults() || showRecent()) return null
-    if (loading()) return null
+    if (searching()) return null
     if (query().trim().length < MIN_SEARCH_LENGTH) {
       return { k: 'empty', title: $L('Search for content'), sub: $L('Find movies, TV shows, music, and more'), y: 454 }
     }
@@ -407,6 +423,13 @@ export default function Search(props) {
   const setZone = (z) => {
     setZoneSig(z)
     focusZone()
+  }
+  // The Magic Remote's cursor focuses the field, the voice button and the recent searches, and OK
+  // then uses them (app/pointer.js).
+  const pointAt = (z, recentAt) => {
+    if (kbOpen() || nativeOpen()) return
+    if (z === 'recent') setRecentCur(recentAt)
+    if (zone() !== z || (self && activeElement() !== self)) setZone(z)
   }
   // Where leaving the field downward lands, which is also where the keyboard hands focus when
   // it's dismissed upward. False when there is nothing below the field yet.
@@ -484,6 +507,8 @@ export default function Search(props) {
       setGroups([])
       setSeerrResults([])
       setGameResults([])
+      setSeerrPending(false)
+      setGamesPending(false)
       setGrown({})
       setRowIndex(0)
       setScroll(0)
@@ -540,6 +565,8 @@ export default function Search(props) {
         setRowIndex(0)
         setScroll(0)
         setLoading(false)
+        setSeerrPending(!isStudioQuery && !isKidsMode(s))
+        setGamesPending(my.gameLibs.length > 0 && !isStudioQuery)
         // A new query always starts on All.
         setActiveTab('all')
       })
@@ -557,7 +584,10 @@ export default function Search(props) {
       if (my.gameLibs.length && !isStudioQuery) {
         if (!my.allGames) my.allGames = await fetchAllGames(my.gameLibs)
         if (id !== my.req) return
-        setGameResults(filterGames(my.allGames, q))
+        batch(() => {
+          setGameResults(filterGames(my.allGames, q))
+          setGamesPending(false)
+        })
       } else {
         setGameResults([])
       }
@@ -570,23 +600,32 @@ export default function Search(props) {
   }
   const addSeerr = async (q, id) => {
     const seerr = await checkSeerr()
-    if (!seerr.available || id !== my.req) {
-      if (id === my.req) setSeerrResults([])
+    if (id !== my.req) return
+    if (!seerr.available) {
+      batch(() => {
+        setSeerrResults([])
+        setSeerrPending(false)
+      })
       return
     }
     try {
       const res = await seerrApi.search(q)
       if (id !== my.req) return
       const found = ((res && res.results) || []).filter((r) => r.mediaType !== 'person').slice(0, SEERR_CAP)
-      setSeerrResults(found)
-      if (props.preferRequests && found.length) {
-        // Requests arrive after the rest, so the search moves over to them unless another tab was picked.
+      batch(() => {
+        setSeerrResults(found)
+        setSeerrPending(false)
+      })
+      if (props.preferRequests && found.length && zone() !== 'content') {
+        // Requests arrive after the rest, so the search moves over to them unless another tab was
+        // picked or a card has focus.
         my.onRequests = true
         if (activeTab() === 'all') setActiveTab('seerr')
         if (zone() === 'tabs' && !remoteActive()) later(() => focusAllTab(), 0)
       }
     } catch (e) {
       console.error('[search] Seerr search failed', e)
+      if (id === my.req) setSeerrPending(false)
     }
   }
   // A single word is a title or a name, which the normal search handles, so only queries of two
@@ -747,6 +786,8 @@ export default function Search(props) {
     store.navSection = 'search'
     my.stopRemote = listenRemoteSearch((search) => attachRemote(search))
     attachRemote(pendingRemoteSearch())
+    // Kids Mode's Say it lands on the mic, the way into the TV's own voice input.
+    if (props.voice) setZoneSig('voice')
     focusZone()
     const stored = await getFromStorage(RECENT_SEARCHES_KEY).catch(() => null)
     if (Array.isArray(stored)) setRecent(stored)
@@ -854,7 +895,7 @@ export default function Search(props) {
     <view
       width={1920}
       height={1080}
-      color="#0a0a0a"
+      color={theme().page}
       forwardFocus={() => {
         store.navSection = 'search'
         focusZone()
@@ -865,6 +906,21 @@ export default function Search(props) {
       onLeft={onLeft}
       onRight={onRight}
       onEnter={onEnter}
+      // The part the Magic Remote's cursor focuses becomes the zone (app/pointer.js).
+      onPointerFocus={(n) => {
+        if (kbOpen()) return true
+        for (let p = n; p; p = p.parent) {
+          if (p === tabsRef) return setZone('tabs') || true
+          if (p === gridRef) return setZone('content') || true
+          const at = rows().findIndex((r) => rowRefs[r.key] === p)
+          if (at >= 0) {
+            setRowIndex(at)
+            setZone('content')
+            return true
+          }
+        }
+        return false
+      }}
     >
       {/* Sized to the content, so the renderer keeps drawing it however far it scrolls. */}
       <view y={musicTop() - scroll()} width={1920} height={Math.max(1080, contentH())}>
@@ -879,6 +935,16 @@ export default function Search(props) {
           alpha={hasResults() ? 1 : 0}
           onTabSelect={onTabSelect}
         />
+        <view>
+          <Show when={stillLine()}>
+            <view x={left() + 60} y={CONTENT_Y}>
+              <Spinner size={STILL_H} />
+              <text fontFamily={font} fontSize={18} lineHeight={33} x={STILL_H + 10} y={(STILL_H - 33) / 2 + shift18} color={theme().os(0.7)}>
+                {stillLine()}
+              </text>
+            </view>
+          </Show>
+        </view>
         <view onCaptureEnter={hold.down} onCaptureEnterRelease={hold.up} onMenu={hold.menu}>
           <For each={rowsKeyed.keys()}>
             {(k) => {
@@ -930,36 +996,44 @@ export default function Search(props) {
       <view y={musicTop()}>
         <view>
           <Show when={message() && message().k === 'empty'}>
-            <view x={middle() - 46} y={348} width={80} height={80} src="icons/search.webp" color="#ffffff4d" />
+            <view x={middle() - 46} y={348} width={80} height={80} src="icons/search.webp" color={theme().os(0.3)} />
           </Show>
         </view>
         <view>
           <Show when={message()}>
             <view y={message().y}>
-              <text fontFamily={boldFont} fontSize={28} lineHeight={33} x={middle()} y={shift28} mountX={0.5} color="#ffffffe6">
+              <text fontFamily={boldFont} fontSize={28} lineHeight={33} x={middle()} y={shift28} mountX={0.5} color={theme().os(0.9)}>
                 {message().title}
               </text>
-              <text fontFamily={font} fontSize={18} lineHeight={33} x={middle()} y={43 + shift18} mountX={0.5} color="#ffffff99">
+              <text fontFamily={font} fontSize={18} lineHeight={33} x={middle()} y={43 + shift18} mountX={0.5} color={theme().os(0.6)}>
                 {message().sub}
               </text>
             </view>
           </Show>
         </view>
         <view>
-          <Show when={loading() && !hasResults()}>
+          <Show when={searching() && !hasResults()}>
             <Spinner x={middle() - 36} y={348} size={72} />
-            <text fontFamily={font} fontSize={18} lineHeight={33} x={middle()} y={440 + shift18} mountX={0.5} color="#ffffffb3">
-              {$L('Searching...')}
+            <text fontFamily={font} fontSize={18} lineHeight={33} x={middle()} y={440 + shift18} mountX={0.5} color={theme().os(0.7)}>
+              {(!loading() && stillSearching()) || $L('Searching...')}
             </text>
           </Show>
         </view>
         <view>
           <Show when={showRecent()}>
-            <text fontFamily={boldFont} fontSize={24} lineHeight={33} x={left() + 100} y={310 + shift24} color="#ffffffe6">
+            <text fontFamily={boldFont} fontSize={24} lineHeight={33} x={left() + 100} y={310 + shift24} color={theme().os(0.9)}>
               {$L('Recent Searches')}
             </text>
-            <view x={1820 - clearW} y={308} width={clearW} height={37} borderRadius={6} color={clearFocused() ? '#00a4dc' : '#00a4dc00'}>
-              <text fontFamily={font} fontSize={16} x={21} y={9} color={clearFocused() ? '#ffffffe6' : '#ffffff99'}>
+            <view
+              x={1820 - clearW}
+              y={308}
+              width={clearW}
+              height={37}
+              borderRadius={6}
+              color={clearFocused() ? theme().accent : '#00000000'}
+              onPointerOver={() => pointAt('recent', -1)}
+            >
+              <text fontFamily={font} fontSize={16} x={21} y={9} color={clearFocused() ? theme().onAccent : theme().os(0.6)}>
                 {clearLabel}
               </text>
             </view>
@@ -974,10 +1048,11 @@ export default function Search(props) {
                 width={chip.w}
                 height={47}
                 borderRadius={24}
-                color={chipFocused(chip.i) ? '#00a4dc' : '#ffffff1a'}
-                border={{ width: 1, color: hex(chipFocused(chip.i) ? '#00a4dc' : '#ffffff26') }}
+                onPointerOver={() => pointAt('recent', chip.i)}
+                color={chipFocused(chip.i) ? theme().accent : theme().os(0.1)}
+                border={{ width: 1, color: hex(chipFocused(chip.i) ? theme().focus : theme().os(0.15)) }}
               >
-                <text fontFamily={chip.font} fontSize={18} x={25} y={13} maxWidth={chip.max} maxLines={1} color="#ffffffe6">
+                <text fontFamily={chip.font} fontSize={18} x={25} y={13} maxWidth={chip.max} maxLines={1} color={chipFocused(chip.i) ? theme().onAccent : theme().os(0.9)}>
                   {chip.term}
                 </text>
               </view>
@@ -985,11 +1060,11 @@ export default function Search(props) {
           </For>
         </view>
       </view>
-      <view x={left()} y={80 + musicTop()} width={1920 - left()} height={168} colorTop="#0a0a0afa" colorBottom="#0a0a0a00" />
+      <view x={left()} y={80 + musicTop()} width={1920 - left()} height={168} colorTop={rgba(theme().page, 0.98)} colorBottom={rgba(theme().page, 0)} />
       <view ref={(n) => (self = n)} x={fieldX()} y={FIELD.y + musicTop()}>
         <view>
           <For each={focusGlow()}>
-            {(g) => <view width={FIELD.w} height={FIELD.h} borderRadius={FIELD.h / 2} color="#0a0a0aff" shadow={g} alpha={fieldLit() ? 1 : 0} />}
+            {(g) => <view width={FIELD.w} height={FIELD.h} borderRadius={FIELD.h / 2} color={theme().page} shadow={g} alpha={fieldLit() ? 1 : 0} />}
           </For>
         </view>
         <view
@@ -999,7 +1074,7 @@ export default function Search(props) {
           color={fieldLit() ? t().inputFocused : t().inputBackground}
           border={{ width: 4, color: hex(fieldLit() ? t().focus : t().inputBorder) }}
         />
-        <view x={28} y={27} width={24} height={24} src="icons/search.webp" color="#ffffff99" />
+        <view x={28} y={27} width={24} height={24} src="icons/search.webp" color={theme().os(0.6)} />
         <text
           fontFamily={query() ? fontFor(query()) : font}
           fontSize={24}
@@ -1008,7 +1083,7 @@ export default function Search(props) {
           y={22 + shift24}
           maxWidth={query() ? 483 : 512}
           maxLines={1}
-          color={query() ? '#ffffff' : '#ffffff80'}
+          color={query() ? theme().onSurface : theme().os(0.5)}
         >
           {valueText()}
         </text>
@@ -1019,21 +1094,23 @@ export default function Search(props) {
         </view>
         <view>
           <Show when={query()}>
-            <text fontFamily={font} fontSize={24} lineHeight={24} x={555} y={27 + shift24} color="#ffffff99">
+            <text fontFamily={font} fontSize={24} lineHeight={24} x={555} y={27 + shift24} color={theme().os(0.6)}>
               ×
             </text>
           </Show>
         </view>
+        <view width={FIELD.w} height={FIELD.h} onPointerOver={() => pointAt('field')} />
         <view
           x={584}
           y={17}
           width={44}
           height={44}
           borderRadius={22}
-          color={zone() === 'voice' ? t().inputFocused : '#ffffff00'}
-          border={{ width: 3, color: hex(zone() === 'voice' ? t().focus : '#ffffff00') }}
+          onPointerOver={() => pointAt('voice')}
+          color={zone() === 'voice' ? t().inputFocused : '#00000000'}
+          border={{ width: 3, color: hex(zone() === 'voice' ? t().focus : '#00000000') }}
         >
-          <view x={9} y={9} width={26} height={26} src="icons/mic.webp" color={zone() === 'voice' ? '#ffffff' : '#ffffff99'} />
+          <view x={9} y={9} width={26} height={26} src="icons/mic.webp" color={zone() === 'voice' ? theme().onSurface : theme().os(0.6)} />
         </view>
       </view>
 

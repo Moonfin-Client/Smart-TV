@@ -13,6 +13,7 @@ registerHooks({
   },
   load(url, ctx, next) {
     if (url.endsWith('/platform/tizen/deviceProfile.js')) return { format: 'module', shortCircuit: true, source: 'export const detectTizenVersion = () => 8' }
+    if (url.endsWith('/services/serverLogger.js')) return { format: 'module', shortCircuit: true, source: 'export default { playback: () => {} }' }
     return next(url, ctx)
   },
 })

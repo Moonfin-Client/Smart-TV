@@ -1,5 +1,5 @@
 import seerrApi from '../../services/seerrApi';
-import {MEDIA_STATUS} from '../../utils/seerrStatus';
+import {MEDIA_STATUS, hiddenSeerrItem} from '../../utils/seerrStatus';
 import {isKidsMode} from '../../utils/kidsMode';
 
 export const providerId = (item, name) => {
@@ -43,7 +43,12 @@ const resolveCollectionTmdbId = async (boxSet, members = []) => {
 	return null;
 };
 
-const makeMissingCollectionItem = (part) => {
+// One match carries a single film set, two otherwise, and at least half the set's movies have
+// to be parts, so a big hand made list holding a couple of a franchise's films doesn't adopt it.
+export const collectionFits = ({overlap, movieCount}) =>
+	overlap > 0 && (movieCount < 2 || overlap >= 2) && overlap * 2 >= movieCount;
+
+export const makeMissingCollectionItem = (part) => {
 	const releaseDate = part.releaseDate || part.release_date || '';
 	const year = parseInt(String(releaseDate).slice(0, 4), 10) || undefined;
 	const poster = part.posterPath || part.poster_path;
@@ -93,19 +98,12 @@ export const fetchMissingCollectionItems = async ({boxSet, members = [], setting
 			libraryTitles.has((part.title || part.name)?.trim().toLowerCase())
 		).length;
 
-		// One match carries a single film set, two otherwise. Nothing matching means
-		// this collection describes something else, and a hand made set would take on
-		// a whole franchise.
-		if (overlap === 0) return [];
-		if (movieCount > 1 && overlap < 2) return [];
-		// A set with no TMDB id of its own only borrowed one from a member, so a category
-		// holding a couple of the films isn't taken for the franchise. Most of it has to be.
-		if (!ownCollectionTmdbId(boxSet) && overlap * 2 < movieCount) return [];
+		if (!collectionFits({overlap, movieCount})) return [];
 
 		const missingParts = parts.filter((part) =>
 			!libraryTmdbIds.has(String(part.id)) &&
 			!libraryTitles.has((part.title || part.name)?.trim().toLowerCase()) &&
-			part.mediaInfo?.status !== MEDIA_STATUS.BLOCKLISTED
+			!hiddenSeerrItem(part)
 		);
 
 		return missingParts.map(makeMissingCollectionItem);

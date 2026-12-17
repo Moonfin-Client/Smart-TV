@@ -7,8 +7,8 @@ import { isKidsMode } from '../utils/kidsMode.js'
 
 // Bumped whenever a card needs a field the cache used to drop, so rows saved under the old shape
 // are fetched again rather than restored with gaps.
-const STORAGE_KEY_BROWSE = 'browse_cache_v6'
-const STALE_BROWSE_KEYS = ['browse_cache_v4', 'browse_cache_v5']
+const STORAGE_KEY_BROWSE = 'browse_cache_v7'
+const STALE_BROWSE_KEYS = ['browse_cache_v4', 'browse_cache_v5', 'browse_cache_v6']
 
 export const CACHE_TTL_VOLATILE = 5 * 60 * 1000
 export const CACHE_TTL_LIBRARIES = 30 * 60 * 1000
@@ -16,7 +16,7 @@ export const VOLATILE_REFRESH_COOLDOWN_MS = 60 * 1000
 const CACHE_SAVE_DEBOUNCE_MS = 3000
 
 // The settings that decide what the media bar holds. A setting missing here won't redraw the bar
-// when it changes. Kids Mode leaves the outside lists out.
+// when it changes. Kids Mode leaves the outside lists out, and the plugin's picks follow the sync profile.
 export const featuredConfigKey = (s = {}) =>
   JSON.stringify([
     false,
@@ -35,17 +35,29 @@ export const featuredConfigKey = (s = {}) =>
     s.mediaBarExternalLists || [],
     isKidsMode(s),
     s.mediaBarFollowedFirst === true,
+    s.syncProfile || null,
   ])
 
 // The recent rows come out per library or merged by type, and Recently Released holds series,
 // seasons or episodes, so rows stored for one of those mustn't answer for another. shortcut: no
 // merged libraries term since Home reads one server, add one when Home reads merged libraries.
+// Cards hidden on this device leave Continue Watching and Next Up, so rows stored before a hide
+// mustn't answer after it.
+const hiddenTerm = (s) => {
+  const lists = [s.hiddenContinueWatchingItems, s.hiddenNextUpSeries].map((v) => (v && typeof v === 'object' ? JSON.stringify(v) : v || ''))
+  if (!lists[0] && !lists[1]) return ''
+  let hash = 5381
+  const text = lists.join('|')
+  for (let i = 0; i < text.length; i++) hash = ((hash * 33) ^ text.charCodeAt(i)) >>> 0
+  return `:hidden-${hash.toString(36)}`
+}
 export const rowConfigKey = (s) => {
   const released = s.recentlyReleasedSeriesType
   return (
     (s.mergeRecentRowsByType ? 'merged-recent' : 'per-library') +
     (released && released !== 'series' ? `:${released}` : '') +
-    (s.hideWatchedInRecentRows === true ? ':hide-watched' : '')
+    (s.hideWatchedInRecentRows === true ? ':hide-watched' : '') +
+    hiddenTerm(s)
   )
 }
 
@@ -177,6 +189,7 @@ const stripItemForCache = (item) => ({
   ParentPrimaryImageTag: item.ParentPrimaryImageTag,
   ParentIndexNumber: item.ParentIndexNumber,
   IndexNumber: item.IndexNumber,
+  IndexNumberEnd: item.IndexNumberEnd,
   ParentThumbItemId: item.ParentThumbItemId,
   ParentBackdropItemId: item.ParentBackdropItemId,
   ParentBackdropImageTags: item.ParentBackdropImageTags,
@@ -215,7 +228,8 @@ const stripItemForCache = (item) => ({
 })
 
 // Enough of the rows to tell whether a write is worth making. Resume and Next Up also fold in how
-// far through each item is, since that's the part that moves while nothing else does.
+// far through each item is, since that's the part that moves while nothing else does. An episode's
+// range counts too, since it can change without the row's shape moving.
 const cacheSignature = (rowData) =>
   rowData
     .map((row) => {
@@ -225,7 +239,7 @@ const cacheSignature = (rowData) =>
           progressSum += (item.UserData && item.UserData.PlayedPercentage) || 0
         })
       }
-      return `${row.id}:${row.items.length}:${(row.items[0] && row.items[0].Id) || ''}:${Math.round(progressSum)}`
+      return `${row.id}:${row.items.length}:${(row.items[0] && row.items[0].Id) || ''}:${Math.round(progressSum)}:${row.items.map((item) => item.IndexNumberEnd ?? '').join(',')}`
     })
     .join('|')
 
@@ -298,10 +312,38 @@ export const loadBrowseCache = async (serverUrl, userId) => {
   return null
 }
 
+// The media bar's last set is stored on its own, so any cold start can show it while a new one loads,
+// not only one the stored rows answer for. There's one slot, so another server, user, bar setting or
+// parental block reads as a miss.
+const STORAGE_KEY_MEDIA_BAR = 'media_bar_cache_v1'
+const MEDIA_BAR_MAX_AGE = 3 * 24 * 60 * 60 * 1000
+
+export const mediaBarCacheKey = (configKey, { serverUrl, userId }, blockedRatings) => JSON.stringify([serverUrl, userId, configKey, blockedRatings || []])
+
+// Writes land in the order they were asked for, so a slow older one never lands on a newer one.
+let mediaBarWrite = Promise.resolve()
+export const saveMediaBarCache = (key, items) => {
+  if (!items || !items.length) return mediaBarWrite
+  const entry = { key, savedAt: Date.now(), items }
+  mediaBarWrite = mediaBarWrite.then(() => storage.saveToStorage(STORAGE_KEY_MEDIA_BAR, entry)).catch(() => {})
+  return mediaBarWrite
+}
+
+export const loadMediaBarCache = async (key) => {
+  try {
+    const saved = await storage.getFromStorage(STORAGE_KEY_MEDIA_BAR)
+    if (!saved || saved.key !== key || !Array.isArray(saved.items) || !saved.items.length) return null
+    const age = Date.now() - saved.savedAt
+    return age >= 0 && age <= MEDIA_BAR_MAX_AGE ? saved.items : null
+  } catch (e) {
+    return null
+  }
+}
+
 // Asks Home to refresh. Details marking a title watched, playback ending and a change to the
 // libraries send it. detail.featured marks a refresh that changes what the bar may hold,
-// detail.libraries a change to the libraries themselves, which has to show straight away, and
-// detail.newMediaBar Home pressed while Home shows.
+// detail.libraries a change to the libraries themselves, which has to show straight away,
+// detail.newMediaBar Home pressed while Home shows, and detail.played the player closing.
 const refreshListeners = []
 export const onBrowseRefresh = (fn) => {
   refreshListeners.push(fn)

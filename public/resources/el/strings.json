@@ -561,7 +561,7 @@
     "Show Genres Button": "Κουμπί εμφάνισης ειδών",
     "Show Genres rows in Home Sections.": "Εμφάνιση σειρών Ειδών στις Αρχικές ενότητες.",
     "Show Less": "Εμφάνιση Λιγότερο",
-    "Show Libraries in Toolbar": "Εμφάνιση βιβλιοθηκών στο Toolbar",
+    "Show Libraries Button": "Εμφάνιση βιβλιοθηκών στο Toolbar",
     "Show MDBList and TMDB ratings": "Εμφάνιση αξιολογήσεων MDBList και TMDB",
     "Show Media Details": "Εμφάνιση λεπτομερειών πολυμέσων",
     "Show More": "Εμφάνιση περισσότερων",
@@ -1044,5 +1044,16 @@
     "Unavailable": "Δυσεύρετος",
     "Recently Released Episodes": "Επεισόδια που κυκλοφόρησαν πρόσφατα",
     "Date Added (Newest First)": "Ημερομηνία προσθήκης (νεότερα πρώτα)",
-    "Date Added (Oldest First)": "Ημερομηνία προσθήκης (παλαιότερα πρώτα)"
+    "Date Added (Oldest First)": "Ημερομηνία προσθήκης (παλαιότερα πρώτα)",
+    "Go to Album": "Μετάβαση στο Άλμπουμ",
+    "Go to Artist": "Μεταβείτε στον Καλλιτέχνη",
+    "This theme couldn't be loaded.": "Δεν ήταν δυνατή η φόρτωση αυτού του θέματος.",
+    "Syncing playback to {groupName}": "Συγχρονισμός αναπαραγωγής με {groupName}",
+    "SyncPlay Group": "SyncPlay Ομάδα",
+    "Options": "Επιλογές",
+    "Replay": "Επανάληψη",
+    "Born {date}": "Γεννήθηκε {date}",
+    "Died {date}": "Πέθανε {date}",
+    "Age {age}": "Ηλικία {age}",
+    "Track {number}": "Παρακολούθηση {number}"
 }

@@ -358,8 +358,9 @@ export const getJellyfinDeviceProfile = async (options = {}) => {
 
 	// FLAC inside a video container plays with a noticeable audio delay here, so video
 	// profiles leave it out and let the server transcode the track. Music files keep direct
-	// playing FLAC.
-	const videoAudioCodecs = audioCodecs.filter((codec) => codec !== 'flac');
+	// playing FLAC. Sets before Tizen 6.5 leave Opus out too, since it goes silent a few
+	// seconds in.
+	const videoAudioCodecs = audioCodecs.filter((codec) => codec !== 'flac' && (codec !== 'opus' || caps.tizenVersion >= 6.5));
 
 	const generalContainers = [];
 	if (caps.mp4) generalContainers.push('mp4');

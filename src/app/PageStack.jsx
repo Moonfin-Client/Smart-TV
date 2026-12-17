@@ -2,12 +2,14 @@
 // alive. A page keeps the element that last had focus inside it, and gets it back when it's on top
 // again. A new page gets focus on its root, so a page root picks its first focus with forwardFocus
 // (an index, or a function that focuses a ref). Pages get their route params and navigation data as
-// props, plus `page` ({ active, entry, focus }), and can read it anywhere below with usePage().
-import { For, createContext, createEffect, createMemo, createSignal, on, onMount, useContext } from 'solid-js'
+// props, plus `page` ({ active, entry, focus, whenDrawn }), and can read it anywhere below with
+// usePage().
+import { For, createContext, createEffect, createMemo, createSignal, on, onMount, untrack, useContext } from 'solid-js'
 import { useLocation, useNavigate } from '@solidjs/router'
 import { activeElement, createComponent } from '@solidtv/solid'
 import { current, entries, router, setMirror } from './router.js'
 import { setActivePage } from '../state/pages.js'
+import { focusNavEntry } from './focus.js'
 import { shellApp } from '../state/shell/shellState.js'
 
 const PageContext = createContext(null)
@@ -38,22 +40,38 @@ export const isInside = (node, root) => {
   return false
 }
 
+// A part that's drawn invisible, like an Up Next card that went away, doesn't get focus back.
+const shown = (node, root) => {
+  for (let n = node; n && n !== root; n = n.parent) if (n.alpha === 0) return false
+  return true
+}
+
 const PageView = (props) => {
   const entry = props.entry
   let root
   const active = createMemo(() => current() === entry)
+  const drawn = createMemo(() => active() || under() === entry)
+  // A memo for what's costly to draw again. One that changes while the page is covered keeps what it
+  // had and catches up once as the page shows again, so a press in Settings never redraws it.
+  const whenDrawn = (fn) => createMemo((kept) => (kept === undefined || untrack(drawn) ? fn() : (drawn(), kept)))
   const focus = () => {
     const last = entry.lastFocus
-    if (last && !last.destroyed && isInside(last, root)) last.setFocus()
+    if (last && !last.destroyed && isInside(last, root) && shown(last, root)) last.setFocus()
     else if (root) root.setFocus()
   }
-  const page = { entry, active, focus }
+  const page = { entry, active, focus, whenDrawn }
   createEffect(
     on(active, (on, was) => {
       if (!on) return
       setActivePage(page)
-      // A page opened fresh focuses itself once it has drawn (onMount below).
-      if (was === false && !overlayOpen()) focus()
+      // A page opened fresh focuses itself once it has drawn (onMount below). An overlay opened from
+      // the nav that sent the viewer on from this page hands focus back to the nav on the way back.
+      // Quick Look's drawer also keeps focus when it comes back with the page under it.
+      if (was === false && !overlayOpen() && !(shellApp() && shellApp().quickLook)) {
+        const navKey = entry.navEntry
+        entry.navEntry = null
+        if (!navKey || !focusNavEntry(navKey)) focus()
+      }
     }),
   )
   onMount(() => {
@@ -67,7 +85,7 @@ const PageView = (props) => {
       }}
       width={1920}
       height={1080}
-      alpha={active() || under() === entry ? 1 : 0}
+      alpha={drawn() ? 1 : 0}
       forwardFocus={0}
     >
       <PageContext.Provider value={page}>

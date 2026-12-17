@@ -6,6 +6,8 @@ import { laneWindow } from './rowLayout.js'
 import { shadowColor } from '../../theme.js'
 import { hex } from '../../color.js'
 import { cssShift, fontFor, textWidth, uiFont } from '../../text.js'
+import { pointerFocus } from '../../../app/pointer.js'
+import { clampIndex } from '../../../utils/profileCarousel.js'
 
 // MDBList's Watching Now row on Home: a globe beside the title, a live dot beside the summary, and
 // landscape cards on their backdrops without captions, each with its rank, its type, its logo (or
@@ -67,7 +69,7 @@ function Overlay(props) {
       width={c().w}
       height={c().h}
       pivot={0.5}
-      scale={props.focused && props.look.zoom ? 1.05 : 1}
+      scale={props.focused && props.look.zoom ? props.look.focusScale : 1}
       transition={{ scale: { duration: 150, easing: 'ease-out' } }}
     >
       <view width={c().w} height={c().h} borderRadius={props.look.classicRadius} colorTop="#00000040" colorBottom="#000000d9" />
@@ -135,10 +137,21 @@ export default function WatchingNowRow(props) {
     const at = cur()
     noteTimer = setTimeout(() => props.onRowFocus && props.onRowFocus(c, props.row.key, at), FOCUS_ITEM_MS)
   }
+  // The Magic Remote's cursor rings a card, and a click focuses it and opens it (app/pointer.js). The
+  // row slides to its focused card, so hover doesn't move focus.
+  let self
+  const pick = (c) => {
+    if (!c) return false
+    pointerFocus(self)
+    if (props.onPointerRow) props.onPointerRow()
+    if (c.idx !== cur()) move(c.idx)
+    return true
+  }
   const move = (to) => {
-    if (to === cur() || to < 0 || to >= cards().length) return
-    setCur(to)
-    if (props.onRowCur) props.onRowCur(props.row.key, to)
+    const at = clampIndex(to, cards().length)
+    if (at === cur()) return
+    setCur(at)
+    if (props.onRowCur) props.onRowCur(props.row.key, at)
     settle()
   }
   const titleFont = () => uiFont('bold')
@@ -150,7 +163,8 @@ export default function WatchingNowRow(props) {
   return (
     <view
       ref={(n) => {
-        n.focusIndex = (i) => setCur(Math.max(0, Math.min(i, cards().length - 1)))
+        self = n
+        n.focusIndex = (i) => setCur(clampIndex(i, cards().length))
         n.cur = cur
         if (props.ref) props.ref(n)
       }}
@@ -164,11 +178,10 @@ export default function WatchingNowRow(props) {
       onLeft={() => {
         if (cur() > 0) move(cur() - 1)
         else if (props.leftNav) return false
-        else move(cards().length - 1)
         return true
       }}
       onRight={() => {
-        move(cur() < cards().length - 1 ? cur() + 1 : 0)
+        move(cur() + 1)
         return true
       }}
       onEnter={() => {
@@ -192,16 +205,16 @@ export default function WatchingNowRow(props) {
       </text>
       <Show when={props.row.subtitle}>
         <view x={L().inset} y={props.box.subtitleY + 10} width={13} height={13} borderRadius={6.5} color="#22c55eff" shadow={SUMMARY_GLOW} />
-        <text x={L().inset + 23} y={props.box.subtitleY + cssShift(22)} fontFamily={titleFont()} fontSize={22} lineHeight={33} color="#fffffff2">
+        <text x={L().inset + 23} y={props.box.subtitleY + cssShift(22)} fontFamily={titleFont()} fontSize={22} lineHeight={33} color={L().rowSubtitle}>
           {props.row.subtitle}
         </text>
       </Show>
       <view x={L().inset - L().lead} y={props.box.scrollerY} width={1920 - L().inset + L().lead} height={props.box.laneH} clipping>
         <view y={20} x={L().lead - scroll()} width={spanW()} height={props.box.laneH} transition={{ x: { duration: 220, easing: 'cubic-bezier(0.33, 1, 0.68, 1)' } }}>
-          <view width={spanW()} height={props.box.laneH}>
+          <view width={spanW()} height={props.box.laneH} pointerChildRing onPointerChildClick={(i) => pick(shown()[i])}>
             <For each={shown()}>{(c) => <ClassicCard card={c} x={c.x} look={L()} focused={isCur(c.idx) && focused()} />}</For>
           </view>
-          <view width={spanW()} height={props.box.laneH}>
+          <view width={spanW()} height={props.box.laneH} onPointerChildClick={(i) => pick(shown()[i])}>
             <For each={shown()}>{(c) => <Overlay card={c} look={L()} focused={isCur(c.idx) && focused()} />}</For>
           </view>
         </view>

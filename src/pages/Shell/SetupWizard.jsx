@@ -1,5 +1,5 @@
 import $L from '../../services/i18n.js'
-import { Index, batch, createMemo, createSelector, createSignal, onCleanup, onMount } from 'solid-js'
+import { Index, batch, createEffect, createMemo, createSelector, createSignal, on, onCleanup, onMount } from 'solid-js'
 import { fontFor, textReady, uiFont } from '../../ui/text.js'
 import { hex } from '../../ui/color.js'
 import { shadowColor, theme } from '../../ui/theme.js'
@@ -9,14 +9,15 @@ import { getStore } from '../../state/store.js'
 import { reactive } from '../../state/reactive.js'
 import { getActiveServer } from '../../services/multiServerManager.js'
 import { moonfinPing } from '../../services/seerrApi.js'
-import { getAvailableThemeList, isBuiltInThemeId } from '../../theme/themeRegistry.js'
-import { markComplete, remainingSteps } from '../../utils/setupWizardGate.js'
+import { builtInFocusColor, getAvailableThemeList, isBuiltInThemeId } from '../../theme/themeRegistry.js'
+import { NAVBAR_STYLE_KEYS, answeredNavbarStyles, markComplete, remainingSteps, visibleSteps } from '../../utils/setupWizardGate.js'
 import { STEP_INFO, LANGUAGE_PATH, tourDescription } from '../../ui/components/account/setupSteps.js'
 import { columnScroll, listScroll } from '../../ui/components/account/setupScroll.js'
 import { getAudioLanguageOptions, getSubtitleLanguageOptions, getSubtitleModeOptions, subtitleModeHint } from '../Settings/settingsOptions.js'
 import { router } from '../../app/router.js'
 import PreviewStage from '../../ui/components/settings/PreviewStage.jsx'
 import { wizardPick } from '../../ui/components/previews/scenePick.js'
+import { withRowTypesPatch } from '../../utils/homeRowTypes.js'
 
 // Answers are held and written as one batch at the end, except the theme, which restyles at once.
 // shortcut: there's no Moonbase install dialog, so its row shows but OK on it does nothing. Add the
@@ -25,10 +26,12 @@ const label = (options, value, fallback) => {
   const hit = options.find((o) => o.value === value)
   return hit ? hit.label : fallback
 }
-const questionFor = (step) => {
+const questionFor = (step, position) => {
   switch (step) {
     case 'navbar':
       return $L('Where should navigation go?')
+    case 'navbarStyle':
+      return position === 'left' ? $L('How should the sidebar look?') : $L('How should the top bar look?')
     case 'mediaBar':
       return $L('How should the top of your Home screen look?')
     case 'homeRows':
@@ -52,6 +55,7 @@ export default function SetupWizard() {
   const s = reactive({
     ready: false,
     steps: [],
+    answeredStyles: [],
     cur: 0,
     answers: {},
     previewed: '',
@@ -75,8 +79,12 @@ export default function SetupWizard() {
     const held = s.answers[key]
     return held != null ? held : settings.get(key)
   }
-  const step = () => (s.ready ? s.steps[s.cur] : '')
-  const info = () => STEP_INFO[step()] || null
+  const position = () => (selectedFor('navbarPosition') === 'left' ? 'left' : 'top')
+  // The style step comes and goes with the bar picked on the step before it. A rerun always shows it, so a
+  // settings pull during one leaves s.cur where it was.
+  const steps = createMemo(() => visibleSteps(s.steps, position(), s.answeredStyles))
+  const step = () => (s.ready ? steps()[s.cur] : '')
+  const info = () => STEP_INFO[step() === 'navbarStyle' ? NAVBAR_STYLE_KEYS[position()] : step()] || null
   const options = createMemo(() => {
     const i = info()
     if (!i) return []
@@ -101,12 +109,12 @@ export default function SetupWizard() {
   }
   const questionLines = createMemo(() => {
     fontsIn()
-    return wrapLines(questionFor(step()), 52, 'bold', 600)
+    return wrapLines(questionFor(step(), position()), 52, 'bold', 600)
   })
-  const isLast = () => s.cur >= s.steps.length - 1
+  const isLast = () => s.cur >= steps().length - 1
   const header = createMemo(() => {
     fontsIn()
-    const n = s.steps.length
+    const n = steps().length
     const stepText = $L('Step {n} of {total}').replace('{n}', String(s.cur + 1)).replace('{total}', String(n))
     const name = info() ? info().settingName() : ''
     const stepX = 96 + n * 80 - 8 + 24
@@ -116,7 +124,7 @@ export default function SetupWizard() {
     return { stepText, stepX, name, chipX, chipW: textWidth(name, 24, 'bold') + 42, skip, skipW, skipX: 1824 - skipW }
   })
   const segments = createMemo(() =>
-    s.steps.map((st, i) => ({ x: 96 + i * 80, color: i < s.cur ? t().onSurface : i === s.cur ? t().accent : t().os(0.18) })),
+    steps().map((st, i) => ({ x: 96 + i * 80, color: i < s.cur ? t().onSurface : i === s.cur ? t().accent : t().os(0.18) })),
   )
   // A settings path wraps onto another 33px line at maxW, since a theme's wider face can need one.
   const crumbs = (list, name, y, left, maxW) => {
@@ -294,6 +302,8 @@ export default function SetupWizard() {
     })
     keepInView()
   }
+  // A settings pull during a rerun can swap the bar under the style step, so focus moves to the new bar's options.
+  createEffect(on(position, () => step() === 'navbarStyle' && landFocus(), { defer: true }))
   const completeAndLeave = async () => {
     if (leaving) return
     leaving = true
@@ -306,6 +316,8 @@ export default function SetupWizard() {
     Object.keys(s.answers).forEach((key) => {
       if (s.answers[key] != null) changes[key] = s.answers[key]
     })
+    // Only the style of the bar that was finally picked is an answer.
+    delete changes[NAVBAR_STYLE_KEYS[position() === 'left' ? 'top' : 'left']]
     // With subtitles off the language stays as it was.
     if (selectedFor('subtitleMode') === 'none') delete changes.subtitleLanguage
     if (Object.keys(changes).length) settings.update(changes)
@@ -330,7 +342,7 @@ export default function SetupWizard() {
   // Theme is written straight away rather than held back with the rest, so the wizard restyles around you.
   const pickOption = (value) => {
     if (info().settingKey) pick(info().settingKey, value)
-    else settings.update({ visualTheme: value, customThemeId: '' })
+    else settings.update({ visualTheme: value, customThemeId: value, focusBorderColor: builtInFocusColor(value) })
   }
   const openPicker = (key) => {
     const lists = {
@@ -390,6 +402,10 @@ export default function SetupWizard() {
     })
     keepInView()
   }
+  // The Magic Remote's cursor focuses a control, and OK then uses it (app/pointer.js).
+  const over = (id) => () => {
+    if (!s.picker && s.focusId !== id) focusTo(id)
+  }
   const activate = () => {
     const id = s.focusId
     if (/^opt-/.test(id)) pickOption(id.slice(4))
@@ -404,7 +420,18 @@ export default function SetupWizard() {
     else if (/^set-/.test(id)) openPicker(id.slice(4))
   }
   const shownValue = () => `opt-${shown() ? shown().value : ''}`
-  const stagePick = createMemo(() => (shown() ? wizardPick(step(), shown().value, selectedFor('featuredBarStyle') || 'moonfin') : null))
+  const stagePick = createMemo(() => {
+    if (!shown()) return null
+    if (step() === 'navbarStyle') return { kind: 'navbar', position: position() }
+    return wizardPick(step(), shown().value, selectedFor('featuredBarStyle') || 'moonfin')
+  })
+  // The row style tried with the row types saving it would write, so the preview shows their Details.
+  const stageTried = createMemo(() => {
+    if (!shown()) return null
+    if (step() === 'homeRows') return withRowTypesPatch(settings.all(), { homeRowsStyle: shown().value })
+    if (step() === 'navbarStyle') return { [info().settingKey]: shown().value }
+    return null
+  })
   // Back never leaves on the first press. It moves to Skip, so leaving is two presses.
   const back = () => {
     if (s.picker) s.picker = null
@@ -434,6 +461,7 @@ export default function SetupWizard() {
       })
     batch(() => {
       s.steps = remaining
+      s.answeredStyles = answeredNavbarStyles()
       s.ready = true
     })
     landFocus()
@@ -541,7 +569,7 @@ export default function SetupWizard() {
             {header().name || ' '}
           </text>
         </view>
-        <view x={header().skipX} y={64}>
+        <view x={header().skipX} y={64} onPointerOver={over('skip')}>
           <text
             fontFamily={regular()}
             fontSize={28}
@@ -568,14 +596,14 @@ export default function SetupWizard() {
               color={t().onSurface}
               letterSpacing={spacingFor(bold())}
             >
-              {questionFor(step())}
+              {questionFor(step(), position())}
             </text>
             <view width={720} height={trackH()}>
               <Index each={rows()}>
                 {(row) => {
                   const o = createMemo(() => rowLook(row(), isFocus(row().id)))
                   return (
-                    <view x={96} y={o().y} width={600} height={60}>
+                    <view x={96} y={o().y} width={600} height={60} onPointerOver={over(row().id)}>
                       <view width={600} height={60} borderRadius={14} color={o().focused ? t().onSurface : NONE} />
                       <view x={24} y={18} width={24} height={24} borderRadius={12} color={NONE} border={{ width: 2, color: hex(o().ring) }} />
                       <view x={30} y={24} width={12} height={12} borderRadius={6} color={t().accent} alpha={o().sel ? 1 : 0} />
@@ -615,7 +643,7 @@ export default function SetupWizard() {
               </Index>
             </view>
 
-            <view alpha={column().section ? 1 : 0} x={96} y={section().y} width={600} height={section().h}>
+            <view alpha={column().section ? 1 : 0} x={96} y={section().y} width={600} height={section().h} onPointerOver={over('playback')}>
               <view
                 width={600}
                 height={section().h}
@@ -674,7 +702,7 @@ export default function SetupWizard() {
             <view width={720} height={trackH()}>
               <Index each={settingRows()}>
                 {(r) => (
-                  <view x={96} y={r().y} width={600} height={r().h}>
+                  <view x={96} y={r().y} width={600} height={r().h} onPointerOver={over(r().id)}>
                     <view
                       width={600}
                       height={r().h}
@@ -779,7 +807,7 @@ export default function SetupWizard() {
         </view>
 
         <view x={784} y={160} width={1040} height={585} borderRadius={24} color={t().surface} />
-        <PreviewStage x={785} y={161} w={1038} h={583} pick={stagePick()} radius={23} behind={t().background} />
+        <PreviewStage x={785} y={161} w={1038} h={583} pick={stagePick()} tried={stageTried()} radius={23} behind={t().background} />
         <view x={784} y={160} width={1040} height={585} borderRadius={24} color={NONE} shadow={STAGE_SHADOW} />
         <view x={784} y={160} width={1040} height={585} borderRadius={24} color={NONE} border={{ width: 1, color: hex(t().os(0.2)) }} />
 
@@ -812,7 +840,7 @@ export default function SetupWizard() {
           <Index each={captionPath()}>{pathItem}</Index>
         </view>
 
-        <view alpha={s.cur > 0 ? 1 : 0} x={96} y={962}>
+        <view alpha={s.cur > 0 ? 1 : 0} x={96} y={962} onPointerOver={over('back')}>
           <text
             fontFamily={regular()}
             fontSize={28}
@@ -840,7 +868,7 @@ export default function SetupWizard() {
         >
           {$L('Up and down to preview · OK to choose · Back twice to skip')}
         </text>
-        <view x={next().x} y={951} width={next().w} height={73}>
+        <view x={next().x} y={951} width={next().w} height={73} onPointerOver={over('next')}>
           <view
             width={next().w}
             height={73}
@@ -898,7 +926,7 @@ export default function SetupWizard() {
             <view y={-s.pickScroll} width={724} height={pickerLay().contentH}>
               <Index each={pickerLay().rows}>
                 {(o, i) => (
-                  <view y={o().y} width={724} height={o().h}>
+                  <view y={o().y} width={724} height={o().h} onPointerOver={() => s.picker && s.pickIndex !== i && (s.pickIndex = i)}>
                     <view width={724} height={o().h} borderRadius={16} color={isPick(i) ? t().os(0.12) : NONE} />
                     <text
                       fontFamily={o().font}

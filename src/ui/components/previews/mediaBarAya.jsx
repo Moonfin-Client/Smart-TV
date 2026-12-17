@@ -22,8 +22,8 @@ export default function MediaBarAya(props) {
       <view x={80} y={71} width={800} height={barH()} borderRadius={18} src={item().backdropUrl || ''} textureOptions={COVER} color={artColor(item().backdropUrl, props.t)} />
       <MediaBarLogo x={124} y={111} w={340} h={100} align="topLeft" url={item().logoUrl} title={item().title} size={32} weight="bold" lh={32} ls={-0.5} ink={props.t.onSurface} />
       <view>
-        <Show when={item().newRelease}>
-          <MediaBarRelease x={124} y={219} />
+        <Show when={item().newRelease} keyed>
+          {(release) => <MediaBarRelease x={124} y={219} release={release} />}
         </Show>
       </view>
       <view x={dots().x} y={93}>

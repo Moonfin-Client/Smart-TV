@@ -1,6 +1,6 @@
 // node src/ui/components/previews/playerLayout.check.mjs
 import assert from 'node:assert/strict'
-import { playerMoment, controlsFloor, pictureBox } from './playerLayout.js'
+import { playerMoment, controlsFloor, pictureBox, sampleLines } from './playerLayout.js'
 import { bottomLayout } from '../player/osdLayout.js'
 
 const base = { subtitleMode: 'default' }
@@ -30,4 +30,10 @@ assert.ok(Math.abs(controlsFloor(both) - (200 / 1080) * 100) < 1e-9)
 // Without the row over the bar, the thumb is the highest point.
 const below = bottomLayout({ live: false, above: false, below: true, buttons: true })
 assert.ok(Math.abs(controlsFloor(below) - ((1080 - below.barY + 7.5) / 1080 + 12 / 1080) * 100) < 1e-9)
+// The second line only comes with Secondary Subtitles, and never reads the same as the first.
+assert.equal(sampleLines({ preferredSecondarySubtitleLanguage: 'spa' })[1], null)
+assert.deepEqual(sampleLines({ subtitleLanguage: 'jpn', secondarySubtitlesEnabled: true, preferredSecondarySubtitleLanguage: 'ger' }).map((l) => l.lang), ['jp', 'ge'])
+assert.deepEqual(sampleLines({ secondarySubtitlesEnabled: true }).map((l) => l.lang), ['en', 'sp'])
+assert.deepEqual(sampleLines({ subtitleLanguage: 'fre', secondarySubtitlesEnabled: true, preferredSecondarySubtitleLanguage: 'fra' }).map((l) => l.lang), ['fr', 'en'])
+
 console.log('playerLayout ok')

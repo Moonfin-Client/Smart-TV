@@ -3,8 +3,10 @@
 import { api, getServerUrl, getApiKey } from '../../../services/jellyfinApi.js'
 import * as seerrApi from '../../../services/seerrApi.js'
 import { fetchTmdbDetails } from '../../../services/externalRowsApi.js'
+import { tmdbDetailFields } from '../../../utils/tmdbDetails.js'
 import { retainPermitted } from '../../../services/libraryScope.js'
-import { getActiveParentalFilter, withoutBlockedItems } from '../../../services/parentalControls.js'
+import { bareId } from '../../../utils/libraryScopeRules.js'
+import { getActiveParentalFilter, getBlockedRatings } from '../../../services/parentalControls.js'
 import { IMDB_PRESETS, fetchCustomHomeRow, fetchExternalPresetRow } from '../../../utils/externalHomeRows.js'
 import { withoutBlockedOrUnrated } from '../../../utils/parentalFilter.js'
 import { isKidsMode } from '../../../utils/kidsMode.js'
@@ -16,23 +18,29 @@ import { shuffled as shuffle } from '../../../utils/shuffled.js'
 import { activeSyncProfile } from '../../../state/settingsSync.js'
 import * as settings from '../../../state/settings.js'
 import { resolveOverlayColor } from '../../../theme/overlayColors.js'
+import { mediaBarTree } from '../../../state/themeTrees.js'
 
 const POOL_SIZE = 40
 const FIELDS = 'PrimaryImageAspectRatio,Overview,Genres,ProviderIds,RemoteTrailers,OfficialRating,ChildCount,Taglines,DateCreated,DateLastMediaAdded,PremiereDate'
 const INCLUDE_TYPES = { movies: 'Movie', tv: 'Series' }
 
+// The Media Bar Overlay Opacity setting as a fraction, 50% when it isn't set or isn't a number.
+export const overlayOpacity = (saved) => {
+  const opacity = Number(saved == null ? 50 : saved)
+  return (isFinite(opacity) ? opacity : 50) / 100
+}
+
 // The info box takes the overlay color at three quarters of its opacity.
 export const panelColor = () => {
   const hex = resolveOverlayColor(settings.get('mediaBarOverlayColor'))
-  const saved = settings.get('mediaBarOverlayOpacity')
-  const opacity = Number(saved == null ? 50 : saved)
-  const a = Math.round(((isFinite(opacity) ? opacity : 50) / 100) * 0.75 * 255)
+  const a = Math.round(overlayOpacity(settings.get('mediaBarOverlayOpacity')) * 0.75 * 255)
   return hex + (a < 16 ? '0' : '') + a.toString(16)
 }
 
-export const barEnabled = () => settings.get('featuredBarStyle') !== 'off'
+// Kids Mode has no media bar, so Home leads with the My Shows, My Movies and My Games buttons.
+export const barEnabled = () => settings.get('featuredBarStyle') !== 'off' && !isKidsMode(settings.all())
 
-// The settings that decide what the bar holds or how it draws. Home reloads the bar when one changes.
+// The settings and blocked ratings that decide what the bar holds or how it draws. Home reloads the bar when one changes.
 export const featuredKey = () => {
   const s = settings.all()
   return JSON.stringify([
@@ -41,7 +49,7 @@ export const featuredKey = () => {
     s.mediaBarNewReleaseDays, s.mediaBarNewMovieDays, s.recentlyReleasedSeriesType, s.hideWatchedInRecentRows === true,
     s.mediaBarLibraryIds || [], s.mediaBarCollectionIds || [], s.excludedGenres || [], s.mediaBarExternalLists || [],
     isKidsMode(s), s.syncProfile, s.hideHomeMediaDescription, s.mediaBarOverlayColor, s.mediaBarOverlayOpacity,
-    s.mediaBarFollowedFirst === true,
+    s.mediaBarFollowedFirst === true, mediaBarTree(s), getBlockedRatings(),
   ])
 }
 
@@ -242,14 +250,14 @@ const readDatedSource = async (sourceType, parentId, { contentType, days, movieD
 
   if (sourceType === 'newReleases') {
     const [series, movies] = await Promise.all([
-      contentType === 'movies' ? [] : recentEpisodes(api, parentId, days, 300).then((episodes) => seriesOf(seriesIdsOf(episodes), episodes)),
+      contentType === 'movies' ? [] : recentEpisodes(api, parentId, days, 300, hideWatched).then((episodes) => seriesOf(seriesIdsOf(episodes), episodes)),
       contentType === 'tv' ? [] : released('Movie', POOL_SIZE, { sinceDays: movieDays, unplayed: hideWatched }),
     ])
     return mergeByReleaseDate(series, movies.filter((movie) => newMovieOf(movie, now, movieDays)))
   }
   if (sourceType === 'recentlyReleased') {
     const childType = contentType !== 'movies' && { season: 'Season', episode: 'Episode' }[seriesType]
-    if (!childType) return unwatched(await released(INCLUDE_TYPES[contentType] || 'Movie,Series', POOL_SIZE))
+    if (!childType) return unwatched(await released(INCLUDE_TYPES[contentType] || 'Movie,Series', POOL_SIZE, { unplayed: hideWatched }))
     const latestSeries = async () => {
       let children = await released(childType, POOL_SIZE * 4, { unplayed: hideWatched })
       if (!children.length) return released('Series', POOL_SIZE, { unplayed: hideWatched })
@@ -288,15 +296,7 @@ const titleKey = (item) => {
 const toExternalSlide = (item, details) => {
   const backdrop = details && details.backdropPath ? seerrApi.getImageUrl(details.backdropPath, 'w1280') : item._externalBackdropUrl
   if (!backdrop) return null
-  return {
-    ...item,
-    Overview: (details && details.overview) || item.Overview,
-    CommunityRating: details && details.rating != null ? details.rating : item.CommunityRating,
-    Genres: details && details.genres && details.genres.length ? details.genres : item.Genres,
-    RunTimeTicks: details && details.runTimeTicks != null ? details.runTimeTicks : item.RunTimeTicks,
-    LogoUrl: details && details.logoPath ? seerrApi.getImageUrl(details.logoPath, 'w500') : null,
-    _externalBackdropUrl: backdrop,
-  }
+  return { ...item, ...tmdbDetailFields(details), _externalBackdropUrl: backdrop }
 }
 
 // Up to a bar's worth of list titles shuffled in with the library picks. Only the ones that make
@@ -338,11 +338,12 @@ const withExternalSlides = async (libraryItems, listIds, s, dated) => {
 export const loadFeaturedItems = async () => {
   const s = settings.all()
   const count = s.featuredItemCount || 10
+  const parental = getActiveParentalFilter()
   const sourceType = s.mediaBarSourceType || 'random'
   // The saved picks sync across servers, so only what this server still offers and allows is trusted.
   const picked = s.mediaBarLibraryIds || []
   const views = picked.length ? itemsOf(await api.getLibraries().catch(() => null)) : null
-  const libraryIds = await retainPermitted(api, picked.filter((id) => !views || views.some((view) => view.Id === id)))
+  const libraryIds = await retainPermitted(api, picked.filter((id) => !views || views.some((view) => bareId(view.Id) === bareId(id))))
   const collectionIds = s.mediaBarCollectionIds || []
   const sourceIds = libraryIds.concat(collectionIds)
   const hasSourceFilter = sourceIds.length > 0
@@ -350,13 +351,18 @@ export const loadFeaturedItems = async () => {
   const followed = s.mediaBarFollowedFirst === true
   // The server only says how much of a series was watched when asked for its episode count.
   const fields = followed ? FIELDS + ',RecursiveItemCount' : FIELDS
+  // A theme's tree bar falls back to the thumb, so a title with only a thumb can go on it. A look draws
+  // its bar's own art, so it takes the same titles that bar does.
+  const tree = mediaBarTree(s)
+  const thumbs = Boolean(tree && !tree.look)
+  const hasArt = (item) => !!(item.BackdropImageTags && item.BackdropImageTags.length) || (thumbs && !!(item.ImageTags && item.ImageTags.Thumb))
 
   const isUsable = (item) =>
     item.Type !== 'BoxSet' &&
-    !!(item.BackdropImageTags && item.BackdropImageTags.length) &&
+    hasArt(item) &&
     matchesContentType(item, s.featuredContentType) &&
     withoutExcludedGenres([item], s.excludedGenres).length > 0 &&
-    withoutBlockedItems([item]).length > 0
+    withoutBlockedOrUnrated([item], parental).length > 0
   const pickFrom = (pool) => followedFirst(shuffle(pool.filter(isUsable)), followed).slice(0, count)
 
   let items = []
@@ -365,9 +371,11 @@ export const loadFeaturedItems = async () => {
 
   const dated = DATED_SOURCES.indexOf(sourceType) >= 0
   if (!items.length && s.useMoonfinPlugin && !dated) {
-    // The plugin answers from the synced picks of the profile this TV syncs with.
+    // The plugin answers from the synced picks of the profile this TV syncs with. It takes no count, so
+    // a set the blocked ratings leave empty falls back to the draws below.
     const res = await seerrApi.getMoonfinMediaBar(getServerUrl(), getApiKey(), activeSyncProfile(s.syncProfile)).catch(() => null)
-    if (res && res.Items && res.Items.length) items = await withBarFields(res.Items)
+    const allowed = withoutBlockedOrUnrated(itemsOf(res), parental)
+    if (allowed.length) items = await withBarFields(allowed)
   }
 
   if (!items.length && dated) {
@@ -390,7 +398,8 @@ export const loadFeaturedItems = async () => {
       const readSource = (id) => (collectionIds.indexOf(id) >= 0 ? api.getCollectionItems(id, 50) : api.getRandomItems(s.featuredContentType, count * 2, id, null, fields))
       items = pickFrom(await readFeaturedSources(sourceIds, readSource, isUsable, count))
     } else {
-      items = itemsOf(await api.getRandomItems(s.featuredContentType, count, null, null, fields))
+      // Enough titles that the blocked ratings and the other filters still leave a full bar.
+      items = pickFrom(itemsOf(await api.getRandomItems(s.featuredContentType, Math.max(POOL_SIZE, count * 2), null, null, fields)))
     }
   }
 

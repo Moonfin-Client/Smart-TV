@@ -19,14 +19,16 @@ const hasProgress = (item) => {
 // `playlist` is set when the menu opened on a playlist's row: `canManage` adds the entries that
 // change the playlist, `canRemove` is false where a row can move but not leave, `canMove` is false
 // while the rows show another order, and `first` and `last` say which way the row can still move.
+// `onScreen` is the path of the page the menu opened on.
 export const itemMenuActions = (item, {
   isAdmin = false, isJellyfin = true, isSilo = false, canManageCollections = false, inCollection = false, playlist = null,
-  playlistMemberships = [], collectionMemberships = [], isContinueWatchingOrNextUp = false, playImmediately = false,
+  playlistMemberships = [], collectionMemberships = [], isContinueWatchingOrNextUp = false, playImmediately = false, onScreen = '',
 } = {}) => {
   if (!item) return []
   const type = item.Type
   const ud = item.UserData || {}
   const played = Boolean(ud.Played)
+  const hasPosition = (ud.PlaybackPositionTicks || 0) > 0
   const hasSeries = Boolean(item.SeriesId)
   const out = []
   if (MEDIA_TYPES.indexOf(type) !== -1) {
@@ -36,9 +38,12 @@ export const itemMenuActions = (item, {
       out.push({ id: 'play', icon: 'play', label: hasProgress(item) ? $L('Resume') : $L('Play') })
       if (playlist && type !== 'Audio') out.push({ id: 'viewDetails', icon: 'menu_info', label: $L('View Details') })
     }
-    out.push({ id: 'watched', icon: played ? 'menu_visibilityOff' : 'menu_visibility', label: played ? $L('Mark as Unwatched') : $L('Mark as Watched') })
-    // A rewatch stopped part way keeps Played with a position and sits in Continue Watching too.
-    if ((ud.PlaybackPositionTicks || 0) > 0) out.push({ id: 'hideContinueWatching', icon: 'menu_visibilityOff', label: $L('Hide from Continue Watching') })
+    if (hasPosition) out.push({ id: 'restart', icon: 'restart', label: $L('Restart') })
+    // A rewatch stopped part way keeps Played with a position, so it can be marked watched to finish
+    // it or unwatched, and it sits in Continue Watching too.
+    if (!played || hasPosition) out.push({ id: 'markWatched', icon: 'menu_visibility', label: $L('Mark as Watched') })
+    if (played) out.push({ id: 'markUnwatched', icon: 'menu_visibilityOff', label: $L('Mark as Unwatched') })
+    if (hasPosition) out.push({ id: 'hideContinueWatching', icon: 'menu_visibilityOff', label: $L('Hide from Continue Watching') })
     if (type === 'Episode' && hasSeries) out.push({ id: 'hideNextUp', icon: 'menu_visibilityOff', label: $L('Hide from Next Up') })
     out.push({ id: 'favorite', icon: ud.IsFavorite ? 'favorite' : 'menu_favoriteBorder', label: ud.IsFavorite ? $L('Remove from Favorites') : $L('Add to Favorites') })
     if (canManageCollections) {
@@ -65,6 +70,7 @@ export const itemMenuActions = (item, {
   if (((artworkType && isJellyfin) || (isSilo && SILO_ADMIN_TYPES.indexOf(type) >= 0)) && isAdmin) {
     out.push({ id: 'changeArtwork', icon: 'artwork', label: $L('Change Artwork') })
   }
-  if (type === 'Episode' && hasSeries) out.push({ id: 'goToSeries', icon: 'series', label: $L('Go to Series') })
+  if (type === 'Episode' && item.SeasonId && onScreen !== `/details/${item.SeasonId}`) out.push({ id: 'goToSeason', icon: 'videoLibraryOutlined', label: $L('Go to Season') })
+  if (type === 'Episode' && hasSeries && onScreen !== `/details/${item.SeriesId}`) out.push({ id: 'goToSeries', icon: 'series', label: $L('Go to Series') })
   return out
 }

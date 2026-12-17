@@ -29,6 +29,7 @@ export default function NavBar(props) {
   const handle = {
     available: () => !!props.show && !!style,
     focus: () => style && style.setFocus(),
+    takesEntry: () => kind() === 'topbar',
   }
   setNavHandle(handle)
   if (props.ref) props.ref(handle)

@@ -426,14 +426,14 @@ const dateAdded = (versions) => {
 	return earliest ? jellyfinDate(earliest) : null;
 };
 
-// Jellyfin's series Status only has Continuing and Ended, so anything else is left out.
+// Jellyfin's series Status has only Continuing, Ended and Unreleased, so anything else is left out.
+// A planned show, a pilot or one in production hasn't aired yet.
 const seriesStatus = (value) => {
 	const status = (text(value) || '').toLowerCase();
 	if (!status) return null;
 	if (status === 'ended' || status.startsWith('cancel')) return 'Ended';
-	if (['returning', 'continuing', 'production', 'airing'].some((w) => status.includes(w)) || status === 'planned' || status === 'pilot') {
-		return 'Continuing';
-	}
+	if (status.includes('production') || status === 'planned' || status === 'pilot') return 'Unreleased';
+	if (['returning', 'continuing', 'airing'].some((w) => status.includes(w))) return 'Continuing';
 	return null;
 };
 
@@ -546,8 +546,8 @@ export const siloExtrasOf = (item, trailers, ownerId) => (Array.isArray(item?.ex
 const imageFields = (id, type, item, images) => {
 	const isEpisode = type === 'episode';
 	const seriesId = siloIdOf(item.series_id);
-	const registerIfMissing = (itemId, imageType, url) => {
-		if (!images.tagFor(itemId, imageType)) images.register(itemId, imageType, url);
+	const registerIfMissing = (itemId, imageType, url, index = 0) => {
+		if (!images.tagFor(itemId, imageType, index)) images.register(itemId, imageType, url, index);
 	};
 	let primaryUrl;
 	if (isEpisode) {
@@ -565,7 +565,7 @@ const imageFields = (id, type, item, images) => {
 	let backdrops = strings(item.backdrop_urls);
 	if (!backdrops.length && text(item.backdrop_url)) backdrops = [text(item.backdrop_url)];
 	if (isEpisode && item.backdrop_is_episode_still !== true) {
-		if (seriesId && backdrops.length) registerIfMissing(seriesId, 'Backdrop', backdrops[0]);
+		if (seriesId) backdrops.forEach((url, i) => registerIfMissing(seriesId, 'Backdrop', url, i));
 		backdrops = [];
 	}
 	// An episode card names its series' backdrop on its own, which is never the episode still.
@@ -615,8 +615,39 @@ const parentArtwork = (seriesId, images) => {
 	return out;
 };
 
+// A folded season-list row's field joined with those of the episodes folded into it, " / " between them, as
+// Jellyfin names a multi-episode file ("Boxed In / Beekeepers") and joins its overviews. Parts without one are
+// left out. Null when nothing is folded into the row, the row has none of its own, or no part adds one.
+const spannedJoin = (item, field) => {
+	const parts = item.spanned_episodes;
+	const first = text(item[field]);
+	if (!Array.isArray(parts) || !parts.length || !first) return null;
+	const values = [first, ...parts.map((part) => text(part?.[field])).filter(Boolean)];
+	return values.length > 1 ? values.join(' / ') : null;
+};
+
+// The last episode a multi-episode file covers, from an episode's own detail, which carries the
+// range only on its files. Used only when every file starts at this episode, taking the shortest.
+const multiEpisodeEnd = (item, number) => {
+	const versions = Array.isArray(item.versions) ? item.versions : [];
+	if (number == null || !versions.length) return null;
+	let end = null;
+	for (const version of versions) {
+		const fileEnd = int(version?.multi_episode_end);
+		if (int(version?.multi_episode_start) !== number || fileEnd == null || fileEnd <= number) return null;
+		if (end == null || fileEnd < end) end = fileEnd;
+	}
+	return end;
+};
+
 const seriesFields = (id, type, item, images, series) => {
-	if (type === 'series') return typeof item.season_count === 'number' ? {ChildCount: int(item.season_count)} : {};
+	if (type === 'series') {
+		const out = typeof item.season_count === 'number' ? {ChildCount: int(item.season_count)} : {};
+		// The episodes, from the viewer's own counts, which is how a started show is told apart.
+		const state = item.user_state || {};
+		if (typeof state.watched_count === 'number' && typeof state.unplayed_count === 'number') out.RecursiveItemCount = int(state.watched_count + state.unplayed_count);
+		return out;
+	}
 	if (type !== 'season' && type !== 'episode') return {};
 	const seriesId = siloIdOf(item.series_id) || series?.id || null;
 	const seriesName = text(item.series_title) || series?.name || null;
@@ -627,7 +658,12 @@ const seriesFields = (id, type, item, images, series) => {
 		if (seriesId) Object.assign(out, {SeriesId: seriesId, ParentId: seriesId});
 	} else {
 		const season = int(item.season_number);
-		if (int(item.episode_number) != null) out.IndexNumber = int(item.episode_number);
+		const number = int(item.episode_number);
+		if (number != null) out.IndexNumber = number;
+		// The season list folds a multi-episode file into its first episode's row and names the
+		// last one it covers here (E01-E02 → 2).
+		const numberEnd = int(item.episode_number_end) ?? multiEpisodeEnd(item, number);
+		if (number != null && numberEnd != null && numberEnd > number) out.IndexNumberEnd = numberEnd;
 		if (season != null) Object.assign(out, {ParentIndexNumber: season, SeasonName: season === 0 ? 'Specials' : `Season ${season}`});
 		const seasonId = seriesId && season != null ? siloSeasonId(seriesId, season) : null;
 		if (seasonId) Object.assign(out, {SeasonId: seasonId, ParentId: seasonId});
@@ -665,7 +701,9 @@ const userData = (type, item) => {
 	};
 	const pct = playedPercentage(positionSeconds, duration);
 	if (pct != null) out.PlayedPercentage = pct;
-	if (type.isFolder && typeof data.unplayed_count === 'number') out.UnplayedItemCount = int(data.unplayed_count);
+	// A list item keeps its counts in user_state, a detail in user_data.
+	const unplayed = typeof data.unplayed_count === 'number' ? data.unplayed_count : state.unplayed_count;
+	if (type.isFolder && typeof unplayed === 'number') out.UnplayedItemCount = int(unplayed);
 	if (lastPlayed) out.LastPlayedDate = lastPlayed;
 	if (typeof item.user_rating === 'number' && item.user_rating > 0) out.Rating = item.user_rating;
 	return out;
@@ -762,9 +800,10 @@ export const siloItemToBaseItem = (item, {images, type, series, mediaSources} = 
 	const status = seriesStatus(item.show_status);
 	const tagline = text(item.tagline);
 	const extras = Array.isArray(item.extras) ? item.extras.filter(Boolean) : null;
+	const spanned = itemType.jellyfinType === 'Episode';
 	const dto = {
 		Id: id,
-		Name: name,
+		Name: (spanned && spannedJoin(item, 'title')) || name,
 		// Silo orders titles by the sort title, which only the detail carries. Cards get the default Silo derives.
 		SortName: text(item.sort_title) || siloDefaultSortTitle(name) || name,
 		Type: itemType.jellyfinType,
@@ -783,7 +822,8 @@ export const siloItemToBaseItem = (item, {images, type, series, mediaSources} = 
 	};
 	if (text(item.original_title)) dto.OriginalTitle = text(item.original_title);
 	if (itemType.mediaType) dto.MediaType = itemType.mediaType;
-	if (text(item.overview)) dto.Overview = text(item.overview);
+	const overview = (spanned && spannedJoin(item, 'overview')) || text(item.overview);
+	if (overview) dto.Overview = overview;
 	if (extras) {
 		dto.LocalTrailerCount = extras.filter((e) => isSiloTrailerKind(e.kind)).length;
 		dto.SpecialFeatureCount = extras.filter((e) => !isSiloTrailerKind(e.kind)).length;

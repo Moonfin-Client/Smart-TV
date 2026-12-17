@@ -43,8 +43,10 @@ const answers = {
 }
 const asked = []
 globalThis.fetch = async (url) => {
-  asked.push(new URL(url).pathname)
-  const body = { MediaContainer: answers[new URL(url).pathname] || {} }
+  const { pathname, searchParams } = new URL(url)
+  asked.push(pathname)
+  const answer = answers[pathname]
+  const body = { MediaContainer: (typeof answer === 'function' ? answer(searchParams) : answer) || {} }
   return new Response(JSON.stringify(body), { status: 200 })
 }
 
@@ -89,6 +91,44 @@ assert.deepEqual(names(await plex.getItems({ ParentId: 'plex-playlists', Include
 assert.deepEqual(names(await plex.getItems({ ParentId: 'plex-playlists' })), ['Road Trip'])
 assert.deepEqual(names(await plex.getItems({ ParentId: 'plex-playlists', IncludeItemTypes: 'Movie' })), [])
 assert.deepEqual(asked, ['/playlists', '/playlists'], 'never reads /library/metadata/plex-playlists')
+
+// Folder View lists one level of a library's folders on disk, subfolders ahead of files. Types and paging apply on
+// the device, and a later page of the same folder reuses its first read.
+const DIRS = 'Folder,CollectionFolder,UserView,PhotoAlbum'
+const listing = {
+  Metadata: [
+    { key: '/library/sections/2/folder?parent=571', title: 'Air' },
+    { key: '/library/sections/2/folder?parent=572', title: 'Bay' },
+    { ratingKey: '1715', type: 'movie', title: 'Cove' },
+    { ratingKey: '1716', type: 'movie', title: 'Dune' },
+  ],
+}
+answers['/library/sections/2/folder'] = (query) =>
+  query.get('parent') === '571' ? { Metadata: [{ key: '/library/sections/2/folder?parent=590', title: 'Season 1' }] } : listing
+asked.length = 0
+const all = await plex.getItems({ ParentId: 'section-2', Recursive: false })
+assert.equal(all.TotalRecordCount, 4)
+assert.deepEqual(all.Items[0], { Id: 'folder-2-571', Name: 'Air', Type: 'Folder', IsFolder: true, ParentId: 'section-2', ImageTags: {} })
+assert.deepEqual((await plex.getItems({ ParentId: 'section-2', Recursive: false, IncludeItemTypes: DIRS })).Items.map((i) => i.Id), ['folder-2-571', 'folder-2-572'])
+const files = await plex.getItems({ ParentId: 'section-2', Recursive: false, ExcludeItemTypes: DIRS, StartIndex: 1, Limit: 1 })
+assert.equal(files.TotalRecordCount, 2)
+assert.equal(files.StartIndex, 1)
+assert.deepEqual(names(files), ['Dune'])
+assert.deepEqual(asked, ['/library/sections/2/folder', '/library/sections/2/folder'], 'the later page reused the read')
+// Inside a folder, the list is its own level. A folder's name is only known from its parent's list, so getItem answers from those.
+const inside = await plex.getItems({ ParentId: 'folder-2-571', SortBy: 'SortName' })
+assert.deepEqual(inside.Items.map((i) => [i.Id, i.ParentId]), [['folder-2-590', 'folder-2-571']])
+asked.length = 0
+assert.equal((await plex.getItem('folder-2-590')).Name, 'Season 1')
+assert.equal((await plex.getItem('folder-2-571')).ParentId, 'section-2')
+const unlisted = await plex.getItem('folder-4-33806')
+assert.deepEqual([unlisted.Type, unlisted.ParentId], ['Folder', 'section-4'], 'a folder not listed yet leads back to its library')
+// Plex ignores filters on this route, so a filtered folder answers with nothing.
+assert.deepEqual((await plex.getItems({ ParentId: 'section-2', Recursive: false, Filters: 'IsUnplayed' })).Items, [])
+assert.deepEqual((await plex.getItems({ ParentId: 'folder-2-571', Genres: 'Drama' })).Items, [])
+assert.deepEqual(asked, [], 'no folder is read by its id')
+await plex.getItems({ ParentId: 'section-2' })
+assert.deepEqual(asked, ['/library/sections/2/all'], 'a library browsed whole keeps its flat list')
 
 refuseSaves = true
 await assert.rejects(plex.updateUserConfiguration({ MyMediaExcludes: [] }), 'a refused save is reported, not taken as kept')

@@ -1,5 +1,5 @@
 import $L from '../../services/i18n.js'
-import { For, Show, batch, onMount } from 'solid-js'
+import { For, Show, batch, createEffect, createMemo, on, onMount } from 'solid-js'
 import Grid from '../../ui/components/Grid.jsx'
 import Spinner from '../../ui/components/Spinner.jsx'
 import Chrome from '../../ui/components/library/Chrome.jsx'
@@ -12,8 +12,9 @@ import { focusMs, slideMs } from '../../ui/components/library/motion.js'
 import { fontsReady, textWidth } from '../../ui/components/library/measure.js'
 import { goHome } from '../../ui/components/library/goHome.js'
 import { unifiedMode } from '../../ui/components/library/multiServer.js'
-import { displayFont, fontFor, uiFont } from '../../ui/text.js'
-import { activeThemeId, shadowColor } from '../../ui/theme.js'
+import { displayFont, displaySpacing, fontFor, hasDisplayFace, uiFont } from '../../ui/text.js'
+import { shadowColor, theme, themeColorKey } from '../../ui/theme.js'
+import { hex } from '../../ui/color.js'
 import { reactive } from '../../state/reactive.js'
 import { getStore } from '../../state/store.js'
 import { router } from '../../app/router.js'
@@ -50,20 +51,24 @@ const serverOf = (s) => ({
   _serverUserId: s._serverUserId, _serverName: s._serverName, _serverId: s._serverId,
 })
 
-const neonOn = () => activeThemeId(settings.all()) === 'neon_pulse'
-const NEON = {
-  accent: '#ff2e92',
-  cyan: '#00e5ff',
-  glow: { color: '#ff2e9259', x: 0, y: 0, blur: 8 },
-  button: { fill: '#ff2e9226', ringBorder: { w: 1, color: 0xff2e92ff }, next: { down: 'out' } },
-  tile: {
-    ring: { width: 3, color: 0xff2e92ff },
-    glow: { color: shadowColor('#ff2e9259'), x: 0, y: 0, blur: 14, spread: 0 },
-    nameColor: '#ff2e92',
-    nameSpacing: 0.4,
-    nameShadow: { color: '#ff2e9259', x: 0, y: 0, blur: 8 },
-    countColor: '#00e5ff',
-  },
+// The theme's looks: titles in its display face, spacing and text glow, accent titles with
+// accentSecondary captions, and edge-glow buttons and cards in its accent, the focused card ringed in
+// the focus color.
+const sub = (plain) => (theme().accentTitles ? theme().accentSecondary : plain)
+const edgeButton = () => {
+  const t = theme()
+  return t.edgeGlow ? { fill: t.accentA(0.15), ringBorder: { w: 1, color: hex(t.accent) }, next: { down: 'out' } } : undefined
+}
+const tileLook = () => {
+  const t = theme()
+  return {
+    ring: t.edgeGlow ? { width: t.edgeRingW, color: hex(t.focus) } : undefined,
+    glow: t.edgeGlow ? { color: shadowColor(t.accentA(0.35)), x: 0, y: 0, blur: 14, spread: 0 } : undefined,
+    nameColor: t.accentTitles ? t.accent : undefined,
+    nameSpacing: displaySpacing(),
+    nameShadow: t.titleGlow || undefined,
+    countColor: t.accentTitles ? t.accentSecondary : undefined,
+  }
 }
 
 export default function Genres(props) {
@@ -201,7 +206,7 @@ export default function Genres(props) {
   const show = () => {
     batch(() => {
       st.cards = sorted().map((g, i) => ({
-        key: g.id + '-' + i, idx: i, name: g.name, nameFont: neonOn() ? displayFont('bold', g.name) : fontFor(g.name, 'bold'),
+        key: g.id + '-' + i, idx: i, name: g.name, nameFont: hasDisplayFace() ? displayFont('bold', g.name) : fontFor(g.name, 'bold'),
         countText: g.itemCount > 0 ? `${g.itemCount} ${$L('items')}` : '', image: g.backdropUrl, raw: g,
       }))
       st.emptyText = !st.loading && !st.cards.length ? $L('No genres found') : ''
@@ -216,13 +221,13 @@ export default function Genres(props) {
   // The title, the library it's narrowed to and the count, centered on their baseline.
   const header = () => {
     const title = $L('Genres')
-    const neon = neonOn()
+    const t = theme()
+    const face = hasDisplayFace() ? displayFont('bold') : null
+    const spacing = displaySpacing() || -0.5
     const parts = [
-      neon
-        ? { k: 'title', text: title, size: 42, font: displayFont('bold'), color: NEON.accent, spacing: 0.4, shadow: NEON.glow, w: textWidth(title, 42, 'neon-display-bold', 0.4), y: 24, gap: 0 }
-        : { k: 'title', text: title, size: 42, font: uiFont('bold'), color: '#ffffff', spacing: -0.5, w: textWidth(title, 42, 'bold', -0.5), y: 24, gap: 0 },
+      { k: 'title', text: title, size: 42, font: face || uiFont('bold'), color: t.accentTitles ? t.accent : t.onSurface, spacing, shadow: t.titleGlow || undefined, w: textWidth(title, 42, face || 'bold', spacing), y: 24, gap: 0 },
     ]
-    const muted = neon ? NEON.cyan : '#ffffff80'
+    const muted = sub(theme().os(0.5))
     if (my.lib) parts.push({ k: 'sub', text: my.lib.Name, size: 18, font: fontFor(my.lib.Name), color: muted, w: textWidth(my.lib.Name, 18), y: 32, gap: 12 })
     const counter = `${st.cards.length} ${$L('genres')}`
     parts.push({ k: 'count', text: counter, size: 18, font: uiFont(), color: muted, w: textWidth(counter, 18), y: 32, gap: 16 })
@@ -236,19 +241,22 @@ export default function Genres(props) {
     })
     const ms = focusMs(200)
     st.controls = [
-      roundButton('home', 'lib_home_plain', 862, 75, ms, neonOn() ? NEON.button : undefined),
-      roundButton('sort', 'lib_sort_az', 934, 75, ms, neonOn() ? NEON.button : undefined),
-      roundButton('settings', 'lib_settings_outline', 1006, 75, ms, neonOn() ? NEON.button : undefined),
+      roundButton('home', 'lib_home_plain', 862, 75, ms, edgeButton()),
+      roundButton('sort', 'lib_sort_az', 934, 75, ms, edgeButton()),
+      roundButton('settings', 'lib_settings_outline', 1006, 75, ms, edgeButton()),
     ]
   }
   const layout = () => {
     const [minW, minH] = ITEM_SIZES[my.size] || ITEM_SIZES.medium
     const g = virtualGridLayout(GRID_W, minW, minH, 20)
+    const cardH = CARD_HEIGHTS[my.size] || 140
+    // Cards are 20px narrower than their column and drawn at a fixed height, so a row is the card plus
+    // the same 40px gap that separates the columns.
     batch(() => {
       st.cols = g.columns
       st.tileW = g.stepX
-      st.tileH = g.stepY
-      st.opts = { cardW: g.itemWidth - 20, cardH: CARD_HEIGHTS[my.size] || 140, ms: focusMs(250), slide: slideMs(200), countFont: uiFont(), ...(neonOn() ? NEON.tile : {}) }
+      st.tileH = cardH + 40
+      st.opts = { cardW: g.itemWidth - 20, cardH, ms: focusMs(250), slide: slideMs(200), countFont: uiFont(), ...tileLook() }
     })
   }
   const focusZone = () => {
@@ -328,6 +336,8 @@ export default function Genres(props) {
     () => grid && grid.current() && onGridSelect(grid.current()),
   )
 
+  // The header and its controls hold the theme's colors, so a theme change lays them out again.
+  createEffect(on(createMemo(themeColorKey), () => st.controls.length && (header(), layout()), { defer: true }))
   onMount(async () => {
     my.sort = (await getFromStorage('genres_sortOrder')) || 'name-asc'
     my.size = (await getFromStorage('genres_cardSize')) || 'medium'
@@ -346,6 +356,18 @@ export default function Genres(props) {
     <view
       width={1920}
       height={1080}
+      // The grid or the toolbar, whichever the Magic Remote's cursor focuses (app/pointer.js).
+      onPointerFocus={(n) => {
+        if (st.panel) return true
+        for (let p = n; p; p = p.parent) {
+          if (p === grid || p === chromeRef) {
+            my.zone = p === grid ? 'grid' : 'chrome'
+            focusZone()
+            return true
+          }
+        }
+        return false
+      }}
       forwardFocus={() => {
         focusZone()
         return true
@@ -365,7 +387,7 @@ export default function Genres(props) {
         return true
       }}
     >
-      <view width={1920} height={1080} colorTl="#101010" colorTr="#161616" colorBl="#171717" colorBr="#171717" />
+      <view width={1920} height={1080} colorTl={theme().background} colorTr={theme().surface} colorBl={theme().surface} colorBr={theme().surface} />
       <view>
         <For each={texts.keys()}>
           {(k) => {
@@ -406,12 +428,12 @@ export default function Genres(props) {
       </view>
       <view>
         <Show when={st.emptyText}>
-          <text fontFamily={plainFont} fontSize={24} x={960} y={574} mountX={0.5} color="#ffffff80">
+          <text fontFamily={plainFont} fontSize={24} x={960} y={574} mountX={0.5} color={theme().os(0.5)}>
             {st.emptyText}
           </text>
         </Show>
       </view>
-      <text fontFamily={plainFont} fontSize={14} x={48} y={1037} lineHeight={33} color={neonOn() ? NEON.cyan : '#ffffff59'}>
+      <text fontFamily={plainFont} fontSize={14} x={48} y={1037} lineHeight={33} color={sub(theme().os(0.35))}>
         {st.statusText}
       </text>
       <Chrome
@@ -429,7 +451,7 @@ export default function Genres(props) {
       <view>
         <Show when={st.panel}>
           <Kept gone={() => (panelRef = null)}>
-            <SidePanel ref={(n) => (panelRef = n)} rows={st.panelRows} neon={neonOn()} onSideSelect={onSideSelect} />
+            <SidePanel ref={(n) => (panelRef = n)} rows={st.panelRows} themed onSideSelect={onSideSelect} />
           </Kept>
         </Show>
       </view>

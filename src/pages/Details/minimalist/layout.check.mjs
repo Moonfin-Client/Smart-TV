@@ -30,6 +30,16 @@ near(l.logo.y, 419)
 near(l.still.x, 984)
 near(l.still.y, 431)
 near(l.still.w, 440)
+// Ratings 14px under the headline and 26 over the buttons, a one-line tagline 12px under the logo.
+l = layoutMinimalist({ left: 176, episodesH: 0, logo: logoBox(400, 36.5), tagline: 'Never was. Always is.', ratingsH: 32, still: false })
+near(l.ratings.y, 903)
+near(l.tagline.y, 863)
+assert.equal(l.tagline.lines, 1)
+near(l.logo.y, 820)
+// An episode's tagline sits 10px under its name, and a long one stops at two lines.
+l = layoutMinimalist({ left: 176, episodesH: 0, logo: logoBox(400, 36.5), episodeName: 'Pilot', tagline: 'word '.repeat(400), still: false })
+assert.equal(l.tagline.lines, 2)
+near(l.episodeName.y, l.tagline.y - 10 - 35.7)
 // A logo is only ever scaled down.
 assert.deepEqual(logoBox(200, 50), { w: 200, h: 50 })
 assert.equal(logoBox(680, 200).w, 340)

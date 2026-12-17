@@ -165,7 +165,7 @@ export default function ChecklistDialog(props) {
         </text>
         <For each={buttons()}>
           {(b) => (
-            <view x={b.x} y={40.07 + 38.25 + 26.71 + 6.68} width={b.w} height={66.78}>
+            <view x={b.x} y={40.07 + 38.25 + 26.71 + 6.68} width={b.w} height={66.78} onPointerOver={() => (setZone('buttons'), setBtn(b.i))}>
               <view width={b.w} height={66.78} borderRadius={sq(b.filled ? 13.36 : 33.39)} color={b.filled ? p().buttonNormal : '#00000000'} />
               <view
                 width={b.w}
@@ -187,7 +187,14 @@ export default function ChecklistDialog(props) {
                 const lit = () => focusRow(r.i)
                 const on = () => ticked(r.value)
                 return (
-                  <view y={r.i * ROW_H + dp(1)} width={innerW} height={66.78} borderRadius={sq(20.03)} color={lit() ? p().tileFocusFill : '#00000000'}>
+                  <view
+                    y={r.i * ROW_H + dp(1)}
+                    width={innerW}
+                    height={66.78}
+                    borderRadius={sq(20.03)}
+                    color={lit() ? p().tileFocusFill : '#00000000'}
+                    onPointerOver={() => (setZone('list'), setCur(r.i))}
+                  >
                     <view
                       x={31.73}
                       y={18.37}
@@ -195,11 +202,11 @@ export default function ChecklistDialog(props) {
                       height={30.05}
                       borderRadius={3.34}
                       color="#00000000"
-                      border={{ width: 3.01, color: hex(lit() ? '#000000cc' : p().accent) }}
+                      border={{ width: 3.01, color: hex(lit() ? p().ink + 'cc' : p().accent) }}
                       alpha={on() ? 0 : 1}
                     />
                     <view x={31.73} y={18.37} width={30.05} height={30.05} borderRadius={3.34} color={lit() ? p().strong : p().accent} alpha={on() ? 1 : 0} />
-                    <view x={34.2} y={20.8} width={25} height={25} src="icons/settings/check.webp" alpha={on() ? 1 : 0} color={lit() ? '#ffffff' : p().onAccent} />
+                    <view x={34.2} y={20.8} width={25} height={25} src="icons/settings/check.webp" alpha={on() ? 1 : 0} color={lit() ? (p().ink === '#ffffff' ? '#000000' : '#ffffff') : p().onAccent} />
                     <text
                       fontFamily={rowFont(r.label, 'bold')}
                       fontSize={21.7}
@@ -219,7 +226,13 @@ export default function ChecklistDialog(props) {
             </For>
           </view>
         </view>
-        <view x={(COLUMN_W - 2 * PAD_X) - 40.07 - cancelW} y={LIST_TOP + viewH() + 40.07 + 6.68} width={cancelW} height={66.78}>
+        <view
+          x={(COLUMN_W - 2 * PAD_X) - 40.07 - cancelW}
+          y={LIST_TOP + viewH() + 40.07 + 6.68}
+          width={cancelW}
+          height={66.78}
+          onPointerOver={() => setZone('cancel')}
+        >
           <view width={cancelW} height={66.78} borderRadius={33.39} color={p().accentTen} alpha={zone() === 'cancel' ? 1 : 0} />
           <text fontFamily={btnFont()} fontSize={23.37} lineHeight={27.39} x={cancelW / 2} mountX={0.5} y={21.69} color={p().accent}>
             {cancelLabel}

@@ -5,12 +5,15 @@
 import $L from '../../../services/i18n.js'
 import { fontFor, cssShift, textWidth } from '../../text.js'
 import { serverBlurredUrl } from '../../../utils/serverBlur.js'
+import { blurStep } from '../../../utils/blurScale.js'
 import { scrimSrc } from '../../../utils/scrimImage.js'
+import { sectionVisibility } from '../../../utils/detailSectionLayout.js'
 import { minimalistScrimAlpha } from '../../../pages/Details/minimalist/minimalistRules.js'
 import { stageScrimAlpha } from '../../../pages/Details/stage/stageRules.js'
 import { hex2 } from '../../themeColor.js'
 import { itemAt } from './kit.js'
 import { detailMeta, detailPreviewYear, detailTech, detailWash, detailActions, MORE_ICON } from './detailRules.js'
+import { CARD_RADIUS, NARROW_ACTIONS, OVERVIEW_W, arrange, blocks, prune } from '../../../theme/screenLayout.js'
 
 const LH = 33
 // The text shadow on Classic's title, overview, headings and poster titles.
@@ -107,10 +110,19 @@ const linear = (o, x, y, w, h, dir, stops, r = 0) => {
   if (src) o.boxes.push({ x, y, w, h, color: '#ffffffff', r, src, fit: null })
 }
 
-// The item's logo, or its title clamped to two lines, in a [w] by [h] box. [align] is bottomLeft,
-// topLeft or bottomCenter. The logo is drawn once its size is known, contained in the box.
+// The item's logo, or its title clamped to two lines, in a [w] by [h] box, over its original title when
+// that has a line of its own. [align] is bottomLeft, topLeft or bottomCenter. The logo is drawn once its
+// size is known, contained in the box.
 const logoOrTitle = (o, ctx, x, y, w, h, align, fallback) => {
   const item = ctx.item
+  const sub = item.originalSubtitle
+  if (sub) {
+    const size = fallback.size * 0.45
+    const lh = size * 1.5
+    h -= lh
+    const line = wrap(sub, size, 500, w, 1)[0]
+    text(o, align === 'bottomCenter' ? x + (w - tw(line, size, 500)) / 2 : x, y + h, line, size, 500, ctx.t.onSurfaceA(0.7), { lh, shadow: fallback.shadow })
+  }
   if (item.logoUrl) {
     // The logo keeps its place in the paint order while its size is unknown.
     const dim = ctx.logoDim
@@ -188,6 +200,21 @@ const flow = (items, w) => {
   return lines
 }
 
+// The codec chips of Stage, Premiere, Quick Look and Frost, each in a 1px outline, from [x] or centered
+// on [center]. Returns their height.
+const outlineChips = (o, t, x, y, w, tech, center = 0) => {
+  const lines = flow(tech.badges.map((b) => ({ label: b.label, w: tw(b.label, 9, 700) + 13 + 5 })), w)
+  lines.forEach((line, i) => {
+    const last = line[line.length - 1]
+    const x0 = center ? center - (last.x + last.w - 5) / 2 : x
+    line.forEach((it) => {
+      ring(o, x0 + it.x, y + i * 21, it.w - 5, 17.6, 1, t.onSurfaceA(0.3), 3.5)
+      text(o, x0 + it.x + 6.5, y + i * 21 + (17.6 - LH) / 2, it.label, 9, 700, t.onSurface)
+    })
+  })
+  return lines.length * 21 - 3.4
+}
+
 const metaInline = (o, t, x, y, pieces, { gap, dots }) => {
   const style = t.onSurfaceA(0.75)
   let cx = x
@@ -253,10 +280,10 @@ const heroWash = (o, ctx, right, up) => {
 // Classic (v1): the backdrop blurred, the title stack beside the poster, the action tiles
 // centered under them, then Cast and More Like This.
 const classic = (o, ctx) => {
-  const { s, t, item, items } = ctx
+  const { s, t, item, items, shows } = ctx
   const tech = detailTech(s)
   const acts = detailActions('v1', s)
-  const blur = Number(s.backdropBlurDetail != null ? s.backdropBlurDetail : 20)
+  const blur = blurStep(s.backdropBlurDetail)
   if (s.detailsBackdropEnabled !== false && item.backdropUrl) {
     // The server blurs it, at the radius CSS draws half the TV's blur at on this half size screen.
     art(o, 0, 0, 960, 540, (blur > 0 && serverBlurredUrl(item.backdropUrl, blur)) || item.backdropUrl, t)
@@ -264,7 +291,8 @@ const classic = (o, ctx) => {
   linear(o, 0, 0, 960, 540, 'bottom', [[0, black(0.8)], [0.3, black(0.4)], [1, black(0.8)]])
 
   // The left column's height decides where it and the poster sit, bottom aligned.
-  const W = 667
+  const posterH = shows('poster') ? 248 : 0
+  const W = posterH ? 667 : 864
   const parts = (tech ? [tech.size] : []).concat(detailMeta(item, s).map((piece) => piece.text))
   const metaItems = []
   parts.forEach((part, i) => {
@@ -279,7 +307,7 @@ const classic = (o, ctx) => {
   const overview = item.overview || ''
   const overLines = overview ? wrap(overview, 14, 400, W, 4).length : 0
   const leftH = 80 + 12 + metaH + chipLines.length * 43 + 8 + ctx.ratingsH + (overview ? 8 + overLines * 19.6 : 0)
-  const rowH = Math.max(leftH, 248)
+  const rowH = Math.max(leftH, posterH)
   let y = 60 + rowH - leftH
   logoOrTitle(o, ctx, 48, y, 350, 80, 'bottomLeft', { size: 32, weight: 700, color: '#ffffffff', shadow: TEXT_SHADOW })
   y += 80 + 12
@@ -301,7 +329,7 @@ const classic = (o, ctx) => {
   y += 8
   y += ratings(o, ctx, 48, y, W)
   if (overview) text(o, 48, y + 8, overview, 14, 400, white(0.8), { maxw: W, lines: 4, lh: 19.6, shadow: TEXT_SHADOW })
-  art(o, 747, 60 + rowH - 248, 165, 248, item.posterUrl, t, 0.5, 0.5, 8)
+  if (posterH) art(o, 747, 60 + rowH - posterH, 165, posterH, item.posterUrl, t, 0.5, 0.5, 8)
 
   // The tiles wrap in lines of eight and each line centers.
   const tiles = [{ src: ICON.play, label: $L('Play') }]
@@ -324,10 +352,13 @@ const classic = (o, ctx) => {
     y += lineH
   }
   y += 32
-  text(o, 48, y, $L('Cast'), 20, 700, '#ffffffff', { shadow: TEXT_SHADOW })
-  y += LH + 12
-  y += castRow(o, t, 48, y, 45)
-  y += 32
+  if (shows('cast')) {
+    text(o, 48, y, $L('Cast'), 20, 700, '#ffffffff', { shadow: TEXT_SHADOW })
+    y += LH + 12
+    y += castRow(o, t, 48, y, 45)
+    y += 32
+  }
+  if (!shows('moreLikeThis')) return
   text(o, 48, y, $L('More Like This'), 20, 700, '#ffffffff', { shadow: TEXT_SHADOW })
   y += LH + 12
   for (let i = 1; i < 8; i++) {
@@ -357,7 +388,7 @@ const tabsRow = (o, t, x, y, labels, selected) => {
 
 // Modern (v2) and Spotlight (v3) share the hero, and Spotlight trades the tabs for its cards.
 const modernHero = (o, ctx) => {
-  const { s, t, item, variant } = ctx
+  const { s, t, item, variant, shows } = ctx
   const spot = variant === 'v3'
   heroBackdrop(o, ctx, 1, 0.5)
   heroWash(o, ctx, [[0, 1], [0.35, 0.9], [0.6, 0.45], [0.85, 0]], [[0, 1], [0.45, 0.8], [0.8, 0]])
@@ -378,10 +409,10 @@ const modernHero = (o, ctx) => {
   if (spot) {
     y += 28
     const cards = [
-      [$L('Cast, Crew, and Studios'), $L('{count} people').replace('{count}', 24)],
-      [$L('Chapters and Extras'), $L('{count} chapters').replace('{count}', 18)],
-      [$L('Recommendations'), $L('{count} titles').replace('{count}', 12)],
-    ]
+      (shows('cast') || shows('studios')) && [$L('Cast, Crew, and Studios'), $L('{count} people').replace('{count}', 24)],
+      (shows('chapters') || shows('extras')) && [$L('Chapters and Extras'), $L('{count} chapters').replace('{count}', 18)],
+      shows('moreLikeThis') && [$L('Recommendations'), $L('{count} titles').replace('{count}', 12)],
+    ].filter(Boolean)
     cards.forEach(([label, count], i) => {
       const cx = 40 + i * 208
       box(o, cx, y, 192, 110, t.onSurfaceA(0.06), 14)
@@ -397,9 +428,10 @@ const modernHero = (o, ctx) => {
   }
   y += 16
   const expanded = !!s.detailExpandedTabs
-  tabsRow(o, t, 40, y, [$L('Cast'), $L('Studios'), $L('Chapters'), $L('Details'), $L('More Like This')], expanded)
+  const tabs = [shows('cast') && $L('Cast'), shows('studios') && $L('Studios'), shows('chapters') && $L('Chapters'), $L('Details'), shows('moreLikeThis') && $L('More Like This')]
+  tabsRow(o, t, 40, y, tabs.filter(Boolean), expanded)
   y += 44
-  if (expanded) castRow(o, t, 40, y + 8, 45)
+  if (expanded && shows('cast')) castRow(o, t, 40, y + 8, 45)
 }
 
 // Nouveau (v4): the hero shallow, then two rails already under it.
@@ -433,8 +465,8 @@ const nouveau = (o, ctx) => {
     for (let i = 0; i < count; i++) box(o, 40 + i * ((wide ? 96 : 54) + 10), y, wide ? 96 : 54, wide ? 54 : 81, t.onSurfaceA(i === 0 ? 0.28 : 0.14), 6)
     y += wide ? 54 : 81
   }
-  rail($L('Chapters'), 5, true)
-  rail($L('Recommendations'), 7, false)
+  if (ctx.shows('chapters')) rail($L('Chapters'), 5, true)
+  if (ctx.shows('moreLikeThis')) rail($L('Recommendations'), 7, false)
 }
 
 // Minimalist (v5): the title, play and the episodes along the bottom, the rest picture.
@@ -445,11 +477,15 @@ const minimalist = (o, ctx) => {
   const cardH = (118 * 9) / 16
   const cardsY = 540 - 24 - cardH
   const actY = cardsY - 18 - 54
-  logoOrTitle(o, ctx, 28, actY - 14 - 52, 220, 52, 'bottomLeft', { size: 30, weight: 700, color: t.onSurface })
+  const ratingsY = actY - 14 - ratings(o, ctx, 28, actY - 14 - ctx.ratingsH, 380)
+  logoOrTitle(o, ctx, 28, ratingsY - (ctx.ratingsH ? 7 : 0) - 52, 220, 52, 'bottomLeft', { size: 30, weight: 700, color: t.onSurface })
   const pw = playButton(o, t, 28, actY + 4, 46, 150, 22)
   actionCircles(o, t, 28 + pw, actY, detailActions('v5', s))
   for (let i = 0; i < 4; i++) box(o, 28 + i * 128, cardsY, 118, cardH, t.onSurfaceA(0.16), 7)
 }
+
+// The facts with the file's size after them, for the styles that write both on one line.
+const factsLine = (item, s, tech, dot) => detailMeta(item, s).map((piece) => piece.text).concat(tech ? [tech.size] : []).join(dot)
 
 const circleIcons = (acts) => acts.inline.map((a) => a.icon).concat(acts.more ? [MORE_ICON] : [])
 
@@ -483,11 +519,13 @@ const stage = (o, ctx) => {
   y = 86
   logoOrTitle(o, ctx, x, y, 300, 86, 'topLeft', { size: 31.5, weight: 700, color: t.onSurface })
   y += 86
-  const meta = detailMeta(item, s).map((piece) => piece.text).join(' · ')
+  const tech = detailTech(s)
+  const meta = factsLine(item, s, tech, ' · ')
   if (meta) {
     y += 10
     y += para(o, x, y, meta, 13, 400, t.onSurfaceA(0.75), 652, 9, LH)
   }
+  if (tech) y += 5 + outlineChips(o, t, x, y + 5, 652, tech)
   y += 6
   y += ratings(o, ctx, x, y, 652)
   if (item.overview) y += 8 + para(o, x, y + 8, item.overview, 13, 400, t.onSurfaceA(0.85), 600, 4, 18.85)
@@ -526,16 +564,20 @@ const premiere = (o, ctx) => {
   const { s, t, item } = ctx
   if (s.detailsBackdropEnabled !== false) art(o, 0, 0, 960, 540, item.backdropUrl, t, 0.5, 0)
   if (ctx.premiereScrim) o.boxes.push({ x: 0, y: 0, w: 960, h: 540, color: '#ffffffff', r: 0, src: ctx.premiereScrim, fit: null })
-  const meta = detailMeta(item, s).map((piece) => piece.text).join(' • ')
+  const tech = detailTech(s)
+  const meta = factsLine(item, s, tech, ' • ')
   const metaLines = meta ? wrap(meta, 13, 700, 806, 9) : []
   const overLines = item.overview ? wrap(item.overview, 12, 400, 634, 3) : []
   const icons = circleIcons(detailActions('v7', s))
   const rh = ctx.ratingsH
-  const blockH = 119 + (meta ? 10 + metaLines.length * LH : 0) + (overLines.length ? 8 + overLines.length * 18 : 0) + 18 + 45 + 18 + rh + 10 + PREMIERE_ARROW_H
+  const techH = tech ? 5 + outlineChips(newOut(), t, 0, 0, 806, tech) : 0
+  const blockH = 119 + (meta ? 10 + metaLines.length * LH : 0) + techH + (overLines.length ? 8 + overLines.length * 18 : 0) + 18 + 45 + 18 + rh + 10 + PREMIERE_ARROW_H
   let y = 530 - blockH
   logoOrTitle(o, ctx, 480 - 217, y, 434, 119, 'bottomCenter', { size: 50, weight: 700, color: t.onSurface, ls: 3.3, upper: true })
   y += 119
   if (meta) y += 10 + centered(o, 480, y + 10, meta, 13, 700, t.onSurface, 806, 9, LH)
+  if (tech) outlineChips(o, t, 0, y + 5, 806, tech, 480)
+  y += techH
   if (overLines.length) y += 8 + centered(o, 480, y + 8, item.overview, 12, 400, t.onSurfaceA(0.82), 634, 3, 18)
   y += 18
   const label = $L('Play')
@@ -551,6 +593,9 @@ const premiere = (o, ctx) => {
 // The arrow is an inline svg on the 33px line, sitting on its baseline.
 const PREMIERE_ARROW_H = 33
 const PREMIERE_ARROW_TOP = 2
+
+// The original title's own line in the two styles that never draw a logo.
+const subtitleOf = (item, s) => (s.detailOriginalTitleMode === 'subtitle' && item.originalSubtitle) || ''
 
 // Quick Look (v8): a drawer down the right over a dimmed row of titles.
 const quickLook = (o, ctx) => {
@@ -576,11 +621,18 @@ const quickLook = (o, ctx) => {
   const W = 436.6
   let y = showImage ? 144.6 : 53.5
   y += para(o, x, y, item.title, 22.5, 700, t.onSurface, W, 2, 25.875)
-  const meta = detailMeta(item, s).map((piece) => piece.text).join(' · ')
+  const sub = subtitleOf(item, s)
+  if (sub) {
+    text(o, x, y + 2, sub, 11, 500, t.onSurfaceA(0.72), { maxw: W, lines: 1, lh: 14 })
+    y += 16
+  }
+  const tech = detailTech(s)
+  const meta = factsLine(item, s, tech, ' · ')
   if (meta) {
     text(o, x, y + 5, meta, 10, 700, t.onSurface, { maxw: W, lines: 1 })
     y += 5 + LH
   }
+  if (tech) y += 5 + outlineChips(o, t, x, y + 5, W, tech)
   y += 8.35
   y += ratings(o, ctx, x, y, W, { labels: false })
   y += 13.4
@@ -609,16 +661,24 @@ const frost = (o, ctx) => {
   const ink = (a) => rgba(12, 12, 14, a)
   linear(o, 18, 9, 924, 421.5, 'top', [[0, ink(0.95)], [0.5, ink(0.74)], [0.8, ink(0)]], 33)
 
-  const meta = detailMeta(item, s).map((piece) => piece.text).join(' · ')
+  const tech = detailTech(s)
+  const meta = factsLine(item, s, tech, ' · ')
   const titleLines = wrap(item.title, 48, 800, 840, 2, -1.2).length
+  const sub = subtitleOf(item, s)
   const strip = ctx.strip
   const overLines = item.overview ? wrap(item.overview, 13.5, 400, 498, 3).length : 0
-  const blockH = titleLines * 52.8 + (meta ? 9 + LH : 0) + (strip.length ? 10.5 + 75 : 0) + (overLines ? 18 + overLines * 19.575 : 0)
+  const blockH = titleLines * 52.8 + (sub ? 20 : 0) + (meta ? 9 + LH : 0) + (strip.length ? 10.5 + 75 : 0) + (overLines ? 18 + overLines * 19.575 : 0)
   let y = 9 + 421.5 - 48 - blockH
   text(o, 60, y, item.title, 48, 800, '#ffffffff', { maxw: 840, lines: 2, lh: 52.8, ls: -1.2 })
   y += titleLines * 52.8
+  if (sub) {
+    text(o, 60, y + 3, sub, 13, 500, rgba(235, 235, 245, 0.72), { maxw: 840, lines: 1, lh: 17 })
+    y += 20
+  }
   if (meta) {
     text(o, 60, y + 9, meta, 13.5, 500, rgba(235, 235, 245, 0.78), { maxw: 840, lines: 1 })
+    const chipsX = 60 + tw(meta, 13.5, 500) + 10.5
+    if (tech) outlineChips(o, t, chipsX, y + 9 + (LH - 17.6) / 2, 900 - chipsX, tech)
     y += 9 + LH
   }
   if (strip.length) {
@@ -662,7 +722,7 @@ const frost = (o, ctx) => {
     cx += 45
   })
 
-  const tabs = [$L('Overview'), $L('Cast & Crew'), $L('More Like This'), $L('Details')]
+  const tabs = [$L('Overview'), ctx.shows('cast') && $L('Cast & Crew'), ctx.shows('moreLikeThis') && $L('More Like This'), $L('Details')].filter(Boolean)
   const widths = tabs.map((tab) => tw(tab, 12, 600) + 27)
   const tabsW = 11 + widths.reduce((a, b) => a + b, 0) + 3 * (tabs.length - 1)
   const tx = 480 - tabsW / 2
@@ -676,13 +736,211 @@ const frost = (o, ctx) => {
   })
 }
 
-const VARIANTS = { v1: classic, v2: modernHero, v3: modernHero, v4: nouveau, v5: minimalist, v6: stage, v7: premiere, v8: quickLook, v9: frost }
+// Marquee (v10): the tabs along the top with the picked one ringed in bulbs, then the kicker, the
+// logo, the facts, the synopsis, and the ticket with its icons, the cast under them.
+const marquee = (o, ctx) => {
+  const { s, t, item } = ctx
+  heroBackdrop(o, ctx, 1, 0)
+  const dim = 0.25 + (blurStep(s.backdropBlurDetail) / 25) * 0.35
+  box(o, 0, 0, 960, 540, black(dim))
+  linear(o, 0, 0, 960, 540, 'right', [[0, t.backgroundA(1)], [0.4, t.backgroundA(0.85)], [0.8, t.backgroundA(0.2)], [1, t.backgroundA(0.2)]])
+  linear(o, 0, 0, 960, 540, 'top', [[0, t.backgroundA(1)], [0.5, t.backgroundA(0)], [1, t.backgroundA(0)]])
+  const x0 = 36
+  const tabs = [$L('Movie'), ctx.shows('extras') && $L('Extras'), ctx.shows('moreLikeThis') && $L('Similar'), $L('Details')].filter(Boolean)
+  const widths = tabs.map((tab, i) => Math.min(112.5, Math.max(72, tw(tab, 10.5, i ? 500 : 700) + 21)))
+  const barW = widths.reduce((a, b) => a + b, 0)
+  pill(o, x0, 61, barW, 27, t.onSurfaceA(0.12))
+  let tx = x0
+  tabs.forEach((tab, i) => {
+    if (i === 0) {
+      pill(o, tx, 61, widths[i], 27, white(0.18))
+      // The bulbs along the pill's top and foot stand for its ring.
+      for (let b = 0; b < 10; b++) {
+        const bx = tx + 13.5 + b * ((widths[i] - 27) / 9) - 1
+        box(o, bx, 63.75 - 1, 2, 2, t.onSurfaceA(0.82), 1)
+        box(o, bx, 61 + 27 - 3.75 - 1, 2, 2, t.onSurfaceA(0.82), 1)
+      }
+    }
+    text(o, tx + (widths[i] - tw(tab, 10.5, i ? 500 : 700)) / 2, 61 - 3, tab, 10.5, i ? 500 : 700, i ? t.onSurfaceA(0.72) : t.onSurface)
+    tx += widths[i]
+  })
+  let y = 61 + 27 + 12
+  text(o, x0, y - 12, $L('Now showing').toUpperCase(), 8.25, 700, t.onSurfaceA(0.5), { ls: 1.5 })
+  y += 16.5
+  logoOrTitle(o, ctx, x0, y, 165, 40.5, 'bottomLeft', { size: 14.6, weight: 700, color: t.onSurface })
+  y += 40.5 + 7.5
+  const meta = detailMeta(item, s).map((piece) => piece.text).join(' · ')
+  if (meta) {
+    text(o, x0, y - 12, meta, 8.25, 600, t.onSurfaceA(0.72), { maxw: 345, lines: 1 })
+    y += 16.5
+  }
+  if (ratings(o, ctx, x0, y, 345)) y += ctx.ratingsH + 4.5
+  if (item.overview) y += para(o, x0, y, item.overview, 9, 400, t.onSurfaceA(0.72), 345, 3, 13) + 4
+  y += 10.5
+  const label = $L('Play')
+  pill(o, x0, y, 165, 30, t.onSurface)
+  icon(o, x0 + 52, y + 7.5, 15, ICON.playArrow, t.surface)
+  text(o, x0 + 70, y - 1.5, label, 9.75, 600, t.surface)
+  let cx = x0 + 165 + 6
+  circleIcons(detailActions('v10', s)).forEach((src) => {
+    box(o, cx, y, 30, 30, t.onSurfaceA(0.08), 9)
+    icon(o, cx + 7.5, y + 7.5, 15, src, t.onSurface)
+    cx += 36
+  })
+  if (!ctx.shows('cast')) return
+  y += 30 + 22
+  text(o, x0, y - 12, $L('Cast'), 10.5, 700, t.onSurface)
+  y += 22
+  for (let i = 0; i < 7; i++) circle(o, x0 + i * 92, y, 75, t.onSurfaceA(0.12))
+}
 
-// [ctx]: { s, t, item, items, variant, logoDim, ratingsH, strip, premiereScrim, quickLookSurface }.
+// A theme's tree (layout): Stage's parts where the tree puts them, laid out at the TV's size as the
+// page lays them out and drawn at half of it.
+// shortcut: a block isn't cut off where its cell meets the next here, as the page does. Clip it if a theme's preview spills.
+const treeScene = (o, ctx) => {
+  const { s, t, item, shows } = ctx
+  const root = ctx.tree
+  if (!root) return stage(o, ctx)
+  const present = { title: true, info: true, actions: true, poster: true, backdrop: true, tracks: true }
+  if (item.overview) present.overview = true
+  if (shows('cast')) present.cast = true
+  if (shows('moreLikeThis')) present.similar = true
+  // Reviews come through the plugin, and Seerr's parts only with Seerr (ctx.seerr)
+  if (s.useMoonfinPlugin === true && shows('reviews')) present.reviews = true
+  if (ctx.seerr) {
+    if (shows('seerrStats')) present.seerrFacts = true
+    if (shows('seerrGenresTags')) present.seerrTags = true
+    if (shows('seerrStreaming')) present.streaming = true
+    if (shows('seerrCollection')) present.seerrCollection = true
+    if (shows('seerrRecommendations') || shows('seerrSimilar')) present.seerrRows = true
+  }
+  const pruned = prune(root, present)
+  const back = blocks(pruned).find((b) => b.block === 'backdrop')
+  const left = s.navbarPosition === 'left' ? (s.sidebarStyle === 'reel' || s.sidebarStyle === 'mosaic' ? 120 : 200) : 80
+  const icons = circleIcons(detailActions('v6', s))
+  const meta = detailMeta(item, s).map((piece) => piece.text).join(' · ')
+  // Each block at the TV's size in the width it gets
+  const size = (id, W) => {
+    const w = W / 2
+    if (id === 'poster') return [Math.min(W, 388), Math.min(W, 388) * 1.5]
+    if (id === 'backdrop') return [W, (W * 9) / 16]
+    if (id === 'title') return [Math.min(W, 600), 172]
+    if (id === 'info') return [W, 2 * ((meta ? wrap(meta, 13, 400, Math.min(w, 652), 9).length * LH : 0) + 6 + ctx.ratingsH)]
+    if (id === 'actions') return [W, W < NARROW_ACTIONS ? 200 : 90]
+    if (id === 'overview') return [Math.min(W, OVERVIEW_W), 2 * wrap(item.overview, 13, 400, Math.min(w, 718), 4).length * 18.85]
+    if (id === 'tracks' || id === 'seerrTags') return [W, 60]
+    if (id === 'cast' || id === 'similar' || id === 'seerrRows' || id === 'seerrCollection') return [W, 2 * (LH + 6 + 90)]
+    if (id === 'reviews') return [W, 2 * (LH + 6 + 80)]
+    if (id === 'seerrFacts') return [W, 140]
+    if (id === 'streaming') return [W, 128]
+    return [0, 0]
+  }
+  const laid = arrange(pruned, left, 172, 1920 - left - 80, size)
+  const k = 0.5
+  const r = CARD_RADIUS * k
+  const backdropIn = (x, y, w, h) => {
+    if (s.detailsBackdropEnabled !== false) art(o, x, y, w, h, item.backdropUrl, t, 0.5, 0.5, r)
+    const kind = (back.options && back.options.scrim) || 'flat'
+    const a = stageScrimAlpha(s.backdropBlurDetail)
+    if (kind === 'flat') box(o, x, y, w, h, t.scrimA(a), r)
+    else if (kind === 'bottom') linear(o, x, y, w, h, 'bottom', [[0.2, t.scrimA(0)], [1, t.scrimA(a)]], r)
+    else if (kind === 'start') linear(o, x, y, w, h, 'right', [[0, t.scrimA(a)], [0.75, t.scrimA(0)]], r)
+  }
+  // Without a placed backdrop the page keeps Stage's picture and wash behind it
+  if (!back) {
+    heroBackdrop(o, ctx, 0.5, 0.5)
+    box(o, 0, 0, 960, 540, black(stageScrimAlpha(s.backdropBlurDetail)))
+  }
+  // A card that holds the backdrop draws under it, and every other card over it
+  const cards = Object.keys(laid.cards).filter((path) => laid.cards[path][3] > 0)
+  const under = (path) => Boolean(back) && back.path.indexOf(path + '.') === 0
+  const card = (path) => {
+    const [x, y, w, h] = laid.cards[path]
+    box(o, x * k, y * k, w * k, h * k, t.surfaceA(0.75), r)
+  }
+  cards.filter(under).forEach(card)
+  const fill = laid.fills.backdrop
+  if (fill) backdropIn(fill.rect[0] * k, fill.rect[1] * k, fill.rect[2] * k, fill.rect[3] * k)
+  cards.filter((path) => !under(path)).forEach(card)
+  Object.keys(laid.blocks).forEach((id) => {
+    const b = laid.blocks[id]
+    const x = b.x * k
+    const y = b.y * k
+    const w = b.size[0] * k
+    if (id === 'backdrop') backdropIn(x, y, w, b.size[1] * k)
+    else if (id === 'poster') art(o, x, y, w, b.size[1] * k, item.posterUrl || item.backdropUrl, t, 0.5, 0.5, 6.5)
+    else if (id === 'title') logoOrTitle(o, ctx, x, y, w, 86, 'topLeft', { size: 31.5, weight: 700, color: t.onSurface })
+    else if (id === 'info') {
+      const h = meta ? para(o, x, y, meta, 13, 400, t.onSurfaceA(0.75), Math.min(w, 652), 9, LH) : 0
+      ratings(o, ctx, x, y + h + 6, w)
+    } else if (id === 'overview') para(o, x, y, item.overview, 13, 400, t.onSurfaceA(0.85), Math.min(w, 718), 4, 18.85)
+    else if (id === 'actions') {
+      // Play spans a narrow cell with the circles under it, or leads a line of them in a wide one
+      const wide = b.size[0] >= NARROW_ACTIONS
+      const label = $L('Play')
+      const content = 20 + 6 + tw(label, 12, 700)
+      const pw = wide ? Math.max(120, content + 40) : w
+      pill(o, x, y, pw, 43, t.accent)
+      const cx = x + (pw - content) / 2
+      icon(o, cx, y + 11.5, 20, ICON.playArrow, t.onAccent)
+      text(o, cx + 26, y + 5, label, 12, 700, t.onAccent)
+      let px = wide ? x + pw + 7.3 : x
+      const py = wide ? y - 1 : y + 43 + 12
+      icons.forEach((src) => {
+        if (px + 45 > x + w) return
+        box(o, px, py, 45, 45, white(0.06), 22.5)
+        ring(o, px, py, 45, 45, 1, t.onSurfaceA(0.35), 22.5)
+        icon(o, px + 12.5, py + 12.5, 20, src, t.onSurface)
+        px += 45 + 7.3
+      })
+    } else if (id === 'tracks' || id === 'seerrTags') {
+      let chipX = x
+      ;(id === 'tracks' ? [$L('Audio'), $L('Subtitle')] : [$L('Genres and Tags')]).forEach((chip) => {
+        const cw = tw(chip, 11) + 26
+        box(o, chipX, y, cw, 30, white(0.06), 15)
+        ring(o, chipX, y, cw, 30, 1, t.onSurfaceA(0.22), 15)
+        text(o, chipX + 13, y + 1 - 2.5, chip, 11, 400, t.onSurfaceA(0.7))
+        chipX += cw + 6
+      })
+    } else if (id === 'cast' || id === 'similar' || id === 'seerrRows' || id === 'seerrCollection') {
+      const title = { cast: $L('Cast'), similar: $L('More Like This'), seerrRows: $L('Recommendations'), seerrCollection: $L('Part of') }[id]
+      const first = { cast: 1, similar: 4, seerrRows: 2, seerrCollection: 3 }[id]
+      text(o, x, y, title, 16, 400, t.onSurface)
+      // A title belongs to one collection, so that row has a single card
+      for (let i = 0, px = x; px + 60 <= x + w + 30 && i < (id === 'seerrCollection' ? 1 : 12); i++, px += 68) {
+        const it = itemAt(ctx.items, i + first)
+        art(o, px, y + LH + 6, 60, 90, it && it.posterUrl, t, 0.5, 0.5, id === 'cast' ? 30 : 4)
+      }
+    } else if (id === 'reviews') {
+      text(o, x, y, $L('Reviews'), 16, 400, t.onSurface)
+      for (let px = x; px + 180 <= x + w; px += 188) {
+        box(o, px, y + LH + 6, 180, 80, white(0.06), 8)
+        ring(o, px, y + LH + 6, 180, 80, 1, t.onSurfaceA(0.12), 8)
+        ;[120, 160, 100].forEach((bw, j) => box(o, px + 10, y + LH + 18 + j * 18, bw, 6, t.onSurfaceA(0.16), 3))
+      }
+    } else if (id === 'seerrFacts') {
+      box(o, x, y, w, 70, white(0.06), 5)
+      ring(o, x, y, w, 70, 1, t.onSurfaceA(0.12), 5)
+      for (let c = 0; c < 3; c++) {
+        box(o, x + 10 + (c * w) / 3, y + 20, 50, 6, t.onSurfaceA(0.3), 3)
+        box(o, x + 10 + (c * w) / 3, y + 38, 70, 8, t.onSurfaceA(0.7), 4)
+      }
+    } else if (id === 'streaming') {
+      box(o, x, y, w, 64, white(0.06), 5)
+      ring(o, x, y, w, 64, 1, t.onSurfaceA(0.12), 5)
+      text(o, x + 10, y + 1, $L('Streaming on'), 11, 400, t.onSurfaceA(0.6))
+      for (let i = 0; i < 3; i++) box(o, x + 10 + i * 42, y + 24, 32, 32, t.onSurfaceA(0.16), 6)
+    }
+  })
+}
+
+const VARIANTS = { v1: classic, v2: modernHero, v3: modernHero, v4: nouveau, v5: minimalist, v6: stage, v7: premiere, v8: quickLook, v9: frost, v10: marquee, layout: treeScene }
+
+// [ctx]: { s, t, item, items, variant, tree, seerr, logoDim, ratingsH, strip, premiereScrim, quickLookSurface }. seerr says Seerr is on, for a tree's Seerr blocks.
 export const detailScene = (ctx) => {
   const o = newOut()
   const draw = VARIANTS[ctx.variant] || modernHero
-  draw(o, { ...ctx, variant: VARIANTS[ctx.variant] ? ctx.variant : 'v2' })
+  draw(o, { ...ctx, variant: VARIANTS[ctx.variant] ? ctx.variant : 'v2', shows: sectionVisibility(ctx.s.hiddenDetailSectionsTv) })
   // Nothing below the screen's foot shows.
   o.boxes = o.boxes.filter((b) => b.y < 540)
   o.texts = o.texts.filter((b) => b.y < 540)
@@ -696,6 +954,19 @@ const poster = (o, x, y, w, t) => box(o, x, y, w, w * 1.5, t.onSurfaceA(0.16), 3
 const backdrop = (o, x, y, w, h) => o.grads.push({ x, y, w, h })
 
 const FALLBACKS = {
+  v10: (o, t, strong, weak) => {
+    backdrop(o, 0, 0, 320, 200)
+    box(o, 0, 0, 320, 200, black(0.35))
+    bar(o, 12, 20, 90, 9, weak)
+    bar(o, 12, 20, 24, 9, strong)
+    bar(o, 12, 40, 30, 4, weak)
+    bar(o, 12, 49, 55, 13, strong)
+    bar(o, 12, 68, 70, 4, weak)
+    bar(o, 12, 80, 40, 10, strong)
+    bar(o, 56, 80, 10, 10, weak)
+    bar(o, 70, 80, 10, 10, weak)
+    for (let i = 0; i < 6; i++) bar(o, 12 + i * 30, 110, 24, 24, weak)
+  },
   v9: (o, t, strong, weak) => {
     backdrop(o, 0, 0, 320, 200)
     box(o, 0, 0, 320, 200, black(0.45))
@@ -782,7 +1053,7 @@ export const detailFallback = (variant, t) => {
   const o = newOut()
   const strong = t.onSurfaceA(0.78)
   const weak = t.onSurfaceA(0.3)
-  ;(FALLBACKS[variant] || FALLBACKS.v2)(o, t, strong, weak)
+  ;(FALLBACKS[variant === 'layout' ? 'v6' : variant] || FALLBACKS.v2)(o, t, strong, weak)
   o.boxes = o.boxes.filter((b) => b.y < 200)
   const k = Math.min(960 / 320, 540 / 200)
   const ox = (960 - 320 * k) / 2

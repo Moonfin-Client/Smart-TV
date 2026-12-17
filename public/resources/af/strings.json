@@ -531,7 +531,7 @@
     "Show Genres Button": "Wys Genres-knoppie",
     "Show Genres rows in Home Sections.": "Wys Genres-rye in Tuisafdelings.",
     "Show Less": "Wys minder",
-    "Show Libraries in Toolbar": "Wys biblioteke in Toolbar",
+    "Show Libraries Button": "Wys biblioteke in Toolbar",
     "Show MDBList and TMDB ratings": "Wys MDBList- en TMDB-graderings",
     "Show Media Details": "Wys mediabesonderhede",
     "Show More": "Wys meer",
@@ -1028,5 +1028,16 @@
     "Unavailable": "Onbeskikbaar",
     "Recently Released Episodes": "Onlangs vrygestelde episodes",
     "Date Added (Newest First)": "Datum bygevoeg (nuutste eerste)",
-    "Date Added (Oldest First)": "Datum bygevoeg (oudste eerste)"
+    "Date Added (Oldest First)": "Datum bygevoeg (oudste eerste)",
+    "Go to Album": "Gaan na Album",
+    "Go to Artist": "Gaan na Kunstenaar",
+    "This theme couldn't be loaded.": "Hierdie tema kon nie gelaai word nie.",
+    "Syncing playback to {groupName}": "Sinkroniseer tans terugspeel na {groupName}",
+    "SyncPlay Group": "SyncPlay Groep",
+    "Options": "Opsies",
+    "Replay": "Speel weer",
+    "Born {date}": "Gebore {date}",
+    "Died {date}": "Oorlede {date}",
+    "Age {age}": "Ouderdom {age}",
+    "Track {number}": "Volg {number}"
 }

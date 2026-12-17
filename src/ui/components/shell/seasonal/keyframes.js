@@ -138,7 +138,10 @@ const ringStops = () => {
   return tracks(frames)
 }
 
-export const KEYFRAMES = {
+// Built when an effect first draws, since most launches have none.
+let built = null
+export const keyframes = () => built || (built = buildKeyframes())
+const buildKeyframes = () => ({
   snow0: fall(-4, 0.6, 3, 0, 40, 0, 12),
   snow1: fall(-4, 1.1, 3, 0, -40, 0, 12),
   snow2: fall(4, 0.6, 3, 0, -40, 0, 12),
@@ -226,7 +229,7 @@ export const KEYFRAMES = {
   rockCcw: damped(-9, 2),
   tiltCw: tracks([[0, { r: 0 }], [40, { r: 8 }], [100, { r: 0 }]], EASE.easeInOut),
   tiltCcw: tracks([[0, { r: 0 }], [40, { r: -8 }], [100, { r: 0 }]], EASE.easeInOut),
-}
+})
 
 // One run of a swing, rock or tilt after a move, in seconds.
 export const ONE_SHOT_SECONDS = { swingCw: 2.6, swingCcw: 2.6, rockCw: 1.2, rockCcw: 1.2, tiltCw: 0.45, tiltCcw: 0.45 }
@@ -255,7 +258,7 @@ export const progress = (t, seconds, delay, alternate = false, once = false) => 
 
 // Every property of a keyframes block at progress p, into `out`.
 export const sampleAll = (name, p, out) => {
-  const block = KEYFRAMES[name]
+  const block = keyframes()[name]
   for (const prop in block) out[prop] = sample(block[prop], p)
   return out
 }

@@ -541,7 +541,7 @@
     "Show Genres Button": "Botón Mostrar xéneros",
     "Show Genres rows in Home Sections.": "Mostra as filas de xéneros nas seccións de inicio.",
     "Show Less": "Mostrar menos",
-    "Show Libraries in Toolbar": "Mostrar bibliotecas na barra de ferramentas",
+    "Show Libraries Button": "Mostrar bibliotecas na barra de ferramentas",
     "Show MDBList and TMDB ratings": "Mostra as clasificacións de MDBList e TMDB",
     "Show Media Details": "Mostrar os detalles do contido",
     "Show More": "Mostrar máis",
@@ -1027,5 +1027,16 @@
     "Unavailable": "Non dispoñible",
     "Recently Released Episodes": "Episodios lanzados recentemente",
     "Date Added (Newest First)": "Data de engadido (máis recentes primeiro)",
-    "Date Added (Oldest First)": "Data de engadido (máis antigas primeiro)"
+    "Date Added (Oldest First)": "Data de engadido (máis antigas primeiro)",
+    "Go to Album": "Ir ao álbum",
+    "Go to Artist": "Ir a Artista",
+    "This theme couldn't be loaded.": "Non foi posible cargar este tema.",
+    "Syncing playback to {groupName}": "Sincronizando a reprodución con {groupName}",
+    "SyncPlay Group": "Grupo SyncPlay",
+    "Options": "Opcións",
+    "Replay": "Reproducir de novo",
+    "Born {date}": "Nacido {date}",
+    "Died {date}": "Morreu {date}",
+    "Age {age}": "Idade {age}",
+    "Track {number}": "Seguimento {number}"
 }

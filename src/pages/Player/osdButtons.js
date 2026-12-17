@@ -19,7 +19,7 @@ const zoomLabel = (zoomMode) => {
 }
 
 // f: isPaused, isLive, liveRewind, atLive, hasNextTrack, nextEpisode, audioCount, subtitleCount, chapterCount,
-// canDownload, subtitleOn, hasCast, selectedQuality, zoomMode, sleepOn, canBrowseEpisodes, isFavorite,
+// canDownload, subtitleOn, hasCast, selectedQuality, zoomMode, sleepOn, canBrowseEpisodes, canQueue, isFavorite,
 // canFavorite, inParty, recordable, recordMark.
 export const osdButtons = (f, s) => {
   const top = []
@@ -107,6 +107,7 @@ export const osdButtons = (f, s) => {
           : []),
         ...(f.chapterCount > 0 ? [{ id: 'chapters', icon: 'osd_Chapters', label: $L('Chapters'), action: 'chapter' }] : []),
         ...(f.canBrowseEpisodes ? [{ id: 'episodes', icon: 'osd_Episodes', label: $L('Episodes'), action: 'episodes' }] : []),
+        ...(f.canQueue ? [{ id: 'queue', icon: 'osd_PlaylistPlay', label: $L('Playback queue'), action: 'queue' }] : []),
         ...subtitles,
         ...audio,
         { id: 'castAndCrew', icon: 'osd_Cast', label: $L('Cast & Crew'), action: 'cast', disabled: !f.hasCast },

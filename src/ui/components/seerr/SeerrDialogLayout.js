@@ -496,7 +496,7 @@ export const reportDialog = ({ t, s, focusId, scroll, clipBody }) => coreDialog(
       }
     }
     y += dp(16)
-    d.text(x, y, $L("What's wrong?"), dp(13), 'regular', d.t.os(0.7), dp(13) * 1.43, { ls: ROW_LS })
+    d.text(x, y, s.fieldLabel || $L("What's wrong?"), dp(13), 'regular', d.t.os(0.7), dp(13) * 1.43, { ls: ROW_LS })
     y += dp(13) * 1.43 + dp(8)
     const on = f === 'message' || s.fieldOn
     const bwid = on ? 4 : 1
@@ -505,7 +505,20 @@ export const reportDialog = ({ t, s, focusId, scroll, clipBody }) => coreDialog(
     const shown = s.message || s.placeholder
     d.text(x + bwid + dp(16), y + bwid + dp(16), shown, ROW_TEXT, 'regular', s.message ? d.t.onSurface : d.t.os(0.54), ROW_LH, { maxw: w - 2 * (bwid + dp(16)) })
     d.focus('message', row++, x, y, w, fh)
-    y += fh + dp(20)
+    y += fh
+    if (s.hint) {
+      // Silo's hint under the field: why Submit is off, or what Silo said went wrong.
+      const lh = dp(12.5) * 1.43
+      const lines = wrapText(s.hint, dp(12.5), 'regular', w, ROW_LS)
+      y += dp(6)
+      lines.forEach((line, i) => d.text(x, y + i * lh, line, dp(12.5), 'regular', s.hintIsError ? '#ef4444ff' : d.t.os(0.7), lh, { ls: ROW_LS }))
+      y += lines.length * lh
+    }
+    y += dp(20)
+    if (s.notice) {
+      y += note(d, x, y, w, s.notice)
+      y += dp(12)
+    }
     y += buttonRow(d, {
       row: row++, x, y, w, focusId: f,
       buttons: [

@@ -149,6 +149,38 @@ export const withoutCopies = (item) => {
 // Two servers can use the same id, so a copy is known by its server too.
 export const copyKey = (copy) => `${copy._serverId ?? ''}|${copy.Id}`;
 
+const OPENED_TITLES_KEPT = 50;
+
+// The copies of each title a page was opened with, under every copy's key, oldest first, so the page of any of them
+// can switch to another server's.
+const openedCopies = new Map();
+
+export const rememberOpenedCopies = (copies) => {
+	if (!copies || copies.length < 2) return;
+	const kept = copies.map(withoutCopies);
+	// A title opened again may list fewer copies, so its old list goes whole rather than counting twice.
+	const lists = copies.map((copy) => openedCopies.get(copyKey(copy))).filter(Boolean);
+	const drop = (gone) => {
+		const keys = [];
+		openedCopies.forEach((list, key) => {
+			if (gone.indexOf(list) >= 0) keys.push(key);
+		});
+		keys.forEach((key) => openedCopies.delete(key));
+	};
+	drop(lists);
+	kept.forEach((copy) => openedCopies.set(copyKey(copy), kept));
+	const titles = [];
+	openedCopies.forEach((list) => {
+		if (titles.indexOf(list) < 0) titles.push(list);
+	});
+	drop(titles.slice(0, Math.max(0, titles.length - OPENED_TITLES_KEPT)));
+};
+
+// Every copy of the title the copy `id` on `serverId` belongs to, or none when no page remembered them.
+export const openedCopiesOf = (serverId, id) => openedCopies.get(`${serverId ?? ''}|${id}`) || [];
+
+export const forgetOpenedCopies = () => openedCopies.clear();
+
 // Marks a copy the title index gave a card, which holds ids only.
 const LIGHT_KEY = '_lightCopy';
 

@@ -5,16 +5,19 @@ import { classicCard } from '../home/cards.js'
 import { homeLook } from '../home/look.js'
 import * as settings from '../../../state/settings.js'
 import { captionHeight } from '../../../pages/Details/modern/caption.js'
+import { gridColumns } from '../../../pages/Details/modern/grid.js'
 import { cssShift, fontFor } from '../../text.js'
 import { hex } from '../../color.js'
-import { textWidth, wrapLines } from './measure.js'
+import { textWidth } from './measure.js'
 import { byKey } from './keyed.js'
 import * as seerrApi from '../../../services/seerrApi.js'
-import { buildMediaFacts } from '../../../utils/seerrMediaFacts.js'
+import { rgba, theme } from '../../theme.js'
+import { ROW_GAP, ROW_TITLE_GAP } from '../../../pages/Details/rowSpacing.js'
+import { seerrBlock, seerrChipLook } from '../../../pages/Details/stage/seerrBlock.js'
 
 // Modern's Seerr tab: the Genres and Tags chip, the collection banner, the production facts three to
-// a line, where it streams, then Seerr's recommendations and similar titles as headed grids, all
-// stacked 32px apart.
+// a line and where it streams, then Seerr's recommendations and similar titles as headed grids. The
+// chip, the facts and streaming are Stage's Seerr block (seerrBlock.js), in the theme's colors.
 //
 // Props: `tab` ({seerr, w}), `viewTop`, `tokens`, `x`, `y`, `alpha`. Up and Down move between the
 // pieces and the grid rows, Left and Right along a row. Enter calls onSeerrPiece(kind, data) for the
@@ -27,6 +30,8 @@ const NONE = '#00000000'
 const WINDOW = 400
 const GONE = { k: '', x: 0, y: 0, w: 0, h: 0, r: 0, t: '', size: 14, font: 'roboto', color: NONE, lh: 33, bw: 0, bc: NONE, src: '', idx: -2, raw: {} }
 const NO_LAID = { blocks: [], texts: [], imgs: [], cells: [], focusables: [], h: 0, scrim: null }
+// The tab's facts and streaming boxes keep their 1142px.
+const BLOCK_W = 1142
 
 // The banner's call to action and its chevron take the theme's accent when drawn.
 const ACCENT = 'accent'
@@ -45,20 +50,29 @@ export const seerrTabLayout = (tab) => {
     let y = 0
     let row = 0
     const next = () => {
-      if (y > 0) y += 32
+      if (y > 0) y += ROW_GAP
+    }
+    // A part of the Seerr block, placed at the tab's `y`.
+    const put = (pieces) => {
+      const block = seerrBlock({ ...sr, pieces }, { title: false, w: BLOCK_W })
+      if (!block) return null
+      const top = y
+      block.list.rects.forEach((r) => out.blocks.push({ k: r.k, x: r.x, y: top + r.y, w: r.w, h: r.h, r: r.r || 0, color: r.color, bw: r.bw || 0, bc: r.bc || NONE, chip: r.k === 'chip' }))
+      block.list.texts.forEach((tx) => out.texts.push({ k: tx.k, x: tx.x, y: top + tx.y, t: tx.text, size: tx.size, font: tx.font, color: tx.color, lh: tx.lh }))
+      block.list.imgs.forEach((im) => out.imgs.push({ k: im.k, x: im.x, y: top + im.y, w: im.w, h: im.h, src: im.src, r: im.r || 0, fit: 'cover', color: '#ffffffff' }))
+      y += block.h
+      return { block, top }
     }
     if (sr.pieces.chips) {
       next()
-      out.focusables.push({ id: 'chips', kind: 'chips', row: row++, x: 0, y, w: width, h: 53 })
-      out.blocks.push({ k: 'chips', x: 0, y, w: width, h: 53, r: 26.5, color: '#374151ff', bw: 0, bc: NONE, chip: true })
-      text('chips', 20, y + 10, $L('Genres and Tags'), 14, 'regular', '#ffffffff')
-      y += 53
+      const laid = put({ chips: true })
+      if (laid) out.focusables.push({ id: 'chips', kind: 'chips', row: row++, x: 0, y: laid.top, w: laid.block.chip.w, h: 53 })
     }
     if (sr.pieces.collection && d.collection) {
       next()
       const c = d.collection
       out.focusables.push({ id: 'collection', kind: 'collection', row: row++, x: 0, y, w: 1162, h: 83, data: c })
-      out.blocks.push({ k: 'banner', x: 0, y, w: 1162, h: 83, r: 12, color: '#181818ff', bw: 3, bc: '#ffffff1f' })
+      out.blocks.push({ k: 'banner', x: 0, y, w: 1162, h: 83, r: 12, color: rgba(theme().surface, 1), bw: 3, bc: theme().os(0.12) })
       // The art and its scrim draw under the icons, in a pair of their own.
       out.scrim = { x: 3, y: y + 3, src: c.backdropPath ? seerrApi.getImageUrl(c.backdropPath, 'w780') : '' }
       out.imgs.push({ k: 'bannerIcon', x: 31, y: y + 27.5, w: 28, h: 28, src: 'icons/d/watchlist.webp', r: 0, fit: 'contain', color: '#ffffffff' })
@@ -69,82 +83,28 @@ export const seerrTabLayout = (tab) => {
       out.imgs.push({ k: 'bannerChevron', x: 1162 - 31 - 24, y: y + 29.5, w: 24, h: 24, src: 'icons/d/chevronRight.webp', r: 0, fit: 'contain', color: ACCENT })
       y += 83
     }
-    if (sr.pieces.facts) {
+    if (sr.pieces.facts || sr.pieces.streaming) {
       next()
-      const facts = buildMediaFacts(d, sr.mediaType)
-      const lines = []
-      for (let i = 0; i < facts.length; i += 3) lines.push(facts.slice(i, i + 3))
-      const top = y
-      let ly = y + 15
-      const box = { k: 'facts', x: 0, y: top, w: 1142, h: 0, r: 10, color: '#ffffff0f', bw: 1, bc: '#ffffff1f' }
-      out.blocks.push(box)
-      lines.forEach((line, li) => {
-        if (li) {
-          ly += 10
-          out.blocks.push({ k: `rule${li}`, x: 21, y: ly, w: 1100, h: 1, r: 0, color: '#ffffff1a', bw: 0, bc: NONE })
-          ly += 11
-        }
-        line.forEach((f, ci) => {
-          const x = 21 + ci * 378
-          if (ci) out.blocks.push({ k: `sep${li}-${ci}`, x: x - 17, y: ly + 18, w: 1, h: 32, r: 0, color: '#ffffff1a', bw: 0, bc: NONE })
-          text(`fl${li}-${ci}`, x, ly, f.label, 14, 'medium', '#ffffff99')
-          text(`fv${li}-${ci}`, x, ly + 36, f.value, 16, 'bold', '#ffffffff')
-        })
-        ly += 69
-      })
-      box.h = ly + 15 - top
-      out.focusables.push({ id: 'facts', kind: 'facts', row: row++, x: 0, y: top, w: 1142, h: box.h })
-      y = top + box.h
+      const laid = put({ facts: sr.pieces.facts, streaming: sr.pieces.streaming })
+      const box = laid && laid.block.list.rects.find((r) => r.k === 'facts')
+      if (box) out.focusables.push({ id: 'facts', kind: 'facts', row: row++, x: 0, y: laid.top + box.y, w: box.w, h: box.h })
     }
-    if (sr.pieces.streaming) {
-      next()
-      const top = y
-      const box = { k: 'streaming', x: 0, y: top, w: 1142, h: 0, r: 10, color: '#ffffff0f', bw: 1, bc: '#ffffff1f' }
-      out.blocks.push(box)
-      text('streamLabel', 21, y + 15, $L('Streaming on'), 14, 'medium', '#ffffff99')
-      let px = 21
-      let py = y + 15 + 33 + 10
-      let rowH = 0
-      sr.streamingProviders.forEach((p, i) => {
-        if (px + 92 > 21 + 1100) {
-          px = 21
-          py += rowH + 10
-          rowH = 0
-        }
-        out.imgs.push({ k: `sl${i}`, x: px + 14, y: py, w: 64, h: 64, src: seerrApi.getImageUrl(p.logoPath, 'w92'), r: 12, fit: 'cover', color: '#ffffffff' })
-        const names = wrapLines(p.name || '', 14, 'bold', 92)
-        names.forEach((n, j) =>
-          out.texts.push({
-            k: `sn${i}-${j}`,
-            x: px + (92 - textWidth(n, 14, 'bold')) / 2,
-            y: py + 70 + j * 16.8 + cssShift(14),
-            t: n,
-            size: 14,
-            font: fontFor(n, 'bold'),
-            color: '#ffffffff',
-            lh: 16.8,
-          }),
-        )
-        rowH = Math.max(rowH, 70 + names.length * 16.8)
-        px += 92 + 20
-      })
-      box.h = py + rowH + 10 + 15 - top
-      y = top + box.h
-    }
-    const perRow = Math.max(1, Math.floor((width + GAP_X) / (CARD.w + GAP_X)))
+    // The cards shrink a little when that fits one more of them across the row.
+    const { cols: perRow, w: cardW, scale } = gridColumns(width, CARD.w, GAP_X)
+    const cardH = Math.round(CARD.h * scale)
     let idx = 0
     const grid = (title, cards) => {
       if (!cards || !cards.length) return
       next()
-      text(`h-${title}`, 0, y, title, 24, 'bold', '#ffffffff', 29)
-      y += 29 + 12
+      text(`h-${title}`, 0, y, title, 24, 'bold', theme().accentTitles ? theme().accent : theme().onSurface, 29)
+      y += 29 + ROW_TITLE_GAP
       for (let start = 0; start < cards.length; start += perRow) {
         if (start) y += GAP_Y
         const line = cards.slice(start, start + perRow)
         // A row is as tall as its tallest card with its caption.
-        const h = Math.max(...line.map((c) => CARD.h + captionHeight(c)))
+        const h = Math.max(...line.map((c) => cardH + captionHeight(c)))
         line.forEach((c, col) => {
-          const cell = { k: `c${idx}`, id: `c${idx}`, kind: 'card', row, x: col * (CARD.w + GAP_X), y, w: CARD.w, h, idx, raw: c }
+          const cell = { k: `c${idx}`, id: `c${idx}`, kind: 'card', row, col, x: col * (cardW + GAP_X), y, w: cardW, h, cardH, scale, idx, raw: c }
           out.cells.push(cell)
           out.focusables.push(cell)
           idx++
@@ -162,9 +122,10 @@ export const seerrTabLayout = (tab) => {
 export default function SeerrTab(props) {
   const [cur, setCur] = createSignal(0)
   const [focused, setFocused] = createSignal(false)
-  const t = () => props.tokens || { focus: '#00a4dcff', accent: '#00a4dcff' }
+  const t = () => props.tokens || { focus: theme().accent, accent: theme().accent }
   const ink = (c) => (c === ACCENT ? t().accent : c)
-  const look = createMemo(() => ({ ...homeLook({ ...cardSettings(), homeRowsStyle: 'v1' }), plain: true }))
+  // A focused card keeps its size in Details, whatever Home does with its own.
+  const look = createMemo(() => ({ ...homeLook({ ...cardSettings(), homeRowsStyle: 'v1' }), plain: true, zoom: false }))
   const laid = createMemo(() => (props.tab && props.tab.laid) || seerrTabLayout(props.tab))
   const blocks = byKey(() => laid().blocks, GONE)
   const texts = byKey(() => laid().texts, GONE)
@@ -181,6 +142,7 @@ export default function SeerrTab(props) {
     return f && (f.kind === 'collection' || f.kind === 'facts') ? f : null
   }
   const chipOn = () => Boolean(focusItem() && focusItem().kind === 'chips')
+  const chipLook = () => seerrChipLook(chipOn())
   const isCard = createSelector(() => {
     const f = focusItem()
     return f && f.kind === 'card' ? f.id : ''
@@ -188,7 +150,7 @@ export default function SeerrTab(props) {
 
   const notify = () => {
     const f = laid().focusables[cur()]
-    if (f && props.onCellFocus) props.onCellFocus({ y: f.y, h: f.h, kind: f.kind === 'card' ? 'card' : 'info', cardH: CARD.h, idx: cur() })
+    if (f && props.onCellFocus) props.onCellFocus({ y: f.y, h: f.h, kind: f.kind === 'card' ? 'card' : 'info', cardH: f.cardH || CARD.h, idx: cur() })
   }
   const step = (dRow, dCol) => {
     const list = laid().focusables
@@ -196,7 +158,7 @@ export default function SeerrTab(props) {
     if (!f) return false
     let target = null
     if (dCol) {
-      target = list.find((x) => x.row === f.row && x.kind === 'card' && x.x === f.x + dCol * (CARD.w + GAP_X)) || null
+      target = list.find((x) => x.row === f.row && x.kind === 'card' && x.col === f.col + dCol) || null
     } else {
       list
         .filter((x) => x.row === f.row + dRow)
@@ -252,7 +214,6 @@ export default function SeerrTab(props) {
         return true
       }}
     >
-      <view alpha={chipOn() ? 1 : 0} width={props.tab ? props.tab.w : 0} height={53} borderRadius={26.5} color="#4b5563ff" />
       <view>
         <For each={blocks.keys()}>
           {(k) => (
@@ -262,9 +223,12 @@ export default function SeerrTab(props) {
               width={blocks.at(k).w}
               height={blocks.at(k).h}
               borderRadius={blocks.at(k).r}
-              color={blocks.at(k).color}
-              border={blocks.at(k).bw ? { width: blocks.at(k).bw, color: hex(blocks.at(k).bc) } : undefined}
-              alpha={blocks.at(k).chip && chipOn() ? 0 : 1}
+              color={blocks.at(k).chip ? chipLook().color : blocks.at(k).color}
+              border={
+                blocks.at(k).chip
+                  ? chipLook().bw ? { width: chipLook().bw, color: hex(chipLook().bc) } : undefined
+                  : blocks.at(k).bw ? { width: blocks.at(k).bw, color: hex(blocks.at(k).bc) } : undefined
+              }
             />
           )}
         </For>
@@ -328,7 +292,7 @@ export default function SeerrTab(props) {
         <For each={cells.keys()}>
           {(k) => {
             const c = () => cells.at(k)
-            const model = createMemo(() => classicCard(c().raw, c().idx, { s: cardSettings(), cardType: 'portrait', imageType: 'poster', plain: true }))
+            const model = createMemo(() => classicCard(c().raw, c().idx, { s: cardSettings(), cardType: 'portrait', imageType: 'poster', plain: true, scale: c().scale || 1 }))
             return (
               <view x={c().x} y={c().y}>
                 <ClassicCard card={model()} focused={isCard(c().id)} look={look()} />

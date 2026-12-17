@@ -553,7 +553,7 @@
     "Show Genres Button": "ਸ਼ੈਲੀਆਂ ਬਟਨ ਦਿਖਾਓ",
     "Show Genres rows in Home Sections.": "ਹੋਮ ਭਾਗਾਂ ਵਿੱਚ ਸ਼ੈਲੀ ਕਤਾਰਾਂ ਦਿਖਾਓ।",
     "Show Less": "ਘੱਟ ਦਿਖਾਓ",
-    "Show Libraries in Toolbar": "ਟੂਲਬਾਰ ਵਿੱਚ ਲਾਇਬ੍ਰੇਰੀਆਂ ਦਿਖਾਓ",
+    "Show Libraries Button": "ਟੂਲਬਾਰ ਵਿੱਚ ਲਾਇਬ੍ਰੇਰੀਆਂ ਦਿਖਾਓ",
     "Show MDBList and TMDB ratings": "MDBList ਅਤੇ TMDB ਰੇਟਿੰਗ ਦਿਖਾਓ",
     "Show Media Details": "ਮੀਡੀਆ ਵੇਰਵੇ ਦਿਖਾਓ",
     "Show More": "ਹੋਰ ਦਿਖਾਓ",
@@ -1027,5 +1027,16 @@
     "Unavailable": "ਅਣਉਪਲਬਧ",
     "Recently Released Episodes": "ਹਾਲ ਹੀ ਵਿੱਚ ਜਾਰੀ ਐਪੀਸੋਡ",
     "Date Added (Newest First)": "ਸ਼ਾਮਲ ਕਰਨ ਦੀ ਮਿਤੀ (ਸਭ ਤੋਂ ਨਵੀਂ ਪਹਿਲਾਂ)",
-    "Date Added (Oldest First)": "ਸ਼ਾਮਲ ਕਰਨ ਦੀ ਮਿਤੀ (ਸਭ ਤੋਂ ਪੁਰਾਣੀ ਪਹਿਲਾਂ)"
+    "Date Added (Oldest First)": "ਸ਼ਾਮਲ ਕਰਨ ਦੀ ਮਿਤੀ (ਸਭ ਤੋਂ ਪੁਰਾਣੀ ਪਹਿਲਾਂ)",
+    "Go to Album": "ਐਲਬਮ 'ਤੇ ਜਾਓ",
+    "Go to Artist": "ਕਲਾਕਾਰ 'ਤੇ ਜਾਓ",
+    "This theme couldn't be loaded.": "ਇਹ ਥੀਮ ਲੋਡ ਨਹੀਂ ਹੋ ਸਕੀ।",
+    "Syncing playback to {groupName}": "{groupName} ਨਾਲ ਪਲੇਬੈਕ ਸਿੰਕ ਹੋ ਰਿਹਾ ਹੈ",
+    "SyncPlay Group": "SyncPlay ਸਮੂਹ",
+    "Options": "ਵਿਕਲਪ",
+    "Replay": "ਦੁਬਾਰਾ ਚਲਾਓ",
+    "Born {date}": "ਜਨਮ {date}",
+    "Died {date}": "ਮੌਤ {date}",
+    "Age {age}": "ਉਮਰ {age}",
+    "Track {number}": "ਟਰੈਕ {number}"
 }

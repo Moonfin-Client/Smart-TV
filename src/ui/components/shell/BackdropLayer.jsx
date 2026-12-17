@@ -1,9 +1,11 @@
 import { Show, createEffect, createMemo, createSignal, on, onCleanup } from 'solid-js'
+import { getRenderer } from '@solidtv/solid'
 import { serverBlurredUrl } from '../../../utils/serverBlur.js'
 import { scrimSrc } from '../../../utils/scrimImage.js'
 import { theme } from '../../theme.js'
-import { rgbTriplet } from '../../themeColor.js'
+import { hex, rgbTriplet } from '../../themeColor.js'
 import { shownColor } from './pageColor.js'
+import { backdropFill } from './backdropFill.js'
 
 // Two layers that cross fade to the focused title's backdrop half a second after focus settles,
 // placed full screen, in the top right corner or along the top, under the theme's scrim. The corner
@@ -15,7 +17,8 @@ import { shownColor } from './pageColor.js'
 // Home also passes `bg` and `scrim` (the page color and the scrim, the theme's by default),
 // `instant` to show the picture at once for a copy joining one already showing it, and `flat`: the
 // page color under the scrim as one opaque color, which the backdrop then draws itself, as one
-// layer where the page and the scrim were two.
+// layer where the page and the scrim were two. `fill`, for a backdrop that covers the whole screen
+// with no video under it, hands those layers to the canvas's clear (backdropFill.js).
 const DEBOUNCE_MS = 500
 // The edge fade's stops, as the cover's strength at each offset.
 const FADE = [[0, 1], [0.12, 0.85], [0.3, 0.5], [0.48, 0.15], [0.6, 0], [1, 0]]
@@ -100,10 +103,12 @@ export default function BackdropLayer(props) {
     setPending('')
   }
 
+  const picture = createMemo(() => !!(a() || b()))
+
   // Page color over the page draws nothing, so the covers wait for a first picture. Carousel and
   // Modern rows never show one, and the two covers were a screen of fill on every frame.
   const covers = createMemo(() => {
-    if (!a() && !b()) return []
+    if (!picture()) return []
     const rgb = rgbTriplet(bg())
     const bx = box()
     if (props.placement === 'corner') {
@@ -115,12 +120,20 @@ export default function BackdropLayer(props) {
     if (props.placement === 'top') return [{ x: 0, y: 0, w: 1920, h: 540, src: fadeSrc('top', rgb) }]
     return []
   })
-  const picture = () => !!(a() || b())
+
+  const look = createMemo(() =>
+    backdropFill({ fill: props.fill, flat: props.flat, picture: picture(), cover: box() === BOXES.fullScreen, bg: bg(), scrim: scrim() }),
+  )
+  createEffect(() => {
+    if (!look().clear) return
+    getRenderer().setClearColor(hex(look().clear))
+    onCleanup(() => getRenderer().setClearColor(0))
+  })
 
   return (
     <view width={1920} height={1080}>
       <view>
-        <Show when={props.flat && picture()}>
+        <Show when={props.flat && picture() && !look().clear}>
           <view width={1920} height={1080} color={bg()} />
         </Show>
       </view>
@@ -132,6 +145,7 @@ export default function BackdropLayer(props) {
         height={layer().h}
         src={a()}
         textureOptions={COVER}
+        color={look().tint}
         alpha={shown() && showA() ? 1 : 0}
         transition={{ alpha: CROSS }}
       />
@@ -142,6 +156,7 @@ export default function BackdropLayer(props) {
         height={layer().h}
         src={b()}
         textureOptions={COVER}
+        color={look().tint}
         alpha={shown() && !showA() ? 1 : 0}
         transition={{ alpha: CROSS }}
       />
@@ -156,11 +171,11 @@ export default function BackdropLayer(props) {
         </Show>
       </view>
       <view>
-        <Show when={props.placement === 'top'}>
+        <Show when={props.placement === 'top' && picture()}>
           <view y={540} width={1920} height={540} color={bg()} />
         </Show>
       </view>
-      <view width={1920} height={1080} color={props.flat && !picture() ? props.flat : scrim()} />
+      <view width={1920} height={1080} color={props.flat && !picture() ? props.flat : scrim()} alpha={look().scrim ? 1 : 0} />
     </view>
   )
 }

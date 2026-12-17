@@ -1,7 +1,7 @@
-// One index.html that boots either build: the modern classic-script bundle on an engine that
-// parses the newest syntax it may hold, the legacy SystemJS ES5 bundle everywhere else. A TV app
-// runs from file://, where Chrome won't load a module script, so module/nomodule can't pick, and
-// the chosen bundle's tags are written in by a classic script instead.
+// One index.html that boots either build: the modern bundle on an engine that parses the newest
+// syntax it may hold, the legacy ES5 bundle everywhere else. A TV app runs from file://, where
+// Chrome won't load a module script, so module/nomodule can't pick, and the chosen bundle's tags
+// are written in by a classic script instead.
 
 // The modern bundle targets chrome98, and the newest syntax that leaves in it is a class static
 // block (Chrome 94, Tizen 7 and webOS 23). An engine without it stops at a SyntaxError here, ahead
@@ -13,19 +13,12 @@ export const MODERN_PROBE = '<script>(class{static{window.__moonfinModern=1}})</
 // loader in scripts/ota keeps its releases under other names.
 const DROP_OTA = `<script>try{if(localStorage.getItem('moonfin_ota_installed')!==null){indexedDB.deleteDatabase('moonfin_ota');['moonfin_ota_ready','moonfin_ota_pending','moonfin_ota_bad','moonfin_ota_installed'].forEach(function(k){localStorage.removeItem(k)})}}catch(e){}</script>`
 
-// Every script tag in the legacy page's body: polyfills, the SystemJS entry and the Chrome 38
-// Symbol fix, in the order they have to run.
-const legacyTags = (html) => {
+// Every script tag in a build's body, in the order they have to run.
+const scriptTags = (html, bundle) => {
   const body = html.slice(html.indexOf('<div id="app"></div>'))
   const tags = body.match(/<script\b[^>]*>[\s\S]*?<\/script>/g) || []
-  if (!tags.some((t) => /vite-legacy-entry/.test(t))) throw new Error('legacy index.html has no SystemJS entry')
+  if (!tags.some((t) => /vite-legacy-entry/.test(t))) throw new Error(`${bundle} index.html has no SystemJS entry`)
   return tags.map((t) => t.replace(/ (crossorigin|nomodule)(="[^"]*")?/g, '')).join('')
-}
-
-const modernTag = (html) => {
-  const found = html.match(/<script defer src="([^"]+)"><\/script>/g) || []
-  if (found.length !== 1) throw new Error(`modern index.html should have one deferred bundle, found ${found.length}`)
-  return found[0].replace('<script defer src=', '<script src=')
 }
 
 // document.write keeps the tags parser-inserted, so they run in order like the markup they replace.
@@ -36,7 +29,7 @@ const bootScript = (modern, legacy) => {
 }
 
 // Both bundles' script tags, as the boot script writes them.
-export const bootTags = (legacyHtml, modernHtml) => ({ legacy: legacyTags(legacyHtml), modern: modernTag(modernHtml) })
+export const bootTags = (legacyHtml, modernHtml) => ({ legacy: scriptTags(legacyHtml, 'legacy'), modern: scriptTags(modernHtml, 'modern') })
 
 // boot stands in for the boot script, in a package whose update loader picks the bundle instead.
 export const combine = (legacyHtml, modernHtml, { headFirst = '', boot = '' } = {}) => {

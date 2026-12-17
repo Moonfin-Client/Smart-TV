@@ -2,17 +2,21 @@
 // draws and the focus zones it moves through, top to bottom.
 import $L from '../../../services/i18n.js'
 import { fontFor, uiFont } from '../../../ui/text.js'
-import { textWidth, wrapLines } from '../../../ui/components/details/measure.js'
-import { formatDetailReleaseDate } from '../../../utils/dateFormat.js'
+import { overviewBox, taglineBlock, textWidth, wrapLines } from '../../../ui/components/details/measure.js'
 import { formatDuration, getImageUrl } from '../../../utils/helpers.js'
 import { personDateLines } from '../../../utils/personCredits.js'
 import { offersFavorite } from '../personFavorite.js'
+import { isSeerrOnlyItem } from '../../../utils/seerrTarget.js'
 import { contrastRatio } from '../../../theme/themeSpec.js'
 import { hidesMediaDescription } from '../detailsMedia.js'
+import { borrowedBackdropUrl } from '../detailsBackdropCycle.js'
 import { ratingsRow } from '../modern/hero.js'
-import { PAD_BOTTOM, PAD_TOP, badgeDot, collapse, img, layoutButtons, list, poster, rect, text } from './layout.js'
+import { PAD_BOTTOM, PAD_TOP, badgeDot, collapse, img, layoutButtons, layoutMetadata, list, metadataCells, overviewH, poster, rect, seasonMetaLine, text } from './layout.js'
 import { classicActions } from './actions.js'
-import { compactAnimePills, mediaRowFor, scrollRowFor, thumbEntries } from './sections.js'
+import { castRow, compactAnimePills, mediaRowFor, scrollRowFor, similarRow, thumbEntries } from './sections.js'
+import { theme } from '../../../ui/theme.js'
+import { episodeNumberText } from '../../../utils/episodeLabel.js'
+import { ROW_GAP } from '../rowSpacing.js'
 
 const VIEW_H = 1080
 const BULLET = '•'
@@ -65,30 +69,38 @@ const sideHeader = (out, d, t, column) => {
   return PAD_TOP + headerH
 }
 
-// The season screen: the season's poster and facts, its action tiles, then every episode as a wide row.
+// The season screen: the season's poster, facts, tagline and overview, its action tiles, every episode
+// as a wide row, then the facts strip, extras, cast and More Like This.
 export const paintSeason = (comp, d) => {
   const t = comp.tokens
   const it = d.item
   const L = d.lists
   const out = list()
   const episodes = L.episodes
+  let ov = null
   const bottom = sideHeader(out, d, t, (o, x0, top, w) => {
     let y = top
     if (it.SeriesName) {
-      text(o, 'series', x0, y, it.SeriesName, 22, 'medium', '#ffffff99')
+      text(o, 'series', x0, y, it.SeriesName, 22, 'medium', theme().os(0.6))
       y += 33
     }
     const lines = wrapLines(it.Name || '', 48, 'bold', w)
     lines.forEach((ln, i) => text(o, `title${i}`, x0, y + i * 55.2, ln, 48, 'bold', t.onSurface, { lh: 55.2 }))
     y += lines.length * 55.2
-    const facts = []
-    const releaseDate = formatDetailReleaseDate(it, { showFullDate: Boolean(d.settings?.detailShowFullDate), dateFormat: d.settings?.dateFormat })
-    if (releaseDate) facts.push({ text: releaseDate })
-    if (it.OfficialRating) facts.push({ text: it.OfficialRating, badge: true })
-    facts.push({ text: `${episodes.length} ${episodes.length !== 1 ? $L('Episodes') : $L('Episode')}` })
-    if (it.Genres && it.Genres.length) facts.push({ text: it.Genres.slice(0, 3).join(' • ') })
-    y += 4 + bulletLine(o, 'facts', facts, x0, y + 4, t)
+    // The facts follow the Metadata Row's order and switches, as on the main screen.
+    const factsH = seasonMetaLine(o, d, x0, y + 4, w, t)
+    if (factsH) y += 4 + factsH
     if (d.ratings.length) y += 4 + ratingsRow(o, d.ratings, x0, y + 4, w, d.ratingStyle, t)
+    if (d.tagline) {
+      const tag = taglineBlock(`“${d.tagline}”`, 20, 28, w)
+      tag.draw(o, x0, y + 9, t.os(0.7))
+      y += 9 + tag.h
+    }
+    if (!d.hideDescription && d.overview) {
+      const box = overviewBox(d.overview, 20, w, 4, Boolean(d.overviewExpanded))
+      ov = { show: true, x: x0, y: y + 12, text: d.overview, font: fontFor(d.overview), box }
+      y += 12 + overviewH(box, Boolean(d.overviewExpanded))
+    }
     return y + 8 - top
   })
   let y = bottom + 48
@@ -105,20 +117,15 @@ export const paintSeason = (comp, d) => {
     const thumb = ep.ImageTags && ep.ImageTags.Primary ? getImageUrl(d.server, ep.Id, 'Primary', { maxWidth: 400, quality: 80 }) : ''
     const h = (thumb ? 197 : 190) + 2
     const runtime = ep.RunTimeTicks ? formatDuration(ep.RunTimeTicks) : ''
-    const rating = L.episodeRatings && L.episodeRatings[ep.IndexNumber] != null ? Number(L.episodeRatings[ep.IndexNumber]).toFixed(1) : ''
     const overview = ep.Overview && !hidesMediaDescription(ep, d.settings) ? ep.Overview : ''
     const ud = ep.UserData || {}
-    const rateW = rating ? 17 + textWidth(rating, 14) : 0
     const runW = runtime ? textWidth(runtime, 16) : 0
-    // The meta runs right-aligned and 10px apart: runtime, rating, then the compact anime markers.
+    // The runtime runs right-aligned at the card's edge, then the compact anime markers 10px on, so it
+    // lines up from one card to the next.
     const anime = compactAnimePills(d.anime && d.anime.series, ep)
-    // The text column takes only the width its widest line asks, so a short overview pulls the
-    // meta in from the card's edge.
-    const num = `${$L('Episode')} ${ep.IndexNumber || '?'}`.toUpperCase()
-    const textW = d.contentW - 2 - 340 - 20
-    const metaW = [runW, rateW, anime.w].filter(Boolean).reduce((sum, w, j) => sum + (j ? 10 : 0) + w, 0)
-    const bodyW = Math.min(textW, Math.max(textWidth(num, 16, 'bold') + 0.5 * num.length + metaW, textWidth(ep.Name || '', 24, 'bold'), overview ? textWidth(overview, 20) : 0))
-    const right = 1 + 340 + 20 + bodyW
+    const num = `${$L('Episode')} ${episodeNumberText(ep) || '?'}`.toUpperCase()
+    const textW = d.contentW - 2 - 340 - 40
+    const right = d.contentW - 20
     const metaRight = right - (anime.w ? anime.w + 10 : 0)
     rows.push({
       k: `sep${i}-${ep.Id}`, kind: 'seasonEp', title: '', x: d.left, y, h, cardsY: 0, clipX: 0, clipW: d.contentW, mode: 'none', entry: 0, container: false,
@@ -126,7 +133,7 @@ export const paintSeason = (comp, d) => {
         k: `se${i}`, kind: 'seasonEp', idx: 0, x: 0, w: d.contentW, h, cardH: h, item: ep, thumb, thumbH: h - 2,
         num, name: ep.Name || '', nameFont: fontFor(ep.Name || '', 'bold'),
         overview, overviewFont: fontFor(overview), textW,
-        runtime, runX: metaRight - (rating ? rateW + 10 : 0) - runW, rating, rateX: metaRight - rateW,
+        runtime, runX: metaRight - runW,
         progress: Math.min(100, ud.PlayedPercentage || 0) / 100, played: !!ud.Played, fav: !!ud.IsFavorite,
         pills: anime.pills, pillsX: right - anime.w, pillsY: 19 - 23.5 / 2,
       }],
@@ -134,16 +141,25 @@ export const paintSeason = (comp, d) => {
     y += h + 12
   })
   if (episodes.length) y -= 12
-  if (d.extras.length) {
-    const r = scrollRowFor('extras', 'chapter', $L('Extras'), thumbEntries('ex', 'extra', d.extras, d.server), 16)
+  // What sits under the episodes waits for them, so it doesn't land first and take the first focus.
+  const more = []
+  if (L.playListsLoaded) {
+    const facts = metadataCells(it, d.showsSection('crew'), d.showsSection('studios'))
+    if (facts.length) y += ROW_GAP + layoutMetadata(out, facts, d.left, d.contentW, y + ROW_GAP)
+    if (d.extras.length) more.push(scrollRowFor('extras', 'chapter', $L('Extras'), thumbEntries('ex', 'extra', d.extras, d.server), 16))
+    if (d.cast.length) more.push(castRow(d.cast, d.server))
+    if (d.similar.length) more.push(similarRow(d.similar, d.settings))
+  }
+  more.forEach((r) => {
+    y += ROW_GAP
     r.x = d.left
     r.y = y
     r.clipW = d.contentW + 40
     rows.push(r)
     y += r.h
-  }
-  const zones = (buttons.length ? [{ kind: 'actions' }] : []).concat(rows.map((r, i) => ({ kind: 'row', i })))
-  return { out, buttons, rows, zones, contentH: Math.max(VIEW_H, y + PAD_BOTTOM) }
+  })
+  const zones = (ov && ov.box.canToggle ? [{ kind: 'overview' }] : []).concat(buttons.length ? [{ kind: 'actions' }] : [], rows.map((r, i) => ({ kind: 'row', i })))
+  return { out, ov, buttons, rows, zones, contentH: Math.max(VIEW_H, y + PAD_BOTTOM) }
 }
 
 // The person screen: the round photo, the name and dates, the biography that opens on Enter, Favorite
@@ -161,16 +177,17 @@ const personHead = (comp, d) => {
   const out = list()
   const st = comp._person
   const left = d.left
-  // The photo: 220 round inside a 3px ring in the focus color, with 6px under it. Neon Pulse rings it in
-  // pink and trades the shadow for a pink glow.
-  const shadow = t.neon ? { color: '#ff2e9233', x: 0, y: 0, blur: 14, spread: 0 } : { color: '#00000080', x: 0, y: 8, blur: 32, spread: 0 }
+  // The photo: 220 round inside a 3px ring in the focus color, with 6px under it. An edge-glow theme
+  // rings it in its accent and trades the shadow for an accent glow.
+  const shadow = t.edgeGlow ? { color: t.accentA(0.2), x: 0, y: 0, blur: 14, spread: 0 } : { color: '#00000080', x: 0, y: 8, blur: 32, spread: 0 }
   rect(out, { k: 'photoShadow', x: left, y: PAD_TOP, w: 226, h: 226, r: 113, color: '#00000001', shadow })
-  if (it.ImageTags && it.ImageTags.Primary) img(out, { k: 'photo', x: left + 3, y: PAD_TOP + 3, w: 220, h: 220, r: 110, src: getImageUrl(d.server, it.Id, 'Primary', { maxHeight: 450, quality: 90 }) })
+  const photo = it.ImageTags && it.ImageTags.Primary ? getImageUrl(d.server, it.Id, 'Primary', { maxHeight: 450, quality: 90 }) : it._externalPosterUrl
+  if (photo) img(out, { k: 'photo', x: left + 3, y: PAD_TOP + 3, w: 220, h: 220, r: 110, src: photo })
   else {
     rect(out, { k: 'photoPh', x: left + 3, y: PAD_TOP + 3, w: 220, h: 220, r: 110, color: t.os(0.08) })
     img(out, { k: 'photoIcon', x: left + 81, y: PAD_TOP + 81, w: 64, h: 64, src: 'icons/cls_person.webp', color: t.os(0.25) })
   }
-  rect(out, { k: 'photoRing', x: left, y: PAD_TOP, w: 226, h: 226, r: 113, color: '#00000001', bw: 3, bc: t.neon ? '#ff2e9273' : t.focus })
+  rect(out, { k: 'photoRing', x: left, y: PAD_TOP, w: 226, h: 226, r: 113, color: '#00000001', bw: 3, bc: t.edgeGlow ? t.accentA(0.45) : t.focus })
 
   const x0 = left + 220 + 40
   const w = d.contentW - 260
@@ -198,8 +215,7 @@ const personHead = (comp, d) => {
   const bio = d.showsSection('biography') && it.Overview ? it.Overview.replace(/\s+/g, ' ').trim() : ''
   if (bio) {
     y += collapse(mb, 8)
-    const all = wrapLines(bio, 20, 'regular', w - 24)
-    const shown = st.expanded ? all.length : Math.min(3, all.length)
+    const shown = wrapLines(bio, 20, 'regular', w - 24, st.expanded ? 0 : 3).length
     const h = 8 + shown * 29 + 4 + 33 + 8
     comp.personOv = { show: true, x: x0, y, w, h, text: bio, font: fontFor(bio), lines: st.expanded ? 0 : 3, hint: st.expanded ? $L('Less') : $L('More'), hintY: 8 + shown * 29 + 4 }
     ovZone = { kind: 'personOv' }
@@ -220,17 +236,15 @@ const personHead = (comp, d) => {
     px += pw + 16
   }
   const fav = Boolean(it.UserData && it.UserData.IsFavorite)
-  if (offersFavorite(true, d.server)) actionPill('favorite', 'icons/d/favorite.webp', fav ? $L('Favorited') : $L('Favorite'))
+  // A person only Seerr knows isn't in the library to favorite
+  if (offersFavorite(true, d.server) && !isSeerrOnlyItem(it)) actionPill('favorite', 'icons/d/favorite.webp', fav ? $L('Favorited') : $L('Favorite'))
   actionPill('personDisplay', 'icons/d/tune.webp', $L('Display'))
   y += 55
   const headerBottom = Math.max(PAD_TOP + 232, y)
 
-  // A backdrop from somewhere in the filmography, picked once.
+  // A backdrop from somewhere in the filmography, picked once it has one.
   const film = d.filmography || { movies: [], series: [], guestAppearances: [], musicVideos: [] }
-  if (st.bg === null) {
-    const pool = film.movies.concat(film.series).filter((f) => f.ImageTags && f.ImageTags.Backdrop)
-    st.bg = pool.length ? getImageUrl(d.server, pool[Math.floor(Math.random() * pool.length)].Id, 'Backdrop', { maxWidth: 1920 }) : ''
-  }
+  if (!st.bg) st.bg = borrowedBackdropUrl(d.server, film.movies.concat(film.series))
   comp.randomBg = st.bg
   return { d, out, pills, ovZone, headerBottom, film }
 }
@@ -304,7 +318,7 @@ export const paintPlaylist = (comp, d) => {
       y += 4 + 33
     }
     if (it.Overview) {
-      const ov = wrapLines(it.Overview, 20, 'regular', w).slice(0, 4)
+      const ov = wrapLines(it.Overview, 20, 'regular', w, 4)
       ov.forEach((ln, i) => text(o, `ov${i}`, x0, y + 4 + i * 28, ln, 20, 'regular', t.os(0.8), { lh: 28 }))
       y += 4 + ov.length * 28
     }
@@ -332,8 +346,8 @@ export const paintPlaylist = (comp, d) => {
     const active = Boolean(extra.active)
     pills.push({
       id, x: px, y, w: pw, h: 37, r: 20, label: shown, font: pillFont, size: 16, tx: 19, ty: 3,
-      bg: active ? t.accentA(0.22) : '#ffffff14', bgOn: t.accent, bd: active ? t.accent : '#ffffff1f', bdOn: t.accent,
-      ink: active ? '#ffffffff' : '#ffffffd9', inkOn: '#ffffffff', scaleOn: 1.04, badge: extra.badge || '', bw: badgeW, bx: pw - 19 - badgeW,
+      bg: active ? t.accentA(0.22) : theme().os(0.08), bgOn: t.accent, bd: active ? t.accent : theme().os(0.12), bdOn: t.accent,
+      ink: active ? theme().onSurface : theme().os(0.85), inkOn: theme().onSurface, scaleOn: 1.04, badge: extra.badge || '', bw: badgeW, bx: pw - 19 - badgeW,
       badgeFill: t.accent, badgeFillOn: '#ffffffff', badgeInkOn: t.accent,
     })
     px += pw + 12
@@ -360,8 +374,8 @@ export const paintPlaylist = (comp, d) => {
     const icon = filtered ? '\u2298' : '\ud83c\udfb5'
     const mid = d.left + d.contentW / 2
     // The glyph comes from a fallback face, so it gets a taller line to keep its top.
-    text(out, 'emptyIcon', mid - textWidth(icon, 48) / 2, y + 44, icon, 48, 'regular', '#ffffff59', { lh: 72 })
-    text(out, 'empty', mid - textWidth(msg, 20) / 2, y + 120, msg, 20, 'regular', '#ffffffa6')
+    text(out, 'emptyIcon', mid - textWidth(icon, 48) / 2, y + 44, icon, 48, 'regular', theme().os(0.35), { lh: 72 })
+    text(out, 'empty', mid - textWidth(msg, 20) / 2, y + 120, msg, 20, 'regular', theme().os(0.65))
     if (filtered) {
       const label = $L('Clear Filters')
       const w = 2 + 48 + textWidth(label, 16, 'bold')
@@ -383,12 +397,12 @@ export const paintPlaylist = (comp, d) => {
       cells: [{
         k: `t${i}`, kind: 'track', idx: 0, x: 0, w: d.contentW, h, cardH: h, item: tr, num: String(i + 1), thumb, name: tr.Name || '', nameFont: fontFor(tr.Name || '', 'medium'),
         sub: sub.join('\n'), subFont: fontFor(sub.join(' ')), infoX: thumb ? 140 : 68, infoW: d.contentW - (thumb ? 140 : 68) - 16 - (ordered ? 28 : 0) - 66,
-        dur, durX: d.contentW - 16 - (ordered ? 28 : 0), ordered, upInk: i === 0 ? '#ffffff26' : '#ffffff80', downInk: i === tracks.length - 1 ? '#ffffff26' : '#ffffff80',
+        dur, durX: d.contentW - 16 - (ordered ? 28 : 0), ordered, upInk: i === 0 ? theme().os(0.15) : theme().os(0.5), downInk: i === tracks.length - 1 ? theme().os(0.15) : theme().os(0.5),
       }],
     })
     y += h
   })
-  const zones = [{ kind: 'actions' }, { kind: 'pills', ref: 'pillsA', passed: true }, { kind: 'pills', ref: 'pillsB' }].concat(rows.map((r, i) => ({ kind: 'row', i })))
+  const zones = [{ kind: 'actions' }, { kind: 'pills', ref: 'pillsA' }, { kind: 'pills', ref: 'pillsB' }].concat(rows.map((r, i) => ({ kind: 'row', i })))
   return { out, buttons: btn.placed, rows, pillsA: pills, pillsB: clear, zones, contentH: Math.max(VIEW_H, y + 32 + PAD_BOTTOM) }
 }
 
@@ -419,7 +433,7 @@ export const paintAudio = (comp, d) => {
       y += Math.max(h, rh) + 12
     }
     if (it.Overview) {
-      const ov = wrapLines(it.Overview, 20, 'regular', infoW).slice(0, 4)
+      const ov = wrapLines(it.Overview, 20, 'regular', infoW, 4)
       ov.forEach((ln, i) => text(o, `ov${i}`, x0, y + i * 28, ln, 20, 'regular', t.os(0.8), { lh: 28 }))
       y += ov.length * 28
     }

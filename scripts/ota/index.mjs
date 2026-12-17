@@ -68,16 +68,15 @@ export const shellHash = (roots, version) => {
 
 const pemBody = (file) => readFileSync(file, 'utf8').replace(/-----[^-]+-----|\s/g, '')
 
-// The legacy tags get the SystemJS fetch hook right before the entry, so a stored release's chunks
-// load from storage.
-const withHook = (legacy) => {
+// Puts the SystemJS fetch hook right before the entry, so a stored release's chunks load from storage.
+const withHook = (tags) => {
   const entry = /<script\b[^>]*\bid="vite-legacy-entry"/
-  if (!entry.test(legacy)) throw new Error('OTA: no legacy entry tag to put the chunk hook before')
+  if (!entry.test(tags)) throw new Error('OTA: no entry tag to put the chunk hook before')
   const hook = readFileSync(join(HERE, 'systemFetch.js'), 'utf8')
     .split('\n')
     .filter((line) => !/^\s*\/\//.test(line))
     .join('\n')
-  return legacy.replace(entry, (tag) => `<script>${hook}</script>${tag}`)
+  return tags.replace(entry, (tag) => `<script>${hook}</script>${tag}`)
 }
 
 // Call it only when otaKey() gave a key. dir is the staged package with index.html holding
@@ -92,7 +91,7 @@ export const applyOta = ({ dir, platform, version, tags, files, extraRoots = [],
   writeFileSync(join(dir, ASSETS_FILE), JSON.stringify(ownAssets))
   const shell = shellHash([[dir, ''], ...extraRoots], version)
   const engines = {
-    modern: { tags: tags.modern, files: files.modern },
+    modern: { tags: withHook(tags.modern), files: files.modern },
     legacy: { tags: withHook(tags.legacy), files: files.legacy },
   }
   const boot = { modern: engines.modern.tags, legacy: engines.legacy.tags }

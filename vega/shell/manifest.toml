@@ -3,7 +3,7 @@ schema-version = 1
 [package]
 title = "Moonfin"
 # version follows package.json, build.mjs keeps it in step
-version = "3.1.1"
+version = "3.2.0"
 id = "org.moonfin.androidtv"
 icon = "@image/icon.png"
 

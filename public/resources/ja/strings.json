@@ -553,7 +553,7 @@
     "Show Genres Button": "ジャンルボタンを表示",
     "Show Genres rows in Home Sections.": "ジャンルの行をホームセクションに表示します。",
     "Show Less": "表示を減らす",
-    "Show Libraries in Toolbar": "ツールバーにライブラリを表示",
+    "Show Libraries Button": "ツールバーにライブラリを表示",
     "Show MDBList and TMDB ratings": "MDBList と TMDB の評価を表示する",
     "Show Media Details": "メディアの詳細を表示",
     "Show More": "もっと見る",
@@ -1027,5 +1027,16 @@
     "Unavailable": "利用不可",
     "Recently Released Episodes": "最近公開されたエピソード",
     "Date Added (Newest First)": "追加日 (新しい順)",
-    "Date Added (Oldest First)": "追加日 (古い順)"
+    "Date Added (Oldest First)": "追加日 (古い順)",
+    "Go to Album": "アルバムに移動",
+    "Go to Artist": "アーティストに移動",
+    "This theme couldn't be loaded.": "このテーマを読み込めませんでした。",
+    "Syncing playback to {groupName}": "{groupName} と再生を同期しています",
+    "SyncPlay Group": "SyncPlay グループ",
+    "Options": "オプション",
+    "Replay": "もう一度再生",
+    "Born {date}": "生誕 {date}",
+    "Died {date}": "没年 {date}",
+    "Age {age}": "{age} 歳",
+    "Track {number}": "トラック {number}"
 }

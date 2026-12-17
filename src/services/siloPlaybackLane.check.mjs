@@ -121,6 +121,34 @@ describe('sessions', () => {
     await playback.reportPlaybackStart({ PlaySessionId: 's2' })
     expect(onSessionPlaying.mock.calls.map(([lane]) => lane.sessionId)).toEqual(['s2'])
   })
+
+  // The start reads the TV's capabilities on Tizen only, so a Tizen 5 set sends its HEVC level.
+  test('a start on Tizen before 6 sends the HEVC level, and webOS reads no capabilities', async () => {
+    const DeviceProfile = {
+      DirectPlayProfiles: [{ Type: 'Video', Container: 'mkv', VideoCodec: 'h264,hevc', AudioCodec: 'aac' }],
+      TranscodingProfiles: [{ Type: 'Video', Protocol: 'hls', Container: 'ts', VideoCodec: 'hevc,h264', AudioCodec: 'aac' }],
+      CodecProfiles: [{ Type: 'Video', Codec: 'hevc', Conditions: [{ Condition: 'LessThanEqual', Property: 'VideoLevel', Value: '153' }] }],
+    }
+    const answers = {
+      'GET /api/v2/playback/capabilities': { ...capabilities, features: ['hls_copy_mpegts_v1'] },
+      'POST /api/v2/playback/start': plan('original_http', 'k1'),
+    }
+    const decodeSent = (calls) => {
+      const start = calls.find((c) => c.path === '/api/v2/playback/start')
+      const body = typeof start.body === 'string' ? JSON.parse(start.body) : start.body
+      return body.client_capabilities.video_decode
+    }
+    const getCapabilities = jest.fn(async () => ({ tizenVersion: 5 }))
+    const tizen = setup(answers, { platform: 'tizen', getCapabilities })
+    await tizen.playback.getPlaybackInfo('movie-1', { DeviceProfile })
+    expect(decodeSent(tizen.calls)).toEqual([{ codec: 'hevc', levels: [153], hardware: true }])
+
+    const webosCapabilities = jest.fn(async () => ({ tizenVersion: 5 }))
+    const webos = setup(answers, { getCapabilities: webosCapabilities })
+    await webos.playback.getPlaybackInfo('movie-1', { DeviceProfile: { ...DeviceProfile, TranscodingProfiles: [{ ...DeviceProfile.TranscodingProfiles[0], Container: 'mp4' }] } })
+    expect(webosCapabilities).not.toHaveBeenCalled()
+    expect(decodeSent(webos.calls)).toEqual(undefined)
+  })
 })
 
 await run('siloPlaybackLane')

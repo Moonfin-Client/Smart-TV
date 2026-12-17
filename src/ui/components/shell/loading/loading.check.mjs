@@ -3,7 +3,7 @@
 // logo crop math.
 import assert from 'node:assert/strict'
 import { POSITION_LAYOUT, SIZE_LAYOUT, SPEED_MULTIPLIER, anchoredAt, bounceAt, bounceStart, bounceStep, facesLeft } from './layout.js'
-import { gradientFrame, sample } from '../saver/gradient.js'
+import { gradientFrame, gradientImages, sample } from '../saver/gradient.js'
 import { logoCrop } from '../saver/logo.js'
 import { trimmedLogo } from '../../../../utils/logoAutocrop.js'
 
@@ -54,6 +54,15 @@ assert.ok(Math.abs(f.orbitScale - 1.12) < 1e-9)
 const d = gradientFrame('moonfin', 6750)
 assert.ok(Math.abs(d.driftX - 0.1848 * 1920) < 1e-6 && Math.abs(d.driftY + 0.1131 * 1080) < 1e-6 && Math.abs(d.driftScale - 1.49) < 1e-9)
 assert.ok(Math.abs(gradientFrame('neonPulse', 3375).flash) < 1e-9)
+// Each screensaver start bakes a palette's three images only the first time, so the scrim cache
+// stops growing. A canvas with no context counts the bakes.
+let bakes = 0
+globalThis.document = { createElement: () => (bakes++, { getContext: () => null }) }
+gradientImages('neonPulse')
+assert.equal(bakes, 3)
+gradientImages('neonPulse')
+assert.equal(bakes, 3)
+delete globalThis.document
 
 // The crop read back from autocrop's style is the one it was built from, including a trim padded
 // taller than the image.

@@ -15,8 +15,8 @@ import { fitText, fontsReady, textWidth } from '../../ui/components/library/meas
 import { goHome } from '../../ui/components/library/goHome.js'
 import { openNativeInput, usesNativeKeyboard } from '../../ui/components/account/nativeInput.js'
 import { toCard } from '../../ui/models.js'
-import { displayFont, fontFor, uiFont } from '../../ui/text.js'
-import { activeThemeId, shadowColor, theme } from '../../ui/theme.js'
+import { displayFont, displaySpacing, fontFor, hasDisplayFace, uiFont } from '../../ui/text.js'
+import { shadowColor, theme } from '../../ui/theme.js'
 import { reactive } from '../../state/reactive.js'
 import { getStore } from '../../state/store.js'
 import { router } from '../../app/router.js'
@@ -24,7 +24,7 @@ import { isInside } from '../../app/PageStack.jsx'
 import { activeElement } from '@solidtv/solid'
 import { api, createApiForServer, getServerType, getServerUrl } from '../../services/jellyfinApi.js'
 import * as connectionPool from '../../services/connectionPool.js'
-import { detailsData } from '../../state/libraryRoutes.js'
+import { detailsData, findLibrary } from '../../state/libraryRoutes.js'
 import {
   PreferredCopies, copyKey, foldCopies, indexCopies, joinIndexedCopies, mergeFacetValues, mergedLibraryName, mergedLibraryType,
   mergedSearchText, mergedSortComparator, serverCountOf, titleMatchKeys,
@@ -63,11 +63,6 @@ import {
 // route alone. A photo page that holds it passes onViewPhoto, viewing, onLibraryItems and
 // onLibraryPhotoCount, and gets { loadMore, focusItem } through ref.
 const PAGE = 150
-const neonOn = () => activeThemeId(settings.all()) === 'neon_pulse'
-const NEON_TILE = {
-  glow: { color: shadowColor('#ff2e9259'), x: 0, y: 0, blur: 12, spread: 0 },
-  subColor: '#00e5ff',
-}
 const FIELDS = 'SortName,OriginalTitle,ProductionYear,ImageTags,OfficialRating,CommunityRating,CriticRating,RunTimeTicks,ProviderIds,UserData,Genres,Studios'
 const FOLDER_FIELDS = 'PrimaryImageAspectRatio,SortName,OriginalTitle,Path,ChildCount,MediaSourceCount,ProductionYear,ImageTags,OfficialRating,CommunityRating,CriticRating,RunTimeTicks,UserData'
 const FOCUS_SETTLE_MS = 150
@@ -165,7 +160,7 @@ export default function Library(props) {
 
   const setup = async () => {
     const libId = props.libraryId || props.id
-    const known = libId && libId !== 'all' ? (store.libraries || []).find((l) => l.Id === libId) : null
+    const known = libId && libId !== 'all' ? findLibrary(store.libraries, libId, props.library) : null
     // A library from another server (a genre or studio browsed there, or one the nav lists) reads through that server.
     const src = props.library || known
     my.api = src && src._serverUrl && src._serverAccessToken
@@ -381,11 +376,15 @@ export default function Library(props) {
     const extra = filterParams(filters)
     const order = f.ascending ? 'Ascending' : 'Descending'
     const start = my.fetched
+    const group = !!f.s.groupItemsIntoCollections
     let res
     if (f.isFolderView) {
       const foldersFirst = f.sortKey === 'FoldersFirst'
       const folderId = my.stack.length ? my.stack[my.stack.length - 1].id : f.lib.Id
-      const shared = { ParentId: folderId, SortOrder: order, Fields: FOLDER_FIELDS, ...(status.length ? { Filters: status.join(',') } : {}), ...extra }
+      const shared = {
+        ParentId: folderId, Recursive: false, SortOrder: order, Fields: FOLDER_FIELDS, ...(f.mixed ? { CollapseBoxSetItems: group } : {}),
+        ...(status.length ? { Filters: status.join(',') } : {}), ...extra,
+      }
       const first = start === 0
       const pair = await Promise.all([
         my.api.getItems({
@@ -410,7 +409,6 @@ export default function Library(props) {
       take(page)
       return
     }
-    const group = !!f.s.groupItemsIntoCollections
     const params = {
       StartIndex: start, Limit: PAGE, SortBy: sortField(f.sortKey), SortOrder: order, Recursive: true,
       EnableTotalRecordCount: true, Fields: FIELDS + (f.isPlaylist ? ',ChildCount,RecursiveItemCount' : ''),
@@ -423,7 +421,7 @@ export default function Library(props) {
     if (types) params.IncludeItemTypes = types
     const exclude = excludeTypesFor(f.lib, !!my.genre, f.mixed, group)
     if (exclude) params.ExcludeItemTypes = exclude
-    if (my.filterMode || f.isMovie || f.isSeries) params.CollapseBoxSetItems = group
+    if (my.filterMode || f.isMovie || f.isSeries || f.mixed) params.CollapseBoxSetItems = group
     if (status.length) params.Filters = status.join(',')
     const seriesStatus = SERIES_STATUS_BY_KEY[filters.seriesFilter]
     if (seriesStatus) params.SeriesStatus = seriesStatus
@@ -704,8 +702,9 @@ export default function Library(props) {
     const f = my.f
     let list = userDataSync.applyAll(my.held && !my.items.length ? my.held : my.items)
     const q = foldForSearch(my.query.trim())
-    // A merged card also answers to each copy's title and the original title they share.
-    if (q) list = list.filter((it) => foldForSearch(my.merged ? mergedSearchText(it) : `${it.SortName || it.Name || ''} ${it.OriginalTitle || ''}`).indexOf(q) >= 0)
+    // A card answers to its name as well as its sort name, which Jellyfin romanizes for Korean
+    // and Chinese titles. A merged card also answers to each copy's title and the original title they share.
+    if (q) list = list.filter((it) => foldForSearch(my.merged ? mergedSearchText(it) : `${it.Name || ''}\n${it.SortName || ''}\n${it.OriginalTitle || ''}`).indexOf(q) >= 0)
     if (f.isPlaylist && my.playlistTypes.length < PLAYLIST_CATEGORIES.length) {
       list = list.filter((it) => it.Type !== 'Playlist' || my.playlistTypes.indexOf(playlistCategory(it, my.categories)) >= 0)
     }
@@ -856,10 +855,11 @@ export default function Library(props) {
       st.tileOpts = {
         cellW: m.tileW, cellH: m.tileH, padX: m.padX, padY: m.padY, cardW: m.cardW, cardH: m.cardH, posterH: m.posterH,
         showText: f.showText, ms: focusMs(200), slide: slideMs(200), artBg: t.os(0.05), mutedIcon: t.os(0.3),
-        favY: 8, boldFont: uiFont('bold'), watchedBg: t.badgeWatched, onBadge: t.onBadge, textShadow: true,
+        favY: 8, boldFont: uiFont('bold'), watchedBg: t.badgeWatched, onBadge: t.onBadge,
         // The names under the cards, and a card still loading, in the theme's foreground.
-        titleColor: t.onSurface, subColor: t.os(0.6), loadingBg: t.os(0.07),
-        ...(neonOn() ? NEON_TILE : {}),
+        titleColor: t.onSurface, subColor: t.accentTitles ? t.accentSecondary : t.os(0.6), loadingBg: t.os(0.07),
+        // An edge-glow theme glows the focused card in its accent.
+        ...(t.edgeGlow ? { glow: { color: shadowColor(t.accentA(0.35)), x: 0, y: 0, blur: 12, spread: 0 } } : {}),
       }
     })
   }
@@ -878,12 +878,13 @@ export default function Library(props) {
     const lib = f.lib
     const musicTitle = f.music && MUSIC_TITLES[my.musicContent]
     const title = my.genre || my.studio || (musicTitle ? $L(musicTitle) : '') || (lib && lib.Name) || ''
-    const neon = neonOn()
+    const face = hasDisplayFace()
     return libraryChrome({
       style: f.style,
       title,
-      titleFont: neon ? displayFont('bold', title) : fontFor(title, 'regular'),
-      neon,
+      titleFont: face ? displayFont('bold', title) : fontFor(title, 'regular'),
+      titleFace: face ? displayFont('bold') : null,
+      titleSpacing: displaySpacing(),
       count: my.count || 0,
       crumbs: f.isFolderView && my.stack.length ? my.stack.map((s) => ({ name: s.name, font: fontFor(s.name, 'bold') })) : null,
       rootName: (lib && lib.Name) || '',
@@ -1091,7 +1092,7 @@ export default function Library(props) {
     }
     else if (it.Type === 'Photo' || it.Type === 'PhotoAlbum') router.to(`/photos/${it.Type === 'PhotoAlbum' ? it.Id : it.ParentId}`)
     // A title from another server's library opens there.
-    else router.to(`/details/${it.Id}`, detailsData(it._serverUrl ? it : my.lib))
+    else router.to(`/details/${it.Id}`, { ...detailsData(it._serverUrl ? it : my.lib), card: it })
   }
   // Holding OK on a card opens its long press menu, and a short press opens the card as it lets go.
   const gridCard = () => (grid && grid.current()) || null
@@ -1215,6 +1216,8 @@ export default function Library(props) {
     redraw()
     refreshPanel()
   }
+  // The settings preview hands the page its settings, so each change draws in place.
+  createEffect(on(() => props.prefs, () => my.f && restyle(), { defer: true }))
   const onPanelSelect = (r) => {
     const f = my.f
     if (st.panel === 'group') {
@@ -1466,6 +1469,23 @@ export default function Library(props) {
     <view
       width={1920}
       height={1080}
+      // The part the Magic Remote's cursor focuses becomes the focused zone (app/pointer.js).
+      onPointerFocus={(n) => {
+        if (st.panel || st.keyboard) return true
+        for (let p = n; p; p = p.parent) {
+          if (p === grid) my.zone = 'grid'
+          else if (p === chromeRef) my.zone = 'chrome'
+          else {
+            const at = st.groupRows.findIndex((r) => rowRefs[r.key] === p)
+            if (at < 0) continue
+            my.zone = 'rows'
+            my.rowFocus = at
+          }
+          focusZone()
+          return true
+        }
+        return false
+      }}
       forwardFocus={() => {
         focusZone()
         return true
@@ -1600,7 +1620,7 @@ export default function Library(props) {
               title={st.panelTitle}
               rows={st.panelRows}
               narrow={st.panelNarrow}
-              neon={neonOn()}
+              themed
               onPanelSelect={onPanelSelect}
             />
           </Kept>

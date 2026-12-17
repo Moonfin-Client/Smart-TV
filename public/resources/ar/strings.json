@@ -553,7 +553,7 @@
     "Show Genres Button": "إظهار زر الأنواع",
     "Show Genres rows in Home Sections.": "إظهار صفوف الأنواع في الأقسام الرئيسية.",
     "Show Less": "عرض أقل",
-    "Show Libraries in Toolbar": "إظهار المكتبات في شريط الأدوات",
+    "Show Libraries Button": "إظهار المكتبات في شريط الأدوات",
     "Show MDBList and TMDB ratings": "عرض تقييمات MDBlist وTMDB",
     "Show Media Details": "إظهار تفاصيل الوسائط",
     "Show More": "عرض المزيد",
@@ -1062,5 +1062,16 @@
     "Unavailable": "غير متاح",
     "Recently Released Episodes": "الحلقات التي تم إصدارها مؤخرًا",
     "Date Added (Newest First)": "تاريخ الإضافة (الأحدث أولاً)",
-    "Date Added (Oldest First)": "تاريخ الإضافة (الأقدم أولاً)"
+    "Date Added (Oldest First)": "تاريخ الإضافة (الأقدم أولاً)",
+    "Go to Album": "اذهب إلى الألبوم",
+    "Go to Artist": "اذهب إلى الفنان",
+    "This theme couldn't be loaded.": "تعذّر تحميل هذه السمة.",
+    "Syncing playback to {groupName}": "جارٍ مزامنة التشغيل مع {groupName}",
+    "SyncPlay Group": "SyncPlay المجموعة",
+    "Options": "الخيارات",
+    "Replay": "إعادة التشغيل",
+    "Born {date}": "ولد {date}",
+    "Died {date}": "مات {date}",
+    "Age {age}": "العمر {age}",
+    "Track {number}": "تتبع {number}"
 }

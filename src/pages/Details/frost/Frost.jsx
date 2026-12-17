@@ -22,14 +22,15 @@ import { scrimSrc } from '../../../utils/scrimImage.js'
 import { formatDetailReleaseDate } from '../../../utils/dateFormat.js'
 import { formatDuration } from '../../../utils/helpers.js'
 import { actionRow } from '../modern/actions.js'
-import { groupEpisodesBySeason, seasonLabel } from '../nouveau/nouveauSeasons.js'
+import { groupEpisodesBySeason, seasonLabel, showsSeasonTabs } from '../nouveau/nouveauSeasons.js'
 import { ACTIONS, NAVBAR, collectionGroups, collectionLabel, resumeLine, stageTrackChoices } from '../stage/stageRules.js'
+import { seerrSeasonCards } from '../stage/stops.js'
+import { seerrFactsAndStreaming } from '../../../utils/seerrMediaFacts.js'
 import {
   FROST_BUTTON_CAP, FROST_COLUMNS, frostCredits, frostDownloadStatus, frostInfo, frostNeighbour, frostScrims, frostSeason, frostSeerrGroups,
   frostSeasonNumbers, frostSeerrStatus, frostSegments, frostStageFit, frostTabs,
 } from './frostRules.js'
-import { castTab, episodesTab, extrasTab, frostColors, groupsTab, overviewTab, postersTab, seasonsTab, wa } from './layout.js'
-import * as seerrApi from '../../../services/seerrApi.js'
+import { castTab, chaptersTab, episodesTab, extrasTab, frostColors, groupsTab, overviewTab, postersTab, seasonsTab, wa } from './layout.js'
 import { isSeerrOnlyItem } from '../../../utils/seerrTarget.js'
 import { softExternal } from '../stage/layout.js'
 import { softBlur, tmdbSoft } from './softArt.js'
@@ -51,8 +52,10 @@ const TABS = {
   episodes: { label: () => $L('Episodes'), icon: 'core_format_list_bulleted' },
   seasons: { label: () => $L('Seasons'), icon: 'core_layers_outlined' },
   cast: { label: () => $L('Cast & Crew'), icon: 'core_people_outline' },
+  chapters: { label: () => $L('Chapters'), src: 'icons/cls_chapter.webp' },
   extras: { label: () => $L('Extras'), icon: 'core_video_library_outlined' },
   related: { label: () => $L('More Like This'), icon: 'core_grid_view' },
+  collections: { label: () => $L('Collections'), icon: 'core_collections_bookmark_outlined' },
   details: { label: () => $L('Details'), icon: 'core_info_outline' },
 }
 const SEGMENT_LABELS = { recommendations: () => $L('Recommendations'), similar: () => $L('Similar'), about: () => $L('About') }
@@ -63,7 +66,7 @@ const TRACK_LOOKS = {
 }
 const NONE = []
 const READ_MORE_MAX = 900
-const GONE = { k: '', fk: '', x: 0, y: 0, w: 0, h: 0, r: 0, text: '', label: '', font: 'roboto', src: '', icon: '', name: '', value: '', item: null }
+const GONE = { k: '', x: 0, y: 0, w: 0, h: 0, r: 0, text: '', label: '', font: 'roboto', src: '', icon: '', name: '', value: '', item: null }
 const NO_HL = { x: 0, y: 0, w: 0, h: 0, r: 0, show: 0 }
 const NO_AREA = { x: 0, y: 0, w: 0, h: 0, show: 0 }
 const NO_RM = { open: false, title: '', titleFont: 'roboto', titleShift: 0, meta: '', metaShift: 0, lines: [], scroll: 0, y: 90, h: 0, textY: 0, textH: 0, clipH: 0 }
@@ -129,6 +132,8 @@ export default function Frost(props) {
   let groupsBottom = 0
   let root = null
   let toolbar = null
+  // The stop keys behind the boxes the pointer last looked through.
+  let pointed = []
   let readMore = null
 
   // Each focus key's look reads this, so a move changes only the two stops involved.
@@ -236,14 +241,17 @@ export default function Frost(props) {
     // A title only in Seerr splits its related titles into Seerr's two lists, and has its seasons
     // in place of episodes.
     const seerrOnly = isSeerrOnlyItem(it)
-    const seerrSeasons = seerrOnly ? ((v.seerr && v.seerr.details && v.seerr.details.seasons) || NONE).filter((ss) => ss.seasonNumber > 0) : NONE
+    const seerrSeasons = seerrOnly ? seerrSeasonCards(v) : NONE
     const segments = frostSegments(pieces, { about: !seerrOnly })
     const cast = v.cast || NONE
     const extras = v.extras || NONE
+    // A single chapter is the whole title, so it takes two to make a tab.
+    const chapters = v.showsSection('chapters') && !seerrOnly && (it.Chapters || NONE).length > 1 ? it.Chapters.length : 0
     const similar = v.similar || NONE
+    const parentPosters = (v.collectionSections || NONE).reduce((acc, section) => acc.concat(section.items), [])
     const tabList = frostTabs(it, {
       seerrOnly, showsSection: v.showsSection, items: collectionPosters.length, seasons: seerrSeasons.length, cast: cast.length,
-      extras: extras.length, related: seerrOnly ? segments.length : similar.length, seerr: segments.length,
+      chapters, extras: extras.length, related: seerrOnly ? segments.length : similar.length, collections: parentPosters.length, seerr: segments.length,
     })
     const cur = untrack(tab)
     const shownTab = tabList.indexOf(cur) >= 0 ? cur : 'overview'
@@ -252,11 +260,12 @@ export default function Frost(props) {
     let posters = NONE
     if (shownTab === 'items') posters = collectionPosters
     else if (shownTab === 'related' && !seerrOnly) posters = similar
+    else if (shownTab === 'collections') posters = parentPosters
     else if (shownSegment === 'recommendations') posters = v.seerr.recommendationCards || NONE
     else if (shownSegment === 'similar') posters = v.seerr.similarCards || NONE
     let pillList = NONE
     let shownPill = 0
-    if (shownTab === 'episodes' && numbers.length > 1) {
+    if (shownTab === 'episodes' && showsSeasonTabs(it, seasonGroups)) {
       pillList = numbers.map((n) => ({ label: seasonLabel(n), season: n }))
       shownPill = numbers.indexOf(shownSeason)
     } else if (segs.length) {
@@ -274,7 +283,7 @@ export default function Frost(props) {
     const overview = v.hideDescription ? '' : v.overviewText
     return {
       tabs: tabList, tab: shownTab, titleGroups, segments: segs, segment: shownSegment, posters, pills: pillList, shownPill, start, seasonEpisodes,
-      tracks: trackChoices, credits, overview, cast, extras, seerrOnly, seerrSeasons,
+      tracks: trackChoices, credits, overview, cast, chapters, extras, seerrOnly, seerrSeasons,
     }
   }
 
@@ -350,7 +359,7 @@ export default function Frost(props) {
       if (ov.text.show) next['overview:text'] = true
       trackList.forEach((t) => (next[t.k] = true))
     } else if (m.tab === 'details' || m.segment === 'about') {
-      const list2 = m.tab === 'details' ? frostInfo(it, { showsSection: v.showsSection, mediaSource: v.mediaSource, seerr: m.seerrOnly ? v.seerr : null }) : frostSeerrGroups(v.seerr)
+      const list2 = m.tab === 'details' ? frostInfo(it, { showsSection: v.showsSection, mediaSource: v.mediaSource, runtimeTicks: v.runtimeTicks, seerr: m.seerrOnly ? v.seerr : null }) : frostSeerrGroups(v.seerr)
       const g = groupsTab(list2, ww, c)
       groupsBottom = g.cards.reduce((b, cd) => Math.max(b, cd.y + cd.h), 0)
       groupList = finishList(g.list)
@@ -361,17 +370,16 @@ export default function Frost(props) {
       let laid
       if (m.tab === 'episodes') {
         area = { x: 60, y: 162, w: ww - 120, h: wh - 162 - 75 }
-        laid = episodesTab(m.seasonEpisodes, area.w, v.server, c)
+        laid = episodesTab(m.seasonEpisodes, area.w, v.server, c, v.settings)
       } else if (m.tab === 'cast') {
         area = { x: 72, y: 162, w: ww - 144, h: wh - 162 - 75 }
         laid = castTab(m.cast, area.w, v.server, c)
-      } else if (m.tab === 'extras') laid = extrasTab(m.extras, area.w, v.server, c)
+      } else if (m.tab === 'chapters') laid = chaptersTab(it, area.w, v.server, c)
+      else if (m.tab === 'extras') laid = extrasTab(m.extras, area.w, v.server, c)
       else if (m.tab === 'seasons') {
         area = { x: 60, y: 162, w: ww - 120, h: wh - 162 - 75 }
         const sc = statusColors()
-        const markers = v.seerr && v.seerr.seasonMarkers
-        laid = seasonsTab(m.seerrSeasons, area.w, c, (ss) => frostSeerrStatus(markers && markers.get(ss.seasonNumber), sc),
-          (ss) => (ss.posterPath ? seerrApi.getImageUrl(ss.posterPath, 'w342') : ''))
+        laid = seasonsTab(m.seerrSeasons, area.w, c, (ss) => frostSeerrStatus(ss.status, sc))
       } else {
         const sc = statusColors()
         laid = postersTab(m.tab, m.posters, area.w, v.server, c, (entry) => (entry._seerr ? frostSeerrStatus(entry.mediaInfo && entry.mediaInfo.status, sc) : null), marksOf)
@@ -382,7 +390,7 @@ export default function Frost(props) {
       // Held further in, clear of the still's large rounded corners. Only built while labels can show.
       const st = v.settings
       if (m.tab === 'episodes' && st.showPosterLabels !== false && st.useMoonfinPlugin) {
-        stillList = m.seasonEpisodes.map((ep, i) => ({ k: ep.Id, fk: `episodes:${i}`, x: 9, y: laid.keys[`episodes:${i}`].y + 9, item: ep }))
+        stillList = m.seasonEpisodes.map((ep, i) => ({ k: ep.Id, x: 9, y: laid.keys[`episodes:${i}`].y + 9, item: ep }))
       }
       laidKeys = laid.keys
       Object.keys(laidKeys).forEach((k) => (next[k] = true))
@@ -405,7 +413,7 @@ export default function Frost(props) {
       const w = 27 + 33 + 15 + textWidth(label, 24, 'bold') + 27
       const out = {
         k: name, x, w, label, selected: name === m.tab, ty: 19.5 + cssShift(24), selBg: c.ink(0.16), focusBg: c.focusFill(0.38),
-        icon: name === 'seerr' ? 'icons/nav_seerr.webp' : `icons/d/${TABS[name].icon}.webp`,
+        icon: name === 'seerr' ? 'icons/nav_seerr.webp' : TABS[name].src || `icons/d/${TABS[name].icon}.webp`,
       }
       x += w
       next[`tab:${name}`] = true
@@ -422,7 +430,7 @@ export default function Frost(props) {
     ctx = {
       tab: m.tab, tabs: m.tabs, navbarTop: !untrack(navOnLeft), hasText: Boolean(next['overview:text']), tracks: trackList.length, pills: m.pills.length,
       shownPill: m.shownPill, start: m.start,
-      counts: { items: posters, episodes: m.seasonEpisodes.length, seasons: m.seerrSeasons.length, cast: m.cast.length, extras: m.extras.length, related: posters, seerr: posters },
+      counts: { items: posters, episodes: m.seasonEpisodes.length, seasons: m.seerrSeasons.length, cast: m.cast.length, chapters: m.chapters, extras: m.extras.length, related: posters, collections: posters, seerr: posters },
     }
     // The window's scroll holds until its content is too short for it, as an element's scrollTop does.
     setWscroll(Math.min(untrack(wscroll), windowMax()))
@@ -466,11 +474,11 @@ export default function Frost(props) {
   }
   // Where a title only in Seerr streams, where the track pickers would be.
   const watchCard = (seerr) => {
-    const providers = (seerr && seerr.streamingProviders) || NONE
-    if (!seerr || !seerr.pieces || !seerr.pieces.streaming || !providers.length) return null
+    const { providers } = seerrFactsAndStreaming(seerr)
+    if (!providers || !providers.length) return null
     const first = providers[0]
     return {
-      logo: first.logoPath ? seerrApi.getImageUrl(first.logoPath, 'w92') : '', name: first.name || '',
+      logo: first.logo || '', name: first.name || '',
       others: providers.slice(1).map((p) => p.name).join(', '),
     }
   }
@@ -492,19 +500,26 @@ export default function Frost(props) {
   const takeFocus = () => {
     if (root && activeElement() !== root) root.setFocus()
   }
-  // Focus lands, then its list brings it two tenths of the way down.
-  const focusKey = (key) => {
+  // Focus lands, then its list brings it two tenths of the way down. From the Magic Remote's cursor
+  // (`still`) the list moves only as far as it must, so the content doesn't run from under the cursor.
+  const focusKey = (key, still) => {
     if (!keys[key]) return false
     setFk(key)
     takeFocus()
     const box = placeHighlight(key)
-    if (box) {
+    if (box && still) {
+      // Just far enough to show all of it.
+      const a = untrack(area)
+      const at = untrack(cscroll)
+      const to = Math.min(box.y, Math.max(at, box.y + box.h - a.h))
+      if (to !== at) setCscroll(Math.max(0, Math.min(to, untrack(bodyH) - a.h)))
+    } else if (box) {
       const a = untrack(area)
       const room = a.h - box.h
       setCscroll(Math.max(0, Math.min(box.y - room * 0.2, untrack(bodyH) - a.h)))
     }
     // Only the facts run past the window's foot, so they're the one place the window itself scrolls.
-    if (key === 'details:0' || key.indexOf(':about') > 0) {
+    if (!still && (key === 'details:0' || key.indexOf(':about') > 0)) {
       const wh = untrack(win).h
       setWscroll(focusScroll(168, groupsBottom - 168, untrack(wscroll), wh, windowMax()))
     }
@@ -533,7 +548,8 @@ export default function Frost(props) {
     if (remembered && focusKey(remembered)) return
     let first = ctx.start
     if (ctx.tab === 'overview') first = ctx.hasText ? 'overview:text' : 'overview:track:0'
-    if (!focusKey(first)) focusKey(`tab:${ctx.tab}`)
+    // A tab with nothing to focus, like an overview without text or tracks, keeps focus on the buttons
+    if (!focusKey(first) && !focusKey(`${ctx.tab}:pill:0`)) toActions()
   }
   const step = (side) => {
     const key = untrack(fk)
@@ -581,8 +597,9 @@ export default function Frost(props) {
     if (key.indexOf(':pill:') > 0) {
       const pill = untrack(pills)[Number(key.split(':')[2])]
       if (!pill) return
-      if (pill.season != null) season = pill.season
-      else segment = pill.segment
+      if (pill.season == null) segment = pill.segment
+      else if (pill.selected) return props.page.openSeason(pill.season)
+      else season = pill.season
       delete memory[m.tab]
       drawTab()
       return
@@ -595,9 +612,10 @@ export default function Frost(props) {
     }
     const i = Number(index)
     if (name === 'episodes') return m.seasonEpisodes[i] && props.page.onCellSelect({ kind: 'episode', item: m.seasonEpisodes[i] })
-    if (name === 'seasons') return m.seerrSeasons[i] && props.page.onSeerrSeasonSelect(m.seerrSeasons[i].seasonNumber)
+    if (name === 'seasons') return m.seerrSeasons[i] && props.page.onSeerrSeasonSelect(m.seerrSeasons[i].number)
     // The page routes a person from a title only in Seerr to Seerr's person page.
     if (name === 'cast') return m.cast[i] && props.page.onCellSelect({ kind: 'person', item: m.cast[i] })
+    if (name === 'chapters') return v.item.Chapters[i] && props.page.onCellSelect({ kind: 'chapter', ticks: v.item.Chapters[i].StartPositionTicks })
     if (name === 'extras') return m.extras[i] && props.page.open(m.extras[i])
     const entry = m.posters[i]
     if (!entry) return
@@ -642,7 +660,18 @@ export default function Frost(props) {
       width={1920}
       height={1080}
       alpha={painted() ? 1 : 0}
-      color="#0b0d10ff"
+      // The Magic Remote's cursor on the toolbar focuses it (app/pointer.js).
+      onPointerFocus={(n) => {
+        for (let p = n; p; p = p.parent) {
+          if (p === toolbar) {
+            toActions()
+            return true
+          }
+        }
+        takeFocus()
+        return true
+      }}
+      color={theme().page}
       onFocusChanged={setFocused}
       onUp={() => step('up')}
       onDown={() => step('down')}
@@ -658,7 +687,7 @@ export default function Frost(props) {
       <view alpha={envSoft() ? 1 : 0} width={1920} height={1080} src={envSoft() || undefined} textureOptions={{ resizeMode: { type: 'cover' } }} shader={softBlur()} />
       <view width={1920} height={1080} color={dim()} />
       <view alpha={vignette() ? 1 : 0} width={1920} height={1080} src={vignette() || undefined} />
-      <view x={stg().x} y={stg().y} width={stg().w} height={stg().h} scale={stg().k} pivot={0}>
+      <view x={stg().x} y={stg().y} width={stg().w} height={stg().h} scale={stg().k} pivot={0} alpha={props.held ? 0 : 1}>
         <view x={36} y={18} width={win().w} height={win().h} borderRadius={66} color={look().glass} />
         {/* The window's content, art and rim scroll together inside its clip when a focused stop
             needs bringing into view. */}
@@ -695,14 +724,11 @@ export default function Frost(props) {
               <view alpha={tab() === 'overview' ? 1 : 0} width={win().w} height={win().h}>
                 <Draw list={ovList()} />
                 <view
-                  transition={tx({ scale: { duration: fx() } })}
                   alpha={ovText().show ? 1 : 0}
                   x={ovText().x}
                   y={ovText().y}
                   width={ovText().w}
                   height={ovText().h}
-                  pivot={0.5}
-                  scale={textOn() ? 1.02 : 1}
                 >
                   <view alpha={textOn() ? 1 : 0} width={ovText().w} height={ovText().h} borderRadius={30} color={ink('platter', '#ffffff24')} />
                   <view>
@@ -747,7 +773,21 @@ export default function Frost(props) {
                 </view>
               </view>
               <view alpha={area().show} x={area().x} y={area().y} width={area().w} height={area().h} clipping>
-                <view transition={tx({ y: { duration: highMs(220), easing: 'ease-out' } })} y={-cscroll()} width={area().w} height={bodyH()}>
+                <view
+                  transition={tx({ y: { duration: highMs(220), easing: 'ease-out' } })}
+                  y={-cscroll()}
+                  width={area().w}
+                  height={bodyH()}
+                  // The Magic Remote's cursor focuses the stop under it, and OK then opens it (app/pointer.js).
+                  pointerItems={() => {
+                    pointed = Object.keys(boxes)
+                    return pointed.map((k) => boxes[k])
+                  }}
+                  onPointerItem={(it, i) => {
+                    const k = pointed[i]
+                    if (k && (untrack(fk) !== k || activeElement() !== root)) focusKey(k, true)
+                  }}
+                >
                   <view alpha={hlOn()} x={hl().x} y={hl().y} width={hl().w} height={hl().h} borderRadius={hl().r} color={ink('platter', '#ffffff24')} />
                   <Draw list={body()} w={area().w} h={bodyH()} />
                   <view width={area().w} height={bodyH()}>
@@ -755,15 +795,7 @@ export default function Frost(props) {
                       {(k) => {
                         const z = () => zoomRows.at(k)
                         return (
-                          <view
-                            transition={tx({ scale: { duration: fx() } })}
-                            x={z().x}
-                            y={z().y}
-                            width={z().w}
-                            height={z().h}
-                            pivot={0.5}
-                            scale={isOn(z().fk) ? z().zoom : 1}
-                          >
+                          <view x={z().x} y={z().y} width={z().w} height={z().h}>
                             <view
                               alpha={z().src ? 1 : 0}
                               width={z().w}
@@ -807,7 +839,7 @@ export default function Frost(props) {
                       {(k) => {
                         const sl = () => stillRows.at(k)
                         return (
-                          <view transition={tx({ scale: { duration: fx() } })} x={sl().x} y={sl().y} width={288} height={162} pivot={0.5} scale={isOn(sl().fk) ? 1.05 : 1}>
+                          <view x={sl().x} y={sl().y} width={288} height={162}>
                             <StillLabels x={0} y={0} w={288} h={162} item={sl().item} server={v && v.server} inset={14} top={14} topRight={14} bottom={14} />
                           </view>
                         )
@@ -858,7 +890,16 @@ export default function Frost(props) {
                 const t = () => tabRows.at(k)
                 const on = () => isOn(`tab:${k}`)
                 return (
-                  <view transition={tx({ scale: { duration: fx() } })} x={t().x} y={9} width={t().w} height={72} pivot={0.5} scale={on() ? 1.04 : 1}>
+                  <view
+                    transition={tx({ scale: { duration: fx() } })}
+                    x={t().x}
+                    y={9}
+                    width={t().w}
+                    height={72}
+                    pivot={0.5}
+                    scale={on() ? 1.04 : 1}
+                    onPointerOver={() => (untrack(fk) !== `tab:${k}` || activeElement() !== root) && focusKey(`tab:${k}`, true)}
+                  >
                     <view width={t().w} height={72} borderRadius={36} color={on() ? t().focusBg : t().selected ? t().selBg : '#00000000'} />
                     <view x={27} y={19.5} width={33} height={33} src={t().icon} color={ink('text', '#ffffffff')} />
                     <text x={75} y={t().ty} fontFamily={semi()} fontSize={24} lineHeight={33} letterSpacing={sp()} color={ink('text', '#ffffffff')}>

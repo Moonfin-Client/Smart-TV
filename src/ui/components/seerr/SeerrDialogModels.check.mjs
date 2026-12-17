@@ -12,6 +12,8 @@ registerHooks({
 const { matchState, needsSeriesMatch, resolveAdvanced, requestSheet, requestedByLabel } = await import('./SeerrDialogModels.js')
 const { moveFocus, wrapText } = await import('./SeerrDialogLayout.js')
 const { textWidth } = await import('../../text.js')
+const { seasonRequestTracks } = await import('../../../utils/seerrRequestRules.js')
+const { hiddenSeerrItem } = await import('../../../utils/seerrStatus.js')
 
 const server = (id, is4k, isDefault, extra = {}) => ({
   server: { id, name: `S${id}`, is4k, isDefault, activeProfileId: 10 + id, activeDirectory: `/m${id}`, ...extra },
@@ -49,6 +51,33 @@ assert.equal(s.quota.blocked, true)
 s = requestSheet({ ...base, g: g({ allSeasons: false, seasons: [2] }), quota: { limit: 5, remaining: 1 }, limited: true })
 assert.equal(s.canSubmit, true)
 assert.equal(s.quota.label, '1 of 5 season requests remaining')
+
+const series = {
+  seerrOnly: true, canRequestHd: true, canRequest4k: true,
+  details: { numberOfSeasons: 3, mediaInfo: {
+    seasons: [{ seasonNumber: 1, status: 5 }, { seasonNumber: 2, status4k: 5 }],
+    requests: [{ is4k: false, status: 1, seasons: [{ seasonNumber: 2 }] }],
+  } },
+}
+assert.equal(seasonRequestTracks({ ...series, canRequestHd: false, canRequest4k: false }, 3), null)
+assert.equal(seasonRequestTracks(series, 2), null, 'already requested in HD and available in 4K')
+assert.equal(seasonRequestTracks(series, 4), null)
+const tracks = seasonRequestTracks(series, 1)
+assert.deepEqual(tracks, { hd: false, fourK: true })
+const card = (over) => g({ tracks, toggle: true, allSeasons: false, seasons: [1], ...over })
+s = requestSheet({ ...base, g: card() })
+assert.ok(s.toggle && !s.is4k && !s.canSubmit && !s.chips[0].selected, '4K requires opting in')
+assert.ok(requestSheet({ ...base, g: card({ is4k: true }), taken: new Set() }).canSubmit)
+for (const seasons of [[], [1], [2, 1], [4]]) {
+  assert.equal(requestSheet({ ...base, g: g({ seasons, allSeasons: false }) }).canSubmit, false, 'empty, taken or unknown season')
+}
+// A season card that can't be asked for opens unticked, with only the seasons still open to pick.
+s = requestSheet({ ...base, g: g({ tracks: { hd: true, fourK: true }, allSeasons: false, seasons: [] }) })
+assert.deepEqual([s.canSubmit, s.chips.map((c) => c.disabled)], [false, [true, false, false]])
+s = requestSheet({ ...base, g: g({ tracks: { hd: false, fourK: false }, allSeasons: true }) })
+assert.deepEqual([s.canSubmit, s.chips.map((c) => c.disabled)], [false, [true, true, true]], 'no right to request leaves nothing to pick')
+assert.equal(requestSheet({ ...base, g: g({ pendingViewer: true }) }).canSubmit, false)
+assert.equal(hiddenSeerrItem({ mediaInfo: { status: 1, status4k: 6 } }), true)
 
 assert.equal(needsSeriesMatch({ externalIds: {}, mediaInfo: null }), true, 'no TVDB id anywhere')
 assert.equal(needsSeriesMatch({ externalIds: { tvdbId: 5 } }), false)

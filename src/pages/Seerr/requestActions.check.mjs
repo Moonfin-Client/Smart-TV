@@ -47,6 +47,12 @@ assert.deepEqual(issueActions(issue(1, 2, 1), { canManageIssues: false, me: 2 })
 assert.deepEqual(issueActions(issue(1, 2, 2), { canManageIssues: false, me: 2 }), { canAct: true, canDelete: false, toggle: 'resolve' }, 'a reporter once someone replied')
 assert.deepEqual(issueActions(issue(1, 3, 1), { canManageIssues: false, me: 2 }), { canAct: false, canDelete: false, toggle: null }, 'someone else')
 assert.deepEqual(issueActions({ status: 1, createdBy: null }, { canManageIssues: false, me: null }), { canAct: false, canDelete: false, toggle: null })
+// Silo lists only what the viewer may act on: own reports withdrawn even after replies, the admin's queue rows with no
+// reporter, and a report on a title that's gone only withdrawn.
+const siloViewer = { canManageIssues: false, me: 2 }
+assert.deepEqual(issueActions({ ...issue(1, 2, 3), siloScope: 'report' }, siloViewer), { canAct: true, canDelete: true, toggle: 'resolve' })
+assert.deepEqual(issueActions({ status: 2, createdBy: null, siloScope: 'issue' }, { canManageIssues: true, me: 1 }), { canAct: true, canDelete: true, toggle: 'reopen' })
+assert.deepEqual(issueActions({ ...issue(1, 2, 1), siloScope: 'report', receipt: true }, siloViewer), { canAct: false, canDelete: true, toggle: null })
 
 // Silo: a failed request that delivered nothing (canRemove) can be removed by its requester or a
 // moderator, next to a moderator's Retry.

@@ -2,9 +2,10 @@
 // 1920x1080. A piece that waits on something, like the logo's size, is laid out again when it lands.
 import $L from '../../../services/i18n.js'
 import { cssShift, fontFor } from '../../../ui/text.js'
-import { textWidth, wrapLines } from '../../../ui/components/details/measure.js'
+import { overviewBox, taglineBlock, textWidth, wrapLines } from '../../../ui/components/details/measure.js'
 import { LOGO_WIDTHS } from '../../../ui/components/details/ratingLogos.js'
 import { drawAnimePills } from '../detailMarks.js'
+import { drawStatusPill, drawStatusPills, statusPillH, statusPillsW, statusPillW } from '../statusPill.js'
 
 export const PAD_TOP = 135
 export const PAD_RIGHT = 58
@@ -46,15 +47,12 @@ const metaRow = (out, pieces, x0, y0, maxW, t) => {
     let w
     let h = 33
     if (p.kind === 'runtime') w = 26 + textWidth(p.text, 20)
-    else if (p.kind === 'status') {
-      w = 24 + textWidth(p.text, 16, 'bold')
-      h = 39
-    } else if (p.kind === 'upcoming') {
-      w = 24 + 24 + textWidth(p.text, 16, 'bold')
-      h = 39
+    else if (p.kind === 'pill') {
+      w = statusPillW(p.pill)
+      h = statusPillH()
     } else if (p.kind === 'seerr') {
-      w = p.pills.reduce((sum, pill, j) => sum + (j ? 12 : 0) + 32 + textWidth(pill.text, 19, 'bold'), 0) + (i > 0 ? 12 : 0)
-      h = 47
+      w = statusPillsW(p.pills) + (i > 0 ? 12 : 0)
+      h = statusPillH()
     } else w = textWidth(p.text, 20)
     return { p, lead, w, h }
   })
@@ -89,22 +87,10 @@ const metaRow = (out, pieces, x0, y0, maxW, t) => {
       if (p.kind === 'runtime') {
         out.imgs.push({ k: `${k}i`, x: ix, y: iy + 6.5, w: 20, h: 20, src: 'icons/d/schedule.webp', color })
         text(out, k, ix + 26, iy, p.text, 20, 'regular', color, { lh: 33 })
-      } else if (p.kind === 'status' || p.kind === 'upcoming') {
-        out.rects.push({ k: `${k}r`, x: ix, y: iy, w: it.w, h: 39, r: 12, color: p.kind === 'upcoming' ? '#00a4dcff' : p.ended ? '#b71c1cff' : '#2e7d32ff' })
-        let tx = ix + 12
-        if (p.kind === 'upcoming') {
-          out.imgs.push({ k: `${k}i`, x: tx, y: iy + 10.5, w: 18, h: 18, src: 'icons/d/calendar.webp', color: '#ffffffff' })
-          tx += 24
-        }
-        text(out, k, tx, iy + 3, p.text, 16, 'bold', '#ffffffff', { lh: 33 })
+      } else if (p.kind === 'pill') {
+        drawStatusPill(out, k, ix, iy, p.pill)
       } else if (p.kind === 'seerr') {
-        let px = ix + (it.x > 0 ? 12 : 0)
-        p.pills.forEach((pill, j) => {
-          const pw = 32 + textWidth(pill.text, 19, 'bold')
-          out.rects.push({ k: `${k}p${j}`, x: px, y: iy, w: pw, h: 47, r: 9, color: pill.fill, bw: 1, bc: pill.border })
-          text(out, `${k}t${j}`, px + 16, iy + 7, pill.text, 19, 'bold', pill.ink, { lh: 33 })
-          px += pw + 12
-        })
+        drawStatusPills(out, `${k}p`, ix + (it.x > 0 ? 12 : 0), iy, p.pills)
       } else {
         text(out, k, ix, iy, p.text, 20, 'regular', color, { lh: 33 })
       }
@@ -129,10 +115,10 @@ const techRow = (out, size, chips, x0, y0, maxW, t) => {
       const k = `t${y}-${i}`
       if (it.kind === 'size') {
         text(out, k, x0 + it.x, iy, it.text, 20, 'bold', t.os(0.75), { lh: 33 })
-        if (chips.length) text(out, `${k}d`, x0 + it.x + textWidth(it.text, 20, 'bold') + 12, iy, DOT, 20, 'regular', '#ffffff80', { lh: 33 })
+        if (chips.length) text(out, `${k}d`, x0 + it.x + textWidth(it.text, 20, 'bold') + 12, iy, DOT, 20, 'regular', t.os(0.5), { lh: 33 })
       } else {
-        out.rects.push({ k: `${k}r`, x: x0 + it.x, y: iy, w: it.w, h: 43, r: 6, color: '#00000001', bw: 1, bc: '#ffffff4d' })
-        text(out, k, x0 + it.x + 13, iy + 5, it.text, 16, 'medium', '#ffffffcc', { lh: 33 })
+        out.rects.push({ k: `${k}r`, x: x0 + it.x, y: iy, w: it.w, h: 43, r: 6, color: '#00000001', bw: 1, bc: t.edgeGlow ? t.accentA(0.7) : t.os(0.3) })
+        text(out, k, x0 + it.x + 13, iy + 5, it.text, 16, 'medium', t.onSurface, { lh: 33 })
       }
     })
     y += lh + 9
@@ -162,6 +148,9 @@ export const ratingEntries = ({ personal, community, critic, plugin }) => {
   })
   return out
 }
+
+// What ratingsRow draws under and around each rating, from the Rating Labels and Rating Badges switches.
+export const ratingRowStyle = (s) => ({ labels: s.showRatingLabels !== false, badges: s.showRatingBadges !== false })
 
 // `center` centers each line in maxW, for Premiere.
 export const ratingsRow = (out, entries, x0, y0, maxW, { labels, badges }, t, center = false) => {
@@ -214,13 +203,6 @@ export const ratingsRow = (out, entries, x0, y0, maxW, { labels, badges }, t, ce
 // The overview box: plain copy when it fits four lines, otherwise a
 // focusable box with Read More under it that opens in place to 319px and scrolls.
 export const OVERVIEW_LH = 29
-export const overviewBox = (prose, width) => {
-  const plainLines = wrapLines(prose, 20, 'regular', width).length
-  const canToggle = plainLines > 4
-  const textW = canToggle ? width - 36 : width
-  const lines = canToggle ? wrapLines(prose, 20, 'regular', textW).length : plainLines
-  return { canToggle, textW, lines, width }
-}
 
 export const overviewHeight = (box, expanded) => {
   if (!box.canToggle) return box.lines * OVERVIEW_LH
@@ -229,21 +211,29 @@ export const overviewHeight = (box, expanded) => {
   return Math.min(319, 36 + box.lines * OVERVIEW_LH + 12 + 33)
 }
 
+// The name of the version that plays, after the logo or title it's centered on.
+const versionW = (label, maxW) => Math.min(maxW / 2, 28 + textWidth(label, 17, 'bold'))
+const versionBadge = (out, label, x, midY, w, t) => {
+  out.rects.push({ k: 'ver', x, y: midY - 17.5, w, h: 35, r: 6, color: t.accentA(0.15), bw: 1.5, bc: t.accentA(0.4) })
+  text(out, 'verT', x + 14, midY - 11.5, label, 17, 'bold', t.accent, { lh: 23, maxw: w - 26, maxlines: 1 })
+}
+
 // The title block: a person's photo, the logo or name (an episode leads with its series), when a
 // person was born, the facts line, the technical line and the ratings.
 const titleBlock = (out, d, x0, y0, maxW, t) => {
   let y = y0
   const gap = () => (y > y0 ? 9 : 0)
   const at = () => y + gap()
+  const verW = d.version ? versionW(d.version, maxW) : 0
   if (d.avatar) {
     const ay = at()
     out.imgs.push({ k: 'avatar', x: x0 + 4, y: ay + 4, w: 180, h: 180, src: d.avatar, r: 90, fit: 'cover', color: '#ffffffff' })
-    out.rects.push({ k: 'avatarRing', x: x0, y: ay, w: 188, h: 188, r: 94, color: '#00000001', bw: 4, bc: '#ffffff33' })
+    out.rects.push({ k: 'avatarRing', x: x0, y: ay, w: 188, h: 188, r: 94, color: '#00000001', bw: 4, bc: t.os(0.22) })
     y = ay + 188
   }
   if (d.seriesLabel) {
     const sy = at()
-    text(out, 'series', x0, sy, d.seriesLabel, 20, 'medium', '#ffffffb3', { lh: 33, ls: 1.74, maxw: maxW, maxlines: 1 })
+    text(out, 'series', x0, sy, d.seriesLabel, 20, 'medium', t.os(0.7), { lh: 33, ls: 1.74, maxw: maxW, maxlines: 1 })
     y = sy + 33
   }
   if (d.logo) {
@@ -255,23 +245,35 @@ const titleBlock = (out, d, x0, y0, maxW, t) => {
     LOGO_SHADOW.forEach(([dx, dy, a], i) => out.imgs.push({ k: `logoS${i}`, x: lx + dx, y: lyy + dy, w: d.logo.w, h: d.logo.h, src: d.logo.url, color: a, logo: true }))
     out.imgs.push({ k: 'logo', x: lx, y: lyy, w: d.logo.w, h: d.logo.h, src: d.logo.url, color: '#ffffffff', logo: true })
     y = ly + boxH
+    if (d.version && d.logo.w) versionBadge(out, d.version, x0 + d.logo.w + 23, ly + boxH / 2, verW, t)
+    if (d.seasonName) {
+      const rowH = Math.max(boxH, 63.44)
+      const ink = t.accentTitles ? t.accent : t.onBackground
+      text(out, 'seasonName', lx + d.logo.w + 27, ly + (rowH - 63.44) / 2, d.seasonName, 52, 'bold', ink, { lh: 63.44, maxw: maxW - d.logo.w - 27, maxlines: 1 })
+      out.imgs.forEach((im) => {
+        if (im.logo) im.y += (rowH - boxH) / 2
+      })
+      y = ly + rowH
+    }
   }
   if (d.title) {
     const ty = at()
-    const lines = wrapLines(d.title, 52, 'bold', maxW)
+    const badged = d.version && !d.logo
+    const lines = wrapLines(d.title, 52, 'bold', badged ? maxW - verW - 23 : maxW)
     // A person's name and birth line take the theme's text colour, as Core's person header does.
-    const ink = d.person && t ? t.onSurface : '#ffffffff'
+    const ink = d.person ? t.onSurface : t.accentTitles ? t.accent : t.onBackground
     lines.forEach((ln, i) => text(out, `title${i}`, x0, ty + i * 63.44, ln, 52, 'bold', ink, { lh: 63.44 }))
     y = ty + lines.length * 63.44
+    if (badged) versionBadge(out, d.version, x0 + Math.max(...lines.map((ln) => textWidth(ln, 52, 'bold'))) + 23, (ty + y) / 2, verW, t)
   }
   if (d.originalSubtitle) {
     const oy = y + 4
-    text(out, 'origTitle', x0, oy, d.originalSubtitle, 22, 'medium', '#ffffffb8', { lh: 28, maxw: maxW, maxlines: 1 })
+    text(out, 'origTitle', x0, oy, d.originalSubtitle, 22, 'medium', t.os(0.72), { lh: 28, maxw: maxW, maxlines: 1 })
     y = oy + 28
   }
   if (d.born) {
     const by = at()
-    text(out, 'born', x0, by, d.born, 20, 'regular', t ? t.os(0.7) : '#ffffffb3', { lh: 33 })
+    text(out, 'born', x0, by, d.born, 20, 'regular', t.os(0.7), { lh: 33 })
     y = by + 33
   }
   if (d.meta.length) {
@@ -319,21 +321,13 @@ export const layoutHero = (d, t) => {
     y = titleBlock(out, d, x0, PAD_TOP, mainW, t)
   }
   let overview = null
+  if (d.tagline) {
+    const ty = y + 20
+    y = ty + taglineBlock(d.tagline, 20, 33, mainW, 'medium').draw(out, x0, ty, t.os(0.9), { maxw: 0, maxlines: 0, ls: 0 })
+  }
   if (!d.hideDescription) {
-    if (d.tagline) {
-      const ty = y + 20
-      const lines = wrapLines(d.tagline, 20, 'medium', mainW)
-      lines.forEach((ln, i) => {
-        // Italic needs a canvas face. A theme's own face (Neon Pulse, 8-bit Hero) only has its atlas,
-        // so it draws upright there.
-        const face = fontFor(ln, 'medium')
-        const font = /^roboto/.test(face) ? 'roboto-medium-web' : face
-        out.texts.push({ k: `tag${i}`, x: x0, y: ty + i * 33 + cssShift(20), text: `[i]${ln.replace(/\[/g, '(')}[/i]`, rich: true, size: 20, font, color: '#ffffffe6', lh: 33, maxw: 0, maxlines: 0, ls: 0 })
-      })
-      y = ty + lines.length * 33
-    }
     if (d.overview) {
-      const box = overviewBox(d.overview, Math.min(1160, mainW))
+      const box = overviewBox(d.overview, 20, Math.min(1160, mainW), 4, d.overviewExpanded)
       const oy = y + 12
       overview = { x: x0, y: oy, box }
       y = oy + overviewHeight(box, d.overviewExpanded)

@@ -542,7 +542,7 @@
     "Show Genres Button": "Zobrazit tlačítko žánrů",
     "Show Genres rows in Home Sections.": "Zobrazit řádky žánrů v domovských sekcích.",
     "Show Less": "Zobrazit méně",
-    "Show Libraries in Toolbar": "Zobrazit knihovny na liště Toolbar",
+    "Show Libraries Button": "Zobrazit knihovny na liště Toolbar",
     "Show MDBList and TMDB ratings": "Zobrazit hodnocení MDBList a TMDB",
     "Show Media Details": "Zobrazit detaily média",
     "Show More": "Zobrazit více",
@@ -1042,5 +1042,16 @@
     "Unavailable": "Není k dispozici",
     "Recently Released Episodes": "Nedávno vydané epizody",
     "Date Added (Newest First)": "Datum přidání (od nejnovějších)",
-    "Date Added (Oldest First)": "Datum přidání (od nejstarších)"
+    "Date Added (Oldest First)": "Datum přidání (od nejstarších)",
+    "Go to Album": "Přejděte do alba",
+    "Go to Artist": "Přejděte na Umělce",
+    "This theme couldn't be loaded.": "Tento motiv se nepodařilo načíst.",
+    "Syncing playback to {groupName}": "Synchronizace přehrávání s {groupName}",
+    "SyncPlay Group": "Skupina SyncPlay",
+    "Options": "Možnosti",
+    "Replay": "Přehrát znovu",
+    "Born {date}": "Narozen {date}",
+    "Died {date}": "Zemřel {date}",
+    "Age {age}": "Věk {age}",
+    "Track {number}": "Sledovat {number}"
 }

@@ -545,7 +545,7 @@
     "Show Genres Button": "Žanrite kuvamise nupp",
     "Show Genres rows in Home Sections.": "Kuva žanrite read avalehe jaotistes.",
     "Show Less": "Näita vähem",
-    "Show Libraries in Toolbar": "Näita teeke tööriistaribal",
+    "Show Libraries Button": "Näita teeke tööriistaribal",
     "Show MDBList and TMDB ratings": "Kuva MDBList ja TMDB reitingud",
     "Show Media Details": "Näita meedia üksikasju",
     "Show More": "Näita rohkem",
@@ -1042,5 +1042,16 @@
     "Unavailable": "Pole saadaval",
     "Recently Released Episodes": "Hiljuti avaldatud episoodid",
     "Date Added (Newest First)": "Lisamiskuupäev (uusimad enne)",
-    "Date Added (Oldest First)": "Lisamiskuupäev (vanimad enne)"
+    "Date Added (Oldest First)": "Lisamiskuupäev (vanimad enne)",
+    "Go to Album": "Minge albumisse",
+    "Go to Artist": "Mine Artist",
+    "This theme couldn't be loaded.": "Seda teemat ei õnnestunud laadida.",
+    "Syncing playback to {groupName}": "Taasesituse sünkroonimine {groupName}",
+    "SyncPlay Group": "SyncPlay grupp",
+    "Options": "Valikud",
+    "Replay": "Esita uuesti",
+    "Born {date}": "Sündis {date}",
+    "Died {date}": "Suri {date}",
+    "Age {age}": "Vanus {age}",
+    "Track {number}": "Jälgi {number}"
 }

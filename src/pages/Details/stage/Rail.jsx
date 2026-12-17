@@ -3,24 +3,26 @@ import { wrapLines } from '../../../ui/components/details/measure.js'
 import { byKey } from '../../../ui/components/details/keyed.js'
 import { cssShift, fontFor, themeSpacing } from '../../../ui/text.js'
 import { hex } from '../../../ui/color.js'
-import { navOnLeft } from '../../../ui/theme.js'
-import { highMs } from '../../../ui/tier.js'
+import { navOnLeft, theme } from '../../../ui/theme.js'
 import { focusNav } from '../../../app/focus.js'
 import { holdPress } from '../../../utils/longPress.js'
-import { tx } from '../../../ui/fx.js'
+import { pointerFocus } from '../../../app/pointer.js'
 
 // A titled row of Stage's cards. Kinds:
-//   poster  250x375 art, 1.12 from its foot when focused under a 5px ring, title and subtitle under it
+//   poster  250x375 art under a 5px ring when focused, title and subtitle under it
 //   extra   the same at 284x160
-//   person  a 150px round photo in a ring, name and role under it, the whole card 1.05 when focused
+//   person  a 150px round photo in a ring, name and role under it
 // The track runs `bleed` past the left edge and `bleedRight` past `w`, clipped there, and keeps the
 // focused card 50px clear of either end. Only the cards near the visible track are built.
 //
-// Props: `tokens`, `zoom` (false keeps focused cards their size), `x`, `y`, `ref`. Its node has
-// draw({id, title, kind, entries, w, gap, clearance, bleed, bleedRight, titleGap, start,
-// sectionTitle}), which lays it out and returns its height, contentHeight(), current() (the focused
-// entry's `raw`), and cards(), cur() and trackY() for the page's scrolling. `entries` are {k, title,
-// subtitle, img, fav, played, progress, dot, missing, placeholder} plus `raw`, the item handed back.
+// Props: `tokens`, `x`, `y`, `ref`. Its node has draw({id, title, kind, entries, w, gap, clearance,
+// bleed, bleedRight, titleGap, start, sort, sectionTitle, size, ts}), which lays it out and returns its
+// height, contentHeight(), current() (the focused entry's `raw`), and cards(), cur() and trackY()
+// for the page's scrolling. `size` ({w, h}) and `ts` (the title's {size, lh, ls, color, bold})
+// stand in for the kind's own. `small` gives Marquee's smaller captions, and a person row's `size.w`
+// is then the photo's. `entries` are {k, title, subtitle, img, fav, played, progress, dot, missing,
+// placeholder, picked} plus `raw`, the item handed back. A `picked` card wears a faint ring while
+// the rail doesn't have focus.
 // Calls onRailEdge(id, dir) for Up, Down, and Left off the first or Right off the last card (the
 // page says whether it took the press by returning true), onRailSelect(id, raw, i), onRailLong(id,
 // raw, i) for a held Enter or the menu key, onRailFocus(id, box, i) with the focused card's {y, h}
@@ -57,7 +59,7 @@ const rightBadge = (e, w, t) => {
 }
 const GONE = {
   k: '', idx: -1, raw: null, x: 0, y: 0, cw: 0, ch: 0, person: false, img: '', ax: 0, ay: 0, aw: 0, ah: 0, ar: 0, bg: '#00000000', rx: 0, rr: 0, rw: 0,
-  placeholder: '', lb: OFF, rb: OFF, progress: 0, title: '', titleFont: 'roboto', titleSize: 20, titleLh: 27, titleLines: 1, titleY: 0,
+  placeholder: '', lb: OFF, rb: OFF, progress: 0, picked: false, title: '', titleFont: 'roboto', titleSize: 20, titleLh: 27, titleLines: 1, titleY: 0,
   subtitle: '', subtitleFont: 'roboto', subSize: 20, subLh: 26, subLines: 1, subY: 0, align: 'left',
 }
 const NO_LAY = { title: '', titleFont: 'roboto', titleY: 0, titleH: 0, ts: { size: 36.7, lh: 46.6, ls: 0, color: '#ffffffff' }, trackY: 0, trackH: 0, viewX: 0, viewW: 0, contentW: 0, cw: 250 }
@@ -70,9 +72,8 @@ export default function StageRail(props) {
   const [focused, setFocused] = createSignal(false)
   const t = () => props.tokens || { focus: '#00a4dcff' }
   const ring = () => hex(t().focus)
-  const zoom = () => props.zoom !== false
+  const pickedRing = () => hex(t().focusA ? t().focusA(0.45) : t().focus)
   const isOn = createSelector(() => (focused() ? cur() : -1))
-  const scaleMs = () => ({ scale: { duration: highMs(150), easing: 'ease-out' } })
   // What draw() worked out that only the key handlers read.
   const m = { id: null, cfg: null, bleed: 0, lead: 0, gap: 0, n: 0, scrolled: false }
 
@@ -88,16 +89,19 @@ export default function StageRail(props) {
   const draw = (cfg) =>
     untrack(() => {
       const kind = cfg.kind || 'poster'
-      const size = SIZES[kind]
       const person = kind === 'person'
+      const small = Boolean(cfg.small)
+      const photo = person && small && cfg.size ? cfg.size.w : 0
+      const size = photo ? { w: photo + 36, h: photo + 62 } : (!person && cfg.size) || SIZES[kind]
       const gap = cfg.gap
       const clearance = cfg.clearance
       const bleed = cfg.bleed || 0
       const bleedRight = cfg.bleedRight || 0
       const tk = t()
       m.cfg = cfg
-      if (m.id !== cfg.id) {
+      if (m.id !== cfg.id || m.sort !== cfg.sort) {
         m.id = cfg.id
+        m.sort = cfg.sort
         setCur(Math.max(0, Math.min(cfg.start || 0, cfg.entries.length - 1)))
         setScroll(0)
         m.scrolled = false
@@ -105,10 +109,11 @@ export default function StageRail(props) {
       if (cur() >= cfg.entries.length) setCur(Math.max(0, cfg.entries.length - 1))
       const lead = person ? 6.7 : 0
       // Inside one of Premiere's frames, the row's title takes the frame title's look.
-      const ts = cfg.sectionTitle ? { size: 23.4, lh: 33.46, ls: 3.3, color: '#ffffffbf' } : { size: 36.7, lh: 46.6, ls: 0, color: '#ffffffff' }
+      const ts = cfg.ts || (cfg.sectionTitle ? { size: 23.4, lh: 33.46, ls: 3.3, color: theme().ob(0.75) } : { size: 36.7, lh: 46.6, ls: 0, color: theme().accentTitles ? theme().accent : theme().onSurface })
       const titleH = cfg.title ? ts.lh + Math.max(0, cfg.titleGap - clearance) : 0
       const hasSub = cfg.entries.some((e) => e.subtitle)
-      const cardH = person ? size.h : size.h + 10 + 28.2 + (hasSub ? 26 : 0)
+      const label = small ? { gap: 9, size: 19.5, lh: 26.4, sub: 18, subLh: 24.6 } : { gap: 10, size: 21.7, lh: 28.2, sub: 20, subLh: 26 }
+      const cardH = person ? size.h : size.h + label.gap + label.lh + (hasSub ? label.subLh : 0)
       const title = cfg.sectionTitle ? String(cfg.title || '').toUpperCase() : cfg.title || ''
       const n = cfg.entries.length
       m.bleed = bleed
@@ -116,29 +121,38 @@ export default function StageRail(props) {
       m.gap = gap
       m.n = n
       setLay({
-        title, titleFont: fontFor(title, cfg.sectionTitle ? 'bold' : 'regular'), titleY: cssShift(ts.size), titleH, ts,
-        trackY: titleH, trackH: clearance + cardH + clearance, viewX: -bleed, viewW: cfg.w + bleed + bleedRight,
+        title, titleFont: fontFor(title, cfg.sectionTitle || ts.bold ? 'bold' : 'regular'), titleY: cssShift(ts.size), titleH, ts,
+        trackY: titleH, trackH: clearance + cardH, viewX: -bleed, viewW: cfg.w + bleed + bleedRight,
         contentW: Math.max(cfg.w + bleed + bleedRight, bleed + lead + n * (size.w + gap) + bleedRight), cw: size.w,
       })
       setCards(
         cfg.entries.map((e, i) => {
-          const base = { k: e.k, idx: i, raw: e.raw, x: bleed + lead + i * (size.w + gap), y: clearance, cw: size.w, ch: cardH, person, img: e.img || '' }
-          if (person) {
-            const nameLines = Math.max(1, Math.min(2, wrapLines(e.title || '', 20, 'bold', size.w).length))
-            const roleLines = e.subtitle ? Math.min(3, wrapLines(e.subtitle, 18.4, 'regular', size.w).length) : 1
+          const base = { k: e.k, idx: i, raw: e.raw, x: bleed + lead + i * (size.w + gap), y: clearance, cw: size.w, ch: cardH, person, img: e.img || '', picked: Boolean(e.picked) }
+          if (photo) {
+            const at = 4 + photo + 12
             return {
-              ...base, ax: 8, ay: 5, aw: 150, ah: 150, ar: 75, bg: '#ffffff14', rx: -5, rr: 80.5, rw: 2, placeholder: '', lb: OFF, rb: OFF, progress: 0,
+              ...base, ax: 18, ay: 4, aw: photo, ah: photo, ar: photo / 2, bg: theme().os(0.08), rx: -4, rr: photo / 2 + 4, rw: 3, placeholder: '', lb: OFF, rb: OFF, progress: 0,
+              title: e.title || '', titleFont: fontFor(e.title || '', 'medium'), titleSize: 16.5, titleLh: 22, titleLines: 1, titleY: at + cssShift(16.5),
+              subtitle: e.subtitle || '', subtitleFont: fontFor(e.subtitle || '', 'regular'), subSize: 15, subLh: 20, subLines: 1,
+              subY: at + 22 + cssShift(15), align: 'center',
+            }
+          }
+          if (person) {
+            const nameLines = Math.max(1, wrapLines(e.title || '', 20, 'bold', size.w, 2).length)
+            const roleLines = e.subtitle ? wrapLines(e.subtitle, 18.4, 'regular', size.w, 3).length : 1
+            return {
+              ...base, ax: 8, ay: 5, aw: 150, ah: 150, ar: 75, bg: theme().os(0.08), rx: -5, rr: 80.5, rw: 2, placeholder: '', lb: OFF, rb: OFF, progress: 0,
               title: e.title || '', titleFont: fontFor(e.title || '', 'bold'), titleSize: 20, titleLh: 27, titleLines: 2, titleY: 178 + cssShift(20),
               subtitle: e.subtitle || '', subtitleFont: fontFor(e.subtitle || '', 'regular'), subSize: 18.4, subLh: 24.84, subLines: roleLines,
               subY: 178 + nameLines * 27 + cssShift(18.4), align: 'center',
             }
           }
           return {
-            ...base, ax: 0, ay: 0, aw: size.w, ah: size.h, ar: 13, bg: '#ffffff0f', rx: -8, rr: 21, rw: 5,
+            ...base, ax: 0, ay: 0, aw: size.w, ah: size.h, ar: 13, bg: theme().os(0.06), rx: -8, rr: 21, rw: 5,
             placeholder: (e.placeholder != null ? e.placeholder : e.title || '').toUpperCase(), lb: leftBadge(e, tk), rb: rightBadge(e, size.w, tk), progress: e.progress || 0,
-            title: e.title || '', titleFont: fontFor(e.title || '', 'bold'), titleSize: 21.7, titleLh: 28.2, titleLines: 1, titleY: size.h + 10 + cssShift(21.7),
-            subtitle: e.subtitle || '', subtitleFont: fontFor(e.subtitle || '', 'regular'), subSize: 20, subLh: 26, subLines: 1,
-            subY: size.h + 10 + 28.2 + cssShift(20), align: 'left',
+            title: e.title || '', titleFont: fontFor(e.title || '', 'bold'), titleSize: label.size, titleLh: label.lh, titleLines: 1, titleY: size.h + label.gap + cssShift(label.size),
+            subtitle: e.subtitle || '', subtitleFont: fontFor(e.subtitle || '', 'regular'), subSize: label.sub, subLh: label.subLh, subLines: 1,
+            subY: size.h + label.gap + label.lh + cssShift(label.sub), align: 'left',
           }
         }),
       )
@@ -161,9 +175,10 @@ export default function StageRail(props) {
   const report = () => {
     const c = cards()[cur()]
     if (!c) return
-    if (props.onRailFocus) props.onRailFocus(m.id, { y: lay().trackY + c.y, h: c.person ? 161 : c.ah }, cur())
+    if (props.onRailFocus) props.onRailFocus(m.id, { y: lay().trackY + c.y, h: c.person ? c.ay + c.ah + 6 : c.ah }, cur())
     if (m.n - cur() <= 8 && props.onRailNearEnd) props.onRailNearEnd(m.id)
   }
+  let self
   const move = (i) => {
     setCur(i)
     reveal()
@@ -178,6 +193,7 @@ export default function StageRail(props) {
   return (
     <view
       ref={(n) => {
+        self = n
         n.draw = draw
         n.contentHeight = contentHeight
         n.current = () => {
@@ -265,32 +281,27 @@ export default function StageRail(props) {
       </text>
       <view x={lay().viewX} y={lay().trackY} width={lay().viewW} height={lay().trackH} clipping>
         <view transition={SLIDE} x={-scroll()} width={lay().contentW} height={lay().trackH}>
-          <view width={lay().contentW} height={lay().trackH}>
+          <view
+            width={lay().contentW}
+            height={lay().trackH}
+            // The rail slides to its focused card, so the Magic Remote's cursor rings a card and a click
+            // focuses it and opens it (app/pointer.js).
+            pointerChildRing
+            onPointerChildClick={(i, child) => {
+              const c = list.at(list.keys()[i])
+              if (!c) return false
+              pointerFocus(self)
+              if (c.idx !== cur()) move(c.idx)
+              return true
+            }}
+          >
             <For each={list.keys()}>
               {(k) => {
                 const c = () => list.at(k)
                 const on = () => isOn(c().idx)
                 return (
-                  <view
-                    transition={tx(scaleMs())}
-                    x={c().x}
-                    y={c().y}
-                    width={c().cw}
-                    height={c().ch}
-                    pivotX={0.5}
-                    pivotY={0.5}
-                    scale={c().person && zoom() && on() ? 1.05 : 1}
-                  >
-                    <view
-                      transition={tx(scaleMs())}
-                      x={c().ax}
-                      y={c().ay}
-                      width={c().aw}
-                      height={c().ah}
-                      pivotX={0.5}
-                      pivotY={1}
-                      scale={!c().person && zoom() && on() ? 1.12 : 1}
-                    >
+                  <view x={c().x} y={c().y} width={c().cw} height={c().ch}>
+                    <view x={c().ax} y={c().ay} width={c().aw} height={c().ah}>
                       <view width={c().aw} height={c().ah} borderRadius={c().ar} color={c().bg} />
                       <view
                         alpha={c().img ? 1 : 0}
@@ -307,7 +318,7 @@ export default function StageRail(props) {
                         fontFamily={c().titleFont}
                         fontSize={25}
                         letterSpacing={6}
-                        color="#ffffff8c"
+                        color={theme().os(0.55)}
                         maxWidth={c().aw - 20}
                         maxLines={1}
                         textAlign="center"
@@ -340,17 +351,17 @@ export default function StageRail(props) {
                         <view x={c().rb.ix} y={c().rb.iy} width={c().rb.iw} height={c().rb.iw} src={c().rb.src} color={c().rb.ink} />
                       </view>
                       <view alpha={c().progress > 0 ? 1 : 0} x={10} y={c().ah - 20} width={c().aw - 20} height={10} borderRadius={5} color="#0000008a">
-                        <view width={(c().aw - 20) * c().progress} height={10} borderRadius={5} color={t().accent || '#00a4dcff'} />
+                        <view width={(c().aw - 20) * c().progress} height={10} borderRadius={5} color={t().accent || theme().accent} />
                       </view>
                       <view
-                        alpha={on() ? 1 : 0}
+                        alpha={on() || (c().picked && !focused()) ? 1 : 0}
                         x={c().rx}
                         y={c().rx}
                         width={c().aw - 2 * c().rx}
                         height={c().ah - 2 * c().rx}
                         borderRadius={c().rr}
                         color="#00000000"
-                        border={{ width: c().rw, color: ring() }}
+                        border={{ width: c().rw, color: on() ? ring() : pickedRing() }}
                       />
                     </view>
                     <text
@@ -359,7 +370,7 @@ export default function StageRail(props) {
                       fontSize={c().titleSize}
                       lineHeight={c().titleLh}
                       letterSpacing={themeSpacing()}
-                      color="#ffffffff"
+                      color={theme().onSurface}
                       maxWidth={c().cw}
                       maxLines={c().titleLines}
                       textAlign={c().align}
@@ -375,7 +386,7 @@ export default function StageRail(props) {
                       fontSize={c().subSize}
                       lineHeight={c().subLh}
                       letterSpacing={themeSpacing()}
-                      color="#ffffff99"
+                      color={theme().os(0.6)}
                       maxWidth={c().cw}
                       maxLines={c().subLines}
                       textAlign={c().align}

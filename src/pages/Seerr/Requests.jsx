@@ -13,7 +13,7 @@ import { textWidth } from '../../ui/components/seerr/look.js'
 import { GRID, ISSUE_ROW, issueRow, requestTile, splitRequester, tileHeight } from '../../ui/components/seerr/RequestsModels.js'
 import { focusNav } from '../../app/focus.js'
 import { router } from '../../app/router.js'
-import { getStore } from '../../state/store.js'
+import { getStore, toast } from '../../state/store.js'
 import * as seerrApi from '../../services/seerrApi.js'
 import { getServerType } from '../../services/jellyfinApi.js'
 import hydrateRequestMediaItems from '../../utils/seerrHydration.js'
@@ -33,7 +33,6 @@ const ISSUE_FILTERS = ['open', 'resolved', 'all']
 const LIST_X = 114
 const POLL_MS = 30000
 const CHECK_GRACE = 300
-const WHITE_EDGE = { width: 1, color: hex('#ffffffff') }
 const RETRY_SHADOW = { color: shadowColor('#0000004d'), x: 0, y: 18, blur: 18, spread: 0 }
 
 const requestFilterLabel = (f) => {
@@ -72,6 +71,8 @@ export default function Requests(props) {
   const [checkSlow, setCheckSlow] = createSignal(false)
   const [counts, setCounts] = createSignal({ pending: 0, open: 0 })
   const [perms, setPerms] = createSignal(null)
+  // Silo with requests off but issues on shows only the Issues tab.
+  const [issuesOnly, setIssuesOnly] = createSignal(false)
   const [me, setMe] = createSignal(null)
   const [zone, setZone] = createSignal('list')
   const [tabCur, setTabCur] = createSignal(props.tab === 'issues' ? 1 : 0)
@@ -102,18 +103,19 @@ export default function Requests(props) {
   const loadingLabel = $L('Loading requests...')
   const retryLabel = $L('Retry')
   const shifts = {
-    header: 19 + cssShift(45, headerFont),
+    header: 100 + cssShift(45, headerFont),
     body: cssShift(30, bodyFont),
     loading: cssShift(30, loadingFont),
     retry: 3 + cssShift(39, retryFont),
   }
 
   const t = () => theme()
-  const headerX = () => (navOnLeft() ? 87 : 147)
   const tabs = createMemo(() => {
+    const issuesTab = { id: 'issues', label: $L('Issues'), count: counts().open }
+    if (issuesOnly()) return [issuesTab]
     const list = [{ id: 'requests', label: $L('Requests'), count: counts().pending }]
-    // Silo's requests have no issues.
-    if (getServerType() !== 'silo') list.push({ id: 'issues', label: $L('Issues'), count: counts().open })
+    // Silo's issues show once its status says they're on.
+    if (getServerType() !== 'silo' || seerrApi.canViewIssues(perms())) list.push(issuesTab)
     return list
   })
   const tabsH = () => (tabs().some((tab) => tab.count > 0) ? 64 : 59)
@@ -132,8 +134,8 @@ export default function Requests(props) {
       return {
         key: tab.id, x: at, w, h, label: tab.label, textY: (h - 33) / 2 + 2.5,
         badge: badgeW ? { text: String(tab.count), w: badgeW, x: 34.6 + textW + 12, y: (h - 38) / 2 } : null,
-        fill: selected ? '#00a4dc2e' : '#ffffff0f', border: selected ? '#00a4dc99' : '#00000000',
-        ink: selected || focused ? '#ffffffff' : '#ffffffa6', ring: focused ? 1 : 0,
+        fill: selected ? t().accentA(0.18) : t().os(0.06), border: selected ? t().accentA(0.6) : '#00000000',
+        ink: t().os(selected || focused ? 1 : 0.65), ring: focused ? 1 : 0,
       }
     })
   })
@@ -156,8 +158,8 @@ export default function Requests(props) {
       const focused = zone() === 'filters' && !thread() && i === filterCur()
       return {
         key: `${view()}-${id}`, id, x: at, w, label, countText, countX: 22.6 + textW + 9.6,
-        fill: selected ? '#00a4dc29' : '#ffffff0f', border: selected ? '#00a4dc99' : '#ffffff2e',
-        ink: selected || focused ? '#ffffffff' : '#ffffffa6', ring: focused ? 1 : 0,
+        fill: selected ? t().accentA(0.16) : t().os(0.06), border: selected ? t().accentA(0.6) : t().chipBorder.color,
+        ink: t().os(selected || focused ? 1 : 0.65), ring: focused ? 1 : 0,
       }
     })
   })
@@ -176,16 +178,17 @@ export default function Requests(props) {
     return { first, last: first + Math.ceil(listH() / stepY()) + 2 }
   })
   const showList = () => !loading() && !error()
-  // Each tile's model is kept while its request, its arr answer and the viewer stay the same.
+  // Each tile's model is kept while its request, its arr answer, the viewer and the theme stay the same.
   const models = new WeakMap()
   const tileModel = (r, i) => {
     const ans = answers()[queueKey(r)]
     const v = viewer()
     const sp = split()
+    const th = t()
     const was = models.get(r)
-    if (was && was.i === i && was.ans === ans && was.v === v && was.sp === sp) return was.model
+    if (was && was.i === i && was.ans === ans && was.v === v && was.sp === sp && was.th === th) return was.model
     const model = requestTile(r, i, { queueResponse: ans, viewer: v, split: sp })
-    models.set(r, { i, ans, v, sp, model })
+    models.set(r, { i, ans, v, sp, th, model })
     return model
   }
   // The list makes way for the spinner or the error.
@@ -212,8 +215,9 @@ export default function Requests(props) {
     const out = []
     for (let i = first; i <= last && i < list.length; i++) {
       const was = rowModels.get(list[i])
-      const model = was && was.i === i && was.v === v ? was.model : issueRow(list[i], i, v)
-      rowModels.set(list[i], { i, v, model })
+      const th = t()
+      const model = was && was.i === i && was.v === v && was.th === th ? was.model : issueRow(list[i], i, v)
+      rowModels.set(list[i], { i, v, th, model })
       out.push({ key: model.key, model, y: i * ISSUE_ROW.step + ISSUE_ROW.inset })
     }
     return out
@@ -413,7 +417,13 @@ export default function Requests(props) {
     clearTimeout(my.checkTimer)
     if (!my.alive) return
     my.queues = !!(seerr.pluginInfo && seerr.pluginInfo.arrQueueAvailable === true)
-    if (!seerr.authenticated) {
+    if (seerr.issuesOnly) {
+      batch(() => {
+        setIssuesOnly(true)
+        setView('issues')
+        setTabCur(0)
+      })
+    } else if (!seerr.authenticated) {
       batch(() => {
         setAuthed(false)
         setLoading(false)
@@ -453,6 +463,15 @@ export default function Requests(props) {
       setSub(0)
     })
     reveal()
+  }
+  // The Magic Remote's cursor focuses a tab, a filter or a request, and OK then uses it
+  // (app/pointer.js).
+  const pointAt = (z, i) => {
+    if (thread()) return
+    if (zone() !== z) setZone(z)
+    if (z === 'tabs' && tabCur() !== i) setTabCur(i)
+    else if (z === 'filters' && filterCur() !== i) setFilterCur(i)
+    else if (z === 'list' && cur() !== i) setCur(i)
   }
   const selectTab = (id) => {
     if (id === view()) return
@@ -564,10 +583,7 @@ export default function Requests(props) {
     if (updated.deleted) {
       setIssues(issues().filter((i) => i.id !== updated.id))
       setCur_(Math.min(cur(), Math.max(0, issues().length - 1)))
-      setCounts({ ...counts(), open: Math.max(counts().open - 1, 0) })
-      return
-    }
-    setIssues(issues().map((i) => (i.id === updated.id ? { ...i, ...updated } : i)))
+    } else setIssues(issues().map((i) => (i.id === updated.id ? { ...i, ...updated } : i)))
     if (perms() != null) loadCounts()
   }
   const toggleIssue = async (issue) => {
@@ -577,6 +593,7 @@ export default function Requests(props) {
       if (my.alive) onThreadChanged(fresh || { id: issue.id, status: open ? ISSUE_STATUS.RESOLVED : ISSUE_STATUS.OPEN })
     } catch (e) {
       console.error('[SeerrRequests] Issue status change failed:', e && e.message)
+      toast($L("Couldn't update this issue. Try again."))
     }
   }
   const onThreadClose = () => {
@@ -687,22 +704,22 @@ export default function Requests(props) {
         return true
       }}
     >
-      <text x={headerX()} y={shifts.header} fontFamily={headerFont} fontSize={45} lineHeight={58.5} color="#e6e6e6ff">
+      <text x={138} y={shifts.header} fontFamily={headerFont} fontSize={45} lineHeight={58.5} color={t().onBackground}>
         {headerTitle}
       </text>
 
-      <view>
+      <view onPointerChildOver={(i) => pointAt('tabs', i)}>
         <For each={tabPills()}>
           {(p) => (
             <view x={p.x} y={180} width={p.w} height={p.h}>
               <view width={p.w} height={p.h} borderRadius={p.h / 2} color={p.fill} border={{ width: 1, color: hex(p.border) }} />
-              <view width={p.w} height={p.h} borderRadius={p.h / 2} color="#00000000" border={WHITE_EDGE} alpha={p.ring} />
+              <view width={p.w} height={p.h} borderRadius={p.h / 2} color="#00000000" border={{ width: 3, color: hex(t().focus) }} alpha={p.ring} />
               <text x={34.6} y={p.textY} fontFamily={pillFont} fontSize={26.4} lineHeight={33} color={p.ink}>
                 {p.label}
               </text>
               <Show when={p.badge}>
-                <view x={p.badge.x} y={p.badge.y} width={p.badge.w} height={38} borderRadius={19} color="#00a4dcff">
-                  <text x={10.8} y={3.9} fontFamily={boldFont} fontSize={18} lineHeight={33} color="#ffffffff">
+                <view x={p.badge.x} y={p.badge.y} width={p.badge.w} height={38} borderRadius={19} color={t().accent}>
+                  <text x={10.8} y={3.9} fontFamily={boldFont} fontSize={18} lineHeight={33} color={t().onAccent}>
                     {p.badge.text}
                   </text>
                 </view>
@@ -712,16 +729,16 @@ export default function Requests(props) {
         </For>
       </view>
 
-      <view>
+      <view onPointerChildOver={(i) => pointAt('filters', i)}>
         <For each={filters()}>
           {(c) => (
             <view x={c.x} y={filtersY()} width={c.w} height={49}>
               <view width={c.w} height={49} borderRadius={24.5} color={c.fill} border={{ width: 1, color: hex(c.border) }} />
-              <view width={c.w} height={49} borderRadius={24.5} color="#00000000" border={WHITE_EDGE} alpha={c.ring} />
+              <view width={c.w} height={49} borderRadius={24.5} color="#00000000" border={{ width: 3, color: hex(t().focus) }} alpha={c.ring} />
               <text x={22.6} y={10} fontFamily={pillFont} fontSize={21.6} lineHeight={33} color={c.ink}>
                 {c.label}
               </text>
-              <text x={c.countX} y={10} fontFamily={boldFont} fontSize={21.6} lineHeight={33} color="#00a4dcff">
+              <text x={c.countX} y={10} fontFamily={boldFont} fontSize={21.6} lineHeight={33} color={t().accent}>
                 {c.countText}
               </text>
             </view>
@@ -731,7 +748,12 @@ export default function Requests(props) {
 
       <view y={listTop() - 12} width={1920} height={listH() + 12} clipping>
         <view transition={{ y: { duration: 250, easing: 'ease-out' } }} y={12 - scroll()} width={1920} height={contentH()}>
-          <view width={1920} height={contentH()}>
+          <view
+            width={1920}
+            height={contentH()}
+            pointerItems={() => tiles().map((e) => ({ x: e.x, y: e.y, w: GRID.w, h: stepY() - GRID.gap }))}
+            onPointerItem={(it) => pointAt('list', Math.round(it.y / stepY()) * GRID.cols + Math.round((it.x - LIST_X) / (GRID.w + GRID.gap)))}
+          >
             <For each={tileList.keys()}>
               {(k) => {
                 const e = tileList.item(k)
@@ -739,7 +761,12 @@ export default function Requests(props) {
               }}
             </For>
           </view>
-          <view width={1920} height={contentH()}>
+          <view
+            width={1920}
+            height={contentH()}
+            pointerItems={() => rows().map((e) => ({ x: 138, y: e.y, w: 1644, h: ISSUE_ROW.h }))}
+            onPointerItem={(it) => pointAt('list', Math.round(it.y / ISSUE_ROW.step))}
+          >
             <For each={rowList.keys()}>
               {(k) => {
                 const e = rowList.item(k)

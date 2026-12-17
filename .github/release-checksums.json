@@ -1,0 +1,145 @@
+{
+  "1.0.0": {
+    "Moonfin.wgt": "sha256:8b4cfa3b992346209168f9ab9fcc10e518a7314a0afbc8350d2841e1345fbc06"
+  },
+  "1.1.0": {
+    "Moonfin-Tizen-1.1.0.wgt": "sha256:39bedaa945df51221ab37be3b1e06eed79be11c81db26059bb925421134210ee"
+  },
+  "1.2.0": {
+    "Moonfin-Tizen-1.2.0.wgt": "sha256:d0b2faee26164d610933599049805c7d531c56ea81ad59cbbf3be6cd5da6ec1e"
+  },
+  "2.0.0": {
+    "Moonfin-v2.0.0.wgt": "sha256:63c7572f56a72fab26022d99643bb797eb84f966eb41b10b042093dd71a3f763"
+  },
+  "2.1.0": {
+    "Moonfin-v2.1.0-SmartHub.wgt": "sha256:74850583ddf79bf84694d3389320c7bd175190f4acee72c153b5bfb955533439",
+    "Moonfin-v2.1.0.wgt": "sha256:03bd3f37dfad25fc86d436f4787517a7853bbff93a29ac97b7b42c290251fe39",
+    "org.moonfin.webos.manifest.json": "sha256:20bf8c3378a0353af07617b4609dfea303b25bb685522a2bcc788a7641130b93",
+    "org.moonfin.webos_2.1.0_all.ipk": "sha256:52635fdea599ca196f8cf2887dcd92ddd195986aaac49480c2549a69c8c966e0"
+  },
+  "2.10.0": {
+    "Moonfin_Tizen_Legacy_v2.10.0.wgt": "sha256:c34c7cfb63a18a9d42d291cdd1222934223290cfe670769957fced93c315304e",
+    "Moonfin_Tizen_Oblong_v2.10.0.wgt": "sha256:6fc114bca55329909573a9a0815bf3eef2d39758b9fef3e844faca882a59048a",
+    "Moonfin_Tizen_Regular_v2.10.0.wgt": "sha256:410eb81dfda41ca8eb4635d502a9ffb44c6e56ad627d8bf7a43809ef21f6935f",
+    "Moonfin_Vega_v2.10.0.vpkg": "sha256:461731a5e821f925e4451a0083817b1dafc860d5e0ced1e20f937ff972141f9d",
+    "Moonfin_Xbox_v2.10.0.zip": "sha256:3d5ccdf653f7a500eb83bb3f99c6e8f379c5d225b03c64438a3aa6ac11bad0b3",
+    "Moonfin_webOS_v2.10.0.ipk": "sha256:c02ffd99569f6c77e590fbec315b4cd842e1a9b781668c113dd4bae48ce66ac5",
+    "org.moonfin.webos.manifest.json": "sha256:191199f0ca42d866fa26a63e1c0bd5ed9f5187608f005b292931b2ccd50b1fba"
+  },
+  "2.11.0": {
+    "Moonfin_Tizen_Legacy_v2.11.0.wgt": "sha256:37121d0da6eef1dc789fe16d343279172b84c50342c56a2ff6d3bdcc100f992c",
+    "Moonfin_Tizen_Oblong_v2.11.0.wgt": "sha256:0244812077ba08ff03a87f896c01818aabb9b39e90d4877cd1b1a793bd994b04",
+    "Moonfin_Tizen_Regular_v2.11.0.wgt": "sha256:77990c6c97e871c4db4055e70c4c2a52cfc3d93a631664079df058514fa37968",
+    "Moonfin_Vega_v2.11.0.vpkg": "sha256:f0458c7959b8fcb92c7dc26102088abb79cf1f11f69a90057adc27fd3ba74cdc",
+    "Moonfin_Xbox_v2.11.0.zip": "sha256:d5ddd098a6f9fef2fc6397509ee46ffe11496b835f047d212feb7b70509ba0d0",
+    "Moonfin_webOS_v2.11.0.ipk": "sha256:04bc0fd146c5b3ab0faf4ca59041990fbc599939c8b4b948fd94374d7b3ce3d8",
+    "org.moonfin.webos.manifest.json": "sha256:98eb6237e8aa3587c2db987e0f02a5126e5f8c1c60064e82644cae8b91d7f57d"
+  },
+  "2.2.0": {
+    "Moonfin-v2.2.0-Legacy.wgt": "sha256:6d2d88108dfd57d3b7d2757682ec60b907c4320d10599ffba2dadbe400fe6c01",
+    "Moonfin-v2.2.0.wgt": "sha256:d4e751dd0bf8c2b9f7e5273aaa0699f676ba274a493565240da4f2681875ad68",
+    "org.moonfin.webos.manifest.json": "sha256:e648aa025867cf59e48095226b089256361cb1ab9769ce86949019c2a1fc415e",
+    "org.moonfin.webos_2.2.0_all.ipk": "sha256:b9fcc8cec5415ff8577e39fbfabddb8e64f7511e99b827f7ebfb821988c3dabc"
+  },
+  "2.3.0": {
+    "Moonfin-v2.3.0-Legacy.wgt": "sha256:7823056a5db5c12acdc7c6d353e636041b34aae70e8fb956270adddbcc7de09e",
+    "Moonfin-v2.3.0.wgt": "sha256:a1484c5f3368145617a16da1fe4ecf9307a0eaccbf10e0fb918ab7dad7a8bc41",
+    "org.moonfin.webos.manifest.json": "sha256:eecefe876def03f8cdf8cef102ddc1ca681c6525843e6b7dec08aa062a65034c",
+    "org.moonfin.webos_2.3.0_all.ipk": "sha256:cef0b261e91e1302def67114178b3791d771246c48669b2bccf7fa57a63bd5c6"
+  },
+  "2.4.0": {
+    "Moonfin_Tizen_Legacy_2.4.0.wgt": "sha256:130aa2b4c3813e526966b55acd3a2c81e39c8ac1d8b655390e069b03c300bed6",
+    "Moonfin_Tizen_Oblong_2.4.0.wgt": "sha256:c457a21b46a3615856d93068be232cd266c9041a911dd01134aea2d55999928d",
+    "Moonfin_Tizen_Regular_2.4.0.wgt": "sha256:4a5ce79494c8072790e8482d9e81729421146d57b7865f235e8f0b5be3f74e6d",
+    "Moonfin_webOS_2.4.0.ipk": "sha256:6be89f1f46414c7989e050ebc4a41b534622afa613c8346258e452026f00d237",
+    "org.moonfin.webos.manifest.json": "sha256:3734ccb8add6b82a2585d96c8bca01776ebd4fe310ee9bcd461e2249f84d3f4e"
+  },
+  "2.5.0": {
+    "Moonfin_Tizen_Legacy_2.5.0.wgt": "sha256:9a2f628a0d94965f8288466dd171da2082dc0ee46f505318efdb7ed6f7af33c0",
+    "Moonfin_Tizen_Oblong_2.5.0.wgt": "sha256:8aeb1bdc16b1a4a3cee329fa09d7ffcc22c5550728768edac23ffece79e5a0d1",
+    "Moonfin_Tizen_Regular_2.5.0.wgt": "sha256:ce4d84d4ee16cf3160d91efe339e52ca88feb0f7d6e7fc9834845d0bb9e25890",
+    "Moonfin_Tizen_v2.0.0.tpk": "sha256:1c8280e52db42cd578c920ed2ebfa14603fd1f16cbc2c04fc08e4bedd65698fe",
+    "Moonfin_webOS_2.5.0.ipk": "sha256:7e6fae8ae2574c9bbee7ebf2d2f447713f97e88ebb8db5ba23a68565e6f68154",
+    "org.moonfin.webos.manifest.json": "sha256:4681c255f3cbe72996aabda5e3d285a477214e6c8e69f62a37444fc962376044"
+  },
+  "2.5.1": {
+    "Moonfin_Tizen_Legacy_2.5.1.wgt": "sha256:5e23c52ff4eb7009c9dbbee20bc0a80b9da8647056217702190479d6c92fa570",
+    "Moonfin_Tizen_Oblong_2.5.1.wgt": "sha256:fd2fd5fe2408c77d0781fd11c370b8305b65b703909a724ed47b3ff55a937f29",
+    "Moonfin_Tizen_Regular_2.5.1.wgt": "sha256:98bc5c89ca631ffe3c8b5ee02ec90dfaa400716e9686e2ee41b797ec47d993db",
+    "Moonfin_webOS_2.5.1.ipk": "sha256:86570408d0bdd4e37d7475741cd0f7da17580c416bd744d8d3dfd65beae58e1c",
+    "org.moonfin.webos.manifest.json": "sha256:d683e638af97a20c515f6837f48aaa224fb4dbacc870895a8a3688cb337a7e74"
+  },
+  "2.6.0": {
+    "Moonfin_Tizen_Legacy_2.6.0.wgt": "sha256:74ff975f93e4e97bea472174a2dc7b70b713ed4e2293e6da3e14f0c512e307fa",
+    "Moonfin_Tizen_Oblong_2.6.0.wgt": "sha256:f81752a9ee8257f591546f886d6580750f73fa42767f927b41f12dd94f20faa2",
+    "Moonfin_Tizen_Regular_2.6.0.wgt": "sha256:41705099dbd63c0df30423812df4e8d4329844a86ab43b9b24c2d48dc4e0256d",
+    "Moonfin_webOS_2.6.0.ipk": "sha256:6590a159b527fff9ab57e3461883f925b76077f213fd52c4d3207efb841b610c",
+    "org.moonfin.webos.manifest.json": "sha256:0c8e2d96c138f285af7710c62fd51f46dc002d6fd112d8f0407eead76cb6c7eb"
+  },
+  "2.7.0": {
+    "Moonfin_Tizen_Legacy_2.7.0.wgt": "sha256:20ffefeba1ff3f41afcf101743ab0edd8ef4e14bd8bdca83a43509cd16fc476e",
+    "Moonfin_Tizen_Oblong_2.7.0.wgt": "sha256:906e5581c870640433ee55a3a78891cd2d237fbf8167ad14b5cbd0c4a5830762",
+    "Moonfin_Tizen_Regular_2.7.0.wgt": "sha256:dee1752d066dd9a242de789489a0ea1d14e58a258112bb40834e9baa72bd62ab",
+    "Moonfin_webOS_2.7.0.ipk": "sha256:c9202d3d83ea0f05f1e197986cac0194765186cd5ae922a3c8ba691e707b9af6",
+    "org.moonfin.webos.manifest.json": "sha256:d61fa399c48cba14fe40d3477a19b514a8071cd98cb9c70cd9840c5fd45070de"
+  },
+  "2.8.0": {
+    "Moonfin_Tizen_Legacy_2.8.0.wgt": "sha256:44eadc0ba9804509b5602001f284f75786b43ae684f3591caa6c4f3ab8bbe7a8",
+    "Moonfin_Tizen_Oblong_2.8.0.wgt": "sha256:3415a870ca8751d8d7fa2d70e82dceff263d0cf579fc91af8f11692d77ec7bdf",
+    "Moonfin_Tizen_Regular_2.8.0.wgt": "sha256:dee17ee0ff35319cd83d564ccdc9a0fa6e228e49a2833cb528cde2b6ab9541f7",
+    "Moonfin_webOS_2.8.0.ipk": "sha256:8370a74c55cb861a6278aa03984fe57315fa959b76320cb9eb74be4fdd3794b9",
+    "org.moonfin.webos.manifest.json": "sha256:448d6ff3cef8505e1eec1cbb005ff4c7eaf8d2d75113c3a3757836fff939ffc8"
+  },
+  "2.8.1": {
+    "Moonfin_Tizen_Legacy_2.8.1.wgt": "sha256:d462afea2e9f10bf274b742a43cadc0d160eec5282fe0a0b79ffb0ce840a37b3",
+    "Moonfin_Tizen_Oblong_2.8.1.wgt": "sha256:9145be6ddb2bdfc095ae6dbe781956054bad634d311febaf2417cc30ad269835",
+    "Moonfin_Tizen_Regular_2.8.1.wgt": "sha256:ae17d72bbd843c5db8fb0ae5851d21c57695928305995e827f746c6e18d8dd41",
+    "Moonfin_webOS_2.8.1.ipk": "sha256:4f794bac667fb662dec5b8182a78eee2d05c9852c512603560ad72740cf77f7c",
+    "org.moonfin.webos.manifest.json": "sha256:633a623608b1ceab9cbea59519c88fe4d9bdb38a76d43821b089018755c1b79a"
+  },
+  "2.8.2": {
+    "Moonfin_Tizen_Legacy_2.8.2.wgt": "sha256:c745e0733d42f2246cf3e315c2c52e2fd31447e79763b57219ed0c56b9c0f9a5",
+    "Moonfin_Tizen_Oblong_2.8.2.wgt": "sha256:85f103c81dbfb70151ee9aea9ad10e1416f2c23a311de2f23d93ae4b43e4a170",
+    "Moonfin_Tizen_Regular_2.8.2.wgt": "sha256:c80ca89e668eba5c3fafacc0faecb1f516fc22d037303dc7962e56af8b89a026",
+    "Moonfin_webOS_2.8.2.ipk": "sha256:09a85becc991be16d709dd867aff29b7d5171a37f7815be59fcb7cc2e73a3422",
+    "org.moonfin.webos.manifest.json": "sha256:82e58cbc89d6bbdb4d7a553407f164318da973d713929185b99ca0daca5b5fb5"
+  },
+  "2.9.0": {
+    "Moonfin_Tizen_Legacy_2.9.0.wgt": "sha256:e948d70f13e26eaafe7ab01bd84a9cc264896f63e26a693e891a848e157ced6f",
+    "Moonfin_Tizen_Oblong_2.9.0.wgt": "sha256:a3101adfd74b18c875834f9aeef193edb9e950fb641440a4fb33e97872f27533",
+    "Moonfin_Tizen_Regular_2.9.0.wgt": "sha256:17776ccb73998bc2142e0f1cf74b3ed15317cbc44ce0edee2f3a079fb0fc8a0f",
+    "Moonfin_webOS_2.9.0.ipk": "sha256:88a33c0967c353df8da365225295a4e25942b4670e411968809501c1cace81ab",
+    "org.moonfin.webos.manifest.json": "sha256:2e8793d8fe28b5983ae60956d2c54596755c93cde2a32171625536d6eeaafd2b"
+  },
+  "3.0.0": {
+    "Moonfin_Tizen_Legacy_v3.0.0.wgt": "sha256:65483edbe6153d3b91bc3fe91e27f7be9c37a461f94c2583c4d05a48396dc0b3",
+    "Moonfin_Tizen_Oblong_v3.0.0.wgt": "sha256:80294f5db7e823a073c3b374ef5ac57282f63d84ba358a0703d1be12576a6392",
+    "Moonfin_Tizen_Regular_v3.0.0.wgt": "sha256:bf09225fea69932b973a1862169c69909561daa2ae7bb61e713aa3a84c32880f",
+    "Moonfin_Vega_v3.0.0.vpkg": "sha256:f126167a510105f037bc5ff0789208c3efeecc4d8feb351b47dc021d31820b83",
+    "Moonfin_Xbox_v3.0.0.zip": "sha256:bc664ee3ba1decdd1917296560013b6c39c9bcfc0289f9da8dc56d8ebf39a9b7",
+    "Moonfin_webOS_v3.0.0.ipk": "sha256:b2b53d62705639b4672eb62caacdf383d748baa34204f3ff5fd585b44b527a91",
+    "org.moonfin.webos.manifest.json": "sha256:409e5f932e50476b960ec1713b62b79811e250495848f04433ac95b8dd5824b6"
+  },
+  "3.1.0": {
+    "Moonfin_Tizen_Legacy_v3.1.0.wgt": "sha256:45b2b2f175e81f6b2d58a233e1d72b72617894fa08c0fc39952668e972a9fec9",
+    "Moonfin_Tizen_Oblong_v3.1.0.wgt": "sha256:ed72399daadbe84fa1bafeecf423764db8bec2ab5abe2bf79628b8251bc00419",
+    "Moonfin_Tizen_Regular_v3.1.0.wgt": "sha256:b368a649040ab530b82bd57ad475cab6b9162186447ffdef293024ea7bd0ed61",
+    "Moonfin_Vega_v3.1.0.vpkg": "sha256:54336abc34944922277c94d8bccee471aa401dbbcda0780e1a398c42e1304014",
+    "Moonfin_Xbox_v3.1.0.zip": "sha256:679cd98aa77b2d2931863034045729728b59d0e05bd88a53845b5f75fe0e84ae",
+    "Moonfin_webOS_v3.1.0.ipk": "sha256:338a3e406fbe59aa640f9d7477029c1a6367f028a1a1db5ae381a697ba01af90",
+    "org.moonfin.webos.manifest.json": "sha256:100d75f6d6d91c07073340a51728929e630d5a3087c860af235a8fb8f72c777d"
+  },
+  "3.1.1": {
+    "Moonfin_Tizen_Legacy_v3.1.1.wgt": "sha256:db8fbbef0c6c847383080339f716678d5d19a621090f3f1698c31c57f9eb65b7",
+    "Moonfin_Tizen_Oblong_v3.1.1.wgt": "sha256:d7a0f8488dd7862ad18b2c7838f665e9cd0f6f7ff8b9c3e4630b6ab060f1e4aa",
+    "Moonfin_Tizen_Regular_v3.1.1.wgt": "sha256:fefde77af53e3237d731d69e981b3dab0b667aed48e8d5a0c99f1ffceefc1c89",
+    "Moonfin_Vega_v3.1.1.vpkg": "sha256:3a114cae96110f8a7b3ebe6d44fec3ae2fce2c64c0f6ef59cd55ebdb1c0841a4",
+    "Moonfin_Xbox_v3.1.1.zip": "sha256:ba83d955941fe59d07293e136c1c6528605a6d599c3e7a737410d5ebef86a79a",
+    "Moonfin_webOS_v3.1.1.ipk": "sha256:4e59e023ed307e39686264088688a7395d7c9ed5a16b535b937ce7f1501c63a8",
+    "moonfin-ota-tizen.bin": "sha256:532718b329dab91162f76884a5fec7df9e3757e4b69142ab8d8e30121675b889",
+    "moonfin-ota-tizen.json": "sha256:50c80941e9da472f2ab54243819179999ca8013cab2345bfe5bc3e0ae95b566c",
+    "moonfin-ota-webos.bin": "sha256:675490eb0ced44e824d4a440f308a1a7463a6ac1fb8534e930cb95e5edc4f436",
+    "moonfin-ota-webos.json": "sha256:4541057695c294a95a43164c191a0bfb58c33ac06ef8d5600845d18115c85bdc",
+    "org.moonfin.webos.manifest.json": "sha256:03159bb95a78ddcca19103e44403c4857c2dfbe8abbd17dda85d7b24c0a39f32"
+  }
+}

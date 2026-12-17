@@ -552,7 +552,7 @@
     "Show Genres Button": "ප්‍රභේද බොත්තම පෙන්වන්න",
     "Show Genres rows in Home Sections.": "මුල් තිර කොටස්වල ප්‍රභේද පේළි පෙන්වන්න.",
     "Show Less": "අඩුවෙන් පෙන්වන්න",
-    "Show Libraries in Toolbar": "මෙවලම් තීරුවේ පුස්තකාල පෙන්වන්න",
+    "Show Libraries Button": "මෙවලම් තීරුවේ පුස්තකාල පෙන්වන්න",
     "Show MDBList and TMDB ratings": "MDBList සහ TMDB ශ්‍රේණිගත කිරීම් පෙන්වන්න",
     "Show Media Details": "මාධ්‍ය විස්තර පෙන්වන්න",
     "Show More": "තවත් පෙන්වන්න",
@@ -1027,5 +1027,16 @@
     "Unavailable": "ලබා ගත නොහැක",
     "Recently Released Episodes": "මෑතකදී නිකුත් වූ කථාංග",
     "Date Added (Newest First)": "එක් කළ දිනය (නවතම පළමුව)",
-    "Date Added (Oldest First)": "එක් කළ දිනය (පැරණිතම පළමුව)"
+    "Date Added (Oldest First)": "එක් කළ දිනය (පැරණිතම පළමුව)",
+    "Go to Album": "ඇල්බමය වෙත යන්න",
+    "Go to Artist": "කලාකරු වෙත යන්න",
+    "This theme couldn't be loaded.": "මෙම තේමාව පූරණය කළ නොහැකි විය.",
+    "Syncing playback to {groupName}": "{groupName} වෙත ධාවනය සමමුහුර්ත කරමින්",
+    "SyncPlay Group": "SyncPlay සමූහය",
+    "Options": "විකල්ප",
+    "Replay": "නැවත වාදනය",
+    "Born {date}": "උපත {date}",
+    "Died {date}": "මිය ගියේ {date}",
+    "Age {age}": "වයස {age}",
+    "Track {number}": "ගීතය {number}"
 }

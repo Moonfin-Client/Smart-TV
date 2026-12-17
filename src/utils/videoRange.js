@@ -95,9 +95,82 @@ export const videoRangeBadges = (videoStream) => {
 const findVideoStream = (mediaSource) =>
 	(mediaSource?.MediaStreams || []).find((s) => s.Type === 'Video') || null;
 
-// What reaches the screen, not what sits on disk. A transcode drops the HDR metadata,
-// so an HDR source arrives as SDR and wants the SDR style.
+const VIDEO_CODEC_ALIASES = {h265: 'hevc', avc: 'h264', dvhe: 'hevc', dvh1: 'hevc'};
+const sameVideoCodec = (a, b) => (VIDEO_CODEC_ALIASES[a] || a) === (VIDEO_CODEC_ALIASES[b] || b);
+
+// Reasons that make Jellyfin or Emby re-encode video even when the source codec is listed on the url.
+// A container bitrate limit isn't one: converting only the audio can bring the total under it, so
+// the video's own VideoBitrate on the url decides that case below.
+const VIDEO_TRANSCODE_REASONS = [
+	'videocodecnotsupported', 'videoprofilenotsupported', 'videolevelnotsupported', 'videoresolutionnotsupported',
+	'videobitdepthnotsupported', 'videoframeratenotsupported', 'refframesnotsupported', 'anamorphicvideonotsupported',
+	'interlacedvideonotsupported', 'videocodectagnotsupported', 'videorangetypenotsupported', 'videorangenotsupported',
+	'videobitratenotsupported', 'videobitrateexceedslimit', 'unknownvideostreaminfo', 'subtitlecodecnotsupported'
+];
+
+const transcodeParams = (url) => {
+	const params = {};
+	const query = String(url || '').split('?')[1];
+	(query ? query.split('&') : []).forEach((part) => {
+		const eq = part.indexOf('=');
+		if (eq < 1) return;
+		const name = part.slice(0, eq).toLowerCase();
+		const value = part.slice(eq + 1);
+		try {
+			params[name] = decodeURIComponent(value.replace(/\+/g, ' '));
+		} catch {
+			params[name] = value;
+		}
+	});
+	return params;
+};
+
+const transcodeReasonsOf = (mediaSource, params) => {
+	const out = [];
+	const add = (value) => {
+		const items = Array.isArray(value) ? value : String(value || '').split(',');
+		items.forEach((entry) => {
+			const token = String(entry).trim().toLowerCase();
+			if (token) out.push(token);
+		});
+	};
+	add(params.transcodereasons);
+	add(mediaSource.TranscodeReasons);
+	add(mediaSource.TranscodingReasons);
+	return out;
+};
+
+// Jellyfin and Emby report PlayMethod Transcode even when only audio is re-encoded and the video
+// stream is copied untouched; Plex carries its per-stream decision on IsVideoDirect.
+export const isVideoCopiedTranscode = (mediaSource) => {
+	if (!mediaSource) return false;
+	if (typeof mediaSource.IsVideoDirect === 'boolean') return mediaSource.IsVideoDirect;
+	if (!mediaSource.TranscodingUrl) return false;
+	const videoStream = findVideoStream(mediaSource);
+	if (!videoStream?.Codec) return false;
+	const params = transcodeParams(mediaSource.TranscodingUrl);
+	if (String(params.allowvideostreamcopy || '').toLowerCase() === 'false') return false;
+	const allowed = String(params.videocodec || '').toLowerCase().split(',').map((c) => c.trim()).filter(Boolean);
+	if (!allowed.length) return false;
+	const sourceCodec = videoStream.Codec.toLowerCase();
+	if (!allowed.some((codec) => codec === 'copy' || sameVideoCodec(codec, sourceCodec))) return false;
+	const reasons = transcodeReasonsOf(mediaSource, params);
+	if (reasons.some((reason) => VIDEO_TRANSCODE_REASONS.indexOf(reason) !== -1)) return false;
+	// Jellyfin leaves SubtitleMethod=Encode on urls that burn nothing, so it only counts with a track index.
+	if (String(params.subtitlemethod || '').toLowerCase() === 'encode' && parseInt(params.subtitlestreamindex, 10) >= 0) {
+		return false;
+	}
+	const videoBitrate = parseInt(params.videobitrate, 10) || 0;
+	if (videoBitrate > 0 && videoStream.BitRate > videoBitrate) return false;
+	const maxWidth = parseInt(params.maxwidth, 10) || 0;
+	const maxHeight = parseInt(params.maxheight, 10) || 0;
+	if ((maxWidth > 0 && videoStream.Width > maxWidth) || (maxHeight > 0 && videoStream.Height > maxHeight)) return false;
+	return true;
+};
+
+// What reaches the screen, not what sits on disk. A video transcode drops the HDR metadata,
+// so an HDR source arrives as SDR and wants the SDR style, while an audio-only remux keeps HDR.
 export const isHdrOutput = (mediaSource, isTranscoding) => {
-	if (isTranscoding) return false;
+	if (isTranscoding && !isVideoCopiedTranscode(mediaSource)) return false;
 	return isHdrVideoStream(findVideoStream(mediaSource));
 };

@@ -551,7 +551,7 @@
     "Show Genres Button": "Паказаць кнопку жанраў",
     "Show Genres rows in Home Sections.": "Паказваць радкі жанраў у галоўных раздзелах.",
     "Show Less": "Паказаць менш",
-    "Show Libraries in Toolbar": "Паказаць бібліятэкі на панэлі інструментаў",
+    "Show Libraries Button": "Паказаць бібліятэкі на панэлі інструментаў",
     "Show MDBList and TMDB ratings": "Паказаць рэйтынгі MDBList і TMDB",
     "Show Media Details": "Паказваць звесткі пра медыя",
     "Show More": "Паказаць больш",
@@ -1028,5 +1028,16 @@
     "Unavailable": "Недаступны",
     "Recently Released Episodes": "Нядаўна выпушчаныя эпізоды",
     "Date Added (Newest First)": "Дата дадання (спачатку новыя)",
-    "Date Added (Oldest First)": "Дата дадання (спачатку старыя)"
+    "Date Added (Oldest First)": "Дата дадання (спачатку старыя)",
+    "Go to Album": "Перайдзіце ў альбом",
+    "Go to Artist": "Перайсці да Выканаўца",
+    "This theme couldn't be loaded.": "Не ўдалося загрузіць гэтую тэму.",
+    "Syncing playback to {groupName}": "Сінхранізацыя прайгравання з {groupName}",
+    "SyncPlay Group": "SyncPlay Група",
+    "Options": "Параметры",
+    "Replay": "Прайграць зноў",
+    "Born {date}": "Нарадзіўся {date}",
+    "Died {date}": "Памёр {date}",
+    "Age {age}": "Узрост {age}",
+    "Track {number}": "Трэк {number}"
 }

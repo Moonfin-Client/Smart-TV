@@ -7,12 +7,10 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { OTA_BOOT, applyOta, otaKey, shellHash } from './index.mjs'
 
-const TAGS = {
-  modern: '<script src="./assets/index-M.js"></script>',
-  legacy:
-    '<script id="vite-legacy-polyfill" src="./assets/polyfills-legacy-P.js"></script>' +
-    `<script id="vite-legacy-entry" data-src="./assets/index-legacy-E.js">System.import(document.getElementById('vite-legacy-entry').getAttribute('data-src'))</script>`,
-}
+const tagsFor = (polyfills, entry) =>
+  `<script id="vite-legacy-polyfill" src="./assets/${polyfills}"></script>` +
+  `<script id="vite-legacy-entry" data-src="./assets/${entry}">System.import(document.getElementById('vite-legacy-entry').getAttribute('data-src'))</script>`
+const TAGS = { modern: tagsFor('polyfills-legacy-N.js', 'index-M.js'), legacy: tagsFor('polyfills-legacy-P.js', 'index-legacy-E.js') }
 const FILES = { modern: ['assets/index-M.js'], legacy: ['assets/index-legacy-E.js', 'assets/polyfills-legacy-P.js'] }
 
 const makeDist = (dir, { version = '1.0.0', code = 'a', asset = 'x', page = '<b></b>', de = 'Hallo' } = {}) => {
@@ -106,9 +104,10 @@ try {
   assert.equal(config.url, 'http://example.test/ota')
   assert.equal(config.shell, shell)
   assert.equal(config.key, readFileSync(join(tmp, 'public.pem'), 'utf8').replace(/-----[^-]+-----|\s/g, ''))
-  assert.equal(config.boot.modern, TAGS.modern)
-  assert.ok(config.boot.legacy.indexOf('System.shouldFetch') < config.boot.legacy.indexOf('vite-legacy-entry'), 'the chunk hook runs before the entry')
-  assert.ok(config.boot.legacy.indexOf('vite-legacy-polyfill') < config.boot.legacy.indexOf('System.shouldFetch'), 'and after SystemJS')
+  for (const boot of [config.boot.modern, config.boot.legacy]) {
+    assert.ok(boot.indexOf('System.shouldFetch') < boot.indexOf('vite-legacy-entry'), 'the chunk hook runs before the entry')
+    assert.ok(boot.indexOf('vite-legacy-polyfill') < boot.indexOf('System.shouldFetch'), 'and after SystemJS')
+  }
 
   const { payload, sig } = JSON.parse(readFileSync(join(out, 'moonfin-ota-webos.json'), 'utf8'))
   assert.ok(verify('sha256', Buffer.from(payload), publicKey, Buffer.from(sig, 'base64')))
@@ -131,7 +130,7 @@ try {
   assert.equal(bin.toString(), 'aeappwavxwebp{"Hello":"Hallo"}wasm')
   assert.equal(m.bytes, 34)
   assert.equal(m.sha256, createHash('sha256').update(bin).digest('hex'))
-  assert.deepEqual(m.engines.modern, { tags: TAGS.modern, files: FILES.modern })
+  assert.deepEqual(m.engines.modern, { tags: config.boot.modern, files: FILES.modern })
   assert.equal(m.engines.legacy.tags, config.boot.legacy)
   assert.deepEqual(m.engines.legacy.files, FILES.legacy)
 

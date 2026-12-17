@@ -4,18 +4,21 @@ import ModernCard from './ModernCard.jsx'
 import ClassicCard from './ClassicCard.jsx'
 import CarouselPanel, { panelBackdrop } from './CarouselPanel.jsx'
 import RatingsRow from './RatingsRow.jsx'
-import { preloadUrls } from './artPreload.js'
+import { focusArt, preloadUrls } from './artPreload.js'
 import { laneWindow } from './rowLayout.js'
 import { isMdblistEnabled } from '../../../services/mdblistApi.js'
 import { nearRowEnd } from '../../../utils/rowPaging.js'
 import * as settings from '../../../state/settings.js'
 import { cssShift, fontFor, uiFont } from '../../text.js'
 import { hex } from '../../color.js'
+import { glowShadow } from '../../theme.js'
 import { menuHold } from '../modals/menuHold.js'
 import { tx } from '../../fx.js'
 import { usePage } from '../../../app/PageStack.jsx'
 import { afterDraw } from '../../afterDraw.js'
 import { getRenderer } from '@solidtv/solid'
+import { pointerFocus } from '../../../app/pointer.js'
+import { clampIndex } from '../../../utils/profileCarousel.js'
 
 // One of Home's rows in the Classic, Modern or Carousel look. The row owns Left, Right and Enter.
 // Up and Down go to the page. The focused card parks at the row's leading edge, grows to its wide
@@ -29,7 +32,7 @@ import { getRenderer } from '@solidtv/solid'
 // rowKey, index) on Enter, onRowSeeAll(row), onRowLoadMore(rowKey) near the end, onRowGrow(rowKey,
 // h) as a grown Modern card's text outgrows the row, onRowCur(rowKey, index) on every move, and
 // onCardPreview(rowKey, card, rect) as focus settles (card null when it leaves). Its node has
-// focusIndex(i) and cur().
+// focusIndex(i), cur() and landingArt().
 
 // How long a card waits for its wide art before it opens anyway.
 const ART_WAIT_MS = 300
@@ -37,8 +40,6 @@ const FOCUS_ITEM_MS = 50
 const OPEN_EASE = 'cubic-bezier(0.65, 0, 0.35, 1)'
 // Lane pixels kept built past either edge of the clip, a card's step or more, so a glide never
 // uncovers an empty spot.
-// shortcut: a wrap from the last card to the first builds only the cards it lands on, so its fast
-// glide passes an empty lane for a frame or two. Build the cards it sweeps past if that shows on a TV.
 const MARGIN = 450
 
 // Whether the renderer has this art uploaded, so a node showing it draws on its first frame. It
@@ -121,12 +122,14 @@ export default function MediaRow(props) {
   // A focused banner's zoom reaches past the lead, so the clip opens that far while the row has focus.
   const room = () => {
     const c = card()
-    return classic() && focused() && L().zoom && c ? Math.max(L().lead, Math.ceil(c.w * 0.025)) : L().lead
+    return classic() && focused() && L().zoom && c ? Math.max(L().lead, Math.ceil((c.w * (L().focusScale - 1)) / 2)) : L().lead
   }
   const ringBox = () => {
     const c = card()
     return { x: c ? c.x : 0, w: c ? (focused() && open() ? c.ew : c.w) : 0, h: c ? c.h : 0 }
   }
+  const ringGlows = createMemo(() => L().cardGlow.map(glowShadow))
+  const ringMove = () => (L().openMs ? { x: { duration: L().openMs, easing: OPEN_EASE }, width: { duration: L().openMs, easing: OPEN_EASE } } : undefined)
   // The overview under a grown card reaches to the row's right edge.
   const detailsW = () => {
     const c = card()
@@ -135,16 +138,16 @@ export default function MediaRow(props) {
   }
   // A grown Modern card's text runs below the room the row keeps for captions, so the row grows with
   // it. The section under the lines is 8px down and 150px tall, since its ratings and three lines of
-  // overview reach 66.5 + 81px at most and never outgrow that floor.
+  // overview reach 66.5 + 81px at most and never outgrow that floor. With details off it has none.
   const grow = createMemo(() => {
     const c = card()
     if (!c || carousel() || classic() || !focused() || !open() || !c.expands) return 0
-    return Math.max(0, 8 + L().modernCardTitle * 1.2 + c.focusLines.length * 26 + 158 - 89)
+    return Math.max(0, 8 + L().modernCardTitle * 1.2 + c.focusLines.length * 26 + (L().details ? 158 : 0) - 89)
   })
   // A grown Modern card's ratings, drawn once for the row under whichever card is open.
   const ratingsItem = createMemo(() => {
     const c = card()
-    return c && !carousel() && !classic() && focused() && open() && c.expands ? c.raw : null
+    return c && !carousel() && !classic() && L().details && focused() && open() && c.expands ? c.raw : null
   })
   createEffect(on(ratingsItem, (it) => !it && setRatingsH(0), { defer: true }))
   // The compact ratings row's 8px top margin collapses into the section's, so it starts where the section does.
@@ -244,21 +247,23 @@ export default function MediaRow(props) {
     const c = cards()[cur()]
     if (c && c.wide === url && focused()) setOpen(true)
   }
-  const move = (to, way) => {
-    if (to === cur() || to < 0 || to >= count()) return
-    dir = way
+  const move = (to) => {
+    const at = clampIndex(to, count())
+    if (at === cur()) return
+    dir = at > cur() ? 1 : -1
     batch(() => {
-      setCur(to)
-      if (to < cards().length) setLanding(to)
-      if (to < cards().length) settle()
-      else {
+      setCur(at)
+      if (at < cards().length) {
+        setLanding(at)
+        settle()
+      } else {
         // See All has no art to open or preview.
         clearTimeout(waitTimer)
         setOpen(false)
         if (props.onCardPreview) props.onCardPreview(props.row.key, null)
       }
     })
-    if (props.onRowCur) props.onRowCur(props.row.key, to)
+    if (props.onRowCur) props.onRowCur(props.row.key, at)
   }
 
   const onFocusChanged = (has) => {
@@ -287,17 +292,30 @@ export default function MediaRow(props) {
     if (props.onCardPreview) props.onCardPreview(props.row.key, null)
   }
 
+  // The Magic Remote's cursor rings a card, and a click focuses it and presses it (app/pointer.js).
+  // Focus doesn't follow the cursor, since the row slides to the focused card. onPointerRow lets the
+  // rows around this one focus it in their own way.
+  let self
+  const pick = (i) => () => {
+    pointerFocus(self)
+    if (props.onPointerRow) props.onPointerRow()
+    move(i)
+    return true
+  }
   const sa = () => props.row.seeAll
   const saOn = () => onSeeAll() && focused()
   return (
     <view
       ref={(n) => {
+        self = n
         // Where focus lands coming back into the row.
         n.focusIndex = (i) => {
-          const to = Math.max(0, Math.min(i, cards().length - 1))
+          const to = clampIndex(i, cards().length)
           batch(() => (setCur(to), setLanding(to)))
         }
         n.cur = cur
+        // The art the remembered card shows once focused, so Home can load it before focus lands here.
+        n.landingArt = () => (classic() ? [] : focusArt(cards()[cur()], carousel() ? panelBackdrop : null))
         if (props.ref) props.ref(n)
       }}
       x={props.x || 0}
@@ -307,14 +325,13 @@ export default function MediaRow(props) {
       focusTarget={() => (classic() ? cardNodes[cur()] : ring)}
       onFocusChanged={onFocusChanged}
       onLeft={() => {
-        if (cur() > 0) move(cur() - 1, -1)
-        // With the sidebar, Left from the first card goes to it. With the top bar, it wraps to the last.
+        if (cur() > 0) move(cur() - 1)
+        // With the sidebar, Left from the first card goes to it.
         else if (props.leftNav) return false
-        else move(count() - 1, -1)
         return true
       }}
       onRight={() => {
-        move(cur() < count() - 1 ? cur() + 1 : 0, 1)
+        move(cur() + 1)
         return true
       }}
       onCaptureEnter={hold.down}
@@ -374,6 +391,7 @@ export default function MediaRow(props) {
                         rh={ratingsH()}
                         vid={c.key === playing()}
                         onArtIn={onArtIn}
+                        onPointerClick={pick(c.idx)}
                       />
                     )
                   }}
@@ -391,6 +409,7 @@ export default function MediaRow(props) {
                       focused={isCur(c.idx) && focused()}
                       look={L()}
                       vid={c.key === playing()}
+                      onPointerClick={pick(c.idx)}
                     />
                   )}
                 </For>
@@ -398,14 +417,23 @@ export default function MediaRow(props) {
             </view>
             <view width={spanW()} height={spanH()}>
               <Show when={sa()}>
-                <view x={sa().x + extra()} width={sa().w} height={sa().h} borderRadius={20} color="#ffffff14" border={{ width: 3, color: saOn() ? 0xffffffff : 0xffffff00 }}>
+                <view
+                  x={sa().x + extra()}
+                  width={sa().w}
+                  height={sa().h}
+                  borderRadius={20}
+                  color={L().os08}
+                  border={{ width: 3, color: saOn() ? hex(L().focus) : 0 }}
+                  pointerRing
+                  onPointerClick={pick(cards().length)}
+                >
                   <view
                     x={(sa().w - 53.4) / 2}
                     y={(sa().h - 53.4 - 13.4 - 26) / 2}
                     width={53.4}
                     height={53.4}
                     src={sa().icon}
-                    color={saOn() ? '#ffffffff' : '#ffffff99'}
+                    color={saOn() ? L().onSurface : L().secondaryInk}
                   />
                   <text
                     x={0}
@@ -417,23 +445,39 @@ export default function MediaRow(props) {
                     maxWidth={sa().w}
                     contain="width"
                     textAlign="center"
-                    color={saOn() ? '#ffffffff' : '#ffffff99'}
+                    color={saOn() ? L().onSurface : L().secondaryInk}
                   >
                     {seeAllText}
                   </text>
                 </view>
               </Show>
             </view>
+            <view>
+              <For each={ringGlows()}>
+                {(g) => (
+                  <view
+                    x={ringBox().x}
+                    width={ringBox().w}
+                    height={ringBox().h}
+                    borderRadius={L().modernRadius}
+                    color="#00000000"
+                    shadow={g.shadow}
+                    alpha={focused() && !classic() && !onSeeAll() ? 1 : 0}
+                    transition={tx(ringMove())}
+                  />
+                )}
+              </For>
+            </view>
             <view
               ref={ring}
               x={ringBox().x}
               width={ringBox().w}
               height={ringBox().h}
-              borderRadius={L().modernRadius}
+              borderRadius={L().modernRadii}
               color="#00000000"
-              border={{ width: 4, color: hex(L().focus) }}
+              border={{ width: L().focusRing, color: hex(L().focus) }}
               alpha={focused() && !classic() && !onSeeAll() ? 1 : 0}
-              transition={tx(L().openMs ? { x: { duration: L().openMs, easing: OPEN_EASE }, width: { duration: L().openMs, easing: OPEN_EASE } } : undefined)}
+              transition={tx(ringMove())}
             />
             <Show when={!classic() && !carousel()}>
               <RatingsRow

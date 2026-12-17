@@ -3,7 +3,7 @@ import $L from '../../../services/i18n.js'
 import { groupExtrasByCategory, getExtraCategoryLabel } from '../extraCategories.js'
 import { mergeMissingByReleaseOrder } from '../seerrMissingCollectionItems.js'
 import { SHOWS_EVERYTHING } from '../../../utils/detailSectionLayout.js'
-import { DETAIL_METADATA, arrange } from '../../../utils/detailMetadataLayout.js'
+import { detailMetaLine } from '../../../utils/detailMetaLine.js'
 import { formatFileSize } from '../../../utils/formatFileSize.js'
 import { getImageUrl } from '../../../utils/helpers.js'
 import * as seerrApi from '../../../services/seerrApi.js'
@@ -44,41 +44,13 @@ export const spotlightRuntimeLabel = (ticks) => {
   return `${minutes}m`
 }
 
-// The facts line under the title, each piece with its kind so the status draws as a pill and the
-// runtime leads with a clock.
-export const spotlightMetaPieces = ({ item = {}, year, officialRating, seasonCount, episodeCount, genres = [], upcomingEpisodeText, hasSeerrPills, settings = {} }) => {
-  const ordered = arrange(DETAIL_METADATA, { order: settings.detailMetadataOrderTv, hidden: settings.hiddenDetailMetadataTv })
-  const pieceFor = (id) => {
-    switch (id) {
-      case 'year':
-        return year ? [{ kind: 'text', text: String(year) }] : []
-      case 'parentalRating':
-        return officialRating ? [{ kind: 'text', text: officialRating }] : []
-      case 'runtimeAndSeasons': {
-        const pieces = []
-        if (item.Type === 'Series' && seasonCount) pieces.push({ kind: 'text', text: $L('{count} Seasons').replace('{count}', seasonCount) })
-        if (item.Type === 'Season' && episodeCount) pieces.push({ kind: 'text', text: $L('{count} Episodes').replace('{count}', episodeCount) })
-        if (item.Type === 'Episode' && item.ParentIndexNumber != null && item.IndexNumber != null) pieces.push({ kind: 'text', text: `S${item.ParentIndexNumber}:E${item.IndexNumber}` })
-        if (item.RunTimeTicks && item.Type !== 'Series') pieces.push({ kind: 'runtime', text: spotlightRuntimeLabel(item.RunTimeTicks) })
-        return pieces
-      }
-      case 'status': {
-        if (item.Type !== 'Series' || !item.Status) return []
-        if (item.Status.toLowerCase() === 'ended') return [{ kind: 'status', text: $L('Ended'), ended: true }]
-        return [{ kind: 'status', text: item.Status === 'Continuing' ? $L('Continuing') : item.Status, ended: false }]
-      }
-      case 'upcomingEpisodeDate':
-        return upcomingEpisodeText ? [{ kind: 'upcoming', text: upcomingEpisodeText }] : []
-      case 'genres':
-        return genres.length ? [{ kind: 'text', text: genres.slice(0, 3).join(' · ') }] : []
-      case 'seerrAvailability':
-        return hasSeerrPills ? [{ kind: 'seerr' }] : []
-      default:
-        return []
-    }
-  }
-  return ordered.reduce((acc, def) => acc.concat(pieceFor(def.id)), [])
-}
+// The facts line under the title, each piece with its kind so the status and the next episode draw
+// as pills and the runtime leads with a clock. The hero draws Seerr's pills itself.
+export const spotlightMetaPieces = ({ item = {}, year, officialRating, runtimeTicks, endsAt, seasonCount, episodeCount, genres = [], upcomingEpisodeText, hasSeerrPills, settings = {} }) =>
+  detailMetaLine({
+    item, order: settings.detailMetadataOrderTv, hidden: settings.hiddenDetailMetadataTv, year, officialRating, endsAt, seasonCount, episodeCount, genres,
+    runtime: runtimeTicks ? spotlightRuntimeLabel(runtimeTicks) : '', upcoming: upcomingEpisodeText, seerr: Boolean(hasSeerrPills),
+  })
 
 const countLabel = (count, one, many) => (count === 1 ? one : many.replace('{count}', String(count)))
 
@@ -95,6 +67,16 @@ const mediaSection = (title, items, aspect = 'portrait') => ({ kind: 'media', ti
 const memberSection = (title, items) => ({ ...mediaSection(title, items), collectionMembers: true })
 const seerrSection = (title, items, showCredit = false) => ({ kind: 'seerr', title, count: items.length, items, showCredit })
 const peopleSection = (title, people) => ({ kind: 'people', title, count: people.length, people })
+// The collection Seerr files a title under, as a section of one poster that opens it.
+const seerrCollectionSection = (col) => ({
+  kind: 'seerr', title: $L('Part of'), count: 1,
+  items: [{ Id: `seerr-collection-${col.id}`, Name: col.name || '', Type: 'BoxSet', _externalPosterUrl: col.posterPath ? seerrApi.getImageUrl(col.posterPath, 'w342') : '', _seerrCollection: col }],
+})
+// What Seerr's facts card counts, or Streaming when the services are all it has.
+const seerrFactsSubtitle = (seerr) => joinSubtitle([
+  seerr.factCount > 0 ? countLabel(seerr.factCount, $L('1 fact'), $L('{count} facts')) : null,
+  seerr.chipCount > 0 ? countLabel(seerr.chipCount, $L('1 tag'), $L('{count} tags')) : null,
+]) || (seerr.streamingCount > 0 ? $L('Streaming') : '')
 const streamingNotFirst = (sections) => (sections[0] && sections[0].kind === 'seerrStreaming' && sections.length > 1
   ? [sections[1], sections[0]].concat(sections.slice(2))
   : sections)
@@ -129,8 +111,13 @@ class CardBuilder {
 
   factories() {
     const { item, seerrOnly, bookSeriesItem } = this.s
-    if (seerrOnly) {
-      return { seerr_details: () => this.seerrDetailsCard(), people: () => this.peopleCard(), similar: () => this.similarCard(), reviews: () => this.reviewsCard() }
+    // A person or a collection only Seerr knows has the cards of its own kind. A show's seasons come
+    // from Seerr and each opens its request.
+    if (seerrOnly && item && item.Type !== 'Person' && item.Type !== 'BoxSet') {
+      return {
+        seerr_details: () => this.seerrDetailsCard(), seasons: () => this.seasonsCard(), people: () => this.peopleCard(),
+        similar: () => this.similarCard(), reviews: () => this.reviewsCard(),
+      }
     }
     if (bookSeriesItem && bookSeriesItem.ChildCount > 0) return { books: () => this.booksCard() }
     switch (item && item.Type) {
@@ -222,19 +209,16 @@ class CardBuilder {
     const factCount = (seerr && seerr.factCount) || 0
     const streamingCount = (seerr && seerr.streamingCount) || 0
     const collection = seerr && seerr.collection
-    if (!chipCount && !factCount && !collection) return null
+    if (!chipCount && !factCount && !streamingCount && !collection) return null
     return {
       id: 'seerr_details', title: $L('Details'),
-      subtitle: [
-        factCount > 0 ? countLabel(factCount, $L('1 fact'), $L('{count} facts')) : null,
-        chipCount > 0 ? countLabel(chipCount, $L('1 tag'), $L('{count} tags')) : null,
-      ].filter(Boolean).join(' · '),
+      subtitle: seerrFactsSubtitle(seerr),
       imageUrl: fallbackImageUrl, icon: CARD_ICONS.seerrDetails,
       sections: streamingNotFirst([]
         .concat(chipCount > 0 ? [{ kind: 'seerrChips', title: $L('Genres and Tags'), count: chipCount }] : [])
         .concat(factCount > 0 ? [{ kind: 'seerrFacts' }] : [])
         .concat(streamingCount > 0 ? [{ kind: 'seerrStreaming' }] : [])
-        .concat(collection ? [{ kind: 'seerrCollection' }] : [])),
+        .concat(collection ? [seerrCollectionSection(collection)] : [])),
     }
   }
 
@@ -242,15 +226,18 @@ class CardBuilder {
     const { similar = [], similarSource, seerr, seerrOnly, serverUrl, fallbackImageUrl } = this.s
     const recommendations = (seerr && seerr.recommendations) || []
     const seerrSimilar = (seerr && seerr.similar) || []
-    if (!similar.length && !recommendations.length && !seerrSimilar.length) return null
-    const librarySectionTitle = similarSource === 'moonfin' ? $L('Moonfin Recommends') : similarSource === 'tmdb' ? $L('TMDb') : $L('Similar')
+    const hasFacts = !seerrOnly && seerr && (seerr.chipCount > 0 || seerr.factCount > 0 || seerr.streamingCount > 0)
     const total = similar.length + recommendations.length + seerrSimilar.length
+    if (!total && !hasFacts) return null
+    const librarySectionTitle = similarSource === 'moonfin' ? $L('Moonfin Recommends') : similarSource === 'tmdb' ? $L('TMDb') : $L('Similar')
+    const factsOnly = !total
     return {
-      id: 'similar', title: $L('Recommendations'), subtitle: countLabel(total, $L('1 title'), $L('{count} titles')),
+      id: 'similar', title: factsOnly ? $L('Details') : $L('Recommendations'),
+      subtitle: factsOnly ? seerrFactsSubtitle(seerr) : countLabel(total, $L('1 title'), $L('{count} titles')),
       imageUrl: (similar.length
         ? spotlightLandscapeImageUrl(serverUrl, similar[0], { fallbackUrl: fallbackImageUrl })
         : firstLandscapeImageUrl(serverUrl, recommendations.length ? recommendations : seerrSimilar)) || fallbackImageUrl,
-      icon: CARD_ICONS.similar,
+      icon: factsOnly ? CARD_ICONS.seerrDetails : CARD_ICONS.similar,
       sections: streamingNotFirst([]
         .concat(!seerrOnly && seerr && seerr.chipCount > 0 ? [{ kind: 'seerrChips' }] : [])
         .concat(!seerrOnly && seerr && seerr.factCount > 0 ? [{ kind: 'seerrFacts' }] : [])
@@ -538,6 +525,7 @@ class CardBuilder {
   }
 
   playlistOrderCard() {
+    if (!this.shows('playlistOrder')) return null
     const { playlistItems = [], collectionItems = [], playlistSort, serverUrl, item, fallbackImageUrl } = this.s
     const tracks = collectionPlaylistItems(playlistItems, collectionItems)
     if (!tracks.length) return null

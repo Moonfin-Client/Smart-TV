@@ -551,7 +551,7 @@
     "Show Genres Button": "Жанрларды көрсету түймесі",
     "Show Genres rows in Home Sections.": "Негізгі бет бөлімдерінде жанрлар жолдарын көрсету.",
     "Show Less": "Аз көрсету",
-    "Show Libraries in Toolbar": "Құралдар тақтасында кітапханаларды көрсету",
+    "Show Libraries Button": "Құралдар тақтасында кітапханаларды көрсету",
     "Show MDBList and TMDB ratings": "MDBList және TMDB рейтингтерін көрсету",
     "Show Media Details": "Медиа мәліметтерін көрсету",
     "Show More": "Көбірек көрсету",
@@ -1027,5 +1027,16 @@
     "Unavailable": "Қолжетімсіз",
     "Recently Released Episodes": "Жақында шыққан эпизодтар",
     "Date Added (Newest First)": "Қосылған күні (алдымен жаңалары)",
-    "Date Added (Oldest First)": "Қосылған күні (алдымен ескілері)"
+    "Date Added (Oldest First)": "Қосылған күні (алдымен ескілері)",
+    "Go to Album": "Альбомға өтіңіз",
+    "Go to Artist": "Суретшіге өтіңіз",
+    "This theme couldn't be loaded.": "Бұл тақырыпты жүктеу мүмкін болмады.",
+    "Syncing playback to {groupName}": "Ойнату {groupName} тобымен синхрондалуда",
+    "SyncPlay Group": "SyncPlay тобы",
+    "Options": "Параметрлер",
+    "Replay": "Қайта ойнату",
+    "Born {date}": "Туған күні: {date}",
+    "Died {date}": "Қайтыс болған күні: {date}",
+    "Age {age}": "Жасы: {age}",
+    "Track {number}": "{number}-трек"
 }

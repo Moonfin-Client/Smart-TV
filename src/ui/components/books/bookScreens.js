@@ -95,7 +95,7 @@ const isAuthorCredit = (person) => person && (person.Type === 'Author' || person
 
 export const authorOf = (item) => (item?.People || []).find(isAuthorCredit)?.Name || item?.AlbumArtist || item?.Artists?.[0] || '';
 
-const seriesLine = (item) => {
+export const seriesLine = (item) => {
 	if (!item?.SeriesName) return '';
 	return item.IndexNumber != null ? `${item.SeriesName} #${item.IndexNumber}` : item.SeriesName;
 };

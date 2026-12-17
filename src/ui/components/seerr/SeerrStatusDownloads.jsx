@@ -8,6 +8,7 @@ import { cssShift, uiFont } from '../../text.js'
 import { textWidth, wrapLines } from '../details/measure.js'
 import { downloadBar } from './RequestsModels.js'
 import { statusKey, statusPollInterval } from './seerrPoll.js'
+import { theme } from '../../theme.js'
 
 // The download bars on a details page: a bar per quality track while something is downloading, or
 // "Not found yet" where the HD bar would be when the arr is searching and finding nothing. The page
@@ -65,17 +66,17 @@ export const downloadsLayout = (downloads, { center = false } = {}) => {
   if (notFoundYet) {
     gap()
     const label = fourK ? `HD · ${$L('Not found yet')}` : $L('Not found yet')
-    out.icons.push({ k: `i${n++}`, x: 0, y: y + (33 - 24.2) / 2, w: 24.2, h: 24.2, src: 'icons/search_off.webp', color: '#ffffff99' })
-    text(32, y, label, 22, '#ffffff99', 33, W - 32)
+    out.icons.push({ k: `i${n++}`, x: 0, y: y + (33 - 24.2) / 2, w: 24.2, h: 24.2, src: 'icons/search_off.webp', color: theme().os(0.6) })
+    text(32, y, label, 22, theme().os(0.6), 33, W - 32)
     y += 33
   }
   const bar = (summary, prefix) => {
     const b = downloadBar(summary, { compact: false, prefix, width: W })
     gap()
-    if (b.lead) text(center ? Math.max(0, (b.leadW - textWidth(b.lead, b.size)) / 2) : 0, y, b.lead, b.size, '#ffffffb3', 33, b.leadW)
-    if (b.sep) text(b.sepX, y, b.sep, b.size, '#ffffffb3', 33)
-    if (b.pct) text(b.pctX, y, b.pct, b.size, '#ffffffb3', 33)
-    out.rects.push({ k: `r${n++}`, x: 0, y: y + b.trackY, w: W, h: b.trackH, r: b.trackH / 2, color: '#505050d9', alpha: 1 })
+    if (b.lead) text(center ? Math.max(0, (b.leadW - textWidth(b.lead, b.size)) / 2) : 0, y, b.lead, b.size, theme().os(0.7), 33, b.leadW)
+    if (b.sep) text(b.sepX, y, b.sep, b.size, theme().os(0.7), 33)
+    if (b.pct) text(b.pctX, y, b.pct, b.size, theme().os(0.7), 33)
+    out.rects.push({ k: `r${n++}`, x: 0, y: y + b.trackY, w: W, h: b.trackH, r: b.trackH / 2, color: theme().os(0.12), alpha: 1 })
     if (b.fillW > 0) out.rects.push({ k: `r${n++}`, x: 0, y: y + b.trackY, w: Math.max(b.trackH, b.fillW), h: b.trackH, r: b.trackH / 2, color: b.fill, alpha: b.fillAlpha })
     y += b.h
     // The arr's own words for why it's stuck, up to three lines under the bar.
@@ -83,7 +84,7 @@ export const downloadsLayout = (downloads, { center = false } = {}) => {
       const lines = wrapLines(summary.reason, 20, 'regular', W).slice(0, 3)
       y += 6
       lines.forEach((line) => {
-        text(center ? (W - textWidth(line, 20)) / 2 : 0, y, line, 20, '#ffffff99', 25)
+        text(center ? (W - textWidth(line, 20)) / 2 : 0, y, line, 20, theme().os(0.6), 25)
         y += 25
       })
     }

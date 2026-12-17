@@ -34,11 +34,11 @@ const siloSubtitleResults =(answer, fileId) => (answer?.results || [])
 		...(r.downloads != null ? {DownloadCount: r.downloads} : null)
 	}));
 
-/** `fileOf(itemId)` is the file playing for the title, else its default file. */
+/** `fileOf(itemId, mediaSourceId)` is the file named, else the one playing for the title, else its default file. */
 export const createSiloRemoteSubtitles = ({call, fileOf, forget}) => ({
 	// Silo has nothing like isPerfectMatch.
-	searchRemoteSubtitles: async (itemId, language = 'eng') => {
-		const fileId = await fileOf(itemId);
+	searchRemoteSubtitles: async (itemId, language = 'eng', isPerfectMatch = null, mediaSourceId = null) => {
+		const fileId = await fileOf(itemId, mediaSourceId);
 		if (!fileId) throw new Error(`Silo item ${itemId} has no file to find subtitles for`);
 		const answer = await call('/api/v2/subtitles/search', {method: 'POST', body: {media_file_id: fileId, languages: [siloLanguageCode(language)]}});
 		return siloSubtitleResults(answer, fileId);

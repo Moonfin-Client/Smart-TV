@@ -18,3 +18,7 @@ export const sizerDims = (url) => {
   const m = /width%3D%22(\d+)%22%20height%3D%22(\d+)%22/.exec(url || '')
   return m ? { w: +m[1], h: +m[2] } : null
 }
+
+// The Moonfin logo for a box this wide. Each pixel drawn reads only four of the picture's, so one much
+// larger than its box shimmers as it drifts.
+export const bannerSrc = (w) => (w > 240 ? 'resources/banner-dark.webp' : 'resources/banner-dark-small.webp')

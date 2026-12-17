@@ -1,4 +1,5 @@
 // Times are epoch milliseconds throughout.
+import {seasonEpisodeCode} from './episodeLabel.js';
 
 const MINUTE = 60000;
 
@@ -69,17 +70,11 @@ export const programEnd = (program) => new Date(program.EndDate).getTime();
 // the same program's overview doesn't, so this field alone is unescaped.
 export const episodeTitleOf = (program) => (program?.EpisodeTitle || '').replace(/\\"/g, '"');
 
-export const seasonEpisodeLabel = (program) => {
-	const season = program?.ParentIndexNumber;
-	const episode = program?.IndexNumber;
-	return season != null && episode != null ? `S${season}:E${episode}` : null;
-};
-
 // The episode title and its (S1:E5) numbering, each on its own when the listing carries only one
 // of them. A title that only repeats the program name is left out. Empty when there's nothing to show.
 export const episodeLine = (program) => {
 	const title = episodeTitleOf(program).trim();
-	const label = seasonEpisodeLabel(program);
+	const label = seasonEpisodeCode(program);
 	return [title !== (program?.Name || '').trim() && title, label ? `(${label})` : ''].filter(Boolean).join(' ');
 };
 

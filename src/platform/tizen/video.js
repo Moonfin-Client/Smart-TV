@@ -2,6 +2,7 @@
 /* global webapis, XMLHttpRequest */
 import {detectTizenVersion as _detectTizenVersion} from './deviceProfile';
 import {videoRangeTypeOf} from '@moonfin/app/src/utils/videoRange';
+import serverLogger from '@moonfin/app/src/services/serverLogger';
 
 let isAVPlayAvailable = false;
 
@@ -86,6 +87,12 @@ export const isAudioStreamPlayable = (stream, capabilities, passthroughOptions =
 	return supported.includes(codec);
 };
 
+// Opus in a video goes silent a few seconds in through AVPlay on sets before Tizen 6.5, so there it's
+// converted by the server like a track the set can't decode.
+export const isVideoAudioPlayable = (stream, capabilities, passthroughOptions = {}) =>
+	!(capabilities.tizenVersion < 6.5 && (stream?.Codec || '').toLowerCase() === 'opus') &&
+	isAudioStreamPlayable(stream, capabilities, passthroughOptions);
+
 export const getPlayMethod = (mediaSource, capabilities, _options, passthroughOptions = {}) => {
 	if (!mediaSource) return 'Transcode';
 
@@ -104,8 +111,8 @@ export const getPlayMethod = (mediaSource, capabilities, _options, passthroughOp
 	// FLAC inside a video container plays with an audio delay and the device
 	// profile makes the server transcode it, so the local decision has to agree.
 	const audioPlayableHere = (s) => {
-		if (videoStream && (s?.Codec || '').toLowerCase() === 'flac') return false;
-		return isAudioStreamPlayable(s, capabilities, passthroughOptions);
+		if (!videoStream) return isAudioStreamPlayable(s, capabilities, passthroughOptions);
+		return (s?.Codec || '').toLowerCase() !== 'flac' && isVideoAudioPlayable(s, capabilities, passthroughOptions);
 	};
 
 	// AVPlay always decodes the file's default audio track and ignores the AudioStreamIndex
@@ -628,8 +635,20 @@ const runSeek = (timeMs, settlers) => {
 			return;
 		}
 
+		// A seekTo that never calls back would hold every later seek, play and pause in the queue until the
+		// player closes, so it's given up on after a wait longer than AVPlay's own buffering timeout.
+		let answered = false;
+		const hung = setTimeout(() => {
+			if (answered || epoch !== seekEpoch) return;
+			answered = true;
+			serverLogger.playback('Playback: AVPlay never answered a seek', {target});
+			settle(false, new Error('AVPlay never answered the seek'));
+			finishSeek();
+		}, 10000);
 		webapis.avplay.seekTo(target, () => {
-			if (epoch !== seekEpoch) return;
+			if (answered || epoch !== seekEpoch) return;
+			answered = true;
+			clearTimeout(hung);
 			if (postSeekHook) {
 				try { postSeekHook(); } catch (e) { /* ignore */ }
 			}
@@ -648,7 +667,9 @@ const runSeek = (timeMs, settlers) => {
 			settle(true);
 			finishSeek();
 		}, (err) => {
-			if (epoch !== seekEpoch) return;
+			if (answered || epoch !== seekEpoch) return;
+			answered = true;
+			clearTimeout(hung);
 			const msg = String((err && (err.message || err.name)) || err || '');
 			const isInvalidState = /INVALID_STATE|InvalidState/i.test(msg);
 			if (isInvalidState && attempts < maxAttempts) {
@@ -772,6 +793,15 @@ export const avplayGetLiveRange = () => {
 	try {
 		const [start, end] = String(webapis.avplay.getStreamingProperty('GET_LIVE_DURATION')).split('|').map(Number);
 		return end > start ? {start, end} : null;
+	} catch (e) {
+		return null;
+	}
+};
+
+export const avplayGetBandwidth = () => {
+	if (!isAVPlayAvailable) return null;
+	try {
+		return webapis.avplay.getStreamingProperty('CURRENT_BANDWIDTH') || null;
 	} catch (e) {
 		return null;
 	}

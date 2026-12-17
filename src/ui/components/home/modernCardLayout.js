@@ -1,5 +1,7 @@
 // The widths a modern home row card is laid out from.
 
+import { seasonEpisodeCode } from '../../../utils/episodeLabel.js';
+
 // Grandparents stops at the Extra Large height here, since a modern row any
 // taller no longer fits on the screen.
 const POSTER_SIZE_MULTIPLIERS = {small: 0.8, default: 1, large: 1.2, xlarge: 1.4, grandparents: 1.4};
@@ -10,7 +12,7 @@ const POSTER_SIZE_MULTIPLIERS = {small: 0.8, default: 1, large: 1.2, xlarge: 1.4
 export const isStaticLibraryCard = (isLibraryRow, settings) =>
 	isLibraryRow === true && settings?.modernCardsOnMyMediaRow !== true;
 
-export const posterSizeScale = (posterSize) => POSTER_SIZE_MULTIPLIERS[posterSize] || 1;
+const posterSizeScale = (posterSize) => POSTER_SIZE_MULTIPLIERS[posterSize] || 1;
 
 const BASE_IMAGE_HEIGHT = 360;
 
@@ -53,16 +55,23 @@ export const homeRowSpacing = (settings) => {
 export const isCarouselRow = (row, settings) => settings.homeRowsStyle === 'carousel' &&
 	row.id !== 'studios' && row.type !== 'square' && !row.isLibraryRow && !row.isLiveTvRow;
 
-export const CAROUSEL_PANEL_SCRIM = [
-	{to: 'top', rgb: '16, 18, 24', stops: [[0, 0.7], [0.35, 0]]},
-	{to: 'right', rgb: '16, 18, 24', stops: [[0, 1], [0.34, 1], [0.46, 0.9], [0.6, 0.5], [0.78, 0]]}
-];
+// The fade in the panel's own color, the same array per color since the baked image is cached by it.
+const panelScrims = new Map();
+export const carouselPanelScrim = (rgb = '16, 18, 24') => {
+	if (!panelScrims.has(rgb)) {
+		panelScrims.set(rgb, [
+			{to: 'top', rgb, stops: [[0, 0.7], [0.35, 0]]},
+			{to: 'right', rgb, stops: [[0, 1], [0.34, 1], [0.46, 0.9], [0.6, 0.5], [0.78, 0]]}
+		]);
+	}
+	return panelScrims.get(rgb);
+};
 
 export const getEpisodeLabels = (item) => {
 	if (!item) return null;
 	if (item.Type === 'Episode') {
 		if (!Number.isFinite(item.ParentIndexNumber) || !Number.isFinite(item.IndexNumber)) return null;
-		const short = `S${item.ParentIndexNumber}:E${item.IndexNumber}`;
+		const short = seasonEpisodeCode(item);
 		return {
 			short,
 			full: item.SeriesName ? `${short} - ${item.Name}` : short

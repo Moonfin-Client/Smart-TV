@@ -7,10 +7,11 @@ import { textWidth, wrapLines } from '../../../ui/components/details/measure.js'
 import { toCard } from '../../../ui/models.js'
 import { formatDuration, getImageUrl } from '../../../utils/helpers.js'
 import { formatPlaybackDuration } from '../../../utils/playbackTimeLabels.js'
-import { buildMediaFacts } from '../../../utils/seerrMediaFacts.js'
 import { reviewMeta, reviewPreview, reviewInitial } from '../../../utils/tmdbReviews.js'
-import * as seerrApi from '../../../services/seerrApi.js'
-import { castPhotoUrl } from '../detailsMedia.js'
+import { castPhotoUrl, hidesMediaDescription } from '../detailsMedia.js'
+import { gridColumns } from '../modern/grid.js'
+import { theme } from '../../../ui/theme.js'
+import { ROW_TITLE_GAP } from '../rowSpacing.js'
 
 export const BODY_W = 1526
 // Cells sit 24px apart across a line, as on Home, and lines 30px apart.
@@ -55,8 +56,8 @@ const flow = (cells, top, centered, row0) => {
 }
 
 // `card` is a built Spotlight card, `expanded` says which foldable sections are open, and `ctx`
-// holds the server, the picks the file details need, and `ink` and `os`, the theme's onBackground
-// and onSurface at an alpha, for the headings.
+// holds the server, the picks the file details need, `settings`, and `ink` and `os`, the theme's
+// onBackground and onSurface at an alpha, for the headings.
 export const layoutModal = (card, expanded, ctx) => {
   const out = { rects: [], imgs: [], texts: [], cells: [], fileInfo: null, h: 0, first: -1 }
   const text = (k, x, y, str, size, weight, color, extra) => out.texts.push({
@@ -88,17 +89,16 @@ export const layoutModal = (card, expanded, ctx) => {
       const titleW = textWidth(section.title, 24, 'bold')
       if (section.collapsible) {
         focusable({ kind: 'toggle', k: `toggle-${si}`, key, open, x: -10, y, w: BODY_W + 10, h: 47, row: row++, section: si, top: true })
-        out.imgs.push({ k: `${k}c`, x: -1, y: y + 11.5, w: 24, h: 24, src: open ? 'icons/d/expandMore.webp' : 'icons/d/chevronRight.webp', color: '#ffffffb3' })
+        out.imgs.push({ k: `${k}c`, x: -1, y: y + 11.5, w: 24, h: 24, src: open ? 'icons/d/expandMore.webp' : 'icons/d/chevronRight.webp', color: theme().os(0.7) })
       }
-      text(`${k}t`, tx, ty + 2, section.title, 24, 'bold', ctx.ink || '#ffffffff')
+      text(`${k}t`, tx, ty + 2, section.title, 24, 'bold', ctx.ink || theme().onSurface)
       if (section.count != null) {
         const label = String(section.count)
         const pw = 24 + textWidth(label, 18)
-        out.rects.push({ k: `${k}p`, x: tx + titleW + 8, y: ty, w: pw, h: 37, r: 18.5, color: ctx.os ? ctx.os(0.08) : '#ffffff14' })
-        text(`${k}n`, tx + titleW + 8 + 12, ty + 2, label, 18, 'regular', ctx.os ? ctx.os(0.7) : '#ffffffb3')
+        out.rects.push({ k: `${k}p`, x: tx + titleW + 8, y: ty, w: pw, h: 37, r: 18.5, color: ctx.os ? ctx.os(0.08) : theme().os(0.08) })
+        text(`${k}n`, tx + titleW + 8 + 12, ty + 2, label, 18, 'regular', ctx.os ? ctx.os(0.7) : theme().os(0.7))
       }
-      y += section.collapsible ? 47 : 37
-      if (open) y += 20
+      y = open ? ty + 2 + 33 + ROW_TITLE_GAP : y + (section.collapsible ? 47 : 37)
     }
     if (!open) return
     const first = si === firstOpen
@@ -109,7 +109,10 @@ export const layoutModal = (card, expanded, ctx) => {
     const add = (c) => sectionCells.push(c)
 
     if (kind === 'media' || kind === 'seerr') {
-      const size = MEDIA[section.aspect] || MEDIA.portrait
+      // The cards shrink a little when that fits one more of them across the line, as on Modern.
+      const base = MEDIA[section.aspect] || MEDIA.portrait
+      const { w: cardW, scale } = gridColumns(BODY_W, base.w, GAP_X)
+      const size = { w: cardW, h: Math.round(base.h * scale) }
       const type = section.aspect === 'landscape' ? 'landscape' : section.aspect === 'square' ? 'square' : 'poster'
       section.items.forEach((it, i) => {
         const model = toCard(it, type, i)
@@ -117,10 +120,14 @@ export const layoutModal = (card, expanded, ctx) => {
         const credit = kind === 'seerr' && section.showCredit && it._seerrCredit ? it._seerrCredit : ''
         // A Seerr card has no poster labels, so it carries its title alone.
         const labels = model.subtitle && kind !== 'seerr' ? 90 : 53
+        // An episode card carries the start of its summary, two lines at most.
+        const overview = it.Type === 'Episode' && type === 'landscape' && !hidesMediaDescription(it, ctx.settings) ? String(it.Overview || '').replace(/\s+/g, ' ').trim() : ''
+        const overviewH = overview ? wrapLines(overview, 18, 'regular', size.w, 2).length * 25 : 0
         add({
-          kind: 'card', item: it, model, cardType: type === 'poster' ? 'portrait' : type, cardW: size.w, cardH: size.h, w: size.w, h: size.h + labels + (credit ? 6 + 33 : 0), credit,
-          creditY: size.h + labels + 6, seerr: kind === 'seerr', current: section.currentId != null && it.Id === section.currentId,
+          kind: 'card', item: it, model, cardType: type === 'poster' ? 'portrait' : type, cardW: size.w, cardH: size.h, scale, w: size.w, h: size.h + labels + overviewH + (credit ? 6 + 33 : 0), credit,
+          creditY: size.h + labels + 6, overview, overviewY: size.h + labels - 4 + cssShift(18), seerr: kind === 'seerr', current: section.currentId != null && it.Id === section.currentId,
           member: Boolean(section.collectionMembers), marker: it.Type === 'Season' && section.seasonStatus ? section.seasonStatus.get(it.IndexNumber) : null,
+          collection: it._seerrCollection || null,
         })
       })
       row = flow(sectionCells, top, kind === 'seerr', row).row
@@ -182,46 +189,46 @@ export const layoutModal = (card, expanded, ctx) => {
       const label = $L('Genres and Tags')
       add({ kind: 'chips', label, x: 16, y: top, w: 40 + textWidth(label, 14), h: 53, row: row++, k: 'chips' })
     } else if (kind === 'seerrFacts') {
-      const facts = buildMediaFacts(ctx.seerr.details, ctx.seerr.mediaType)
+      const facts = ctx.seerr.facts
       const x0 = (BODY_W - 1142) / 2
       let ly = top + 15
       for (let i = 0; i < facts.length; i += 3) {
         if (i) {
           ly += 10
-          out.rects.push({ k: `rule${i}`, x: x0 + 21, y: ly, w: 1100, h: 1, color: '#ffffff1a' })
+          out.rects.push({ k: `rule${i}`, x: x0 + 21, y: ly, w: 1100, h: 1, color: theme().os(0.1) })
           ly += 11
         }
         facts.slice(i, i + 3).forEach((f, ci) => {
           const fx = x0 + 21 + ci * 378
-          if (ci) out.rects.push({ k: `sep${i}-${ci}`, x: fx - 17, y: ly + 18, w: 1, h: 32, color: '#ffffff1a' })
-          text(`fl${i}-${ci}`, fx, ly, f.label, 14, 'medium', '#ffffff99')
-          text(`fv${i}-${ci}`, fx, ly + 36, f.value, 16, 'bold', '#ffffffff')
+          if (ci) out.rects.push({ k: `sep${i}-${ci}`, x: fx - 17, y: ly + 18, w: 1, h: 32, color: theme().os(0.1) })
+          text(`fl${i}-${ci}`, fx, ly, f.label, 14, 'medium', theme().os(0.6))
+          text(`fv${i}-${ci}`, fx, ly + 36, f.value, 16, 'bold', theme().onSurface)
         })
         ly += 69
       }
       const h = ly + 15 - top
-      out.rects.push({ k: `facts${si}`, x: x0, y: top, w: 1142, h, r: 10, color: '#ffffff0f', bw: 1, bc: '#ffffff1f', under: true })
+      out.rects.push({ k: `facts${si}`, x: x0, y: top, w: 1142, h, r: 10, color: theme().os(0.06), bw: 1, bc: theme().os(0.12), under: true })
       add({ kind: 'facts', x: x0, y: top, w: 1142, h, row: row++, k: 'facts' })
     } else if (kind === 'seerrStreaming') {
       const x0 = (BODY_W - 1142) / 2
-      text('streamLabel', x0 + 21, top + 15, $L('Streaming on'), 14, 'medium', '#ffffff99')
+      text('streamLabel', x0 + 21, top + 15, $L('Streaming on'), 14, 'medium', theme().os(0.6))
       let px = 21
       let py = top + 15 + 33 + 10
       let rowH = 0
-      ;(ctx.seerr.streaming || []).forEach((p, i) => {
+      ctx.seerr.providers.forEach((p, i) => {
         if (px + 92 > 21 + 1100) {
           px = 21
           py += rowH + 10
           rowH = 0
         }
-        out.imgs.push({ k: `sl${i}`, x: x0 + px + 14, y: py, w: 64, h: 64, src: seerrApi.getImageUrl(p.logoPath, 'w92'), r: 12, color: '#ffffffff' })
+        out.imgs.push({ k: `sl${i}`, x: x0 + px + 14, y: py, w: 64, h: 64, src: p.logo, r: 12, color: theme().onSurface })
         const names = wrapLines(p.name || '', 14, 'bold', 92)
-        names.forEach((n, j) => text(`sn${i}-${j}`, x0 + px, py + 70 + j * 16.8, n, 14, 'bold', '#ffffffff', { lh: 16.8, maxw: 92, align: 'center' }))
+        names.forEach((n, j) => text(`sn${i}-${j}`, x0 + px, py + 70 + j * 16.8, n, 14, 'bold', theme().onSurface, { lh: 16.8, maxw: 92, align: 'center' }))
         rowH = Math.max(rowH, 70 + names.length * 16.8)
         px += 92 + 20
       })
       const h = py + rowH + 10 + 15 - top
-      out.rects.push({ k: `stream${si}`, x: x0, y: top, w: 1142, h, r: 10, color: '#ffffff0f', bw: 1, bc: '#ffffff1f', under: true })
+      out.rects.push({ k: `stream${si}`, x: x0, y: top, w: 1142, h, r: 10, color: theme().os(0.06), bw: 1, bc: theme().os(0.12), under: true })
       sectionCells.push({ kind: 'static', x: x0, y: top, w: 1142, h, k: 'stream' })
     }
 

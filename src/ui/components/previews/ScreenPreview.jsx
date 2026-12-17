@@ -20,7 +20,7 @@ const SCREENS = {
 const TRIED = {
   calendar: ['calendarStyle', 'calendarScope'],
   month: ['calendarWeekStart', 'calendarScope'],
-  library: ['libraryStyle'],
+  library: ['libraryStyle', 'groupItemsIntoCollections'],
   music: ['musicLibraryStyle'],
   books: ['bookLibraryStyle'],
 }

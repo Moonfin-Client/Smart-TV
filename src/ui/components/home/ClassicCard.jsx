@@ -1,22 +1,29 @@
 import { For, Show, createEffect, createMemo, createSignal, on, onCleanup, untrack } from 'solid-js'
 import LoopMarquee from './LoopMarquee.jsx'
 import IncompleteBadge from './IncompleteBadge.jsx'
-import AnimeCardPill from './AnimeCardPill.jsx'
 import LabelSet from './LabelSet.jsx'
 import SeerrBanner from './SeerrBanner.jsx'
 import { labelSets, watchMarks } from './cardMarks.js'
 import { cssShift, uiFont } from '../../text.js'
-import { shadowColor } from '../../theme.js'
+import { glowShadow, shadowColor, theme } from '../../theme.js'
 import { hex } from '../../color.js'
 import { tx } from '../../fx.js'
 
 // One card of a Classic row: the row's artwork in its own shape, the title and a detail line under
-// it that scroll while focused when they don't fit, and with Card Focus Zoom a 5 percent grow on
-// focus. The row owns focus. While its preview plays (`vid`) the card drops its zoom and the art
+// it that scroll while focused when they don't fit, and with Card Focus Zoom a grow on focus (look.js
+// focusScale). The row owns focus. While its preview plays (`vid`) the card drops its zoom and the art
 // fades out with its badges, so the video under the canvas shows.
 // Props: `card` (cards.js classicCard), `focused`, `look` (look.js homeLook), `vid`, `x`, `ref`.
 
-export const SEERR_COLORS = { available: '#22c55eff', partial: '#22c55eff', processing: '#9333eaff', pending: '#eab308ff' }
+// A Seerr dot's fill, ring and icon color, in the theme's status colors as Details draws them
+// (look.js statusDot): a filled dash when partly there, else the hue on the badge color.
+export const seerrDotLook = (status) => {
+  const t = theme()
+  const tone = status === 'available' || status === 'partial' ? t.status.available
+    : status === 'processing' ? t.status.requested : status === 'pending' ? t.status.pending : t.onBadge
+  const partial = status === 'partial'
+  return { fill: partial ? tone : t.onBadge, ring: tone, ink: partial ? t.onBadge : tone }
+}
 export const SEERR_ICONS = { available: 'checkRounded', partial: 'removeRounded', processing: 'scheduleRounded', pending: 'scheduleRounded' }
 export const BADGE_SHADOW = { color: shadowColor('#0000004d'), x: 0, y: 1.5, blur: 4, spread: 0 }
 export const DOT_SHADOW = { color: shadowColor('#0000004d'), x: 0, y: 2.5, blur: 7, spread: 0 }
@@ -63,14 +70,32 @@ export const serverBadgeW = (c) => {
   return Math.min(c.source ? 120 : 180, c.serverName.length * size * 0.55 + (c.source ? 16 : 20))
 }
 
+// An outside title's MOVIE or SERIES pill in the top left corner, under the Seerr banner when there
+// is one. Props: `card`, `ink` (the badge text color).
+export const TypeBadge = (props) => (
+  <view>
+    <Show when={props.card.typeBadge}>
+      {(b) => (
+        <view x={8} y={props.card.topY} width={b().w} height={28} borderRadius={7} color={b().color}>
+          <text x={10} y={3} fontFamily={countFont} fontSize={17} letterSpacing={1} lineHeight={22} color={props.ink}>
+            {b().label}
+          </text>
+        </view>
+      )}
+    </Show>
+  </view>
+)
+
 export default function ClassicCard(props) {
   const c = () => props.card
   const L = () => props.look
   const [seen, bump] = useMarks(c)
   const radius = () => (c().circle ? c().w / 2 : L().classicRadius)
+  const corners = () => (c().circle ? c().w / 2 : L().classicRadii)
+  const glows = createMemo(() => L().cardGlow.map(glowShadow))
   const labels = createMemo(() => {
     const s = seen()
-    return labelSets(s.badges, c(), c().w, c().h, s.incomplete, bump)
+    return labelSets(s.badges, c(), c().w, c().h, s.incomplete, bump, { anime: s.anime })
   })
   const countW = () => c().count.length * 12 + 22
   const serverW = () => serverBadgeW(c())
@@ -92,17 +117,24 @@ export default function ClassicCard(props) {
       x={props.x || 0}
       width={c().w}
       height={c().h}
+      pointerRing={props.onPointerClick ? true : undefined}
+      onPointerClick={props.onPointerClick}
       pivot={0.5}
       zIndex={props.focused ? 10 : 0}
-      scale={props.focused && L().zoom && !props.vid ? 1.05 : 1}
+      scale={props.focused && L().zoom && !props.vid ? L().focusScale : 1}
       transition={{ scale: { duration: 150, easing: 'ease-out' } }}
     >
+      <view>
+        <For each={glows()}>
+          {(g) => <view width={c().w} height={c().h} borderRadius={radius()} color="#00000000" shadow={g.shadow} alpha={props.focused ? 1 : 0} />}
+        </For>
+      </view>
       <view alpha={props.vid ? 0 : 1} transition={tx({ alpha: { duration: L().tier === 'high' ? 300 : 0 } })}>
         <Show
           when={c().image}
           fallback={
             <>
-              <view width={c().w} height={c().h} borderRadius={radius()} color={L().placeholder} linearGradient={L().placeholderWash} />
+              <view width={c().w} height={c().h} borderRadius={corners()} color={L().placeholder} linearGradient={L().placeholderWash} />
               <text
                 x={12}
                 y={c().h / 2}
@@ -115,7 +147,7 @@ export default function ClassicCard(props) {
                 maxLines={4}
                 contain="width"
                 textAlign="center"
-                color="#ffffff80"
+                color={theme().os(0.5)}
               >
                 {c().name}
               </text>
@@ -127,12 +159,12 @@ export default function ClassicCard(props) {
             height={c().h}
             src={c().image}
             textureOptions={c().contain ? CONTAIN : COVER}
-            borderRadius={radius()}
+            borderRadius={corners()}
             border={L().border.w ? { width: L().border.w, color: hex(L().border.color) } : undefined}
           />
         </Show>
         <Show when={c().genre}>
-          <view width={c().w} height={c().h} borderRadius={radius()} color="#00000073">
+          <view width={c().w} height={c().h} borderRadius={corners()} color="#00000073">
             <text
               x={12}
               y={c().h / 2}
@@ -260,8 +292,8 @@ export default function ClassicCard(props) {
           width={33}
           height={33}
           borderRadius={16.5}
-          color={dot() === 'partial' ? '#22c55eff' : '#ffffffff'}
-          border={{ width: 2.5, color: hex(SEERR_COLORS[dot()] || '#ffffffff') }}
+          color={seerrDotLook(dot()).fill}
+          border={{ width: 2.5, color: hex(seerrDotLook(dot()).ring) }}
           shadow={DOT_SHADOW}
         >
           <view
@@ -270,7 +302,7 @@ export default function ClassicCard(props) {
             width={23.8}
             height={23.8}
             src={'icons/' + (SEERR_ICONS[dot()] || 'checkRounded') + '.webp'}
-            color={dot() === 'partial' ? '#ffffffff' : SEERR_COLORS[dot()] || '#ffffffff'}
+            color={seerrDotLook(dot()).ink}
           />
         </view>
       </Show>
@@ -281,8 +313,8 @@ export default function ClassicCard(props) {
           width={28}
           height={28}
           borderRadius={14}
-          color={left() === 'partial' ? '#22c55eff' : '#ffffffff'}
-          border={{ width: 2.5, color: hex(SEERR_COLORS[left()] || '#ffffffff') }}
+          color={seerrDotLook(left()).fill}
+          border={{ width: 2.5, color: hex(seerrDotLook(left()).ring) }}
           shadow={DOT_SHADOW}
         >
           <view
@@ -291,22 +323,23 @@ export default function ClassicCard(props) {
             width={20.2}
             height={20.2}
             src={'icons/' + (SEERR_ICONS[left()] || 'checkRounded') + '.webp'}
-            color={left() === 'partial' ? '#ffffffff' : SEERR_COLORS[left()] || '#ffffffff'}
+            color={seerrDotLook(left()).ink}
           />
         </view>
       </Show>
       <view
         width={c().w}
         height={c().h}
-        borderRadius={radius()}
+        borderRadius={corners()}
         color="#00000000"
-        border={{ width: 4, color: hex(L().focus) }}
+        border={{ width: L().focusRing, color: hex(L().focus) }}
         alpha={props.focused ? 1 : 0}
         transition={tx({ alpha: { duration: L().borderMs } })}
       />
       <Show when={c().banner}>
-        <SeerrBanner w={c().w} h={c().h} card={c()} inset={props.focused ? 4 : L().border.w} radius={radius()} ms={0} />
+        <SeerrBanner w={c().w} h={c().h} card={c()} inset={props.focused ? L().focusRing : L().border.w} radius={radius()} ms={0} />
       </Show>
+      <TypeBadge card={c()} ink={L().onBadge} />
       {/* Marks arrive after the card has drawn, so each keeps its place in a container of its own. */}
       <view>
         <Show when={seen().incomplete}>
@@ -315,9 +348,6 @@ export default function ClassicCard(props) {
       </view>
       <view>
         <For each={labels()}>{(ls) => <LabelSet w={c().w} h={c().h} nodes={ls.nodes} />}</For>
-      </view>
-      <view>
-        <AnimeCardPill anime={seen().anime} w={c().w} h={c().h} bottom={c().labelsBottom} />
       </view>
     </view>
   )

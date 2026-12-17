@@ -5,12 +5,12 @@ import * as seerrApi from '../../../services/seerrApi.js'
 import { theme } from '../../theme.js'
 import { toast } from '../../../state/store.js'
 import { MEDIA_STATUS, REQUEST_STATUS, ISSUE_TYPE, getIssueTypeLabel, isUnlimitedQuota } from '../../../utils/seerrStatus.js'
-import { cancelableRequests, isAvailableStatus, isContinuingSeries, seasonNumbersOf, unavailableOrRequestedSeasons } from '../../../utils/seerrRequestRules.js'
+import { cancelableRequests, isAvailableStatus, isContinuingSeries, seasonNumbersOf, seasonRequestTracks, unavailableOrRequestedSeasons } from '../../../utils/seerrRequestRules.js'
 import { arrServiceName } from '../../../utils/seerrArrQueue.js'
 import { focusScrollFor } from '../../../pages/Seerr/browseGrid.js'
 import { openNativeInput, usesNativeKeyboard } from '../account/nativeInput.js'
 import { coreAlert, manageDialog, matchDialog, moveFocus, pickerDialog, reportDialog, requestDialog } from '../seerr/SeerrDialogLayout.js'
-import { matchState, needsSeriesMatch, resolveAdvanced, requestSheet, requestedByLabel, reportSheet } from '../seerr/SeerrDialogModels.js'
+import { matchState, needsSeriesMatch, newSubmissionId, resolveAdvanced, requestSheet, requestedByLabel, reportSheet, siloReportError, siloReportSheet } from '../seerr/SeerrDialogModels.js'
 import { Glows, Icons, Imgs, Rects, Texts, oneLine } from './draw.jsx'
 
 // The Seerr popups on a details page: the request sheet with its Sonarr match step, 4K switch, seasons and advanced server picks, Cancel Request's
@@ -66,21 +66,24 @@ export default function SeerrSheets(props) {
 
   // The request sheet. A track's own button asks for that track, and the one control of a title
   // with nothing owned starts on HD unless only 4K is open, with a switch when both are. A season
-  // card opens it the way that control does, with just its season ticked. A series TMDB has no
-  // TVDB id for starts on picking Sonarr's match for it.
+  // card always starts on HD, and only the viewer turns 4K on. A series TMDB has no TVDB id for
+  // starts on picking Sonarr's match for it.
   const openRequest = async (only4k, season = null) => {
     const o = overlay
     const hd = o.seerrOnly ? !!o.canRequestHd : !!o.offersRequest
     const fourK = o.seerrOnly ? !!o.canRequest4k : !!o.offersRequest4k
-    const choose = season != null || (o.seerrOnly && !only4k)
-    const is4k = choose ? !hd : only4k
-    const toggle = choose && hd && fourK
+    const open = season == null ? null : seasonRequestTracks(o, season)
+    // A season already here or asked for opens unticked, with the rest of the show still on offer.
+    const tracks = season == null ? null : open || { hd, fourK }
+    const choose = o.seerrOnly && !only4k
+    const is4k = tracks ? false : choose ? !hd && fourK : only4k
+    const toggle = tracks ? tracks.fourK : choose && hd && fourK
     const matching = isTv() && needsSeriesMatch(S.details)
     const g = {
       kind: 'request', focus: toggle ? 'quality' : isTv() ? 'all' : 'advanced',
-      is4k, startIs4k: is4k, toggle, allSeasons: season == null, seasons: season == null ? [] : [season],
+      is4k, startIs4k: is4k, toggle, allSeasons: season == null, seasons: open ? [season] : [],
       advanced: null, picks: { serverId: null, profileId: null, rootFolderId: null }, expanded: false, quota: null,
-      matching, matches: null, lookupFailed: false, tvdbId: null, scroll: 0,
+      tracks, pendingViewer: true, matching, matches: null, lookupFailed: false, tvdbId: null, scroll: 0,
     }
     S.dialog = g
     if (matching) {
@@ -91,6 +94,7 @@ export default function SeerrSheets(props) {
     render()
     const viewer = await S.viewer
     if (!alive || S.dialog !== g) return
+    g.pendingViewer = false
     g.quota = viewer.quota ? (isTv() ? viewer.quota.tv : viewer.quota.movie) : null
     if (viewer.advanced) {
       g.advanced = { loading: true, servers: null }
@@ -269,6 +273,15 @@ export default function SeerrSheets(props) {
     render()
   }
 
+  // On Silo the report goes to Silo's own issues, about the open title, on the first category Silo offers.
+  const openSiloReport = () => {
+    const silo = overlay.siloIssues
+    S.dialog = {
+      kind: 'report', silo, focus: `type:${silo.categories[0]}`, category: silo.categories[0], message: '',
+      submitting: false, editing: false, error: null, submissionId: newSubmissionId(),
+    }
+    render()
+  }
   // Report Issue opens on a season or episode's own number when it came from one.
   const openReport = () => {
     const d = S.details
@@ -285,6 +298,7 @@ export default function SeerrSheets(props) {
   }
   const reportState = () => {
     const g = S.dialog
+    if (g.silo) return siloReportSheet({ g })
     const d = S.details
     const episodeCount = g.season > 0 ? ((d.seasons || []).find((s) => s.seasonNumber === g.season) || {}).episodeCount || 0 : 0
     return reportSheet({
@@ -292,8 +306,37 @@ export default function SeerrSheets(props) {
       types: ISSUE_TYPES.map((type) => ({ id: `type:${type}`, label: getIssueTypeLabel(type), selected: g.issueType === type })),
     })
   }
+  const submitSiloReport = async () => {
+    const g = S.dialog
+    if (!reportState().canSend) return
+    g.submitting = true
+    g.error = null
+    render()
+    try {
+      await seerrApi.reportSiloIssue({
+        submissionId: g.submissionId, kind: g.silo.kind, contentId: g.silo.contentId, category: g.category, description: g.message,
+      })
+      toast($L('Issue reported'))
+      if (alive) done()
+      return
+    } catch (e) {
+      console.error('Silo issue report failed:', e && e.status, e && e.message)
+      // Turned off since the page loaded: the reload takes the button away.
+      if (e && e.status === 409 && e.code === 'capability_disabled') {
+        toast(siloReportError(e))
+        if (props.onSeerrRefresh) props.onSeerrRefresh()
+        if (alive) done()
+        return
+      }
+      if (!alive || S.dialog !== g) return
+      g.error = siloReportError(e)
+    }
+    g.submitting = false
+    render()
+  }
   const submitReport = async () => {
     const g = S.dialog
+    if (g.silo) return submitSiloReport()
     const text = g.message.trim()
     if (!text || g.submitting) return
     g.submitting = true
@@ -339,7 +382,14 @@ export default function SeerrSheets(props) {
   }
   const onKeyboardChange = (text) => {
     if (!S.dialog || S.dialog.kind !== 'report') return
-    S.dialog.message = String(text || '')
+    const g = S.dialog
+    const next = String(text || '')
+    // Silo: changed text is a new report (a retry of the same one keeps its id), and Silo's last answer no longer applies.
+    if (g.silo && next !== g.message) {
+      g.submissionId = newSubmissionId()
+      g.error = null
+    }
+    g.message = next
     render()
   }
   const onKeyboardClose = () => {
@@ -444,6 +494,31 @@ export default function SeerrSheets(props) {
     }
     return true
   }
+  // The Magic Remote's cursor (app/pointer.js): the top layer's controls, a scrolling body's cut to
+  // its window. One in full view takes focus on hover; one the body would scroll to only on a click,
+  // so it doesn't move under the cursor.
+  const pointSpots = () => {
+    const list = S.picker ? (S.top && S.top.focusables) || NONE : S.layout.focusables
+    const c = !S.picker && S.layout.clip
+    return list.map((f) => {
+      if (!c) return { f, box: f, whole: true }
+      const x = Math.max(c.x, f.x)
+      const y = Math.max(c.y, f.y)
+      const w = Math.min(c.x + c.w, f.x + f.w) - x
+      const h = Math.min(c.y + c.h, f.y + f.h) - y
+      return w > 0 && h > 0 ? { f, box: { x, y, w, h }, whole: w >= f.w - 1 && h >= f.h - 1 } : null
+    })
+  }
+  const pointAt = (i, click) => {
+    const layer = S.picker || S.dialog
+    const s = pointSpots()[i]
+    if (!layer || !s || (!click && !s.whole)) return false
+    if (layer.focus !== s.f.id) {
+      layer.focus = s.f.id
+      render()
+    }
+    return true
+  }
   const press = () => {
     const p = S.picker
     if (p) {
@@ -486,6 +561,10 @@ export default function SeerrSheets(props) {
         // Server picks only fill a blank, so a switch of track starts them over.
         g.is4k = !g.is4k
         g.picks = { serverId: null, profileId: null, rootFolderId: null }
+        if (!g.allSeasons && (!g.tracks || g.is4k || g.tracks.hd)) {
+          const sheet = requestState()
+          g.seasons = g.seasons.filter((n) => sheet.chips.some((c) => c.id === `season:${n}` && !c.disabled))
+        }
       } else if (f === 'all') {
         g.allSeasons = !g.allSeasons
         if (g.allSeasons) g.seasons = []
@@ -498,19 +577,31 @@ export default function SeerrSheets(props) {
       return render()
     }
     if (g.kind === 'report') {
+      // A Silo report being sent keeps its text and category, so a lost answer retries the same report.
+      if (g.silo && g.submitting) return
       if (f === 'submit') return submitReport()
       if (f === 'message') return editMessage(false)
       if (f === 'season' || f === 'episode') return openPicker(f)
-      if (f.indexOf('type:') === 0) g.issueType = Number(f.slice(5))
+      if (f.indexOf('type:') === 0) {
+        if (!g.silo) g.issueType = Number(f.slice(5))
+        else if (g.category !== f.slice(5)) {
+          g.category = f.slice(5)
+          g.submissionId = newSubmissionId()
+          g.error = null
+        }
+      }
       return render()
     }
   }
 
-  S.viewer = loadViewer()
   const id = props.action
-  if (!S.details) later(done)
+  // Silo's report needs nothing from Seerr.
+  const siloReport = id === 'seerrReportIssue' && overlay.siloIssues
+  S.viewer = siloReport ? Promise.resolve(null) : loadViewer()
+  if (siloReport) openSiloReport()
+  else if (!S.details) later(done)
   else if (id === 'seerrRequest' || id === 'seerrRequest4k') openRequest(id === 'seerrRequest4k')
-  else if (id === 'seerrRequestSeason') openRequest(false, props.season > 0 ? props.season : null)
+  else if (id === 'seerrRequestSeason' && props.season > 0) openRequest(false, props.season)
   else if (id === 'seerrSwapRelease') openSwap()
   else if (id === 'seerrCancel' || id === 'seerrCancel4k') openCancel(id === 'seerrCancel4k')
   else if (id === 'seerrManage') openManage()
@@ -573,6 +664,13 @@ export default function SeerrSheets(props) {
         </view>
       </view>
       <Layer d={top()} />
+      <view
+        width={1920}
+        height={1080}
+        pointerItems={() => (S.dialog ? pointSpots().map((s) => s && { x: s.box.x, y: s.box.y, w: s.box.w, h: s.box.h }) : NONE)}
+        onPointerItem={(_, i) => pointAt(i, false)}
+        onPointerItemClick={(_, i) => pointAt(i, true)}
+      />
       <view>
         <Show when={kbOn()}>
           <Keyboard overlay ref={(n) => (kb = n)} onKeyboardChange={onKeyboardChange} onKeyboardClose={onKeyboardClose} onKeyboardNative={() => editMessage(true)} />

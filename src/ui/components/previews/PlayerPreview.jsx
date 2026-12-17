@@ -10,6 +10,7 @@ import { zoomInternalFromSetting } from '../../../utils/playbackTuning.js'
 import { resolveSubtitleStyleSettings, getSubtitleOverlayStyle } from '../../../utils/subtitleConstants.js'
 import { VERTICAL_TRAVEL_TOP_MARGIN, planTrickplayPreview } from '../../../utils/trickplayLayout.js'
 import { airsText } from '../../../utils/calendarEntries.js'
+import { episodeCode } from '../../../utils/episodeLabel.js'
 import { drawSubtitles, pictureData } from '../../../pages/Player/subtitleCanvas.js'
 import { osdButtons } from '../../../pages/Player/osdButtons.js'
 import { LOADING_KEYS } from '../../../pages/Settings/previewRows.js'
@@ -21,7 +22,7 @@ import LoadingAnimation from '../shell/LoadingAnimation.jsx'
 import { cssShadow } from '../account/gradient.js'
 import { gradientUrl } from './mediaBarKit.js'
 import { CONTAIN, COVER } from './kit.js'
-import { SAMPLE_CHAPTERS, SAMPLE_DURATION, SAMPLE_SEGMENTS, SUBTITLE_LINES, playerMoment, pictureBox, controlsFloor } from './playerLayout.js'
+import { SAMPLE_CHAPTERS, SAMPLE_DURATION, SAMPLE_SEGMENTS, sampleLines, playerMoment, pictureBox, controlsFloor } from './playerLayout.js'
 
 // The player mid-episode at [moment], the picture fitted by Zoom Mode, the subtitle line in its SDR
 // or [hdr] look, the player's own controls (PlayerOsd) for the sample episode, the skip prompt or the
@@ -94,7 +95,7 @@ export default function PlayerPreview(props) {
   const head = createMemo(
     () => {
       const it = item()
-      return { logo: (it && it.logoUrl) || '', name: it ? it.title : '', line: 'S1:E1 - Pilot' }
+      return { logo: (it && it.logoUrl) || '', name: it ? it.title : '', line: `${episodeCode(1, 1)} - Pilot` }
     },
     undefined,
     { equals: (a, b) => a.logo === b.logo && a.name === b.name },
@@ -117,7 +118,7 @@ export default function PlayerPreview(props) {
       count: c.countdown,
       card: {
         title: nx.title,
-        pill: 'S1:E2',
+        pill: episodeCode(1, 2),
         image: c.airDate ? '' : nx.backdropUrl || '',
         minimal: s.nextUpBehavior === 'minimal',
         airs: c.airDate ? airsText(date, new Date(), s.dateFormat) : '',
@@ -138,9 +139,8 @@ export default function PlayerPreview(props) {
   createEffect(() => {
     subTick()
     if (!m().subtitles || loading()) return setSub(null)
-    const lang = props.s.subtitleLanguage
-    const line = SUBTITLE_LINES[lang] || 'Wait, did you hear that?'
-    const drawn = drawSubtitles(line, null, subStyle(), false, () => setSubTick(subTick() + 1), { primary: SUBTITLE_LINES[lang] ? lang.slice(0, 2) : 'en' })
+    const [first, second] = sampleLines(props.s)
+    const drawn = drawSubtitles(first.text, second && second.text, subStyle(), !!second, () => setSubTick(subTick() + 1), { primary: first.lang, secondary: second && second.lang })
     let held = pictureData(drawn)
     if (!held) return setSub(null)
     const tex = getRenderer().stage.txManager.createTexture('ImageTexture', { src: () => held })

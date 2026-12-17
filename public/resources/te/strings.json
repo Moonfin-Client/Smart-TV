@@ -551,7 +551,7 @@
     "Show Genres Button": "జనర్స్ బటన్‌ని చూపించు",
     "Show Genres rows in Home Sections.": "హోమ్ విభాగాలలో జెనర్‌ల అడ్డు వరుసలను చూపండి.",
     "Show Less": "తక్కువ చూపించు",
-    "Show Libraries in Toolbar": "టూల్‌బార్‌లో లైబ్రరీలను చూపండి",
+    "Show Libraries Button": "టూల్‌బార్‌లో లైబ్రరీలను చూపండి",
     "Show MDBList and TMDB ratings": "MDBList మరియు TMDB రేటింగ్‌లను చూపించు",
     "Show Media Details": "మీడియా వివరాలను చూపించండి",
     "Show More": "మరిన్ని చూపించు",
@@ -1074,5 +1074,16 @@
     "Unavailable": "అందుబాటులో లేదు",
     "Recently Released Episodes": "ఇటీవల విడుదలైన ఎపిసోడ్స్",
     "Date Added (Newest First)": "జోడించిన తేదీ (కొత్తవి ముందుగా)",
-    "Date Added (Oldest First)": "జోడించిన తేదీ (పాతవి ముందుగా)"
+    "Date Added (Oldest First)": "జోడించిన తేదీ (పాతవి ముందుగా)",
+    "Go to Album": "ఆల్బమ్‌కి వెళ్లండి",
+    "Go to Artist": "ఆర్టిస్ట్‌కి వెళ్లండి",
+    "This theme couldn't be loaded.": "ఈ థీమ్‌ను లోడ్ చేయడం సాధ్యపడలేదు.",
+    "Syncing playback to {groupName}": "{groupName}కి ప్లేబ్యాక్‌ను సింక్ చేస్తోంది",
+    "SyncPlay Group": "SyncPlay గ్రూప్",
+    "Options": "ఎంపికలు",
+    "Replay": "మళ్లీ ప్లే చేయండి",
+    "Born {date}": "జననం {date}",
+    "Died {date}": "మరణం {date}",
+    "Age {age}": "వయస్సు {age}",
+    "Track {number}": "ట్రాక్ {number}"
 }

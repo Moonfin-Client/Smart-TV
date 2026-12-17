@@ -4,7 +4,7 @@
 import $L from '../../services/i18n.js'
 import { api, getServerType, getServerUrl } from '../../services/jellyfinApi.js'
 import { isBlocked as isContentBlocked, isBlockedNow, observeItem } from '../../services/blockedContentGate.js'
-import { withoutBlockedItems } from '../../services/parentalControls.js'
+import { getActiveParentalFilter, loadParentalControls, withoutBlockedItems } from '../../services/parentalControls.js'
 import { canScoreSeedLocally, getOnlineRecommendations, getRecommendations, mergeRecommendations } from '../../services/homeRecommendations.js'
 import { fetchTmdbSeasonRatings, isRatingSourceAllowed, resolveSeriesTmdbId } from '../../services/mdblistApi.js'
 import { getItemAudioPref, getSeriesAudioPref, syncSeriesTrackChoices } from '../../services/subtitlePrefs.js'
@@ -16,7 +16,9 @@ import { sectionVisibility } from '../../utils/detailSectionLayout.js'
 import { loadTmdbReviews, reviewsQuery } from '../../utils/tmdbReviews.js'
 import * as playback from '../../services/playback.js'
 import { all } from '../../state/settings.js'
+import { kidsModeSettings } from '../../utils/kidsMode.js'
 import { checkSeerr } from '../../state/seerr.js'
+import { loadSeerrPersonCredits } from './seerrPersonCredits.js'
 import { detailsSubtitlePosition } from '../Player/initialSubtitle.js'
 import { findParentCollections } from './parentCollection.js'
 import { compareFeatures } from './extraCategories.js'
@@ -29,6 +31,10 @@ import { trailerChoicesFor } from './trailerChoices.js'
 import { getApiForItem } from '../../services/connectionPool.js'
 import { withServer } from '../../state/libraryRoutes.js'
 import { searchedTrailers, searchesForTrailer } from '../../services/youtubeTrailer.js'
+import { detailSettingsStyle } from '../../state/themeTrees.js'
+import { needsSeriesEpisodes } from './screenPick.js'
+import { BOOK_FIELDS, loadBookSeries } from '../../ui/components/books/bookLibraryData.js'
+import { readingOrder } from '../../ui/components/books/bookScreens.js'
 
 const SIMILAR_LIMIT = 20
 const COLLECTION_PAGE_SIZE = 50
@@ -37,10 +43,10 @@ const PROBED_TYPES = ['Movie', 'Episode', 'Video', 'MusicVideo', 'Trailer']
 
 // The lists a page starts with, so the last item's never show under the next.
 export const emptyLists = () => ({
-  seasons: [], episodes: [], seriesEpisodes: [], similar: [], similarLoaded: false, playListsLoaded: false, extras: [], seasonExtras: [], cast: [],
+  seasons: [], episodes: [], seriesEpisodes: [], seriesEpisodesFailed: false, similar: [], similarLoaded: false, playListsLoaded: false, extras: [], seasonExtras: [], cast: [],
   nextUp: [], nextEpisode: null, collectionItems: [], collectionMembers: [], missingCollectionItems: [], parentCollections: [],
   similarSource: 'jellyfin', albumTracks: [], artistAlbums: [], playlistItems: [], collectionSort: DEFAULT_SORT,
-  collectionPlaylistLoading: false, episodeRatings: {}, reviews: [],
+  collectionPlaylistLoading: false, episodeRatings: {}, reviews: [], seerrCredits: null, seriesBooks: [],
 })
 
 // An item from another server is read, with everything under it, through that server.
@@ -61,9 +67,20 @@ export const fetchItem = async (id, server) => {
   return withProbedSources(withServer(server, await (api.getItemForDetail ? api.getItemForDetail(id) : api.getItem(id))))
 }
 
+// The card whose backdrop the page draws while the record loads, or null. While any rating is blocked
+// only a card with a rating of its own is drawn, since an unrated one may be blocked by its series or
+// by the full record.
+export const cardToShow = async (card, id) => {
+  if (!card || card.Id !== id) return null
+  await loadParentalControls()
+  if (getActiveParentalFilter().isActive && !String(card.OfficialRating || '').trim()) return null
+  return isBlockedNow(card) ? null : card
+}
+
 // The record, or {blocked: true} when parental controls refuse it, or null when it can't load.
 export const loadRecord = async (id, seed, server) => {
-  if (seed && seed.Id === id && isBlockedNow(seed)) return { blocked: true }
+  // An unrated episode is judged by its series, so that lookup starts alongside the record's.
+  if (seed && seed.Id === id) isContentBlocked(withServer(server, seed)).catch(() => {})
   let data
   try {
     data = await fetchItem(id, server)
@@ -143,27 +160,40 @@ export const readCollectionTitles = async (titles, id, item) => {
     Fields: 'PrimaryImageAspectRatio,ProductionYear,ProviderIds,People',
   }).catch(() => null)
   titles.loading = false
+  const page = (data && data.Items) || []
+  // Nothing came back, so a caller reading to the end stops here.
+  titles.stalled = !page.length
   if (!data) return []
-  const page = data.Items || []
   titles.fetched += page.length
   titles.more = typeof data.TotalRecordCount === 'number' ? titles.fetched < data.TotalRecordCount : page.length === COLLECTION_PAGE_SIZE
   return withoutBlockedItems(page)
 }
 
+// A book opened on its own finds its series: under its SeriesId when the server names one, else
+// every book in its library carrying its series name.
+const loadSeriesBooks = async (api, book) => {
+  if (book.SeriesId) {
+    const res = await api.getItems({ ParentId: book.SeriesId, Fields: BOOK_FIELDS }).catch(() => null)
+    const books = ((res && res.Items) || []).filter((x) => x.Type === 'Book' || x.Type === 'AudioBook')
+    if (books.length) return books
+  }
+  const series = await loadBookSeries(api, book).catch(() => null)
+  return (series && series.Members) || []
+}
+
 // The page's lists. `set(patch)` merges into the page and `get()` reads the lists back, for the
 // pieces that append.
-export const loadLists = async (data, { set, get, alive, collection, wantsCollections }) => {
+export const loadLists = async (data, { set, get, alive, collection, wantsCollections, wantsBookSeries, screen }) => {
   const api = apiFor(data)
   const id = data.Id
   const t = data.Type
-  const s = all()
+  // Kids Mode swaps in its own details style, so what to fetch follows the style the page draws.
+  const s = kidsModeSettings(all())
   const fallbackRating = data.OfficialRating
   let boxSetMembers = []
 
   if (t === 'Series') {
-    const style = s.detailScreenStyle
-    // Frost reads them once its Episodes tab opens (loadSeriesEpisodes in Details.jsx).
-    const wantsEpisodes = ['v4', 'v5', 'v6', 'v7'].indexOf(style) >= 0
+    const wantsEpisodes = needsSeriesEpisodes(screen)
     const [seasonsData, nextUpData, episodesData] = await Promise.all([
       api.getSeasons(id).catch(() => null),
       api.getNextUp(1, id).catch(() => null),
@@ -174,7 +204,16 @@ export const loadLists = async (data, { set, get, alive, collection, wantsCollec
     if (seasonsData) patch.seasons = keep(seasonsData, fallbackRating)
     if (nextUpData && nextUpData.Items && nextUpData.Items.length) patch.nextUp = nextUpData.Items
     if (episodesData) patch.seriesEpisodes = keep(episodesData, fallbackRating)
+    // Marquee's season tabs offer a retry when this fails.
+    else if (wantsEpisodes) patch.seriesEpisodesFailed = true
     set(patch)
+  }
+
+  if ((t === 'Book' || t === 'AudioBook') && wantsBookSeries) {
+    loadSeriesBooks(api, data).then((books) => {
+      const shown = withoutBlockedItems(books, fallbackRating)
+      if (alive() && shown.length > 1) set({ seriesBooks: readingOrder(shown) })
+    })
   }
 
   if (t === 'Season') {
@@ -191,7 +230,7 @@ export const loadLists = async (data, { set, get, alive, collection, wantsCollec
 
   if (t === 'Episode') {
     const seasonId = data.SeasonId || data.ParentId
-    const wantsWholeSeries = Boolean(data.SeriesId) && ['v3', 'v5', 'v6', 'v7'].indexOf(s.detailScreenStyle) >= 0 &&
+    const wantsWholeSeries = Boolean(data.SeriesId) && ['v3', 'v5', 'v6', 'v7'].indexOf(detailSettingsStyle(s)) >= 0 &&
       sectionVisibility(s.hiddenDetailSectionsTv)('moreEpisodes')
     resolveParentCast({ apiClient: api, seasonId, seriesId: data.SeriesId }).then((parentActors) => {
       if (alive() && parentActors && parentActors.length) set({ cast: mergeEpisodePeople({ episodePeople: data.People || [], parentActors }) })
@@ -283,7 +322,6 @@ export const loadLists = async (data, { set, get, alive, collection, wantsCollec
   for (let i = 0; i < collections.length; i++) {
     const boxSet = collections[i]
     const members = keep(reads[i])
-    if (members.length <= 1) continue
     if (!alive()) return
     set({ parentCollections: get().parentCollections.concat({ id: boxSet.Id, name: boxSet.Name || $L('Collection'), boxSetItem: boxSet, items: members, missingItems: [] }) })
     const seerr = await Promise.resolve(checkSeerr()).catch(() => null)
@@ -312,7 +350,7 @@ export const loadLists = async (data, { set, get, alive, collection, wantsCollec
   }
 
   if (t === 'Person') {
-    const films = await api.getItemsByPerson(id, 50).catch(() => null)
+    const films = await api.getItemsByPerson(id, 100).catch(() => null)
     if (!alive()) return
     if (films) set({ similar: withPersonRoles(keep(films), id) })
   }
@@ -384,7 +422,10 @@ export const loadEpisodeRatings = async (item) => {
   if (!tmdbId) return {}
   const data = await fetchTmdbSeasonRatings(item._serverUrl || getServerUrl(), tmdbId, season).catch(() => null)
   const out = {}
-  ;((data && data.episodes) || []).forEach((ep) => (out[ep.episodeNumber] = ep.voteAverage))
+  // TMDB gives an episode nobody has rated yet a 0, which isn't a rating.
+  ;((data && data.episodes) || []).forEach((ep) => {
+    if (ep.voteAverage > 0) out[ep.episodeNumber] = ep.voteAverage
+  })
   return out
 }
 
@@ -397,6 +438,16 @@ export const loadReviews = async (item) => {
   if (!seerr || !seerr.pluginInfo || seerr.pluginInfo.tmdbReviewsSupported !== true) return []
   const query = reviewsQuery(item)
   return query ? loadTmdbReviews(api, query).catch(() => []) : []
+}
+
+// A person's Seerr credits, loaded once for whichever page draws them. Seerr is an extra, so a
+// failure leaves the page with the library's titles.
+export const loadPersonCredits = async (item, showsSection) => {
+  const tmdbId = item.Type === 'Person' && item.ProviderIds && item.ProviderIds.Tmdb
+  if (!tmdbId || (!showsSection('seerrPersonAppearances') && !showsSection('seerrPersonCrew'))) return null
+  const seerr = await Promise.resolve(checkSeerr()).catch(() => null)
+  if (!seerr || !seerr.available) return null
+  return loadSeerrPersonCredits(tmdbId).catch(() => null)
 }
 
 // What the Trailer button can play: the server's own trailers, then each YouTube one once. A title on
