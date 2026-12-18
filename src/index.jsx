@@ -151,8 +151,9 @@ const boot = async () => {
     // ui/text.js (cssShift, normalShift) assumes. The renderer's default centers the glyphs instead.
     textBaselineMode: 'linebox',
     boundsMargin: 300,
-    // Chrome 38 has no createImageBitmap, so images decode on the main thread there.
-    numImageWorkers: legacy ? 0 : 1,
+    // Chrome 38 has no createImageBitmap, so images decode on the main thread there. Tizen 4 to 6.5
+    // run the ES5 bundle too, and their image worker can't read the app's own files.
+    numImageWorkers: legacy || window.__moonfinBundle === 'legacy' ? 0 : 1,
     createImageBitmapSupport: knownBitmapSupport(),
     // On webOS 3, textures piling up to 120 MB had webOS reload the app. Past 59 MiB the textures no
     // node holds go when the app idles, and past 90 MiB anything off screen goes at once
