@@ -3826,8 +3826,8 @@
     "The server is converting the video to stay under the streaming limit.": "Palvelin muuntaa videon, jotta se pysyy suoratoistorajan alapuolella.",
     "The server is converting the audio to stay under the streaming limit.": "Palvelin muuntaa äänen, jotta se pysyy suoratoistorajan alapuolella.",
     "The server is converting this file to stay under the streaming limit.": "Palvelin muuntaa tämän tiedoston, jotta se mahtuu suoratoistorajaan.",
-    "Still searching {sources}": "Etsitään edelleen {sources}",
-    "Go to Season": "Siirry kauteen",
+    "Still searching {sources}": "Etsitään yhä {sources}",
+    "Go to Season": "Siirry kaudelle",
     "Used for music, books and playlists while {name}'s layout is on": "Käytetään musiikin, kirjojen ja soittolistojen kuunteluun, kun {name}:n asettelu on käytössä",
     "Same episode (S{season}:E{episode})": "Sama jakso (S{kausi}:E{jakso})",
     "S{season}:E{episode}": "Kausi {season}: Jakso {episode}"
