@@ -944,6 +944,7 @@ export default function Player(props) {
   }
   // Every reload of the same item gets a new PlaySessionId, so a new start report.
   async function restart(info, at, tracks) {
+    my.skipEnd = null
     // Silo can move to another version of the title, whose stream indexes are its own, so the player takes the
     // audio and subtitle the server planned on that file instead of indexes from the last one.
     const was = my.info && my.info.mediaSourceId
@@ -1330,8 +1331,8 @@ export default function Player(props) {
   }
 
   // A skip can end the item before its next episode and air date are known, so it waits for both with the
-  // credits paused, for SKIP_END_WAIT_MS at most. A seek, playing again, the item ending or restarting, a group
-  // joined or the player closing meanwhile call it off (my.skipEnd).
+  // credits paused, for SKIP_END_WAIT_MS at most. A seek or scrub, playing again, the stream reopening, the item
+  // ending or restarting, a group joined or the player closing meanwhile call it off (my.skipEnd).
   async function endBySkip() {
     const id = s.itemId
     const gen = my.startGen
@@ -1505,12 +1506,14 @@ export default function Player(props) {
   }
   // With a preview to look at, a scrub pauses playback so the preview holds still, and only play commits it.
   function beginScrub() {
+    my.skipEnd = null
     if (my.held || !my.tp || settings.get('trickPlayPauseWhileScrubbing') === false || settings.get('trickPlayMode') === 'disabled' || party.isInGroup()) return
     const wasPlaying = !engine.isPaused()
     my.held = { wasPlaying }
     if (wasPlaying) engine.pause()
   }
   function scrubBy(delta) {
+    my.skipEnd = null
     my.consecutive = 0
     my.popups.seeked()
     beginScrub()
