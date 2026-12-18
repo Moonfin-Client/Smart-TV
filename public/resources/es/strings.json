@@ -207,7 +207,7 @@
     "Continue Watching": "Continuar viendo",
     "Continue Watching & Next Up": "Continuar viendo y A continuación",
     "Continue with Options": "Continuar con opciones",
-    "Continuing": "En emisión",
+    "Continuing": "Continuando",
     "Core video engine and streaming quality settings": "Motor de video principal y configuración de calidad de transmisión",
     "Correct the clock when the TV reports the wrong time": "Corregir el reloj cuando el televisor indique la hora equivocada",
     "Could not apply that match.": "No se pudo aplicar esa coincidencia.",
@@ -2814,5 +2814,6 @@
     "+{points}": "+{points}",
     "Complete copy recorded {dateTime}": "Copia completa registrada el {dateTime}",
     "Complete showing scheduled {dateTime}": "Proyección completa programada para el {dateTime}",
-    "{points} points to {tier}": "{points} apunta a {tier}"
+    "{points} points to {tier}": "{points} apunta a {tier}",
+    "Shows whether the series is continuing, ended, or returning": "Indica si la serie continúa, ha terminado o regresa"
 }
