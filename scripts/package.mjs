@@ -31,9 +31,10 @@ const args = process.argv.slice(2)
 const target = args[0]
 const option = (name, fallback) => (args.includes(name) ? args[args.indexOf(name) + 1] : fallback)
 const test = process.env.MOONFIN_FLAVOR === 'test'
+const legacyTv = args.includes('--tizen24') // Tizen 2.4 (2016 K-series): no service/preview/OTA
 if (!['', 'test', 'release'].includes(process.env.MOONFIN_FLAVOR || '')) throw new Error(`MOONFIN_FLAVOR is test or release, not ${process.env.MOONFIN_FLAVOR}`)
 if (target !== 'webos' && target !== 'tizen') {
-  console.error('usage: [MOONFIN_FLAVOR=test] node scripts/package.mjs webos|tizen [--modern <dist>] [--legacy <dist>] [--unsigned]')
+  console.error('usage: [MOONFIN_FLAVOR=test] node scripts/package.mjs webos|tizen [--modern <dist>] [--legacy <dist>] [--unsigned] [--tizen24]')
   process.exit(1)
 }
 
@@ -112,21 +113,35 @@ if (target === 'webos') {
   console.log(`${ipk} (${sizeOf(ipk)})`)
 } else {
   // Samsung asks apps to load webapis.js, and older sets leave AVPlay parts out without it.
-  const dir = stage('<script src="$WEBAPIS/webapis/webapis.js"></script>\n    ')
+  const tizen24Shim = legacyTv
+    ? `<script>(function(){if(typeof Symbol==='undefined'){var id=0;function S(d){if(this instanceof S)throw new TypeError('Symbol is not a constructor');return '__sym__'+(d||'')+'_'+(++id);}S.prototype.toString=function(){return this;};S.for=function(k){return S['__for_'+k]||(S['__for_'+k]=S('Symbol.'+k));};S.keyFor=function(){return undefined;};S.iterator=S('Symbol.iterator');S.asyncIterator=S('Symbol.asyncIterator');S.toStringTag=S('Symbol.toStringTag');S.hasInstance=S('Symbol.hasInstance');S.species=S('Symbol.species');try{Object.defineProperty(self,'Symbol',{value:S,configurable:true,writable:true});}catch(e){self.Symbol=S;}}function _pr(v){return typeof Promise!=='undefined'?Promise.resolve(v):{then:function(fn){if(fn)try{fn(v);}catch(_e){}return this;},catch:function(){return this;}}}if(typeof FontFace==='undefined'){self.FontFace=function FontFace(fam,src,desc){desc=desc||{};this.family=fam;this.style=desc.style||'normal';this.weight=desc.weight||'normal';this.stretch=desc.stretch||'normal';this.unicodeRange=desc.unicodeRange||'U+0-10FFFF';this.variant=desc.variant||'normal';this.featureSettings=desc.featureSettings||'normal';this.status='loaded';var self_=this;this.loaded=_pr(self_);this.load=function(){return _pr(self_);};};}if(typeof document!=='undefined'){var f=document.fonts;if(!f||typeof f.add!=='function'){var _fs=f||{};if(typeof _fs.add!=='function')_fs.add=function(){};if(typeof _fs.delete!=='function')_fs.delete=function(){};if(typeof _fs.has!=='function')_fs.has=function(){return false;};if(typeof _fs.forEach!=='function')_fs.forEach=function(){};if(typeof _fs.check!=='function')_fs.check=function(){return true;};if(typeof _fs.load!=='function')_fs.load=function(){return _pr([]);};if(typeof _fs.values!=='function')_fs.values=function(){return[];};if(!_fs.status)_fs.status='loaded';try{if(!_fs.ready)Object.defineProperty(_fs,'ready',{get:function(){return _pr(_fs);},configurable:true});}catch(e){if(!_fs.ready)_fs.ready=_pr(_fs);}if(!f){try{document.fonts=_fs;}catch(e){try{Object.defineProperty(document,'fonts',{get:function(){return _fs;},configurable:true});}catch(e2){}}}}}if(typeof fetch==='undefined'){self.fetch=function(url,opts){opts=opts||{};return new Promise(function(resolve,reject){var xhr=new XMLHttpRequest();xhr.open(opts.method||'GET',String(url),true);var hdrs=opts.headers||{};try{for(var k in hdrs){if(Object.prototype.hasOwnProperty.call(hdrs,k))xhr.setRequestHeader(k,hdrs[k]);}}catch(e){}if(opts.credentials==='omit'){try{xhr.withCredentials=false;}catch(e){}}xhr.onload=function(){var body=xhr.responseText||'';var status=xhr.status||0;resolve({ok:status>=200&&status<300,status:status,statusText:xhr.statusText||'',url:String(url),text:function(){return Promise.resolve(body);},json:function(){try{return Promise.resolve(JSON.parse(body));}catch(e){return Promise.reject(e);}},arrayBuffer:function(){try{var b=new Uint8Array(body.length);for(var i=0;i<body.length;i++)b[i]=body.charCodeAt(i)&255;return Promise.resolve(b.buffer);}catch(e){return Promise.reject(e);}}});};xhr.onerror=function(){reject(new TypeError('Network request failed'));};xhr.ontimeout=function(){reject(new TypeError('Network request failed'));};try{xhr.send(opts.body==null?null:opts.body);}catch(e){reject(e);}});};}})();</script>\n    `
+    : ''
+  const dir = stage('<script src="$WEBAPIS/webapis/webapis.js"></script>\n    ' + tizen24Shim)
   cpSync(join(meta, 'icon.png'), join(dir, 'icon.png'))
-  cpSync(join(meta, 'service'), join(dir, 'service'), { recursive: true })
+  // Tizen 2.4 (legacy TV) does not support Smart Hub Preview services/background-support.
+  if (!legacyTv) cpSync(join(meta, 'service'), join(dir, 'service'), { recursive: true })
   let config = readFileSync(join(meta, 'config.xml'), 'utf8').replace(/(<widget\b[^>]*\bversion=")[^"]*/, `$1${version}`)
+  if (legacyTv) {
+    // Tizen 2.4 (2016 K-series) does not support Smart Hub Preview service/metadata/background-support.
+    config = config.replace(/(<tizen:application\b[^>]*\brequired_version=")[^"]*"/, '$12.4"')
+    config = config.replace(/\s*<tizen:service[\s\S]*?<\/tizen:service>/g, '')
+    config = config.replace(/\s*<tizen:metadata[^>]*use\.preview[^>]*\/>/g, '')
+    config = config.replace(/ background-support="enable"/g, '')
+  }
   if (test) {
     config = swap(config, 'id="http://moonfin.org/tizen"', 'id="http://moonfin.org/solidtv"')
     config = swap(config, 'id="MoonfinApp.moonfin" package="MoonfinApp"', 'id="MnfnSolid1.Moonfin" package="MnfnSolid1"')
-    config = swap(config, 'id="MoonfinApp.service"', 'id="MnfnSolid1.service"')
+    if (!legacyTv) {
+      config = swap(config, 'id="MoonfinApp.service"', 'id="MnfnSolid1.service"')
+      // The service finds the app it relaunches by the package plus this name.
+      const service = join(dir, 'service', 'service.js')
+      writeFileSync(service, swap(readFileSync(service, 'utf8'), "packageId + '.moonfin'", "packageId + '.Moonfin'"))
+    }
     config = swap(config, '<name>Moonfin</name>', '<name>Moonfin SolidTV</name>')
-    // The service finds the app it relaunches by the package plus this name.
-    const service = join(dir, 'service', 'service.js')
-    writeFileSync(service, swap(readFileSync(service, 'utf8'), "packageId + '.moonfin'", "packageId + '.Moonfin'"))
   }
   writeFileSync(join(dir, 'config.xml'), config)
-  addOta(dir, [])
+  // Tizen 2.4 has no WebCrypto to verify OTA signatures.
+  if (!legacyTv) addOta(dir, [])
   const name = test ? 'Moonfin SolidTV' : 'Moonfin'
   rmSync(join(out, `${name}.wgt`), { force: true })
   if (args.includes('--unsigned')) {
@@ -138,7 +153,8 @@ if (target === 'webos') {
     tool(isWindows ? `"${tizen}"` : tizen, ['package', '-t', 'wgt', '-s', process.env.TIZEN_SIGN_PROFILE || 'Moonfin', '-o', out, '--', dir])
   }
   // The TV installer fails silently on a space in the file name.
-  const wgt = join(out, test ? 'MoonfinSolidTV.wgt' : `Moonfin_Tizen_Regular_v${version}.wgt`)
+  const defaultName = legacyTv ? `Moonfin_Tizen_Legacy_v${version}.wgt` : `Moonfin_Tizen_Regular_v${version}.wgt`
+  const wgt = join(out, test ? 'MoonfinSolidTV.wgt' : defaultName)
   renameSync(join(out, `${name}.wgt`), wgt)
   console.log(`${wgt} (${sizeOf(wgt)})`)
 }

@@ -41,6 +41,7 @@ const sdfHandler = core + 'text-rendering/SdfFontHandler.js'
 const sdfRenderer = core + 'text-rendering/SdfTextRenderer.js'
 const layoutEngine = core + 'text-rendering/TextLayoutEngine.js'
 const glRenderer = core + 'renderers/webgl/WebGlRenderer.js'
+const webPlatform = core + 'platforms/web/WebPlatform.js'
 
 // A text node picks its text engine (SDF or canvas) once, from the font it's created with.
 // Switching it to a font of the other engine left it waiting forever for a font that engine never
@@ -1784,3 +1785,19 @@ patch(
 )
 
 if (failed) process.exit(1)
+
+// Tizen 2.4 (WebKit 538.1) has no CSS Font Loading API (document.fonts undefined).
+// Guard addFont so font registration becomes a no-op instead of crashing the app.
+patch(
+  webPlatform,
+  '/* moonfin: guard missing document.fonts */',
+  `    addFont(font) {
+        document.fonts.add(font);
+    }`,
+  `    addFont(font) {
+        /* moonfin: guard missing document.fonts */
+        if (typeof document !== 'undefined' && document.fonts && typeof document.fonts.add === 'function') {
+            document.fonts.add(font);
+        }
+    }`
+)

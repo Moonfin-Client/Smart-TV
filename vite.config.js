@@ -127,7 +127,17 @@ const legacyConfig = {
       // includes, String includes, startsWith, endsWith and codePointAt, Object.fromEntries and
       // Uint8Array indexOf come from src/fastPolyfills.js, loaded with these below: core-js runs every
       // call through generic wrappers, and those were the hot spots of the launch profile on webOS 3.
+      //
+      // NOTE: Tizen 2.4 (2016 Samsung, WebKit 538.1 / Safari 6-era JSC) lacks Map/Set/Promise/Symbol
+      // and iterators that Chrome 38 has. They are included here for Tizen 2.4 compat; on Chrome 38+
+      // core-js detects the native impl and the cost is minimal.
+      // Symbol is shimmed in the boot page for Tizen 2.4 (core-js Symbol polyfill crashes on old JSC).
       polyfills: [
+        'es.symbol.iterator', 'es.symbol.async-iterator',
+        'es.symbol.to-string-tag', 'es.symbol.has-instance', 'es.symbol.species',
+        'es.map', 'es.set', 'es.weak-map', 'es.weak-set',
+        'es.promise', 'es.promise.finally',
+        'es.array.iterator', 'es.string.iterator',
         'es.object.get-own-property-descriptors',
         'es.array.fill', 'es.array.flat', 'es.array.flat-map',
         'es.array.unscopables.flat', 'es.array.unscopables.flat-map',
