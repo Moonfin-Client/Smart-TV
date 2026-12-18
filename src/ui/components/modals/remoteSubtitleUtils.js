@@ -178,9 +178,10 @@ export const pollForSubtitleAppearance = async (probe) => {
 	}
 };
 
-const pickErrorMessage = (error, denied, missing, failed) => {
+const pickErrorMessage = (error, denied, missing, failed, limited = failed) => {
 	if (error?.status === 403) return denied;
 	if (error?.status === 404) return missing;
+	if (error?.status === 429) return limited;
 	return failed;
 };
 
@@ -195,7 +196,9 @@ export const remoteSubtitleDownloadError = (error) => pickErrorMessage(
 	error,
 	$L('You do not have permission to download subtitles'),
 	$L('That subtitle is no longer available'),
-	$L('Subtitle download failed')
+	$L('Subtitle download failed'),
+	// Jellyfin answers 429 when the subtitle provider turns the download down, such as at a daily download limit.
+	$L('The subtitle provider\'s download limit has been reached. Try again later.')
 );
 
 export const remoteSubtitleNotAppearedMessage = () => $L('The subtitle was downloaded but has not appeared yet');
