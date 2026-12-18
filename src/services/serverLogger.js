@@ -75,7 +75,7 @@ const loadDeviceInfo = async () => {
 	return deviceInfoCache;
 };
 
-const platformName = {tizen: 'Tizen', vega: 'Fire TV', xbox: 'Xbox'}[getPlatform()] || 'webOS';
+const platformName = {tizen: 'Tizen', vega: 'Fire TV', xbox: 'Xbox', vidaa: 'VIDAA'}[getPlatform()] || 'webOS';
 const logEndpointName = `moonfin-${getPlatform()}-log`;
 
 const formatLogAsText = (entry) => {

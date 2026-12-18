@@ -1,0 +1,74 @@
+// What the VIDAA player takes as it is, by the viewer's passthrough switches. The playback service
+// hands those over as a flat object, {dtsPassthrough: false}, while the device profile gets them
+// under passthroughSettings.
+//   node --conditions=browser src/platform/vidaa/video.check.mjs
+import assert from 'node:assert/strict'
+import { registerHooks } from 'node:module'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import { dirname, join } from 'node:path'
+
+const src = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
+registerHooks({
+  resolve(spec, ctx, next) {
+    if (spec === '@moonfin/platform-webos/video') return { url: 'stub:webos-video', shortCircuit: true }
+    if (spec.startsWith('@moonfin/app/src/')) spec = pathToFileURL(join(src, spec.slice('@moonfin/app/src/'.length))).href
+    if ((spec.startsWith('.') || spec.startsWith('file:')) && !/\.(m?js|json)$/.test(spec)) spec += '.js'
+    return next(spec, ctx)
+  },
+  load(url, ctx, next) {
+    if (url !== 'stub:webos-video') return next(url, ctx)
+    return {
+      format: 'module',
+      shortCircuit: true,
+      source: `export const getSharedVideoElement = () => ({})
+        export const getMimeType = () => ''
+        export const canRenderEmbeddedPgsInBand = () => false
+        export const cleanupVideoElement = async () => {}
+        export const waitForDecoderRelease = async () => {}
+        export const setupVisibilityHandler = () => () => {}`,
+    }
+  },
+})
+console.log = () => {}
+const { isAudioStreamPlayable, getPlayMethod } = await import('./video.js')
+const { resolvePassthroughSettings } = await import('./deviceProfile.js')
+
+const caps = { hevc: true, hdr10: true, ac3: true, eac3: true, dts: true, truehd: true }
+const audio = (Codec) => ({ Type: 'Audio', Codec })
+
+// Nothing switched off: every codec the TV has plays.
+for (const codec of ['aac', 'ac3', 'eac3', 'dts', 'dca', 'truehd']) {
+  assert.equal(isAudioStreamPlayable(audio(codec), caps), true, codec)
+}
+
+// One codec switched off takes that codec out and leaves the rest.
+assert.equal(isAudioStreamPlayable(audio('dts'), caps, { dtsPassthrough: false }), false, 'DTS off')
+assert.equal(isAudioStreamPlayable(audio('truehd'), caps, { dtsPassthrough: false }), true, 'TrueHD beside DTS off')
+assert.equal(isAudioStreamPlayable(audio('truehd'), caps, { truehdPassthrough: false }), false, 'TrueHD off')
+assert.equal(isAudioStreamPlayable(audio('eac3'), caps, { eac3Passthrough: false }), false, 'Dolby Digital Plus off')
+assert.equal(isAudioStreamPlayable(audio('ac3'), caps, { ac3Passthrough: false }), false, 'Dolby Digital off')
+
+// Passthrough off as a whole takes out the codecs only a receiver decodes.
+const off = { passthroughEnabled: false }
+assert.equal(isAudioStreamPlayable(audio('dts'), caps, off), false)
+assert.equal(isAudioStreamPlayable(audio('truehd'), caps, off), false)
+assert.equal(isAudioStreamPlayable(audio('ac3'), caps, off), true)
+
+// A switch can't add a codec the TV lacks.
+assert.equal(isAudioStreamPlayable(audio('dts'), { ...caps, dts: false }, { dtsPassthrough: true }), false)
+
+// The same switches decide between playing a file as it is and asking the server to convert it.
+const film = {
+  Container: 'mkv',
+  SupportsDirectPlay: true,
+  SupportsDirectStream: true,
+  MediaStreams: [{ Type: 'Video', Codec: 'hevc', BitRate: 20000000 }, audio('dts')],
+}
+assert.equal(getPlayMethod(film, caps, {}, {}), 'DirectPlay')
+assert.equal(getPlayMethod(film, caps, {}, { dtsPassthrough: false }), 'Transcode')
+
+// The device profile's side still reads them one level down.
+assert.equal(resolvePassthroughSettings({ passthroughSettings: { dtsPassthrough: false } }).dtsPassthrough, false)
+assert.equal(resolvePassthroughSettings({}).dtsPassthrough, true)
+
+console.info('vidaa video ok')
