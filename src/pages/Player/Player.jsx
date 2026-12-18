@@ -144,6 +144,8 @@ const CINEMA_SHOW_SECONDS = 10
 // A skip that lands this close to the end of the title ends the item instead of seeking there. AVPlay parked
 // in a stream's last seconds sits paused and won't play again until a seek takes it back.
 const SKIP_END_SECONDS = 5
+// How long such a skip waits on the next episode and air date lookups before it ends the item without them.
+const SKIP_END_WAIT_MS = 5000
 // How long Wait for ASS/SSA holds the start, and how long the fetch indicator waits on an ASS track.
 const ASS_READY_WAIT = 15000
 const ASS_FETCH_INDICATOR_LIMIT = 180000
@@ -1328,12 +1330,18 @@ export default function Player(props) {
   }
 
   // A skip can end the item before its next episode and air date are known, so it waits for both with the
-  // credits paused, and gives up if the item changed or the player closed meanwhile.
+  // credits paused, for SKIP_END_WAIT_MS at most. A seek, playing again, the item ending or restarting, a group
+  // joined or the player closing meanwhile call it off (my.skipEnd).
   async function endBySkip() {
     const id = s.itemId
+    const gen = my.startGen
+    const token = (my.skipEnd = {})
     engine.pause()
-    await Promise.all([my.nextLookup, my.airLookup].map((p) => Promise.resolve(p).catch(() => {})))
-    if (gone || my.stopped || my.closing || s.itemId !== id) return
+    const lookups = Promise.all([my.nextLookup, my.airLookup].map((p) => Promise.resolve(p).catch(() => {})))
+    await Promise.race([lookups, new Promise((resolve) => later(resolve, SKIP_END_WAIT_MS))])
+    if (my.skipEnd !== token) return
+    my.skipEnd = null
+    if (gone || my.stopped || my.closing || gen !== my.startGen || s.itemId !== id || party.isInGroup()) return
     onEnded(true)
   }
   // Where a skip of the segment from start to end ticks lands in seconds, null when it ends the item, or -1
@@ -1422,6 +1430,7 @@ export default function Player(props) {
     return [0, s.dur > 0 ? s.dur - 2 : Infinity]
   }
   function seekTo(to) {
+    my.skipEnd = null
     const [low, high] = seekBounds()
     if (s.seekTarget < 0) my.seekFrom = seekBase()
     s.seekTarget = Math.max(low, Math.min(high, to))
@@ -1528,6 +1537,7 @@ export default function Player(props) {
     }, 3000)
   }
   function seekNow(at) {
+    my.skipEnd = null
     noteSeek()
     my.popups.seeked()
     s.position = at
@@ -2945,6 +2955,7 @@ export default function Player(props) {
   }
   // finished is set when a skip ends the item before its last frame, so it still counts as watched.
   async function onEnded(finished = false) {
+    my.skipEnd = null
     if (s.isLive) {
       my.recovery.recover('ended')
       return
@@ -3212,6 +3223,7 @@ export default function Player(props) {
       if (d > 0 && isFinite(d) && !my.growing) s.dur = d
     }),
     engine.on('playing', () => {
+      my.skipEnd = null
       // A start nobody pressed a key for, like a watch party's, takes the screensaver down.
       wake()
       const wasPaused = s.paused
