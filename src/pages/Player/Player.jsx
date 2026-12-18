@@ -495,6 +495,13 @@ export default function Player(props) {
     s.buffering = true
     s.loading = true
     my.stopped = false
+    // An air date card left from the last item, which a group can open another one under, doesn't carry over.
+    if (my.airCard) {
+      cancel(my.airTimer)
+      my.airCard = false
+      s.nextUp = false
+    }
+    my.airFinished = false
     my.startReported = false
     my.reReport = false
     my.burnIn = null
@@ -1165,7 +1172,7 @@ export default function Player(props) {
       const to = skipLanding(r.skipFrom, r.skipTo)
       if (to == null) {
         // A seek the viewer has on its way decides where playback goes, so the skip doesn't end the item under it.
-        if (s.seekTarget >= 0) return
+        if (s.seekTarget >= 0 || my.seekLanding) return
         const seg = ((my.segments && my.segments.list) || []).find((x) => x.start === r.skipFrom)
         endBySkip(!!seg && seg.type === 'outro')
         return
@@ -1459,7 +1466,13 @@ export default function Player(props) {
       noteSeek()
       noteRewind(my.seekFrom, at)
       aimSeek(at)
-      if (!party.notifyLocal('seek', at)) await engine.seek(at)
+      my.seekLanding = true
+      try {
+        if (!party.notifyLocal('seek', at)) await engine.seek(at)
+      } finally {
+        my.seekLanding = false
+        my.skipEnd = null
+      }
       my.popups.seeked()
       bumpOsd()
     }, 600)
