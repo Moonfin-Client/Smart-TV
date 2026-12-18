@@ -1171,8 +1171,12 @@ export default function Player(props) {
     if (r.skipTo != null) {
       const to = skipLanding(r.skipFrom, r.skipTo)
       if (to == null) {
-        // A seek the viewer has on its way decides where playback goes, so the skip doesn't end the item under it.
-        if (s.seekTarget >= 0 || my.seekLanding) return
+        // A seek the viewer has on its way decides where playback goes, so the skip doesn't end the item under it,
+        // and waits to run once the seek has landed if that's still inside the segment.
+        if (s.seekTarget >= 0 || my.seekLanding) {
+          my.popups.skipHeld(r.skipFrom)
+          return
+        }
         const seg = ((my.segments && my.segments.list) || []).find((x) => x.start === r.skipFrom)
         endBySkip(!!seg && seg.type === 'outro')
         return
@@ -1349,6 +1353,9 @@ export default function Player(props) {
     const id = s.itemId
     const gen = my.startGen
     const token = (my.skipEnd = {})
+    // The skip is the latest thing asked for, so a seek still queued doesn't go ahead under it.
+    cancel(my.seekTimer)
+    s.seekTarget = -1
     engine.pause()
     const lookups = Promise.all([my.nextLookup, my.airLookup].map((p) => Promise.resolve(p).catch(() => {})))
     await Promise.race([lookups, new Promise((resolve) => later(resolve, SKIP_END_WAIT_MS))])
@@ -1471,7 +1478,6 @@ export default function Player(props) {
         if (!party.notifyLocal('seek', at)) await engine.seek(at)
       } finally {
         my.seekLanding = false
-        my.skipEnd = null
       }
       my.popups.seeked()
       bumpOsd()

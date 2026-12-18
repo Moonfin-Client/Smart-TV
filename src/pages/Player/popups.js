@@ -55,6 +55,11 @@ export const createPopups = (now = Date.now) => {
     },
     // Back, or a skip. The prompt stays gone until playback leaves the segment and comes back into it.
     dismissPrompt: clearPrompt,
+    // An automatic skip the player held back, so the segment it was for skips itself on the next check still in it.
+    skipHeld(start) {
+      autoSkipped = autoSkipped.filter((x) => x !== start)
+      if (active === start) active = null
+    },
     // The auto hide ran out.
     lapse() {
       if (prompt) lapsed = true
