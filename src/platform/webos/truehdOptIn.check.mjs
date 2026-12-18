@@ -37,12 +37,22 @@ const { isAudioStreamPlayable } = await import('./video.js')
 const mkvAudio = async (options = {}) =>
   (await getJellyfinDeviceProfile(options)).DirectPlayProfiles.filter((p) => p.Container === 'mkv').flatMap((p) => p.AudioCodec.split(','))
 const truehd = { Codec: 'truehd' }
+const eac3 = (channels, bitrate) => ({ Codec: 'eac3', Channels: channels, BitRate: bitrate })
 
 // A stock set, sound to a receiver over eARC: no TrueHD, as before.
 globalThis.__sound = { soundOutput: 'external_arc', soundOutputDigital: 'passThrough' }
 assert.equal((await getDeviceCapabilities()).truehd, false)
 assert.ok(!(await mkvAudio()).includes('truehd'))
 assert.equal(isAudioStreamPlayable(truehd, await getDeviceCapabilities()), false)
+// webOS 25+ bitstreams E-AC-3 7.1 up to 768 kbps. Blu-ray 7.1 (Mad Max is 1536 kbps) is stereo PCM.
+const webos26 = { eac3: true, ac3: true, webosVersion: 26 }
+assert.equal(isAudioStreamPlayable(eac3(6, 1536000), webos26), true)
+assert.equal(isAudioStreamPlayable(eac3(8, 640000), webos26), true)
+assert.equal(isAudioStreamPlayable(eac3(8, 768000), webos26), true)
+assert.equal(isAudioStreamPlayable(eac3(8, 1536000), webos26), false)
+assert.equal(isAudioStreamPlayable(eac3(8), webos26), false)
+assert.equal(isAudioStreamPlayable({ Codec: 'eac3' }, webos26), true)
+assert.equal(isAudioStreamPlayable(eac3(8, 1536000), { eac3: true, webosVersion: 6 }), true)
 
 // Opted in with a receiver: offered in MKV, and the track counts as one the TV plays.
 store['moonfin.experimentalTruehd'] = 'true'

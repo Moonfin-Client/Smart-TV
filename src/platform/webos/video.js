@@ -100,8 +100,25 @@ const getSupportedAudioCodecs = (capabilities, container = '', passthroughOption
 
 // An empty container accepts a codec any container plays. Jellyfin sends some containers as a list, like
 // mov,mp4,m4a, and any name in it counts.
+// webOS 25 and 26 bitstream E-AC-3 5.1, and E-AC-3 7.1 up to 768 kbps. A 7.1 track at Blu-ray
+// bitrate (about 1 Mbps and up, Mad Max is 1536) comes out of the TV's own player as stereo PCM.
+// The Atmos flag is not what fails. A track with no reported bitrate is treated as too wide.
+const EAC3_WIDE_CHANNELS = 6;
+const EAC3_WIDE_MAX_BITRATE = 768000;
+
+const eac3ExceedsPassthrough = (stream, capabilities) => {
+	const codec = (stream?.Codec || '').toLowerCase();
+	if (codec !== 'eac3' && codec !== 'ec3') return false;
+	if ((capabilities?.webosVersion || 0) < 25) return false;
+	const channels = Number(stream.Channels);
+	if (!Number.isFinite(channels) || channels <= EAC3_WIDE_CHANNELS) return false;
+	const bitrate = Number(stream.BitRate);
+	return !Number.isFinite(bitrate) || bitrate > EAC3_WIDE_MAX_BITRATE;
+};
+
 export const isAudioStreamPlayable = (stream, capabilities, passthroughOptions = {}, container = '') => {
 	if (!stream) return false;
+	if (eac3ExceedsPassthrough(stream, capabilities)) return false;
 	const codec = (stream.Codec || '').toLowerCase();
 	if (!codec) return true;
 	return container.toLowerCase().split(',').some((c) => getSupportedAudioCodecs(capabilities, c.trim(), passthroughOptions).includes(codec));
@@ -125,14 +142,11 @@ export const getPlayMethod = (mediaSource, capabilities, options = {}, passthrou
 	// dvh1 (DV Profile 8) has an HEVC base layer playable without native DV
 	if (!capabilities.dolbyVision && capabilities.hevc) supportedVideoCodecs.push('dvh1');
 
-	const supportedAudioCodecs = getSupportedAudioCodecs(capabilities, container, passthroughOptions);
 	const isAudioOnly = !videoStream && audioStreams.length > 0;
 
 	// Any playable track will do, so TrueHD with an AC3 second track still direct plays on the AC3.
-	const hasCompatibleAudio = audioStreams.length === 0 || audioStreams.some(s => {
-		const codec = (s.Codec || '').toLowerCase();
-		return !codec || supportedAudioCodecs.includes(codec);
-	});
+	// isAudioStreamPlayable also refuses Blu-ray-bitrate E-AC-3 7.1, which this set decodes to stereo PCM.
+	const hasCompatibleAudio = audioStreams.length === 0 || audioStreams.some((s) => isAudioStreamPlayable(s, capabilities, passthroughOptions, container));
 
 	const containerParts = container.split(',').map(c => c.trim());
 
