@@ -490,6 +490,7 @@ export default function Player(props) {
     s.buffering = true
     s.loading = true
     my.stopped = false
+    my.leaveFor = null
     my.startReported = false
     my.reReport = false
     my.burnIn = null
@@ -740,7 +741,10 @@ export default function Player(props) {
         itemId,
         // The first item of this player is a fresh play, which a Jellyfin group takes up for everyone.
         fresh: mine === 1,
-        play: () => engine.play(),
+        // At the end of the item the player waits there for the room, since playing again would start it over.
+        play: () => {
+          if (!engine.hasEnded() || engine.duration() - engine.currentTime() > 1) engine.play()
+        },
         pause: () => engine.pause(),
         seek: (sec) => engine.seek(sec),
         currentTime: () => engine.currentTime(),
@@ -748,7 +752,13 @@ export default function Player(props) {
         isPaused: () => engine.isPaused(),
         stop: () => exit(),
         open: async (id, ticks, groupPicks) => {
-          await stopSession()
+          // If this player is already closing, let it finish, then open what the room plays by then in a new one.
+          if (my.closing) {
+            await my.leaving
+            party.playItem(party.state().queueItem)
+            return
+          }
+          await stopSession(party.sameItemId(id, my.leaveFor))
           await start(id, ticks, groupPicks || {})
           showOsd()
         },
@@ -1162,7 +1172,7 @@ export default function Player(props) {
       return
     }
     setPrompt(r.prompt, r.promptIsNew)
-    setNextUp(r.nextUp, r.countdown)
+    setNextUp(r.nextUp && !party.isRoomGuest(), r.countdown)
   }
   // The rewindable stretch of a live stream. The live point sits as far behind the range's end as playback first
   // started.
@@ -2837,8 +2847,15 @@ export default function Player(props) {
     }
     await my.liveStop
   }
+  // The host's Next moves the room, which then reopens this player. If that brings the item after this one, moving
+  // on from the credits still marks this one watched.
+  function stepRoom(step, finished) {
+    if (!party.stepInRoom(step)) return false
+    if (finished && !party.isRoomGuest()) my.leaveFor = my.next?.Id
+    return true
+  }
   async function playAdjacent(item, step, finished) {
-    if (!item) return
+    if (stepRoom(step, finished) || !item) return
     await stopSession(finished)
     if (my.list.length > 1) my.listPos += step
     my.cues = null
@@ -2876,6 +2893,8 @@ export default function Player(props) {
   async function autoAdvance(finished) {
     my.popups.dismissNextUp()
     setNextUp(false)
+    // A room moves on for everyone, so nobody is asked whether they're still watching.
+    if (stepRoom(1, finished)) return
     if (!s.preroll) {
       if (shouldAskStillWatching(my.consecutive, settings.get('stillWatchingBehavior'))) {
         engine.pause()
@@ -2923,8 +2942,7 @@ export default function Player(props) {
       await autoAdvance(false)
       return
     }
-    await stopSession()
-    router.back()
+    await exit()
   }
   // playbackFallback.js picks the step for a playback error: a Silo stream reconnects, a channel recovers, a
   // broken trailer is skipped, and anything else tries the server's transcode, then hls.js with H.264, before
@@ -3074,7 +3092,8 @@ export default function Player(props) {
     if (my.closing) return
     my.closing = true
     my.recovery.abandon('the viewer left the player')
-    await stopSession(finished)
+    my.leaving = stopSession(finished)
+    await my.leaving
     // Leaving a slideshow's own video leaves the slideshow too.
     if (props.slideshow) props.slideshow.onExit()
     else router.back()
