@@ -1,7 +1,7 @@
 // Checks the texture patches in scripts/patch-renderer.mjs. Uploads take the textures shown on
-// screen first (a full screen picture before the rest, and textures nothing holds last). Below the
-// critical line the cleanup frees only textures no node holds, and over it the ones no node holds
-// go before the held ones.
+// screen first (a full screen picture, then font atlases, then the rest, and textures nothing holds
+// last). Below the critical line the cleanup frees only textures no node holds, and over it the ones
+// no node holds go before the held ones.
 //   node scripts/textureHolders.check.mjs
 import assert from 'node:assert/strict'
 import { fileURLToPath } from 'node:url'
@@ -20,14 +20,14 @@ const tex = (name, node, held = 1) => ({ name, shownBy: node, renderableOwners: 
 const queueOf = (list, head = 0) => ({ list, head, membership: new Set(list.slice(head)), get size() { return this.membership.size } })
 const order = (q) => q.list.slice(q.head).filter((t) => q.membership.has(t)).map((t) => t.name)
 
-// On screen textures, and ones held with no node of their own (a font atlas), go first, the rest
-// keep their order after them.
+// Textures held with no node of their own (a font atlas) go first, then the ones on screen, and the
+// rest keep their order after them.
 const onScreen = { renderState: IN_VIEWPORT, props: { w: 300, h: 450 } }
 const margin = { renderState: IN_BOUNDS, props: { w: 300, h: 450 } }
 const fullScreen = { renderState: IN_VIEWPORT, props: { w: 1920, h: 1080 } }
 const q = queueOf([tex('card1', margin), tex('logo', onScreen), tex('card2', margin), tex('atlas', null), tex('backdrop', onScreen)])
 CoreTextureManager.prototype.onScreenFirst.call({ uploadTextureQueue: q })
-assert.deepEqual(order(q), ['logo', 'atlas', 'backdrop', 'card1', 'card2'])
+assert.deepEqual(order(q), ['atlas', 'logo', 'backdrop', 'card1', 'card2'])
 assert.equal(q.head, 0)
 // Entries already taken or dropped from the queue stay out.
 const taken = tex('taken', onScreen)
@@ -36,15 +36,16 @@ const q2 = queueOf([taken, tex('a', margin), dropped, tex('b', onScreen)], 1)
 q2.membership.delete(dropped)
 CoreTextureManager.prototype.onScreenFirst.call({ uploadTextureQueue: q2 })
 assert.deepEqual(order(q2), ['b', 'a'])
-// A backdrop that finished loading last still goes up first, even with nothing off screen waiting.
-const q3 = queueOf([tex('logo', onScreen), tex('cast', onScreen), tex('backdrop', fullScreen)])
+// A backdrop that finished loading last still goes up first, even with nothing off screen waiting,
+// and a font atlas right after it.
+const q3 = queueOf([tex('logo', onScreen), tex('cast', onScreen), tex('atlas', null), tex('backdrop', fullScreen)])
 CoreTextureManager.prototype.onScreenFirst.call({ uploadTextureQueue: q3 })
-assert.deepEqual(order(q3), ['backdrop', 'logo', 'cast'])
+assert.deepEqual(order(q3), ['backdrop', 'atlas', 'logo', 'cast'])
 // A texture no node shows and nothing holds any more (card art or a preload let go while it loaded)
 // waits behind what's on screen.
 const q5 = queueOf([tex('dropped', null, 0), tex('card', onScreen), tex('atlas', null), tex('preload', margin)])
 CoreTextureManager.prototype.onScreenFirst.call({ uploadTextureQueue: q5 })
-assert.deepEqual(order(q5), ['card', 'atlas', 'dropped', 'preload'])
+assert.deepEqual(order(q5), ['atlas', 'card', 'dropped', 'preload'])
 // Off screen, a full screen picture waits its turn with the rest.
 const q4 = queueOf([tex('logo', onScreen), tex('far', { renderState: IN_BOUNDS, props: { w: 1920, h: 1080 } })])
 CoreTextureManager.prototype.onScreenFirst.call({ uploadTextureQueue: q4 })

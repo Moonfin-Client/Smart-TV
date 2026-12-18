@@ -4,21 +4,24 @@
 // auto-detect does.
 
 import * as gamesApi from '../services/gamesApi';
+import {getApiKey, getServerUrl} from '../services/jellyfinApi';
+import {sharePending} from './sharePending';
 
 const GAME_NAME = /game|rom|emulat/i;
 
 const registry = new Map();
 let registryLoaded = false;
-let inFlightRefresh = null;
 
 // Plugin responses use camelCase (id, name) while the user view libraries callers pass in are
 // PascalCase (Id, Name). The registry holds plugin objects.
 
-// Concurrent callers share one request rather than each hitting the server. A failed refresh
-// keeps whatever was already cached so routing stays stable.
-export const refreshGameLibraries = () => {
-	if (inFlightRefresh) return inFlightRefresh;
-	inFlightRefresh = gamesApi.getLibraries()
+// Signing in and Home both ask within a second or two at launch, so they share one request.
+const SHARE_MS = 10000;
+const readLibraries = sharePending(() => `${getServerUrl()}|${getApiKey()}`, () => gamesApi.getLibraries(), SHARE_MS);
+
+// A failed refresh keeps whatever was already cached so routing stays stable.
+export const refreshGameLibraries = () =>
+	readLibraries()
 		.then((libs) => {
 			registry.clear();
 			(libs || []).forEach((lib) => {
@@ -29,10 +32,7 @@ export const refreshGameLibraries = () => {
 			// than locking every library to a not-a-game-library answer.
 			registryLoaded = (libs || []).length === 0 || registry.size > 0;
 		})
-		.catch(() => {})
-		.then(() => { inFlightRefresh = null; });
-	return inFlightRefresh;
-};
+		.catch(() => {});
 
 const sameName = (a, b) =>
 	Boolean(a) && Boolean(b) && String(a).trim().toLowerCase() === String(b).trim().toLowerCase();

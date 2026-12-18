@@ -1,5 +1,5 @@
 import $L from '../services/i18n.js'
-import { Show, batch, createEffect, createMemo, createSignal, on, onCleanup, onMount, untrack } from 'solid-js'
+import { Show, batch, createEffect, createMemo, createSignal, lazy, on, onCleanup, onMount, untrack } from 'solid-js'
 import { Dynamic, getRenderer } from '@solidtv/solid'
 import { barComponent } from '../ui/components/home/bars.js'
 import StackBackdrop from '../ui/components/home/StackBackdrop.jsx'
@@ -34,12 +34,14 @@ import { withoutBlockedOrUnrated } from '../utils/parentalFilter.js'
 import { openSeerrCard } from './Seerr/seerrModels.js'
 import { isLiveTvProgram } from '../utils/liveTvLibrary.js'
 import { isSiloServer } from '../utils/siloUrls.js'
-import { markHomeReady } from '../utils/homeReady.js'
+import { afterHomeReady, markHomeReady } from '../utils/homeReady.js'
 import { isKidsMode } from '../utils/kidsMode.js'
-import KidsHome from './Kids/KidsHome.jsx'
 import { router } from '../app/router.js'
 import { focusNav } from '../app/focus.js'
 import { afterDraw } from '../ui/afterDraw.js'
+import { whenBackdrop } from '../ui/whenBackdrop.js'
+
+const KidsHome = lazy(() => import('./Kids/KidsHome.jsx'))
 
 // Home has two modes: the media bar filling the screen, and the rows. Down from the bar shows the
 // rows, Up from the first row shows the bar again, and the swap is instant. The rows sit in a band
@@ -67,6 +69,7 @@ const HIDE_REREAD = { ...VOLATILE, resumeaudio: true }
 // Rows the load just read aren't read again when Home first shows.
 const LOAD_FRESH_MS = 10000
 const SETTINGS_DEBOUNCE_MS = 400
+const BAR_ART_WAIT_MS = 2000
 
 // Whether a row read again holds what it held. Functions (a row's readHead) don't count.
 const sameRow = (a, b) => {
@@ -112,6 +115,8 @@ function FullHome(props) {
   let gen = 0
   // Counts load() runs, and only the latest one ends loading.
   let loadRun = 0
+  // From a load's start until its first rows are in, which a full screen bar doesn't wait for.
+  let starting = false
   let rowsKey
   let barKey
   // The latest bar draw started, which a load waits on before clearing the skeleton.
@@ -183,7 +188,10 @@ function FullHome(props) {
   // its backdrop and leaves only the frame's rounded rect clear.
   const bgClear = () => trailerOn() && !hole() && !cardHole()
   const rowsAlpha = () => (rowPeek() && trailerOn() ? 0 : 1)
-  const showRows = () => !loading() && shaped().length > 0
+  const anyLoaded = createMemo(() => rows().some((r) => !r.isPlaceholder))
+  // A bar over the whole screen, with none of the rows in sight. They build once one has loaded.
+  const barOnly = () => mode() === 'bar' && band().y >= 1080
+  const showRows = () => !loading() && shaped().length > 0 && (!barOnly() || anyLoaded())
   const empty = () => mode() === 'rows' && !loading() && !rows().length
   const skeleton = createMemo(() => {
     if (!loading()) return null
@@ -232,8 +240,8 @@ function FullHome(props) {
   // drawKey holds the settings the latest draw is for.
   let barDraw = 0
   let drawKey = null
-  // `force` draws even when the bar already holds a set for these settings (a redraw). `held.items`
-  // is a stored set primeFeatured put up while this draw ran.
+  // `force` draws even when the bar already holds a set for these settings (a redraw). `held.up` says
+  // whether primeFeatured put a stored set up, and `held.items` is that set.
   const fetchFreshFeatured = async (fallback = null, force = false, held = null) => {
     const key = cache.featuredConfigKey(settings.all())
     const mem = cache.memoryCache
@@ -252,8 +260,12 @@ function FullHome(props) {
       cache.saveMediaBarCache(storeKey, items)
       showBar(items)
     }
+    const random = (settings.get('mediaBarSourceType') || 'random') === 'random'
     let items = []
     try {
+      // With a stored set up, a random draw is only for the next start, so it waits until launch is over.
+      if (held && random && (await held.up)) await afterHomeReady()
+      if (mine !== barDraw) return null
       items = await loadFeaturedItems()
     } catch (e) {
       console.warn('[home] media bar failed', e)
@@ -262,7 +274,7 @@ function FullHome(props) {
     // The stored set stays up if the draw fails. A new random draw would swap the slide out from
     // under the viewer, so it only goes to storage for the next start.
     const stored = held && held.items && held.items === mem.featuredItems ? held.items : null
-    if (stored && items.length && (settings.get('mediaBarSourceType') || 'random') === 'random') {
+    if (stored && items.length && random) {
       cache.saveMediaBarCache(storeKey, items)
       return stored
     }
@@ -298,18 +310,20 @@ function FullHome(props) {
     // Every remembered title is now blocked, so none of them stays up while the new set is drawn
     if (redraw) showBar(remembered)
     const mem = cache.memoryCache
-    const held = {}
-    const fresh = fetchFreshFeatured(remembered, redraw, held)
     const key = cache.featuredConfigKey(settings.all())
-    const stored = isSiloServer(getServerUrl()) ? null : withoutBlockedOrUnrated(await cache.loadMediaBarCache(cache.mediaBarCacheKey(key, owner(), getBlockedRatings())), getActiveParentalFilter())
-    if (stored && stored.length && drawKey === key && !(mem.featuredItems && mem.featuredItems.length)) {
+    const showStored = async () => {
+      const read = await (isSiloServer(getServerUrl()) ? null : cache.loadMediaBarCache(cache.mediaBarCacheKey(key, owner(), getBlockedRatings())))
+      const stored = withoutBlockedOrUnrated(read, getActiveParentalFilter())
+      if (!stored || !stored.length || drawKey !== key || (mem.featuredItems && mem.featuredItems.length)) return false
       held.items = stored
       mem.featuredItems = stored
       mem.featuredConfigKey = key
       showBar(stored)
-      return
+      return true
     }
-    await fresh
+    const held = { up: showStored() }
+    const fresh = fetchFreshFeatured(remembered, redraw, held)
+    if (!(await held.up)) await fresh
   }
   const loadBar = (featured = [cache.memoryCache.featuredItems, cache.memoryCache.featuredConfigKey]) => {
     barKey = featuredKey()
@@ -422,15 +436,16 @@ function FullHome(props) {
   // Plans the sections and fills them from a cache that answers, or reads the first phase. Gives
   // back the bar's remembered items and what to do once the bar has been asked for: after a read,
   // the eager sections still to load, after a stored copy the refreshes it's due. A read hands
-  // `startBar` the bar's remembered items as it starts, so the bar is asked for alongside it.
+  // `startBar` the bar's remembered items as it starts, so the bar is asked for alongside it, and calls
+  // `planned` once every section has its place.
   let loadFetchedVolatile = 0
-  const loadRows = async (startBar) => {
+  const loadRows = async (startBar, planned) => {
     const g = ++gen
     rowsKey = homeRowsKey()
-    const planned = planHomeRows(serverLibraries() || store.libraries || [])
-    ctx = planned.ctx
+    const plan = planHomeRows(serverLibraries() || store.libraries || [])
+    ctx = plan.ctx
     paging = {}
-    slots = planned.sections.map((section) => ({ section, rows: [], started: false, loaded: false, placeholder: placeholderRow(section, ctx) }))
+    slots = plan.sections.map((section) => ({ section, rows: [], started: false, loaded: false, placeholder: placeholderRow(section, ctx) }))
     const st = settings.all()
     const key = cache.rowConfigKey(st)
     const mem = cache.memoryCache
@@ -482,6 +497,7 @@ function FullHome(props) {
     if (storedRows) cache.seedEmptySections(slots.map((slot) => slot.section.id), await storedRows)
     if (g !== gen) return { g }
     publish()
+    if (planned) planned()
     await reading
     if (g !== gen) return { g }
     mem.recentAt = Date.now()
@@ -492,9 +508,11 @@ function FullHome(props) {
   }
 
   // Loading clears once both the bar's titles and the first phase's rows are in, or the first rows
-  // when there's no bar. The bar is asked for alongside those rows rather than after.
+  // when there's no bar. The bar is asked for alongside those rows rather than after, and one that
+  // hides them all shows without waiting for them.
   const load = async () => {
     const run = ++loadRun
+    starting = true
     setLoading(true)
     setMode(barEnabled() ? 'bar' : 'rows')
     // Signing in as someone else throws the rows away. An ordinary load keeps them.
@@ -510,8 +528,22 @@ function FullHome(props) {
       started = true
       loadBar(featured)
     }
+    // The bar is built and loads its art and fonts unseen behind the skeleton, and the rows build
+    // after, so their build doesn't hold up the bar's first picture. A picture that's slow to come
+    // doesn't hold up Home for long.
+    const show = async () => {
+      if (mode() === 'bar') await Promise.race([whenBackdrop(getRenderer()), new Promise((resolve) => setTimeout(resolve, BAR_ART_WAIT_MS))])
+      if (run !== loadRun || !loading()) return
+      setLoading(false)
+      // An overlay opened while Home loaded (who's watching, an update, a message) keeps focus, and
+      // Home gets it back when the overlay closes.
+      if (active()) setTimeout(() => !(shellApp() && shellApp().overlay) && focusZone(), 0)
+    }
+    const planned = () => {
+      if (barPending) barPending.then(() => run === loadRun && featured().length && barOnly() && show())
+    }
     try {
-      const got = await loadRows(startBar)
+      const got = await loadRows(startBar, planned)
       if (got.g !== gen) return
       startBar(got.featured)
       // The other sections load alongside the bar.
@@ -524,17 +556,13 @@ function FullHome(props) {
     } catch (e) {
       console.warn('[home] load failed', e)
     }
-    // The bar is built and asks for its art in one frame, unseen behind the skeleton, and the rows
-    // build in the next, so their build doesn't hold up the bar's first picture.
-    // shortcut: this calls requestAnimationFrame from a page. Move it behind src/platform if a
-    // target lacks it.
-    if (mode() === 'bar') await new Promise((resolve) => requestAnimationFrame(resolve))
+    const early = !loading()
+    await show()
     if (run !== loadRun) return
-    setLoading(false)
+    starting = false
     markHomeReady()
-    // An overlay opened while Home loaded (who's watching, an update, a message) keeps focus, and
-    // Home gets it back when the overlay closes.
-    if (active()) setTimeout(() => !(shellApp() && shellApp().overlay) && focusZone(), 0)
+    // The bar was switched off before there were rows to take focus.
+    if (early && mode() === 'rows' && !touched && active()) focusZone()
   }
 
   const applySettings = (now) => {
@@ -550,7 +578,7 @@ function FullHome(props) {
     // Row settings that land while Home still loads (the server's, just after sign-in) start the
     // load over, bar included. Reloading only the rows would leave that load waiting on rows it no
     // longer owns, and the skeleton up for good.
-    if (rowsChanged && loading()) {
+    if (rowsChanged && (loading() || starting)) {
       load()
       return
     }
@@ -874,7 +902,9 @@ function FullHome(props) {
         return true
       }}
       onDown={() => {
-        if (mode() !== 'bar' || !rows().some((r) => !r.isPlaceholder)) return true
+        // Until the launch's first rows are in, a row that came from storage could take focus ahead of
+        // the one above it.
+        if (mode() !== 'bar' || starting || !anyLoaded()) return true
         touched = true
         setMode('rows')
         if (list) list.focusRow(0)

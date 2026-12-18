@@ -100,4 +100,14 @@ assert.equal(tv.skipBackLength, settings.get('skipBackLength'), 'a change still 
 assert.equal(settings.get('videoStartDelay'), 4, "one made and sent while the answer was on its way isn't undone")
 await pullLatestSettings()
 assert.deepEqual([tv.videoStartDelay, settings.get('videoStartDelay')], [4000, 4])
+
+// The old row pictures can name every row where the row types keep only the odd ones out.
+const rows = { all: { type: 'modern', details: true, imageType: 'thumb' }, rows: { nextup: { imageType: 'poster' } } }
+Object.assign(tv, localToProfile({ homeRowTypes: rows, homeRowImageTypes: { mediabar: 'thumb', resume: 'thumb', nextup: 'poster' } }))
+await pullLatestSettings()
+assert.equal(settings.get('homeRowTypes').all.imageType, 'thumb')
+const { getStore } = await import('./store.js')
+const version = getStore().settingsVersion
+await pullLatestSettings()
+assert.equal(getStore().settingsVersion, version, 'a pull that changes nothing redraws nothing')
 console.log('settings sync ok')

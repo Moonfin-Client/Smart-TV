@@ -17,6 +17,7 @@ import { measureFonts, onThemeFonts } from './ui/text.js'
 import { getActivePage } from './state/pages.js'
 import { getStore } from './state/store.js'
 import * as auth from './state/auth.js'
+import { readSignInAhead } from './state/session.js'
 import { router } from './app/router.js'
 import App from './App.jsx'
 
@@ -35,6 +36,27 @@ const RENDER_SCALE = null
 // Text batching that keeps the z-order (scripts/patch-renderer.mjs, "text waits until something
 // covers it"): text draws with the text after it unless something drawn in between may cover it.
 const TEXT_DEFER = true
+
+// Before it loads any picture the renderer tests what createImageBitmap takes, which held pictures
+// back about two seconds on a slow launch. The answer only changes with the browser, so the last
+// launch's is used.
+const BITMAP_KEY = 'moonfin.imageBitmapSupport'
+const knownBitmapSupport = () => {
+  try {
+    const known = JSON.parse(localStorage.getItem(BITMAP_KEY))
+    return known && known.ua === navigator.userAgent ? known.support : 'auto'
+  } catch (e) {
+    return 'auto'
+  }
+}
+const keepBitmapSupport = (tx) =>
+  tx.once('initialized', () => {
+    const s = tx.imageBitmapSupported
+    const support = s.full ? 'full' : s.options ? 'options' : s.basic ? 'basic' : null
+    try {
+      if (support) localStorage.setItem(BITMAP_KEY, JSON.stringify({ ua: navigator.userAgent, support }))
+    } catch (e) {}
+  })
 
 const panelHeight = () =>
   new Promise((resolve) => {
@@ -93,7 +115,7 @@ const boot = async () => {
   } catch (e) {
     console.warn('[boot] settings', e)
   }
-  auth.startRestore()
+  auth.startRestore(readSignInAhead)
   registerKeys()
   // The Xbox controller reaches the page as gamepad key codes, made into arrows, Enter and Escape
   // before the focus manager hears them.
@@ -131,6 +153,7 @@ const boot = async () => {
     boundsMargin: 300,
     // Chrome 38 has no createImageBitmap, so images decode on the main thread there.
     numImageWorkers: legacy ? 0 : 1,
+    createImageBitmapSupport: knownBitmapSupport(),
     // On webOS 3, textures piling up to 120 MB had webOS reload the app. Past 59 MiB the textures no
     // node holds go when the app idles, and past 90 MiB anything off screen goes at once
     // (scripts/patch-renderer.mjs, "keep held textures"). It isn't strict, since a refused upload
@@ -147,6 +170,7 @@ const boot = async () => {
       : { criticalThreshold: 150e6, targetThresholdLevel: 0.667, cleanupInterval: 5000, baselineMemoryAllocation: 25e6 },
   }
   const { renderer, render } = createRenderer(undefined, 'app')
+  if (Config.rendererOptions.createImageBitmapSupport === 'auto') keepBitmapSupport(renderer.stage.txManager)
   registerDefaultShaders(renderer.stage.shManager)
   renderer.stage.renderer.textDefer = TEXT_DEFER
   loadFonts(rendererFonts(isWebOS()))
