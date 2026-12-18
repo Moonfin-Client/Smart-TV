@@ -1164,7 +1164,10 @@ export default function Player(props) {
     if (r.skipTo != null) {
       const to = skipLanding(r.skipFrom, r.skipTo)
       if (to == null) {
-        endBySkip()
+        // A seek the viewer has on its way decides where playback goes, so the skip doesn't end the item under it.
+        if (s.seekTarget >= 0) return
+        const seg = ((my.segments && my.segments.list) || []).find((x) => x.start === r.skipFrom)
+        endBySkip(!!seg && seg.type === 'outro')
         return
       }
       // Skipping inside a group skips the segment for everyone.
@@ -1333,7 +1336,9 @@ export default function Player(props) {
   // A skip can end the item before its next episode and air date are known, so it waits for both with the
   // credits paused, for SKIP_END_WAIT_MS at most. A seek or scrub, playing again, the stream reopening, the item
   // ending or restarting, a group joined or the player closing meanwhile call it off (my.skipEnd).
-  async function endBySkip() {
+  // autoOutro marks Auto Skip on the credits, which go on to the next one once it's known when they stand in for
+  // Next Up, as popups.js' playNext does.
+  async function endBySkip(autoOutro = false) {
     const id = s.itemId
     const gen = my.startGen
     const token = (my.skipEnd = {})
@@ -1343,17 +1348,22 @@ export default function Player(props) {
     if (my.skipEnd !== token) return
     my.skipEnd = null
     if (gone || my.stopped || my.closing || gen !== my.startGen || s.itemId !== id || party.isInGroup()) return
+    const st = settings.all() || {}
+    if (autoOutro && my.next && !s.preroll && st.replaceSkipOutroWithNextUp === true && st.nextUpBehavior !== 'disabled') {
+      autoAdvance(true)
+      return
+    }
     onEnded(true)
   }
   // Where a skip of the segment from start to end ticks lands in seconds, null when it ends the item, or -1
   // when it stays put. A group plays its end out together, so there it stops SKIP_END_SECONDS short, and
-  // plays on through a segment that starts later than that rather than going back into it.
+  // plays on rather than going back into the segment or behind where playback already is.
   function skipLanding(start, end) {
     const to = end / TICKS
     if (s.isLive || my.growing || !(s.dur > 0) || to < s.dur - SKIP_END_SECONDS) return to
     if (!party.isInGroup()) return null
     const short = s.dur - SKIP_END_SECONDS
-    return short > start / TICKS ? short : -1
+    return short > start / TICKS && short > my.pos ? short : -1
   }
 
   function focusRef(ref, zone) {
@@ -1441,6 +1451,7 @@ export default function Player(props) {
     cancel(my.seekTimer)
     // Repeated presses add up and land as one seek.
     my.seekTimer = later(async () => {
+      my.skipEnd = null
       const at = s.seekTarget
       s.seekTarget = -1
       s.position = at
@@ -1634,6 +1645,7 @@ export default function Player(props) {
   }
   // Playing again goes back the Unpause Rewind seconds first.
   function unpause() {
+    my.skipEnd = null
     const rewind = Number(settings.get('unpauseRewind')) || 0
     if (rewind > 0) seekNow(Math.max(0, engine.currentTime() - rewind))
     engine.play()
@@ -3123,7 +3135,8 @@ export default function Player(props) {
       else exit()
     }
   }
-  async function exit(finished) {
+  // Leaving from the air date card a skip brought up still counts the item as watched.
+  async function exit(finished = my.airCard && my.airFinished) {
     if (my.closing) return
     my.closing = true
     my.recovery.abandon('the viewer left the player')
