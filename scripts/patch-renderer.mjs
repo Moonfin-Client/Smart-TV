@@ -1194,6 +1194,45 @@ patch(
     `            else if (/* moonfin: unheld uploads wait */ node === null ? texture.renderableOwners.size > 0 : node.renderState === 8)
                 now.push(texture);`
   )
+  // A font atlas in use goes up right after the backdrops. Without it no text on screen draws, and at
+  // launch it waited behind every icon, one upload a frame.
+  patch(
+    tx,
+    '/* moonfin: fonts go up next */',
+    `        const now = [];
+        const later = [];
+        for (let i = queue.head; i < list.length; i++) {
+            const texture = list[i];
+            if (queue.membership.has(texture) === false)
+                continue;
+            const node = texture.shownBy;
+            if (node !== null && node.renderState === 8 && node.props.w * node.props.h >= 1036800)
+                big.push(texture);
+            else if (`,
+    `        const now = [];
+        const later = [];
+        /* moonfin: fonts go up next */ const fonts = [];
+        for (let i = queue.head; i < list.length; i++) {
+            const texture = list[i];
+            if (queue.membership.has(texture) === false)
+                continue;
+            const node = texture.shownBy;
+            if (node !== null && node.renderState === 8 && node.props.w * node.props.h >= 1036800)
+                big.push(texture);
+            else if (node === null && texture.renderableOwners.size > 0)
+                fonts.push(texture);
+            else if (`
+  )
+  patch(
+    tx,
+    '/* moonfin: then the fonts */',
+    `        if (big.length === 0 && (now.length === 0 || later.length === 0))
+            return;
+        queue.list = big.concat(now, later);`,
+    `        if (big.length === 0 && fonts.length === 0 && (now.length === 0 || later.length === 0))
+            return;
+        queue.list = big.concat(/* moonfin: then the fonts */ fonts, now, later);`
+  )
 }
 
 // Canvas text named only its own face, so a glyph that face lacks (a channel's "ᴴᴰ") fell to the
@@ -1724,6 +1763,24 @@ patch(
         }
         // First check SDF
         if (this.fontHandlers['sdf']?.canRenderFont(trProps) === true) {`
+)
+
+// A picture changed twice before the renderer's microtask ran left the node listening to the second
+// texture twice and letting go of it once. When that texture was freed later, the node took it for its
+// own and stopped drawing the picture it had by then.
+patch(
+  core + 'CoreNode.js',
+  '/* moonfin: hears a texture once */',
+  `        texture.on('loaded', this.onTextureLoaded);
+        texture.on('failed', this.onTextureFailed);
+        texture.on('freed', this.onTextureFreed);`,
+  `        /* moonfin: hears a texture once */
+        texture.off('loaded', this.onTextureLoaded);
+        texture.off('failed', this.onTextureFailed);
+        texture.off('freed', this.onTextureFreed);
+        texture.on('loaded', this.onTextureLoaded);
+        texture.on('failed', this.onTextureFailed);
+        texture.on('freed', this.onTextureFreed);`
 )
 
 if (failed) process.exit(1)

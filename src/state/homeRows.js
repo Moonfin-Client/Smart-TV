@@ -45,6 +45,7 @@ import { unifiedMode } from '../ui/components/library/multiServer.js'
 import { FULL_ROW_READ, ROW_MAX_ITEMS, ROW_PAGE_SIZE, moreAfter, nextHeadLength, extendRow, readFoldedHead } from '../utils/rowPaging.js'
 import { fetchWatchingNow } from '../services/mdblistApi.js'
 import { shuffled } from '../utils/shuffled.js'
+import { readAhead, takeAhead } from '../utils/readAhead.js'
 
 const ROW_LIMIT = 20
 const CALENDAR_IDS = ['radarr_calendar', 'sonarr_calendar']
@@ -909,13 +910,16 @@ export const onHomeRowsShown = (fn) => {
 let ownLibraries = null
 export const serverLibraries = () => ownLibraries
 
+const librariesKey = () => `libraries|${getServerUrl()}|${getServerType()}|${getUserId()}|${getApiKey()}`
+export const readLibrariesAhead = () => readAhead(librariesKey(), () => api.getLibraries())
+
 // The nav's libraries. With Multi-Server Libraries on and more than one server signed in, every
 // server's libraries come with the server's name after each, or behind one Movies and one TV Shows
 // library with Merge Libraries by Type. A server that hasn't answered is read again a little later.
 export const loadLibraries = async (attempt = 0) => {
   clearTimeout(libraryRetry)
   if (!(await unifiedMode())) {
-    ownLibraries = itemsOf(await api.getLibraries())
+    ownLibraries = itemsOf(await takeAhead(librariesKey(), () => api.getLibraries()))
     return ownLibraries
   }
   const { libraries, complete } = await readLibrariesFromAllServers()

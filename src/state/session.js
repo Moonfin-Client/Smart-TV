@@ -1,11 +1,11 @@
 // What runs once a user is signed in, from a restored session or a fresh sign-in: the
 // libraries for the nav, the settings pull from the server profile, the Seerr check, the
 // account's blocked ratings, its access hours and its server messages.
-import { loadLibraries } from './homeRows.js'
+import { loadLibraries, readLibrariesAhead } from './homeRows.js'
 import { refreshGameLibraries } from '../utils/gameLibrary.js'
 import { pullLatestSettings, syncOnLogin } from './settingsSync.js'
 import { watchAppVisible } from './browseCache.js'
-import { checkSeerr, seerrState } from './seerr.js'
+import { checkSeerr, checkSeerrOnSignIn, seerrState } from './seerr.js'
 import { getStore } from './store.js'
 import * as settings from './settings.js'
 import { adoptLegacyBlockedRatings, loadParentalControls, parentalScopeKey, setParentalScope } from '../services/parentalControls.js'
@@ -13,7 +13,8 @@ import { watchAccess } from './shell/access.js'
 import { loadMessages } from './shell/messages.js'
 import { notificationChoicesKept, syncNotificationPrefs } from '../services/notificationPrefs.js'
 import { startServerEvents } from './serverEvents.js'
-import { getApiKey, getServerType, getServerUrl } from '../services/jellyfinApi.js'
+import { getApiKey, getServerType, getServerUrl, getUserId } from '../services/jellyfinApi.js'
+import { readPinStatusAhead } from '../services/serverPinApi.js'
 
 let loginSync = Promise.resolve()
 
@@ -50,6 +51,17 @@ watchAppVisible((hidden) => {
 // Settles once this sign-in's pull from the server profile is done, whichever way it went.
 export const settingsRead = () => loginSync
 
+// Launch sends what signing in reads along with the user's own read, so it's in by the time the sign-in
+// asks. Silo answers nothing for a locked profile until its PIN is in.
+export const readSignInAhead = () => {
+  const type = getServerType()
+  if (type === 'silo') return
+  refreshGameLibraries()
+  if (!settings.get('unifiedLibraryMode')) readLibrariesAhead()
+  readPinStatusAhead({ serverUrl: getServerUrl(), accessToken: getApiKey(), serverType: type, userId: getUserId() })
+  checkSeerr()
+}
+
 export const afterSignIn = async () => {
   const store = getStore()
   // Blocked ratings belong to whoever is signed in on this server.
@@ -67,7 +79,7 @@ export const afterSignIn = async () => {
   store.navSection = 'home'
   loginSync = readSettings(syncOnLogin)
   watchAccess(store.userId)
-  checkSeerr(true)
+  checkSeerrOnSignIn()
     .then(() => {
       const state = seerrState()
       store.seerrAvailable = !!(state && state.available)

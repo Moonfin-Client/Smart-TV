@@ -19,6 +19,9 @@ const NONE = {
 let current = NONE
 let checkedFor = ''
 let pending = null
+let askedAt = 0
+// How long the answer launch asked for stays new enough for the sign-in to take.
+const RECENT_MS = 10000
 
 export const seerrState = () => current
 
@@ -56,11 +59,13 @@ export const checkSeerr = (force = false) => {
   const key = `${server}|${token}`
   if (!force && key === checkedFor && pending) return pending
   checkedFor = key
+  askedAt = Date.now()
   seerrApi.setMoonfinConfig(server, token)
   pending = probe(server, token).then(
     (result) => {
       if (checkedFor === key) {
         current = result
+        if (!result.pluginInfo) askedAt = 0
         serverLogger.setClientLogSupported(!!(result.pluginInfo && result.pluginInfo.clientLogSupported === true))
       }
       return result
@@ -72,3 +77,6 @@ export const checkSeerr = (force = false) => {
   )
   return pending
 }
+
+// Launch asks moments before the sign-in does, so the sign-in takes that answer while it's recent.
+export const checkSeerrOnSignIn = () => checkSeerr(Date.now() - askedAt > RECENT_MS)

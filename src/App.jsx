@@ -1,5 +1,5 @@
 import $L from './services/i18n.js'
-import { For, Show, batch, createEffect, createMemo, createSignal, on, onCleanup, onMount, untrack } from 'solid-js'
+import { For, Show, batch, createEffect, createMemo, createSignal, lazy, on, onCleanup, onMount, untrack } from 'solid-js'
 import { activeElement } from '@solidtv/solid'
 import { useFocusManager } from '@solidtv/solid/primitives'
 import { HashRouter } from '@solidtv/solid/primitives/router'
@@ -7,19 +7,12 @@ import { Route } from '@solidjs/router'
 import NavBar from './ui/components/NavBar.jsx'
 import Toast from './ui/components/Toast.jsx'
 import Dialog from './ui/components/Dialog.jsx'
-import AccountMenu from './ui/components/shell/AccountMenu.jsx'
-import AvatarPicker from './ui/components/shell/AvatarPicker.jsx'
-import ServerMessages from './ui/components/shell/ServerMessages.jsx'
-import ShuffleOverlay from './ui/components/library/ShuffleOverlay.jsx'
-import UpdateNotification from './ui/components/shell/UpdateNotification.jsx'
 import TimesUp from './ui/components/shell/TimesUp.jsx'
 import NoConnection, { ConnectionBanner } from './ui/components/shell/NoConnection.jsx'
 import NotificationToast from './ui/components/shell/NotificationToast.jsx'
 import SeasonalTheme from './ui/components/shell/SeasonalTheme.jsx'
-import Screensaver from './ui/components/shell/Screensaver.jsx'
 import MergedCopyPicker from './ui/components/modals/MergedCopyPicker.jsx'
-import ItemMenuHost from './ui/components/modals/ItemMenuHost.jsx'
-import PartyLayer from './ui/components/party/PartyLayer.jsx'
+import ItemMenuHost, { DetailModals } from './ui/components/modals/ItemMenuHost.jsx'
 import { badgeNotes, chatNote, muteChat } from './ui/components/shell/notifications.js'
 import { PageStack, isInside } from './app/PageStack.jsx'
 import { KEY_MAP } from './app/keys.js'
@@ -62,6 +55,17 @@ import { startPointer } from './app/pointer.js'
 import PointerRing from './ui/components/PointerRing.jsx'
 import { detailSettingsStyle } from './state/themeTrees.js'
 
+// Home's first frame needs none of these, and they were a quarter of the code a TV compiled before it.
+// Each loads when it's first opened, or in the background once Home has shown (preloadNext).
+const PartyLayer = lazy(() => import('./ui/components/party/PartyLayer.jsx'))
+const ShuffleOverlay = lazy(() => import('./ui/components/library/ShuffleOverlay.jsx'))
+const AccountMenu = lazy(() => import('./ui/components/shell/AccountMenu.jsx'))
+const AvatarPicker = lazy(() => import('./ui/components/shell/AvatarPicker.jsx'))
+const ServerMessages = lazy(() => import('./ui/components/shell/ServerMessages.jsx'))
+const UpdateNotification = lazy(() => import('./ui/components/shell/UpdateNotification.jsx'))
+const Screensaver = lazy(() => import('./ui/components/shell/Screensaver.jsx'))
+const PRELOADS = [Details, DetailModals, AccountMenu, ShuffleOverlay, PartyLayer, ServerMessages, AvatarPicker, UpdateNotification, Screensaver]
+
 if (import.meta.env.VITE_LAB) import('./ui/components/shell/lab/Lab.jsx')
 
 // The page behind the canvas is painted in the theme's background, which shows wherever the canvas
@@ -94,8 +98,10 @@ const Shell = (props) => {
   let timesUpRef
   let pickerRef
   const routePath = createMemo(() => router.state.path || '/')
+  const atPlayer = createMemo(() => routePath().indexOf('/player') === 0)
   const [overlay, setOverlay] = createSignal('')
   const [saverBuilt, setSaverBuilt] = createSignal(false)
+  const [partyLayer, setPartyLayer] = createSignal(false)
   const [notes, setNotes] = createSignal({ streamNote: null, remoteNote: null, badgeNote: null, chatNote: null })
   const refs = {}
   let toNav = false
@@ -187,7 +193,9 @@ const Shell = (props) => {
       openOverlay('messages', nav)
     },
     openParty(nav = true) {
-      if (store.authenticated) openOverlay('party', nav)
+      if (!store.authenticated) return
+      setPartyLayer(true)
+      openOverlay('party', nav)
     },
     openShuffle() {
       if (store.authenticated) openOverlay('shuffle', 'shuffle')
@@ -461,15 +469,20 @@ const Shell = (props) => {
     ),
   )
 
-  // Details loads in the background once Home has shown and the remote has been still a moment.
-  // Compiling it holds the main thread on webOS for a second or two, which a key press would wait out.
+  // What launch left out loads in the background once Home has shown, one at a time and only while the
+  // remote has been still a moment. Compiling Details holds the main thread on webOS for a second or
+  // two, which a key press would wait out.
   let keyAt = 0
-  const preloadDetails = () => {
+  const preloadNext = (i = 0) => {
+    if (i >= PRELOADS.length) return setPartyLayer(true)
     if (GATE_ROUTES.indexOf(routePath()) < 0 && Date.now() - keyAt > 1500) {
-      Details.preload().catch((e) => console.warn('[app] details preload', e))
+      PRELOADS[i]
+        .preload()
+        .catch((e) => console.warn('[app] preload', e))
+        .then(() => setTimeout(() => preloadNext(i + 1), 50))
       return
     }
-    setTimeout(preloadDetails, 1000)
+    setTimeout(() => preloadNext(i), 1000)
   }
   // Ahead of the focus manager, so the key that wakes the screensaver goes no further. While Time's
   // up shows, a page that opened under it may have taken focus, so it takes it back first.
@@ -485,7 +498,7 @@ const Shell = (props) => {
     onAchievementsChange(onAchievements)
     window.addEventListener('keydown', onKey, true)
     onCleanup(startPointer())
-    afterHomeReady().then(preloadDetails)
+    afterHomeReady().then(() => preloadNext())
     startIdle()
     startConnection()
     // A Smart Hub tile's title opens once someone is past the gates.
@@ -564,7 +577,11 @@ const Shell = (props) => {
       <NavBar show={chrome()} hidden={!store.navVisible} />
       <SeasonalTheme layer="follower" on={seasonalOn()} />
       <view id="overNav" width={1920} height={1080} />
-      <PartyLayer atPlayer={routePath().indexOf('/player') === 0} />
+      <view>
+        <Show when={partyLayer() || atPlayer()}>
+          <PartyLayer atPlayer={atPlayer()} />
+        </Show>
+      </view>
       {/* Quick Look's drawer. It holds focus while its title loads, so presses that land under the
           drawer stay in it, and Back closes it. */}
       <view>
