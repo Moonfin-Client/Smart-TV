@@ -55,6 +55,11 @@ export const createPopups = (now = Date.now) => {
     },
     // Back, or a skip. The prompt stays gone until playback leaves the segment and comes back into it.
     dismissPrompt: clearPrompt,
+    // An automatic skip the player held back, so the segment it was for skips itself on the next check still in it.
+    skipHeld(start) {
+      autoSkipped = autoSkipped.filter((x) => x !== start)
+      if (active === start) active = null
+    },
     // The auto hide ran out.
     lapse() {
       if (prompt) lapsed = true
@@ -67,11 +72,11 @@ export const createPopups = (now = Date.now) => {
       credits = false
     },
     // segments is playback.getMediaSegments' result and s the settings. Returns where an automatic
-    // skip goes (skipTo), the prompt on offer with its countdown (prompt, lapsed, and promptIsNew when it
+    // skip goes (skipTo) from where its segment starts (skipFrom), the prompt on offer with its countdown (prompt, lapsed, and promptIsNew when it
     // just came up), whether the Next Up card is up with its countdown in seconds, and playNext when the
     // credits stand in for the card and move on by themselves.
     check(ticks, { segments, runTicks, hasNext, preroll, s }) {
-      const out = { skipTo: null, prompt: null, promptIsNew: false, lapsed: false, nextUp: false, countdown: null, playNext: false }
+      const out = { skipTo: null, skipFrom: null, prompt: null, promptIsNew: false, lapsed: false, nextUp: false, countdown: null, playNext: false }
       const introAction = s.introAction || 'ask'
       const outroAction = s.outroAction || 'ask'
       const creditsStart = segments && segments.creditsStart != null ? segments.creditsStart : null
@@ -99,6 +104,7 @@ export const createPopups = (now = Date.now) => {
           autoSkipped.push(seg.start)
           clearPrompt()
           out.skipTo = seg.end
+          out.skipFrom = seg.start
         } else if (now() < holdUntil) {
           clearPrompt()
         } else if (entered && action === 'ask' && longEnough) {

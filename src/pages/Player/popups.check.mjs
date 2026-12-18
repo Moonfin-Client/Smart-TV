@@ -27,7 +27,11 @@ assert.equal(at(61).prompt.type, 'intro', 'coming back into the segment offers i
 
 p.reset()
 const auto = { ...base, introAction: 'auto' }
-assert.equal(at(61, auto).skipTo, 120 * T)
+const skipped = at(61, auto)
+assert.equal(skipped.skipTo, 120 * T)
+assert.equal(skipped.skipFrom, intro.start, 'says where the skipped segment starts')
+p.skipHeld(intro.start)
+assert.equal(at(62, auto).skipTo, 120 * T, 'a held back skip runs on the next check in the segment')
 assert.equal(at(62, auto).skipTo, null, 'skips itself once')
 assert.equal(at(30, auto).skipTo, null)
 assert.equal(at(61, auto).skipTo, 120 * T, 'a rewind before the start lets it skip again')
