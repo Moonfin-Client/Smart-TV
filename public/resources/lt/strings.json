@@ -351,7 +351,7 @@
     "More Like This": "Daugiau panašių",
     "Movie": "Filmas",
     "Movies": "Filmai",
-    "Movies & TV Shows": "Filmai ir TV laidos",
+    "Movies & TV Shows": "Filmai ir TV serialai",
     "Movies Only": "Tik filmai",
     "Multi-Server Libraries": "Kelių serverių bibliotekos",
     "Music": "Muzika",
@@ -1798,5 +1798,9 @@
     "Bottom": "Apačioje",
     "Bottom-Right": "Apačioje dešinėje",
     "A slim rail of icons down the left side.": "Siaura piktogramų juosta kairėje pusėje.",
-    "Tabs across the top of the screen.": "Skirtukai ekrano viršuje."
+    "Tabs across the top of the screen.": "Skirtukai ekrano viršuje.",
+    "Movies & Shows": "Filmai ir serialai",
+    "Find movies, TV shows, music, and more": "Raskite filmų, serialų, muzikos ir dar daugiau",
+    "Movie or a show?": "Filmas ar serialas?",
+    "Movie or show": "Filmas ar serialas"
 }
