@@ -1265,7 +1265,7 @@
     "Decade (Year)": "Dešimtmetis (metai)",
     "Open Watch Parties": "Atidaryti bendrą žiūrėjimą",
     "Parties you can watch show up here. Got a code from someone? Pick Join with a code.": "Čia rodomi bendri žiūrėjimai, prie kurių galite prisijungti. Turite kodą? Pasirinkite „Prisijungti su kodu“.",
-    "Start one or join one in progress": "Pradėkite arba prisijunkite prie vykstančio žiūrėjimo",
+    "Start one or join one in progress": "Pradėkite naują arba prisijunkite prie jau vykstančio",
     "Start parties with": "Pradėti bendrą žiūrėjimą su",
     "Watch with friends on this server, everyone in step": "Žiūrėkite su draugais šiame serveryje, visi vienu metu",
     "New Request Notifications": "Naujų užklausų pranešimai",
@@ -1601,7 +1601,7 @@
     "{count} seasons": "Sezonai: {count}",
     "{count} Seasons": "Sezonai: {count}",
     "{count} shows": "Serialai: {count}",
-    "{count} in progress": "Vykdoma: {count}",
+    "{count} in progress": "{count} eigoje",
     "{count} on this server": "Serveryje: {count}",
     "{count} completed": "Atlikta: {count}",
     "{count} libraries": "Bibliotekos: {count}",
@@ -1814,5 +1814,14 @@
     "New Release Banner": "Naujo išleidimo reklaminė juosta",
     "New Release Window": "Naujo išleidimo laikotarpis",
     "How long each photo stays on screen": "Kiek laiko kiekviena nuotrauka rodoma ekrane",
-    "How long the player controls stay on screen after your last button press.": "Kiek laiko leistuvo valdikliai lieka ekrane po paskutinio mygtuko paspaudimo."
+    "How long the player controls stay on screen after your last button press.": "Kiek laiko leistuvo valdikliai lieka ekrane po paskutinio mygtuko paspaudimo.",
+    "Score": "Rezultatas",
+    "Year": "Metai",
+    "{seerrLabel} URL": "{seerrLabel} URL",
+    "{seerrLabel} (Seerr v3+)": "{seerrLabel} (Seerr v3+)",
+    "In progress": "Eigoje",
+    "In Progress": "Eigoje",
+    "Progress": "Eiga",
+    "Hide Watch Progress": "Slėpti žiūrėjimo eigą",
+    "Progressive": "Progresyvus"
 }
