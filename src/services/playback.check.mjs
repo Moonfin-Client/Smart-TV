@@ -25,6 +25,8 @@ const STUBS = {
       reportPlaybackProgress: report('progress'),
       reportPlaybackStopped: report('stop'),
       closeLiveStream: async (id) => { log.push(['close', id]) },
+      getSeasons: async () => ({ Items: state.seasons }),
+      getEpisodes: async (_series, seasonId) => ({ Items: state.episodes[seasonId] }),
     }
     export const createApiForServer = () => api
     export const getServerType = () => state.type
@@ -220,5 +222,20 @@ try {
   console.error = error
   globalThis.fetch = realFetch
 }
+
+// A server showing specials within seasons lists each in the season it aired in, so a special plays on
+// with that season instead of rolling into the next special.
+const sp1 = { Id: 'sp1', AirsBeforeSeasonNumber: 1 }
+const sp2 = { Id: 'sp2', AirsBeforeSeasonNumber: 1 }
+const sp3 = { Id: 'sp3', AirsAfterSeasonNumber: 1 }
+state.seasons = [{ Id: 's0', IndexNumber: 0 }, { Id: 's1', IndexNumber: 1 }, { Id: 's2', IndexNumber: 2 }]
+state.episodes = { s0: [sp1, sp2, sp3], s1: [{ Id: 'e1' }, sp1, { Id: 'e2' }, sp2, sp3], s2: [{ Id: 'e3' }] }
+const after = async (Id, step) => (await playback.getNextEpisode({ Id, Type: 'Episode', SeriesId: 'show', SeasonId: 's0', ParentIndexNumber: 0 }, step))?.Id
+assert.equal(await after('sp1'), 'e2')
+assert.equal(await after('sp2', -1), 'e2')
+assert.equal(await after('sp3'), 'e3')
+// Kept in their own season, the specials play in a row as before.
+state.episodes.s1 = [{ Id: 'e1' }, { Id: 'e2' }]
+assert.equal(await after('sp1'), 'sp2')
 
 console.log('playback.check: ok')
