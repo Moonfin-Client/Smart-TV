@@ -2815,5 +2815,6 @@
     "Complete copy recorded {dateTime}": "Copia completa registrada el {dateTime}",
     "Complete showing scheduled {dateTime}": "Proyección completa programada para el {dateTime}",
     "{points} points to {tier}": "{points} apunta a {tier}",
-    "Shows whether the series is continuing, ended, or returning": "Indica si la serie continúa, ha terminado o regresa"
+    "Shows whether the series is continuing, ended, or returning": "Indica si la serie continúa, ha terminado o regresa",
+    "Pick the track the file marks as default before matching languages": "Seleccione la pista que el archivo marca como predeterminada antes de hacer coincidir los idiomas"
 }
