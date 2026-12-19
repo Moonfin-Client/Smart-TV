@@ -24,10 +24,14 @@ const white = (a) => `#ffffff${alphaHex(a)}`
 const rgbOf = (lc) => String(lc || '#1a1a1aff').slice(0, 7)
 
 // A builder for one layer's draw lists. The bodies take the theme's colors from it (d.t).
+// Focus rings go in their own list, drawn after the fills. Kept among the rects, a ring shifted the
+// keys of everything after it each time focus moved, so it could land on a node made without a
+// border (the renderer never adds one later) or under a fill made after it.
 const drawList = (t) => {
-  const out = { rects: [], glows: [], icons: [], imgs: [], texts: [], spaced: [], spinners: [], focusables: [], accent: t.accent, t }
+  const out = { rects: [], rings: [], glows: [], icons: [], imgs: [], texts: [], spaced: [], spinners: [], focusables: [], accent: t.accent, t }
   let n = 0
-  out.rect = (x, y, w, h, r, color, bw, bc) => out.rects.push({ k: `r${n++}`, x, y, w, h, r: r || 0, color, bw: bw || 0, bc: bc || '#00000000' })
+  out.rect = (x, y, w, h, r, color, bw, bc) => out.rects.push({ k: `${bw ? 'b' : 'r'}${n++}`, x, y, w, h, r: r || 0, color, bw: bw || 0, bc: bc || '#00000000' })
+  out.ring = (x, y, w, h, r, bw, bc) => out.rings.push({ k: `g${out.rings.length}`, x, y, w, h, r: r || 0, color: '#00000000', bw, bc })
   out.icon = (x, y, size, name, color) => out.icons.push({ k: `i${n++}`, x, y, w: size, h: size, src: `icons/${name}.webp`, color })
   out.image = (x, y, w, h, r, src) => out.imgs.push({ k: `m${n++}`, x, y, w, h, r, src })
   // A text line whose CSS line box starts at top.
@@ -176,7 +180,7 @@ const selectorRow = (d, { id, row, x, y, w, label, value, focusId }) => {
   const on = focusId === id
   const h = 2 * dp(14) + 2 + Math.max(ROW_LH, dp(24))
   d.rect(x, y, w, h, dp(8), '#00000000', 1, d.t.accentA(0.33))
-  if (on) d.rect(x - 1, y - 1, w + 2, h + 2, dp(8), '#00000000', 3, d.t.focus)
+  if (on) d.ring(x - 1, y - 1, w + 2, h + 2, dp(8), 3, d.t.focus)
   const inner = w - 2 - 2 * dp(12)
   const labelW = textWidth(label, ROW_TEXT) + ROW_LS * label.length
   const free = Math.max(0, inner - labelW - dp(32))
@@ -199,7 +203,7 @@ const dialogButton = (d, { id, row, x, y, w, label, icon, primary, primaryColor,
   let fill = d.t.os(0.1)
   if (primary) fill = enabled ? primaryColor || '#ff8f00' : d.t.os(0.12)
   d.rect(x, y, w, h, dp(10), fill)
-  if (focusId === id) d.rect(x, y, w, h, dp(10), '#00000000', 3, d.t.focus)
+  if (focusId === id) d.ring(x, y, w, h, dp(10), 3, d.t.focus)
   const size = dp(15)
   const lw = textWidth(label, size, 'bold') + dp(0.25) * label.length
   const iw = icon ? dp(18) + dp(8) : 0
@@ -255,7 +259,7 @@ const seasonChips = (d, { x, y, w, chips, focusId, firstRow }) => {
     }
     const fill = c.selected ? d.t.accent : c.disabled ? d.t.os(0.04) : d.t.os(0.08)
     d.rect(cx, cy, cw, h, h / 2, fill)
-    if (focusId === c.id) d.rect(cx, cy, cw, h, h / 2, '#00000000', 3, d.t.focus)
+    if (focusId === c.id) d.ring(cx, cy, cw, h, h / 2, 3, d.t.focus)
     if (c.available) d.icon(cx + dp(14), cy + (h - dp(14)) / 2, dp(14), 'checkCircle', d.t.status.available)
     // A season already asked for keeps its dimmed text, picked or not.
     const ink = c.disabled ? d.t.os(0.38) : c.selected ? d.t.onAccent : d.t.os(0.7)
@@ -299,7 +303,7 @@ const matchCard = (d, { id, row, x, y, w, match, selected, focusId }) => {
   const textH = (match.year > 0 ? yearLh : 0) + titleLh + (overview.length ? dp(4) + overview.length * yearLh : 0)
   const h = 2 + 2 * dp(8) + Math.max(posterH, textH)
   d.rect(x, y, w, h, dp(10), selected ? d.t.accentA(0.18) : d.t.os(0.06), 1, d.t.os(0.12))
-  if (focusId === id) d.rect(x + 1, y + 1, w - 2, h - 2, dp(10) - 1, '#00000000', dp(2), d.accent)
+  if (focusId === id) d.ring(x + 1, y + 1, w - 2, h - 2, dp(10) - 1, dp(2), d.accent)
   d.rect(px, top, posterW, posterH, dp(6), d.t.os(0.1))
   if (match.remotePoster) d.image(px, top, posterW, posterH, dp(6), match.remotePoster)
   let ty = top

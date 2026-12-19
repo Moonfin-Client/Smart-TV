@@ -29,6 +29,7 @@ const colorsOf = (d) => [
   ...d.icons.map((x) => ['icon ' + x.src, x.color]),
   ...d.rects.map((x) => ['rect', x.color]),
   ...d.rects.filter((x) => x.bw).map((x) => ['edge', x.bc]),
+  ...d.rings.map((x) => ['ring', x.bc]),
 ].filter(([, c]) => c)
 // The primary buttons keep white on their own green or indigo fill.
 const OWN_FILL = new Set(['text Submit Request', 'text Submit Report', 'text Approve', 'icon icons/checkCircleOutline.webp'])

@@ -472,16 +472,16 @@ export default function SeerrSheets(props) {
       b = scrolled((scroll) => reportDialog({ t, s: reportState(), focusId: S.picker || g.editing ? null : g.focus, scroll, clipBody: true }))
     }
     S.layout = b || { focusables: [] }
-    setBase(b ? { rects: b.rects, glows: b.glows, icons: b.icons, texts: oneLine(b.texts), spaced: oneLine(b.spaced), imgs: b.imgs || NONE } : EMPTY)
+    setBase(b ? { rects: b.rects, rings: b.rings, glows: b.glows, icons: b.icons, texts: oneLine(b.texts), spaced: oneLine(b.spaced), imgs: b.imgs || NONE } : EMPTY)
     const bd = b && b.body
     setClip(bd ? b.clip : NO_CLIP)
-    setBody(bd ? { rects: bd.rects, imgs: bd.imgs, icons: bd.icons, texts: oneLine(bd.texts), spaced: oneLine(bd.spaced) } : null)
+    setBody(bd ? { rects: bd.rects, rings: bd.rings, imgs: bd.imgs, icons: bd.icons, texts: oneLine(bd.texts), spaced: oneLine(bd.spaced) } : null)
     const sp = bd && bd.spinners[0]
     setSpin(sp ? { x: sp.x, y: sp.y, w: sp.size, h: sp.size } : null)
     const p = S.picker
     const tp = p ? pickerDialog({ t, title: p.title, labels: p.labels, selectedIndex: p.selected, focusId: p.focus }) : null
     S.top = tp
-    setTop(tp ? { rects: tp.rects, glows: tp.glows || NONE, icons: tp.icons, texts: oneLine(tp.texts), spaced: oneLine(tp.spaced) } : EMPTY)
+    setTop(tp ? { rects: tp.rects, rings: tp.rings, glows: tp.glows || NONE, icons: tp.icons, texts: oneLine(tp.texts), spaced: oneLine(tp.spaced) } : EMPTY)
   }
   const move = (dir) => {
     const layer = S.picker || S.dialog
@@ -617,6 +617,7 @@ export default function SeerrSheets(props) {
     <view>
       <Glows list={lp.d.glows || NONE} />
       <Rects list={lp.d.rects || NONE} />
+      <Rects list={lp.d.rings || NONE} />
       <Imgs list={lp.d.imgs || NONE} />
       <Icons list={lp.d.icons || NONE} />
       <Texts list={lp.d.texts || NONE} />
