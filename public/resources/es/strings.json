@@ -2818,5 +2818,8 @@
     "Shows whether the series is continuing, ended, or returning": "Indica si la serie continúa, ha terminado o regresa",
     "Pick the track the file marks as default before matching languages": "Seleccione la pista que el archivo marca como predeterminada antes de hacer coincidir los idiomas",
     "Pilot": "Piloto",
-    "Planned": "Planificado"
+    "Planned": "Planificado",
+    "Play immediately": "Reproducir inmediatamente",
+    "Playback pauses while you seek and resumes when you press play. Turn this off to keep playing and jump straight to the new spot": "La reproducción se detiene mientras buscas, y se reanuda cuando presionas reproducir. Desactiva esto para seguir reproduciendo y saltar directamente al nuevo lugar",
+    "Playlists row": "Fila de listas de reproducción"
 }
