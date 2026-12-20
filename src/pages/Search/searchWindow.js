@@ -43,3 +43,12 @@ export const focusScroll = (scroll, top, bottom, contentH, viewH = 1080) => {
   else if (bottom > scroll + viewH) next = bottom - viewH
   return Math.max(0, Math.min(max, next))
 }
+
+// The first card a results row builds when its cards' strip is scrolled `left` pixels: the card
+// before the first one still showing, kept for the scroll's slide. The row only scrolls when focus
+// nears an edge, so the cards behind focus can fill most of the screen.
+export const firstBuiltCard = (cards, left) => {
+  let i = 0
+  while (i < cards.length - 1 && cards[i].x + cards[i].w < left) i++
+  return Math.max(0, i - 1)
+}
