@@ -26,7 +26,10 @@ const STUBS = {
       reportPlaybackStopped: report('stop'),
       closeLiveStream: async (id) => { log.push(['close', id]) },
       getSeasons: async () => ({ Items: state.seasons }),
-      getEpisodes: async (_series, seasonId) => ({ Items: state.episodes[seasonId] }),
+      getEpisodes: async (_series, seasonId) => {
+        if (seasonId === state.failSeason) throw new Error('offline')
+        return { Items: state.episodes[seasonId] }
+      },
     }
     export const createApiForServer = () => api
     export const getServerType = () => state.type
@@ -234,6 +237,10 @@ const after = async (Id, step) => (await playback.getNextEpisode({ Id, Type: 'Ep
 assert.equal(await after('sp1'), 'e2')
 assert.equal(await after('sp2', -1), 'e2')
 assert.equal(await after('sp3'), 'e3')
+// A failed read of the aired season still leaves the special's own season.
+state.failSeason = 's1'
+assert.equal(await after('sp1'), 'sp2')
+state.failSeason = null
 // Kept in their own season, the specials play in a row as before.
 state.episodes.s1 = [{ Id: 'e1' }, { Id: 'e2' }]
 assert.equal(await after('sp1'), 'sp2')

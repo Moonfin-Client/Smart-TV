@@ -1328,12 +1328,16 @@ export const getNextEpisode = async (item, step = 1) => {
 		const self = episodes.find((ep) => String(ep.Id) === String(item.Id));
 		const airedIn = self?.AirsAfterSeasonNumber ?? self?.AirsBeforeSeasonNumber;
 		if (airedIn != null) {
-			seasons = (await api.getSeasons(item.SeriesId)).Items;
-			const aired = seasons.find((s) => s.IndexNumber === airedIn);
-			const airedEpisodes = aired ? (await api.getEpisodes(item.SeriesId, aired.Id)).Items : [];
-			if (airedEpisodes.some((ep) => String(ep.Id) === String(item.Id))) {
-				season = aired;
-				episodes = airedEpisodes;
+			try {
+				seasons = (await api.getSeasons(item.SeriesId)).Items;
+				const aired = seasons.find((s) => s.IndexNumber === airedIn);
+				const airedEpisodes = aired ? (await api.getEpisodes(item.SeriesId, aired.Id)).Items : [];
+				if (airedEpisodes.some((ep) => String(ep.Id) === String(item.Id))) {
+					season = aired;
+					episodes = airedEpisodes;
+				}
+			} catch {
+				// Without the aired season, the special's own season still has a neighbour.
 			}
 		}
 
