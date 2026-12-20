@@ -2824,5 +2824,17 @@
     "Playlists row": "Fila de listas de reproducción",
     "Popular TV": "TV Popular",
     "Popularity": "Popularidad",
-    "Press again to erase every stored profile on the server": "Vuelva a pulsar para borrar todos los perfiles almacenados en el servidor"
+    "Press again to erase every stored profile on the server": "Vuelva a pulsar para borrar todos los perfiles almacenados en el servidor",
+    "Preview: {provider}": "Vista previa: {provider}",
+    "Preview Volume": "Volumen de vista previa",
+    "How loud media previews on cards play": "Qué tan ruidosas son las previas de los medios sobre el juego de cartas",
+    "Program": "Programa",
+    "Quality Limit": "Límite de Calidad",
+    "Subtitles are being burned into the video": "Los subtítulos se están incrustando en el vídeo",
+    "Subtitles on Short Rewind": "Subtítulos en Rebobinado Corto",
+    "With subtitles off, going back 30 seconds or less shows them until playback catches up.": "Con los subtítulos desactivados, al retroceder 30 segundos o menos se muestran hasta que la reproducción se pone al día.",
+    "The audio track is in a separate file": "La pista de audio se encuentra en un archivo aparte",
+    "The bitrate is above the streaming limit": "La tasa de bits está por encima del límite de transmisión",
+    "The code expired. Link again to get a new one.": "El código ha caducado. Vuelve a hacer clic en el enlace para obtener uno nuevo.",
+    "The file couldn't be played directly": "El archivo no se pudo reproducir directamente"
 }
