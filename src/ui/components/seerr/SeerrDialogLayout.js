@@ -24,9 +24,9 @@ const white = (a) => `#ffffff${alphaHex(a)}`
 const rgbOf = (lc) => String(lc || '#1a1a1aff').slice(0, 7)
 
 // A builder for one layer's draw lists. The bodies take the theme's colors from it (d.t).
-// Focus rings go in their own list, drawn after the fills. Kept among the rects, a ring shifted the
-// keys of everything after it each time focus moved, so it could land on a node made without a
-// border (the renderer never adds one later) or under a fill made after it.
+// Focus rings get their own list, drawn after the fills, and a bordered rect's key says so. Each key
+// keeps its node, and the renderer picks a node's shader when it makes it, so a border on a node
+// made plain never draws.
 const drawList = (t) => {
   const out = { rects: [], rings: [], glows: [], icons: [], imgs: [], texts: [], spaced: [], spinners: [], focusables: [], accent: t.accent, t }
   let n = 0
