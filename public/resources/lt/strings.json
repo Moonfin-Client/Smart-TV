@@ -1827,5 +1827,6 @@
     "new or started": "naujas arba pradėtas",
     "New or started": "Naujas arba pradėtas",
     "Something new or keep watching?": "Kažkas naujo ar žiūrėti toliau?",
-    "Start a new show or pick one back up.": "Pradėkite žiūrėti naują serialą arba tęskite anksčiau pradėtą."
+    "Start a new show or pick one back up.": "Pradėkite žiūrėti naują serialą arba tęskite anksčiau pradėtą.",
+    "Show each episode's description, runtime and progress on Minimalist's episode cards.": "Rodyti kiekvieno epizodo aprašą, trukmę ir eigą Minimalist stiliaus epizodų kortelėse."
 }
