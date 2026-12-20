@@ -760,7 +760,8 @@ export default function Player(props) {
         isPaused: () => engine.isPaused(),
         stop: () => exit(),
         open: async (id, ticks, groupPicks) => {
-          await stopSession()
+          // An item a skip ended on the air date card still counts as watched when the group opens another.
+          await stopSession(my.airCard && my.airFinished)
           await start(id, ticks, groupPicks || {})
           showOsd()
         },
@@ -1473,14 +1474,18 @@ export default function Player(props) {
       noteSeek()
       noteRewind(my.seekFrom, at)
       aimSeek(at)
+      // Only the latest seek lets go of the guard, so an older one landing late doesn't clear it under a newer one.
+      const op = (my.seekOp = (my.seekOp || 0) + 1)
       my.seekLanding = true
       try {
         if (!party.notifyLocal('seek', at)) await engine.seek(at)
       } finally {
-        my.seekLanding = false
+        if (my.seekOp === op) my.seekLanding = false
       }
       my.popups.seeked()
       bumpOsd()
+      // Paused, no further update may come to run an automatic skip held back while the seek landed.
+      if (my.seekOp === op && s.seekTarget < 0 && engine.isPaused() && !cinemaActive()) checkPopups(my.pos)
     }, 600)
   }
   function seekBy(delta) {
