@@ -29,5 +29,9 @@ for (const focusId of ['s2', 's3', 'cancel', 'submit']) {
   const d = requestDialog({ t, s, focusId })
   assert.equal(keysOf(d), keysOf(first), `fills keep their keys with focus on ${focusId}`)
   assert.equal(d.rings.length, 1, `one ring with focus on ${focusId}`)
+  // And the ring sits on the focused control.
+  const { x, y, w, h } = d.focusables.find((f) => f.id === focusId)
+  const ring = d.rings[0]
+  assert.deepEqual([ring.x, ring.y, ring.w, ring.h], [x, y, w, h], `ring on ${focusId}`)
 }
 console.log('dialog focus ok')
