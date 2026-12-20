@@ -1,4 +1,4 @@
-import { For, createSignal } from 'solid-js'
+import { For, createSignal, onCleanup } from 'solid-js'
 import SearchCard from './SearchCard.jsx'
 import GameCard from '../../ui/components/games/GameCard.jsx'
 import { keyed } from '../../ui/components/library/pageKit.js'
@@ -12,11 +12,24 @@ import { theme } from '../../ui/theme.js'
 // onRowSelect(rowIndex, cardIndex). Only rows next to the focused one get cards (mounted). The page
 // keeps how many cards each row has built (grownCount) and hears onRowGrow(rowKey, count).
 const EDGE = 50
+// How long the cards' strip takes to scroll.
+const SLIDE_MS = 250
 
 export default function SearchRow(props) {
   const [cur, setCur] = createSignal(0)
   const [on, setOn] = createSignal(false)
   const [scrollX, setScrollX] = createSignal(0)
+  // Where the strip has finished scrolling to. Cards it leaves behind go only once the slide is over,
+  // so quick presses don't drop cards that are still sliding out.
+  const [settledX, setSettledX] = createSignal(0)
+  let settle
+  const scrollTo = (x) => {
+    setScrollX(x)
+    clearTimeout(settle)
+    if (x < settledX()) setSettledX(x)
+    else settle = setTimeout(() => setSettledX(x), SLIDE_MS)
+  }
+  onCleanup(() => clearTimeout(settle))
   const row = () => props.row
   const focusAt = () => (on() ? cur() : -1)
   const clipW = () => 1920 - props.left
@@ -25,7 +38,7 @@ export default function SearchRow(props) {
     // A row builds its first cards, and more as focus nears the last of them. Cards scrolled off
     // the left aren't built.
     const visible = props.grownCount || initialCardCount(row().cards.length)
-    return row().cards.slice(Math.min(firstBuiltCard(row().cards, scrollX() - 68), cur()), Math.max(visible, cur() + 1))
+    return row().cards.slice(Math.min(firstBuiltCard(row().cards, settledX() - 68), cur()), Math.max(visible, cur() + 1))
   }
   const cards = keyed(shown, (c) => c.key)
   const report = () => props.onRowFocus && props.onRowFocus(props.rowIndex, cur())
@@ -39,7 +52,7 @@ export default function SearchRow(props) {
     let next = scrollX()
     if (left < EDGE) next -= EDGE - left
     else if (right > clipW() - EDGE) next += right - (clipW() - EDGE)
-    setScrollX(Math.max(0, Math.min(max, next)))
+    scrollTo(Math.max(0, Math.min(max, next)))
   }
   let self
   const point = (i) => {
@@ -91,7 +104,7 @@ export default function SearchRow(props) {
           y={30}
           width={row().contentW + 136}
           height={row().h}
-          transition={{ x: { duration: 250, easing: 'ease-in-out' } }}
+          transition={{ x: { duration: SLIDE_MS, easing: 'ease-in-out' } }}
         >
           <For each={cards.keys()}>
             {(k) => {
