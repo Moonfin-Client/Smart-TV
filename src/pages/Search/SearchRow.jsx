@@ -20,7 +20,8 @@ export default function SearchRow(props) {
   const [on, setOn] = createSignal(false)
   const [scrollX, setScrollX] = createSignal(0)
   // Where the strip has finished scrolling to. Cards it leaves behind go only once the slide is over,
-  // so quick presses don't drop cards that are still sliding out.
+  // so quick presses don't drop cards that are still sliding out. Scrolling back builds the cards it
+  // brings in at once.
   const [settledX, setSettledX] = createSignal(0)
   let settle
   const scrollTo = (x) => {
