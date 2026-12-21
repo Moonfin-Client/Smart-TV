@@ -1865,6 +1865,10 @@
     "A free server plugin that unlocks more of Moonfin": "Nemokamas serverio papildinys, atrakinantis daugiau Moonfin galimybių",
     "Are you sure you want to permanently delete \"{itemName}\"?": "Ar tikrai norite visam laikui ištrinti „{itemName}“?",
     "Are you sure you want to permanently delete this item?": "Ar tikrai norite visam laikui ištrinti šį elementą?",
-    "Auto (Theme Default)": "Auto (Temos numatyta)",
-    "Auto (match detected device support)": "Auto (pagal aptikto įrenginio palaikymą)"
+    "Auto (Theme Default)": "Auto (temos numatyta)",
+    "Auto (match detected device support)": "Auto (pagal aptikto įrenginio palaikymą)",
+    "Auto Detect (Hardware Default)": "Auto aptikimas (aparatinė nuostata)",
+    "Auto Skip": "Automatinis praleidimas",
+    "Audio playback failed for this track on this device.": "Šiame įrenginyje nepavyko paleisti šio takelio garso.",
+    "An unknown playback error occurred.": "Įvyko nežinoma paleidimo klaida."
 }
