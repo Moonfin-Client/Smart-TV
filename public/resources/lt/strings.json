@@ -1870,5 +1870,6 @@
     "Auto Detect (Hardware Default)": "Auto aptikimas (aparatinė nuostata)",
     "Auto Skip": "Automatinis praleidimas",
     "Audio playback failed for this track on this device.": "Šiame įrenginyje nepavyko paleisti šio takelio garso.",
-    "An unknown playback error occurred.": "Įvyko nežinoma paleidimo klaida."
+    "An unknown playback error occurred.": "Įvyko nežinoma paleidimo klaida.",
+    "Show SRT subtitles from inside the file instead of waiting for the server to extract them": "Rodyti SRT subtitrus tiesiai iš failo, o ne laukti, kol serveris juos išgaus"
 }
