@@ -1849,5 +1849,22 @@
     "Anything new added to the server library": "Bet kas naujo, įtraukto į serverio biblioteką",
     "Animated Halloween": "Animuotas Helovinas",
     "Choose an avatar": "Pasirinkite avatarą",
-    "Profile picture": "Profilio paveikslėlis"
+    "Profile picture": "Profilio paveikslėlis",
+    "Animals": "Gyvūnai",
+    "Also on collection pages": "Taip pat kolekcijų puslapiuose",
+    "Also similar albums and artists": "Taip pat panašūs albumai ir atlikėjai",
+    "Also record the future showing to get a complete recording?": "Taip pat įrašyti būsimą rodymą, kad būtų gautas pilnas įrašas?",
+    "Also record a future showing automatically once one is found, to get a complete recording?": "Taip pat automatiškai įrašyti būsimą rodymą, kai tik toks bus rastas, kad įrašas būtų pilnas?",
+    "An admin needs to sign in to {seerr} in Moonfin before the calendar can load.": "Kad kalendorius galėtų įsikelti, administratorius turi prisijungti prie {seerr} sistemoje Moonfin.",
+    "Ask whoever runs the server to install the Moonbase plugin. On Jellyfin, SyncPlay still works without it.": "Paprašykite serverio administratoriaus įdiegti Moonbase papildinį. Jellyfin platformoje SyncPlay veikia ir be jo.",
+    "Use this avatar": "Naudoti šį avatarą",
+    "Keep your current picture": "Palikti dabartinį paveikslėlį",
+    "Your picture now": "Jūsų paveikslėlis dabar",
+    "Profile picture updated": "Profilio paveikslėlis atnaujintas",
+    "Couldn't update the profile picture": "Nepavyko atnaujinti profilio paveikslėlio",
+    "A free server plugin that unlocks more of Moonfin": "Nemokamas serverio papildinys, atrakinantis daugiau Moonfin galimybių",
+    "Are you sure you want to permanently delete \"{itemName}\"?": "Ar tikrai norite visam laikui ištrinti „{itemName}“?",
+    "Are you sure you want to permanently delete this item?": "Ar tikrai norite visam laikui ištrinti šį elementą?",
+    "Auto (Theme Default)": "Auto (Temos numatyta)",
+    "Auto (match detected device support)": "Auto (pagal aptikto įrenginio palaikymą)"
 }
