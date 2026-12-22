@@ -390,8 +390,9 @@ export default function Details(props) {
       (isSeerrOnlyItem(item) ? Promise.resolve(ctx.set({ playListsLoaded: true, collectionItems: item._seerrTitles || [] })) : loadLists(item, ctx)).then(() => maybeSettle(ctx)),
       loadSeerrOverlay(item, showsSection)
         .then(withDownloads)
-        .then((seerr) => {
+        .then(async (seerr) => {
           if (!ctx.alive()) return
+          if (await promoteSeerrItem(seerr, item, ctx.alive)) return
           m.seerr = isSeerrOnlyItem(item) ? seerrOnlyOverlay(seerr) : seerr
           m.seerrDone = true
           paintSoon()
@@ -1259,6 +1260,16 @@ export default function Details(props) {
     reloadEpisodes(m.item)
     paint()
   }
+  // Reload into the real library item once Seerr links one and the server can serve it.
+  const promoteSeerrItem = async (seerr, it, alive) => {
+    const owned = props.mediatype && isSeerrOnlyItem(it) && libraryIdOf(seerr && seerr.details && seerr.details.mediaInfo)
+    if (!owned) return false
+    const rec = await loadRecord(owned, null, props.server)
+    if (!alive()) return true
+    if (!rec || !rec.item) return false
+    start()
+    return true
+  }
   const onSeerrRefresh = async () => {
     const it = m.item
     const gen = m.gen
@@ -1268,8 +1279,7 @@ export default function Details(props) {
       .catch(() => null)
     if (gen !== m.gen) return
     if (seerr) {
-      // Once Seerr knows the library id, reload into the real item so Play appears.
-      if (props.mediatype && isSeerrOnlyItem(it) && libraryIdOf(seerr.details && seerr.details.mediaInfo)) return start()
+      if (await promoteSeerrItem(seerr, it, () => gen === m.gen)) return
       m.seerr = isSeerrOnlyItem(it) ? seerrOnlyOverlay(seerr) : seerr
       paint()
     }
