@@ -195,33 +195,32 @@ assert.deepEqual(asked, ['/library/collections/78/children'])
 assert.deepEqual((await askedFor({ ParentId: '70', Years: '1950' })).Items, [])
 assert.deepEqual(asked, ['/library/metadata/70/children'])
 
-// Asked for everything playable, a collection's shows, seasons, artists and albums become theirs, in the collection's order.
-const track = (id, title) => paged([entry('track', id, title)])
-itemRoutes('80', nothing, nothing, paged([
-  entry('movie', '1', 'Alien'), entry('show', '72', 'Lost'), entry('episode', '14', 'Special'), entry('season', '75', 'Season 2'),
-  entry('artist', '76', 'Band'), entry('album', '77', 'Album'), entry('movie', '2', 'Brazil'),
+// Unplayed is told from the items themselves, so it works on a collection as long as it's the only filter.
+itemRoutes('79', nothing, nothing, paged([
+  { ...entry('movie', '1', 'Alien'), viewCount: 1 }, entry('movie', '2', 'Brazil'), { ...entry('show', '5', 'Lost'), leafCount: 2, viewedLeafCount: 2 },
+  entry('movie', '3', 'Contact'), entry('movie', '4', 'Dune'),
 ]))
-itemRoutes('75', paged([entry('episode', '15', 'Return')]), nothing, 404)
-itemRoutes('76', nothing, track('16', 'Song'), 404)
-itemRoutes('77', track('17', 'Tune'), nothing, 404)
-const video = { ParentId: '80', IncludeItemTypes: 'Episode,Movie', Recursive: true }
-const flat = await askedFor(video)
-assert.deepEqual([names(flat), flat.TotalRecordCount], [['Alien', 'Pilot', 'Finale', 'Special', 'Return', 'Brazil'], 6])
-const middle = await askedFor({ ...video, StartIndex: 2, Limit: 3 })
-assert.deepEqual([names(middle), middle.TotalRecordCount, middle.StartIndex], [['Finale', 'Special', 'Return'], 6, 2], 'pages count the expanded list')
-assert.deepEqual(names(await askedFor({ ...video, IncludeItemTypes: 'Audio' })), ['Song', 'Tune'])
-assert.deepEqual(names(await askedFor({ ...video, IncludeItemTypes: 'Movie,Series,Episode' })), ['Alien', 'Lost', 'Special', 'Return', 'Brazil'], 'a type asked for itself stays')
-// The media bar asks for episodes alone and lists the shows when there are none.
-const own = await askedFor({ ...video, IncludeItemTypes: 'Episode', Limit: 1 })
-assert.deepEqual([names(own), own.TotalRecordCount], [['Special'], 1])
-assert.deepEqual(asked, ['/library/collections/80/children'], 'episodes alone expand nothing')
+const unplayed = { ParentId: '79', Filters: 'IsUnplayed', StartIndex: 1, Limit: 1 }
+for (const paths of [['/library/metadata/79/children', '/library/collections/79/children'], ['/library/collections/79/children']]) {
+  const unseen = await askedFor(unplayed)
+  assert.deepEqual([names(unseen), unseen.TotalRecordCount, unseen.StartIndex], [['Contact'], 3, 1], 'played items are left out before paging')
+  assert.deepEqual(asked, paths)
+}
+assert.deepEqual((await askedFor({ ...unplayed, Years: '1950' })).Items, [])
+assert.deepEqual((await askedFor({ ...unplayed, Filters: 'IsPlayed' })).Items, [])
+assert.deepEqual(asked, ['/library/metadata/79/children'], 'any other filter stays with the item')
+
+// Asked for episodes or tracks, a collection gives its own members of the types, and pages count those.
+itemRoutes('80', nothing, nothing, paged([entry('movie', '1', 'Alien'), entry('show', '72', 'Lost'), entry('episode', '14', 'Special'), entry('movie', '2', 'Brazil')]))
+const mixed = await askedFor({ ParentId: '80', IncludeItemTypes: 'Episode,Movie', Recursive: true, StartIndex: 1, Limit: 1 })
+assert.deepEqual([names(mixed), mixed.TotalRecordCount, mixed.StartIndex], [['Special'], 3, 1])
+assert.deepEqual(asked, ['/library/metadata/80/allLeaves', '/library/collections/80/children'], 'its shows are not opened')
 itemRoutes('83', nothing, nothing, episodes)
 const some = await askedFor({ ParentId: '83', IncludeItemTypes: 'Episode', Recursive: true, StartIndex: 1, Limit: 1 })
 assert.deepEqual([names(some), some.TotalRecordCount, some.StartIndex], [['Finale'], 2, 1])
 itemRoutes('81', nothing, nothing, paged([entry('show', '72', 'Lost'), entry('show', '82', 'Heroes')]))
 const noEpisodes = await askedFor({ ParentId: '81', IncludeItemTypes: 'Episode', Recursive: true, Limit: 1 })
 assert.deepEqual([noEpisodes.Items, noEpisodes.TotalRecordCount], [[], 0], "the shows aren't counted as episodes")
-assert.deepEqual(names(await askedFor({ ParentId: '80' })), ['Alien', 'Lost', 'Special', 'Season 2', 'Band', 'Album', 'Brazil'], 'nothing expands unasked')
 
 refuseSaves = true
 await assert.rejects(plex.updateUserConfiguration({ MyMediaExcludes: [] }), 'a refused save is reported, not taken as kept')
