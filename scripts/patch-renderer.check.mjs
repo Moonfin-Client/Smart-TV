@@ -174,4 +174,10 @@ assert.equal(hebrewShadow.runs[0][3], 0)
 const latinShadow = CoreTextNode.prototype.shadowPlan.call({ _type: 'canvas', textProps: { letterSpacing: 4 } }, latin)
 assert.equal(latinShadow.runs[0][3], 4)
 
+// The app measures text with the ranges the renderer draws by.
+const { RTL_CHARS, spacedLength } = await import(join(root, 'src/ui/letterSpacing.js'))
+assert.ok(readFileSync(join(root, 'node_modules/@solidtv/renderer/dist/src/core/text-rendering/CanvasTextRenderer.js'), 'utf8').includes(RTL_CHARS.source))
+assert.equal(spacedLength('Hello'), 5)
+assert.equal(spacedLength('שלום 2024'), 0)
+
 console.log('patch-renderer ok')

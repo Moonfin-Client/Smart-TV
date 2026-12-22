@@ -14,6 +14,7 @@ import { hex2 } from '../../themeColor.js'
 import { itemAt } from './kit.js'
 import { detailMeta, detailPreviewYear, detailTech, detailWash, detailActions, MORE_ICON } from './detailRules.js'
 import { CARD_RADIUS, NARROW_ACTIONS, OVERVIEW_W, arrange, blocks, prune } from '../../../theme/screenLayout.js'
+import { spacedLength } from '../../letterSpacing.js'
 
 const LH = 33
 // The text shadow on Classic's title, overview, headings and poster titles.
@@ -32,7 +33,7 @@ const white = (a) => rgba(255, 255, 255, a)
 const black = (a) => rgba(0, 0, 0, a)
 const ofRgb = (c, a) => c.slice(0, 7) + hex2(a * 255)
 const num = (c) => parseInt(c.slice(1, 9), 16) >>> 0
-const tw = (str, size, weight = 400, ls = 0) => textWidth(str, size, WEIGHT[weight]) + ls * String(str || '').length
+const tw = (str, size, weight = 400, ls = 0) => textWidth(str, size, WEIGHT[weight]) + ls * spacedLength(str)
 
 const newOut = () => ({ boxes: [], rings: [], texts: [], grads: [], ratings: null })
 

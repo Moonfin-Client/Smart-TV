@@ -30,6 +30,7 @@ import { placeBar } from './barTree.js'
 import { lookOf } from './barLooks.js'
 import { TreeCards, TreeDots, createLookTree, treeDotsSize } from './TreePieces.jsx'
 import { pointerFocus } from '../../../app/pointer.js'
+import { spacedLength } from '../../letterSpacing.js'
 
 // The MakD media bar, after makd's Jellyfin Media Bar v6 Classic: the art fills the screen under a
 // shade, a wash and a fade into the page, with the slide's details over Info, Play and Favorite
@@ -225,7 +226,7 @@ export default function MakdBar(props) {
   const plot = () => (cfg().hideDesc || !has('overview') ? '' : item().Overview || '')
 
   // The theme's letter spacing (Neon Pulse's 0.6px) widens the bar's text too.
-  const textWidth = (t, size, f) => faceWidth(t, size, f) + (themeFace(f) ? 0 : themeSpacing() * String(t).length)
+  const textWidth = (t, size, f) => faceWidth(t, size, f) + (themeFace(f) ? 0 : themeSpacing() * spacedLength(t))
   const fields = createMemo(() => {
     const it = item()
     const c = cfg()

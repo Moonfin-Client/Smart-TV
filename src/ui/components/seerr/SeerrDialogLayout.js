@@ -7,6 +7,7 @@ import $L from '../../../services/i18n.js'
 import { cssShift, textWidth as faceWidth, uiFont } from '../../text.js'
 import { roboto, robotoShift, robotoWidth } from '../shell/MessageMarkdown.js'
 import { alphaHex, rgba } from '../../themeColor.js'
+import { spacedLength } from '../../letterSpacing.js'
 
 // Only the dialog titles take the theme's face. The rest stays in Roboto on every theme. Node's
 // checks have no canvas to measure Roboto, so they use text.js's widths.
@@ -43,7 +44,7 @@ const drawList = (t) => {
 // Wraps text to maxW the way CSS overflow-wrap: break-word does: at spaces and after a hyphen, and
 // a word too long for a line of its own, such as a release name, between letters.
 export const wrapText = (text, size, weight, maxW, ls = 0) => {
-  const fits = (s) => textWidth(s, size, weight) + ls * s.length <= maxW
+  const fits = (s) => textWidth(s, size, weight) + ls * spacedLength(s) <= maxW
   const out = []
   let line = ''
   String(text || '').split(/\s+/).filter(Boolean).forEach((word) => {
