@@ -1919,5 +1919,19 @@
     "Subtitles: {track}": "Subtitrai: {track}",
     "Now showing": "Dabar rodoma",
     "Coming soon": "Greitai pasirodys",
-    "Coming Soon": "Greitai pasirodys"
+    "Coming Soon": "Greitai pasirodys",
+    "Part of": "Dalis",
+    "Episode details": "Epizodo išsami informacija",
+    "Not in your library": "Nėra jūsų bibliotekoje",
+    "Requested {date}": "Pateikta užklausa {date}",
+    "E{episode}": "E{episode}",
+    "Now reading": "Dabar skaitoma",
+    "Issue reported": "Pranešta apie problemą",
+    "Dismissed": "Atmesta",
+    "Quarter (0.25)": "Ketvirtis (0,25)",
+    "Half (0.5)": "Pusė (0,5)",
+    "Whole (1)": "Visas (1)",
+    "Rating Intervals": "Įvertinimų intervalai",
+    "Quick Subtitle Toggle": "Greitas subtitrų perjungimas",
+    "No subtitles available": "Subtitrų nėra"
 }
