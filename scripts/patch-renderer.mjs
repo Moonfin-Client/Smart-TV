@@ -1792,7 +1792,7 @@ patch(
   core + 'text-rendering/CanvasTextRenderer.js',
   '/* moonfin: rtl ignores letterSpacing */',
   `    const letterSpacing = props.letterSpacing;`,
-  `    /* moonfin: rtl ignores letterSpacing */ const letterSpacing = props.letterSpacing !== 0 && /[\\u0590-\\u08ff\\ufb1d-\\ufdff\\ufe70-\\ufefc]/.test(text) ? 0 : props.letterSpacing;`
+  `    /* moonfin: rtl ignores letterSpacing */ const letterSpacing = props.letterSpacing !== 0 && /[\\u0590-\\u065f\\u066a-\\u06ef\\u06fa-\\u08ff\\ufb1d-\\ufdff\\ufe70-\\ufefc]/.test(text) ? 0 : props.letterSpacing;`
 )
 patch(
   core + 'text-rendering/CanvasTextRenderer.js',
