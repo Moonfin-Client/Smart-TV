@@ -67,7 +67,7 @@ import {
   readCollectionTitles,
 } from './load.js'
 import { idleSeerr, loadSeerrOverlay } from './seerr.js'
-import { isSeerrOnlyItem } from '../../utils/seerrTarget.js'
+import { isSeerrOnlyItem, libraryIdOf } from '../../utils/seerrTarget.js'
 import { seerrPersonCards } from './seerrPersonCredits.js'
 import { copyKey } from '../../utils/mergedCopies.js'
 import { pickCopy } from '../../ui/components/modals/MergedCopyPicker.jsx'
@@ -1268,6 +1268,8 @@ export default function Details(props) {
       .catch(() => null)
     if (gen !== m.gen) return
     if (seerr) {
+      // Once Seerr knows the library id, reload into the real item so Play appears.
+      if (props.mediatype && isSeerrOnlyItem(it) && libraryIdOf(seerr.details && seerr.details.mediaInfo)) return start()
       m.seerr = isSeerrOnlyItem(it) ? seerrOnlyOverlay(seerr) : seerr
       paint()
     }
