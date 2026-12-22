@@ -372,7 +372,7 @@ const watchVideoStall = (mine) => {
     const t = video.currentTime
     if (t !== at) {
       at = t
-      seenMove = true
+      if (moved && !video.seeking && resumeAt === 0) seenMove = true
       stallSince = Date.now()
     } else if (!seenMove || holding || ended || video.paused || video.seeking) {
       stallSince = Date.now()

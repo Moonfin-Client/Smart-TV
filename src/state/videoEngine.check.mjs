@@ -781,6 +781,7 @@ for (const [tracks, mustApply, afterReload, mismatch] of [
   globalThis.__video = v
   const realInterval = globalThis.setInterval
   const realNow = Date.now
+  const origin = realNow()
   let tick = null
   globalThis.setInterval = (fn, ms) => (ms === 1000 ? ((tick = fn), 0) : realInterval(fn, ms))
   globalThis.__platform = 'xbox'
@@ -791,19 +792,24 @@ for (const [tracks, mustApply, afterReload, mismatch] of [
   assert.equal(tick, null, 'live HLS is not watched')
   await engine.open({ url: 'http://s/v.mkv', playMethod: 'DirectPlay' })
   assert.equal(tick, null, 'non-HLS is not watched')
-  await engine.open({ url: 'http://s/master.m3u8', mimeType: 'application/x-mpegURL', playMethod: 'Transcode' })
+  await engine.open({ url: 'http://s/master.m3u8', mimeType: 'application/x-mpegURL', playMethod: 'Transcode', startSeconds: 500 })
   globalThis.setInterval = realInterval
   const errors = named('error').length
   const after = (ms) => {
-    Date.now = () => realNow() + ms
+    Date.now = () => origin + ms
     tick()
   }
-  // Before time moves, startup timeout owns it.
+  // An initial resume jump before real playback starts does not arm stall detection.
+  v.currentTime = 500
   after(0)
   after(25000)
   assert.equal(named('error').length, errors)
   // Once moving, time updates, pause, seeking, and resuming after hidden each reset the 20 s count.
-  v.currentTime = 10
+  v.fire('timeupdate')
+  v.currentTime = 501
+  v.fire('timeupdate')
+  v.currentTime = 502
+  v.fire('timeupdate')
   after(30000)
   after(49000)
   v.paused = true
@@ -815,7 +821,7 @@ for (const [tracks, mustApply, afterReload, mismatch] of [
   v.seeking = false
   after(139000)
   // App returns from background without an interval tick while hidden: engine.play() resets the clock.
-  Date.now = () => realNow() + 200000
+  Date.now = () => origin + 200000
   engine.play()
   after(200500)
   after(219000)
