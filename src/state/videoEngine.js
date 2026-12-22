@@ -42,6 +42,7 @@ export const on = (name, fn) => {
 
 // A start that shows nothing for this long is an error, and the fallbacks take it from there.
 const START_TIMEOUT_MS = 120000
+const STALL_MS = 20000
 // AVPlay says PLAYING as soon as play is issued, so a position that moved is the proof, with this
 // as the backstop for a stream whose position sits still.
 const SETTLE_MS = 2000
@@ -352,6 +353,26 @@ const destroyHls = () => {
   loadingFrags = []
 }
 
+// Native HLS (webOS Starfish) can freeze mid-stream on malformed segments without firing error,
+// so time that sits still this long while playing goes to the player as a stall.
+const watchVideoStall = (mine) => {
+  let at = video.currentTime
+  let since = Date.now()
+  const id = setInterval(() => {
+    if (mine !== gen || !video) return clearInterval(id)
+    const t = video.currentTime
+    if (!moved || holding || ended || video.paused || video.seeking || t !== at) {
+      at = t
+      since = Date.now()
+    } else if (Date.now() - since >= STALL_MS) {
+      clearInterval(id)
+      lastError = { code: null, message: 'stalled' }
+      emit('error', { ...lastError, kind: 'stall' })
+    }
+  }, 1000)
+  timers.push(id)
+}
+
 const openVideo = async (o) => {
   const mine = gen
   destroyHls()
@@ -444,6 +465,7 @@ const openVideo = async (o) => {
     lastError = { code: video.error ? video.error.code : null, message: 'timeout' }
     emit('error', { ...lastError, kind: 'timeout' })
   }, START_TIMEOUT_MS)
+  if (!o.isLive && isHls && !hls) watchVideoStall(mine)
   if (o.hold) {
     // A set joining a paused group would sit on a black screen until play, and a seek to where it
     // already is makes it draw the frame. Not on a transcode, where a seek restarts the stream.
@@ -589,7 +611,6 @@ const avError = (type) => {
 
 // AVPlay can freeze on a direct stream the set can't keep up with and never report it, so time that sits still this
 // long while playing goes to the player as a stall.
-const STALL_MS = 20000
 const watchStall = (mine) => {
   let at = avTime
   let since = Date.now()

@@ -773,5 +773,50 @@ for (const [tracks, mustApply, afterReload, mismatch] of [
   assert.equal(engine.hasEnded(), true)
   await engine.stop()
 }
+{
+  // webOS: a native HLS stream whose time sits still for 20 s after it has moved is reported as a
+  // stall. Live HLS and non-HLS aren't watched, startup waits for movement, and moving/pausing/seeking reset it.
+  const v = makeVideo()
+  globalThis.__video = v
+  const realInterval = globalThis.setInterval
+  const realNow = Date.now
+  let tick = null
+  globalThis.setInterval = (fn, ms) => (ms === 1000 ? ((tick = fn), 0) : realInterval(fn, ms))
+  await engine.open({ url: 'http://s/live.m3u8', mimeType: 'application/x-mpegURL', playMethod: 'Transcode', isLive: true })
+  assert.equal(tick, null, 'live HLS is not watched')
+  await engine.open({ url: 'http://s/v.mkv', playMethod: 'DirectPlay' })
+  assert.equal(tick, null, 'non-HLS is not watched')
+  await engine.open({ url: 'http://s/master.m3u8', mimeType: 'application/x-mpegURL', playMethod: 'Transcode' })
+  globalThis.setInterval = realInterval
+  const errors = named('error').length
+  const after = (ms) => {
+    Date.now = () => realNow() + ms
+    tick()
+  }
+  // Before time moves, startup timeout owns it.
+  after(0)
+  after(25000)
+  assert.equal(named('error').length, errors)
+  // Once moving, time updates, pause, and seeking each reset the 20 s count.
+  v.currentTime = 10
+  v.fire('timeupdate')
+  v.currentTime = 11
+  v.fire('timeupdate')
+  after(30000)
+  after(49000)
+  v.paused = true
+  after(75000)
+  v.paused = false
+  after(94000)
+  v.seeking = true
+  after(120000)
+  v.seeking = false
+  after(139000)
+  assert.equal(named('error').length, errors)
+  after(140000)
+  Date.now = realNow
+  assert.deepEqual(named('error').slice(errors), [['error', { code: null, message: 'stalled', kind: 'stall' }]])
+  await engine.stop()
+}
 console.log('videoEngine ok')
 process.exit(0)
