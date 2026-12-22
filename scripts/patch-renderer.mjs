@@ -1783,4 +1783,31 @@ patch(
         texture.on('freed', this.onTextureFreed);`
 )
 
+// Text with strong RTL characters (Hebrew, Arabic, Syriac, Thaana, N'Ko, and Hebrew/Arabic
+// presentation forms) ignores letterSpacing in canvas text: drawing a line one character at a time
+// left to right reverses RTL text and breaks Arabic shaping. Dropping letterSpacing before layout
+// keeps measurement and drawing aligned, and passing the effective value to CoreTextNode keeps text
+// shadows aligned too.
+patch(
+  core + 'text-rendering/CanvasTextRenderer.js',
+  '/* moonfin: rtl ignores letterSpacing */',
+  `    const letterSpacing = props.letterSpacing;`,
+  `    /* moonfin: rtl ignores letterSpacing */ const letterSpacing = props.letterSpacing !== 0 && /[\\u0590-\\u08ff\\ufb1d-\\ufdff\\ufe70-\\ufefc]/.test(text) ? 0 : props.letterSpacing;`
+)
+patch(
+  core + 'text-rendering/CanvasTextRenderer.js',
+  '/* moonfin: canvas text keeps its letterSpacing */',
+  `        /* moonfin: canvas text keeps its lines */ lines,
+        font,`,
+  `        /* moonfin: canvas text keeps its lines */ lines,
+        font,
+        /* moonfin: canvas text keeps its letterSpacing */ letterSpacing,`
+)
+patch(
+  text,
+  '/* moonfin: canvas shadow keeps effective letterSpacing */',
+  `                runs.push([line[0], Math.ceil(line[3]), Math.ceil(line[4]), props.letterSpacing]);`,
+  `                /* moonfin: canvas shadow keeps effective letterSpacing */ runs.push([line[0], Math.ceil(line[3]), Math.ceil(line[4]), info.letterSpacing !== undefined ? info.letterSpacing : props.letterSpacing]);`
+)
+
 if (failed) process.exit(1)

@@ -218,6 +218,7 @@ export const measureFonts = (fonts) => {
 // Rajdhani body text is spaced 0.6px and Orbitron titles 0.4px, like Core's Neon Pulse.
 export const themeSpacing = () => (bodyFontName() === 'NeonPulseBody' ? 0.6 : 0)
 export const displaySpacing = () => (theme().fontFamily === 'NeonPulseDisplay' ? 0.4 : 0)
+const RTL_CHAR = /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc]/
 
 // `weight` is 'regular', 'medium' or 'bold' (the theme's face for it, spaced as the theme spaces its
 // body), or a theme family by name ('neon-display-bold', unspaced).
@@ -247,7 +248,7 @@ export const textWidth = (text, size, weight = 'regular') => {
   let w = str.length * size * 0.55
   if (measureCtx) {
     measureCtx.font = `${size}px measure-${family || weight}, sans-serif`
-    w = measureCtx.measureText(str).width + (family && !named ? themeSpacing() * str.length : 0)
+    w = measureCtx.measureText(str).width + (family && !named && !RTL_CHAR.test(str) ? themeSpacing() * str.length : 0)
   }
   widthCache.set(key, w)
   if (widthCache.size > 4000) widthCache.delete(widthCache.keys().next().value)
