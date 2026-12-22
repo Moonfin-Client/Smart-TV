@@ -393,6 +393,7 @@ export default function Details(props) {
         .then(async (seerr) => {
           if (!ctx.alive()) return
           if (await promoteSeerrItem(seerr, item, ctx.alive)) return
+          if (!ctx.alive()) return
           m.seerr = isSeerrOnlyItem(item) ? seerrOnlyOverlay(seerr) : seerr
           m.seerrDone = true
           paintSoon()
@@ -1251,7 +1252,7 @@ export default function Details(props) {
   const onItemRefreshed = (newId) => {
     if (m.actTarget) return dropPick()
     if (newId && newId !== props.id) return router.to(`/details/${newId}`, detailsData(props.server))
-    start(rec)
+    start()
   }
   // A pick that was changed or deleted is read again, along with the show's seasons and episodes.
   const dropPick = () => {
@@ -1287,6 +1288,7 @@ export default function Details(props) {
     if (gen !== m.gen) return
     if (seerr && (seerr.isActive || !(m.seerr && m.seerr.isActive))) {
       if (await promoteSeerrItem(seerr, it, () => gen === m.gen)) return
+      if (gen !== m.gen) return
       m.seerr = isSeerrOnlyItem(it) ? seerrOnlyOverlay(seerr) : seerr
       paint()
     }
