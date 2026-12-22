@@ -1912,5 +1912,10 @@
     "Calm": "Rami",
     "Quiet": "Tyla",
     "Night": "Naktis",
-    "Paper": "Popierius"
+    "Paper": "Popierius",
+    "Go to Season": "Eiti į sezoną",
+    "Still searching {sources}": "Vis dar ieškoma {sources}",
+    "Subtitles: Off": "Subtitrai: Išjungti",
+    "Subtitles: {track}": "Subtitrai: {track}",
+    "Now showing": "Dabar rodoma"
 }
