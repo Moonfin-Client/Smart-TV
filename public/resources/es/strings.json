@@ -2856,5 +2856,6 @@
     "This device can't play {bits}-bit audio": "Este dispositivo no puede reproducir audio de {bits}-bits",
     "This device can't play {bits}-bit video": "Este dispositivo no puede reproducir vídeo de {bits}-bits",
     "This device can't play {channels} audio": "Este dispositivo no puede reproducir audio de {channels}",
-    "This device can't play {codec} level {level} video": "Este dispositivo no puede reproducir vídeo {codec} de nivel {level}"
+    "This device can't play {codec} level {level} video": "Este dispositivo no puede reproducir vídeo {codec} de nivel {level}",
+    "It's first in Watch Parties on Home": "Es la primera en Ver Partidos en Inicio"
 }
