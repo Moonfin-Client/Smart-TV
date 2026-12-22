@@ -1285,7 +1285,7 @@ export default function Details(props) {
       .then(withDownloads)
       .catch(() => null)
     if (gen !== m.gen) return
-    if (seerr && seerr.isActive) {
+    if (seerr && (seerr.isActive || !(m.seerr && m.seerr.isActive))) {
       if (await promoteSeerrItem(seerr, it, () => gen === m.gen)) return
       m.seerr = isSeerrOnlyItem(it) ? seerrOnlyOverlay(seerr) : seerr
       paint()
