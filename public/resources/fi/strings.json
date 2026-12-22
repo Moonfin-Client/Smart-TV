@@ -3829,6 +3829,6 @@
     "Still searching {sources}": "Edelleen etsitään {sources}",
     "Go to Season": "Siirry kaudelle",
     "Used for music, books and playlists while {name}'s layout is on": "Käytetään musiikin, kirjojen ja soittolistojen kuunteluun, kun {name}:n asettelu on käytössä",
-    "Same episode (S{season}:E{episode})": "Sama jakso (S{kausi}:E{jakso})",
+    "Same episode (S{season}:E{episode})": "Sama jakso (K{season}:J{episode})",
     "S{season}:E{episode}": "Kausi {season}: Jakso {episode}"
 }
