@@ -297,6 +297,7 @@ const firstTimes = () => {
 }
 
 let startTimer = null
+let stallSince = 0
 const videoEvents = {
   timeupdate: () => {
     const holding = resumeAt > 0
@@ -310,11 +311,18 @@ const videoEvents = {
     emit('time', t + line.offset)
   },
   playing: () => {
+    stallSince = Date.now()
     playedSinceSeek = true
     playing()
   },
-  pause: () => paused(),
-  seeking: () => (playedSinceSeek = false),
+  pause: () => {
+    stallSince = Date.now()
+    paused()
+  },
+  seeking: () => {
+    stallSince = Date.now()
+    playedSinceSeek = false
+  },
   waiting: () => {
     // The first load and a seek wait too, and a seek made while paused waits again as it plays, so a
     // stall only counts once it has played since the open or the last seek.
@@ -357,15 +365,19 @@ const destroyHls = () => {
 // so time that sits still this long while playing goes to the player as a stall.
 const watchVideoStall = (mine) => {
   let at = video.currentTime
-  let since = Date.now()
+  let seenMove = false
+  stallSince = Date.now()
   const id = setInterval(() => {
     if (mine !== gen || !video) return clearInterval(id)
     const t = video.currentTime
-    if (!moved || holding || ended || video.paused || video.seeking || t !== at) {
+    if (t !== at) {
       at = t
-      since = Date.now()
-    } else if (Date.now() - since >= STALL_MS) {
-      clearInterval(id)
+      seenMove = true
+      stallSince = Date.now()
+    } else if (!seenMove || holding || ended || video.paused || video.seeking) {
+      stallSince = Date.now()
+    } else if (Date.now() - stallSince >= STALL_MS) {
+      stallSince = Date.now()
       lastError = { code: null, message: 'stalled' }
       emit('error', { ...lastError, kind: 'stall' })
     }
@@ -465,7 +477,7 @@ const openVideo = async (o) => {
     lastError = { code: video.error ? video.error.code : null, message: 'timeout' }
     emit('error', { ...lastError, kind: 'timeout' })
   }, START_TIMEOUT_MS)
-  if (!o.isLive && isHls && !hls) watchVideoStall(mine)
+  if (getPlatform() === 'webos' && !o.isLive && isHls && !hls) watchVideoStall(mine)
   if (o.hold) {
     // A set joining a paused group would sit on a black screen until play, and a seek to where it
     // already is makes it draw the frame. Not on a transcode, where a seek restarts the stream.
@@ -948,7 +960,10 @@ export const play = () => {
         }
       }, RESUME_CHECK_MS)
     }
-  } else if (video) playVideo()
+  } else if (video) {
+    stallSince = Date.now()
+    playVideo()
+  }
 }
 
 export const pause = () => {
