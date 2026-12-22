@@ -215,7 +215,7 @@ export default function Details(props) {
   }
 
   // Everything this page holds about one item, reset whenever it opens another.
-  const start = () => {
+  const start = (promoted) => {
     const gen = ++m.gen
     const alive = () => gen === m.gen
     m.item = null
@@ -281,10 +281,10 @@ export default function Details(props) {
       collection: m.collection,
     }
     m.ctx = ctx
-    loadAll(ctx).catch((e) => console.error('[details] load failed', e))
+    loadAll(ctx, promoted && promoted.item ? promoted : null).catch((e) => console.error('[details] load failed', e))
   }
 
-  const loadAll = async (ctx) => {
+  const loadAll = async (ctx, promoted) => {
     const s = settings()
     const pre = early && early.id === props.id ? early.rec : null
     early = null
@@ -301,7 +301,7 @@ export default function Details(props) {
         paint()
       })
     }
-    const rec = props.mediatype ? await loadSeerrOnlyRecord(props.mediatype, props.id) : await (pre || loadRecord(props.id, null, props.server))
+    const rec = promoted || (props.mediatype ? await loadSeerrOnlyRecord(props.mediatype, props.id) : await (pre || loadRecord(props.id, null, props.server)))
     if (!ctx.alive()) return
     if (!rec || rec.blocked) {
       if (!rec) toast($L('Failed to load details'))
@@ -1251,7 +1251,7 @@ export default function Details(props) {
   const onItemRefreshed = (newId) => {
     if (m.actTarget) return dropPick()
     if (newId && newId !== props.id) return router.to(`/details/${newId}`, detailsData(props.server))
-    start()
+    start(rec)
   }
   // A pick that was changed or deleted is read again, along with the show's seasons and episodes.
   const dropPick = () => {
@@ -1274,7 +1274,7 @@ export default function Details(props) {
       return false
     }
     if (!rec.item) return false
-    start()
+    start(rec)
     return true
   }
   const onSeerrRefresh = async () => {
