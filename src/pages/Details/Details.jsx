@@ -1266,7 +1266,14 @@ export default function Details(props) {
     if (!owned) return false
     const rec = await loadRecord(owned, null, props.server)
     if (!alive()) return true
-    if (!rec || !rec.item) return false
+    if (!rec) {
+      if (seerr) {
+        seerr.retryPromotion = true
+        seerr.pollMs = seerr.pollMs || 30000
+      }
+      return false
+    }
+    if (!rec.item) return false
     start()
     return true
   }
@@ -1278,7 +1285,7 @@ export default function Details(props) {
       .then(withDownloads)
       .catch(() => null)
     if (gen !== m.gen) return
-    if (seerr) {
+    if (seerr && seerr.isActive) {
       if (await promoteSeerrItem(seerr, it, () => gen === m.gen)) return
       m.seerr = isSeerrOnlyItem(it) ? seerrOnlyOverlay(seerr) : seerr
       paint()
@@ -1303,7 +1310,7 @@ export default function Details(props) {
     seerrPoll = setTimeout(async () => {
       if (gen !== m.gen) return
       if (outOfSight()) return armSeerrPoll()
-      const next = await pollSeerr(m.seerr)
+      const next = m.seerr.retryPromotion ? 'reload' : await pollSeerr(m.seerr)
       if (gen !== m.gen) return
       if (next === 'reload') return onSeerrRefresh()
       if (next) {
