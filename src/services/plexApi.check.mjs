@@ -202,11 +202,18 @@ itemRoutes('79', nothing, nothing, paged([
 ]))
 const unplayed = { ParentId: '79', Filters: 'IsUnplayed', StartIndex: 1, Limit: 1 }
 for (const paths of [['/library/metadata/79/children', '/library/collections/79/children'], ['/library/collections/79/children']]) {
+  if (paths.length === 1) await plex.getItems({ ParentId: '79' })
   const unseen = await askedFor(unplayed)
   assert.deepEqual([names(unseen), unseen.TotalRecordCount, unseen.StartIndex], [['Contact'], 3, 1], 'played items are left out before paging')
   assert.deepEqual(asked, paths)
 }
 assert.deepEqual((await askedFor({ ...unplayed, Years: '1950' })).Items, [])
+// A regular collection with everything watched leaves nothing unplayed, and its own list still goes where Plex sorts it.
+const seen = paged([{ ...entry('movie', '1', 'Alien'), viewCount: 1 }])
+itemRoutes('84', (query) => (query.get('unwatched') === '1' ? nothing(query) : seen(query)), nothing, seen)
+assert.deepEqual((await askedFor({ ParentId: '84', Filters: 'IsUnplayed' })).Items, [])
+await askedFor({ ParentId: '84', SortBy: 'SortName' })
+assert.deepEqual(asked, ['/library/metadata/84/children'])
 assert.deepEqual((await askedFor({ ...unplayed, Filters: 'IsPlayed' })).Items, [])
 assert.deepEqual(asked, ['/library/metadata/79/children'], 'any other filter stays with the item')
 

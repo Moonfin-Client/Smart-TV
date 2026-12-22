@@ -512,7 +512,8 @@ export const createPlexApi = ({getBaseUrl, getToken, getUserId, getDeviceInfo, g
 				if (err.status === 404 && !known) return null;
 				throw err;
 			});
-			if (collection && holdsItems(collection)) collectionPaths[path] = true;
+			// With everything watched, the unplayed filter alone empties the path.
+			if (collection && !unplayed && holdsItems(collection)) collectionPaths[path] = true;
 			if (collection && whole) {
 				const items = ofTypes(plexItems(collection.Metadata), includeItemTypes)
 					.filter((item) => !excludeItemTypes.includes(item.Type) && !(unplayed && item.UserData?.Played));
