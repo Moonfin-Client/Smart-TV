@@ -1125,6 +1125,9 @@ export default function Player(props) {
     selectSubtitle(choice.index, true)
   }
 
+  const setBitmapSubsPaused = (paused) =>
+    bitmapSubs.setPaused(paused, my.pos - my.subDelay, () => (engine.hasPosition() ? engine.currentTime() - my.subDelay : null))
+
   function onTime(t) {
     my.pos = t
     // The display only moves when a shown second changes, so a hidden OSD costs nothing.
@@ -1960,7 +1963,7 @@ export default function Player(props) {
         if (my.subIndex === index) loadCues(stream, true)
       }
       if (await trackFetch(bitmapSubs.startAss(stream, getAssFontScale(subStyle()), onError))) {
-        bitmapSubs.setPaused(engine.isPaused(), my.pos)
+        setBitmapSubsPaused(engine.isPaused())
         bitmapSubs.tick(my.pos - my.subDelay)
         // The worker reads the whole track and its fonts, which takes a while on a slow TV.
         trackFetch(bitmapSubs.ready(ASS_FETCH_INDICATOR_LIMIT, () => my.subIndex === index))
@@ -3202,7 +3205,7 @@ export default function Player(props) {
       my.recovery.setPaused(false)
       my.recovery.update({ playing: true, buffering: false })
       my.reconnect.playing()
-      bitmapSubs.setPaused(false, my.pos)
+      setBitmapSubsPaused(false)
       channelPlaying()
       engine.setMediaPlaybackState(false)
       // On webOS 3 the video wants the memory, so the pictures of the pages hidden under the player are freed
@@ -3232,7 +3235,7 @@ export default function Player(props) {
       if (s.pauseInfo && !my.held && s.osd && s.panel === 'none') hideOsd()
       my.recovery.setPaused(true)
       my.reconnect.interrupted()
-      bitmapSubs.setPaused(true, my.pos)
+      setBitmapSubsPaused(true)
       engine.setMediaPlaybackState(true)
       if (my.startReported && !my.stopped) playback.reportProgress(posTicks(), { isPaused: true, eventName: 'pause' })
     }),

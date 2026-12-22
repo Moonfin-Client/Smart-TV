@@ -158,6 +158,34 @@ export const setAssTime = (renderer, currentTimeSeconds) => {
 	}
 };
 
+// The worker adds the time since the last message to its clock, which then runs ahead of a player whose
+// clock moves in steps or stalls, and a line that has just changed changes back at the next message.
+// This rate all but stops that. It can't be 0, which the worker ignores.
+const HELD_CLOCK_RATE = 1e-9;
+const FOLLOW_INTERVAL_MS = 1000 / 24;
+
+/**
+ * Keeps a playing renderer on the player's clock until the returned function is called. The worker
+ * draws from its own loop, so times it is too slow to draw are skipped instead of queueing up.
+ *
+ * @param readSeconds the time to draw, or null while the player has none, which keeps the last one
+ * @param startSeconds the time to draw until readSeconds has one
+ */
+export const followAssClock = (renderer, readSeconds, startSeconds) => {
+	if (!renderer?.setIsPaused) return () => {};
+	let seconds = startSeconds;
+	const send = () => {
+		const now = readSeconds();
+		if (now !== null) seconds = now;
+		// Sent as playing every time, since the worker pauses itself after 5 seconds without a message.
+		renderer.setIsPaused(false, Math.max(0, seconds));
+	};
+	renderer.setRate(HELD_CLOCK_RATE);
+	send();
+	const timer = setInterval(send, FOLLOW_INTERVAL_MS);
+	return () => clearInterval(timer);
+};
+
 export const clearAssCanvas = (canvas) => {
 	if (!canvas) return;
 	const ctx = canvas.getContext('2d');

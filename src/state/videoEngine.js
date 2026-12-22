@@ -950,6 +950,10 @@ export const toggle = () => (isPaused() ? play() : pause())
 
 export const currentTime = () => (mode === 'avplay' ? avTime : videoTime())
 
+// Whether currentTime is the title's position. The <video> element reads the file's start until a
+// resume lands.
+export const hasPosition = () => mode === 'avplay' || lastTick != null
+
 export const duration = () => (mode === 'avplay' ? avDuration : videoDuration())
 
 // Whether the open stream's time has moved, which is what makes a later failure a lost stream

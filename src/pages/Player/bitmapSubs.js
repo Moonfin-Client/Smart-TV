@@ -7,6 +7,7 @@ import {
   disposeAssRenderer,
   assTimelineEvents,
   setAssTime,
+  followAssClock,
   setAssFontScale,
   clearAssCanvas,
 } from '../../utils/assRenderer.js'
@@ -20,11 +21,13 @@ import { subtitleCanvas, subtitleRect, on as onEngine } from '../../state/videoE
 let ass = null
 let pgs = null
 let gen = 0
+let stopFollowing = () => {}
 
 export const canDrawAss = () => supportsAssRenderer()
 
 export const stop = () => {
   gen++
+  stopFollowing()
   if (ass) disposeAssRenderer(ass)
   if (pgs) disposePgsRenderer(pgs)
   if (ass || pgs) clearAssCanvas(subtitleCanvas())
@@ -146,9 +149,13 @@ export const tick = (seconds) => {
   }
 }
 
-// Playing lets the ASS worker run its own clock between ticks, so animated lines move smoothly.
-export const setPaused = (paused, seconds) => {
-  if (ass && ass.setIsPaused) ass.setIsPaused(paused, Math.max(0, seconds))
+// While playing, the ASS track reads the player's clock between ticks too, so animated lines move
+// smoothly. readSeconds returns null while the player has no position.
+export const setPaused = (paused, seconds, readSeconds) => {
+  stopFollowing()
+  if (!ass) return
+  if (paused) ass.setIsPaused(true, Math.max(0, seconds))
+  else stopFollowing = followAssClock(ass, readSeconds, seconds)
 }
 
 // The ASS track's lines, for the offset strip's timeline.
