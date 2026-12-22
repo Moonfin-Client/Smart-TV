@@ -179,14 +179,14 @@ const selectorRow = (d, { id, row, x, y, w, label, value, focusId }) => {
   d.rect(x, y, w, h, dp(8), '#00000000', 1, d.t.accentA(0.33))
   if (on) d.rect(x - 1, y - 1, w + 2, h + 2, dp(8), '#00000000', 3, d.t.focus)
   const inner = w - 2 - 2 * dp(12)
-  const labelW = textWidth(label, ROW_TEXT) + ROW_LS * label.length
+  const labelW = textWidth(label, ROW_TEXT) + ROW_LS * spacedLength(label)
   const free = Math.max(0, inner - labelW - dp(32))
   const endX = x + 1 + dp(12) + labelW + free / 2
   const endW = dp(32) + free / 2
   const midY = y + h / 2
   d.text(x + 1 + dp(12), midY - ROW_LH / 2, label, ROW_TEXT, 'regular', d.t.os(0.54), ROW_LH, { ls: ROW_LS })
   const valueMax = Math.max(0, endW - dp(24) - dp(8))
-  const valueW = Math.min(valueMax, textWidth(value, ROW_TEXT) + ROW_LS * String(value).length)
+  const valueW = Math.min(valueMax, textWidth(value, ROW_TEXT) + ROW_LS * spacedLength(value))
   d.text(endX, midY - ROW_LH / 2, value, ROW_TEXT, 'regular', d.t.onSurface, ROW_LH, { ls: ROW_LS, maxw: valueMax })
   d.icon(endX + valueW + dp(8), midY - dp(12), dp(24), 'arrowDropDown', d.t.os(0.54))
   d.focus(id, row, x, y, w, h)
@@ -202,7 +202,7 @@ const dialogButton = (d, { id, row, x, y, w, label, icon, primary, primaryColor,
   d.rect(x, y, w, h, dp(10), fill)
   if (focusId === id) d.rect(x, y, w, h, dp(10), '#00000000', 3, d.t.focus)
   const size = dp(15)
-  const lw = textWidth(label, size, 'bold') + dp(0.25) * label.length
+  const lw = textWidth(label, size, 'bold') + dp(0.25) * spacedLength(label)
   const iw = icon ? dp(18) + dp(8) : 0
   const lx = x + (w - lw - iw) / 2
   // A primary button keeps white on its own fill; the others write in the panel's text color.
@@ -248,7 +248,7 @@ const seasonChips = (d, { x, y, w, chips, focusId, firstRow }) => {
   let row = firstRow
   chips.forEach((c, i) => {
     const check = c.available ? dp(14) + dp(6) : 0
-    const cw = 2 * dp(14) + check + textWidth(c.label, size) + ROW_LS * c.label.length
+    const cw = 2 * dp(14) + check + textWidth(c.label, size) + ROW_LS * spacedLength(c.label)
     if (i > 0 && cx + cw > x + w) {
       cx = x + dp(8)
       cy += h + dp(8)
@@ -294,7 +294,7 @@ const matchCard = (d, { id, row, x, y, w, match, selected, focusId }) => {
   const overview = match.overview ? wrapText(match.overview, dp(12), 'regular', tw, ROW_LS) : []
   if (overview.length > 2) {
     let cut = overview[1]
-    while (cut && textWidth(`${cut}…`, dp(12)) + ROW_LS * (cut.length + 1) > tw) cut = cut.slice(0, -1)
+    while (cut && textWidth(`${cut}…`, dp(12)) + ROW_LS * spacedLength(`${cut}…`) > tw) cut = cut.slice(0, -1)
     overview.splice(1, overview.length - 1, `${cut.replace(/\s+$/, '')}…`)
   }
   const textH = (match.year > 0 ? yearLh : 0) + titleLh + (overview.length ? dp(4) + overview.length * yearLh : 0)

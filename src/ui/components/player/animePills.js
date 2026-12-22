@@ -2,6 +2,7 @@
 import $L from '../../../services/i18n.js'
 import { animeLabelStyle, areAnimeMarkersEnabled, fetchSeriesMarkers, markerForEpisode } from '../../../services/animeMarkersApi.js'
 import { textWidth } from './look.js'
+import { spacedLength } from '../../letterSpacing.js'
 
 // Each tone's text, fill and border.
 const TONES = {
@@ -39,9 +40,9 @@ export const markerPills = (marker, audio, compact, large) => {
   if (a) list.push({ key: 'audio', label: $L(animeLabelStyle() === 'short' ? a[1] : a[0]), tone: a[2] })
   return list.map((p) => {
     const [text, fill, border] = TONES[p.tone]
-    const w = compact ? textWidth(p.label, 13, 'bold') + 0.2 * p.label.length + 20
-      : large ? textWidth(p.label, 19, 'bold') + 0.2 * p.label.length + 30
-        : textWidth(p.label, 15, 'bold') + 0.2 * p.label.length + 24
+    const w = compact ? textWidth(p.label, 13, 'bold') + 0.2 * spacedLength(p.label) + 20
+      : large ? textWidth(p.label, 19, 'bold') + 0.2 * spacedLength(p.label) + 30
+        : textWidth(p.label, 15, 'bold') + 0.2 * spacedLength(p.label) + 24
     return { key: p.key, label: p.label, w, text, fill, border, color: border.slice(0, 7) }
   })
 }
