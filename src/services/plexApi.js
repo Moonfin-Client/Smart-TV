@@ -505,7 +505,8 @@ export const createPlexApi = ({getBaseUrl, getToken, getUserId, getDeviceInfo, g
 		const maybeCollection = underItem && !filtered;
 		const known = maybeCollection && collectionPaths[path];
 		let result = known ? {} : await container(path, query);
-		if (maybeCollection && !holdsItems(result)) {
+		// After a server switch the same id is another server's item.
+		if (maybeCollection && !holdsItems(result) && here() === state) {
 			// Items dropped here would throw off Plex's pages and total, so those lists are read whole.
 			const whole = leaves || unplayed;
 			const collection = await container(`/library/collections/${parent}/children`, whole ? {includeGuids: query.includeGuids} : query).catch((err) => {

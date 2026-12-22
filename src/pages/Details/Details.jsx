@@ -1337,7 +1337,9 @@ export default function Details(props) {
       const at = list.indexOf(it)
       playlist = { canManage: list.every((x) => x.PlaylistItemId), canRemove: true, first: at <= 0, last: at >= list.length - 1 }
     }
-    modal('openItemMenu', it, { isAdmin, playlist, collection: t === 'BoxSet' && cell.kind === 'card' ? m.item : null })
+    // A Plex smart collection fills itself from its filters, so nothing can be taken out of it.
+    const collection = t === 'BoxSet' && !m.item._smart && cell.kind === 'card' ? m.item : null
+    modal('openItemMenu', it, { isAdmin, playlist, collection })
   }
   // A menu's Play opens the title under the player. A playlist's own rows play where they are.
   const playCard = (it, fromStart) => {

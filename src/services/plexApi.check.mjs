@@ -160,6 +160,13 @@ assert.deepEqual(asked, ['/library/collections/70/children'], 'and is asked for 
 await apiFor('user-2').getItems({ ParentId: '70' })
 assert.equal(asked[1], '/library/metadata/70/children', 'each account finds its own collections')
 
+itemRoutes('69', nothing, nothing, films)
+asked.length = 0
+const switched = switching.getItems({ ParentId: '69' })
+signedIn = 'user-1'
+await switched
+assert.deepEqual(asked, ['/library/metadata/69/children'], "a switch during the read doesn't send the id to the next server")
+
 itemRoutes('71', films, nothing, films)
 assert.deepEqual(names(await askedFor({ ParentId: '71' })), ['Alien', 'Brazil', 'Contact'])
 assert.deepEqual(asked, ['/library/metadata/71/children'], 'a regular collection takes one request')
