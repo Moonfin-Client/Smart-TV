@@ -1125,8 +1125,11 @@ export default function Player(props) {
     selectSubtitle(choice.index, true)
   }
 
-  const setBitmapSubsPaused = (paused) =>
-    bitmapSubs.setPaused(paused, my.pos - my.subDelay, () => (engine.hasPosition() ? engine.currentTime() - my.subDelay : null))
+  const readSubtitleTime = () => (engine.hasPosition() ? engine.currentTime() - my.subDelay : null)
+  const setBitmapSubsPaused = (paused) => {
+    const now = readSubtitleTime()
+    bitmapSubs.setPaused(paused, now === null ? my.pos - my.subDelay : now, readSubtitleTime)
+  }
 
   function onTime(t) {
     my.pos = t
@@ -3228,6 +3231,11 @@ export default function Player(props) {
         playback.reportProgress(posTicks(), { isPaused: false, eventName: 'unpause' })
         checkSiloToken()
       }
+    }),
+    engine.on('seeking', () => bitmapSubs.hideForSeek()),
+    engine.on('seeked', () => {
+      const now = readSubtitleTime()
+      if (now !== null) bitmapSubs.showAt(now)
     }),
     engine.on('paused', () => {
       s.paused = true

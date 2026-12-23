@@ -63,6 +63,8 @@ let tz = null
 let tzTracks = null
 let avPaused = false
 let avTime = 0
+// Whether avTime was reported by the open stream, since its last seek.
+let avReported = false
 let avDuration = 0
 let ended = false
 // Each open counts up, so a listener or timer left from the last stream does nothing.
@@ -313,7 +315,11 @@ const videoEvents = {
     playing()
   },
   pause: () => paused(),
-  seeking: () => (playedSinceSeek = false),
+  seeking: () => {
+    playedSinceSeek = false
+    emit('seeking')
+  },
+  seeked: () => emit('seeked'),
   waiting: () => {
     // The first load and a seek wait too, and a seek made while paused waits again as it plays, so a
     // stall only counts once it has played since the open or the last seek.
@@ -361,6 +367,8 @@ const openVideo = async (o) => {
   }
   mountVideo()
   unbindVideo()
+  // The last stream's element can still have ticked since open() cleared it.
+  lastTick = null
   bindVideo()
   video.autoplay = !o.hold
   video.muted = false
@@ -697,6 +705,7 @@ const openAvplay = async (o) => {
       pausedError = null
       const streamMs = Number(ms) || 0
       avTime = streamMs / 1000 + line.offset
+      avReported = true
       if (!moved && tz.avplayGetState() === 'PLAYING') {
         const advanced = avLastMs != null && streamMs > avLastMs
         avLastMs = streamMs
@@ -814,12 +823,15 @@ export const open = async (opts) => {
   dropPlayOnSeeked()
   lastOpts = opts
   seekWatch = null
+  // The picture goes until the new stream gets to where it starts.
+  emit('seeking')
   holding = !!opts.hold
   heldPlay = null
   ended = false
   moved = false
   playedSinceSeek = false
   lastTick = null
+  avReported = false
   timedOut = false
   lastError = null
   pausedError = null
@@ -950,9 +962,12 @@ export const toggle = () => (isPaused() ? play() : pause())
 
 export const currentTime = () => (mode === 'avplay' ? avTime : videoTime())
 
-// Whether currentTime is the title's position. The <video> element reads the file's start until a
-// resume lands.
-export const hasPosition = () => mode === 'avplay' || lastTick != null
+// Whether currentTime is the position of the picture on screen. It isn't until the stream has reported
+// one, while a seek is on its way, or when a seek landed on the stream's end by mistake.
+export const hasPosition = () => {
+  if (mode === 'avplay') return avReported
+  return !!video && lastTick != null && !video.seeking && !landedOnEnd(video.currentTime)
+}
 
 export const duration = () => (mode === 'avplay' ? avDuration : videoDuration())
 
@@ -1035,6 +1050,7 @@ export const seek = async (seconds) => {
   const to = Math.max(0, seconds)
   if (mode === 'avplay') {
     avTime = to
+    avReported = false
     if (line.viaServer) return viaServer(to)
     avSeekAt = Date.now()
     await tz.avplaySeek(avStreamMs(to * 1000))

@@ -1,7 +1,7 @@
 // Copies the ASS (libass-wasm) worker and its files into public/, so they land next to index.html
-// in the build, which is where src/utils/assRenderer.js asks for them. Run it after npm install. The
+// in the build, which is where src/utils/assRenderer.js asks for them, and gives the worker the player's clock. Run it after npm install. The
 // ASS fallback font is the app's own Roboto. libpgs needs no worker, since it runs on the main thread.
-import { copyFileSync } from 'node:fs'
+import { appendFileSync, copyFileSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -17,4 +17,6 @@ const ASSETS = [
 ]
 
 for (const [src, name] of ASSETS) copyFileSync(src, join(root, 'public', name))
+const clock = readFileSync(join(root, 'scripts', 'ass-worker-clock.js'), 'utf8')
+for (const name of ['subtitles-octopus-worker.js', 'subtitles-octopus-worker-legacy.js']) appendFileSync(join(root, 'public', name), `\n${clock}`)
 console.log(`[subtitle-assets] copied ${ASSETS.length} files to public/`)

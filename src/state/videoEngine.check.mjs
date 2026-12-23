@@ -193,7 +193,9 @@ globalThis.__platform = 'tizen'
   await wait(50)
   assert.deepEqual(named('cue').at(-1), ['cue', ''])
   // Time moving is what says it plays.
+  assert.equal(engine.hasPosition(), false, 'no position before AVPlay reports one')
   av.listener.oncurrentplaytime(60000)
+  assert.equal(engine.hasPosition(), true)
   av.listener.oncurrentplaytime(60500)
   assert.equal(named('playing').length, 1)
   assert.equal(engine.hasMoved(), true)
@@ -201,6 +203,7 @@ globalThis.__platform = 'tizen'
   // A seek's flush drops the native selection, and the post-seek hook puts it back.
   av.calls.length = 0
   await engine.seek(120)
+  assert.equal(engine.hasPosition(), false, 'a seek has no position until AVPlay reports from there')
   await wait(10)
   assert.deepEqual(av.calls.filter((c) => c[0] === 'select'), [['select', 'TEXT', 4]])
   // Audio switches in AVPlay, by its own index.
@@ -662,7 +665,10 @@ for (const [tracks, mustApply, afterReload, mismatch] of [
   v.fire('waiting')
   assert.equal(engine.playbackStats().rebuffers, 0)
   v.fire('playing')
+  v.fire('timeupdate')
+  assert.equal(engine.hasPosition(), true)
   v.seeking = true
+  assert.equal(engine.hasPosition(), false, 'the target is not on screen until the seek lands')
   v.currentTime = 12
   v.fire('seeking')
   v.fire('waiting')
@@ -751,9 +757,13 @@ for (const [tracks, mustApply, afterReload, mismatch] of [
   await engine.open({ url: 'http://s/master.m3u8', mimeType: 'application/x-mpegURL', playMethod: 'Transcode', startSeconds: 4496 })
   assert.equal(v.src, 'http://s/master.m3u8#t=4496')
   v.fire('timeupdate')
+  assert.equal(engine.hasPosition(), false, 'the update a resume lands on still reads the start')
+  v.fire('timeupdate')
+  assert.equal(engine.hasPosition(), true)
   events.length = 0
   engine.seek(4470)
   v.currentTime = 10709
+  assert.equal(engine.hasPosition(), false, "the end isn't the position")
   v.fire('timeupdate')
   await wait(5)
   assert.equal(v.src, 'http://s/master.m3u8#t=4470', 'opened again at the target')
@@ -771,6 +781,20 @@ for (const [tracks, mustApply, afterReload, mismatch] of [
   v.currentTime = 10709
   v.fire('ended')
   assert.equal(engine.hasEnded(), true)
+  await engine.stop()
+}
+{
+  // The last stream's element still ticks while the next one waits to load, which isn't the next one's position.
+  const v = makeVideo()
+  globalThis.__video = v
+  await engine.open({ url: 'http://s/a.mp4', playMethod: 'DirectPlay' })
+  v.currentTime = 50
+  v.fire('timeupdate')
+  const opening = engine.open({ url: 'http://s/b.mp4', playMethod: 'DirectPlay', startSeconds: 600, startDelayMs: 20 })
+  await wait(5)
+  v.fire('timeupdate')
+  await opening
+  assert.equal(engine.hasPosition(), false)
   await engine.stop()
 }
 console.log('videoEngine ok')
