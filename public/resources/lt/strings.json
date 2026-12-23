@@ -1973,5 +1973,16 @@
     "Playback Error": "Atkūrimo klaida",
     "Playback Quality": "Atkūrimo kokybė",
     "Playback failed.": "Nepavyko atkurti.",
-    "Playback was aborted.": "Atkūrimas buvo atšauktas."
+    "Playback was aborted.": "Atkūrimas buvo atšauktas.",
+    "Retro games with synced saves": "Retro žaidimai su sinchronizuotais išsaugojimais",
+    "No games found.": "Žaidimų nerasta.",
+    "Game not found.": "Žaidimas nerastas.",
+    "Game file not found.": "Žaidimo failas nerastas.",
+    "Failed to load games": "Nepavyko įkelti žaidimų",
+    "No message banners while a video or game is playing": "Jokių pranešimų juostų, kai rodomas vaizdo įrašas arba žaidžiamas žaidimas",
+    "Could not start this game on this device.": "Šiame įrenginyje nepavyko paleisti šio žaidimo.",
+    "Link your RomM account so you see the games it has and your saves go to RomM.": "Susiekite savo RomM paskyrą, kad matytumėte joje esančius žaidimus ir kad jūsų išsaugojimai būtų siunčiami į RomM.",
+    "Play and save games with your RomM account": "Žaiskite ir išsaugokite žaidimus naudodami savo RomM paskyrą",
+    "This game is too large to run on this TV.": "Šis žaidimas yra per didelis, kad veiktų šiame televizoriuje.",
+    "Back to the arcade": "Atgal į žaidimų automatų salę"
 }
