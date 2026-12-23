@@ -513,13 +513,16 @@ onSiloTokensRotated(changesAccounts(async (session, previousToken) => {
 // Silo refused the refresh because the password changed or the account's sessions were signed
 // out. The login was the whole household's, so every saved profile of the account goes, and
 // sign-in opens for it with the name filled in.
-onSiloSessionEnded(changesAccounts(async (session) => {
+onSiloSessionEnded((session) => {
   if (jellyfinApi.getServerType() !== 'silo' || siloServerKey(jellyfinApi.getServerUrl()) !== session.server) return
   console.warn('[auth] Silo refused the session refresh, sign-in needed')
   const token = jellyfinApi.getApiKey()
   const userId = jellyfinApi.getUserId()
   const signedIn = !!(store() && store().authenticated)
   jellyfinApi.setAuth(null, null)
+  return forgetEndedLogin(session, { token, userId, signedIn })
+})
+const forgetEndedLogin = changesAccounts(async (session, { token, userId, signedIn }) => {
   try {
     const saved = (await multiServerManager.getAllServersArray()).filter(
       (e) => e.serverType === 'silo' && siloServerKey(e.url) === session.server
@@ -544,4 +547,4 @@ onSiloSessionEnded(changesAccounts(async (session) => {
     leaveSession()
     if (signedIn) router.to('/login', {}, { inHistory: false })
   }
-}))
+})

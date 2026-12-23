@@ -46,7 +46,8 @@ const STUBS = {
   'services/userDataSync.js': noop(['bindTo', 'reset']),
   'services/remoteControl.js': noop(['bindTo', 'reset']) + '\nexport const runPlayerCommand = async () => {}',
   'services/plexTv.js': `export const bestPlexAddress = async (e) => e.url`,
-  'services/siloSession.js': noop(['onSiloSessionEnded', 'onSiloTokensRotated']) + `
+  'services/siloSession.js': noop(['onSiloTokensRotated']) + `
+    export const onSiloSessionEnded = (listener) => { globalThis.__endLogin = listener }
     export const siloServerKey = (u) => u
     export const loadSiloSessions = async () => { globalThis.__sessionsLoaded = true }
     export const siloSessionFor = (server, token) => (globalThis.__siloSessions || []).find((s) => s.server === server && (s.tokens.accessToken === token || s.aliases.includes(token))) || null`,
@@ -58,7 +59,7 @@ const STUBS = {
   'state/shell/access.js': noop(['stopAccess']),
   'state/serverEvents.js': noop(['stopServerEvents']),
   'state/serverThemes.js': `export const hydrateServerThemes = async (url) => { globalThis.__hydrated = url }`,
-  'app/router.js': `export const router = {}`,
+  'app/router.js': `export const router = { to: () => {} }`,
 }
 
 registerHooks({
@@ -527,6 +528,21 @@ await test('Silo profiles read during Sign Out are not saved', async () => {
   assert.equal(await reread(ids.silo, now), false)
   release()
   await out
+  assert.deepEqual(await savedUsers(), ['jf', 'other'])
+})
+
+await test('A login Silo ended during a save goes even when another server is opened meanwhile', async () => {
+  const ids = await seed()
+  await signInAs(ids.silo, 'main')
+  const api = await import('../services/jellyfinApi.js')
+  const { siloServerKey } = await import('../services/siloSession.js')
+  const release = held('__saveGate')
+  const read = reread(ids.silo, now)
+  await later()
+  const ended = globalThis.__endLogin({ server: siloServerKey(api.getServerUrl()), accountId: 'acct-a' })
+  api.setServer('http://elsewhere.test')
+  release()
+  await Promise.all([read, ended])
   assert.deepEqual(await savedUsers(), ['jf', 'other'])
 })
 
