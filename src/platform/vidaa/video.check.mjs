@@ -30,7 +30,7 @@ registerHooks({
   },
 })
 console.log = () => {}
-const { isAudioStreamPlayable, getPlayMethod } = await import('./video.js')
+const { isAudioStreamPlayable, isVideoAudioPlayable, getPlayMethod } = await import('./video.js')
 const { clearCapabilitiesCache, getDeviceCapabilities, getJellyfinDeviceProfile, resolvePassthroughSettings } = await import('./deviceProfile.js')
 
 const caps = { hevc: true, hdr10: true, ac3: true, eac3: true, dts: true, truehd: true }
@@ -71,8 +71,8 @@ assert.equal(getPlayMethod(film, caps, {}, { dtsPassthrough: false }), 'Transcod
 assert.equal(resolvePassthroughSettings({ passthroughSettings: { dtsPassthrough: false } }).dtsPassthrough, false)
 assert.equal(resolvePassthroughSettings({}).dtsPassthrough, true)
 
-// VidaApp's local Web runtime advertises the regular audio profile. A saved
-// passthrough preference cannot enable an unverified HD codec there.
+// VidaApp's local Web runtime uses the regular audio profile by default.
+// The generic passthrough settings are separate from the MKV opt-ins.
 globalThis.window = {location: {protocol: 'pkgapp:'}, screen: {width: 1920, height: 1080}}
 globalThis.document = {createElement: () => ({canPlayType: (type) => type.includes('ac-3') ? 'probably' : ''})}
 clearCapabilitiesCache()
@@ -85,8 +85,22 @@ const localProfile = await getJellyfinDeviceProfile({passthroughSettings: {trueh
 const mkvAudio = localProfile.DirectPlayProfiles.find((p) => p.Container === 'mkv').AudioCodec.split(',')
 assert.ok(mkvAudio.includes('ac3'))
 assert.ok(!mkvAudio.includes('truehd') && !mkvAudio.includes('dts'))
+const optedIn = {vidaaTruehd: true, vidaaDts: true}
+const enabled = await getJellyfinDeviceProfile({passthroughSettings: optedIn})
+const enabledMkv = enabled.DirectPlayProfiles.find((p) => p.Container === 'mkv').AudioCodec.split(',')
+assert.ok(['truehd', 'dts', 'dca', 'dtshd', 'dts-hd'].every((codec) => enabledMkv.includes(codec)))
+assert.ok(!enabled.DirectPlayProfiles.find((p) => p.Container === 'mp4,m4v').AudioCodec.includes('truehd'))
+assert.ok(!enabled.TranscodingProfiles.some((p) => p.AudioCodec.includes('truehd')))
+assert.equal(isVideoAudioPlayable(audio('truehd'), local, optedIn, 'mkv'), true)
+assert.equal(isVideoAudioPlayable(audio('dts'), local, {vidaaTruehd: true}, 'mkv'), false)
+assert.equal(isVideoAudioPlayable(audio('truehd'), local, {vidaaDts: true}, 'mkv'), false)
+assert.equal(isVideoAudioPlayable(audio('truehd'), local, optedIn, 'mp4'), false)
+assert.equal(isAudioStreamPlayable(audio('truehd'), local, optedIn), false)
+assert.equal(isVideoAudioPlayable(audio('truehd'), local, {...optedIn, passthroughEnabled: false}, 'mkv'), false)
 window.location.protocol = 'http:'
 clearCapabilitiesCache()
 assert.equal((await getDeviceCapabilities()).truehd, true, 'the opkg runtime keeps its audio profile')
+const rootedProfile = await getJellyfinDeviceProfile({passthroughSettings: optedIn})
+assert.ok(!rootedProfile.DirectPlayProfiles.find((p) => p.Container === 'mkv').AudioCodec.split(',').includes('dtshd'))
 
 console.info('vidaa video ok')

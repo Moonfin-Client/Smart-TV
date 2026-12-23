@@ -17,7 +17,7 @@ import {withPlexToken} from '../utils/plexUrls';
 import {parseSubtitleText} from '../utils/subtitleText';
 import {corsFreeFetch} from './secureFetch';
 import {isTizen, isVidaa} from '../platform';
-import {deliveredAudioIndex, directDvProfile, isProgressiveMkv, mkvAt, newMkvSessionId} from '../platform/vidaa/mkv.js';
+import {deliveredAudioIndex, directDvProfile, isProgressiveMkv, mkvAt, newMkvSessionId, originalAudioRequest, originalAudioSource} from '../platform/vidaa/mkv.js';
 import {siloEndedOnServer} from './siloPlayback';
 import {growingEmbyRecordingHls} from '../utils/growingRecording';
 
@@ -241,7 +241,9 @@ const getPlaybackAudioSettings = async (options = {}, preloadedSettings = null) 
 		eac3Passthrough: claim(options.eac3Passthrough, stored.eac3Passthrough, DEFAULT_PASSTHROUGH_SETTINGS.eac3Passthrough),
 		dtsPassthrough: claim(options.dtsPassthrough, stored.dtsPassthrough, DEFAULT_PASSTHROUGH_SETTINGS.dtsPassthrough),
 		dtshdPassthrough: claim(options.dtshdPassthrough, stored.dtshdPassthrough, DEFAULT_PASSTHROUGH_SETTINGS.dtshdPassthrough),
-		truehdPassthrough: claim(options.truehdPassthrough, stored.truehdPassthrough, DEFAULT_PASSTHROUGH_SETTINGS.truehdPassthrough)
+		truehdPassthrough: claim(options.truehdPassthrough, stored.truehdPassthrough, DEFAULT_PASSTHROUGH_SETTINGS.truehdPassthrough),
+		vidaaTruehd: stored.vidaaTruehd === true && !transcodesAudioCodec(stored, 'truehd'),
+		vidaaDts: stored.vidaaDts === true && !transcodesAudioCodec(stored, 'dts')
 	};
 };
 
@@ -885,11 +887,13 @@ export const getPlaybackInfo = async (itemId, options = {}) => {
 
 	const vidaaVideo = isVidaa() && serverType === 'jellyfin' && !isLiveTV && !mediaSource.LiveStreamId &&
 		mediaSource.MediaStreams?.some((stream) => stream.Type === 'Video');
-	if (vidaaVideo && enableDirectPlay && !options.forceDirectPlay && !options.deviceProfile) {
-		const directProfile = directDvProfile({
+	let copiedVidaaAudio = false;
+	if (vidaaVideo && !options.forceDirectPlay && !options.deviceProfile) {
+		const mkvOptions = {
 			source: mediaSource, caps: capabilities, settings: storedSettings, playable: playableAudio,
 			audioIndex: audioStreamIndex, subtitleIndex: sentSubtitleStreamIndex, maxBitrate, profile: deviceProfile
-		});
+		};
+		const directProfile = enableDirectPlay ? directDvProfile(mkvOptions) : null;
 		if (directProfile) {
 			try {
 				const response = await api.getPlaybackInfo(itemId, {
@@ -906,6 +910,32 @@ export const getPlaybackInfo = async (itemId, options = {}) => {
 				}
 			} catch {
 				console.warn('[playback] VIDAA Dolby Vision original unavailable');
+			}
+		}
+		// If the original file failed, a fresh MKV carrying just the selected
+		// track can still work. A rejected remux goes through the normal fallback.
+		const retryMkv = directRefused && playing?.mediaSource?.vidaaOriginal && playing.allowDirectStream &&
+			options.enableDirectStream !== false;
+		if ((enableDirectStream || retryMkv) && playMethod !== PlayMethod.DirectPlay) {
+			const request = originalAudioRequest(mkvOptions, passthroughSettings);
+			if (request) {
+				try {
+					const response = await api.getPlaybackInfo(itemId, {
+						...request, MaxStreamingBitrate: maxBitrate, StartTimeTicks: requestedStartTime,
+						SubtitleStreamIndex: sentSubtitleStreamIndex ?? -1
+					});
+					const copy = originalAudioSource(response, request);
+					if (copy) {
+						mediaSource = {...copy, RunTimeTicks: copy.RunTimeTicks || mediaSource.RunTimeTicks,
+							DefaultSubtitleStreamIndex: mediaSource.DefaultSubtitleStreamIndex};
+						audioStreamIndex = request.AudioStreamIndex;
+						playbackInfo = response;
+						playMethod = PlayMethod.DirectStream;
+						copiedVidaaAudio = true;
+					}
+				} catch {
+					console.warn('[playback] VIDAA MKV audio copy unavailable');
+				}
 			}
 		}
 	}
@@ -980,7 +1010,7 @@ export const getPlaybackInfo = async (itemId, options = {}) => {
 		subtitleStreamIndex: requestedSubtitleStreamIndex,
 		maxBitrate: options.maxBitrate,
 		allowDirectPlay,
-		allowDirectStream,
+		allowDirectStream: allowDirectStream || copiedVidaaAudio,
 		serverCredentials: creds
 	});
 
@@ -1036,6 +1066,7 @@ export const getPlaybackInfo = async (itemId, options = {}) => {
 		selectedAudioStreamIndex: audioStreamIndex ?? mediaSource.DefaultAudioStreamIndex,
 		vidaaServerStream,
 		vidaaMkv,
+		vidaaMkvAudioCopy: copiedVidaaAudio,
 		defaultSubtitleStreamIndex: mediaSource.DefaultSubtitleStreamIndex,
 		startPositionTicks: requestedStartTime
 	};
@@ -1775,7 +1806,8 @@ export const canPlayAudioStreamNatively = async (stream, options = {}) => {
 	if (!stream) return false;
 	const capabilities = currentSession?.capabilities || await getDeviceCapabilities(options);
 	const passthroughSettings = await getPlaybackAudioSettings(options);
-	return isVideoAudioPlayable(stream, capabilities, passthroughSettings);
+	const container = capabilities?.localPackage ? currentSession?.mediaSource?.Container : undefined;
+	return isVideoAudioPlayable(stream, capabilities, passthroughSettings, container);
 };
 
 // For a native track switch, which needs no reload.

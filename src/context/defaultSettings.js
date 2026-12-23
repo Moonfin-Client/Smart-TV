@@ -5,6 +5,8 @@ export const defaultSettings = {
 	preferTranscode: false,
 	forceDirectPlay: false,
 	vidaaDolbyVisionDirectPlay: false,
+	vidaaTruehd: false,
+	vidaaDts: false,
 	experimentalTruehd: false,
 	maxBitrate: 0,
 	audioLanguage: '',

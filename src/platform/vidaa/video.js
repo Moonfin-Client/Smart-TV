@@ -6,8 +6,10 @@
 // goes to the TV's media engine, and anything else the profile can't take is
 // remuxed by the server to fMP4 HLS for hls.js.
 import {videoRangeTypeOf} from '@moonfin/app/src/utils/videoRange';
+import {isMatroskaContainer} from '@moonfin/app/src/utils/subtitleCodecs';
 import {getSharedVideoElement as sharedVideoElement} from '@moonfin/platform-webos/video';
 import {DEFAULT_PASSTHROUGH_SETTINGS, MAX_BITRATE} from './deviceProfile';
+import {getOptInMkvAudioCodecs} from './mkv';
 
 export {
 	getMimeType,
@@ -54,6 +56,11 @@ export const isAudioStreamPlayable = (stream, capabilities, passthroughOptions =
 	return !codec || getSupportedAudioCodecs(capabilities, passthroughOptions).includes(codec);
 };
 
+export const isVideoAudioPlayable = (stream, capabilities, passthroughOptions = {}, container) =>
+	isAudioStreamPlayable(stream, capabilities, passthroughOptions) ||
+	(capabilities.localPackage === true && isMatroskaContainer(container) &&
+		getOptInMkvAudioCodecs(passthroughOptions).includes(stream?.Codec?.toLowerCase()));
+
 const VIDEO_CONTAINERS = ['mp4', 'm4v', 'mov', 'webm', 'mkv', 'matroska'];
 const AUDIO_CONTAINERS = ['mp3', 'aac', 'm4a', 'm4b', 'flac', 'ogg', 'oga', 'opus', 'wav', 'webma'];
 
@@ -83,8 +90,9 @@ export const getPlayMethod = (mediaSource, capabilities, options = {}, passthrou
 	const videoStream = streams.find((stream) => stream.Type === 'Video');
 	const audioStreams = streams.filter((stream) => stream.Type === 'Audio');
 
-	const audioOk = audioStreams.length === 0 ||
-		audioStreams.some((stream) => isAudioStreamPlayable(stream, capabilities, passthroughOptions));
+	const audioOk = audioStreams.length === 0 || audioStreams.some((stream) => videoStream
+		? isVideoAudioPlayable(stream, capabilities, passthroughOptions, container)
+		: isAudioStreamPlayable(stream, capabilities, passthroughOptions));
 
 	if (!videoStream) {
 		const audioContainerOk = !container || containerParts.some((part) => AUDIO_CONTAINERS.includes(part));

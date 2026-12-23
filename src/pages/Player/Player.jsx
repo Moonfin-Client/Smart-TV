@@ -805,6 +805,12 @@ export default function Player(props) {
         if (!fallback || !fallback.url) throw e
         info = fallback
         my.info = info
+        if (info.vidaaMkvAudioCopy) my.triedTranscode = false
+        if (info.vidaaServerStream) {
+          my.audioIndex = info.selectedAudioStreamIndex
+          s.audioAt = my.audioIndex
+          s.audioCount = info.audioStreams.length
+        }
         // The transcode carries only the chosen audio and no embedded subtitles, so the subtitle is drawn here or burnt in.
         if (choice) choice = (info.subtitleStreams || []).find((x) => x.index === choice.index) || choice
         if (choice && choice.isBurnIn) my.burnIn = choice.index
@@ -2957,7 +2963,7 @@ export default function Player(props) {
       tizen,
       paused: s.paused,
       elementPaused: engine.elementPaused(),
-      openingVidaaOriginal: !!source?.vidaaOriginal && !engine.hasMoved(),
+      openingVidaaMkv: !!(source?.vidaaOriginal || info.vidaaMkvAudioCopy) && !engine.hasMoved(),
       readyState: engine.readyState(),
       startTimedOut: engine.startTimedOut(),
       isLive: s.isLive,
@@ -3002,7 +3008,8 @@ export default function Player(props) {
         if ((await reloadHere()) !== false) return
       }
       if (step.step === 'reopen' || step.step === 'transcode') {
-        if (await fallbackStream(tizen, false)) return
+        const vidaaOriginal = source?.vidaaOriginal && session?.capabilities?.localPackage
+        if (await fallbackStream(tizen || vidaaOriginal, false)) return
       } else if (step.step === 'h264') {
         if (!step.tier2) my.hlsRetries++
         if (await fallbackStream(false, true)) return
@@ -3045,6 +3052,7 @@ export default function Player(props) {
       stereoUpmixEnabled: st.stereoUpmixEnabled,
     })
     if (gone || !info || !info.url) return false
+    if (info.vidaaMkvAudioCopy) my.triedTranscode = false
     if (h264) my.forceHlsJs = true
     // A transcode carries no embedded tracks, so a native subtitle is drawn here from now on.
     if (my.nativeSub) {

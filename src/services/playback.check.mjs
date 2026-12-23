@@ -18,8 +18,15 @@ const STUBS = {
     export const api = {
       getPlaybackInfo: async (_id, body) => {
         state.profile = body.DeviceProfile
+        let source = state.source
+        if (body.AllowAudioStreamCopy && body.EnableTranscoding === false) {
+          state.copyRequest = body
+          source = state.copySource || source
+        } else if (body.EnableDirectPlay && body.EnableDirectStream === false && body.EnableTranscoding === false) {
+          source = state.originalSource || source
+        }
         return { PlaySessionId: 'p' + ++state.plays, MediaSources: [
-          state.source || { Id: 'm', LiveStreamId: state.stream, SupportsDirectPlay: true, Container: 'ts', MediaStreams: state.streams || [] }] }
+          source || { Id: 'm', LiveStreamId: state.stream, SupportsDirectPlay: true, Container: 'ts', MediaStreams: state.streams || [] }] }
       },
       reportPlaybackStart: report('start'),
       reportPlaybackProgress: report('progress'),
@@ -35,7 +42,7 @@ const STUBS = {
     export const getTokenParam = () => 'ApiKey'
     export const getAuthHeader = () => ''
     export const getAuthHeaderFor = () => ''`,
-  'services/deviceProfile.js': `export const getDeviceProfile = async () => ({})
+  'services/deviceProfile.js': `export const getDeviceProfile = async () => globalThis.__state.deviceProfile || ({})
     export const getDeviceCapabilities = async () => globalThis.__state.capabilities || ({})`,
   'services/video.js': `export const getPlayMethod = () => globalThis.__state.source?.SupportsDirectStream ? 'DirectStream' : 'DirectPlay'
     export const getMimeType = (container) => ({mkv: 'video/x-matroska', mp4: 'video/mp4'})[container] || 'video/mp2t'
@@ -43,7 +50,7 @@ const STUBS = {
     export const isVideoAudioPlayable = () => true
     export const canRenderEmbeddedPgsInBand = () => false
     export const rendersSubtitleInHost = () => false`,
-  'services/storage.js': `export const getFromStorage = async () => null`,
+  'services/storage.js': `export const getFromStorage = async (key) => key === 'settings' ? globalThis.__state.settings : null`,
   'services/serverLogger.js': `export const serverLogger = { playback() {} }`,
   'services/systemVolume.js': `export const getVolumeState = async () => null
     export const lastVolumeState = () => null`,
@@ -282,5 +289,59 @@ for (const [container, mimeType, range, codec] of [
   assert.equal((await movie()).mimeType, mimeType)
   delete state.capabilities
 }
+
+// A saved VidaApp opt-in requests an MKV copy of the explicitly selected track.
+playback.discardCurrentSession()
+state.capabilities = {mkv: true, localPackage: true}
+state.settings = {vidaaDts: true}
+state.deviceProfile = {
+  DirectPlayProfiles: [{Type: 'Video', Container: 'mkv', VideoCodec: 'hevc', AudioCodec: 'ac3,dts'}],
+  TranscodingProfiles: [{Container: 'mp4', Protocol: 'hls'}],
+}
+state.source = {
+  Id: 'mkv-dts', Container: 'mkv', SupportsDirectStream: true, DefaultAudioStreamIndex: 1,
+  DirectStreamUrl: '/Videos/movie/main.m3u8?AudioStreamIndex=2',
+  MediaStreams: [
+    {Type: 'Video', Index: 0, Codec: 'hevc', DvProfile: 7},
+    {Type: 'Audio', Index: 1, Codec: 'ac3'},
+    {Type: 'Audio', Index: 2, Codec: 'dts'},
+  ],
+}
+const copyUrl = '/Videos/movie/stream.mkv?VideoCodec=hevc&AudioCodec=dts&AudioStreamIndex=2'
+state.copySource = {...state.source, TranscodingUrl: copyUrl}
+const vidaaMovie = (options = {}) => playback.getPlaybackInfo('movie', {maxBitrate: 50000000, audioStreamIndex: 2, ...options})
+const copied = await vidaaMovie()
+assert.equal(state.copyRequest.AudioStreamIndex, 2)
+assert.equal(copied.vidaaMkv, true)
+assert.match(copied.url, /VideoCodec=copy&AudioCodec=copy&AudioStreamIndex=2/)
+assert.equal(copied.selectedAudioStreamIndex, 2)
+
+state.copySource.TranscodingUrl = copyUrl.replace('Index=2', 'Index=1')
+const declined = await vidaaMovie()
+assert.match(declined.url, /main\.m3u8/)
+assert.equal(declined.selectedAudioStreamIndex, 2)
+
+delete state.copyRequest
+state.settings.downmixToStereo = true
+assert.match((await vidaaMovie()).url, /main\.m3u8/)
+assert.equal(state.copyRequest, undefined)
+state.settings.downmixToStereo = false
+state.capabilities.localPackage = false
+assert.match((await vidaaMovie()).url, /main\.m3u8/)
+assert.equal(state.copyRequest, undefined)
+
+// An original Dolby Vision file that failed can retry once with the opted-in track remuxed.
+playback.discardCurrentSession()
+state.capabilities.localPackage = true
+state.settings.vidaaDolbyVisionDirectPlay = true
+state.source.DefaultAudioStreamIndex = 2
+state.source.MediaStreams = [state.source.MediaStreams[0], state.source.MediaStreams[2], state.source.MediaStreams[1]]
+state.originalSource = {...state.source, SupportsDirectPlay: true}
+state.copySource = {...state.source, TranscodingUrl: copyUrl}
+assert.equal((await vidaaMovie()).mediaSource.vidaaOriginal, true)
+assert.match((await vidaaMovie({directRefused: true})).url, /VideoCodec=copy&AudioCodec=copy/)
+delete state.copyRequest
+assert.match((await vidaaMovie({directRefused: true})).url, /main\.m3u8/)
+assert.equal(state.copyRequest, undefined)
 
 console.log('playback.check: ok')

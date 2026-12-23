@@ -21,6 +21,7 @@
 // Chromium's demuxers. Anything the profile can't take goes to fMP4 HLS.
 
 import {getDeviceInfo} from './deviceInfo';
+import {getOptInMkvAudioCodecs} from './mkv';
 
 export const MAX_BITRATE = 120_000_000;
 
@@ -163,14 +164,15 @@ const buildAudioCodecs = (caps) => {
 	return codecs;
 };
 
-const buildDirectPlayProfiles = (caps) => {
+const buildDirectPlayProfiles = (caps, preferences) => {
 	const videoCodecs = buildVideoCodecs(caps).join(',');
 	const audioCodecs = buildAudioCodecs(caps).join(',');
+	const mkvAudio = caps.localPackage ? [audioCodecs, ...getOptInMkvAudioCodecs(preferences)].join(',') : audioCodecs;
 	const webmVideoCodecs = ['vp8'].concat(caps.vp9 ? ['vp9'] : [], caps.av1 ? ['av1'] : []).join(',');
 
 	return [
 		{Container: 'mp4,m4v', Type: 'Video', VideoCodec: videoCodecs, AudioCodec: audioCodecs},
-		...(caps.mkv ? [{Container: 'mkv', Type: 'Video', VideoCodec: videoCodecs, AudioCodec: audioCodecs}] : []),
+		...(caps.mkv ? [{Container: 'mkv', Type: 'Video', VideoCodec: videoCodecs, AudioCodec: mkvAudio}] : []),
 		{Container: 'mov', Type: 'Video', VideoCodec: videoCodecs, AudioCodec: audioCodecs},
 		{Container: 'webm', Type: 'Video', VideoCodec: webmVideoCodecs, AudioCodec: 'vorbis,opus'},
 		{Container: 'mp3', Type: 'Audio'},
@@ -273,7 +275,7 @@ export const getJellyfinDeviceProfile = async (options = {}) => {
 		MaxStaticBitrate: MAX_BITRATE,
 		MaxStaticMusicBitrate: 40_000_000,
 		MusicStreamingTranscodingBitrate: 384_000,
-		DirectPlayProfiles: buildDirectPlayProfiles(caps),
+		DirectPlayProfiles: buildDirectPlayProfiles(caps, resolvePassthroughSettings(options)),
 		TranscodingProfiles: transcodingProfiles,
 		CodecProfiles: codecProfiles,
 		SubtitleProfiles: SUBTITLE_PROFILES,
