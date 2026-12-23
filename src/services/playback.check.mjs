@@ -36,9 +36,9 @@ const STUBS = {
     export const getAuthHeader = () => ''
     export const getAuthHeaderFor = () => ''`,
   'services/deviceProfile.js': `export const getDeviceProfile = async () => ({})
-    export const getDeviceCapabilities = async () => ({})`,
-  'services/video.js': `export const getPlayMethod = () => globalThis.__state.source ? 'DirectStream' : 'DirectPlay'
-    export const getMimeType = (container) => container === 'mkv' ? 'video/x-matroska' : 'video/mp2t'
+    export const getDeviceCapabilities = async () => globalThis.__state.capabilities || ({})`,
+  'services/video.js': `export const getPlayMethod = () => globalThis.__state.source?.SupportsDirectStream ? 'DirectStream' : 'DirectPlay'
+    export const getMimeType = (container) => ({mkv: 'video/x-matroska', mp4: 'video/mp4'})[container] || 'video/mp2t'
     export const isAudioStreamPlayable = () => true
     export const isVideoAudioPlayable = () => true
     export const canRenderEmbeddedPgsInBand = () => false
@@ -232,7 +232,7 @@ state.source = {
   Id: 'mkv', Container: 'mkv', SupportsDirectStream: true, DefaultAudioStreamIndex: 1,
   DirectStreamUrl: '/Videos/movie/stream?Container=mkv&AudioStreamIndex=2',
   MediaStreams: [
-    {Type: 'Video', Index: 0, Codec: 'hevc'},
+    {Type: 'Video', Index: 0, Codec: 'hevc', VideoRangeType: 'DOVIWithHDR10'},
     {Type: 'Audio', Index: 1, Codec: 'ac3'},
     {Type: 'Audio', Index: 2, Codec: 'aac'},
   ],
@@ -262,5 +262,25 @@ const webos = await movie({audioStreamIndex: 1, startPositionTicks: 150000000})
 assert.equal(webos.vidaaMkv, false)
 assert.doesNotMatch(webos.url, /StartTimeTicks|PlaySessionId/)
 assert.equal(webos.selectedAudioStreamIndex, 1)
+
+// Keep the Dolby Vision codec hints used by the rooted VIDAA build in #847.
+state.vidaa = true
+for (const [container, mimeType, range, codec] of [
+  ['mp4', 'video/mp4', 'DOVI', 'dvhe.05'],
+  ['mp4', 'video/mp4', 'DOVIWithHDR10', 'dvh1.08'],
+  ['mkv', 'video/x-matroska', 'DOVIWithHDR10', 'dvh1.08'],
+]) {
+  state.source = {
+    Id: 'dolby-vision', Container: container, SupportsDirectPlay: true,
+    MediaStreams: [{Type: 'Video', Codec: 'hevc', VideoRangeType: range}],
+  }
+  const rooted = await movie()
+  assert.equal(rooted.playMethod, playback.PlayMethod.DirectPlay)
+  assert.equal(rooted.mimeType, `${mimeType}; codecs="${codec}"`)
+
+  state.capabilities = {localPackage: true}
+  assert.equal((await movie()).mimeType, mimeType)
+  delete state.capabilities
+}
 
 console.log('playback.check: ok')

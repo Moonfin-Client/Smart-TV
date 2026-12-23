@@ -1001,8 +1001,10 @@ export const getPlaybackInfo = async (itemId, options = {}) => {
 		mimeType = url.includes('/LiveRecordings/') ? 'application/x-mpegURL' : getMimeType(mediaSource.Container);
 	}
 
-	// webOS's Starfish player needs a Dolby Vision codec hint in the MIME type to turn on its DV decoder.
-	if (!vidaaVideo && playMethod !== PlayMethod.Transcode && !isAudio && videoRangeType) {
+	// Keep the Dolby Vision codec hint for normal playback. The VidaApp Web
+	// runtime and the VIDAA progressive or opt-in original paths use the container MIME.
+	const vidaaContainerMime = vidaaVideo && (vidaaMkv || capabilities?.localPackage || mediaSource.vidaaOriginal);
+	if (!vidaaContainerMime && playMethod !== PlayMethod.Transcode && !isAudio && videoRangeType) {
 		const rangeType = videoRangeType.toUpperCase();
 		if (rangeType.includes('DOVI')) {
 			const streamCodec = (videoStream.Codec || '').toLowerCase();
