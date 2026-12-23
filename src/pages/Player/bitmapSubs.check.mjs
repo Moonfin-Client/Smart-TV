@@ -18,6 +18,7 @@ const draw = async () => {
   await wait(5)
 }
 globalThis.__canvas = canvas
+const engine = (globalThis.__engine = {})
 globalThis.__renderer = {
   worker: {
     postMessage: (m) => (m.target === 'draw-now' ? (asked = m.id) : sent.push(['clock', m.seconds])),
@@ -33,7 +34,7 @@ const STUBS = {
     export const getAssFontsUrl = () => []`,
   'state/videoEngine.js': `export const subtitleCanvas = () => globalThis.__canvas
     export const subtitleRect = () => null
-    export const on = () => {}`,
+    export const on = (name, fn) => (globalThis.__engine[name] = fn)`,
   'utils/mkvPgsSource.js': 'export const createInBandPgsSource = () => null',
   'utils/pgsRenderer.js': `export const initPgsCanvasRenderer = async () => null
     export const disposePgsRenderer = () => {}`,
@@ -85,13 +86,13 @@ const heldAt = last('time')[1]
 assert.ok(heldAt >= drawn)
 
 // A seek while paused: hidden on the way, then the line at its target.
-subs.hideForSeek()
+engine.seeking()
 position = null
 assert.equal(canvas.style.visibility, 'hidden')
 subs.tick(20)
 assert.equal(canvas.style.visibility, 'hidden', 'the target is known before it lands')
 position = 20
-subs.showAt(20)
+engine.seeked()
 assert.equal(last('time')[1], 20)
 assert.equal(canvas.style.visibility, 'hidden', 'until the line there is drawn')
 await draw()
@@ -102,32 +103,32 @@ await wait(300)
 assert.equal(last('time')[1], 17)
 
 // Playing on after a rewind, which waits for its seek.
-subs.hideForSeek()
+engine.seeking()
 position = null
 subs.setPaused(false, 7, read)
 assert.equal(canvas.style.visibility, 'hidden')
 assert.equal(last('playing')[1], 7)
 position = 7
-subs.showAt(7)
+engine.seeked()
 // It really plays from the keyframe before, which the first line shown has to be for.
 position = 5
 await wait(60)
 assert.ok(Math.abs(last('clock')[1] - 5) < 0.3)
 // A second seek before the first is shown: the first one's answer shows nothing.
 const first = asked
-subs.hideForSeek()
+engine.seeking()
 position = null
 listeners.forEach((fn) => fn({ data: { target: 'ready', drawn: first } }))
 await wait(10)
 assert.equal(canvas.style.visibility, 'hidden')
 position = 90
-subs.showAt(90)
+engine.seeked()
 position = 90.2
 await wait(60)
 await draw()
 assert.equal(canvas.style.visibility, '')
 
-subs.hideForSeek()
+engine.seeking()
 subs.stop()
 assert.equal(canvas.style.visibility, '', 'another track is not left hidden')
 assert.deepEqual(globalThis.__renderer.renderFramesData, { canvases: [] }, 'a frame still to be drawn draws nothing')

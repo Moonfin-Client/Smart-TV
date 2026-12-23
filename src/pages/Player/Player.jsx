@@ -1126,10 +1126,7 @@ export default function Player(props) {
   }
 
   const readSubtitleTime = () => (engine.hasPosition() ? engine.currentTime() - my.subDelay : null)
-  const setBitmapSubsPaused = (paused) => {
-    const now = readSubtitleTime()
-    bitmapSubs.setPaused(paused, now === null ? my.pos - my.subDelay : now, readSubtitleTime)
-  }
+  const setBitmapSubsPaused = (paused) => bitmapSubs.setPaused(paused, readSubtitleTime() ?? my.pos - my.subDelay, readSubtitleTime)
 
   function onTime(t) {
     my.pos = t
@@ -1967,7 +1964,6 @@ export default function Player(props) {
       }
       if (await trackFetch(bitmapSubs.startAss(stream, getAssFontScale(subStyle()), onError))) {
         setBitmapSubsPaused(engine.isPaused())
-        bitmapSubs.tick(my.pos - my.subDelay)
         // The worker reads the whole track and its fonts, which takes a while on a slow TV.
         trackFetch(bitmapSubs.ready(ASS_FETCH_INDICATOR_LIMIT, () => my.subIndex === index))
       } else if (my.subIndex === index) {
@@ -3231,11 +3227,6 @@ export default function Player(props) {
         playback.reportProgress(posTicks(), { isPaused: false, eventName: 'unpause' })
         checkSiloToken()
       }
-    }),
-    engine.on('seeking', () => bitmapSubs.hideForSeek()),
-    engine.on('seeked', () => {
-      const now = readSubtitleTime()
-      if (now !== null) bitmapSubs.showAt(now)
     }),
     engine.on('paused', () => {
       s.paused = true

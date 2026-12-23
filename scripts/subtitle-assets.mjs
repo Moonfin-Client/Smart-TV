@@ -1,6 +1,7 @@
 // Copies the ASS (libass-wasm) worker and its files into public/, so they land next to index.html
-// in the build, which is where src/utils/assRenderer.js asks for them, and gives the worker the player's clock. Run it after npm install. The
-// ASS fallback font is the app's own Roboto. libpgs needs no worker, since it runs on the main thread.
+// in the build, which is where src/utils/assRenderer.js asks for them, and gives the worker the
+// player's clock. Run it after npm install. The ASS fallback font is the app's own Roboto. libpgs
+// needs no worker, since it runs on the main thread.
 import { appendFileSync, copyFileSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'

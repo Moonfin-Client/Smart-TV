@@ -6,7 +6,6 @@ import {
   initAssCanvasRenderer,
   disposeAssRenderer,
   assTimelineEvents,
-  setAssTime,
   followAssClock,
   holdAssTime,
   whenAssDrawn,
@@ -24,20 +23,11 @@ import { subtitleCanvas, subtitleRect, on as onEngine } from '../../state/videoE
 let ass = null
 let pgs = null
 let gen = 0
-// Set once the ASS track gets its time from the player by itself, playing or paused.
-let stopFollowing = null
+// How the ASS track gets its time from the player: { paused, readSeconds, stop }, or null before it does.
 let following = null
-// The time the ASS track showed when that last ended, or null before its first.
-let shownAt = null
-const endFollowing = () => {
-  if (stopFollowing) shownAt = stopFollowing()
-  stopFollowing = null
-}
 const follow = (paused, seconds, readSeconds) => {
-  endFollowing()
-  following = { paused, readSeconds }
-  const at = keepShownTime(shownAt, Math.max(0, seconds))
-  stopFollowing = (paused ? holdAssTime : followAssClock)(ass, readSeconds, at)
+  const stop = (paused ? holdAssTime : followAssClock)(ass, readSeconds, seconds)
+  following = { paused, readSeconds, stop }
 }
 
 // The canvas is hidden while a stream loads or a seek is on its way, until the line there is drawn. Each of
@@ -52,14 +42,13 @@ const setHidden = (value) => {
   hidden = value
   subtitleCanvas().style.visibility = value ? 'hidden' : ''
 }
-export const hideForSeek = () => {
+const hideForSeek = () => {
   if (ass) setHidden(true)
 }
 // What was on screen before a seek says nothing about where it landed, so the clock starts over.
 const followAfresh = (seconds) => {
-  endFollowing()
-  shownAt = null
-  follow(following.paused, seconds, following.readSeconds)
+  following.stop()
+  follow(following.paused, Math.max(0, seconds), following.readSeconds)
 }
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const reveal = async (landed) => {
@@ -77,30 +66,25 @@ const reveal = async (landed) => {
   await whenAssDrawn(ass, REVEAL_LIMIT_MS)
   if (mine === revealing) setHidden(false)
 }
-// A seek has landed at seconds.
-export const showAt = (seconds) => {
-  if (!ass || !following || revealing) return
-  followAfresh(seconds)
-  if (hidden) reveal(seconds)
-}
-// A stream that starts lands without a seek being heard to, so a position while hidden counts as landed too.
+// A stream that starts lands without a 'seeked', so ticks look for its position too.
 const showIfLanded = () => {
   if (!hidden || revealing || !following) return
   const now = following.readSeconds()
-  if (now !== null) showAt(now)
+  if (now === null) return
+  followAfresh(now)
+  reveal(now)
 }
+onEngine('seeking', hideForSeek)
+onEngine('seeked', showIfLanded)
 
 export const canDrawAss = () => supportsAssRenderer()
 
 export const stop = () => {
   gen++
-  endFollowing()
+  if (following) following.stop()
   following = null
-  shownAt = null
-  if (ass) {
-    if (hidden) setHidden(false)
-    disposeAssRenderer(ass)
-  }
+  if (hidden) setHidden(false)
+  if (ass) disposeAssRenderer(ass)
   if (pgs) disposePgsRenderer(pgs)
   if (ass || pgs) clearAssCanvas(subtitleCanvas())
   ass = null
@@ -212,10 +196,8 @@ export const startPgs = async (stream, at = 0) => {
 
 export const tick = (seconds) => {
   clock = Math.max(0, seconds)
-  if (ass) {
-    if (!stopFollowing) setAssTime(ass, seconds)
-    showIfLanded()
-  } else if (pgs) {
+  if (ass) showIfLanded()
+  else if (pgs) {
     if (pgs.needsRestart && pgs.needsRestart(clock)) {
       const stream = pgsStream
       startPgs(stream, clock)
@@ -229,7 +211,8 @@ export const tick = (seconds) => {
 // animated lines move smoothly. readSeconds returns null while the player has no position.
 export const setPaused = (paused, seconds, readSeconds) => {
   if (!ass) return
-  follow(paused, seconds, readSeconds)
+  const shown = following ? following.stop() : null
+  follow(paused, keepShownTime(shown, Math.max(0, seconds)), readSeconds)
   showIfLanded()
 }
 

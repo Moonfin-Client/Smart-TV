@@ -1,5 +1,5 @@
 // ASS and SSA subtitles through SubtitlesOctopus (libass-wasm), drawn on a canvas that
-// setAssTime keeps in step with the video.
+// followAssClock and holdAssTime keep in step with the video.
 
 import {parseSubtitleText} from './subtitleText.js';
 import {assetUrl} from './assetUrl.js';
@@ -154,12 +154,6 @@ export const disposeAssRenderer = (renderer) => {
 	}
 };
 
-export const setAssTime = (renderer, currentTimeSeconds) => {
-	if (renderer?.setCurrentTime) {
-		renderer.setCurrentTime(Math.max(0, currentTimeSeconds));
-	}
-};
-
 // How far the subtitles may run ahead of the player's last reading, which covers a clock that moves in
 // steps and is as far as they get when the video stalls.
 const MAX_LEAD_SECONDS = 0.3;
@@ -186,7 +180,6 @@ export const whenAssDrawn = (renderer, timeoutMs) => new Promise((resolve) => {
 		return;
 	}
 	const id = ++drawRequests;
-	let timer = null;
 	const done = () => {
 		clearTimeout(timer);
 		worker.removeEventListener('message', onMessage);
@@ -196,7 +189,7 @@ export const whenAssDrawn = (renderer, timeoutMs) => new Promise((resolve) => {
 		// The library draws the frame in the animation frame it asked for just before this one.
 		if (event.data.drawn === id) window.requestAnimationFrame(done);
 	};
-	timer = setTimeout(done, timeoutMs);
+	const timer = setTimeout(done, timeoutMs);
 	worker.addEventListener('message', onMessage);
 	worker.postMessage({target: 'draw-now', id});
 });
@@ -208,7 +201,7 @@ const PAUSED_CHECK_MS = 250;
  * the time on screen then. A TV can settle on where a seek landed without saying so.
  */
 export const holdAssTime = (renderer, readSeconds, startSeconds) => {
-	let shown = Math.max(0, startSeconds);
+	let shown = startSeconds;
 	if (!renderer?.worker) return () => shown;
 	renderer.setIsPaused(true, shown);
 	// The worker drops its next frame as it pauses, so the time is sent again to be drawn.
@@ -242,21 +235,18 @@ export const createSmoothClock = (startSeconds) => {
 	let lastWall = 0;
 	let rate = 1;
 	return (playerReading, wall, maySeek = false) => {
-		let reading = playerReading;
-		let jumped;
-		if (lastReading === null) {
-			jumped = keepShownTime(seconds, reading) !== seconds;
-			lastWall = wall;
-		} else {
-			jumped = reading < lastReading - (maySeek ? 0 : LATE_READING_SECONDS);
-			if (!jumped) reading = Math.max(reading, lastReading);
-		}
+		const first = lastReading === null;
+		const jumped = first
+			? keepShownTime(seconds, playerReading) !== seconds
+			: playerReading < lastReading - (maySeek ? 0 : LATE_READING_SECONDS);
+		const reading = first || jumped ? playerReading : Math.max(playerReading, lastReading);
+		const elapsed = first ? 0 : Math.max(0, wall - lastWall);
 		if (jumped) {
 			seconds = reading;
 			rate = 1;
 		} else {
-			const estimate = seconds + Math.max(0, wall - lastWall) * rate;
-			if (lastReading === null || reading > lastReading) rate = estimate - reading > LEAD_TOLERANCE_SECONDS ? CATCH_UP_RATE : 1;
+			const estimate = seconds + elapsed * rate;
+			if (first || reading > lastReading) rate = estimate - reading > LEAD_TOLERANCE_SECONDS ? CATCH_UP_RATE : 1;
 			seconds = Math.max(seconds, reading, Math.min(estimate, reading + MAX_LEAD_SECONDS));
 		}
 		lastReading = reading;
@@ -275,30 +265,35 @@ const FOLLOW_INTERVAL_MS = 1000 / 24;
  * @param startSeconds the time to draw until readSeconds has one
  */
 export const followAssClock = (renderer, readSeconds, startSeconds) => {
-	const start = Math.max(0, startSeconds);
-	if (!renderer?.worker) return () => start;
-	const smooth = createSmoothClock(start);
-	let clock = {at: Date.now(), seconds: start, rate: 0, until: start, jumped: true};
+	if (!renderer?.worker) return () => startSeconds;
+	const smooth = createSmoothClock(startSeconds);
+	let clock = {at: Date.now(), seconds: startSeconds, rate: 0, until: startSeconds, jumped: true};
 	const post = () => renderer.worker.postMessage({target: 'player-clock', ...clock});
+	let posted = null;
 	let hadNone = false;
 	const send = () => {
 		const reading = readSeconds();
-		if (reading === null) hadNone = true;
+		if (reading === null) {
+			hadNone = true;
+			return;
+		}
 		// The renderer drops its worker when it fails.
-		if (reading === null || !renderer.worker) return;
+		if (!renderer.worker) return;
 		const at = Date.now();
 		clock = {at, ...smooth(Math.max(0, reading), at / 1000, hadNone)};
 		hadNone = false;
-		post();
+		// Until the player's clock moves, the worker works the same times out by itself.
+		if (reading !== posted) post();
+		posted = reading;
 	};
 	post();
 	send();
-	renderer.setIsPaused(false, start);
+	renderer.setIsPaused(false, startSeconds);
 	const timer = setInterval(send, FOLLOW_INTERVAL_MS);
 	return () => {
 		clearInterval(timer);
 		const elapsed = Math.max(0, Date.now() - clock.at) / 1000;
-		return Math.max(clock.seconds, Math.min(clock.seconds + elapsed * clock.rate, clock.until));
+		return Math.min(clock.seconds + elapsed * clock.rate, clock.until);
 	};
 };
 

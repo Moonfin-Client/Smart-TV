@@ -15,40 +15,30 @@
     return shown
   }
 
-  // Draws the time it is at even if nothing changed, and says so once that frame is on its way. The library
-  // takes a 'ready' message for its own and ignores it.
-  function drawNow(id) {
-    if (!self.octObj || !self.ass_track) {
-      setTimeout(function () {
-        drawNow(id)
-      }, 50)
-      return
+  // A draw schedules the next frame, so one asked for in between would leave a second loop running.
+  ;['render', 'blendRender', 'lossyRender'].forEach(function (name) {
+    var draw = self[name]
+    self[name] = function (force) {
+      clearTimeout(self.rafId)
+      draw(force)
     }
-    dropNextFrame()
-    self.getRenderMethod()(true)
-    postMessage({ target: 'ready', drawn: id })
-  }
-
-  function dropNextFrame() {
-    if (!self.rafId) return
-    clearTimeout(self.rafId)
-    self.rafId = null
-  }
+  })
 
   onmessage = function (message) {
     var data = message.data
-    if (data.target === 'player-clock') {
-      if (!clock || data.jumped) shown = 0
+    // Until the track and fonts are in, the library keeps every message and sends it here again.
+    if (!calledMain) octopusMessage(message)
+    else if (data.target === 'player-clock') {
+      if (data.jumped) shown = 0
       clock = data
-      return
+    } else if (data.target === 'draw-now') {
+      // Drawn even if nothing changed, and answered once that frame is on its way. The library takes a 'ready'
+      // message for its own and ignores it.
+      self.getRenderMethod()(true)
+      postMessage({ target: 'ready', drawn: data.id })
+    } else {
+      if (data.target === 'video' && data.isPaused) clock = null
+      octopusMessage(message)
     }
-    if (data.target === 'draw-now') {
-      drawNow(data.id)
-      return
-    }
-    if (data.target === 'video' && data.isPaused) clock = null
-    // These draw at once and then schedule the next frame, which would leave a second loop running.
-    if (data.target === 'canvas' || data.target === 'set-track' || data.target === 'free-track') dropNextFrame()
-    octopusMessage(message)
   }
 })()

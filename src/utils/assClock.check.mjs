@@ -105,7 +105,9 @@ const worker = {
   onmessage: (message) => passed.push(message.data.target),
   _isPaused: false,
   rafId: 7,
+  calledMain: true,
 }
+for (const name of ['render', 'blendRender', 'lossyRender']) worker[name] = () => passed.push(name)
 worker.self = worker
 vm.runInNewContext(readFileSync(new URL('../../scripts/ass-worker-clock.js', import.meta.url), 'utf8'), worker)
 const clock = (fields) => worker.onmessage({ data: { target: 'player-clock', at: now, seconds: 10, rate: 1, until: 10.3, jumped: false, ...fields } })
@@ -119,9 +121,12 @@ assert.equal(worker.getCurrentTime(), 10.3, 'no further than the limit')
 clock({ seconds: 2, until: 2.3, jumped: true })
 assert.equal(worker.getCurrentTime(), 2, 'back when the player went back')
 assert.deepEqual(passed, [], "the clock is not libass's to handle")
-worker.onmessage({ data: { target: 'canvas' } })
-assert.deepEqual(cleared, [7], 'a resize leaves one draw loop')
+worker.blendRender()
+assert.deepEqual(cleared, [7], 'a draw in between leaves one loop')
 worker.onmessage({ data: { target: 'video', isPaused: true, currentTime: 2 } })
 assert.equal(worker.getCurrentTime(), -1, 'a pause goes back to the time it was sent')
-assert.deepEqual(passed, ['canvas', 'video'])
+assert.deepEqual(passed, ['blendRender', 'video'])
+worker.calledMain = false
+clock({ seconds: 50, until: 50.3, jumped: true })
+assert.equal(passed.at(-1), 'player-clock', 'the library keeps it until the track is loaded')
 console.log('ass clock ok')
