@@ -199,6 +199,23 @@ const saveSiloHousehold = async (server, name, serverId, result, serverType, ser
   }
 }
 
+// Reads the Silo profiles behind these saved accounts again, so ones added, renamed or removed elsewhere show here
+// too, and in the nav for the one signed in. Answers whether any account was read.
+export const refreshSiloHouseholds = async (accounts) => {
+  // Silo signs a picture's address anew on every read, which doesn't make it another picture.
+  const picture = () => String(jellyfinApi.getUserImageUrl(store().serverUrl, store().userId, null, 'silo')).replace(/\?[^#]*/, '')
+  const before = picture()
+  const read = await jellyfinApi.readSavedSiloHouseholds(accounts)
+  for (const { serverId, siloAccountId, profiles } of read) {
+    profiles.forEach((p) => !p.hasPin && lockedHere.delete(lockKey(serverId, p.id)))
+    await multiServerManager.syncSiloHousehold(serverId, siloAccountId, profiles, store().authenticated ? store().userId : null)
+    const { user } = store()
+    const me = user && profiles.find((p) => p.id === user.Id)
+    if (me && (me.name !== user.Name || picture() !== before)) store().user = { ...user, Name: me.name, PrimaryImageTag: me.imageTag }
+  }
+  return read.length > 0
+}
+
 export const finishSignIn = async (server, result, options = {}) => {
   const { serverName, serverType = 'jellyfin', serverVersion = null } = options
   const name = serverNameFor(server, serverName)

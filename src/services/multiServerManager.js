@@ -178,6 +178,33 @@ export const updateServer = async (serverId, updates, userId, userUpdates) => {
 	return true;
 };
 
+// Makes the saved profiles of a Silo account the ones Silo lists now, in one write. `keep` is a user id that stays
+// even when Silo no longer has it (the one signed in). An account that isn't saved any more stays that way.
+export const syncSiloHousehold = async (serverId, siloAccountId, profiles, keep = null) => {
+	const servers = await getAllServers();
+	const users = servers[serverId]?.users || {};
+	const saved = Object.keys(users).filter((id) => users[id].siloAccountId === siloAccountId);
+	if (!saved.length || !profiles.length) return;
+	const before = JSON.stringify(servers);
+	const {accessToken} = users[saved[0]];
+	const gone = saved.filter((id) => id !== keep && !profiles.some((profile) => profile.id === id));
+	gone.forEach((id) => delete users[id]);
+	profiles.forEach(({id, name, imageTag, hasPin}) => {
+		users[id] = {
+			...(users[id] || {userId: id, accessToken, siloAccountId, lastConnected: null, connected: true, addedDate: new Date().toISOString()}),
+			username: name,
+			primaryImageTag: imageTag || null,
+			siloHasPin: hasPin
+		};
+	});
+	// A save on webOS deletes the servers before it puts them back, and a pick or Sign Out in between finds none.
+	if (JSON.stringify(servers) === before) return;
+	await saveToStorage(SERVERS_KEY, servers);
+	if (await getFromStorage(ACTIVE_SERVER_KEY) === serverId && gone.includes(await getFromStorage(ACTIVE_USER_KEY))) {
+		await setServerWithoutUser(serverId);
+	}
+};
+
 export const setActiveServer = async (serverId, userId) => {
 	const servers = await getAllServers();
 	const server = servers[serverId];

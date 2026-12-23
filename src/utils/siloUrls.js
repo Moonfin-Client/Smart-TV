@@ -63,6 +63,17 @@ export const registerSiloImage = (serverUrl, itemId, type, url, index = 0) => {
 	return tag;
 };
 
+// Records a profile's avatar and answers its tag. One removed on Silo is forgotten here too.
+export const registerSiloAvatar = (serverUrl, profile) => {
+	const tag = registerSiloImage(serverUrl, String(profile.id), 'Primary', siloAvatarUrl(profile));
+	const key = keyOf(serverUrl, String(profile.id), 'Primary');
+	if (!tag && images[key]) {
+		delete images[key];
+		count--;
+	}
+	return tag;
+};
+
 const siloImageFor = (serverUrl, itemId, type, index = 0) => images[keyOf(serverUrl, itemId, type, index)] || null;
 
 export const siloImageTagFor = (serverUrl, itemId, type, index = 0) => siloImageFor(serverUrl, itemId, type, index)?.tag || null;

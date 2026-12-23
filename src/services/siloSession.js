@@ -10,7 +10,7 @@ import {getFromStorage, saveToStorage} from './storage';
 import {mediaServerQueue} from '../utils/requestQueue';
 import {classifyError} from '../utils/connectionErrors';
 import {normalizeServerUrl} from '../utils/serverUrl';
-import {registerSiloImage, registerSiloServer, siloAvatarUrl} from '../utils/siloUrls';
+import {registerSiloAvatar, registerSiloServer} from '../utils/siloUrls';
 
 const STORAGE_KEY = 'siloSessions';
 const DEFAULT_TIMEOUT_MS = 15000;
@@ -363,25 +363,30 @@ export const siloRequest = async (server, path, {
 	}
 };
 
-// The profile pictures of every saved Silo account. Silo lists only the calling account's profiles, so each account is
-// read with its own login. These reads never refresh: Silo retires a refresh token once used, so a refresh here could
-// race that account's own sign-in and end it. An account whose access token has run out keeps its initials. Answers
-// whether any account's pictures were recorded.
-export const refreshSiloAvatars = async (accounts, {deviceInfo, platform} = {}) => {
+// The profiles of every saved Silo account, their pictures recorded. Silo lists only the calling account's profiles, so
+// each account is read with its own login. These reads never refresh: Silo retires a refresh token once used, so a refresh here could
+// race that account's own sign-in and end it. An account whose access token has run out is left out, and so is one that
+// can't be read. Answers [{serverId, siloAccountId, profiles: [{id, name, imageTag, hasPin}]}].
+export const readSiloHouseholds = async (accounts, {deviceInfo, platform} = {}) => {
 	await loadSiloSessions();
 	const read = {};
 	const reads = (accounts || []).filter((account) => account.serverType === 'silo' && account.siloAccountId).map((account) => {
 		const session = siloSessionOfAccount(account.url, account.siloAccountId);
 		const key = session && `${session.server}|${session.accountId}`;
-		if (!session || read[key] || !session.tokens?.accessToken || session.tokens.expiresAt <= Date.now()) return false;
+		if (!session || read[key] || !session.tokens?.accessToken || session.tokens.expiresAt <= Date.now()) return null;
 		read[key] = true;
 		return siloRequest(account.url, '/api/v2/profiles', {
 			session, profile: false, refresh: false, timeoutMs: 10000, deviceInfo, platform
 		}).then((answer) => {
 			registerSiloServer(account.url);
-			(answer?.items || []).forEach((profile) => registerSiloImage(account.url, String(profile.id), 'Primary', siloAvatarUrl(profile)));
-			return true;
-		}, () => false);
+			const profiles = (answer?.items || []).map((profile) => ({
+				id: String(profile.id),
+				name: profile.name,
+				imageTag: registerSiloAvatar(account.url, profile),
+				hasPin: profile.has_pin === true
+			}));
+			return {serverId: account.serverId, siloAccountId: account.siloAccountId, profiles};
+		}, () => null);
 	});
-	return (await Promise.all(reads)).some(Boolean);
+	return (await Promise.all(reads)).filter(Boolean);
 };
