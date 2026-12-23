@@ -10,6 +10,7 @@
     "build:tizen": "node scripts/vite.mjs tizen modern build",
     "build:tizen:legacy": "node scripts/vite.mjs tizen legacy build",
     "build:vidaa": "node scripts/vite.mjs vidaa modern build",
+    "build:vidaa:vidaapp": "node scripts/vite.mjs vidaa legacy build && node scripts/prepare-vidaapp.mjs",
     "package:webos": "npm run build:webos && npm run build:webos:modern && node scripts/package.mjs webos",
     "package:tizen": "npm run build:tizen:legacy && npm run build:tizen && node scripts/package.mjs tizen",
     "package:vega": "node vega/build.mjs",

@@ -23,6 +23,9 @@ npm run package:vega      # Fire TV .vpkg
 npm run package:xbox      # Xbox .msix, on Windows
 ```
 
+VIDAA has two build targets. `npm run package:vidaa` builds an opkg IPK for rooted sets.
+`npm run build:vidaa:vidaapp` prepares the local Web app in `dist/vidaa-legacy` for VidaApp packaging.
+
 `npm run dev` starts a browser dev server for quick iteration, but a desktop browser is only a rough approximation of a TV. Focus behavior, performance and video don't fully reproduce there.
 
 ## Making changes
