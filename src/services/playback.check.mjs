@@ -19,12 +19,13 @@ const STUBS = {
       getPlaybackInfo: async (_id, body) => {
         state.profile = body.DeviceProfile
         return { PlaySessionId: 'p' + ++state.plays, MediaSources: [
-          { Id: 'm', LiveStreamId: state.stream, SupportsDirectPlay: true, Container: 'ts', MediaStreams: state.streams || [] }] }
+          state.source || { Id: 'm', LiveStreamId: state.stream, SupportsDirectPlay: true, Container: 'ts', MediaStreams: state.streams || [] }] }
       },
       reportPlaybackStart: report('start'),
       reportPlaybackProgress: report('progress'),
       reportPlaybackStopped: report('stop'),
       closeLiveStream: async (id) => { log.push(['close', id]) },
+      stopActiveEncodings: async (id) => { log.push(['stop-encoding', id]) },
     }
     export const createApiForServer = () => api
     export const getServerType = () => state.type
@@ -36,8 +37,8 @@ const STUBS = {
     export const getAuthHeaderFor = () => ''`,
   'services/deviceProfile.js': `export const getDeviceProfile = async () => ({})
     export const getDeviceCapabilities = async () => ({})`,
-  'services/video.js': `export const getPlayMethod = () => 'DirectPlay'
-    export const getMimeType = () => 'video/mp2t'
+  'services/video.js': `export const getPlayMethod = () => globalThis.__state.source ? 'DirectStream' : 'DirectPlay'
+    export const getMimeType = (container) => container === 'mkv' ? 'video/x-matroska' : 'video/mp2t'
     export const isAudioStreamPlayable = () => true
     export const isVideoAudioPlayable = () => true
     export const canRenderEmbeddedPgsInBand = () => false
@@ -51,7 +52,8 @@ const STUBS = {
   'services/secureFetch.js': `export const corsFreeFetch = async () => null`,
   'services/siloSession.js': `export const siloServerKey = (u) => u`,
   'services/siloPlayback.js': `export const siloEndedOnServer = () => new Error('ended')`,
-  'platform.js': `export const isTizen = () => false`,
+  'platform.js': `export const isTizen = () => false
+    export const isVidaa = () => !!globalThis.__state.vidaa`,
 }
 registerHooks({
   resolve(spec, ctx, next) {
@@ -220,5 +222,45 @@ try {
   console.error = error
   globalThis.fetch = realFetch
 }
+
+// The remux URL owns the audio index, and each server seek owns a fresh job.
+playback.discardCurrentSession()
+taken()
+state.type = 'jellyfin'
+state.vidaa = true
+state.source = {
+  Id: 'mkv', Container: 'mkv', SupportsDirectStream: true, DefaultAudioStreamIndex: 1,
+  DirectStreamUrl: '/Videos/movie/stream?Container=mkv&AudioStreamIndex=2',
+  MediaStreams: [
+    {Type: 'Video', Index: 0, Codec: 'hevc'},
+    {Type: 'Audio', Index: 1, Codec: 'ac3'},
+    {Type: 'Audio', Index: 2, Codec: 'aac'},
+  ],
+}
+const mkv = await movie({audioStreamIndex: 1, startPositionTicks: 150000000})
+assert.equal(mkv.vidaaMkv, true)
+assert.equal(mkv.mimeType, 'video/x-matroska')
+assert.match(mkv.url, /[?&]StartTimeTicks=150000000&PlaySessionId=/)
+assert.equal(mkv.selectedAudioStreamIndex, 2)
+assert.equal(playback.getCurrentSession().audioStreamIndex, 2)
+playback.openedPlaybackStream(mkv.playSessionId)
+const slice = await playback.reanchorAt(420000000, mkv)
+assert.notEqual(slice.playSessionId, mkv.playSessionId)
+assert.match(slice.url, /[?&]StartTimeTicks=420000000/)
+assert.equal(slice.selectedAudioStreamIndex, 2)
+assert.deepEqual(taken(), [], 'the TV still has the first stream attached')
+playback.openedPlaybackStream(slice.playSessionId)
+assert.deepEqual(taken(), [['stop-encoding', mkv.playSessionId]])
+assert.equal(await playback.reanchorAt(10000000, mkv), null, 'a stale seek cannot replace the playing stream')
+const zero = await playback.reanchorAt(0, slice)
+assert.doesNotMatch(zero.url, /StartTimeTicks/i)
+await playback.reportStop(0)
+assert.deepEqual(taken(), [['stop-encoding', slice.playSessionId], ['stop', null]])
+
+state.vidaa = false
+const webos = await movie({audioStreamIndex: 1, startPositionTicks: 150000000})
+assert.equal(webos.vidaaMkv, false)
+assert.doesNotMatch(webos.url, /StartTimeTicks|PlaySessionId/)
+assert.equal(webos.selectedAudioStreamIndex, 1)
 
 console.log('playback.check: ok')

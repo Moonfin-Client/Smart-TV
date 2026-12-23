@@ -31,7 +31,7 @@ registerHooks({
 })
 console.log = () => {}
 const { isAudioStreamPlayable, getPlayMethod } = await import('./video.js')
-const { resolvePassthroughSettings } = await import('./deviceProfile.js')
+const { clearCapabilitiesCache, getDeviceCapabilities, getJellyfinDeviceProfile, resolvePassthroughSettings } = await import('./deviceProfile.js')
 
 const caps = { hevc: true, hdr10: true, ac3: true, eac3: true, dts: true, truehd: true }
 const audio = (Codec) => ({ Type: 'Audio', Codec })
@@ -70,5 +70,23 @@ assert.equal(getPlayMethod(film, caps, {}, { dtsPassthrough: false }), 'Transcod
 // The device profile's side still reads them one level down.
 assert.equal(resolvePassthroughSettings({ passthroughSettings: { dtsPassthrough: false } }).dtsPassthrough, false)
 assert.equal(resolvePassthroughSettings({}).dtsPassthrough, true)
+
+// VidaApp's local Web runtime advertises the regular audio profile. A saved
+// passthrough preference cannot enable an unverified HD codec there.
+globalThis.window = {location: {protocol: 'pkgapp:'}, screen: {width: 1920, height: 1080}}
+globalThis.document = {createElement: () => ({canPlayType: (type) => type.includes('ac-3') ? 'probably' : ''})}
+clearCapabilitiesCache()
+const local = await getDeviceCapabilities()
+assert.equal(local.ac3, true)
+assert.equal(local.eac3, false)
+assert.equal(local.truehd, false)
+assert.equal(local.dts, false)
+const localProfile = await getJellyfinDeviceProfile({passthroughSettings: {truehdPassthrough: true, dtsPassthrough: true}})
+const mkvAudio = localProfile.DirectPlayProfiles.find((p) => p.Container === 'mkv').AudioCodec.split(',')
+assert.ok(mkvAudio.includes('ac3'))
+assert.ok(!mkvAudio.includes('truehd') && !mkvAudio.includes('dts'))
+window.location.protocol = 'http:'
+clearCapabilitiesCache()
+assert.equal((await getDeviceCapabilities()).truehd, true, 'the opkg runtime keeps its audio profile')
 
 console.info('vidaa video ok')

@@ -4,6 +4,7 @@ import {DEFAULT_HOME_ROWS} from '../utils/homeLayout';
 export const defaultSettings = {
 	preferTranscode: false,
 	forceDirectPlay: false,
+	vidaaDolbyVisionDirectPlay: false,
 	experimentalTruehd: false,
 	maxBitrate: 0,
 	audioLanguage: '',

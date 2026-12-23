@@ -371,7 +371,8 @@ const openVideo = async (o) => {
   const url = o.url
   const source = o.mediaSource || {}
   const isHls = o.mimeType === 'application/x-mpegURL' || url.indexOf('.m3u8') >= 0
-  const startAt = !o.isLive && o.startSeconds > 0 ? o.startSeconds : 0
+  // Jellyfin has already started a progressive VIDAA stream at the title position.
+  const startAt = !o.vidaaMkv && !o.isLive && o.startSeconds > 0 ? o.startSeconds : 0
   const streamStart = Math.max(0, startAt - line.offset)
   resumeAt = startAt
   // Where a seek made before the first frame never lands, the file opens at its start and the
@@ -829,8 +830,8 @@ export const open = async (opts) => {
   clearTimeout(cueTimer)
   const source = opts.mediaSource || {}
   line = {
-    offset: (source.SiloTimelineOffsetTicks || 0) / 10000000,
-    viaServer: source.SiloSeeksThroughServer === true,
+    offset: opts.vidaaMkv ? opts.vidaaMkvOffset : (source.SiloTimelineOffsetTicks || 0) / 10000000,
+    viaServer: !!opts.vidaaMkv || source.SiloSeeksThroughServer === true,
     runTime: opts.runTimeSeconds || 0,
     isLive: !!opts.isLive,
     url: opts.url,

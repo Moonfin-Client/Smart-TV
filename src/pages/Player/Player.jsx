@@ -688,9 +688,11 @@ export default function Player(props) {
       }
       if (mine !== my.startGen || gone) return
       my.info = info
-      my.audioIndex = keepStartTrack && startsOn
-        ? startsOn.index
-        : picks.audioStreamIndex != null ? picks.audioStreamIndex : autoAudio ? autoAudio.index : info.selectedAudioStreamIndex
+      my.audioIndex = info.vidaaServerStream
+        ? info.selectedAudioStreamIndex
+        : keepStartTrack && startsOn
+          ? startsOn.index
+          : picks.audioStreamIndex != null ? picks.audioStreamIndex : autoAudio ? autoAudio.index : info.selectedAudioStreamIndex
       s.audioAt = my.audioIndex
       // Silo is told the file plays its start track, not the one asked for, so later plans and the stop report name it.
       if (keepStartTrack && startsOn && siloOriginal(info)) playback.updateCurrentSession({ audioStreamIndex: startsOn.index })
@@ -911,6 +913,8 @@ export default function Player(props) {
       mimeType: info.mimeType,
       playMethod: info.playMethod,
       mediaSource: info.mediaSource,
+      vidaaMkv: info.vidaaMkv,
+      vidaaMkvOffset: (info.startPositionTicks || 0) / TICKS,
       startSeconds,
       isLive: s.isLive,
       runTimeSeconds: (info.runTimeTicks || 0) / TICKS,
@@ -921,6 +925,7 @@ export default function Player(props) {
       ...(tracks || {}),
     })
     if (gone) return
+    playback.openedPlaybackStream(info.playSessionId)
     engine.setZoom(s.zoomMode, my.aspect)
     getHostAudioOutput().then((output) => output && serverLogger.playback('Playback: audio output', output))
   }
@@ -972,6 +977,10 @@ export default function Player(props) {
       playback.updateCurrentSession({ audioStreamIndex: audio })
       if (tracks && tracks.audio) tracks = { ...tracks, audio: { ...tracks.audio, streamIndex: audio, audioStreams: info.audioStreams || [] } }
     }
+    if (info.vidaaServerStream) {
+      my.audioIndex = info.selectedAudioStreamIndex
+      if (info.audioStreams) s.audioCount = info.audioStreams.length
+    }
     my.info = { ...my.info, ...info }
     s.audioAt = my.audioIndex
     my.isHdr = isHdrOutput(info.mediaSource, info.playMethod === playback.PlayMethod.Transcode)
@@ -1016,15 +1025,14 @@ export default function Player(props) {
       return false
     }
   }
-  // Silo replans the session at a title position and the stream opens there. Rejects when it couldn't.
-  // A paused stream stays paused in its new place.
-  async function reopenSiloAt(sec) {
+  // Reopen a server stream at a title position and preserve its paused state.
+  async function reopenAt(sec) {
     const mine = my.startGen
     const wasPaused = engine.isPaused()
-    const info = await playback.reanchorAt(Math.floor(sec * TICKS))
+    const info = await playback.reanchorAt(Math.floor(sec * TICKS), my.info)
     // The player moved to another item while Silo answered, and this stream isn't that item's.
     if (mine !== my.startGen || gone) return
-    if (!info || !info.url) throw new Error('Silo gave no stream to reopen')
+    if (!info || !info.url) throw new Error('No stream to reopen')
     my.pos = sec
     await restart(info, sec, wasPaused ? { ...keptTracks(info), hold: true } : undefined)
   }
@@ -2949,6 +2957,7 @@ export default function Player(props) {
       tizen,
       paused: s.paused,
       elementPaused: engine.elementPaused(),
+      openingVidaaOriginal: !!source?.vidaaOriginal && !engine.hasMoved(),
       readyState: engine.readyState(),
       startTimedOut: engine.startTimedOut(),
       isLive: s.isLive,
@@ -3012,7 +3021,11 @@ export default function Player(props) {
   // the next open plays through hls.js. Resolves true once it plays from there.
   async function fallbackStream(directRefused, h264) {
     if (!h264) my.triedTranscode = true
-    const at = my.pos
+    const infoBefore = my.info
+    const session = playback.getCurrentSession()
+    const at = infoBefore?.mediaSource?.vidaaOriginal && !engine.hasMoved()
+      ? (infoBefore.startPositionTicks || 0) / TICKS : my.pos
+    const audio = infoBefore?.vidaaServerStream ? session?.audioStreamIndex ?? my.audioIndex : my.audioIndex
     const st = settings.all()
     // The failed transcode's job ends on the server before the next one starts.
     if (h264) await playback.reportStop(Math.floor(at * TICKS))
@@ -3025,7 +3038,7 @@ export default function Player(props) {
       ...(h264 ? { deviceProfile: await getH264FallbackProfile() } : null),
       mediaSourceId: my.info && my.info.mediaSourceId,
       pinVersion: my.pinVersion,
-      audioStreamIndex: my.audioIndex != null ? my.audioIndex : undefined,
+      audioStreamIndex: audio ?? undefined,
       subtitleStreamIndex: keptSubtitle(),
       item: my.item,
       isLiveTV: s.isLive,
@@ -3131,17 +3144,17 @@ export default function Player(props) {
     log: (message) => serverLogger.playback(message),
   })
   my.reconnect = createStreamReconnect({
-    reopen: () => reopenSiloAt(my.pos),
+    reopen: () => reopenAt(my.pos),
     onReconnecting: (onNow) => {
       s.reconnecting = onNow ? $L('Reconnecting...') : ''
     },
     onLost: () => showError('The connection to the server was lost.'),
     log: (message) => serverLogger.playback(`[Reconnect] ${message}`),
   })
-  // Seeks a Silo stream can't make itself have Silo reopen it there, the latest one winning.
+  // Seeks outside a server stream's local timeline reopen at the latest target.
   my.serverSeek = createServerSeek(async (ticks) => {
     try {
-      await reopenSiloAt(ticks / TICKS)
+      await reopenAt(ticks / TICKS)
     } catch (e) {
       // An admin ending the session closes the player, and any other failure leaves the stream where it was.
     }

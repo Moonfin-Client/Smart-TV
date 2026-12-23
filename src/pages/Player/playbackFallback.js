@@ -35,7 +35,7 @@ export const errorStep = (c) => {
   // A channel that fails to open reads as paused too, so only the viewer's own pause holds a live
   // error back. A file the set refuses reads as paused as well, so a pause before the source
   // opened holds nothing back.
-  const paused = c.paused || (!c.isLive && c.elementPaused)
+  const paused = c.paused || (!c.isLive && c.elementPaused && !c.openingVidaaOriginal)
   if (paused && !startFailure && c.readyState) return { step: 'ignore' }
   if (c.liveEngaged) return { step: 'recover' }
   if (c.skipTo) return { step: 'skip' }

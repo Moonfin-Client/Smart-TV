@@ -90,9 +90,13 @@ export const getDeviceCapabilities = async () => {
 	};
 
 	const info = await getDeviceInfo();
+	// A local Web package has a different runtime from the app on the loopback
+	// server. Use the regular negotiated audio profile there.
+	const localPackage = typeof window !== 'undefined' && ['file:', 'pkgapp:'].includes(window.location?.protocol);
 	cachedCapabilities = {
 		modelName: info.modelName,
 		firmwareVersion: info.tvVersion,
+		localPackage,
 		// 4K panel and decoder on every set this build targets; see the header.
 		uhd: true,
 		uhd8K: false,
@@ -102,18 +106,18 @@ export const getDeviceCapabilities = async () => {
 		hlg: true,
 		// Dolby Vision only if the browser says so; otherwise a Dolby Vision file
 		// with an HDR10 base layer plays as HDR10.
-		dolbyVision: probed.dvhe08 || probed.dvhe05,
+		dolbyVision: !localPackage && (probed.dvhe08 || probed.dvhe05),
 
 		hevc: true,
 		av1: probed.av1,
 		vp9: probed.vp9,
 
-		ac3: true,
-		eac3: true,
-		dts: probed.dts,
+		ac3: !localPackage || ['audio/mp4; codecs="ac-3"', 'audio/ac3', 'audio/ac-3'].some(canPlayType),
+		eac3: !localPackage || ['audio/mp4; codecs="ec-3"', 'audio/eac3', 'audio/ec-3'].some(canPlayType),
+		dts: !localPackage && probed.dts,
 		// The browser hands audio to the TV's own engine, which plays TrueHD
 		// (tested with a 4K Dolby Vision MKV with a TrueHD 7.1 track).
-		truehd: true,
+		truehd: !localPackage,
 		flac: true,
 		opus: true,
 
@@ -134,6 +138,7 @@ export const getDeviceCapabilities = async () => {
 
 // A dual layer Dolby Vision file carries a base layer that plays on its own.
 const buildVideoRangeTypes = (caps) => {
+	if (caps.localPackage) return caps.hdr10 ? 'SDR|HDR10|HDR10Plus' : 'SDR';
 	const rangeTypes = ['SDR', 'DOVIWithSDR'];
 	if (caps.hdr10) rangeTypes.push('HDR10', 'HDR10Plus', 'DOVIWithHDR10', 'DOVIWithHDR10Plus', 'DOVIWithEL', 'DOVIWithELHDR10Plus', 'DOVIInvalid');
 	if (caps.hlg) rangeTypes.push('HLG', 'DOVIWithHLG');

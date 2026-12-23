@@ -38,7 +38,9 @@ const xhrFetch = (url) => {
   })
 }
 
-if (typeof createImageBitmap !== 'function') {
+const localVidaa = process.env.REACT_APP_PLATFORM === 'vidaa' &&
+  ['file:', 'pkgapp:'].includes(window.location.protocol)
+if (typeof createImageBitmap !== 'function' || localVidaa) {
   window.fetch = (input, init) => {
     const url = typeof input === 'string' ? input : input && input.url
     if (url && !/^https?:/i.test(url)) return xhrFetch(url)
