@@ -14,7 +14,7 @@ import {onSiloTokensRotated, refreshSiloAvatars, siloServerKey, siloSessionFor, 
 import {isPlexServer, registerPlexServer} from '../utils/plexUrls';
 import {registerSiloServer} from '../utils/siloUrls';
 import {readStudioRow} from '../utils/studioRowSort';
-const APP_VERSION = packageJson.version;
+const APP_VERSION = process.env.REACT_APP_VERSION || packageJson.version;
 
 const PLATFORM_IDENTITY = {
 	tizen: {appName: 'Moonfin for Tizen', deviceName: 'Samsung Smart TV', tag: 'tizen'},

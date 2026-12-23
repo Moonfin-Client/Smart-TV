@@ -6,7 +6,7 @@ import $L, {stringFiles} from './i18n.js';
 import {getFromStorage, saveToStorage} from './storage';
 import {isTizen, isVega, isVidaa, isWebOS, isXbox} from '../platform';
 import packageJson from '../../package.json';
-const APP_VERSION = packageJson.version;
+const APP_VERSION = process.env.REACT_APP_VERSION || packageJson.version;
 
 const GITHUB_RELEASES_URL = 'https://api.github.com/repos/Moonfin-Client/Smart-TV/releases';
 const CHECK_COOLDOWN_HOURS = 24;

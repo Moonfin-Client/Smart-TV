@@ -22,6 +22,7 @@ import { join, relative, resolve, sep } from 'node:path'
 import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { ustarGz } from './ustar.mjs'
+import { readVidaaVersion, vidaaVersionFile } from './vidaa-version.mjs'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 const args = process.argv.slice(2)
@@ -34,7 +35,11 @@ const PKG = 'jellyfin-moonfin'
 const hooks = ['postinst', 'prerm']
 
 if (!existsSync(join(dist, 'index.html'))) throw new Error(`no build in ${dist}; run npm run build:vidaa`)
-const { version } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
+const version = readVidaaVersion()
+const versionFile = join(dist, vidaaVersionFile)
+if (!existsSync(versionFile) || readFileSync(versionFile, 'utf8').trim() !== version) {
+  throw new Error(`expected VIDAA Web build ${version} in ${dist}; run npm run build:vidaa`)
+}
 
 const listFiles = (dir) => readdirSync(dir, { withFileTypes: true, recursive: true })
   .filter((e) => e.isFile())

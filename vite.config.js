@@ -7,6 +7,7 @@ import { minify } from 'terser'
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { eagerParens } from './scripts/eagerParens.mjs'
+import { readVidaaVersion, vidaaVersionFile } from './scripts/vidaa-version.mjs'
 
 // PLATFORM picks the platform module set (webos, tizen, vega, xbox, vidaa). TARGET picks the bundle:
 // - legacy: SystemJS ES5 bundle for Chrome 38 and up (webOS 3 to 22, Tizen 3 to 6.5).
@@ -14,14 +15,16 @@ import { eagerParens } from './scripts/eagerParens.mjs'
 //   scripts, so webOS and Tizen get SystemJS chunks here too, and Vega and Xbox one classic script.
 const platform = process.env.PLATFORM || 'webos'
 const modern = process.env.TARGET === 'modern'
-const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'))
+const version = platform === 'vidaa'
+  ? readVidaaVersion()
+  : JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version
 const src = (p) => resolve(import.meta.dirname, 'src', p)
 
 const shared = {
   base: './',
   define: {
     'process.env.REACT_APP_PLATFORM': JSON.stringify(platform),
-    'process.env.REACT_APP_VERSION': JSON.stringify(pkg.version),
+    'process.env.REACT_APP_VERSION': JSON.stringify(version),
     'process.env.NODE_ENV': JSON.stringify(process.env.NODE_ENV || 'production'),
     // The renderer's build flags. Left undefined they stay runtime checks and their code ships.
     __DEV__: false,
@@ -201,5 +204,15 @@ const modernScriptConfig = {
 }
 
 const modernConfig = platform === 'webos' || platform === 'tizen' ? modernTvConfig : modernScriptConfig
+const config = modern ? modernConfig : legacyConfig
+if (platform === 'vidaa') {
+  config.plugins.push({
+    name: 'vidaa-version',
+    apply: 'build',
+    generateBundle() {
+      this.emitFile({ type: 'asset', fileName: vidaaVersionFile, source: version + '\n' })
+    },
+  })
+}
 
-export default defineConfig(modern ? modernConfig : legacyConfig)
+export default defineConfig(config)
