@@ -1,7 +1,7 @@
 // Packages the VIDAA build as an opkg .ipk for Hisense VIDAA TVs that have root and opkg,
 // installed as the "Jellyfin" app.
 //
-//   node scripts/package-vidaa.mjs [--dist <dir>] [--arch <opkg architecture>]
+//   node scripts/package-vidaa.mjs [--dist <dir>] [--arch <opkg architecture>] [--out <dir>]
 //
 // The dist defaults to dist/vidaa-modern (npm run build:vidaa). The package holds no compiled
 // code, only the web app and scripts for the TV's own Node, so its architecture defaults to all,
@@ -16,9 +16,9 @@
 //
 // Install on the TV, as root, with the vendor library path:
 //   opkg install /tmp/jellyfin-moonfin_<version>_<arch>.ipk
-import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync, copyFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync, copyFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
-import { join, relative, resolve } from 'node:path'
+import { join, relative, resolve, sep } from 'node:path'
 import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { ustarGz } from './ustar.mjs'
@@ -29,24 +29,26 @@ const option = (name, fallback) => (args.includes(name) ? args[args.indexOf(name
 const dist = resolve(root, option('--dist', 'dist/vidaa-modern'))
 const arch = option('--arch', 'all')
 const meta = join(root, 'packaging', 'vidaa')
-const out = join(root, 'out')
+const out = resolve(root, option('--out', 'out'))
 const PKG = 'jellyfin-moonfin'
+const hooks = ['postinst', 'prerm']
 
 if (!existsSync(join(dist, 'index.html'))) throw new Error(`no build in ${dist}; run npm run build:vidaa`)
 const { version } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
 
 const listFiles = (dir) => readdirSync(dir, { withFileTypes: true, recursive: true })
   .filter((e) => e.isFile())
-  .map((e) => './' + relative(dir, join(e.parentPath ?? e.path, e.name)))
+  .map((e) => './' + relative(dir, join(e.parentPath ?? e.path, e.name)).split(sep).join('/'))
   .sort()
 
 const dirSize = (dir) => listFiles(dir).reduce((sum, f) => sum + statSync(join(dir, f)).size, 0)
 
 // Root-owned gzipped ustar of the files under dir, paths as ./...
 // No directory entries: a "./" entry would make opkg re-own and re-mode /APPS/pkgs itself.
-const tarGz = (dir) => ustarGz(listFiles(dir).map((path) => {
+const tarGz = (dir, executable = []) => ustarGz(listFiles(dir).map((path) => {
   const file = join(dir, path)
-  return { path, data: readFileSync(file), mode: statSync(file).mode & 0o111 ? 0o755 : 0o644 }
+  const mode = executable.includes(path) || (statSync(file).mode & 0o111) ? 0o755 : 0o644
+  return { path, data: readFileSync(file), mode }
 }))
 
 // Names the files a build serves, so a rebuilt or reinstalled package gets its own URLs and one
@@ -99,16 +101,16 @@ try {
     `Installed-Size: ${Math.ceil(dirSize(data) / 1024)}`,
     ''
   ].join('\n'))
-  for (const script of ['postinst', 'prerm']) {
-    copyFileSync(join(meta, script), join(control, script))
-    chmodSync(join(control, script), 0o755)
+  for (const script of hooks) {
+    const text = readFileSync(join(meta, script), 'utf8').replace(/\r\n/g, '\n')
+    writeFileSync(join(control, script), text)
   }
 
   mkdirSync(out, { recursive: true })
   const ipk = join(out, `${PKG}_${version}_${arch}.ipk`)
   writeAr(ipk, [
     { name: 'debian-binary', data: Buffer.from('2.0\n') },
-    { name: 'control.tar.gz', data: tarGz(control) },
+    { name: 'control.tar.gz', data: tarGz(control, hooks.map((name) => './' + name)) },
     { name: 'data.tar.gz', data: tarGz(data) }
   ])
   console.log(`Built ${relative(root, ipk)} (${(statSync(ipk).size / 1048576).toFixed(1)} MB)`)
