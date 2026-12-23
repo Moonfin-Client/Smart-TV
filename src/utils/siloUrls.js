@@ -63,7 +63,7 @@ export const registerSiloImage = (serverUrl, itemId, type, url, index = 0) => {
 	return tag;
 };
 
-// Records a profile's avatar and answers its tag. One removed on Silo is forgotten here too.
+// Remembers a profile's picture URL and returns its tag. Forgets the picture if it was removed in Silo.
 export const registerSiloAvatar = (serverUrl, profile) => {
 	const tag = registerSiloImage(serverUrl, String(profile.id), 'Primary', siloAvatarUrl(profile));
 	const key = keyOf(serverUrl, String(profile.id), 'Primary');

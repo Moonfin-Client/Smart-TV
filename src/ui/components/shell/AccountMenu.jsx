@@ -65,7 +65,7 @@ export default function AccountMenu(props) {
     pills.select(id)
     pills.setFocus()
   }
-  // The carousel stays on the account it's on when the accounts are drawn again.
+  // Keep the same account selected when the list is updated.
   const show = ({ all, active: current }) => {
     const list = sorted(all)
     const active = current ? list.findIndex((s) => s.serverId === current.serverId && s.userId === current.userId) : -1

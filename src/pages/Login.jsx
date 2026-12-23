@@ -785,7 +785,7 @@ export default function Login(props) {
     if (carousel) carousel.setIndex(0)
     focusLater('carousel')
     if (target.serverType === 'silo') {
-      const showing = () => !gone && turn === opened && s.step === 'users'
+      const showing = () => !gone && turn === opened
       auth
         .refreshSiloHouseholds(s.accounts.filter((account) => account.serverId === target.serverId))
         .then(async (read) => {

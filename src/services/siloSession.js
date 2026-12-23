@@ -363,10 +363,10 @@ export const siloRequest = async (server, path, {
 	}
 };
 
-// The profiles of every saved Silo account, their pictures recorded. Silo lists only the calling account's profiles, so
-// each account is read with its own login. These reads never refresh: Silo retires a refresh token once used, so a refresh here could
-// race that account's own sign-in and end it. An account whose access token has run out is left out, and so is one that
-// can't be read. Answers [{serverId, siloAccountId, profiles: [{id, name, imageTag, hasPin}]}].
+// Reads the profiles of every saved Silo account and remembers their picture URLs. Silo lists only the calling account's
+// profiles, so each account is read with its own login. These reads never refresh: Silo retires a refresh token once
+// used, so a refresh here could race that account's own sign-in and end it. Skips accounts that can't be read or whose
+// access token has expired. Returns [{serverId, siloAccountId, profiles: [{id, name, imageTag, hasPin}]}].
 export const readSiloHouseholds = async (accounts, {deviceInfo, platform} = {}) => {
 	await loadSiloSessions();
 	const read = {};
