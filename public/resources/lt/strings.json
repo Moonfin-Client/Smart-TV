@@ -920,7 +920,7 @@
     "View Details": "Peržiūrėti išsamią informaciją",
     "Profile": "Profilis",
     "Media Preview": "Medijos peržiūra",
-    "Preview Audio": "Garso peržiūra",
+    "Preview Audio": "Peržiūros garsas",
     "On Now": "Dabar",
     "Browse By Genre": "Naršyti pagal žanrą",
     "Overview": "Apžvalga",
@@ -1994,5 +1994,8 @@
     "Hide Watched": "Slėpti žiūrėtus",
     "Source Type": "Šaltino tipas",
     "Recently Watched": "Neseniai žiūrėta",
-    "Details Page": "Išsamios informacijos puslapis"
+    "Details Page": "Išsamios informacijos puslapis",
+    "Valentine's Day": "Šv. Valentino diena",
+    "Valentine's Rom-Coms": "Valentino dienos romantinės komedijos",
+    "Romantic Dramas": "Romantinės dramos"
 }
