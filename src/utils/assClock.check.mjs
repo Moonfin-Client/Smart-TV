@@ -101,7 +101,7 @@ const drawnAt = []
 const held = { worker: {}, setIsPaused: (paused, seconds) => drawnAt.push(seconds), setCurrentTime: (seconds) => drawnAt.push(seconds) }
 position = null
 const release = holdAssTime(held, () => position, 40.1)
-assert.deepEqual(drawnAt.splice(0), [40.1, 40.1], 'sent again once paused, since the first is not drawn')
+assert.deepEqual(drawnAt.splice(0), [undefined, 40.1], 'the time goes after the pause, and once')
 send()
 position = 40
 send()

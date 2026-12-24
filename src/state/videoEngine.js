@@ -269,6 +269,9 @@ const enableAudioTrack = (index, streams) => {
   return at
 }
 
+// Whether the element got to where the stream resumes, rather than still being at the file's start.
+const resumeLanded = () => video.currentTime >= Math.max(0, resumeAt - line.offset) * 0.5
+
 // The first time updates of a stream: the resume lands if #t= didn't take it there, and the picked
 // audio track goes on once the TV lists its tracks, or the server is asked for a stream with only
 // that track in it.
@@ -279,8 +282,7 @@ const firstTimes = () => {
     timedOut = false
   }
   if (resumeAt > 0) {
-    const at = Math.max(0, resumeAt - line.offset)
-    if (video.currentTime < at * 0.5) video.currentTime = at
+    if (!resumeLanded()) video.currentTime = Math.max(0, resumeAt - line.offset)
     resumeAt = 0
   }
   const p = pendingAudio
@@ -684,7 +686,7 @@ const openAvplay = async (o) => {
     const ms = Math.floor(o.startSeconds * 1000)
     if (isTranscode && isHls) deferredMs = ms
     else {
-      idleStartMs = (!o.nativeSub && tz.avplaySeekIdle(avStreamMs(ms))) || 0
+      if (!o.nativeSub) idleStartMs = tz.avplaySeekIdle(avStreamMs(ms))
       if (!idleStartMs) postPlayMs = ms
     }
   }
@@ -854,8 +856,6 @@ export const open = async (opts) => {
   seekWatch = null
   // The last stream can run on while this one waits to load, and its events aren't this one's.
   unbindVideo()
-  // The picture goes until the new stream gets to where it starts.
-  emit('seeking')
   holding = !!opts.hold
   heldFrame = false
   heldPlay = null
@@ -882,6 +882,8 @@ export const open = async (opts) => {
     url: opts.url,
   }
   avConfirmedTime = line.offset
+  // The picture goes until the new stream gets to where it starts.
+  emit('seeking')
   await initVideo()
   try {
     await initPlayerPlatform()
@@ -997,15 +999,13 @@ export const toggle = () => (isPaused() ? play() : pause())
 
 export const currentTime = () => (mode === 'avplay' ? avTime : videoTime())
 
-// A held stream has its first frame on screen without a time update. Until its resume lands, that is the file's start.
-const heldFrameReady = () => holding && heldFrame && video.currentTime >= Math.max(0, resumeAt - line.offset) * 0.5
+// A held stream has its first frame on screen without a time update.
+const heldFrameReady = () => holding && heldFrame && resumeLanded()
 
 // Whether the time is still a paused seek's target, give or take how exactly the set repeats it.
 const showsPausedTarget = () => pausedTarget !== null && (video.paused || Math.abs(video.currentTime - pausedTarget) < 0.1)
 
-// Whether currentTime is the position of the picture on screen. It isn't until the stream has reported
-// one, while a seek is on its way, when a seek landed on the stream's end by mistake, or while it is
-// a paused seek's target.
+// Whether currentTime is the position of the picture on screen, rather than a seek's target or an old time.
 export const hasPosition = () => {
   if (mode === 'avplay') return avReported
   if (!video || video.seeking || landedOnEnd(video.currentTime) || showsPausedTarget()) return false
@@ -1085,13 +1085,11 @@ export const subtitleRect = () => (mode === 'video' ? contentRect : null)
 const avSeekAndLand = async (to) => {
   const mine = gen
   avSeekTo = to
-  let landed = null
   try {
     const streamMs = await tz.avplaySeek(avStreamMs(to * 1000))
-    landed = streamMs == null ? to : streamMs / 1000 + line.offset
-  } finally {
     // The picture is there even if a newer seek is waiting, which goes back to it if it fails.
-    if (mine === gen && landed !== null) avConfirmedTime = landed
+    if (mine === gen) avConfirmedTime = streamMs == null ? to : streamMs / 1000 + line.offset
+  } finally {
     // A newer seek or stream has its own landing.
     if (mine === gen && avSeekTo === to) {
       avSeekTo = null

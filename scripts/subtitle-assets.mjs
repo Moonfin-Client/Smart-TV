@@ -19,5 +19,25 @@ const ASSETS = [
 
 for (const [src, name] of ASSETS) copyFileSync(src, join(root, 'public', name))
 const clock = readFileSync(join(root, 'scripts', 'ass-worker-clock.js'), 'utf8')
-for (const name of ['subtitles-octopus-worker.js', 'subtitles-octopus-worker-legacy.js']) appendFileSync(join(root, 'public', name), `\n${clock}`)
+// What ass-worker-clock.js takes over or calls in the library's worker.
+const WORKER_PARTS = [
+  'self.getCurrentTime=',
+  'self.render=',
+  'self.blendRender=',
+  'self.lossyRender=',
+  'self.getRenderMethod=',
+  'self.rafId=',
+  'self._isPaused=',
+  'calledMain=',
+  'messageResenderTimeout=',
+  'function messageResender(',
+  'onmessage=',
+]
+for (const name of ['subtitles-octopus-worker.js', 'subtitles-octopus-worker-legacy.js']) {
+  const file = join(root, 'public', name)
+  const worker = readFileSync(file, 'utf8')
+  const missing = WORKER_PARTS.filter((part) => !worker.includes(part))
+  if (missing.length) throw new Error(`[subtitle-assets] ${name} changed upstream and lacks ${missing.join(' ')}`)
+  appendFileSync(file, `\n${clock}`)
+}
 console.log(`[subtitle-assets] copied ${ASSETS.length} files to public/`)

@@ -208,8 +208,8 @@ const PAUSED_CHECK_MS = 250;
 export const holdAssTime = (renderer, readSeconds, startSeconds) => {
 	let shown = startSeconds;
 	if (!renderer?.worker) return () => shown;
-	renderer.setIsPaused(true, shown);
-	// The worker drops its next frame as it pauses, so the time is sent again to be drawn.
+	renderer.setIsPaused(true);
+	// Sent after the pause, since the worker drops its next frame as it pauses.
 	renderer.setCurrentTime(shown);
 	const startReading = readSeconds();
 	// After a seek nothing is ahead of the player, so a reading just behind is a move it really made.
