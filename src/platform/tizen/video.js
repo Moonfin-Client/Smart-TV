@@ -555,13 +555,15 @@ const avplayClose = () => {
 };
 
 // Sets the start position in IDLE, before prepare, so playback begins at the resume point
-// instead of starting at zero and jumping. False when it can't, so the caller seeks after play.
+// instead of starting at zero and jumping. Gives back where that is in ms, which is never less than
+// a second, or false when it can't, so the caller seeks after play.
 export const avplaySeekIdle = (timeMs) => {
 	if (!isAVPlayAvailable) return false;
 	try {
 		if (webapis.avplay.getState() !== 'IDLE') return false;
-		webapis.avplay.seekTo(Math.max(1000, Math.floor(timeMs)), () => {}, () => {});
-		return true;
+		const target = Math.max(1000, Math.floor(timeMs));
+		webapis.avplay.seekTo(target, () => {}, () => {});
+		return target;
 	} catch (e) {
 		console.warn('[tizenVideo] IDLE seek failed:', e.message);
 		return false;
@@ -599,7 +601,7 @@ const runSeek = (timeMs, settlers) => {
 	const settle = (ok, err) => {
 		if (activeSeekSettlers !== settlers) return;
 		activeSeekSettlers = null;
-		settlers.forEach((s) => (ok ? s.resolve() : s.reject(err)));
+		settlers.forEach((s) => (ok ? s.resolve(target) : s.reject(err)));
 	};
 
 	const isSeekableState = (state) => state === 'PLAYING' || state === 'PAUSED' || state === 'READY';
@@ -685,6 +687,7 @@ const runSeek = (timeMs, settlers) => {
 	trySeek();
 };
 
+// Resolves with where the seek went in ms, which near the end is short of timeMs.
 export const avplaySeek = (timeMs) => {
 	return new Promise((resolve, reject) => {
 		if (!isAVPlayAvailable) {

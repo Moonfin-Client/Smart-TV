@@ -26,6 +26,11 @@
 
   onmessage = function (message) {
     var data = message.data
+    // The library sends the messages it kept again a little after it could, which would put them behind this one.
+    if (calledMain && messageResenderTimeout) {
+      clearTimeout(messageResenderTimeout)
+      messageResender()
+    }
     // Until the track and fonts are in, the library keeps every message and sends it here again.
     if (!calledMain) octopusMessage(message)
     else if (data.target === 'player-clock') {

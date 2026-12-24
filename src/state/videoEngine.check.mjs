@@ -212,6 +212,16 @@ globalThis.__platform = 'tizen'
   assert.equal(named('seeked').length, 1)
   await wait(10)
   assert.deepEqual(av.calls.filter((c) => c[0] === 'select'), [['select', 'TEXT', 4]])
+  // Near the end the seek stops short, and one that fails leaves the picture where it was.
+  await engine.seek(5400)
+  assert.equal(engine.currentTime(), 5399)
+  const seekTo = av.seekTo
+  av.seekTo = (ms, ok, fail) => setTimeout(() => fail(new Error('PLAYER_ERROR_SEEK_FAILED')), 0)
+  await assert.rejects(engine.seek(300))
+  assert.equal(engine.currentTime(), 5399)
+  assert.equal(engine.hasPosition(), true)
+  assert.equal(named('seeked').length, 3, 'shows the line there again')
+  av.seekTo = seekTo
   // Audio switches in AVPlay, by its own index.
   av.calls.length = 0
   assert.equal(engine.switchAudio(1, audioStreams), true)
@@ -330,6 +340,9 @@ globalThis.__platform = 'tizen'
   assert.equal(engine.isPaused(), true)
   engine.play()
   assert.deepEqual(av.calls.filter((c) => c[0] === 'play'), [['play']])
+  await engine.open({ url: 'http://s/v.mkv', playMethod: 'DirectPlay', mediaSource: {}, startSeconds: 0.2, hold: true })
+  assert.equal(engine.currentTime(), 1, 'AVPlay starts a second in at the least')
+  engine.play()
   // Live HLS reports its rewindable range.
   av.getStreamingProperty = (k) => (k === 'GET_LIVE_DURATION' ? '1000|601000' : '')
   assert.deepEqual(engine.liveRange(), { start: 1, end: 601 })
@@ -707,9 +720,7 @@ for (const [tracks, mustApply, afterReload, mismatch] of [
   v.fire('loadedmetadata')
   assert.equal(plays, 0, 'loadedmetadata leaves a held start alone')
   v.currentTime = 12
-  v.readyState = 0
   assert.equal(engine.hasPosition(), false)
-  v.readyState = 2
   v.fire('loadeddata')
   assert.equal(engine.hasPosition(), true, 'a held frame has a position without a tick')
   assert.equal(named('held').length, 1)
@@ -797,6 +808,36 @@ for (const [tracks, mustApply, afterReload, mismatch] of [
   await engine.stop()
 }
 {
+  // webOS names a paused seek's target as its time, with the picture from the keyframe before, until it plays on.
+  const v = makeVideo()
+  globalThis.__video = v
+  await engine.open({ url: 'http://s/a.mp4', playMethod: 'DirectPlay' })
+  const seekTo = (to, platform) => {
+    globalThis.__platform = platform
+    v.fire('seeking')
+    v.currentTime = to
+    v.fire('timeupdate')
+    v.fire('seeked')
+  }
+  v.paused = true
+  seekTo(32.4, 'webos')
+  assert.equal(engine.hasPosition(), false)
+  v.currentTime = 32.4004
+  v.fire('timeupdate')
+  assert.equal(engine.hasPosition(), false, 'not quite the same target')
+  v.paused = false
+  assert.equal(engine.hasPosition(), false, 'still the target as it starts to play')
+  v.currentTime = 29.5
+  assert.equal(engine.hasPosition(), true)
+  seekTo(50, 'webos')
+  assert.equal(engine.hasPosition(), true, 'a seek while playing corrects itself')
+  v.paused = true
+  seekTo(60, 'xbox')
+  assert.equal(engine.hasPosition(), true, 'other sets draw the target')
+  globalThis.__platform = 'webos'
+  await engine.stop()
+}
+{
   // The last stream's element still ticks while the next one waits to load, which isn't the next one's position.
   const v = makeVideo()
   globalThis.__video = v
@@ -811,6 +852,10 @@ for (const [tracks, mustApply, afterReload, mismatch] of [
   assert.equal(named('time').length, 0)
   await opening
   assert.equal(engine.hasPosition(), false)
+  const reopening = engine.open({ url: 'http://s/b.mp4', playMethod: 'DirectPlay', hold: true, startDelayMs: 20 })
+  await wait(5)
+  assert.equal(engine.hasPosition(), false, "nor is the last stream's frame a held one's")
+  await reopening
   await engine.stop()
 }
 console.log('videoEngine ok')

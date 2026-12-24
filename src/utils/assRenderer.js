@@ -211,11 +211,16 @@ export const holdAssTime = (renderer, readSeconds, startSeconds) => {
 	renderer.setIsPaused(true, shown);
 	// The worker drops its next frame as it pauses, so the time is sent again to be drawn.
 	renderer.setCurrentTime(shown);
+	const startReading = readSeconds();
+	// After a seek nothing is ahead of the player, so a reading just behind is a move it really made.
+	let ahead = startReading === null || shown > startReading;
 	const timer = setInterval(() => {
 		const reading = readSeconds();
 		if (reading === null || !renderer.worker) return;
-		const next = keepShownTime(shown, Math.max(0, reading));
+		const position = Math.max(0, reading);
+		const next = ahead ? keepShownTime(shown, position) : position;
 		if (next === shown) return;
+		ahead = false;
 		shown = next;
 		renderer.setCurrentTime(shown);
 	}, PAUSED_CHECK_MS);
@@ -258,7 +263,7 @@ export const createSmoothClock = (startSeconds) => {
 		}
 		lastReading = reading;
 		lastWall = wall;
-		return {seconds, rate, until: reading + leadSeconds, jumped};
+		return {seconds, rate, until: Math.max(seconds, reading + leadSeconds), jumped};
 	};
 };
 

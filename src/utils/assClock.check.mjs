@@ -36,7 +36,10 @@ for (let i = 0; i <= 250; i++) {
 assert.equal(keepShownTime(30.5, 30), 30.5, 'nor does a pause between them go back')
 const quick = createSmoothClock(0)
 quick(0, 0)
-quick(0.2, 0.2)
+quick(0.5, 0.5)
+quick(0.5, 1.1)
+const shrunk = quick(0.7, 1.1)
+assert.ok(shrunk.seconds > 1 && shrunk.until >= shrunk.seconds, 'a lead that shrinks takes nothing back')
 
 // Xbox's clock runs on from its last report and goes back to a late one.
 const xbox = createSmoothClock(10.25)
@@ -107,6 +110,14 @@ position = 25
 send()
 assert.deepEqual(drawnAt, [25], 'a seek that landed late does')
 assert.equal(release(), 25)
+// Held where a seek landed, which the TV then corrects a little.
+position = 20
+const releaseLanded = holdAssTime(held, () => position, 20)
+drawnAt.length = 0
+position = 19.8
+send()
+assert.deepEqual(drawnAt, [19.8], 'a small correction back after a seek is followed')
+releaseLanded()
 
 // The worker's side.
 let now = 1000
@@ -121,6 +132,7 @@ const worker = {
   _isPaused: false,
   rafId: 7,
   calledMain: true,
+  messageResenderTimeout: null,
 }
 for (const name of ['render', 'blendRender', 'lossyRender']) worker[name] = () => passed.push(name)
 worker.self = worker
@@ -143,6 +155,16 @@ assert.deepEqual(cleared, [7], 'a draw in between leaves one loop')
 worker.onmessage({ data: { target: 'video', isPaused: true, currentTime: 2 } })
 assert.equal(worker.getCurrentTime(), -1, 'a pause goes back to the time it was sent')
 assert.deepEqual(passed, ['blendRender', 'video'])
+// What the library kept while it started goes first.
+worker.messageResenderTimeout = 9
+worker.messageResender = () => {
+  worker.messageResenderTimeout = null
+  passed.push('kept')
+}
+worker.getRenderMethod = () => worker.render
+worker.postMessage = (message) => passed.push(message.drawn)
+worker.onmessage({ data: { target: 'draw-now', id: 5 } })
+assert.deepEqual(passed.slice(-3), ['kept', 'render', 5])
 worker.calledMain = false
 clock({ seconds: 50, until: 50.3, jumped: true })
 assert.equal(passed.at(-1), 'player-clock', 'the library keeps it until the track is loaded')
