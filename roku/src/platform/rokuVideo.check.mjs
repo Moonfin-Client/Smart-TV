@@ -1,5 +1,6 @@
 // node src/platform/rokuVideo.check.mjs
 import assert from 'node:assert/strict'
+import { mock } from 'node:test'
 import { createVideoElement, splitStart, streamFormat } from './rokuVideo.js'
 
 // A Video node stand-in: it records field writes and lets the test fire the node's observers.
@@ -261,4 +262,133 @@ console.log('rokuVideo ok')
   assert.deepEqual(seen, ['error', 'playing'])
   assert.equal(el5.error, null)
   console.log('rokuVideo failover ok')
+}
+
+// A stream that stops moving just short of its end, still playing, has ended. One that's paused,
+// buffering, seeking, replaced or nowhere near the end hasn't.
+{
+  mock.timers.enable({ apis: ['setInterval'] })
+  const open = (at, url = 'http://s/master.m3u8') => {
+    const f7 = fake()
+    const e = createVideoElement(f7.sg, () => ({}))
+    let ends = 0
+    e.addEventListener('ended', () => ends++)
+    e.src = url
+    e.load()
+    const v = f7.video()
+    changed(v, 'state', 'buffering')
+    changed(v, 'duration', 100000)
+    changed(v, 'state', 'playing')
+    changed(v, 'position', at * 1000)
+    return { e, v, ends: () => ends }
+  }
+  const wait = (ms) => mock.timers.tick(ms)
+
+  const stuck = open(99.6)
+  wait(1250)
+  assert.equal(stuck.ends(), 0)
+  wait(250)
+  assert.equal(stuck.ends(), 1)
+  assert.equal(stuck.e.ended, true)
+  assert.equal(stuck.e.paused, true)
+  changed(stuck.v, 'state', 'finished')
+  wait(5000)
+  assert.equal(stuck.ends(), 1, 'the node finishing after all ends it once')
+
+  const moving = open(96)
+  for (let s = 96; s < 99.9; s += 0.25) {
+    changed(moving.v, 'position', s * 1000)
+    wait(250)
+  }
+  assert.equal(moving.ends(), 0, 'it plays out its last seconds')
+  changed(moving.v, 'state', 'finished')
+  wait(5000)
+  assert.equal(moving.ends(), 1)
+
+  const middle = open(60)
+  wait(10000)
+  assert.equal(middle.ends(), 0, "a stall mid-film isn't the end")
+
+  const paused = open(98)
+  paused.e.pause()
+  changed(paused.v, 'state', 'paused')
+  wait(10000)
+  assert.equal(paused.ends(), 0)
+  paused.e.play()
+  changed(paused.v, 'state', 'playing')
+  wait(1250)
+  assert.equal(paused.ends(), 0, 'the wait starts over once it plays')
+  wait(500)
+  assert.equal(paused.ends(), 1)
+
+  const buffering = open(98)
+  changed(buffering.v, 'state', 'buffering')
+  wait(10000)
+  assert.equal(buffering.ends(), 0)
+
+  const sought = open(99)
+  wait(1000)
+  sought.e.currentTime = 40
+  wait(10000)
+  changed(sought.v, 'state', 'buffering')
+  changed(sought.v, 'position', 40000)
+  changed(sought.v, 'state', 'playing')
+  wait(10000)
+  assert.equal(sought.ends(), 0, 'a seek back leaves the end')
+
+  const replaced = open(99)
+  wait(1000)
+  replaced.e.src = 'http://s/next.m3u8'
+  replaced.e.load()
+  wait(10000)
+  assert.equal(replaced.ends(), 0, "the next stream isn't ended by the last one")
+
+  const channel = open(98, 'http://s/master.m3u8?MediaSourceId=1&LiveStreamId=2')
+  wait(10000)
+  assert.equal(channel.ends(), 0, 'a live channel stands near its end all along')
+
+  const endless = open(99)
+  endless.e.release()
+  wait(10000)
+  assert.equal(endless.ends(), 0)
+  mock.timers.reset()
+  console.log('rokuVideo short end ok')
+}
+
+// A stream whose AAC the Roku refuses comes back through the server's HLS with its sound converted, and
+// only that stream does.
+{
+  const f8 = fake()
+  const el8 = createVideoElement(f8.sg, () => ({}))
+  const open = (url) => {
+    el8.src = url
+    el8.load()
+    return f8.nodes.filter((n) => n.tag === 'contentNode').at(-1).fields.url
+  }
+  const hls = 'http://s/videos/1/master.m3u8?MediaSourceId=heavy_1&AudioCodec=aac'
+  assert.equal(open(hls), hls)
+  open('http://s/Videos/1/stream.ts?Static=true&mediaSourceId=heavy_1&LiveStreamId=a')
+  const v8 = f8.video()
+  const fail = (why) => {
+    changed(v8, 'state', 'stopped')
+    changed(v8, 'state', 'buffering')
+    changed(v8, 'errorStr', why)
+    changed(v8, 'errorCode', -5)
+    changed(v8, 'errorMsg', 'malformed data')
+    changed(v8, 'state', 'error')
+  }
+  fail('decoder:pump:Unsupported video stream.')
+  assert.equal(open(hls), hls, 'another failure changes nothing')
+  open('http://s/Videos/1/stream.ts?Static=true&mediaSourceId=heavy_1&LiveStreamId=a')
+  fail('decoder:pump:Unsupported AAC stream.:extra:err_clip_idx:0:program_id:')
+  assert.equal(open(hls), `${hls}&AllowAudioStreamCopy=false`)
+  assert.equal(open(`${hls}#t=42`), `${hls}&AllowAudioStreamCopy=false`)
+  const direct = 'http://s/Videos/1/stream.ts?Static=true&mediaSourceId=heavy_1'
+  assert.equal(open(direct), direct, 'a file sent as it is has nothing to convert')
+  const other = 'http://s/videos/2/master.m3u8?MediaSourceId=heavy_2&AudioCodec=aac'
+  assert.equal(open(other), other)
+  open('http://s/a.m3u8')
+  fail('decoder:pump:Unsupported AAC stream.')
+  assert.equal(open('http://s/b.m3u8'), 'http://s/b.m3u8', 'an address with no media source is left alone')
+  console.log('rokuVideo refused AAC ok')
 }

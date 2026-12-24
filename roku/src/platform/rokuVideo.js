@@ -30,6 +30,22 @@ export const splitStart = (src) => {
   return { url: src.replace(/#t=[\d.]*$/, ''), start: m ? parseFloat(m[1]) || 0 : 0 }
 }
 
+// Roku can't decode AAC Main. A server calls some of it HE-AAC, which Roku can, so it only comes out as it
+// plays. Jellyfin copies the same sound into its HLS too, whatever the device profile says, unless the
+// address tells it not to. The streams it happened to are remembered by their media source.
+const aacRefused = new Set()
+const sourceOf = (url) => (/[?&]mediaSourceId=([^&#]+)/i.exec(url) || [])[1]
+const playableSound = (url, format) =>
+  format === 'hls' && aacRefused.has(sourceOf(url)) && !/[?&]AllowAudioStreamCopy=/i.test(url) ? `${url}&AllowAudioStreamCopy=false` : url
+
+// The node ends a stream once it has played as long as the stream says it is. A server's HLS says what the
+// file does, and when the last picture falls short of that the node waits for the rest, still "playing",
+// for good. A position that stops moving this near the end is the end. A live channel's HLS has a length too,
+// the few seconds it holds, and always plays close to it, so it's left out.
+const END_SECONDS = 5
+const END_STILL_MS = 1500
+const END_CHECK_MS = 250
+
 const ranges = (list) => ({ length: list.length, start: (i) => list[i][0], end: (i) => list[i][1] })
 const px = (v) => parseFloat(v) || 0
 
@@ -92,6 +108,34 @@ export const createVideoElement = (sg, layer) => {
     fire('seeked')
   }
 
+  const ended = () => {
+    // The node finishes a stream that failed too, which an element doesn't call ended.
+    if (st.error || st.ended) return
+    st.paused = true
+    st.ended = true
+    fire('ended')
+  }
+  let endTimer = 0
+  const nearEnd = () => !st.live && st.duration - st.position < END_SECONDS
+  // Counted in checks rather than by the clock, so a busy thread that holds up the positions doesn't look like the end.
+  const watchEnd = () => {
+    if (endTimer || !nearEnd()) return
+    const mine = st
+    let at = st.position
+    let still = 0
+    endTimer = setInterval(() => {
+      const over = mine !== st || st.ended || st.error || !nearEnd()
+      if (!over) {
+        still = st.position === at && st.state === 'playing' && !st.paused && !st.seeking ? still + END_CHECK_MS : 0
+        at = st.position
+        if (still < END_STILL_MS) return
+      }
+      clearInterval(endTimer)
+      endTimer = 0
+      if (!over) ended()
+    }, END_CHECK_MS)
+  }
+
   const observe = (n) => {
     sg.set(n, 'onState', (s) => {
       // A stopped stream's last events (a late error, its finish) come in before the node says
@@ -121,13 +165,11 @@ export const createVideoElement = (sg, layer) => {
           fire('pause')
         }
       } else if (s === 'finished') {
-        // The node finishes a stream that failed too, which an element doesn't call ended.
-        if (st.error) return
-        st.paused = true
-        st.ended = true
-        fire('ended')
+        ended()
       } else if (s === 'error') {
         st.error = { code: st.errorCode || 4, message: st.errorMsg || 'playback failed' }
+        const refused = /Unsupported AAC/i.test(st.errorStr) && sourceOf(src)
+        if (refused) aacRefused.add(refused)
         console.warn(`[video] error ${st.errorCode} ${st.errorMsg || ''}`)
         fire('error')
       }
@@ -139,6 +181,7 @@ export const createVideoElement = (sg, layer) => {
       st.position = p
       if (st.seeking && Math.abs(p - st.target) < 2) seekLanded()
       fire('timeupdate')
+      watchEnd()
     })
     sg.set(n, 'onDuration', (ms) => {
       if (!(ms > 0)) return
@@ -152,6 +195,7 @@ export const createVideoElement = (sg, layer) => {
     })
     sg.set(n, 'onErrorCode', (c) => (st.errorCode = c))
     sg.set(n, 'onErrorMsg', (m) => (st.errorMsg = m))
+    sg.set(n, 'onErrorStr', (s) => (st.errorStr = s))
     sg.set(n, 'onAvailableAudioTracks', (list) => {
       st.tracks = Array.isArray(list) ? list : []
     })
@@ -291,14 +335,16 @@ export const createVideoElement = (sg, layer) => {
       }
       ensureNode()
       const split = splitStart(src)
-      const url = split.url
+      const format = streamFormat(split.url, el.type)
+      const url = playableSound(split.url, format)
       const start = split.start || startAt || 0
       const content = sg.create('contentNode')
       sg.set(content, 'url', url)
-      sg.set(content, 'streamFormat', streamFormat(url, el.type))
+      sg.set(content, 'streamFormat', format)
       if (start > 0) sg.set(content, 'playStart', start)
       if (/^https:/i.test(url)) sg.set(content, 'HttpCertificatesFile', 'common:/certs/ca-bundle.crt')
       st.position = start
+      st.live = /[?&]LiveStreamId=[^&]/i.test(url)
       st.loaded = true
       set('visible', true)
       set('content', content)
