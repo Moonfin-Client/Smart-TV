@@ -77,7 +77,7 @@ let gen = 0
 let line = { offset: 0, viaServer: false, runTime: 0, isLive: false, url: '' }
 let moved = false
 let lastTick = null
-// Where a seek landed while paused on webOS, or null. The picture there is from the keyframe before, but the set
+// Where a seek made while paused on webOS goes, or null. The picture there is from the keyframe before, but the set
 // gives the target as its time until it plays on from that keyframe.
 let pausedTarget = null
 let resumeAt = 0
@@ -306,6 +306,11 @@ const firstTimes = () => {
   } else if (!list || list.length > 0) pendingAudio = null
 }
 
+// Noted as a seek starts too, since a time update comes before 'seeked'.
+const notePausedTarget = () => {
+  pausedTarget = getPlatform() === 'webos' && video.paused ? video.currentTime : null
+}
+
 let startTimer = null
 const videoEvents = {
   timeupdate: () => {
@@ -315,6 +320,8 @@ const videoEvents = {
     if (holding) return
     const t = video.currentTime
     if (landedOnEnd(t)) return reopenAtTarget()
+    // Once it has played on, a later pause is at a time the picture is at.
+    if (!showsPausedTarget()) pausedTarget = null
     if (lastTick != null && t !== lastTick) moved = true
     lastTick = t
     emit('time', t + line.offset)
@@ -326,11 +333,11 @@ const videoEvents = {
   pause: () => paused(),
   seeking: () => {
     playedSinceSeek = false
-    pausedTarget = null
+    notePausedTarget()
     emit('seeking')
   },
   seeked: () => {
-    if (getPlatform() === 'webos' && video.paused) pausedTarget = video.currentTime
+    notePausedTarget()
     emit('seeked')
   },
   waiting: () => {
@@ -1083,11 +1090,12 @@ const avSeekAndLand = async (to) => {
     const streamMs = await tz.avplaySeek(avStreamMs(to * 1000))
     landed = streamMs == null ? to : streamMs / 1000 + line.offset
   } finally {
+    // The picture is there even if a newer seek is waiting, which goes back to it if it fails.
+    if (mine === gen && landed !== null) avConfirmedTime = landed
     // A newer seek or stream has its own landing.
     if (mine === gen && avSeekTo === to) {
       avSeekTo = null
-      avTime = landed === null ? avConfirmedTime : landed
-      avConfirmedTime = avTime
+      avTime = avConfirmedTime
       avReported = true
       emit('seeked')
     }

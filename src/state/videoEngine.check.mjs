@@ -221,6 +221,13 @@ globalThis.__platform = 'tizen'
   assert.equal(engine.currentTime(), 5399)
   assert.equal(engine.hasPosition(), true)
   assert.equal(named('seeked').length, 3, 'shows the line there again')
+  // The first of two quick seeks lands and the second fails.
+  let answers = 0
+  av.seekTo = (ms, ok, fail) => setTimeout(() => (++answers === 1 ? ok() : fail(new Error('PLAYER_ERROR_SEEK_FAILED'))), 0)
+  const first = engine.seek(400)
+  await assert.rejects(engine.seek(500))
+  await first
+  assert.equal(engine.currentTime(), 400, 'back to where the first one landed')
   av.seekTo = seekTo
   // Audio switches in AVPlay, by its own index.
   av.calls.length = 0
@@ -812,15 +819,21 @@ for (const [tracks, mustApply, afterReload, mismatch] of [
   const v = makeVideo()
   globalThis.__video = v
   await engine.open({ url: 'http://s/a.mp4', playMethod: 'DirectPlay' })
+  let shownAtUpdate = null
+  const stopListening = engine.on('time', () => (shownAtUpdate = engine.hasPosition()))
+  // In the order the element does it.
   const seekTo = (to, platform) => {
     globalThis.__platform = platform
-    v.fire('seeking')
     v.currentTime = to
+    v.seeking = true
+    v.fire('seeking')
+    v.seeking = false
     v.fire('timeupdate')
     v.fire('seeked')
   }
   v.paused = true
   seekTo(32.4, 'webos')
+  assert.equal(shownAtUpdate, false, "nor at the time update before 'seeked'")
   assert.equal(engine.hasPosition(), false)
   v.currentTime = 32.4004
   v.fire('timeupdate')
@@ -829,11 +842,16 @@ for (const [tracks, mustApply, afterReload, mismatch] of [
   assert.equal(engine.hasPosition(), false, 'still the target as it starts to play')
   v.currentTime = 29.5
   assert.equal(engine.hasPosition(), true)
+  v.fire('timeupdate')
+  v.paused = true
+  assert.equal(engine.hasPosition(), true, 'a later pause is where the picture is')
+  v.paused = false
   seekTo(50, 'webos')
   assert.equal(engine.hasPosition(), true, 'a seek while playing corrects itself')
   v.paused = true
   seekTo(60, 'xbox')
   assert.equal(engine.hasPosition(), true, 'other sets draw the target')
+  stopListening()
   globalThis.__platform = 'webos'
   await engine.stop()
 }
