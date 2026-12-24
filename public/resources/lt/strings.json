@@ -676,7 +676,7 @@
     "Watch": "Žiūrėti",
     "Watch with group": "Žiūrėkite su grupe",
     "Watched": "Žiūrėta",
-    "Watched Indicators": "Stebimi rodikliai",
+    "Watched Indicators": "Žiūrėtų indikatoriai",
     "When resuming playback after pressing the pause button, how many seconds should be rewound?": "Kiek sekundžių reikia atsukti atkūrimą paspaudus pauzės mygtuką?",
     "White": "Baltas",
     "Who's watching?": "Kas žiūri?",
@@ -1205,7 +1205,7 @@
     "Libraries visited": "Aplankytos bibliotekos",
     "FPS counter": "Kadr./sek. skaitiklis",
     "Grid direction": "Tinklelio kryptis",
-    "File Details": "Failo išsamioji informacija",
+    "File Details": "Failo išsami informacija",
     "Video Player": "Vaizdo leistuvas",
     "Show Technical Details": "Rodyti išsamią techninę informaciją",
     "Vertical": "Vertikali",
@@ -1991,5 +1991,8 @@
     "Spring Petals": "Pavasario žiedlapiai",
     "Theme Default": "Temos numatyta",
     "Focus Follower": "Žymeklio sekiklis",
-    "Hide Watched": "Slėpti žiūrėtus"
+    "Hide Watched": "Slėpti žiūrėtus",
+    "Source Type": "Šaltino tipas",
+    "Recently Watched": "Neseniai žiūrėta",
+    "Details Page": "Išsamios informacijos puslapis"
 }
