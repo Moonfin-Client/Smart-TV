@@ -24,6 +24,20 @@ for (let i = 0; i <= 250; i++) {
   previous = seconds
 }
 
+// AVPlay reports about every 500 ms, which the lead has to cover for the clock to keep moving.
+const avplay = createSmoothClock(0)
+let before = -1
+for (let i = 0; i <= 250; i++) {
+  const wall = i / 25
+  const { seconds } = avplay(Math.floor(wall * 2 + 1e-6) / 2, wall)
+  if (wall > 1) assert.ok(seconds > before && Math.abs(seconds - wall) < 0.1, `even through long steps, at ${wall}`)
+  before = seconds
+}
+assert.equal(keepShownTime(30.5, 30), 30.5, 'nor does a pause between them go back')
+const quick = createSmoothClock(0)
+quick(0, 0)
+quick(0.2, 0.2)
+
 // Xbox's clock runs on from its last report and goes back to a late one.
 const xbox = createSmoothClock(10.25)
 const drawn = [[10.25, 0], [10.292, 0.042], [10.25, 0.084], [10.285, 0.126]].map(([reading, wall]) => xbox(reading, wall))
@@ -70,7 +84,8 @@ position = null
 send()
 position = -0.5
 send()
-assert.equal(sent.pop().seconds, 0, 'a delay never asks for a time before the start')
+const early = sent.pop()
+assert.ok(early.seconds < 0 && early.until <= 0, 'a delay leaves the clock short of the first line')
 renderer.worker = null
 send()
 const left = stop()
@@ -121,6 +136,8 @@ assert.equal(worker.getCurrentTime(), 10.3, 'no further than the limit')
 clock({ seconds: 2, until: 2.3, jumped: true })
 assert.equal(worker.getCurrentTime(), 2, 'back when the player went back')
 assert.deepEqual(passed, [], "the clock is not libass's to handle")
+clock({ seconds: -5, until: -4.7, jumped: true })
+assert.equal(worker.getCurrentTime(), 0, 'held at the start until a delay is over')
 worker.blendRender()
 assert.deepEqual(cleared, [7], 'a draw in between leaves one loop')
 worker.onmessage({ data: { target: 'video', isPaused: true, currentTime: 2 } })

@@ -63,8 +63,11 @@ const reveal = async (landed) => {
     if (reading !== null) now = reading
   }
   if (now !== landed) followAfresh(now)
-  await whenAssDrawn(ass, REVEAL_LIMIT_MS)
-  if (mine === revealing) setHidden(false)
+  const drawn = await whenAssDrawn(ass, REVEAL_LIMIT_MS)
+  if (mine !== revealing) return
+  // The line from before the seek is still on the canvas.
+  if (!drawn) clearAssCanvas(subtitleCanvas())
+  setHidden(false)
 }
 // A stream that starts lands without a 'seeked', so ticks look for its position too.
 const showIfLanded = () => {
@@ -76,6 +79,8 @@ const showIfLanded = () => {
 }
 onEngine('seeking', hideForSeek)
 onEngine('seeked', showIfLanded)
+// A stream that opens paused may never tick.
+onEngine('held', showIfLanded)
 
 export const canDrawAss = () => supportsAssRenderer()
 

@@ -3,10 +3,11 @@
 import assert from 'node:assert/strict'
 import { registerHooks } from 'node:module'
 import { fileURLToPath } from 'node:url'
-import { dirname, join } from 'node:path'
+import { dirname, join, relative, sep } from 'node:path'
 
 const src = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
-const canvas = { style: {}, getContext: () => null }
+let clears = 0
+const canvas = { style: {}, getContext: () => ({ clearRect: () => clears++ }) }
 const sent = []
 const listeners = new Set()
 // The last frame the renderer was asked to say it drew, and its answer.
@@ -42,7 +43,7 @@ const STUBS = {
 }
 registerHooks({
   load(url, ctx, next) {
-    const rel = url.startsWith('file:') ? fileURLToPath(url).slice(src.length + 1) : ''
+    const rel = url.startsWith('file:') ? relative(src, fileURLToPath(url)).split(sep).join('/') : ''
     if (STUBS[rel]) return { format: 'module', shortCircuit: true, source: STUBS[rel] }
     const loaded = next(url, ctx)
     if (rel !== 'utils/assRenderer.js') return loaded
@@ -125,6 +126,24 @@ position = 90
 engine.seeked()
 position = 90.2
 await wait(60)
+await draw()
+assert.equal(canvas.style.visibility, '')
+
+// The worker never answers: the line from before the seek is wiped rather than shown again.
+engine.seeking()
+position = 30
+engine.seeked()
+position = 30.2
+await wait(1200)
+assert.equal(canvas.style.visibility, '')
+assert.equal(clears, 1)
+
+// A stream that opens paused has a position without a tick.
+engine.seeking()
+subs.setPaused(true, 44, () => null)
+position = 44
+subs.setPaused(true, 44, read)
+engine.held()
 await draw()
 assert.equal(canvas.style.visibility, '')
 

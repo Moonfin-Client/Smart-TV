@@ -128,7 +128,7 @@ const makeAvplay = ({ failPrepare = false, tracks, current } = {}) => {
 
 const engine = await import('./videoEngine.js')
 const events = []
-for (const name of ['playing', 'paused', 'time', 'error', 'cue', 'subFallback', 'audioMismatch', 'serverSeek', 'duration', 'held']) {
+for (const name of ['seeking', 'seeked', 'playing', 'paused', 'time', 'error', 'cue', 'subFallback', 'audioMismatch', 'serverSeek', 'duration', 'held']) {
   engine.on(name, (d) => events.push([name, d]))
 }
 const named = (n) => events.filter((e) => e[0] === n)
@@ -202,8 +202,14 @@ globalThis.__platform = 'tizen'
   assert.equal(engine.currentTime(), 60.5)
   // A seek's flush drops the native selection, and the post-seek hook puts it back.
   av.calls.length = 0
-  await engine.seek(120)
-  assert.equal(engine.hasPosition(), false, 'a seek has no position until AVPlay reports from there')
+  const seeking = engine.seek(120)
+  assert.equal(named('seeking').length > 0, true)
+  av.listener.oncurrentplaytime(60600)
+  assert.equal(engine.hasPosition(), false, 'a late report from before the seek is not where it lands')
+  await seeking
+  assert.equal(engine.hasPosition(), true)
+  assert.equal(engine.currentTime(), 120)
+  assert.equal(named('seeked').length, 1)
   await wait(10)
   assert.deepEqual(av.calls.filter((c) => c[0] === 'select'), [['select', 'TEXT', 4]])
   // Audio switches in AVPlay, by its own index.
@@ -318,6 +324,9 @@ globalThis.__platform = 'tizen'
   await engine.open({ url: 'http://s/v.mkv', playMethod: 'DirectPlay', mediaSource: {}, startSeconds: 30, hold: true })
   assert.equal(av.calls.some((c) => c[0] === 'play'), false, 'held')
   assert.equal(named('held').length, 1)
+  await wait(10)
+  assert.equal(engine.hasPosition(), true, 'held where it starts')
+  assert.equal(engine.currentTime(), 30)
   assert.equal(engine.isPaused(), true)
   engine.play()
   assert.deepEqual(av.calls.filter((c) => c[0] === 'play'), [['play']])
@@ -698,7 +707,11 @@ for (const [tracks, mustApply, afterReload, mismatch] of [
   v.fire('loadedmetadata')
   assert.equal(plays, 0, 'loadedmetadata leaves a held start alone')
   v.currentTime = 12
+  v.readyState = 0
+  assert.equal(engine.hasPosition(), false)
+  v.readyState = 2
   v.fire('loadeddata')
+  assert.equal(engine.hasPosition(), true, 'a held frame has a position without a tick')
   assert.equal(named('held').length, 1)
   engine.play()
   assert.equal(plays, 1)
@@ -792,7 +805,10 @@ for (const [tracks, mustApply, afterReload, mismatch] of [
   v.fire('timeupdate')
   const opening = engine.open({ url: 'http://s/b.mp4', playMethod: 'DirectPlay', startSeconds: 600, startDelayMs: 20 })
   await wait(5)
+  events.length = 0
   v.fire('timeupdate')
+  assert.equal(engine.hasPosition(), false)
+  assert.equal(named('time').length, 0)
   await opening
   assert.equal(engine.hasPosition(), false)
   await engine.stop()
