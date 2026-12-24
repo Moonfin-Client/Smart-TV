@@ -59,6 +59,8 @@ import { stop as stopAudio } from '../../state/audioPlayer.js'
 import * as settings from '../../state/settings.js'
 import { getStore, toast } from '../../state/store.js'
 import { browseRefresh } from '../../state/browseCache.js'
+import { closePlayback, playbackClosing, resumePatch, WATCHED } from '../../state/playbackClose.js'
+import * as userDataSync from '../../services/userDataSync.js'
 import { router } from '../../app/router.js'
 import { getPlatform, isRoku, isVega } from '../../platform.js'
 import { applyResumeRewind, skipBackSeconds, skipForwardSeconds, zoomInternalFromSetting, zoomSettingFromInternal } from '../../utils/playbackTuning.js'
@@ -535,6 +537,8 @@ export default function Player(props) {
     const tizen = getPlatform() === 'tizen'
     const PM = playback.PlayMethod
     try {
+      // The player before this one may still be stopping, and its stream (a tuner, say) has to be free first.
+      await playbackClosing()
       const read = await apiOf(props.server).getItem(itemId)
       const item = props.server ? { ...read, ...props.server } : read
       if (mine !== my.startGen || gone) return
@@ -561,7 +565,8 @@ export default function Player(props) {
       // A growing recording's playlist opens at its newest part, so it's taken back to where it should start once
       // it plays. A seek sooner doesn't hold on webOS.
       my.growStart = my.growing ? startTicks / TICKS : null
-      const directAllowed = !my.forceTranscode && !st.preferTranscode
+      // A channel's retry skips the direct routes the TV has already refused.
+      const directAllowed = !my.forceTranscode && !(s.isLive && my.triedTranscode) && !st.preferTranscode
       let opts = {
         item,
         startPositionTicks: startTicks,
@@ -2450,7 +2455,7 @@ export default function Player(props) {
   async function onCastMember(person) {
     if (!person || !person.Id) return
     my.recovery.abandon('the viewer left the player')
-    await stopSession()
+    await closeStream()
     router.currentRoute.options.inHistory = false
     router.to(`/person/${person.Id}`)
   }
@@ -2763,7 +2768,7 @@ export default function Player(props) {
   // it when the player was opened from there.
   async function openGuide() {
     my.recovery.abandon('the viewer left the player')
-    await stopSession()
+    await closeStream()
     const history = router.history
     const prev = history[history.length - 1]
     if (prev && prev.path === '/livetv') router.back()
@@ -2785,7 +2790,7 @@ export default function Player(props) {
     if (liveReleased()) await (my.liveStop = stopReport)
     else if (!wasDirect) await Promise.race([stopReport, new Promise((resolve) => setTimeout(resolve, 3000))])
     if (left()) return
-    const directAllowed = !my.forceTranscode && !settings.get('preferTranscode')
+    const directAllowed = !my.forceTranscode && !my.triedTranscode && !settings.get('preferTranscode')
     const info = await playback.getPlaybackInfo(s.itemId, {
       startPositionTicks: 0,
       maxBitrate: my.quality || settings.get('maxBitrate') || 0,
@@ -2818,24 +2823,38 @@ export default function Player(props) {
     await openInfo(my.info, 0, {})
   }
 
-  async function stopSession(finished) {
-    if (my.stopped) return
+  // Lets go of the stream and sends the stop. my.stopSent settles once the server has answered it, which
+  // can take seconds while a transcode ends, so leaving the player doesn't wait for that.
+  function closeStream(finished, ended) {
+    if (my.stopped) return my.streamOff
     my.stopped = true
     my.reconnect.end()
     playback.stopProgressReporting()
     // The last position heard, since the element reads 0 before a resume lands and after it's let go.
     const ticks = Math.floor(my.pos * TICKS)
     const runTicks = my.info && my.info.runTimeTicks
+    const item = my.item
+    const patch = my.startReported && item && !s.isLive && !s.preroll && (finished ? WATCHED : resumePatch(ticks, runTicks, ended))
+    my.leftAt = patch ? { id: item.Id, patch } : null
     bitmapSubs.stop()
-    await engine.stop()
-    try {
-      // Moving on from Next Up leaves the item done, even when its credits start under the server's threshold.
-      if (finished && my.item) await playback.reportFinished(my.item, runTicks, ticks)
-      else await playback.reportStop(ticks)
-    } catch (e) {
-      // The server may already have ended the session.
+    my.streamOff = engine.stop()
+    const report = async () => {
+      await my.streamOff
+      try {
+        // Moving on from Next Up leaves the item done, even when its credits start under the server's threshold.
+        if (finished && item) await playback.reportFinished(item, runTicks, ticks)
+        else await playback.reportStop(ticks)
+      } catch (e) {
+        // The server may already have ended the session.
+      }
+      await my.liveStop
     }
-    await my.liveStop
+    my.stopSent = report()
+    return my.streamOff
+  }
+  async function stopSession(finished) {
+    closeStream(finished)
+    await my.stopSent
   }
   async function playAdjacent(item, step, finished) {
     if (!item) return
@@ -2923,7 +2942,7 @@ export default function Player(props) {
       await autoAdvance(false)
       return
     }
-    await stopSession()
+    await closeStream(false, true)
     router.back()
   }
   // playbackFallback.js picks the step for a playback error: a Silo stream reconnects, a channel recovers, a
@@ -2970,7 +2989,8 @@ export default function Player(props) {
     })
     if (step.step === 'ignore') return
     if (step.step === 'reconnect') return my.reconnect.lost(err.message || `error ${err.code || 'timeout'}`)
-    if (step.step === 'recover') return my.recovery.recover('source-error')
+    // On Roku a stream that never moved is one the server couldn't make, so opening it again wouldn't help.
+    if (step.step === 'recover') return my.recovery.recover(step.trigger || (isRoku() && !engine.hasMoved() ? 'start-error' : 'source-error'))
     if (step.step === 'skip') {
       playAdjacent({ Id: my.list[my.listPos + 1] }, 1, false)
       return
@@ -3074,7 +3094,7 @@ export default function Player(props) {
     if (my.closing) return
     my.closing = true
     my.recovery.abandon('the viewer left the player')
-    await stopSession(finished)
+    await closeStream(finished)
     // Leaving a slideshow's own video leaves the slideshow too.
     if (props.slideshow) props.slideshow.onExit()
     else router.back()
@@ -3413,7 +3433,8 @@ export default function Player(props) {
     my.sleep.clear()
     my.secGen++
     my.recovery.abandon('the viewer left the player')
-    if (!my.stopped) stopSession()
+    const stop = stopSession()
+    if (my.leftAt) userDataSync.publish(my.leftAt.id, my.leftAt.patch)
     if (my.live) my.live.dispose()
     if (my.rec) my.rec.dispose()
     disposeTextSource()
@@ -3421,9 +3442,9 @@ export default function Player(props) {
     if (my.offMedia) my.offMedia()
     engine.setServerSeek(null)
     playback.releaseEndedOnServer()
-    // Home and the rows refresh what was watched, and a viewer in a room or a group goes back to its dialog over
-    // the page, where they can rejoin. Another player taking this one's place doesn't.
-    browseRefresh({ played: true })
+    // Home and the rows refresh what was watched once the server has it, and a viewer in a room or a group goes back
+    // to its dialog over the page, where they can rejoin. Another player taking this one's place doesn't.
+    closePlayback(stop).then(() => browseRefresh({ played: true }))
     if (party.inPartyOrGroup()) {
       setTimeout(() => {
         const route = router.currentRoute
