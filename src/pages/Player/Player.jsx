@@ -506,6 +506,7 @@ export default function Player(props) {
     my.subEarly = null
     my.rewindSub = null
     my.lastSeek = null
+    my.reopening = null
     clearSubtitleFetch()
     // A new item gets every fallback afresh.
     if (my.fallbackFor !== itemId) {
@@ -766,8 +767,8 @@ export default function Player(props) {
           artwork: s.isLive ? null : getImageUrl(item._serverUrl || getServerUrl(), item.Id, 'Primary', { maxWidth: 512, quality: 80 }),
         },
         {
-          play: () => engine.isPaused() && togglePlay(),
-          pause: () => !engine.isPaused() && togglePlay(),
+          play: () => isPaused() && togglePlay(),
+          pause: () => !isPaused() && togglePlay(),
           seekforward: s.isLive ? null : () => onOsdAction('forward'),
           seekbackward: s.isLive ? null : () => onOsdAction('rewind'),
           stop: () => exit(),
@@ -1025,13 +1026,37 @@ export default function Player(props) {
   // A paused stream stays paused in its new place.
   async function reopenSiloAt(sec) {
     const mine = my.startGen
-    const wasPaused = engine.isPaused()
-    const info = await playback.reanchorAt(Math.floor(sec * TICKS))
-    // The player moved to another item while Silo answered, and this stream isn't that item's.
-    if (mine !== my.startGen || gone) return
-    if (!info || !info.url) throw new Error('Silo gave no stream to reopen')
-    my.pos = sec
-    await restart(info, sec, wasPaused ? { ...keptTracks(info), hold: true } : undefined)
+    const reopening = (my.reopening = { play: !!(my.reopening && my.reopening.play) })
+    try {
+      const info = await playback.reanchorAt(Math.floor(sec * TICKS))
+      // The player moved to another item while Silo answered, and this stream isn't that item's.
+      if (mine !== my.startGen || gone || my.stopped) return
+      if (!info || !info.url) throw new Error('Silo gave no stream to reopen')
+      my.pos = sec
+      await restart(info, sec, engine.isPaused() ? { ...keptTracks(info), hold: true } : undefined)
+    } finally {
+      if (my.reopening === reopening) {
+        my.reopening = null
+        if (reopening.play && !gone && !my.stopped) engine.play()
+      }
+    }
+  }
+  // While Silo opens a new stream, play leaves the old one paused and waits for the new one.
+  function play() {
+    if (my.reopening && engine.isPaused()) {
+      my.reopening.play = true
+      s.paused = false
+    } else engine.play()
+  }
+  function pause() {
+    if (my.reopening && my.reopening.play) {
+      my.reopening.play = false
+      s.paused = true
+    }
+    engine.pause()
+  }
+  function isPaused() {
+    return engine.isPaused() && !(my.reopening && my.reopening.play)
   }
   function canReconnect() {
     return !s.isLive && engine.hasMoved() && ((my.item && my.item._serverType) || getServerType()) === 'silo'
@@ -1465,9 +1490,9 @@ export default function Player(props) {
   // With a preview to look at, a scrub pauses playback so the preview holds still, and only play commits it.
   function beginScrub() {
     if (my.held || !my.tp || settings.get('trickPlayPauseWhileScrubbing') === false || settings.get('trickPlayMode') === 'disabled' || party.isInGroup()) return
-    const wasPlaying = !engine.isPaused()
+    const wasPlaying = !isPaused()
     my.held = { wasPlaying }
-    if (wasPlaying) engine.pause()
+    if (wasPlaying) pause()
   }
   function scrubBy(delta) {
     my.consecutive = 0
@@ -1514,7 +1539,7 @@ export default function Player(props) {
       seekNow(s.scrubPos)
     }
     s.scrubPos = -1
-    engine.play()
+    play()
     return true
   }
   // Moving off the bar lands a held scrub where it is and stays paused.
@@ -1531,7 +1556,7 @@ export default function Player(props) {
     my.held = null
     s.seeking = false
     s.scrubPos = -1
-    if (held.wasPlaying) engine.play()
+    if (held.wasPlaying) play()
   }
 
   // Every key on the controls restarts their hide timer. Up on live TV opens the channel carousel, and the skip
@@ -1577,13 +1602,13 @@ export default function Player(props) {
       return
     }
     my.consecutive = 0
-    if (party.notifyLocal(engine.isPaused() ? 'play' : 'pause')) {
+    if (party.notifyLocal(isPaused() ? 'play' : 'pause')) {
       showOsd()
       return
     }
-    if (engine.isPaused()) unpause()
-    else engine.pause()
-    s.paused = engine.isPaused()
+    if (isPaused()) unpause()
+    else pause()
+    s.paused = isPaused()
     if (s.paused && s.pauseInfo) hideOsd()
     else showOsd()
   }
@@ -1591,7 +1616,7 @@ export default function Player(props) {
   function unpause() {
     const rewind = Number(settings.get('unpauseRewind')) || 0
     if (rewind > 0) seekNow(Math.max(0, engine.currentTime() - rewind))
-    engine.play()
+    play()
   }
   // Left and Right that reach the page: with the controls away they come up on the seek bar and take a step,
   // a slideshow's video steps through the slideshow, and on the skip prompt Left goes to the seek bar.
@@ -3281,8 +3306,8 @@ export default function Player(props) {
   offs.push(
     setPlayerControls({
       current: {
-        pause: () => !engine.isPaused() && togglePlay(),
-        resume: () => engine.isPaused() && togglePlay(),
+        pause: () => !isPaused() && togglePlay(),
+        resume: () => isPaused() && togglePlay(),
         playPause: () => togglePlay(),
         stop: () => exit(),
         // Another item takes this one's place, so the stop goes in first.
@@ -3319,7 +3344,7 @@ export default function Player(props) {
     if (my.hidden) return
     my.hidden = true
     my.hiddenWasPlaying = !s.paused
-    if (my.hiddenWasPlaying) engine.pause()
+    if (my.hiddenWasPlaying) pause()
     playback.reportBackgroundStop(posTicks())
     my.startReported = false
     my.reReport = true
@@ -3329,7 +3354,7 @@ export default function Player(props) {
     if (!my.hidden) return
     my.hidden = false
     playback.consumeBackgroundStopFired()
-    if (my.hiddenWasPlaying) engine.play()
+    if (my.hiddenWasPlaying) play()
   }
   // Tizen: the stop goes out and AVPlay suspends. The stream opens again where it was on return, and
   // pauses again if it was paused, since the background stop ended the session and a restore can hang.
@@ -3518,7 +3543,7 @@ export default function Player(props) {
           my.consecutive = 0
           showOsd()
           if (resumeHeldScrub()) return
-          if (engine.isPaused() && !party.notifyLocal('play')) unpause()
+          if (isPaused() && !party.notifyLocal('play')) unpause()
         })
         return true
       }}
@@ -3526,7 +3551,7 @@ export default function Player(props) {
         whenFree(() => {
           my.consecutive = 0
           showOsd()
-          if (!engine.isPaused() && !party.notifyLocal('pause')) engine.pause()
+          if (!isPaused() && !party.notifyLocal('pause')) pause()
         })
         return true
       }}
