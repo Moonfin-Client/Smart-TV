@@ -491,6 +491,7 @@ export default function Player(props) {
     // playback.js holds one session, so music playing behind has to report its stop first.
     stopAudio()
     const mine = ++my.startGen
+    my.skipEnd = null
     my.audioAsk = null
     my.pinVersion = !!picks.pinVersion
     s.error = ''
@@ -956,8 +957,8 @@ export default function Player(props) {
     startReporting()
   }
   // Every reload of the same item gets a new PlaySessionId, so a new start report.
-  async function restart(info, at, tracks) {
-    my.skipEnd = null
+  async function restart(info, at, tracks, keepSkip = false) {
+    if (!keepSkip) my.skipEnd = null
     // Silo can move to another version of the title, whose stream indexes are its own, so the player takes the
     // audio and subtitle the server planned on that file instead of indexes from the last one.
     const was = my.info && my.info.mediaSourceId
@@ -1037,7 +1038,7 @@ export default function Player(props) {
   }
   // Silo replans the session at a title position and the stream opens there. Rejects when it couldn't.
   // A paused stream stays paused in its new place.
-  async function reopenSiloAt(sec) {
+  async function reopenSiloAt(sec, keepSkip = false) {
     const mine = my.startGen
     const wasPaused = engine.isPaused()
     const info = await playback.reanchorAt(Math.floor(sec * TICKS))
@@ -1045,7 +1046,7 @@ export default function Player(props) {
     if (mine !== my.startGen || gone) return
     if (!info || !info.url) throw new Error('Silo gave no stream to reopen')
     my.pos = sec
-    await restart(info, sec, wasPaused ? { ...keptTracks(info), hold: true } : undefined)
+    await restart(info, sec, wasPaused || (keepSkip && my.skipEnd) ? { ...keptTracks(info), hold: true } : undefined, keepSkip)
   }
   function canReconnect() {
     return !s.isLive && engine.hasMoved() && ((my.item && my.item._serverType) || getServerType()) === 'silo'
@@ -1158,7 +1159,7 @@ export default function Player(props) {
     else checkPopups(t)
   }
   function checkPopups(t) {
-    if (s.isLive || !my.info || my.stopped || my.airCard) return
+    if (s.isLive || !my.info || my.stopped || my.airCard || my.skipEnd) return
     // When the next episode airs, looked up once per item for the card at the end of one with nothing after it.
     if (my.airFor !== s.itemId) {
       const id = (my.airFor = s.itemId)
@@ -1353,6 +1354,7 @@ export default function Player(props) {
   // A skip can end the item before its next episode and air date are known, so it waits for both with the
   // credits paused, for SKIP_END_WAIT_MS at most. A seek or scrub, playing again, the stream reopening, the item
   // ending or restarting, a group joined or the player closing meanwhile call it off (my.skipEnd).
+  // Wait for a Silo seek already sent so the final report uses the current session.
   // autoOutro marks Auto Skip on the credits, which go on to the next one once it's known when they stand in for
   // Next Up, as popups.js' playNext does.
   async function endBySkip(autoOutro = false) {
@@ -1363,8 +1365,10 @@ export default function Player(props) {
     cancel(my.seekTimer)
     s.seekTarget = -1
     engine.pause()
+    const pendingSeek = my.serverSeek.cancelPending()
+    token.serverSeek = !!pendingSeek
     const lookups = Promise.all([my.nextLookup, my.airLookup].map((p) => Promise.resolve(p).catch(() => {})))
-    await Promise.race([lookups, new Promise((resolve) => later(resolve, SKIP_END_WAIT_MS))])
+    await Promise.all([Promise.race([lookups, new Promise((resolve) => later(resolve, SKIP_END_WAIT_MS))]), pendingSeek])
     if (my.skipEnd !== token) return
     my.skipEnd = null
     if (gone || my.stopped || my.closing || gen !== my.startGen || s.itemId !== id || party.isInGroup()) return
@@ -3268,7 +3272,7 @@ export default function Player(props) {
   // Seeks a Silo stream can't make itself have Silo reopen it there, the latest one winning.
   my.serverSeek = createServerSeek(async (ticks) => {
     try {
-      await reopenSiloAt(ticks / TICKS)
+      await reopenSiloAt(ticks / TICKS, true)
     } catch (e) {
       // An admin ending the session closes the player, and any other failure leaves the stream where it was.
     }
@@ -3276,7 +3280,7 @@ export default function Player(props) {
   engine.setServerSeek((sec) => my.serverSeek(Math.floor(sec * TICKS)))
   const posTicks = () => Math.floor(my.pos * TICKS)
   const checkSiloToken = () => {
-    if (!s.paused && !my.stopped && playback.siloStreamTokenRenewed()) my.serverSeek(posTicks())
+    if (!s.paused && !my.stopped && !my.skipEnd && playback.siloStreamTokenRenewed()) my.serverSeek(posTicks())
   }
   // A failed reconnect says closed too, so only an open socket closing counts.
   let socketOpen = serverSocket.isConnected()
@@ -3300,6 +3304,10 @@ export default function Player(props) {
       if (d > 0 && isFinite(d) && !my.growing) s.dur = d
     }),
     engine.on('playing', () => {
+      if (my.skipEnd?.serverSeek) {
+        engine.pause()
+        return
+      }
       my.skipEnd = null
       // A start nobody pressed a key for, like a watch party's, takes the screensaver down.
       wake()

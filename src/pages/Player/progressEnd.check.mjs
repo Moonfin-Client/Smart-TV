@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { createServerSeek } from './serverSeek.js'
 import { BAR } from '../../ui/components/player/osdLayout.js'
 
 const player = readFileSync(new URL('./Player.jsx', import.meta.url), 'utf8')
@@ -19,7 +20,7 @@ const createPlayer = new Function(
 function playerFixture({ platform = 'tizen', isLive = false, grouped = false, growing = false, dur = 100, next = true, air = false } = {}) {
   const calls = []
   const s = { dur, isLive, itemId: 'item' }
-  const my = { startGen: 1, growing, item: { Id: 'item' }, next: next && { Id: 'next' } }
+  const my = { serverSeek: createServerSeek(async () => {}), startGen: 1, growing, item: { Id: 'item' }, next: next && { Id: 'next' } }
   my.nextLookup = new Promise((resolve) => { my.loaded = resolve })
   let inGroup = grouped
   const { seekAtProgress, onEnded, skipLanding, syncParty, closeAirDate } = createPlayer(
@@ -29,7 +30,7 @@ function playerFixture({ platform = 'tizen', isLive = false, grouped = false, gr
     async (finished) => calls.push(['advance', finished]), async (finished) => calls.push(['stop', finished]),
     { back: () => calls.push(['back']) }, async (finished, ended) => calls.push(['close', finished, ended]), 10000000, 2, (finished, ended) => calls.push(['exit', finished, ended]),
   )
-  return { seekAtProgress, onEnded, skipLanding, closeAirDate, calls, my, group: (value) => { inGroup = value; syncParty() } }
+  return { s, seekAtProgress, onEnded, skipLanding, closeAirDate, calls, my, group: (value) => { inGroup = value; syncParty() } }
 }
 
 assert.match(osd, /width=\{BAR\.W \+ 8\}/)
@@ -87,3 +88,43 @@ groupChange.group(false)
 groupChange.my.loaded()
 await new Promise(setImmediate)
 assert.deepEqual(groupChange.calls, [['pause']])
+function deferred() {
+  let resolve
+  const promise = new Promise((done) => { resolve = done })
+  return { promise, resolve }
+}
+const createReopen = new Function('s', 'my', 'engine', 'playback', 'TICKS', 'gone', 'keptTracks',
+  'isHdrOutput', 'openInfo', 'reportStartAt', [fn('restart'), fn('reopenSiloAt'), 'return reopenSiloAt'].join('\n'))
+for (const metadataFirst of [false, true]) {
+  const f = playerFixture({ next: false })
+  const response = deferred()
+  const opened = deferred()
+  const reopen = createReopen(f.s, f.my, { isPaused: () => false }, {
+    PlayMethod: {}, reanchorAt: (ticks) => { f.calls.push(['request', ticks]); return response.promise },
+  }, 1e7, false, () => ({}), () => false, async (_, at, tracks) => {
+    f.calls.push(['open', at, tracks.hold])
+    await opened.promise
+  }, (ticks) => f.calls.push(['start', ticks]))
+  f.my.serverSeek = createServerSeek((ticks) => reopen(ticks / 1e7, true))
+  f.my.serverSeek(20e7)
+  f.my.serverSeek(40e7)
+  f.seekAtProgress(1)
+  if (metadataFirst) f.my.loaded()
+  response.resolve({ url: 'stream', mediaSource: { SiloDelivery: true } })
+  await new Promise(setImmediate)
+  assert.deepEqual(f.calls, [['request', 20e7], ['pause'], ['open', 20, true]])
+  opened.resolve()
+  await new Promise(setImmediate)
+  if (!metadataFirst) {
+    assert.deepEqual(f.calls, [['request', 20e7], ['pause'], ['open', 20, true], ['start', 20e7]])
+    f.my.loaded()
+    await new Promise(setImmediate)
+  }
+  assert.deepEqual(f.calls, [['request', 20e7], ['pause'], ['open', 20, true], ['start', 20e7], ['close', true, true], ['back']])
+}
+const waiting = playerFixture()
+waiting.my.info = {}
+waiting.seekAtProgress(1)
+const checkPending = new Function('s', 'my', fn('checkPopups') + '\nreturn checkPopups')
+// No next-up lookup or older seek's popup runs while the skip is waiting.
+checkPending(waiting.s, waiting.my)(30)
