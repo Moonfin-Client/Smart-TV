@@ -1,4 +1,4 @@
-import { For, createSignal } from 'solid-js'
+import { For, createEffect, createMemo, createSignal, untrack } from 'solid-js'
 import SearchCard from './SearchCard.jsx'
 import GameCard from '../../ui/components/games/GameCard.jsx'
 import { keyed } from '../../ui/components/library/pageKit.js'
@@ -11,8 +11,6 @@ import { theme } from '../../ui/theme.js'
 // onRowSelect(rowIndex, cardIndex). Only rows next to the focused one get cards (mounted). The page
 // keeps how many cards each row has built (grownCount) and hears onRowGrow(rowKey, count).
 const EDGE = 50
-// Cards this far behind focus are off screen, so they aren't built.
-const BEHIND = 4
 
 export default function SearchRow(props) {
   const [cur, setCur] = createSignal(0)
@@ -25,7 +23,7 @@ export default function SearchRow(props) {
     if (!props.mounted || !row()) return []
     // A row builds its first cards, and more as focus nears the last of them.
     const visible = props.grownCount || initialCardCount(row().cards.length)
-    return row().cards.slice(Math.max(0, cur() - BEHIND), Math.max(visible, cur() + 1))
+    return row().cards.slice(0, Math.max(visible, cur() + 1))
   }
   const cards = keyed(shown, (c) => c.key)
   const report = () => props.onRowFocus && props.onRowFocus(props.rowIndex, cur())
@@ -41,6 +39,13 @@ export default function SearchRow(props) {
     else if (right > clipW() - EDGE) next += right - (clipW() - EDGE)
     setScrollX(Math.max(0, Math.min(max, next)))
   }
+  const from = createMemo(() => row().from)
+  createEffect(() => {
+    from()
+    setCur(0)
+    setScrollX(0)
+    if (untrack(on)) untrack(report)
+  })
   let self
   const point = (i) => {
     pointerFocus(self)
