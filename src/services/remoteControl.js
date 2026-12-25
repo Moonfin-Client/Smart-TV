@@ -31,10 +31,10 @@ const VOLUME_STEP = 10;
 
 const REPEAT_MODES = {repeatall: 'all', repeatone: 'one'};
 
-// What the app hands over, as a ref so a command always reaches its latest version. Players stack:
-// the newest wins (a video over the music player) and unregistering hands back to the one below.
+// What the app and the running player hand over, each as a ref so a command always reaches the
+// latest version of them.
 let appRef = null;
-const playerRefs = [];
+let playerRef = null;
 let unbindSocket = null;
 let remoteSearch = null;
 let navigationGeneration = 0;
@@ -47,15 +47,16 @@ export const setAppControls = (ref) => {
 };
 
 export const setPlayerControls = (ref) => {
-	playerRefs.push(ref);
+	playerRef = ref;
 	return () => {
-		const at = playerRefs.lastIndexOf(ref);
-		if (at >= 0) playerRefs.splice(at, 1);
+		if (playerRef === ref) playerRef = null;
 	};
 };
 
 const app = () => appRef?.current || null;
-const player = () => playerRefs.length ? playerRefs[playerRefs.length - 1].current : null;
+const player = () => playerRef?.current || null;
+// Music has no player page, so its controls answer the transport commands whenever no player is up.
+const transport = () => player() || app()?.music;
 
 // The mini player's buttons drive the running player through the same controls a remote gets.
 export const runPlayerCommand = (name) => player()?.[name]?.();
@@ -63,7 +64,7 @@ export const runPlayerCommand = (name) => player()?.[name]?.();
 // Lets the running player report its stop and let go of the stream before another item takes
 // its place.
 export const releasePlayer = async () => {
-	await player()?.release?.();
+	await player()?.release();
 };
 
 const clampVolume = (value) => Math.min(100, Math.max(0, value));
@@ -137,7 +138,7 @@ const handlePlaystate = async (data) => {
 	const commandName = data.Command.toLowerCase();
 	// A Stop also calls off a remote play that's still loading, before any player is up.
 	if (commandName === 'stop') navigationGeneration++;
-	const target = player();
+	const target = transport();
 	if (!target) return;
 	switch (commandName) {
 		case 'pause':
@@ -243,21 +244,21 @@ const handleGeneralCommand = async (data) => {
 			break;
 		case 'setaudiostreamindex': {
 			const index = toInt(arg('Index'));
-			if (index != null) player()?.setAudioStream?.(index);
+			if (index != null) player()?.setAudioStream(index);
 			break;
 		}
 		case 'setsubtitlestreamindex': {
 			const index = toInt(arg('Index'));
-			if (index != null) player()?.setSubtitleStream?.(index < 0 ? -1 : index);
+			if (index != null) player()?.setSubtitleStream(index < 0 ? -1 : index);
 			break;
 		}
 		case 'setrepeatmode': {
 			const mode = arg('RepeatMode');
-			if (mode != null) player()?.setRepeatMode(REPEAT_MODES[mode.toLowerCase()] || 'off');
+			if (mode != null) transport()?.setRepeatMode(REPEAT_MODES[mode.toLowerCase()] || 'off');
 			break;
 		}
 		case 'setshufflequeue':
-			if (arg('ShuffleMode') != null) player()?.setShuffle(arg('ShuffleMode').toLowerCase() === 'shuffle');
+			if (arg('ShuffleMode') != null) transport()?.setShuffle(arg('ShuffleMode').toLowerCase() === 'shuffle');
 			break;
 		case 'gohome': {
 			const generation = ++navigationGeneration;

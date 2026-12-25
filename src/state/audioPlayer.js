@@ -255,7 +255,7 @@ const release = () => {
   audio.orderVersion = audio.orderVersion + 1
 }
 
-export const play = (tracks, startIndex = 0, startSeconds = 0) => {
+export const play = (tracks, startIndex = 0, startTicks = 0) => {
   if (!tracks || !tracks.length) return
   attach()
   if (ours()) pb.reportStop(ticks())
@@ -265,26 +265,12 @@ export const play = (tracks, startIndex = 0, startSeconds = 0) => {
   audio.repeat = 'off'
   cur = Math.max(0, Math.min(startIndex || 0, queue.length - 1))
   buildOrder()
-  load(cur, false, startSeconds)
+  load(cur, false, startTicks / TICKS)
 }
 
 export const toggleShuffle = () => {
   audio.shuffle = !audio.shuffle
   buildOrder()
-}
-
-// A remote's SetShuffleQueue asks for a state rather than a toggle, so answering it twice leaves
-// things as they were.
-export const setShuffle = (on) => {
-  const next = !!on
-  if (audio.shuffle === next) return
-  audio.shuffle = next
-  buildOrder()
-}
-
-export const setRepeat = (mode) => {
-  const next = mode === 'all' || mode === 'one' ? mode : 'off'
-  if (audio.repeat !== next) audio.repeat = next
 }
 
 export const cycleRepeat = () => {
@@ -335,3 +321,18 @@ export const stop = () => {
 
 // The element's own position, finer than audio.position's whole seconds, for lyric timing.
 export const currentTime = () => (el ? el.currentTime || 0 : 0)
+
+// What the TV's media keys and another client's remote reach while music plays.
+export const transport = {
+  pause: () => audio.playing && toggle(),
+  resume: () => !audio.playing && toggle(),
+  playPause: toggle,
+  stop: () => audio.active && stop(),
+  seek: (ticks) => seek(ticks / TICKS),
+  next,
+  previous,
+  rewind: () => seek(currentTime() - 10),
+  fastForward: () => seek(currentTime() + 10),
+  setRepeatMode: (mode) => (audio.repeat = mode),
+  setShuffle: (on) => audio.shuffle !== on && toggleShuffle(),
+}
