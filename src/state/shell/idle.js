@@ -6,7 +6,8 @@ import { getStore } from '../store.js'
 import { audio, stop as stopAudio } from '../audioPlayer.js'
 import { releasePlayer } from '../../services/remoteControl.js'
 import { exitApp } from '../../utils/appLifecycle.js'
-import { isRoku, isVega, isXbox } from '../../platform.js'
+import { initVideo, keepScreenOn, setupVisibilityHandler } from '../../services/video.js'
+import { isRoku, isTizen, isVega, isXbox } from '../../platform.js'
 import { shell, shellApp } from './shellState.js'
 
 // The longest the app waits on the player's stop report before it closes anyway.
@@ -66,6 +67,13 @@ const saverAllowed = async () => {
   return !(await videoPlaying())
 }
 
+// Samsung's own screensaver would come on over this one, so it's held off while this one shows.
+// A video that started under this one keeps its own hold.
+const holdTvSaver = async (on) => {
+  if (!isTizen() || (!on && (await videoPlaying()))) return
+  initVideo().then(() => keepScreenOn(on)).catch(() => {})
+}
+
 const armSaver = (ms) => {
   clearTimeout(saverTimer)
   saverTimer = setTimeout(checkSaver, Math.min(ms, SAVER_RECHECK))
@@ -76,8 +84,10 @@ const checkSaver = async () => {
   if (wait > 50) return armSaver(wait)
   const ok = await saverAllowed()
   // A key pressed during the check wins.
-  if (ok && Date.now() - last >= saverMs() - 50) shell.saver = true
-  else armSaver(saverMs())
+  if (ok && Date.now() - last >= saverMs() - 50) {
+    shell.saver = true
+    holdTvSaver(true)
+  } else armSaver(saverMs())
 }
 
 const armSleep = (ms) => {
@@ -119,6 +129,7 @@ export const wake = () => {
   if (!shell.saver) return false
   shell.saver = false
   armSaver(saverMs())
+  holdTvSaver(false)
   return true
 }
 
@@ -128,4 +139,6 @@ export const startIdle = () => {
   if (isRoku()) return
   armSaver(saverMs())
   armSleep(sleepMs() || SLEEP_RECHECK)
+  // Behind another app the screensaver ends, so its hold on Samsung's goes with it.
+  if (isTizen()) initVideo().then(() => setupVisibilityHandler(wake)).catch(() => {})
 }
