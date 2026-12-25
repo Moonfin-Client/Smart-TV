@@ -1361,7 +1361,7 @@
     "Next series recording: {dateTime}": "Kitas serialo įrašymas: {dateTime}",
     "Next air date at the end": "Kito epizodo transliacijos data – pabaigoje",
     "Next in Your Series": "Kitas jūsų serialuose",
-    "The featured title opened up, with the next few lined up beside it.": "Pagrindinis pavadinimas išsiskleidė, o keli kiti išrikiuoti šalia jo.",
+    "The featured title opened up, with the next few lined up beside it.": "Išskleistas pristatomas turinys, o šalia jo išsirikiuoti kiti.",
     "The next thing you finish counts twice towards badges.": "Kitas jūsų pabaigtas elementas ženkleliams įskaitomas dvigubai.",
     "Horizontal": "Horizontaliai",
     "Person": "Asmuo",
@@ -1997,5 +1997,6 @@
     "Details Page": "Išsamios informacijos puslapis",
     "Valentine's Day": "Šv. Valentino diena",
     "Valentine's Rom-Coms": "Valentino dienos romantinės komedijos",
-    "Romantic Dramas": "Romantinės dramos"
+    "Romantic Dramas": "Romantinės dramos",
+    "Titles Under Posters": "Pavadinimai po plakatais"
 }
