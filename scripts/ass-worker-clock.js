@@ -36,11 +36,6 @@
     if (data.target === 'player-clock') {
       if (data.jumped) shown = 0
       clock = data
-    } else if (data.target === 'draw-now') {
-      // Drawn even if nothing changed, and answered once that frame is on its way. The library takes a 'ready'
-      // message for its own and ignores it.
-      self.getRenderMethod()(true)
-      postMessage({ target: 'ready', drawn: data.id })
     } else {
       if (data.target === 'video' && data.isPaused) clock = null
       octopusMessage(message)

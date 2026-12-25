@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import vm from 'node:vm'
-import { createSmoothClock, followAssClock, holdAssTime, keepShownTime } from './assRenderer.js'
+import { createSmoothClock, followAssClock, keepShownTime } from './assRenderer.js'
 
 // A clock read every 40 ms that moves in 200 ms steps, stalls for a second at 4 s, and seeks back at 8 s.
 const smooth = createSmoothClock(0)
@@ -45,7 +45,6 @@ assert.ok(shrunk.seconds > 1 && shrunk.until >= shrunk.seconds, 'a lead that shr
 const xbox = createSmoothClock(10.25)
 const drawn = [[10.25, 0], [10.292, 0.042], [10.25, 0.084], [10.285, 0.126]].map(([reading, wall]) => xbox(reading, wall))
 assert.ok(drawn.every((point, i) => !point.jumped && (!i || point.seconds >= drawn[i - 1].seconds)), 'a late report never takes it back')
-assert.equal(xbox(10.1, 0.2, true).seconds, 10.1, 'a short seek back does')
 
 // Pausing or playing on from a line that was drawn a little ahead of the player keeps that line.
 assert.equal(keepShownTime(30.2, 30), 30.2)
@@ -68,56 +67,26 @@ const renderer = {
   worker: { postMessage: (message) => sent.push(message) },
   setIsPaused: (isPaused, currentTime) => sent.push({ target: 'video', isPaused, currentTime }),
 }
-let position = null
+let position = 12
 const stop = followAssClock(renderer, () => position, 30)
 assert.deepEqual(sent.map((m) => m.target), ['player-clock', 'video'], 'the clock is there before the first frame')
-assert.equal(sent[0].seconds, 30)
-assert.equal(sent[0].rate, 0, 'held until the player has a position')
+assert.equal(sent[0].seconds, 12, 'the player is somewhere else than what was shown')
 send()
-assert.equal(sent.length, 2, 'nothing to say without a position')
-position = 12
+assert.equal(sent.length, 2, 'nothing to say until the player moves')
+position = 12.2
 send()
-assert.equal(sent.pop().seconds, 12)
-position = null
-send()
-position = 11.8
-send()
-assert.equal(sent.pop().seconds, 11.8, 'a short seek back, which has no position on its way')
-position = null
-send()
-position = -0.5
-send()
-const early = sent.pop()
-assert.ok(early.seconds < 0 && early.until <= 0, 'a delay leaves the clock short of the first line')
+assert.equal(sent.pop().jumped, false)
 renderer.worker = null
 send()
 const left = stop()
-assert.ok(left >= 0 && left <= 0.3, 'the time on screen as it stops')
+assert.ok(left >= 12 && left <= 12.6, 'the time on screen as it stops')
 assert.equal(send, null)
-assert.doesNotThrow(followAssClock(null, () => 0, 0), 'no renderer, nothing to follow')
-
-// Paused: only a move the player really made is drawn.
-const drawnAt = []
-const held = { worker: {}, setIsPaused: (paused, seconds) => drawnAt.push(seconds), setCurrentTime: (seconds) => drawnAt.push(seconds) }
-position = null
-const release = holdAssTime(held, () => position, 40.1)
-assert.deepEqual(drawnAt.splice(0), [undefined, 40.1], 'the time goes after the pause, and once')
-send()
-position = 40
-send()
-assert.deepEqual(drawnAt, [], 'a time just behind does not bring back the line before')
-position = 25
-send()
-assert.deepEqual(drawnAt, [25], 'a seek that landed late does')
-assert.equal(release(), 25)
-// Held where a seek landed, which the TV then corrects a little.
-position = 20
-const releaseLanded = holdAssTime(held, () => position, 20)
-drawnAt.length = 0
-position = 19.8
-send()
-assert.deepEqual(drawnAt, [19.8], 'a small correction back after a seek is followed')
-releaseLanded()
+assert.equal(followAssClock(null, () => 0, 5)(), 5, 'no renderer, nothing to follow')
+// Playing on from a line drawn a little ahead keeps it, and the worker still starts over from there.
+renderer.worker = { postMessage: (message) => sent.push(message) }
+sent.length = 0
+followAssClock(renderer, () => 30, 30.2)()
+assert.deepEqual([sent[0].seconds, sent[0].jumped], [30.2, true])
 
 // The worker's side.
 let now = 1000
@@ -136,7 +105,8 @@ const worker = {
 }
 for (const name of ['render', 'blendRender', 'lossyRender']) worker[name] = () => passed.push(name)
 worker.self = worker
-vm.runInNewContext(readFileSync(new URL('../../scripts/ass-worker-clock.js', import.meta.url), 'utf8'), worker)
+const clockSource = readFileSync(new URL('../../scripts/ass-worker-clock.js', import.meta.url), 'utf8')
+vm.runInNewContext(clockSource, worker)
 const clock = (fields) => worker.onmessage({ data: { target: 'player-clock', at: now, seconds: 10, rate: 1, until: 10.3, jumped: false, ...fields } })
 assert.equal(worker.getCurrentTime(), -1, "the worker's own time until the app sends one")
 clock({ at: 900, jumped: true })
@@ -148,8 +118,6 @@ assert.equal(worker.getCurrentTime(), 10.3, 'no further than the limit')
 clock({ seconds: 2, until: 2.3, jumped: true })
 assert.equal(worker.getCurrentTime(), 2, 'back when the player went back')
 assert.deepEqual(passed, [], "the clock is not libass's to handle")
-clock({ seconds: -5, until: -4.7, jumped: true })
-assert.equal(worker.getCurrentTime(), 0, 'held at the start until a delay is over')
 worker.blendRender()
 assert.deepEqual(cleared, [7], 'a draw in between leaves one loop')
 worker.onmessage({ data: { target: 'video', isPaused: true, currentTime: 2 } })
@@ -161,11 +129,14 @@ worker.messageResender = () => {
   worker.messageResenderTimeout = null
   passed.push('kept')
 }
-worker.getRenderMethod = () => worker.render
-worker.postMessage = (message) => passed.push(message.drawn)
-worker.onmessage({ data: { target: 'draw-now', id: 5 } })
-assert.deepEqual(passed.slice(-3), ['kept', 'render', 5])
+clock({ seconds: 3, until: 3.3 })
+assert.equal(passed.at(-1), 'kept')
 worker.calledMain = false
 clock({ seconds: 50, until: 50.3, jumped: true })
 assert.equal(passed.at(-1), 'player-clock', 'the library keeps it until the track is loaded')
+// A build ships the workers in public/, which only have the clock once subtitle-assets.mjs has run.
+for (const name of ['subtitles-octopus-worker.js', 'subtitles-octopus-worker-legacy.js']) {
+  const shipped = readFileSync(new URL(`../../public/${name}`, import.meta.url), 'utf8')
+  assert.ok(shipped.endsWith(clockSource), `public/${name} lacks the clock, run node scripts/subtitle-assets.mjs`)
+}
 console.log('ass clock ok')

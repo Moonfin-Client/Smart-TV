@@ -63,12 +63,6 @@ let tz = null
 let tzTracks = null
 let avPaused = false
 let avTime = 0
-// Whether avTime is where the open stream is, rather than the last stream's time or a seek's target.
-let avReported = false
-// Where a seek on its way goes, or null.
-let avSeekTo = null
-// The last avTime AVPlay confirmed, which a seek that fails goes back to.
-let avConfirmedTime = 0
 let avDuration = 0
 let ended = false
 // Each open counts up, so a listener or timer left from the last stream does nothing.
@@ -77,9 +71,6 @@ let gen = 0
 let line = { offset: 0, viaServer: false, runTime: 0, isLive: false, url: '' }
 let moved = false
 let lastTick = null
-// Where a seek made while paused on webOS goes, or null. The picture there is from the keyframe before, but the set
-// gives the target as its time until it plays on from that keyframe.
-let pausedTarget = null
 let resumeAt = 0
 let timedOut = false
 let lastError = null
@@ -90,8 +81,6 @@ let timers = []
 // A stream opened for a group that hasn't started yet: it loads and stops on its first frame until
 // play(). Tizen keeps what play has to do once it comes.
 let holding = false
-// Whether a held stream has loaded its first frame.
-let heldFrame = false
 let heldPlay = null
 let serverSeekFn = null
 let lastOpts = null
@@ -269,9 +258,6 @@ const enableAudioTrack = (index, streams) => {
   return at
 }
 
-// Whether the element got to where the stream resumes, rather than still being at the file's start.
-const resumeLanded = () => video.currentTime >= Math.max(0, resumeAt - line.offset) * 0.5
-
 // The first time updates of a stream: the resume lands if #t= didn't take it there, and the picked
 // audio track goes on once the TV lists its tracks, or the server is asked for a stream with only
 // that track in it.
@@ -282,7 +268,8 @@ const firstTimes = () => {
     timedOut = false
   }
   if (resumeAt > 0) {
-    if (!resumeLanded()) video.currentTime = Math.max(0, resumeAt - line.offset)
+    const at = Math.max(0, resumeAt - line.offset)
+    if (video.currentTime < at * 0.5) video.currentTime = at
     resumeAt = 0
   }
   const p = pendingAudio
@@ -308,11 +295,6 @@ const firstTimes = () => {
   } else if (!list || list.length > 0) pendingAudio = null
 }
 
-// Noted as a seek starts too, since a time update comes before 'seeked'.
-const notePausedTarget = () => {
-  pausedTarget = getPlatform() === 'webos' && video.paused ? video.currentTime : null
-}
-
 let startTimer = null
 const videoEvents = {
   timeupdate: () => {
@@ -322,8 +304,6 @@ const videoEvents = {
     if (holding) return
     const t = video.currentTime
     if (landedOnEnd(t)) return reopenAtTarget()
-    // Once it has played on, a later pause is at a time the picture is at.
-    if (!showsPausedTarget()) pausedTarget = null
     if (lastTick != null && t !== lastTick) moved = true
     lastTick = t
     emit('time', t + line.offset)
@@ -333,15 +313,7 @@ const videoEvents = {
     playing()
   },
   pause: () => paused(),
-  seeking: () => {
-    playedSinceSeek = false
-    notePausedTarget()
-    emit('seeking')
-  },
-  seeked: () => {
-    notePausedTarget()
-    emit('seeked')
-  },
+  seeking: () => (playedSinceSeek = false),
   waiting: () => {
     // The first load and a seek wait too, and a seek made while paused waits again as it plays, so a
     // stall only counts once it has played since the open or the last seek.
@@ -388,6 +360,7 @@ const openVideo = async (o) => {
     if (mine !== gen) return
   }
   mountVideo()
+  unbindVideo()
   bindVideo()
   video.autoplay = !o.hold
   video.muted = false
@@ -478,7 +451,6 @@ const openVideo = async (o) => {
       'loadeddata',
       () => {
         if (mine !== gen || !holding) return
-        heldFrame = true
         if (o.playMethod !== 'Transcode') video.currentTime = video.currentTime
         emit('held')
       },
@@ -681,14 +653,10 @@ const openAvplay = async (o) => {
   // stuck at the start, so those seek after play instead.
   let deferredMs = null
   let postPlayMs = 0
-  let idleStartMs = 0
   if (!o.isLive && o.startSeconds > 0) {
     const ms = Math.floor(o.startSeconds * 1000)
     if (isTranscode && isHls) deferredMs = ms
-    else {
-      if (!o.nativeSub) idleStartMs = tz.avplaySeekIdle(avStreamMs(ms))
-      if (!idleStartMs) postPlayMs = ms
-    }
+    else if (o.nativeSub || !tz.avplaySeekIdle(avStreamMs(ms))) postPlayMs = ms
   }
   let playIssued = false
   let latch
@@ -729,9 +697,6 @@ const openAvplay = async (o) => {
       pausedError = null
       const streamMs = Number(ms) || 0
       avTime = streamMs / 1000 + line.offset
-      avConfirmedTime = avTime
-      // A report from before a seek lands is of where it came from.
-      if (avSeekTo === null) avReported = true
       if (!moved && tz.avplayGetState() === 'PLAYING') {
         const advanced = avLastMs != null && streamMs > avLastMs
         avLastMs = streamMs
@@ -821,13 +786,8 @@ const openAvplay = async (o) => {
       applyPendingTracks()
     }, 4000)
   }
+  if (postPlayMs > 0 && o.hold) tz.avplaySeek(avStreamMs(postPlayMs)).catch(() => {})
   if (o.hold) {
-    if (postPlayMs > 0) avSeekAndLand(postPlayMs / 1000).catch(() => {})
-    else {
-      avTime = idleStartMs / 1000 + line.offset
-      avConfirmedTime = avTime
-      avReported = true
-    }
     // The group's position is the group's call, so the resume that would race its seek is dropped.
     deferredMs = null
     avPaused = true
@@ -854,18 +814,12 @@ export const open = async (opts) => {
   dropPlayOnSeeked()
   lastOpts = opts
   seekWatch = null
-  // The last stream can run on while this one waits to load, and its events aren't this one's.
-  unbindVideo()
   holding = !!opts.hold
-  heldFrame = false
   heldPlay = null
   ended = false
   moved = false
   playedSinceSeek = false
   lastTick = null
-  pausedTarget = null
-  avReported = false
-  avSeekTo = null
   timedOut = false
   lastError = null
   pausedError = null
@@ -881,9 +835,6 @@ export const open = async (opts) => {
     isLive: !!opts.isLive,
     url: opts.url,
   }
-  avConfirmedTime = line.offset
-  // The picture goes until the new stream gets to where it starts.
-  emit('seeking')
   await initVideo()
   try {
     await initPlayerPlatform()
@@ -999,19 +950,6 @@ export const toggle = () => (isPaused() ? play() : pause())
 
 export const currentTime = () => (mode === 'avplay' ? avTime : videoTime())
 
-// A held stream has its first frame on screen without a time update.
-const heldFrameReady = () => holding && heldFrame && resumeLanded()
-
-// Whether the time is still a paused seek's target, give or take how exactly the set repeats it.
-const showsPausedTarget = () => pausedTarget !== null && (video.paused || Math.abs(video.currentTime - pausedTarget) < 0.1)
-
-// Whether currentTime is the position of the picture on screen, rather than a seek's target or an old time.
-export const hasPosition = () => {
-  if (mode === 'avplay') return avReported
-  if (!video || video.seeking || landedOnEnd(video.currentTime) || showsPausedTarget()) return false
-  return lastTick != null || heldFrameReady()
-}
-
 export const duration = () => (mode === 'avplay' ? avDuration : videoDuration())
 
 // Whether the open stream's time has moved, which is what makes a later failure a lost stream
@@ -1081,25 +1019,6 @@ export const playbackStats = () => {
 // The picture's box on the page, which the ASS renderer sizes itself to. Null on Tizen.
 export const subtitleRect = () => (mode === 'video' ? contentRect : null)
 
-// AVPlay says nothing of its own when a seek lands, and may not report the time while it is paused.
-const avSeekAndLand = async (to) => {
-  const mine = gen
-  avSeekTo = to
-  try {
-    const streamMs = await tz.avplaySeek(avStreamMs(to * 1000))
-    // The picture is there even if a newer seek is waiting, which goes back to it if it fails.
-    if (mine === gen) avConfirmedTime = streamMs == null ? to : streamMs / 1000 + line.offset
-  } finally {
-    // A newer seek or stream has its own landing.
-    if (mine === gen && avSeekTo === to) {
-      avSeekTo = null
-      avTime = avConfirmedTime
-      avReported = true
-      emit('seeked')
-    }
-  }
-}
-
 // Seeks in title time. A Silo stream that can't reach the spot itself asks the player to have Silo
 // reopen it there ('serverSeek').
 // Resolves once the seek has landed, which a group waits on before it reports Ready.
@@ -1112,11 +1031,9 @@ export const seek = async (seconds) => {
   const to = Math.max(0, seconds)
   if (mode === 'avplay') {
     avTime = to
-    avReported = false
     if (line.viaServer) return viaServer(to)
     avSeekAt = Date.now()
-    emit('seeking')
-    await avSeekAndLand(to)
+    await tz.avplaySeek(avStreamMs(to * 1000))
   } else if (video) {
     if (line.viaServer && !copyHolds(to)) return viaServer(to)
     const v = video

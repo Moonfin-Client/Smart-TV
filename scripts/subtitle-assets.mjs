@@ -10,9 +10,9 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const mod = (...p) => join(root, 'node_modules', ...p)
 const octopus = (f) => [mod('libass-wasm', 'dist', 'js', f), f]
 
+const WORKERS = ['subtitles-octopus-worker.js', 'subtitles-octopus-worker-legacy.js']
 const ASSETS = [
-  octopus('subtitles-octopus-worker.js'),
-  octopus('subtitles-octopus-worker-legacy.js'),
+  ...WORKERS.map(octopus),
   octopus('subtitles-octopus-worker.wasm'),
   [join(root, 'public', 'fonts', 'Roboto-Regular.ttf'), 'ass-fallback-font.ttf'],
 ]
@@ -25,7 +25,6 @@ const WORKER_PARTS = [
   'self.render=',
   'self.blendRender=',
   'self.lossyRender=',
-  'self.getRenderMethod=',
   'self.rafId=',
   'self._isPaused=',
   'calledMain=',
@@ -33,7 +32,7 @@ const WORKER_PARTS = [
   'function messageResender(',
   'onmessage=',
 ]
-for (const name of ['subtitles-octopus-worker.js', 'subtitles-octopus-worker-legacy.js']) {
+for (const name of WORKERS) {
   const file = join(root, 'public', name)
   const worker = readFileSync(file, 'utf8')
   const missing = WORKER_PARTS.filter((part) => !worker.includes(part))

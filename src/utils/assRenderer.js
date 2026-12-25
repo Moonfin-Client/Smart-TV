@@ -1,5 +1,5 @@
 // ASS and SSA subtitles through SubtitlesOctopus (libass-wasm), drawn on a canvas that
-// followAssClock and holdAssTime keep in step with the video.
+// setAssTime and followAssClock keep in step with the video.
 
 import {parseSubtitleText} from './subtitleText.js';
 import {assetUrl} from './assetUrl.js';
@@ -175,59 +175,10 @@ const LATE_READING_SECONDS = 0.5;
 export const keepShownTime = (shown, seconds) =>
 	shown !== null && shown >= seconds && shown - seconds <= leadSeconds ? shown : seconds;
 
-let drawRequests = 0;
-
-/** Resolves true once the renderer's current time is on the canvas, or false after timeoutMs. */
-export const whenAssDrawn = (renderer, timeoutMs) => new Promise((resolve) => {
-	const worker = renderer?.worker;
-	if (!worker) {
-		resolve(false);
-		return;
+export const setAssTime = (renderer, currentTimeSeconds) => {
+	if (renderer?.setCurrentTime) {
+		renderer.setCurrentTime(Math.max(0, currentTimeSeconds));
 	}
-	const id = ++drawRequests;
-	const done = (drawn) => {
-		clearTimeout(timer);
-		worker.removeEventListener('message', onMessage);
-		resolve(drawn);
-	};
-	const onMessage = (event) => {
-		// The library draws the frame in the animation frame it asked for just before this one.
-		if (event.data.drawn === id) window.requestAnimationFrame(() => done(true));
-	};
-	const timer = setTimeout(() => done(false), timeoutMs);
-	worker.addEventListener('message', onMessage);
-	worker.postMessage({target: 'draw-now', id});
-});
-
-const PAUSED_CHECK_MS = 250;
-
-/**
- * Keeps a paused renderer at the player's position until the returned function is called, which returns
- * the time on screen then. A TV can settle on where a seek landed without saying so.
- */
-export const holdAssTime = (renderer, readSeconds, startSeconds) => {
-	let shown = startSeconds;
-	if (!renderer?.worker) return () => shown;
-	renderer.setIsPaused(true);
-	// Sent after the pause, since the worker drops its next frame as it pauses.
-	renderer.setCurrentTime(shown);
-	const startReading = readSeconds();
-	// After a seek nothing is ahead of the player, so a reading just behind is a move it really made.
-	let ahead = startReading === null || shown > startReading;
-	const timer = setInterval(() => {
-		const reading = readSeconds();
-		if (reading === null || !renderer.worker) return;
-		const position = Math.max(0, reading);
-		const next = ahead ? keepShownTime(shown, position) : position;
-		if (next === shown) return;
-		ahead = false;
-		shown = next;
-		renderer.setCurrentTime(shown);
-	}, PAUSED_CHECK_MS);
-	return () => {
-		clearInterval(timer);
-		return shown;
-	};
 };
 
 /**
@@ -235,20 +186,19 @@ export const holdAssTime = (renderer, readSeconds, startSeconds) => {
  * player seeks back: when it is ahead it slows down, since a line that has just changed would change back.
  *
  * @param startSeconds the time on screen as it starts
- * @return a function from the player's reading and the wall clock, both in seconds, and whether the
- * player may have seeked since the last reading, to a point of the even clock: its time, how fast it
- * runs from there and up to where, and whether it went somewhere else
+ * @return a function from the player's reading and the wall clock, both in seconds, to a point of the even
+ * clock: its time, how fast it runs from there and up to where, and whether it went somewhere else
  */
 export const createSmoothClock = (startSeconds) => {
 	let seconds = startSeconds;
 	let lastReading = null;
 	let lastWall = 0;
 	let rate = 1;
-	return (playerReading, wall, maySeek = false) => {
+	return (playerReading, wall) => {
 		const first = lastReading === null;
 		const jumped = first
 			? keepShownTime(seconds, playerReading) !== seconds
-			: playerReading < lastReading - (maySeek ? 0 : LATE_READING_SECONDS);
+			: playerReading < lastReading - LATE_READING_SECONDS;
 		const reading = first || jumped ? playerReading : Math.max(playerReading, lastReading);
 		const elapsed = first ? 0 : Math.max(0, wall - lastWall);
 		const step = first ? 0 : reading - lastReading;
@@ -270,43 +220,33 @@ export const createSmoothClock = (startSeconds) => {
 const FOLLOW_INTERVAL_MS = 1000 / 24;
 
 /**
- * Keeps a playing renderer on the player's clock until the returned function is called, which returns
- * the time on screen then. scripts/ass-worker-clock.js is the worker's side of it.
- *
- * @param readSeconds the player's time, or null while it has none, which leaves the clock as it was. It is
- * below zero until subtitles with a delay start
- * @param startSeconds the time to draw until readSeconds has one
+ * Keeps a playing renderer on the player's clock, read through readSeconds, until the returned function is
+ * called, which returns the time on screen then. scripts/ass-worker-clock.js is the worker's side of it.
  */
 export const followAssClock = (renderer, readSeconds, startSeconds) => {
 	if (!renderer?.worker) return () => startSeconds;
 	const smooth = createSmoothClock(startSeconds);
-	let clock = {at: Date.now(), seconds: startSeconds, rate: 0, until: startSeconds, jumped: true};
-	const post = () => renderer.worker.postMessage({target: 'player-clock', ...clock});
+	let clock = null;
 	let posted = null;
-	let hadNone = false;
 	const send = () => {
-		const reading = readSeconds();
-		if (reading === null) {
-			hadNone = true;
-			return;
-		}
 		// The renderer drops its worker when it fails.
 		if (!renderer.worker) return;
+		const reading = readSeconds();
 		const at = Date.now();
-		clock = {at, ...smooth(reading, at / 1000, hadNone)};
-		hadNone = false;
+		const point = smooth(reading, at / 1000);
+		// The worker starts over at the first point, since it still holds the time from before a pause.
+		clock = {at, ...point, jumped: point.jumped || !clock};
 		// Until the player's clock moves, the worker works the same times out by itself.
-		if (reading !== posted) post();
+		if (reading !== posted) renderer.worker.postMessage({target: 'player-clock', ...clock});
 		posted = reading;
 	};
-	post();
 	send();
 	renderer.setIsPaused(false, startSeconds);
 	const timer = setInterval(send, FOLLOW_INTERVAL_MS);
 	return () => {
 		clearInterval(timer);
 		const elapsed = Math.max(0, Date.now() - clock.at) / 1000;
-		return Math.max(0, Math.min(clock.seconds + elapsed * clock.rate, clock.until));
+		return Math.min(clock.seconds + elapsed * clock.rate, clock.until);
 	};
 };
 

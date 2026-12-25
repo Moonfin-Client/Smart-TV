@@ -128,7 +128,7 @@ const makeAvplay = ({ failPrepare = false, tracks, current } = {}) => {
 
 const engine = await import('./videoEngine.js')
 const events = []
-for (const name of ['seeking', 'seeked', 'playing', 'paused', 'time', 'error', 'cue', 'subFallback', 'audioMismatch', 'serverSeek', 'duration', 'held']) {
+for (const name of ['playing', 'paused', 'time', 'error', 'cue', 'subFallback', 'audioMismatch', 'serverSeek', 'duration', 'held']) {
   engine.on(name, (d) => events.push([name, d]))
 }
 const named = (n) => events.filter((e) => e[0] === n)
@@ -193,42 +193,16 @@ globalThis.__platform = 'tizen'
   await wait(50)
   assert.deepEqual(named('cue').at(-1), ['cue', ''])
   // Time moving is what says it plays.
-  assert.equal(engine.hasPosition(), false, 'no position before AVPlay reports one')
   av.listener.oncurrentplaytime(60000)
-  assert.equal(engine.hasPosition(), true)
   av.listener.oncurrentplaytime(60500)
   assert.equal(named('playing').length, 1)
   assert.equal(engine.hasMoved(), true)
   assert.equal(engine.currentTime(), 60.5)
   // A seek's flush drops the native selection, and the post-seek hook puts it back.
   av.calls.length = 0
-  const seeking = engine.seek(120)
-  assert.equal(named('seeking').length > 0, true)
-  av.listener.oncurrentplaytime(60600)
-  assert.equal(engine.hasPosition(), false, 'a late report from before the seek is not where it lands')
-  await seeking
-  assert.equal(engine.hasPosition(), true)
-  assert.equal(engine.currentTime(), 120)
-  assert.equal(named('seeked').length, 1)
+  await engine.seek(120)
   await wait(10)
   assert.deepEqual(av.calls.filter((c) => c[0] === 'select'), [['select', 'TEXT', 4]])
-  // Near the end the seek stops short, and one that fails leaves the picture where it was.
-  await engine.seek(5400)
-  assert.equal(engine.currentTime(), 5399)
-  const seekTo = av.seekTo
-  av.seekTo = (ms, ok, fail) => setTimeout(() => fail(new Error('PLAYER_ERROR_SEEK_FAILED')), 0)
-  await assert.rejects(engine.seek(300))
-  assert.equal(engine.currentTime(), 5399)
-  assert.equal(engine.hasPosition(), true)
-  assert.equal(named('seeked').length, 3, 'shows the line there again')
-  // The first of two quick seeks lands and the second fails.
-  let answers = 0
-  av.seekTo = (ms, ok, fail) => setTimeout(() => (++answers === 1 ? ok() : fail(new Error('PLAYER_ERROR_SEEK_FAILED'))), 0)
-  const first = engine.seek(400)
-  await assert.rejects(engine.seek(500))
-  await first
-  assert.equal(engine.currentTime(), 400, 'back to where the first one landed')
-  av.seekTo = seekTo
   // Audio switches in AVPlay, by its own index.
   av.calls.length = 0
   assert.equal(engine.switchAudio(1, audioStreams), true)
@@ -341,15 +315,9 @@ globalThis.__platform = 'tizen'
   await engine.open({ url: 'http://s/v.mkv', playMethod: 'DirectPlay', mediaSource: {}, startSeconds: 30, hold: true })
   assert.equal(av.calls.some((c) => c[0] === 'play'), false, 'held')
   assert.equal(named('held').length, 1)
-  await wait(10)
-  assert.equal(engine.hasPosition(), true, 'held where it starts')
-  assert.equal(engine.currentTime(), 30)
   assert.equal(engine.isPaused(), true)
   engine.play()
   assert.deepEqual(av.calls.filter((c) => c[0] === 'play'), [['play']])
-  await engine.open({ url: 'http://s/v.mkv', playMethod: 'DirectPlay', mediaSource: {}, startSeconds: 0.2, hold: true })
-  assert.equal(engine.currentTime(), 1, 'AVPlay starts a second in at the least')
-  engine.play()
   // Live HLS reports its rewindable range.
   av.getStreamingProperty = (k) => (k === 'GET_LIVE_DURATION' ? '1000|601000' : '')
   assert.deepEqual(engine.liveRange(), { start: 1, end: 601 })
@@ -694,10 +662,7 @@ for (const [tracks, mustApply, afterReload, mismatch] of [
   v.fire('waiting')
   assert.equal(engine.playbackStats().rebuffers, 0)
   v.fire('playing')
-  v.fire('timeupdate')
-  assert.equal(engine.hasPosition(), true)
   v.seeking = true
-  assert.equal(engine.hasPosition(), false, 'the target is not on screen until the seek lands')
   v.currentTime = 12
   v.fire('seeking')
   v.fire('waiting')
@@ -727,9 +692,7 @@ for (const [tracks, mustApply, afterReload, mismatch] of [
   v.fire('loadedmetadata')
   assert.equal(plays, 0, 'loadedmetadata leaves a held start alone')
   v.currentTime = 12
-  assert.equal(engine.hasPosition(), false)
   v.fire('loadeddata')
-  assert.equal(engine.hasPosition(), true, 'a held frame has a position without a tick')
   assert.equal(named('held').length, 1)
   engine.play()
   assert.equal(plays, 1)
@@ -788,13 +751,9 @@ for (const [tracks, mustApply, afterReload, mismatch] of [
   await engine.open({ url: 'http://s/master.m3u8', mimeType: 'application/x-mpegURL', playMethod: 'Transcode', startSeconds: 4496 })
   assert.equal(v.src, 'http://s/master.m3u8#t=4496')
   v.fire('timeupdate')
-  assert.equal(engine.hasPosition(), false, 'the update a resume lands on still reads the start')
-  v.fire('timeupdate')
-  assert.equal(engine.hasPosition(), true)
   events.length = 0
   engine.seek(4470)
   v.currentTime = 10709
-  assert.equal(engine.hasPosition(), false, "the end isn't the position")
   v.fire('timeupdate')
   await wait(5)
   assert.equal(v.src, 'http://s/master.m3u8#t=4470', 'opened again at the target')
@@ -812,68 +771,6 @@ for (const [tracks, mustApply, afterReload, mismatch] of [
   v.currentTime = 10709
   v.fire('ended')
   assert.equal(engine.hasEnded(), true)
-  await engine.stop()
-}
-{
-  // webOS names a paused seek's target as its time, with the picture from the keyframe before, until it plays on.
-  const v = makeVideo()
-  globalThis.__video = v
-  await engine.open({ url: 'http://s/a.mp4', playMethod: 'DirectPlay' })
-  let shownAtUpdate = null
-  const stopListening = engine.on('time', () => (shownAtUpdate = engine.hasPosition()))
-  // In the order the element does it.
-  const seekTo = (to, platform) => {
-    globalThis.__platform = platform
-    v.currentTime = to
-    v.seeking = true
-    v.fire('seeking')
-    v.seeking = false
-    v.fire('timeupdate')
-    v.fire('seeked')
-  }
-  v.paused = true
-  seekTo(32.4, 'webos')
-  assert.equal(shownAtUpdate, false, "nor at the time update before 'seeked'")
-  assert.equal(engine.hasPosition(), false)
-  v.currentTime = 32.4004
-  v.fire('timeupdate')
-  assert.equal(engine.hasPosition(), false, 'not quite the same target')
-  v.paused = false
-  assert.equal(engine.hasPosition(), false, 'still the target as it starts to play')
-  v.currentTime = 29.5
-  assert.equal(engine.hasPosition(), true)
-  v.fire('timeupdate')
-  v.paused = true
-  assert.equal(engine.hasPosition(), true, 'a later pause is where the picture is')
-  v.paused = false
-  seekTo(50, 'webos')
-  assert.equal(engine.hasPosition(), true, 'a seek while playing corrects itself')
-  v.paused = true
-  seekTo(60, 'xbox')
-  assert.equal(engine.hasPosition(), true, 'other sets draw the target')
-  stopListening()
-  globalThis.__platform = 'webos'
-  await engine.stop()
-}
-{
-  // The last stream's element still ticks while the next one waits to load, which isn't the next one's position.
-  const v = makeVideo()
-  globalThis.__video = v
-  await engine.open({ url: 'http://s/a.mp4', playMethod: 'DirectPlay' })
-  v.currentTime = 50
-  v.fire('timeupdate')
-  const opening = engine.open({ url: 'http://s/b.mp4', playMethod: 'DirectPlay', startSeconds: 600, startDelayMs: 20 })
-  await wait(5)
-  events.length = 0
-  v.fire('timeupdate')
-  assert.equal(engine.hasPosition(), false)
-  assert.equal(named('time').length, 0)
-  await opening
-  assert.equal(engine.hasPosition(), false)
-  const reopening = engine.open({ url: 'http://s/b.mp4', playMethod: 'DirectPlay', hold: true, startDelayMs: 20 })
-  await wait(5)
-  assert.equal(engine.hasPosition(), false, "nor is the last stream's frame a held one's")
-  await reopening
   await engine.stop()
 }
 console.log('videoEngine ok')

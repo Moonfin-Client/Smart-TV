@@ -6,9 +6,8 @@ import {
   initAssCanvasRenderer,
   disposeAssRenderer,
   assTimelineEvents,
+  setAssTime,
   followAssClock,
-  holdAssTime,
-  whenAssDrawn,
   keepShownTime,
   setAssFontScale,
   clearAssCanvas,
@@ -23,72 +22,18 @@ import { subtitleCanvas, subtitleRect, on as onEngine } from '../../state/videoE
 let ass = null
 let pgs = null
 let gen = 0
-// How the ASS track gets its time from the player: { paused, readSeconds, stop }, or null before it does.
-let following = null
-const follow = (paused, seconds, readSeconds) => {
-  const stop = (paused ? holdAssTime : followAssClock)(ass, readSeconds, seconds)
-  following = { paused, readSeconds, stop }
-}
-
-// The canvas is hidden while a stream loads or a seek is on its way, until the line there is drawn. Each of
-// the waits for that is given up after this long.
-const REVEAL_LIMIT_MS = 1000
-const REVEAL_CHECK_MS = 40
-let hidden = false
-// The reveal under way, or null. A newer seek or a stop replaces it.
-let revealing = null
-const setHidden = (value) => {
-  revealing = null
-  hidden = value
-  subtitleCanvas().style.visibility = value ? 'hidden' : ''
-}
-const hideForSeek = () => {
-  if (ass) setHidden(true)
-}
-// What was on screen before a seek says nothing about where it landed, so the clock starts over.
-const followAfresh = (seconds) => {
-  following.stop()
-  follow(following.paused, Math.max(0, seconds), following.readSeconds)
-}
-const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
-const reveal = async (landed) => {
-  const mine = (revealing = {})
-  // The TV can name the target first and the spot it really plays from once its clock moves.
-  const until = Date.now() + REVEAL_LIMIT_MS
-  let now = landed
-  while (!following.paused && now === landed && Date.now() < until) {
-    await wait(REVEAL_CHECK_MS)
-    if (mine !== revealing) return
-    const reading = following.readSeconds()
-    if (reading !== null) now = reading
-  }
-  if (now !== landed) followAfresh(now)
-  const drawn = await whenAssDrawn(ass, REVEAL_LIMIT_MS)
-  if (mine !== revealing) return
-  // The line from before the seek is still on the canvas.
-  if (!drawn) clearAssCanvas(subtitleCanvas())
-  setHidden(false)
-}
-// A stream that starts lands without a 'seeked', so ticks look for its position too.
-const showIfLanded = () => {
-  if (!hidden || revealing || !following) return
-  const now = following.readSeconds()
-  if (now === null) return
-  followAfresh(now)
-  reveal(now)
-}
-onEngine('seeking', hideForSeek)
-onEngine('seeked', showIfLanded)
-// A stream that opens paused may never tick.
-onEngine('held', showIfLanded)
+// Stops the clock a playing ASS track is on and returns the time on screen, or null while it is paused.
+let stopFollowing = null
+// The time a paused ASS track shows, or null before it has shown one.
+let shown = null
 
 export const canDrawAss = () => supportsAssRenderer()
 
 export const stop = () => {
   gen++
-  if (following) following.stop()
-  following = null
-  if (hidden) setHidden(false)
+  if (stopFollowing) stopFollowing()
+  stopFollowing = null
+  shown = null
   if (ass) disposeAssRenderer(ass)
   if (pgs) disposePgsRenderer(pgs)
   if (ass || pgs) clearAssCanvas(subtitleCanvas())
@@ -109,8 +54,6 @@ export const startAss = async (stream, fontScale, onError) => {
   }
   ass = r
   if (r) {
-    // It can be ready long before the picture is, so it shows once the player has a position.
-    setHidden(true)
     setAssFontScale(r, fontScale)
     fitAss(subtitleRect())
   }
@@ -199,10 +142,17 @@ export const startPgs = async (stream, at = 0) => {
   return !!r
 }
 
+// A line drawn a little ahead of the player stays, since going back could bring back the line before it.
+const holdAss = () => {
+  shown = keepShownTime(shown, clock)
+  setAssTime(ass, shown)
+}
+
 export const tick = (seconds) => {
   clock = Math.max(0, seconds)
-  if (ass) showIfLanded()
-  else if (pgs) {
+  if (ass) {
+    if (!stopFollowing) holdAss()
+  } else if (pgs) {
     if (pgs.needsRestart && pgs.needsRestart(clock)) {
       const stream = pgsStream
       startPgs(stream, clock)
@@ -212,13 +162,18 @@ export const tick = (seconds) => {
   }
 }
 
-// The ASS track gets its time from the player by itself from here on, more often than it ticks, so
-// animated lines move smoothly. readSeconds returns null while the player has no position.
-export const setPaused = (paused, seconds, readSeconds) => {
+// Playing puts the ASS track on an even clock made from the ticks, so animated lines move smoothly and a line
+// that has just changed doesn't change back.
+export const setPaused = (paused, seconds) => {
   if (!ass) return
-  const shown = following ? following.stop() : null
-  follow(paused, keepShownTime(shown, Math.max(0, seconds)), readSeconds)
-  showIfLanded()
+  clock = Math.max(0, seconds)
+  if (stopFollowing) shown = stopFollowing()
+  stopFollowing = null
+  if (paused) {
+    // The time goes after the pause, since the worker drops its next frame as it pauses.
+    ass.setIsPaused(true)
+    holdAss()
+  } else stopFollowing = followAssClock(ass, () => clock, keepShownTime(shown, clock))
 }
 
 // The ASS track's lines, for the offset strip's timeline.
