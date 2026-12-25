@@ -1315,7 +1315,7 @@
     "Which episodes should be recorded?": "Kuriuos epizodus reikėtų įrašyti?",
     "Skips episodes already in your library and records each episode once": "Praleidžia epizodus, kurie jau yra jūsų bibliotekoje, ir kiekvieną epizodą įrašo tik vieną kartą",
     "No artwork found": "Iliustracijų nerasta",
-    "Artwork first in a framed panel, with your rows right underneath.": "Pirmiausia iliustracija įrėmintame skydelyje, o tiesiai po ja jūsų eilutės.",
+    "Artwork first in a framed panel, with your rows right underneath.": "Iliustracija įrėmintame skydelyje, o tiesiai po ja – jūsų medijos eilutės.",
     "All custom artwork cleared": "Visos pasirinktinės iliustracijos išvalytos",
     "Clear All Artwork": "Išvalyti visas iliustracijas",
     "Deepen blacks and enrich artwork. Best on OLED displays.": "Gilina juodą spalvą ir sodrina iliustracijas. Geriausiai tinka OLED ekranams.",
@@ -1998,5 +1998,6 @@
     "Valentine's Day": "Šv. Valentino diena",
     "Valentine's Rom-Coms": "Valentino dienos romantinės komedijos",
     "Romantic Dramas": "Romantinės dramos",
-    "Titles Under Posters": "Pavadinimai po plakatais"
+    "Titles Under Posters": "Pavadinimai po plakatais",
+    "Titles shelved as book spines, with the featured one face out.": "Elementai sudėti kaip knygos lentynoje – nugarėlėmis į išorę, o pasirinktas atsuktas viršeliu į priekį."
 }
