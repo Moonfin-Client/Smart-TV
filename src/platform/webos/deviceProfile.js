@@ -605,18 +605,17 @@ export const getJellyfinDeviceProfile = async (options = {}) => {
 	const directPlayProfiles = buildDirectPlayProfiles(caps);
 
 	const maxStreamingBitrate = 120_000_000;
-	// webOS 25+ downmixes an 8-channel encode to stereo PCM on eARC. 6 is what it bitstreams.
-	const maxAudioChannels = caps.webosVersion >= 25 ? '6' : (caps.dolbyAtmos || caps.dtshd || caps.truehd ? '8' : '6');
+	const maxAudioChannels = caps.dolbyAtmos || caps.dtshd || caps.truehd ? '8' : '6';
 
 	// fMP4 keeps the Dolby Vision RPU metadata that TS strips
 	const hlsContainer = caps.nativeHlsFmp4 ? 'mp4' : 'ts';
 	let transcodingProfiles;
 
 	if (caps.hasNativeHls) {
-		// AC3 first so a Blu-ray 7.1 E-AC-3 track comes back as Dolby Digital 5.1. Another 7.1
-		// E-AC-3 above about 1 Mbps would just be stereo PCM again.
-		const hlsAudioCodecs = caps.webosVersion >= 25
-			? 'ac3,eac3,aac'
+		// The server converts to the first codec, so on webOS 25+ the E-AC-3 7.1 refused below comes
+		// back as Dolby 5.1 the TV bitstreams.
+		const hlsAudioCodecs = caps.webosVersion >= 25 && caps.ac3
+			? `ac3,aac,mp2${caps.eac3 ? ',eac3' : ''}`
 			: (caps.eac3 ? 'aac,mp2,ac3,eac3' : (caps.ac3 ? 'aac,mp2,ac3' : 'aac,mp2'));
 		// One profile with h264 last, not a separate hevc one. The server takes the first
 		// workable profile and picks the codec within it, so a lone hevc profile demands
@@ -802,9 +801,7 @@ export const getJellyfinDeviceProfile = async (options = {}) => {
 			]
 		},
 		...(caps.webosVersion >= 25 ? [{
-			// E-AC-3 7.1 at Blu-ray bitrate direct plays and the soundbar gets stereo PCM (#855).
-			// 5.1, and 7.1 at 768 kbps or below, still direct play. The cap only applies once the
-			// track is 7 channels or more, so a loud 5.1 track is left alone.
+			// The same E-AC-3 7.1 limit isAudioStreamPlayable checks.
 			Type: 'VideoAudio',
 			Codec: 'eac3',
 			ApplyConditions: [
