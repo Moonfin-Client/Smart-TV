@@ -1024,18 +1024,21 @@ export default function Player(props) {
   }
   // Silo replans the session at a title position and the stream opens there. Rejects when it couldn't.
   // A paused stream stays paused in its new place.
-  async function reopenSiloAt(sec) {
+  async function reopenSiloAt(sec, seekWaiting = () => false) {
     const mine = my.startGen
     const reopening = (my.reopening = { play: !!(my.reopening && my.reopening.play) })
     try {
       const info = await playback.reanchorAt(Math.floor(sec * TICKS))
       // The player moved to another item while Silo answered, and this stream isn't that item's.
       if (mine !== my.startGen || gone || my.stopped) return
+      // A newer reopen has its own place to go to.
+      if (my.reopening !== reopening) return
       if (!info || !info.url) throw new Error('Silo gave no stream to reopen')
       my.pos = sec
       await restart(info, sec, engine.isPaused() ? { ...keptTracks(info), hold: true } : undefined)
     } finally {
-      if (my.reopening === reopening) {
+      // If another seek is waiting, playback starts when that one's stream is open.
+      if (my.reopening === reopening && !seekWaiting()) {
         my.reopening = null
         if (reopening.play && !gone && !my.stopped) engine.play()
       }
@@ -3183,9 +3186,9 @@ export default function Player(props) {
     log: (message) => serverLogger.playback(`[Reconnect] ${message}`),
   })
   // Seeks a Silo stream can't make itself have Silo reopen it there, the latest one winning.
-  my.serverSeek = createServerSeek(async (ticks) => {
+  my.serverSeek = createServerSeek(async (ticks, seekWaiting) => {
     try {
-      await reopenSiloAt(ticks / TICKS)
+      await reopenSiloAt(ticks / TICKS, seekWaiting)
     } catch (e) {
       // An admin ending the session closes the player, and any other failure leaves the stream where it was.
     }

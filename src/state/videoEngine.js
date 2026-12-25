@@ -940,6 +940,8 @@ export const pause = () => {
     paused()
   } else if (video) {
     dropPlayOnSeeked()
+    // hls.js starts the video once its fragments are in, so a pause before that holds the start.
+    if (hls && !hlsStarted()) holding = true
     video.pause()
   }
 }

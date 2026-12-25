@@ -81,12 +81,15 @@ assert.equal(copyReaches(details, 5), false)
 assert.equal(copyReaches(null, 12), false)
 
 // Seeks asked for while one is served only move its target, and the latest is served next.
+// `serve` can see that another one is waiting.
 {
   const served = []
+  const waiting = []
   let release
-  const seek = createServerSeek(async (t) => {
+  const seek = createServerSeek(async (t, seekWaiting) => {
     served.push(t)
     if (served.length === 1) await new Promise((r) => (release = r))
+    waiting.push(seekWaiting())
   })
   seek(1)
   seek(2)
@@ -94,5 +97,6 @@ assert.equal(copyReaches(null, 12), false)
   release()
   await new Promise((r) => setTimeout(r, 0))
   assert.deepEqual(served, [1, 3])
+  assert.deepEqual(waiting, [true, false])
 }
 console.log('playbackFallback ok')
