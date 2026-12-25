@@ -1370,6 +1370,8 @@ export default function Player(props) {
     if (gone || my.stopped || my.closing || gen !== my.startGen || s.itemId !== id || party.isInGroup()) return
     const st = settings.all() || {}
     if (autoOutro && my.next && !s.preroll && st.replaceSkipOutroWithNextUp === true && st.nextUpBehavior !== 'disabled') {
+      if (my.completedGen === my.startGen) return
+      my.completedGen = my.startGen
       autoAdvance(true)
       return
     }
@@ -1459,6 +1461,18 @@ export default function Player(props) {
     const r = my.growing ? engine.liveRange() : null
     if (r) return [0, Math.max(0, r.end - 10)]
     return [0, s.dur > 0 ? s.dur - 2 : Infinity]
+  }
+  // Only an explicit release at the bar's end ends a Tizen title; ordinary seeks keep their existing bounds.
+  function seekAtProgress(f) {
+    if (!(s.dur > 0)) return
+    if (f === 1 && getPlatform() === 'tizen' && !s.isLive && !my.growing && !party.isInGroup()) {
+      if (my.completedGen !== my.startGen) {
+        my.consecutive = 0
+        endBySkip()
+      }
+      return
+    }
+    seekTo(f * s.dur)
   }
   function seekTo(to) {
     my.skipEnd = null
@@ -3018,6 +3032,9 @@ export default function Player(props) {
       my.recovery.recover('ended')
       return
     }
+    // A queued native ended event and an explicit end-of-item action must not both advance playback.
+    if (my.completedGen === my.startGen) return
+    my.completedGen = my.startGen
     // A slideshow video has no next episode or prompts, it hands over to the slideshow.
     if (props.slideshow) {
       await stopSession(true)
@@ -3745,10 +3762,7 @@ export default function Player(props) {
           onScrub={onScrub}
           onProgressEnter={onProgressEnter}
           onOsdPointer={pointOsd}
-          onSeekAt={(f) => {
-            if (!(s.dur > 0)) return
-            seekTo(f * s.dur)
-          }}
+          onSeekAt={seekAtProgress}
           onOsdAction={onOsdAction}
           onOsdEdge={onOsdEdge}
         />
