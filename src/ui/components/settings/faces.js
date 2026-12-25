@@ -2,6 +2,7 @@ import { theme } from '../../theme.js'
 import { cssShift, displayFont, displaySpacing, fontFor, fontScale, hasDisplayFace, textWidth as uiWidth, themeSpacing } from '../../text.js'
 import { BUBBLE } from './look.js'
 import { rowFont } from './rowFont.js'
+import { spacedLength } from '../../letterSpacing.js'
 
 // The faces a settings screen sets its text in under the active theme. The rows stay in Roboto
 // (rowFont.js). A theme with a face of its own puts its display face on a screen's title and its
@@ -69,7 +70,7 @@ export const rowLook = (clean) => {
   return {
     // Rajdhani brings its own spacing, the other faces keep the bubble's.
     bubble: {
-      width: (text) => uiWidth(text, size, 'bold') + (themeSpacing() ? 0 : BUBBLE.spacing * String(text).length),
+      width: (text) => uiWidth(text, size, 'bold') + (themeSpacing() ? 0 : BUBBLE.spacing * spacedLength(text)),
     },
   }
 }

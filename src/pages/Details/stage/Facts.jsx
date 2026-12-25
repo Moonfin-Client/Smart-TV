@@ -7,6 +7,7 @@ import { hex } from '../../../ui/color.js'
 import { factsWeight } from '../premiere/premiereRules.js'
 import { pointerFocus } from '../../../app/pointer.js'
 import { factsPanel, theme } from '../../../ui/theme.js'
+import { spacedLength } from '../../../ui/letterSpacing.js'
 
 // The people and studios behind a title, one cell each. A cell takes focus first, and OK opens it
 // so its names can be picked, holding focus there until Back closes it. The crew list merges a
@@ -106,7 +107,7 @@ export default function StageFacts(props) {
       setCells(
         laid.map((c) => {
           const title = c.title.toUpperCase()
-          const tw = textWidth(title, 18.4, 'bold') + 1.7 * title.length
+          const tw = textWidth(title, 18.4, 'bold') + 1.7 * spacedLength(title)
           const radius = last === 0 ? 18 : c.i === 0 ? [18, 0, 0, 18] : c.i === last ? [0, 18, 18, 0] : 0
           return { k: c.key, key: c.key, i: c.i, x: c.x, w: c.w, title, titleX: (c.w - tw) / 2, titleY: BORDER + PAD_Y + cssShift(18.4), radius }
         }),

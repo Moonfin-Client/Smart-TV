@@ -8,6 +8,7 @@ import { rowCardHeights } from './mediaBarMath.js'
 import { metaLayout } from './mediaBarKit.js'
 import { ROW_LEFT_INSET, ROW_SCALE, SAMPLE_PILLS, itemAt, metaParts } from './kit.js'
 import { rowTypesOf } from '../../../utils/homeRowTypes.js'
+import { spacedLength } from '../../letterSpacing.js'
 
 const LINE = 33
 const SHAPE_ASPECT = { portrait: 2 / 3, landscape: 16 / 9, square: 1, banner: 1168 / 216 }
@@ -138,7 +139,7 @@ const panel = (out, k, item, x, y, w, ctx) => {
   if (pills) {
     let px = tx
     SAMPLE_PILLS.forEach((label, i) => {
-      const pw = textWidth(label, 8, 'bold') + 8 * 0.04 * label.length + 8 + 2
+      const pw = textWidth(label, 8, 'bold') + 8 * 0.04 * spacedLength(label) + 8 + 2
       out.pills.push({ k: k + 'p' + i, label, x: px, y: cy + 5, w: pw, h: pillLineH })
       px += pw + 4
     })

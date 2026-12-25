@@ -8,6 +8,7 @@ import { stageMetaLine, stagePieces, stageRatings, stageTechLine } from '../stag
 import { stageSubtitle } from '../stage/stageRules.js'
 import { emptyList } from '../stage/Draw.js'
 import { detailOriginalTitleSubtitle, eligibleOriginalTitle, formatInlineTitle } from '../../../utils/originalTitle.js'
+import { spacedLength } from '../../../ui/letterSpacing.js'
 
 export const HERO_PAD_X = 154
 export const VIEW_H = 1080
@@ -33,7 +34,7 @@ export const wrapSpaced = (text, size, weight, maxW, ls) => {
   const str = String(text || '')
   const inherit = /^neon-/.test(fontFor(str, weight)) ? themeSpacing() : 0
   const own = ls == null ? inherit : ls
-  const width = (s) => textWidth(s, size, weight) + (own - inherit) * s.length
+  const width = (s) => textWidth(s, size, weight) + (own - inherit) * spacedLength(s)
   const out = []
   let line = ''
   str
