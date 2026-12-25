@@ -47,6 +47,7 @@ import { copiesOf, hasMergedCopies, mergesLibraries, rememberOpenedCopies } from
 import { findEveryCopy } from './services/mergedTitleReads.js'
 import { hasMultipleServers } from './services/multiServerManager.js'
 import * as remoteControl from './services/remoteControl.js'
+import { api } from './services/jellyfinApi.js'
 import { endSessionByServer, playsSiloSession } from './services/playback.js'
 import { roomBlocksTransport } from './services/syncPlay.js'
 import { setSiloPlaybackControlHandlers } from './services/siloPlaybackControl.js'
@@ -522,9 +523,19 @@ const Shell = (props) => {
           store.navSection = 'search'
           router.to('/search', { remote: true })
         },
-        // shortcut: playing and queueing sent from another client do nothing. Wire these to the
-        // player and audioPlayer to support remote play.
-        playItems() {},
+        // PlayNow opens a channel the way the guide does, in place of an open player so Back doesn't return to it.
+        // shortcut: only a Live TV channel plays, and queueing does nothing. Wire the rest to the player
+        // and audioPlayer to support remote play.
+        async playItems(itemIds, { startIndex, isCurrent }) {
+          const canTune = () =>
+            isCurrent() && store.authenticated && store.serverType === 'jellyfin' &&
+            !shellBusy() && !isKidsMode(settings.all()) && !roomBlocksTransport()
+          if (!canTune()) return
+          const channel = await api.getItem(encodeURIComponent(itemIds[startIndex] || itemIds[0])).catch(() => null)
+          if (!channel || channel.Type !== 'TvChannel' || !canTune()) return
+          wake()
+          router.to(`/player/${channel.Id}`, { live: true }, { replace: atPlayer() })
+        },
         queueItems() {},
       },
     })
