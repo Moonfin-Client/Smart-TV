@@ -3,8 +3,7 @@
 export const createServerSeek = (serve) => {
 	let target = null;
 	let running = false;
-	let idle = [];
-	const seek = async (ticks) => {
+	return async (ticks) => {
 		target = ticks;
 		if (running) return;
 		running = true;
@@ -16,14 +15,6 @@ export const createServerSeek = (serve) => {
 			}
 		} finally {
 			running = false;
-			for (const done of idle) done();
-			idle = [];
 		}
 	};
-	// Drop a queued target and wait until the request already sent has settled.
-	seek.cancelPending = () => {
-		target = null;
-		return running ? new Promise((resolve) => idle.push(resolve)) : null;
-	};
-	return seek;
 };

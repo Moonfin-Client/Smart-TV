@@ -143,11 +143,6 @@ const PAUSED_BACKGROUND_EXIT_MS = 15000
 const LIVE_RANGE_READ_MS = 2000
 // Cinema Mode's Skip button stays up for this much of a trailer, so only a longer one gets it.
 const CINEMA_SHOW_SECONDS = 10
-// A skip that lands this close to the end of the title ends the item instead of seeking there. AVPlay parked
-// in a stream's last seconds sits paused and won't play again until a seek takes it back.
-const SKIP_END_SECONDS = 5
-// How long such a skip waits on the next episode and air date lookups before it ends the item without them.
-const SKIP_END_WAIT_MS = 5000
 // How long Wait for ASS/SSA holds the start, and how long the fetch indicator waits on an ASS track.
 const ASS_READY_WAIT = 15000
 const ASS_FETCH_INDICATOR_LIMIT = 180000
@@ -491,20 +486,12 @@ export default function Player(props) {
     // playback.js holds one session, so music playing behind has to report its stop first.
     stopAudio()
     const mine = ++my.startGen
-    my.skipEnd = null
     my.audioAsk = null
     my.pinVersion = !!picks.pinVersion
     s.error = ''
     s.buffering = true
     s.loading = true
     my.stopped = false
-    // An air date card left from the last item, which a group can open another one under, doesn't carry over.
-    if (my.airCard) {
-      cancel(my.airTimer)
-      my.airCard = false
-      s.nextUp = false
-    }
-    my.airFinished = false
     my.startReported = false
     my.reReport = false
     my.burnIn = null
@@ -766,8 +753,7 @@ export default function Player(props) {
         isPaused: () => engine.isPaused(),
         stop: () => exit(),
         open: async (id, ticks, groupPicks) => {
-          // An item a skip ended on the air date card still counts as watched when the group opens another.
-          await stopSession(my.airCard && my.airFinished)
+          await stopSession()
           await start(id, ticks, groupPicks || {})
           showOsd()
         },
@@ -957,8 +943,7 @@ export default function Player(props) {
     startReporting()
   }
   // Every reload of the same item gets a new PlaySessionId, so a new start report.
-  async function restart(info, at, tracks, keepSkip = false) {
-    if (!keepSkip) my.skipEnd = null
+  async function restart(info, at, tracks) {
     // Silo can move to another version of the title, whose stream indexes are its own, so the player takes the
     // audio and subtitle the server planned on that file instead of indexes from the last one.
     const was = my.info && my.info.mediaSourceId
@@ -1038,7 +1023,7 @@ export default function Player(props) {
   }
   // Silo replans the session at a title position and the stream opens there. Rejects when it couldn't.
   // A paused stream stays paused in its new place.
-  async function reopenSiloAt(sec, keepSkip = false) {
+  async function reopenSiloAt(sec) {
     const mine = my.startGen
     const wasPaused = engine.isPaused()
     const info = await playback.reanchorAt(Math.floor(sec * TICKS))
@@ -1046,7 +1031,7 @@ export default function Player(props) {
     if (mine !== my.startGen || gone) return
     if (!info || !info.url) throw new Error('Silo gave no stream to reopen')
     my.pos = sec
-    await restart(info, sec, wasPaused || (keepSkip && my.skipEnd) ? { ...keptTracks(info), hold: true } : undefined, keepSkip)
+    await restart(info, sec, wasPaused ? { ...keptTracks(info), hold: true } : undefined)
   }
   function canReconnect() {
     return !s.isLive && engine.hasMoved() && ((my.item && my.item._serverType) || getServerType()) === 'silo'
@@ -1088,7 +1073,7 @@ export default function Player(props) {
     my.next = null
     s.hasNext = false
     s.nextId = ''
-    my.nextLookup = findAdjacent(item, 1).then((next) => {
+    findAdjacent(item, 1).then((next) => {
       if (s.itemId !== id) return
       my.next = next
       s.hasNext = !!next
@@ -1159,12 +1144,12 @@ export default function Player(props) {
     else checkPopups(t)
   }
   function checkPopups(t) {
-    if (s.isLive || !my.info || my.stopped || my.airCard || my.skipEnd) return
+    if (s.isLive || !my.info || my.stopped || my.airCard) return
     // When the next episode airs, looked up once per item for the card at the end of one with nothing after it.
     if (my.airFor !== s.itemId) {
       const id = (my.airFor = s.itemId)
       my.airDate = null
-      my.airLookup = findNextAirDate(my.item, settings.all()).then((a) => {
+      findNextAirDate(my.item, settings.all()).then((a) => {
         if (s.itemId === id) my.airDate = a
       })
     }
@@ -1175,22 +1160,8 @@ export default function Player(props) {
       preroll: s.preroll,
       s: settings.all(),
     })
-    if (r.skipTo != null) {
-      const seg = ((my.segments && my.segments.list) || []).find((x) => x.start === r.skipFrom)
-      const to = skipLanding(r.skipFrom, r.skipTo, seg?.type)
-      if (to == null) {
-        // A seek the viewer has on its way decides where playback goes, so the skip doesn't end the item under it,
-        // and waits to run once the seek has landed if that's still inside the segment.
-        if (s.seekTarget >= 0 || my.seekLanding) {
-          my.popups.skipHeld(r.skipFrom)
-          return
-        }
-        endBySkip(true)
-        return
-      }
-      // Skipping inside a group skips the segment for everyone.
-      if (to >= 0 && !party.notifyLocal('seek', to)) engine.seek(to)
-    }
+    // Skipping inside a group skips the segment for everyone.
+    if (r.skipTo != null && !party.notifyLocal('seek', r.skipTo / TICKS)) engine.seek(r.skipTo / TICKS)
     if (r.playNext) {
       autoAdvance(true)
       return
@@ -1327,69 +1298,21 @@ export default function Player(props) {
     cancel(my.airTimer)
     my.airCard = false
     s.nextUp = false
-    exit(my.airFinished, true)
+    exit()
   }
   function skipSegment() {
     const p = s.skip
     if (!p) return
     if (p.cinema) return skipTrailer()
     my.consecutive = 0
-    my.popups.dismissPrompt()
-    // Credits that run to the end of the title end it, as playing them out would.
-    const to = skipLanding(p.start, p.end, p.type)
-    if (to == null) {
-      setPrompt(null)
-      endBySkip()
-      return
-    }
     // Skipping inside a group skips the segment for everyone.
-    if (to >= 0 && !party.notifyLocal('seek', to)) engine.seek(to)
+    if (!party.notifyLocal('seek', p.end / TICKS)) engine.seek(p.end / TICKS)
     dropScrub()
+    my.popups.dismissPrompt()
     setPrompt(null)
     // A skip taken by hand lands on the seek bar.
     showOsd()
     focusSeekbar()
-  }
-
-  // A skip can end the item before its next episode and air date are known, so it waits for both with the
-  // credits paused, for SKIP_END_WAIT_MS at most. A seek or scrub, playing again, the stream reopening, the item
-  // ending or restarting, a group joined or the player closing meanwhile call it off (my.skipEnd).
-  // Wait for a Silo seek already sent so the final report uses the current session.
-  // autoOutro marks Auto Skip on the credits, which go on to the next one once it's known when they stand in for
-  // Next Up, as popups.js' playNext does.
-  async function endBySkip(autoOutro = false) {
-    const id = s.itemId
-    const gen = my.startGen
-    const token = (my.skipEnd = {})
-    // The skip is the latest thing asked for, so a seek still queued doesn't go ahead under it.
-    cancel(my.seekTimer)
-    s.seekTarget = -1
-    engine.pause()
-    const pendingSeek = my.serverSeek.cancelPending()
-    token.serverSeek = !!pendingSeek
-    const lookups = Promise.all([my.nextLookup, my.airLookup].map((p) => Promise.resolve(p).catch(() => {})))
-    await Promise.all([Promise.race([lookups, new Promise((resolve) => later(resolve, SKIP_END_WAIT_MS))]), pendingSeek])
-    if (my.skipEnd !== token) return
-    my.skipEnd = null
-    if (gone || my.stopped || my.closing || gen !== my.startGen || s.itemId !== id || party.isInGroup()) return
-    const st = settings.all() || {}
-    if (autoOutro && my.next && !s.preroll && st.replaceSkipOutroWithNextUp === true && st.nextUpBehavior !== 'disabled') {
-      if (my.completedGen === my.startGen) return
-      my.completedGen = my.startGen
-      autoAdvance(true)
-      return
-    }
-    onEnded(true)
-  }
-  // Where a skip of the segment from start to end ticks lands in seconds, null when it ends the item, or -1
-  // when it stays put. A group plays its end out together, so there it stops SKIP_END_SECONDS short, and
-  // plays on rather than going back into the segment or behind where playback already is.
-  function skipLanding(start, end, type) {
-    const to = end / TICKS
-    if (type !== 'outro' || s.isLive || my.growing || !(s.dur > 0) || to < s.dur - SKIP_END_SECONDS) return to
-    if (!party.isInGroup()) return null
-    const short = s.dur - SKIP_END_SECONDS
-    return short > start / TICKS && short > my.pos ? short : -1
   }
 
   function focusRef(ref, zone) {
@@ -1466,20 +1389,7 @@ export default function Player(props) {
     if (r) return [0, Math.max(0, r.end - 10)]
     return [0, s.dur > 0 ? s.dur - 2 : Infinity]
   }
-  // Only an explicit release at the bar's end ends a Tizen title; ordinary seeks keep their existing bounds.
-  function seekAtProgress(f) {
-    if (!(s.dur > 0)) return
-    if (f === 1 && getPlatform() === 'tizen' && !s.isLive && !my.growing && !party.isInGroup()) {
-      if (my.completedGen !== my.startGen) {
-        my.consecutive = 0
-        endBySkip()
-      }
-      return
-    }
-    seekTo(f * s.dur)
-  }
   function seekTo(to) {
-    my.skipEnd = null
     const [low, high] = seekBounds()
     if (s.seekTarget < 0) my.seekFrom = seekBase()
     s.seekTarget = Math.max(low, Math.min(high, to))
@@ -1489,7 +1399,6 @@ export default function Player(props) {
     cancel(my.seekTimer)
     // Repeated presses add up and land as one seek.
     my.seekTimer = later(async () => {
-      my.skipEnd = null
       const at = s.seekTarget
       s.seekTarget = -1
       s.position = at
@@ -1497,18 +1406,9 @@ export default function Player(props) {
       noteSeek()
       noteRewind(my.seekFrom, at)
       aimSeek(at)
-      // Only the latest seek lets go of the guard, so an older one landing late doesn't clear it under a newer one.
-      const op = (my.seekOp = (my.seekOp || 0) + 1)
-      my.seekLanding = true
-      try {
-        if (!party.notifyLocal('seek', at)) await engine.seek(at)
-      } finally {
-        if (my.seekOp === op) my.seekLanding = false
-      }
+      if (!party.notifyLocal('seek', at)) await engine.seek(at)
       my.popups.seeked()
       bumpOsd()
-      // Paused, no further update may come to run an automatic skip held back while the seek landed.
-      if (my.seekOp === op && s.seekTarget < 0 && engine.isPaused() && !cinemaActive()) checkPopups(my.pos)
     }, 600)
   }
   function seekBy(delta) {
@@ -1564,14 +1464,12 @@ export default function Player(props) {
   }
   // With a preview to look at, a scrub pauses playback so the preview holds still, and only play commits it.
   function beginScrub() {
-    my.skipEnd = null
     if (my.held || !my.tp || settings.get('trickPlayPauseWhileScrubbing') === false || settings.get('trickPlayMode') === 'disabled' || party.isInGroup()) return
     const wasPlaying = !engine.isPaused()
     my.held = { wasPlaying }
     if (wasPlaying) engine.pause()
   }
   function scrubBy(delta) {
-    my.skipEnd = null
     my.consecutive = 0
     my.popups.seeked()
     beginScrub()
@@ -1598,7 +1496,6 @@ export default function Player(props) {
     }, 3000)
   }
   function seekNow(at) {
-    my.skipEnd = null
     noteSeek()
     my.popups.seeked()
     s.position = at
@@ -1692,7 +1589,6 @@ export default function Player(props) {
   }
   // Playing again goes back the Unpause Rewind seconds first.
   function unpause() {
-    my.skipEnd = null
     const rewind = Number(settings.get('unpauseRewind')) || 0
     if (rewind > 0) seekNow(Math.max(0, engine.currentTime() - rewind))
     engine.play()
@@ -2703,7 +2599,6 @@ export default function Player(props) {
   }
   // A Moonbase party that's playing adds Chat and the party's people to the controls.
   function syncParty() {
-    if (party.isInGroup()) my.skipEnd = null
     const p = party.state().party || {}
     const onNow = p.backend === 'moonbase' && !!p.room && p.room.phase === 'playing'
     if (onNow !== s.inParty) s.inParty = onNow
@@ -3029,30 +2924,24 @@ export default function Player(props) {
     } else if (step > 0) playNextNow()
     else playPrevious()
   }
-  // finished is set when a skip ends the item before its last frame, so it still counts as watched.
-  async function onEnded(finished = false) {
-    my.skipEnd = null
+  async function onEnded() {
     if (s.isLive) {
       my.recovery.recover('ended')
       return
     }
-    // A queued native ended event and an explicit end-of-item action must not both advance playback.
-    if (my.completedGen === my.startGen) return
-    my.completedGen = my.startGen
     // A slideshow video has no next episode or prompts, it hands over to the slideshow.
     if (props.slideshow) {
       await stopSession(true)
       props.slideshow.onEnded()
       return
     }
-    my.airFinished = finished
     if (showAirDate()) return
     // A trailer before the feature always goes on to it.
     if (my.next && shouldAutoAdvance(settings.get('autoPlay'), my.item)) {
-      await autoAdvance(finished)
+      await autoAdvance(false)
       return
     }
-    await closeStream(finished, true)
+    await closeStream(false, true)
     router.back()
   }
   // playbackFallback.js picks the step for a playback error: a Silo stream reconnects, a channel recovers, a
@@ -3200,12 +3089,11 @@ export default function Player(props) {
       else exit()
     }
   }
-  // Leaving from the air date card a skip brought up still counts the item as watched.
-  async function exit(finished = my.airCard && my.airFinished, ended = my.airCard) {
+  async function exit(finished) {
     if (my.closing) return
     my.closing = true
     my.recovery.abandon('the viewer left the player')
-    await closeStream(finished, ended)
+    await closeStream(finished)
     // Leaving a slideshow's own video leaves the slideshow too.
     if (props.slideshow) props.slideshow.onExit()
     else router.back()
@@ -3272,7 +3160,7 @@ export default function Player(props) {
   // Seeks a Silo stream can't make itself have Silo reopen it there, the latest one winning.
   my.serverSeek = createServerSeek(async (ticks) => {
     try {
-      await reopenSiloAt(ticks / TICKS, true)
+      await reopenSiloAt(ticks / TICKS)
     } catch (e) {
       // An admin ending the session closes the player, and any other failure leaves the stream where it was.
     }
@@ -3280,7 +3168,7 @@ export default function Player(props) {
   engine.setServerSeek((sec) => my.serverSeek(Math.floor(sec * TICKS)))
   const posTicks = () => Math.floor(my.pos * TICKS)
   const checkSiloToken = () => {
-    if (!s.paused && !my.stopped && !my.skipEnd && playback.siloStreamTokenRenewed()) my.serverSeek(posTicks())
+    if (!s.paused && !my.stopped && playback.siloStreamTokenRenewed()) my.serverSeek(posTicks())
   }
   // A failed reconnect says closed too, so only an open socket closing counts.
   let socketOpen = serverSocket.isConnected()
@@ -3304,11 +3192,6 @@ export default function Player(props) {
       if (d > 0 && isFinite(d) && !my.growing) s.dur = d
     }),
     engine.on('playing', () => {
-      if (my.skipEnd?.serverSeek) {
-        engine.pause()
-        return
-      }
-      my.skipEnd = null
       // A start nobody pressed a key for, like a watch party's, takes the screensaver down.
       wake()
       const wasPaused = s.paused
@@ -3770,7 +3653,10 @@ export default function Player(props) {
           onScrub={onScrub}
           onProgressEnter={onProgressEnter}
           onOsdPointer={pointOsd}
-          onSeekAt={seekAtProgress}
+          onSeekAt={(f) => {
+            if (!(s.dur > 0)) return
+            seekTo(f * s.dur)
+          }}
           onOsdAction={onOsdAction}
           onOsdEdge={onOsdEdge}
         />

@@ -429,7 +429,7 @@ export default function PlayerOsd(props) {
         <view
           x={BAR.X}
           y={lay().barY - 17}
-          width={BAR.W + 8}
+          width={BAR.W}
           height={40}
           onPointerOver={() => point('progress')}
           onPointerClick={(n, p) => {
