@@ -122,8 +122,8 @@ for (const f of readdirSync(fonts).filter((n) => n.endsWith('.msdf.json'))) {
 const roboto = JSON.parse(readFileSync(join(fonts, 'Roboto-Regular.msdf.json'), 'utf8'))
 assert.ok(roboto.kerningSets[roboto.kerningTable[86]][65] < 0)
 
-// RTL text ignores letterSpacing in CanvasTextRenderer (both measurement and drawing) and in
-// CoreTextNode's canvas shadow plan; Latin text still draws per character with spacing.
+// Right-to-left canvas text is measured, drawn and shadowed without letterSpacing. Latin text
+// still draws a character at a time with it.
 const { default: CanvasTextRenderer } = await import(join(root, 'node_modules/@solidtv/renderer/dist/src/core/text-rendering/CanvasTextRenderer.js'))
 const { CoreTextNode } = await import(join(root, 'node_modules/@solidtv/renderer/dist/src/core/CoreTextNode.js'))
 const drawn = []

@@ -1783,11 +1783,10 @@ patch(
         texture.on('freed', this.onTextureFreed);`
 )
 
-// Text with strong RTL characters (Hebrew, Arabic, Syriac, Thaana, N'Ko, and Hebrew/Arabic
-// presentation forms) ignores letterSpacing in canvas text: drawing a line one character at a time
-// left to right reverses RTL text and breaks Arabic shaping. Dropping letterSpacing before layout
-// keeps measurement and drawing aligned, and passing the effective value to CoreTextNode keeps text
-// shadows aligned too.
+// Canvas text with right-to-left letters (Hebrew, Arabic, Syriac, Thaana, N'Ko) ignores
+// letterSpacing. Spaced text is drawn a character at a time from the left, which reverses it and
+// breaks Arabic's joined letters. The spacing is dropped before layout so the width matches what's
+// drawn, and the shadow takes the same value.
 patch(
   core + 'text-rendering/CanvasTextRenderer.js',
   '/* moonfin: rtl ignores letterSpacing */',
