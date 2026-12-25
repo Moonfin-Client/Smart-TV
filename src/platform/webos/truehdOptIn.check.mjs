@@ -10,7 +10,7 @@ const STUBS = {
         onSuccess(service === 'luna://com.webos.settingsservice' ? { settings: globalThis.__sound } : {})
       }
     }`,
-  'lunaDeviceInfo.js': `export default (cb) => cb({ modelName: 'OLED65C4AUA', sdkVersion: '10.3.1', version: '10.3.1', uhd: true })`,
+  'lunaDeviceInfo.js': `export default (cb) => cb({ modelName: 'OLED65C4AUA', sdkVersion: '10.3.1', version: '33.22.52', uhd: true })`,
   serverLogger: `export default { playback() {} }`,
   videoRange: `export const videoRangeTypeOf = (s) => s?.VideoRangeType`,
 }
@@ -30,19 +30,36 @@ registerHooks({
 
 const store = {}
 globalThis.window = { localStorage: { getItem: (k) => store[k] ?? null } }
-globalThis.document = { createElement: () => ({ canPlayType: () => '' }) }
+globalThis.document = { createElement: () => ({ canPlayType: (type) => (/mpegURL/.test(type) ? 'maybe' : '') }) }
 const { getDeviceCapabilities, getJellyfinDeviceProfile } = await import('./deviceProfile.js')
 const { isAudioStreamPlayable } = await import('./video.js')
 
 const mkvAudio = async (options = {}) =>
   (await getJellyfinDeviceProfile(options)).DirectPlayProfiles.filter((p) => p.Container === 'mkv').flatMap((p) => p.AudioCodec.split(','))
 const truehd = { Codec: 'truehd' }
+const eac3 = (channels, bitrate) => ({ Codec: 'eac3', Channels: channels, BitRate: bitrate })
 
 // A stock set, sound to a receiver over eARC: no TrueHD, as before.
 globalThis.__sound = { soundOutput: 'external_arc', soundOutputDigital: 'passThrough' }
 assert.equal((await getDeviceCapabilities()).truehd, false)
 assert.ok(!(await mkvAudio()).includes('truehd'))
 assert.equal(isAudioStreamPlayable(truehd, await getDeviceCapabilities()), false)
+// webOS 25+ bitstreams E-AC-3 7.1 up to 768 kbps. Above that, or with no bitrate, it isn't played from the file.
+const webos26 = { eac3: true, ac3: true, webosVersion: 26 }
+assert.equal(isAudioStreamPlayable(eac3(6, 1536000), webos26), true)
+assert.equal(isAudioStreamPlayable(eac3(7, 768000), webos26), true)
+assert.equal(isAudioStreamPlayable(eac3(7, 768001), webos26), false)
+assert.equal(isAudioStreamPlayable(eac3(8, null), webos26), false)
+assert.equal(isAudioStreamPlayable({ Codec: 'eac3' }, webos26), true)
+assert.equal(isAudioStreamPlayable(eac3(8, 1536000), { eac3: true, webosVersion: 6 }), true)
+// The stubbed set is webOS 25, so the server gets the same limit, and a transcode asks for AC-3 first unless
+// it's switched off.
+const wide = (await getJellyfinDeviceProfile()).CodecProfiles.find((p) => p.Codec === 'eac3')
+assert.deepEqual([wide.ApplyConditions[0].Value, wide.Conditions[0].Value], ['7', '768000'])
+const hlsAudio = async (options = {}) => (await getJellyfinDeviceProfile(options)).TranscodingProfiles[0].AudioCodec
+assert.equal(await hlsAudio(), 'ac3,aac,mp2,eac3')
+assert.equal(await hlsAudio({ passthroughSettings: { eac3Passthrough: false } }), 'ac3,aac,mp2')
+assert.equal(await hlsAudio({ passthroughSettings: { ac3Passthrough: false, eac3Passthrough: false } }), 'aac,mp2')
 
 // Opted in with a receiver: offered in MKV, and the track counts as one the TV plays.
 store['moonfin.experimentalTruehd'] = 'true'
