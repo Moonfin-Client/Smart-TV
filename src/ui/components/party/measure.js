@@ -2,6 +2,7 @@
 // lines wrap or cut where they should. Until the faces load, widths are estimates, and fontsReady() says when to lay
 // out again.
 import { assetUrl } from '../../../utils/assetUrl.js'
+import { spacedLength } from '../../letterSpacing.js'
 const FILES = { regular: 'Roboto-Regular', medium: 'Roboto-Medium', bold: 'Roboto-Bold' }
 
 let ctx
@@ -34,9 +35,9 @@ export const measure = (text, size, weight = 'regular', spacing = 0) => {
     }
     fontsReady()
   }
-  if (!ctx || !loaded) return Math.ceil(str.length * size * 0.52 + spacing * str.length)
+  if (!ctx || !loaded) return Math.ceil(str.length * size * 0.52 + spacing * spacedLength(str))
   ctx.font = `${size}px party-${FILES[weight] ? weight : 'regular'}`
-  return ctx.measureText(str).width + spacing * str.length
+  return ctx.measureText(str).width + spacing * spacedLength(str)
 }
 
 // Cut to fit `maxW` with an ellipsis, by character, as text-overflow: ellipsis does. `measureFn` takes

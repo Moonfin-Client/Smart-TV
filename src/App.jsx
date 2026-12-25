@@ -47,9 +47,11 @@ import { copiesOf, hasMergedCopies, mergesLibraries, rememberOpenedCopies } from
 import { findEveryCopy } from './services/mergedTitleReads.js'
 import { hasMultipleServers } from './services/multiServerManager.js'
 import * as remoteControl from './services/remoteControl.js'
+import { api } from './services/jellyfinApi.js'
 import { endSessionByServer, playsSiloSession } from './services/playback.js'
 import { roomBlocksTransport } from './services/syncPlay.js'
 import { setSiloPlaybackControlHandlers } from './services/siloPlaybackControl.js'
+import { remoteQueue } from './services/remoteQueue.js'
 import { offerRemoteSearch } from './pages/Search/remoteSearch.js'
 import { startPointer } from './app/pointer.js'
 import PointerRing from './ui/components/PointerRing.jsx'
@@ -522,10 +524,30 @@ const Shell = (props) => {
           store.navSection = 'search'
           router.to('/search', { remote: true })
         },
-        // shortcut: playing and queueing sent from another client do nothing. Wire these to the
+        // PlayNow opens a channel the way the guide does and starts music in the music player, either one in
+        // place of an open player so Back doesn't return to it.
+        // shortcut: only a Live TV channel or music plays, and queueing does nothing. Wire the rest to the
         // player and audioPlayer to support remote play.
-        playItems() {},
+        async playItems(itemIds, { startIndex, startPositionTicks, isCurrent }) {
+          const canPlay = () =>
+            isCurrent() && store.authenticated && store.serverType === 'jellyfin' &&
+            !shellBusy() && !isKidsMode(settings.all()) && !roomBlocksTransport()
+          if (!canPlay()) return
+          const res = await api.getItems({ Ids: itemIds.join(',') }).catch(() => null)
+          const found = (res && res.Items) || []
+          if (!canPlay()) return
+          const queue = remoteQueue(itemIds, found, startIndex)
+          const channelId = itemIds[startIndex] || itemIds[0]
+          const tunes = found.some((item) => item.Id === channelId && item.Type === 'TvChannel')
+          if (!queue && !tunes) return
+          wake()
+          const replace = { replace: atPlayer() || routePath() === '/nowplaying' }
+          if (tunes) return router.to(`/player/${channelId}`, { live: true }, replace)
+          router.to('/nowplaying', {}, replace)
+          audioPlayer.play(queue.tracks, queue.index, startPositionTicks)
+        },
         queueItems() {},
+        music: audioPlayer.transport,
       },
     })
     // Silo's playback control lane runs its commands the way a Jellyfin remote's are run.
@@ -567,10 +589,10 @@ const Shell = (props) => {
       width={1920}
       height={1080}
       onBack={onBack}
-      onPlay={() => audioPlayer.audio.active && !audioPlayer.audio.playing && audioPlayer.toggle()}
-      onPause={() => audioPlayer.audio.playing && audioPlayer.toggle()}
-      onPlayPause={() => audioPlayer.toggle()}
-      onStop={() => audioPlayer.audio.active && audioPlayer.stop()}
+      onPlay={audioPlayer.transport.resume}
+      onPause={audioPlayer.transport.pause}
+      onPlayPause={audioPlayer.transport.playPause}
+      onStop={audioPlayer.transport.stop}
     >
       {props.children}
       <SeasonalTheme layer="particles" on={seasonalOn()} />

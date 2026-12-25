@@ -16,6 +16,7 @@ import { rgbTriplet } from '../../themeColor.js'
 import { hex } from '../../color.js'
 import { carouselPanelScrim, getCardDisplayTitle, getEpisodeLabels } from './modernCardLayout.js'
 import { tx } from '../../fx.js'
+import { spacedLength } from '../../letterSpacing.js'
 
 // The focused title's panel under a Carousel row's cards: its backdrop on the right behind a scrim,
 // and its title, episode, info line, media pills and overview stacked and centered on the left.
@@ -92,7 +93,7 @@ const infoParts = (item) => {
 const pillsOf = (labels) => {
   let x = 0
   return labels.map((label) => {
-    const w = textWidth(label, 16, 'bold') + 0.64 * label.length + 20
+    const w = textWidth(label, 16, 'bold') + 0.64 * spacedLength(label) + 20
     const pill = { k: label, label, x, w }
     x += w + 8
     return pill

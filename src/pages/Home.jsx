@@ -20,6 +20,7 @@ import { setNavFeatured } from '../ui/components/nav/navEntries.js'
 import { uiFont } from '../ui/text.js'
 import { forgetSharedReads, homeRowsKey, isExternalItem, loadHomeSection, noteHomeRows, pageRow, parseHiddenMap, placeholderRow, planHomeRows, readHomeSection, serverLibraries, withHiddenLists } from '../state/homeRows.js'
 import * as cache from '../state/browseCache.js'
+import { playbackClosing } from '../state/playbackClose.js'
 import * as storage from '../services/storage.js'
 import * as userDataSync from '../services/userDataSync.js'
 import { playRoute, routeForItem, routeForLibrary } from '../state/libraryRoutes.js'
@@ -643,6 +644,8 @@ function FullHome(props) {
   // Set when the player closes, so the rows read again even right after a load.
   let afterPlayback = false
   const refreshVolatileData = (force = false) => {
+    // The server doesn't have a player's stop yet, and the rows are read again when it does.
+    if (playbackClosing()) return
     if (!afterPlayback && Date.now() - loadFetchedVolatile < LOAD_FRESH_MS) return
     if (cache.memoryCache.recentAt && !cache.isCacheValid(cache.memoryCache.recentAt, cache.CACHE_TTL_LIBRARIES)) refreshRecentRows()
     if (!force && Date.now() - lastVolatile < cache.VOLATILE_REFRESH_COOLDOWN_MS) return
@@ -788,6 +791,8 @@ function FullHome(props) {
     }
     cache.clearMemoryCache({ keepFeatured: !detail.featured })
     if (detail.libraries) cache.clearBrowseCache().then(load)
+    // The player's stop can land after Home is back, and a catch-up that's still to come covers it.
+    if (detail.played && untrack(active) && !catchUp) refreshVolatileData(true)
   })
   onCleanup(() => {
     offUserData()

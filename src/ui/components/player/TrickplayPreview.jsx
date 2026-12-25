@@ -77,6 +77,8 @@ export default function TrickplayPreview(props) {
   const tiles = createMemo(() => {
     const tp = props.tp
     const o = opts()
+    // The next scrub starts empty, not on the thumbnail this one ended on.
+    if (!props.visible) shown = null
     if (!tp || !props.visible || arrived() < 0 || o.mode === 'disabled' || (o.mode === 'full') !== !!props.cover) return []
     const pos = props.pos
     const main = trickplayTile(tp.info, pos)

@@ -612,7 +612,11 @@ export const getJellyfinDeviceProfile = async (options = {}) => {
 	let transcodingProfiles;
 
 	if (caps.hasNativeHls) {
-		const hlsAudioCodecs = caps.eac3 ? 'aac,mp2,ac3,eac3' : (caps.ac3 ? 'aac,mp2,ac3' : 'aac,mp2');
+		// The server converts to the first codec, so on webOS 25+ the E-AC-3 7.1 refused below comes
+		// back as Dolby 5.1 the TV bitstreams.
+		const hlsAudioCodecs = caps.webosVersion >= 25 && caps.ac3
+			? `ac3,aac,mp2${caps.eac3 ? ',eac3' : ''}`
+			: (caps.eac3 ? 'aac,mp2,ac3,eac3' : (caps.ac3 ? 'aac,mp2,ac3' : 'aac,mp2'));
 		// One profile with h264 last, not a separate hevc one. The server takes the first
 		// workable profile and picks the codec within it, so a lone hevc profile demands
 		// an HEVC encode from servers that don't allow one.
@@ -796,6 +800,27 @@ export const getJellyfinDeviceProfile = async (options = {}) => {
 				}
 			]
 		},
+		...(caps.webosVersion >= 25 ? [{
+			// The same E-AC-3 7.1 limit isAudioStreamPlayable checks.
+			Type: 'VideoAudio',
+			Codec: 'eac3',
+			ApplyConditions: [
+				{
+					Condition: 'GreaterThanEqual',
+					Property: 'AudioChannels',
+					Value: '7',
+					IsRequired: true
+				}
+			],
+			Conditions: [
+				{
+					Condition: 'LessThanEqual',
+					Property: 'AudioBitrate',
+					Value: '768000',
+					IsRequired: true
+				}
+			]
+		}] : []),
 		{
 			// Multichannel FLAC plays only its front left and right channels, so the centre (dialogue),
 			// LFE and surrounds are silent. The server converts a FLAC track with more than 2 channels

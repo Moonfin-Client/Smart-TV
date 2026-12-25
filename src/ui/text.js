@@ -8,6 +8,7 @@ import { getStore } from '../state/store.js'
 import { MSDF_CHARS } from './msdfChars.js'
 import { MSDF_GAPS } from './msdfGaps.js'
 import { assetUrl } from '../utils/assetUrl.js'
+import { spacedLength } from './letterSpacing.js'
 
 // A plain object: Chrome 38's native Set won't take a string to iterate.
 const covered = {}
@@ -247,7 +248,7 @@ export const textWidth = (text, size, weight = 'regular') => {
   let w = str.length * size * 0.55
   if (measureCtx) {
     measureCtx.font = `${size}px measure-${family || weight}, sans-serif`
-    w = measureCtx.measureText(str).width + (family && !named ? themeSpacing() * str.length : 0)
+    w = measureCtx.measureText(str).width + (family && !named ? themeSpacing() * spacedLength(str) : 0)
   }
   widthCache.set(key, w)
   if (widthCache.size > 4000) widthCache.delete(widthCache.keys().next().value)
