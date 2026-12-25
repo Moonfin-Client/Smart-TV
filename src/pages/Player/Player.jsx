@@ -1035,7 +1035,7 @@ export default function Player(props) {
       if (my.reopening !== reopening) return
       if (!info || !info.url) throw new Error('Silo gave no stream to reopen')
       my.pos = sec
-      await restart(info, sec, engine.isPaused() ? { ...keptTracks(info), hold: true } : undefined)
+      await restart(info, sec, engine.isPausedByViewer() ? { ...keptTracks(info), hold: true } : undefined)
     } finally {
       // If another seek is waiting, playback starts when that one's stream is open.
       if (my.reopening === reopening && !seekWaiting()) {
@@ -1046,7 +1046,7 @@ export default function Player(props) {
   }
   // While Silo opens a new stream, play leaves the old one paused and waits for the new one.
   function play() {
-    if (my.reopening && engine.isPaused()) {
+    if (my.reopening && engine.isPausedByViewer()) {
       my.reopening.play = true
       s.paused = false
     } else engine.play()
@@ -1059,7 +1059,7 @@ export default function Player(props) {
     engine.pause()
   }
   function isPaused() {
-    return engine.isPaused() && !(my.reopening && my.reopening.play)
+    return engine.isPausedByViewer() && !(my.reopening && my.reopening.play)
   }
   function canReconnect() {
     return !s.isLive && engine.hasMoved() && ((my.item && my.item._serverType) || getServerType()) === 'silo'
@@ -2374,7 +2374,7 @@ export default function Player(props) {
       my.burnIn = added && added.isBurnIn ? index : null
       closePanel()
       closed = true
-      await restart(info, at, engine.isPaused() ? { ...keptTracks(info), hold: true } : undefined)
+      await restart(info, at, engine.isPausedByViewer() ? { ...keptTracks(info), hold: true } : undefined)
     } catch (e) {
       if (playback.isEndedOnServer(e) || mine !== my.startGen || gone) return null
       // The search shows what this returns, unless it's already closed.
@@ -3278,7 +3278,7 @@ export default function Player(props) {
     engine.on('held', () => {
       s.loading = false
       s.buffering = false
-      s.paused = true
+      s.paused = isPaused()
     }),
     // An admin ended this item's Silo session: playback stops, the player closes, and the screen behind says why.
     playback.onEndedOnServer(async (endedId, reason) => {

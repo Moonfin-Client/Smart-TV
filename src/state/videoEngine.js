@@ -82,6 +82,8 @@ let timers = []
 // play(). Tizen keeps what play has to do once it comes.
 let holding = false
 let heldPlay = null
+// While a new stream starts, the <video> element always says it's paused. `holding` says if the viewer paused it.
+let starting = false
 let serverSeekFn = null
 let lastOpts = null
 // webOS's own player sometimes answers a seek in a transcode by putting its clock on the stream's
@@ -309,6 +311,7 @@ const videoEvents = {
     emit('time', t + line.offset)
   },
   playing: () => {
+    starting = false
     playedSinceSeek = true
     playing()
   },
@@ -362,7 +365,7 @@ const openVideo = async (o) => {
   mountVideo()
   unbindVideo()
   bindVideo()
-  video.autoplay = !o.hold
+  video.autoplay = !holding
   video.muted = false
   video.defaultMuted = false
   video.volume = 1
@@ -438,25 +441,24 @@ const openVideo = async (o) => {
     startTimer = null
     if (mine !== gen) return
     const expected = startAt > 0 ? streamStart : 0
-    const stuck = expected > 0 ? video.currentTime < expected * 0.5 && (video.readyState < 3 || video.paused) : video.currentTime === 0 && (video.readyState < 3 || video.paused)
+    const stuck = expected > 0 ? video.currentTime < expected * 0.5 && (video.readyState < 3 || video.paused) : video.currentTime === 0 && (video.readyState < 3 || (video.paused && !holding))
     if (!stuck) return
     timedOut = true
     lastError = { code: video.error ? video.error.code : null, message: 'timeout' }
     emit('error', { ...lastError, kind: 'timeout' })
   }, START_TIMEOUT_MS)
-  if (o.hold) {
-    // A set joining a paused group would sit on a black screen until play, and a seek to where it
-    // already is makes it draw the frame. Not on a transcode, where a seek restarts the stream.
-    video.addEventListener(
-      'loadeddata',
-      () => {
-        if (mine !== gen || !holding) return
-        if (o.playMethod !== 'Transcode') video.currentTime = video.currentTime
-        emit('held')
-      },
-      { once: true }
-    )
-  } else if (!hls) {
+  // A set joining a paused group would sit on a black screen until play, and a seek to where it
+  // already is makes it draw the frame. Not on a transcode, where a seek restarts the stream.
+  video.addEventListener(
+    'loadeddata',
+    () => {
+      if (mine !== gen || !holding) return
+      if (o.playMethod !== 'Transcode') video.currentTime = video.currentTime
+      emit('held')
+    },
+    { once: true }
+  )
+  if (!hls && !holding) {
     const p = video.play()
     if (p && p.catch) p.catch(() => {})
   }
@@ -815,6 +817,7 @@ export const open = async (opts) => {
   lastOpts = opts
   seekWatch = null
   holding = !!opts.hold
+  starting = !isTizen()
   heldPlay = null
   ended = false
   moved = false
@@ -940,13 +943,17 @@ export const pause = () => {
     paused()
   } else if (video) {
     dropPlayOnSeeked()
-    // hls.js starts the video once its fragments are in, so a pause before that holds the start.
-    if (hls && !hlsStarted()) holding = true
+    // A pause before the stream starts holds the start, and the element sends no event for it.
+    const silent = starting && !holding && video.paused
+    if (starting) holding = true
     video.pause()
+    if (silent) paused()
   }
 }
 
 export const isPaused = () => (mode === 'avplay' ? avPaused : !video || (video.paused && !playOnSeeked))
+// The same for the viewer's own keys: a stream that's still starting counts as playing unless it's held.
+export const isPausedByViewer = () => (starting ? holding : isPaused())
 
 export const toggle = () => (isPaused() ? play() : pause())
 
@@ -1225,6 +1232,7 @@ export const stop = async () => {
   nativeSub = null
   unmuteTv()
   screen(false)
+  starting = false
   removeSubtitleCanvas()
   window.removeEventListener('resize', onResize)
   if (mode === 'avplay' && tz) {

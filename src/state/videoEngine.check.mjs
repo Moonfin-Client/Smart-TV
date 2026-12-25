@@ -743,6 +743,44 @@ for (const [tracks, mustApply, afterReload, mismatch] of [
   await engine.stop()
 }
 {
+  // A stream that's still starting isn't paused, though its element says so, and a pause then keeps it from starting.
+  const v = makeVideo()
+  v.paused = true
+  let plays = 0
+  v.play = () => {
+    plays++
+    return Promise.resolve()
+  }
+  globalThis.__video = v
+  events.length = 0
+  await engine.open({ url: 'http://s/v.mkv', playMethod: 'DirectPlay', startSeconds: 60 })
+  assert.equal(engine.isPausedByViewer(), false)
+  plays = 0
+  engine.pause()
+  assert.equal(engine.isPausedByViewer(), true)
+  assert.equal(named('paused').length, 1, 'the player is told about the pause, though the element sends no event')
+  v.fire('loadedmetadata')
+  v.fire('loadeddata')
+  assert.equal(plays, 0, 'the pause holds')
+  assert.equal(named('held').length, 1)
+  engine.play()
+  assert.equal(plays, 1)
+  assert.equal(engine.isPausedByViewer(), false)
+  v.paused = false
+  v.fire('playing')
+  v.paused = true
+  assert.equal(engine.isPausedByViewer(), true, 'the element tells once it has played')
+  // Pausing while the last stream is still closing also keeps the new one from starting.
+  plays = 0
+  const opening = engine.open({ url: 'http://s/v2.mkv', playMethod: 'DirectPlay', startSeconds: 60 })
+  engine.pause()
+  await opening
+  v.fire('loadedmetadata')
+  assert.equal(plays, 0)
+  assert.equal(v.autoplay, false)
+  await engine.stop()
+}
+{
   // A seek the element answers by jumping to its end opens the stream again at the target, and a
   // seek near the end that ends is left alone.
   const v = makeVideo()
