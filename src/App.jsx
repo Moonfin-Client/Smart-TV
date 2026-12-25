@@ -48,7 +48,6 @@ import { findEveryCopy } from './services/mergedTitleReads.js'
 import { hasMultipleServers } from './services/multiServerManager.js'
 import * as remoteControl from './services/remoteControl.js'
 import { api } from './services/jellyfinApi.js'
-import { setLiveTvLastChannelId } from './services/liveTvLastChannel.js'
 import { endSessionByServer, playsSiloSession } from './services/playback.js'
 import { roomBlocksTransport } from './services/syncPlay.js'
 import { setSiloPlaybackControlHandlers } from './services/siloPlaybackControl.js'
@@ -524,27 +523,18 @@ const Shell = (props) => {
           store.navSection = 'search'
           router.to('/search', { remote: true })
         },
-        // PlayNow from Jellyfin takes the same route as selecting a channel in the guide.
+        // PlayNow opens a channel the way the guide does, in place of an open player so Back doesn't return to it.
+        // shortcut: only a Live TV channel plays, and queueing does nothing. Wire the rest to the player
+        // and audioPlayer to support remote play.
         async playItems(itemIds, { startIndex, isCurrent }) {
           const canTune = () =>
             isCurrent() && store.authenticated && store.serverType === 'jellyfin' &&
             !shellBusy() && !isKidsMode(settings.all()) && !roomBlocksTransport()
           if (!canTune()) return
-
-          const account = [store.serverUrl, store.userId]
-          const requestedId = itemIds[Math.min(Math.max(startIndex, 0), itemIds.length - 1)]
-          const channel = await api.getItem(encodeURIComponent(requestedId)).catch(() => null)
-          const stillCurrent = () =>
-            canTune() && account[0] === store.serverUrl && account[1] === store.userId
-          if (channel?.Type !== 'TvChannel' || !channel.Id || !stillCurrent()) return
-          const replace = routePath().startsWith('/player/')
-          if (replace) await remoteControl.runPlayerCommand('stopForRemoteTune')
-          if (!stillCurrent()) return
-
+          const channel = await api.getItem(encodeURIComponent(itemIds[startIndex] || itemIds[0])).catch(() => null)
+          if (!channel || channel.Type !== 'TvChannel' || !canTune()) return
           wake()
-          if (await router.to(`/player/${encodeURIComponent(channel.Id)}`, { live: true }, { replace })) {
-            setLiveTvLastChannelId(channel.Id)
-          }
+          router.to(`/player/${channel.Id}`, { live: true }, { replace: atPlayer() })
         },
         queueItems() {},
       },

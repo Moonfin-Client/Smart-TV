@@ -3278,7 +3278,6 @@ export default function Player(props) {
   ]
   syncParty()
   store.navVisible = false
-  let remoteTuneStop
   // What another client's remote reaches while this plays, through the same handlers as the buttons.
   offs.push(
     setPlayerControls({
@@ -3287,8 +3286,6 @@ export default function Player(props) {
         resume: () => engine.isPaused() && togglePlay(),
         playPause: () => togglePlay(),
         stop: () => exit(),
-        // Multiple PlayNow requests wait on the same teardown before replacing this player.
-        stopForRemoteTune: () => (remoteTuneStop ??= stopSession()),
         // Another item takes this one's place, so the stop goes in first.
         release: async () => {
           my.popups.dismissNextUp()
