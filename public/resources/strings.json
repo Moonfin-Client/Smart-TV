@@ -3553,7 +3553,9 @@
     "For a different port or base path use Add Server.": "For a different port or base path use Add Server.",
     "Discovery diagnostics": "Discovery diagnostics",
     "Choose a server address": "Choose a server address",
-    "The server advertised an HTTPS address. Check the domain before connecting.": "The server advertised an HTTPS address. Check the domain before connecting.",
+    "Could not switch audio track": "Could not switch audio track",
+    "Anyone on this network can suggest an address. Only trust an HTTPS domain you recognize.": "Anyone on this network can suggest an address. Only trust an HTTPS domain you recognize.",
+    "Trust HTTPS domain": "Trust HTTPS domain",
     "Could not verify the address. Select the server to try again.": "Could not verify the address. Select the server to try again.",
     "Server identity changed. Search again.": "Server identity changed. Search again."
 }
