@@ -480,7 +480,8 @@ export default function Login(props) {
       return
     }
     if (s.dialog && s.dialog.kind === 'published') {
-      addressDlg.select('https')
+      // Matching public server IDs cannot establish trust in a suggested domain.
+      addressDlg.select('cancel')
       addressDlg.setFocus()
       return
     }
@@ -2733,7 +2734,7 @@ export default function Login(props) {
         show={dlg() === 'published:'}
         title={diagnostics.addressTitle}
         message={dlg() === 'published:' ? [diagnostics.addressHint, '', s.dialog.server.published, s.dialog.server.address].join('\n') : ''}
-        buttons={[{ id: 'https', label: 'HTTPS' }, { id: 'local', label: diagnostics.local }, { id: 'cancel', label: diagnostics.close }]}
+        buttons={[{ id: 'https', label: diagnostics.trust }, { id: 'local', label: diagnostics.local }, { id: 'cancel', label: diagnostics.close }]}
         onDialog={(id) => {
           if (dlg() !== 'published:' || s.isConnecting) return
           const { server, returnFocus } = s.dialog

@@ -56,7 +56,8 @@ export const discoveryLabels = () => {
 	return {
 		title: $L('Discovery diagnostics'),
 		addressTitle: $L('Choose a server address'),
-		addressHint: $L('The server advertised an HTTPS address. Check the domain before connecting.'),
+		addressHint: $L('Anyone on this network can suggest an address. Only trust an HTTPS domain you recognize.'),
+		trust: $L('Trust HTTPS domain'),
 		local: $L('Local'),
 		unavailable: $L('Could not verify the address. Select the server to try again.'),
 		retry: $L('Retry'),
