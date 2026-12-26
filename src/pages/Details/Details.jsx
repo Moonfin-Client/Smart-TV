@@ -67,7 +67,7 @@ import {
   readCollectionTitles,
 } from './load.js'
 import { idleSeerr, loadSeerrOverlay } from './seerr.js'
-import { isSeerrOnlyItem } from '../../utils/seerrTarget.js'
+import { isSeerrOnlyItem, libraryIdOf } from '../../utils/seerrTarget.js'
 import { seerrPersonCards } from './seerrPersonCredits.js'
 import { copyKey } from '../../utils/mergedCopies.js'
 import { mayManageCollections } from '../../ui/components/modals/itemMenuActions.js'
@@ -218,7 +218,7 @@ export default function Details(props) {
   }
 
   // Everything this page holds about one item, reset whenever it opens another.
-  const start = () => {
+  const start = (promoted) => {
     const gen = ++m.gen
     const alive = () => gen === m.gen
     m.item = null
@@ -284,10 +284,10 @@ export default function Details(props) {
       collection: m.collection,
     }
     m.ctx = ctx
-    loadAll(ctx).catch((e) => console.error('[details] load failed', e))
+    loadAll(ctx, promoted && promoted.item ? promoted : null).catch((e) => console.error('[details] load failed', e))
   }
 
-  const loadAll = async (ctx) => {
+  const loadAll = async (ctx, promoted) => {
     const s = settings()
     const pre = early && early.id === props.id ? early.rec : null
     early = null
@@ -304,7 +304,7 @@ export default function Details(props) {
         paint()
       })
     }
-    const rec = props.mediatype ? await loadSeerrOnlyRecord(props.mediatype, props.id) : await (pre || loadRecord(props.id, null, props.server))
+    const rec = promoted || (props.mediatype ? await loadSeerrOnlyRecord(props.mediatype, props.id) : await (pre || loadRecord(props.id, null, props.server)))
     if (!ctx.alive()) return
     if (!rec || rec.blocked) {
       if (!rec) toast($L('Failed to load details'))
@@ -393,7 +393,9 @@ export default function Details(props) {
       (isSeerrOnlyItem(item) ? Promise.resolve(ctx.set({ playListsLoaded: true, collectionItems: item._seerrTitles || [] })) : loadLists(item, ctx)).then(() => maybeSettle(ctx)),
       loadSeerrOverlay(item, showsSection)
         .then(withDownloads)
-        .then((seerr) => {
+        .then(async (seerr) => {
+          if (!ctx.alive()) return
+          if (await promoteSeerrItem(seerr, item, ctx.alive)) return
           if (!ctx.alive()) return
           m.seerr = isSeerrOnlyItem(item) ? seerrOnlyOverlay(seerr) : seerr
           m.seerrDone = true
@@ -1262,6 +1264,23 @@ export default function Details(props) {
     reloadEpisodes(m.item)
     paint()
   }
+  // Reload into the real library item once Seerr links one and the server can serve it.
+  const promoteSeerrItem = async (seerr, it, alive) => {
+    const owned = props.mediatype && isSeerrOnlyItem(it) && libraryIdOf(seerr && seerr.details && seerr.details.mediaInfo)
+    if (!owned) return false
+    const rec = await loadRecord(owned, null, props.server)
+    if (!alive()) return true
+    if (!rec) {
+      if (seerr) {
+        seerr.retryPromotion = true
+        seerr.pollMs = seerr.pollMs || 30000
+      }
+      return false
+    }
+    if (!rec.item) return false
+    start(rec)
+    return true
+  }
   const onSeerrRefresh = async () => {
     const it = m.item
     const gen = m.gen
@@ -1270,7 +1289,9 @@ export default function Details(props) {
       .then(withDownloads)
       .catch(() => null)
     if (gen !== m.gen) return
-    if (seerr) {
+    if (seerr && (seerr.isActive || !(m.seerr && m.seerr.isActive))) {
+      if (await promoteSeerrItem(seerr, it, () => gen === m.gen)) return
+      if (gen !== m.gen) return
       m.seerr = isSeerrOnlyItem(it) ? seerrOnlyOverlay(seerr) : seerr
       paint()
     }
@@ -1294,7 +1315,7 @@ export default function Details(props) {
     seerrPoll = setTimeout(async () => {
       if (gen !== m.gen) return
       if (outOfSight()) return armSeerrPoll()
-      const next = await pollSeerr(m.seerr)
+      const next = m.seerr.retryPromotion ? 'reload' : await pollSeerr(m.seerr)
       if (gen !== m.gen) return
       if (next === 'reload') return onSeerrRefresh()
       if (next) {

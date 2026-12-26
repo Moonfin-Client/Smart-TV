@@ -1,5 +1,6 @@
 // The status poll rules for a details page.
 import { getMediaDownloadSummary, isMediaInFlight } from '../../../utils/seerrStatus.js'
+import { libraryIdOf } from '../../../utils/seerrTarget.js'
 
 const DOWNLOAD_POLL_MS = 15000
 const WAITING_POLL_MS = 30000
@@ -15,4 +16,5 @@ export const statusPollInterval = (media, hdDownload = getMediaDownloadSummary(m
 }
 
 // What else the overlay reads from the title. A change here needs the whole overlay worked out again.
-export const statusKey = (media) => (media ? JSON.stringify([media.status, media.status4k, media.requests, media.seasons]) : '')
+export const statusKey = (media) =>
+  media ? JSON.stringify([media.status, media.status4k, libraryIdOf(media), media.requests, media.seasons]) : ''
