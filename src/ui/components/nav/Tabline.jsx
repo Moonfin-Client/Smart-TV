@@ -343,7 +343,7 @@ export default function Tabline(props) {
       <NavAvatar ref={(n) => ((nodes.user = n), (n.onPointerOver = () => point(userIndex())))} x={1738} y={33} focused={isOn(userIndex())} opacity={userOpacity(tried())} />
       <view>
         <Show when={!props.preview}>
-          <MiniPlayer ref={(m) => (mini = m)} barBottom={105} ink={theme().onSurface} />
+          <MiniPlayer ref={(m) => (mini = m)} barBottom={105} hidden={props.hidden} ink={theme().onSurface} />
         </Show>
       </view>
     </view>

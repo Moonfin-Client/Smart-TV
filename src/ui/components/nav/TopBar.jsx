@@ -359,7 +359,7 @@ export default function TopBar(props) {
       >
         {clock()}
       </text>
-      <MiniPlayer ref={(m) => (mini = m)} barBottom={92} />
+      <MiniPlayer ref={(m) => (mini = m)} barBottom={92} hidden={props.hidden} />
     </view>
   )
 }
