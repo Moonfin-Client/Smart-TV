@@ -3,16 +3,10 @@
 // font gets a blob URL, which whoever asked for them gives back with releaseFontUrls.
 
 import {corsFreeFetch} from './secureFetch';
+import {base64ToBlob} from '../utils/avatarPack';
 
 // A bundle can hold 32 MB of fonts, but the subtitles don't show until it's here or given up on.
 const FONTS_TIMEOUT_MS = 15000;
-
-const base64ToBytes = (base64) => {
-	const binary = atob(base64);
-	const bytes = new Uint8Array(binary.length);
-	for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-	return bytes;
-};
 
 export const releaseFontUrls = (urls) => urls.forEach((url) => URL.revokeObjectURL(url));
 
@@ -24,7 +18,6 @@ const readBundle = async (bundleUrl) => {
 
 /** Blob URLs of the bundle's fonts, or an empty list when they can't be read, which leaves the fallback font. */
 export const loadSiloFontUrls = async (bundleUrl) => {
-	const urls = [];
 	let timer = null;
 	try {
 		// The fetch's own timeout ends with the response headers, so this one covers the body as well.
@@ -32,13 +25,11 @@ export const loadSiloFontUrls = async (bundleUrl) => {
 			timer = setTimeout(() => reject(new Error('Timed out reading subtitle fonts')), FONTS_TIMEOUT_MS);
 		});
 		const bundle = await Promise.race([readBundle(bundleUrl), timeout]);
-		(bundle?.items || []).forEach((font) => {
-			urls.push(URL.createObjectURL(new Blob([base64ToBytes(font.data)])));
-		});
-		return urls;
+		// Every font is decoded before any gets a URL, so a broken one leaves nothing to release.
+		const fonts = (bundle?.items || []).map((font) => base64ToBlob(font.data));
+		return fonts.map((font) => URL.createObjectURL(font));
 	} catch (err) {
 		console.warn('[SiloFonts] Using the fallback font:', err);
-		releaseFontUrls(urls);
 		return [];
 	} finally {
 		clearTimeout(timer);

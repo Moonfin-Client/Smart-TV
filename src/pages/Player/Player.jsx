@@ -775,11 +775,12 @@ export default function Player(props) {
       )
       // Tizen reads an embedded track out of the file itself, unless a transcode leaves it out.
       my.nativeSub = !!(tizen && choice && choice.isEmbeddedNative && info.playMethod !== PM.Transcode)
-      // Wait for ASS/SSA: the track's renderer gets up to 15 s before the stream starts, so the first lines aren't
-      // missed.
+      // Wait for ASS/SSA: the track's fonts and renderer get up to 15 s between them before the stream starts, so the
+      // first lines aren't missed.
       if (choice && my.burnIn == null && !my.nativeSub && choice.isAss && bitmapSubs.canDrawAss() && st.waitForAssSubtitles) {
+        const waitUntil = Date.now() + ASS_READY_WAIT
         await selectSubtitle(choice.index, true)
-        await bitmapSubs.ready(ASS_READY_WAIT, () => mine === my.startGen && !gone)
+        await bitmapSubs.ready(Math.max(0, waitUntil - Date.now()), () => mine === my.startGen && !gone)
         if (mine !== my.startGen || gone) return
         my.subEarly = choice.index
       }

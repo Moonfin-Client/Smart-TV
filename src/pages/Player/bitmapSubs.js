@@ -17,12 +17,11 @@ import { waitForAssReady } from '../../utils/assRendererReady.js'
 import { createInBandPgsSource } from '../../utils/mkvPgsSource.js'
 import { createSupWindowRenderer } from './supWindow.js'
 import * as playback from '../../services/playback.js'
-import { loadSiloFontUrls, releaseFontUrls } from '../../services/siloSubtitleFonts.js'
 import { subtitleCanvas, subtitleRect, on as onEngine } from '../../state/videoEngine.js'
 
 let ass = null
-// The Silo fonts the ASS track was given, kept until it stops.
-let siloFontUrls = []
+// The font URLs the ASS track was given, kept until it has read them or stops.
+let fontUrls = []
 let pgs = null
 let gen = 0
 // Stops the clock a playing ASS track is on and returns the time on screen, or null while it is paused.
@@ -32,14 +31,18 @@ let shown = null
 
 export const canDrawAss = () => supportsAssRenderer()
 
+const releaseFonts = () => {
+  playback.releaseAssFonts(fontUrls)
+  fontUrls = []
+}
+
 export const stop = () => {
   gen++
   if (stopFollowing) stopFollowing()
   stopFollowing = null
   shown = null
   if (ass) disposeAssRenderer(ass)
-  releaseFontUrls(siloFontUrls)
-  siloFontUrls = []
+  releaseFonts()
   if (pgs) disposePgsRenderer(pgs)
   if (ass || pgs) clearAssCanvas(subtitleCanvas())
   ass = null
@@ -52,21 +55,19 @@ export const startAss = async (stream, fontScale, onError) => {
   const mine = gen
   const url = playback.getAssSubtitleUrl(stream)
   if (!url) return false
-  const loadingSiloFonts = stream.fontBundleUrl ? loadSiloFontUrls(stream.fontBundleUrl) : null
-  const r = await initAssCanvasRenderer(subtitleCanvas(), url, loadingSiloFonts || playback.getAssFontsUrl(stream), onError)
-  const loadedFontUrls = (await loadingSiloFonts) || []
-  if (mine !== gen) {
+  const loadingFonts = playback.loadAssFonts(stream)
+  const r = await initAssCanvasRenderer(subtitleCanvas(), url, loadingFonts, onError, () => mine === gen)
+  const loadedFonts = await loadingFonts
+  if (!r || mine !== gen) {
     disposeAssRenderer(r)
-    releaseFontUrls(loadedFontUrls)
+    playback.releaseAssFonts(loadedFonts)
     return false
   }
   ass = r
-  siloFontUrls = loadedFontUrls
-  if (r) {
-    setAssFontScale(r, fontScale)
-    fitAss(subtitleRect())
-  }
-  return !!r
+  fontUrls = loadedFonts
+  setAssFontScale(r, fontScale)
+  fitAss(subtitleRect())
+  return true
 }
 
 // The canvas covers the picture on the <video> path, so the renderer draws at its size.
@@ -189,7 +190,14 @@ export const setPaused = (paused, seconds) => {
 export const assEvents = () => (ass ? assTimelineEvents(ass) : null)
 
 // Resolves once the ASS track has read its script and fonts, or after ms, or once keepWaiting() says no.
-export const ready = (ms, keepWaiting) => (ass ? waitForAssReady(ass, ms, keepWaiting) : Promise.resolve(false))
+export const ready = async (ms, keepWaiting) => {
+  if (!ass) return false
+  const renderer = ass
+  const isReady = await waitForAssReady(renderer, ms, keepWaiting)
+  // The worker has its own copy of the fonts by now, and they can take up a lot of memory.
+  if (isReady && ass === renderer) releaseFonts()
+  return isReady
+}
 
 export const setFontScale = (scale) => {
   if (ass) setAssFontScale(ass, scale)

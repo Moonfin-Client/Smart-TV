@@ -761,7 +761,7 @@ export const createSiloPlayback = ({call, getBaseUrl, getUserId, getAccessToken,
 				playback_attempt_id: siloNewUuid(),
 				installation_id: installationId,
 				quality_preference: 'auto',
-				// Styled ASS is drawn here, but a sidecar's fonts can't be fetched, so a simpler rendering is fine.
+				// Styled ASS is drawn here, in the fallback font when its own can't be loaded, so a simpler rendering is fine.
 				subtitle_fidelity_preference: 'compatible',
 				metered: false,
 				client_capabilities: caps.clientCapabilities,

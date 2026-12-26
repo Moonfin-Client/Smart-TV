@@ -116,14 +116,18 @@ const fetchScript = async (url) => {
 	}
 };
 
-/** Starts a renderer on the canvas. loadingFonts is a list of font URLs, or a promise of one. */
-export const initAssCanvasRenderer = async (canvasElement, subtitleUrl, loadingFonts, onError) => {
+/**
+ * Starts a renderer on the canvas, or gives null when it can't or isWanted() says no once the files are here.
+ * loadingFonts is a list of font URLs, or a promise of one.
+ */
+export const initAssCanvasRenderer = async (canvasElement, subtitleUrl, loadingFonts, onError, isWanted = () => true) => {
 	if (!canvasElement || !subtitleUrl) return null;
 	canvasElement.width = window.innerWidth || canvasElement.clientWidth || 1920;
 	canvasElement.height = window.innerHeight || canvasElement.clientHeight || 1080;
 	// Read here rather than in the worker so it can be scaled and listed. If it can't be, the
 	// worker fetches the URL itself.
 	const [script, fonts] = await Promise.all([fetchScript(subtitleUrl), loadingFonts]);
+	if (!isWanted()) return null;
 	if (script === null) return createRenderer({canvas: canvasElement, subUrl: subtitleUrl, fonts}, onError);
 	const scale = fontScale;
 	const renderer = await createRenderer({canvas: canvasElement, subContent: scaleAssFontSizes(script, scale), fonts}, onError);

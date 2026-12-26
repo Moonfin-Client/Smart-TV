@@ -20,9 +20,8 @@ globalThis.__renderer = {
 }
 const STUBS = {
   'services/playback.js': `export const getAssSubtitleUrl = () => 'u'
-    export const getAssFontsUrl = () => []`,
-  'services/siloSubtitleFonts.js': `export const loadSiloFontUrls = (url) => globalThis.__loadFonts(url)
-    export const releaseFontUrls = (urls) => globalThis.__released.push(...urls)`,
+    export const loadAssFonts = async (stream) => (stream.fonts ? ['blob:' + stream.fonts] : [])
+    export const releaseAssFonts = (urls) => globalThis.__released.push(...urls)`,
   'state/videoEngine.js': `export const subtitleCanvas = () => globalThis.__canvas
     export const subtitleRect = () => null
     export const on = () => {}`,
@@ -38,12 +37,18 @@ registerHooks({
     const loaded = next(url, ctx)
     if (rel !== 'utils/assRenderer.js') return loaded
     // The real clock with a renderer that only records.
-    const source = String(loaded.source).replace('export const initAssCanvasRenderer = async (', 'export const initAssCanvasRenderer = async () => globalThis.__renderer;\nconst unused = async (')
+    const source = String(loaded.source).replace('const createRenderer = async (', `const createRenderer = async (options) => {
+      globalThis.__created.push(options.fonts)
+      return globalThis.__renderer
+    }
+    const unused = async (`)
     return { ...loaded, source }
   },
 })
 const released = (globalThis.__released = [])
-globalThis.__loadFonts = async (url) => [`blob:${url}`]
+// The fonts each renderer was made with.
+const created = (globalThis.__created = [])
+globalThis.window = { fetch: async () => new Response('') }
 const subs = await import('./bitmapSubs.js')
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 const last = (kind) => sent.filter((m) => m[0] === kind).at(-1)
@@ -81,14 +86,29 @@ assert.equal(sent.length, sentBy, 'a stopped track has no clock')
 assert.equal(clears, 1)
 assert.deepEqual(globalThis.__renderer.renderFramesData, { canvases: [] }, 'a frame still to be drawn draws nothing')
 
-// Silo's fonts are given back when their track stops, and when it was stopped before they came.
-assert.equal(await subs.startAss({ fontBundleUrl: 'a' }, 1), true)
+// Fonts are given back when their track stops, when it was stopped before they came, and once the worker has read them.
+created.length = 0
+assert.equal(await subs.startAss({ fonts: 'a' }, 1), true)
+assert.deepEqual(created, [['blob:a']])
 assert.deepEqual(released, [])
 subs.stop()
 assert.deepEqual(released, ['blob:a'])
-const overtaken = subs.startAss({ fontBundleUrl: 'b' }, 1)
+const overtaken = subs.startAss({ fonts: 'b' }, 1)
 subs.stop()
 assert.equal(await overtaken, false)
+assert.equal(created.length, 1, 'an overtaken start makes no renderer')
 assert.deepEqual(released, ['blob:a', 'blob:b'])
+await subs.startAss({ fonts: 'c' }, 1)
+globalThis.__renderer.getEvents = (onAnswer, onError) => onError(new Error('broken'))
+assert.equal(await subs.ready(1000), false)
+assert.deepEqual(released, ['blob:a', 'blob:b'], 'a worker that never answered may still be reading them')
+globalThis.__renderer.getEvents = (onAnswer) => onAnswer([])
+assert.equal(await subs.ready(1000), true)
+assert.deepEqual(released, ['blob:a', 'blob:b', 'blob:c'])
+subs.stop()
+assert.equal(released.length, 3, 'nothing is given back twice')
+globalThis.__renderer = null
+assert.equal(await subs.startAss({ fonts: 'd' }, 1), false)
+assert.equal(released.at(-1), 'blob:d', 'nothing reads the fonts of a renderer that did not start')
 console.log('bitmap subs ok')
 process.exit(0)

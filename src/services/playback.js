@@ -3,6 +3,7 @@ import {getDeviceProfile, getDeviceCapabilities} from './deviceProfile';
 import {getPlayMethod, getMimeType, isAudioStreamPlayable, isVideoAudioPlayable, canRenderEmbeddedPgsInBand, rendersSubtitleInHost} from './video';
 import {getFromStorage} from './storage';
 import {siloServerKey} from './siloSession';
+import {loadSiloFontUrls, releaseFontUrls} from './siloSubtitleFonts';
 import {selectCompatibleAlternateAudio} from '../utils/alternateAudio';
 import {serverLogger} from './serverLogger';
 import {TEXT_SUBTITLE_CODECS, isAssSubtitleCodec, isPgsSubtitleCodec, isBurnInSubtitleCodec, isInBandSubtitleTrack, isEmbedDeliveredText, isMatroskaContainer} from '../utils/subtitleCodecs';
@@ -1137,6 +1138,13 @@ export const getAssFontsUrl = (subtitleStream) => {
 
 	return embeddedFonts;
 };
+
+/** The font URLs for an ASS track, to be given back with releaseAssFonts once the renderer has read them. */
+export const loadAssFonts = async (subtitleStream) =>
+	subtitleStream.fontBundleUrl ? loadSiloFontUrls(subtitleStream.fontBundleUrl) : getAssFontsUrl(subtitleStream);
+
+// Only blob URLs hold anything, and revoking a server's address does nothing.
+export const releaseAssFonts = releaseFontUrls;
 
 // Native <track> elements don't work reliably on webOS, so subtitles are drawn by the app from the
 // server's .js format, which is JSON with a TrackEvents array.

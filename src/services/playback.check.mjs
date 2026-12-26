@@ -225,5 +225,6 @@ try {
 state.attachments = ['/fonts/1', '/fonts/2?PlaySessionId=p'].map((DeliveryUrl) => ({ MimeType: 'font/ttf', DeliveryUrl }))
 await open()
 assert.deepEqual(playback.getAssFontsUrl({ isAss: true }), ['http://server/fonts/1?ApiKey=key', 'http://server/fonts/2?PlaySessionId=p&ApiKey=key'])
+assert.deepEqual(await playback.loadAssFonts({ isAss: true }), playback.getAssFontsUrl({ isAss: true }))
 
 console.log('playback.check: ok')
