@@ -654,7 +654,7 @@ export default function DetailModals(props) {
   }
 
   // A Live TV recording other users also own asks with the shared warning in place of the usual question.
-  h.openDelete = async (item) => {
+  h.openDelete = async (item, remove) => {
     const n = item.Name || ''
     const others = !item.IsFolder && ownersCoverServer(item._serverUrl) ? await freshOtherOwners('item', item.Id) : []
     if (!alive) return
@@ -671,7 +671,7 @@ export default function DetailModals(props) {
         close()
         if (id !== 'delete') return
         try {
-          await api.deleteItem(item.Id)
+          await remove()
           p.onDeleted()
         } catch (e) {
           toast($L('Failed to delete item'))

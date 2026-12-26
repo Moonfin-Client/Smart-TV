@@ -72,6 +72,7 @@ import { seerrPersonCards } from './seerrPersonCredits.js'
 import { copyKey } from '../../utils/mergedCopies.js'
 import { mayManageCollections } from '../../ui/components/modals/itemMenuActions.js'
 import { pickCopy } from '../../ui/components/modals/MergedCopyPicker.jsx'
+import { deleteAction } from './itemDeletion.js'
 import { loadServerCopies } from './serverCopies.js'
 import { bookSeriesFor, openBookSeries } from './bookSeries.js'
 import { detailsData, playRoute, withServer } from '../../state/libraryRoutes.js'
@@ -1192,7 +1193,7 @@ export default function Details(props) {
     else if (id === 'personalRating') modal('openRating', it, normalizeRatingStyle(settings().personalRatingStyle), ratingIntervalsOn(getServerType(), settings().personalRatingIntervals))
     else if (id === 'playlist') modal('openAddTo', 'playlist', it)
     else if (id === 'collection') modal('openAddTo', 'collection', it)
-    else if (id === 'deleteFiles') modal('openDelete', it)
+    else if (id === 'deleteFiles') modal('openDelete', it, deleteAction(m, it))
     else if (id === 'artwork') modal('openArtwork', it)
     else if (id === 'admin') modal('openIdentify', it)
     else if (id === 'more') modal('openMore', m.behind)

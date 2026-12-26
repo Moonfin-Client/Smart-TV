@@ -261,6 +261,7 @@ const request = async (endpoint, options = {}) => {
 		const authHeader = getAuthHeader();
 		response = await fetchWithTimeout(url, {
 			method: options.method || 'GET',
+			redirect: options.redirect,
 			headers: {
 				'Authorization': authHeader,
 				...legacyAuthHeader(serverType, authHeader),
@@ -536,6 +537,8 @@ const applyRemoteSearchResultVia = (send) => async (itemId, result, replaceAllIm
 		return send(`/Items/${itemId}/RemoteSearch/Apply${query}`, {method: 'POST', body: result});
 	}
 };
+
+const deleteItemVia = (send) => (itemId) => send(`/Items/${itemId}`, {method: 'DELETE', redirect: 'error'});
 
 const refreshItemVia = (send) => (itemId, {recursive, replaceAllMetadata, replaceAllImages} = {}) => {
 	const params = [];
@@ -975,10 +978,7 @@ export const api = {
 
 	refreshItem: refreshItemVia(request),
 
-	deleteItem: (itemId) =>
-		request(`/Items/${itemId}`, {
-			method: 'DELETE'
-		}),
+	deleteItem: deleteItemVia(request),
 
 	getMediaStreams: (itemId) =>
 		request(`/Items/${itemId}?Fields=MediaStreams`),
@@ -1205,6 +1205,7 @@ export const createApiForServer = (serverUrl, token, userId, serverTypeOverride 
 			const authHeader = getServerAuthHeader();
 			response = await fetchWithTimeout(requestUrl, {
 				method: options.method || 'GET',
+				redirect: options.redirect,
 				headers: {
 					'Authorization': authHeader,
 					...legacyAuthHeader(serverTypeOverride, authHeader),
@@ -1490,6 +1491,8 @@ export const createApiForServer = (serverUrl, token, userId, serverTypeOverride 
 		applyRemoteSearchResult: applyRemoteSearchResultVia(serverRequest),
 
 		refreshItem: refreshItemVia(serverRequest),
+
+		deleteItem: deleteItemVia(serverRequest),
 
 		getRemoteImages: (itemId, imageType) =>
 			serverRequest(`/Items/${itemId}/RemoteImages?Type=${imageType}&IncludeAllLanguages=true`),
