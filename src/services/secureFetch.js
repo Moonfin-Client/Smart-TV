@@ -7,7 +7,7 @@ import {untrack} from 'solid-js';
 import {abortError, fetchWithTimeout} from '../utils/fetchTimeout';
 import {classifyError, INSECURE_CERT, DNS_OR_NETWORK, TIMEOUT} from '../utils/connectionErrors';
 import {traceRequest} from '../utils/networkLogSink';
-import {isVega, isWebOS, isXbox} from '../platform';
+import {isVega, isWebOS, isXbox, shellRejectsRedirects} from '../platform';
 import * as settings from '../state/settings.js';
 import {loadShellBridge} from './shellBridge';
 
@@ -132,7 +132,10 @@ const proxyRequest = (url, options, timeoutMs, allowInsecure) => traceRequest(
 // http.request and https.request, which return the first response unchanged.
 const nativeRedirects = () => typeof Request !== 'undefined' && 'redirect' in Request.prototype;
 const hasWebOSProxy = () => isWebOS() && typeof window !== 'undefined' && !!window.PalmServiceBridge;
-export const canRejectRedirects = () => nativeRedirects() || hasWebOSProxy();
+export const canRejectRedirects = (type) => {
+	if (type === 'plex' && (isVega() || isXbox())) return shellRejectsRedirects();
+	return nativeRedirects() || hasWebOSProxy();
+};
 
 // fetchWithTimeout with the webOS proxy fallback. It answers with a fetch Response or a
 // Response-like object.
@@ -189,14 +192,17 @@ export const originFreeFetch = (url, options = {}, timeoutMs) => {
 // caller that gives up only stops one that hasn't gone out yet. One already sent is waited
 // for and keeps its place in the queue.
 export const corsFreeFetch = async (url, options = {}, timeoutMs) => {
-	const bridge = isVega() || isXbox() ? await loadShellBridge() : null;
+	if (!isVega() && !isXbox()) return platformFetch(url, options, timeoutMs);
+	const bridge = await loadShellBridge();
+	const strict = options.redirect === 'error';
+	if (strict && (!bridge?.requestThroughShell || !shellRejectsRedirects())) throw new Error('Shell cannot prevent redirects');
 	if (!bridge?.requestThroughShell) return platformFetch(url, options, timeoutMs);
 	if (options.signal?.aborted) throw abortError();
 	return traceRequest(`${options.method || 'GET'} (shell)`, url, async () => {
 		let answer = await bridge.requestThroughShell(url, options, timeoutMs);
 		// When the shell refused the certificate and the setting allows it, try once more, even if another request already
 		// let the host through. Only the Xbox host reports this, and never after a redirect, since that server already acted.
-		if (!answer.status && answer.failure === 'certificate' && !answer.redirected && (shellAllowedHosts.has(httpsHostOf(url)) || await allowHostInShell(url))) {
+		if (!strict && !answer.status && answer.failure === 'certificate' && !answer.redirected && (shellAllowedHosts.has(httpsHostOf(url)) || await allowHostInShell(url))) {
 			if (options.signal?.aborted) throw abortError();
 			answer = await bridge.requestThroughShell(url, options, timeoutMs);
 		}

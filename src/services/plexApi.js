@@ -1,7 +1,7 @@
 // A Plex Media Server behind the same methods the app calls on a Jellyfin server, answering in Jellyfin's shapes.
 
 import $L from './i18n.js';
-import {corsFreeFetch, platformFetch} from './secureFetch';
+import {corsFreeFetch} from './secureFetch';
 import {mediaServerQueue} from '../utils/requestQueue';
 import {classifyError} from '../utils/connectionErrors';
 import {
@@ -255,12 +255,10 @@ export const createPlexApi = ({getBaseUrl, getToken, getUserId, getDeviceInfo, g
 				const url = `${target}${target.includes('?') ? '&' : '?'}${params}`;
 				const options = {method, headers: {Accept: 'application/json', ...headers}};
 				if (!deletion) return corsFreeFetch(url, options, timeoutMs);
-				// The CORS relays don't carry a redirect policy. Both requests must
-				// use the captured account and a transport that refuses redirects.
 				if (deletion.url !== getBaseUrl() || deletion.token !== getToken() || deletion.user !== getUserId()) {
 					throw new Error('Plex account changed during deletion');
 				}
-				return platformFetch(url, {...options, redirect: 'error'}, timeoutMs);
+				return corsFreeFetch(url, {...options, redirect: 'error'}, timeoutMs);
 			});
 		} catch (err) {
 			const typed = new Error(err.message);

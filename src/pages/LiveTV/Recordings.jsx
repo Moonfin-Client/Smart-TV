@@ -12,7 +12,7 @@ import { getStore, toast } from '../../state/store.js'
 import { router } from '../../app/router.js'
 import { configureIncomplete } from '../../ui/components/livetv/incompleteSetup.js'
 import * as settings from '../../state/settings.js'
-import { api, canRejectRedirects, getServerUrl, sessionGuard } from '../../services/jellyfinApi.js'
+import { api, canRejectRedirects, getServerType, getServerUrl, sessionGuard } from '../../services/jellyfinApi.js'
 import {
   canKeepAsComplete, incompleteRecordingFor, keepAsComplete, onIncompleteRecordings, refreshIncompleteRecordings,
 } from '../../services/incompleteRecordings.js'
@@ -423,7 +423,7 @@ export default function Recordings(props) {
       const incomplete = incompleteText(incompleteRecordingFor(item.Id), settings.get('clockDisplay'))
       if (my.mine && canManageLiveTv() && isMine('item', item.Id) === false) buttons.push({ id: 'claim', label: $L('Add to My Recordings'), ...BTN() })
       if (incomplete && canKeepAsComplete()) buttons.push({ id: 'keep', label: $L('Keep as Complete'), ...BTN() })
-      const canDelete = canRejectRedirects()
+      const canDelete = canRejectRedirects(getServerType())
       if (canDelete) buttons.push({ id: 'delete', label: $L('Delete'), ...REC_DANGER() })
       buttons.push({ id: 'close', label: $L('Close'), ...BTN() })
       m = popupModel({

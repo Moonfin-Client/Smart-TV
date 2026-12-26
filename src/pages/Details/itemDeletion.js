@@ -8,7 +8,7 @@ const targetFor = ({ api: client, srv, token }, item) => {
   if (!item.CanDelete || !item.Id || !srv || !token || typeof client.deleteItem !== 'function') return null
   const local = srv === getServerUrl()
   const type = local ? getServerType() : item._serverType || 'jellyfin'
-  if (!canRejectRedirects() || type === 'silo' || (type === 'plex' && !local)) return null
+  if (!canRejectRedirects(type) || type === 'silo' || (type === 'plex' && !local)) return null
   if (client === api) {
     if (!local || item._serverUrl || item._serverId || item._serverAccessToken || item._serverUserId) return null
   } else {
