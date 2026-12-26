@@ -1053,5 +1053,8 @@
     "Born {date}": "Sündis {date}",
     "Died {date}": "Suri {date}",
     "Age {age}": "Vanus {age}",
-    "Track {number}": "Jälgi {number}"
+    "Track {number}": "Jälgi {number}",
+    "Or scan this with a phone that's signed in to your server": "Või skannige see telefoniga, mis on teie serverisse sisse logitud",
+    "Time's up": "Aeg on läbi",
+    "Mixed": "Segamini"
 }
