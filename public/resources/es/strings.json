@@ -2881,5 +2881,21 @@
     "Other users also record this series. Changes apply to everyone.": "Otros usuarios también graban esta serie. Los cambios se aplican a todos.",
     "Recordings you schedule will show up here.": "Las grabaciones que programes aparecerán aquí.",
     "{name} is recording this": "{name} está grabando esto",
-    "{first} and {second} are recording this": "{first} y {second} están grabando esto"
+    "{first} and {second} are recording this": "{first} y {second} están grabando esto",
+    "{name} also has this in My Recordings. Canceling stops it for everyone.": "{name} también tiene esto en Mis Grabaciones. Cancelar lo desactiva para todos.",
+    "{first} and {second} also have this in My Recordings. Canceling stops it for everyone.": "{first} y {second} también tienen esto en Mis Grabaciones. Cancelar lo desactiva para todos.",
+    "{count} other users also have this in My Recordings. Canceling stops it for everyone.": "{count} otros usuarios también tienen esto en Mis grabaciones. Cancelar lo desactiva para todos.",
+    "{name} also has this in My Recordings. Deleting removes it for everyone.": "{name} también tiene esto en Mis Grabaciones. Al eliminarlo, se elimina para todos.",
+    "{first} and {second} also have this in My Recordings. Deleting removes it for everyone.": "{first} y {second} también tienen esto en Mis Grabaciones. Al eliminarlo, se elimina para todos.",
+    "{count} other users also have this in My Recordings. Deleting removes it for everyone.": "{count} otros usuarios también tienen esto en Mis Grabaciones. Al eliminarlo, se elimina para todos.",
+    "No complete showing found": "No se encontró ninguna presentación completa",
+    "Progress": "Progreso",
+    "Punjabi": "Punjabi",
+    "Quests": "Misiones",
+    "Quick Connect is disabled": "La Conexión Rápida está desactivada",
+    "R": "R",
+    "Radarr Calendar": "Calendario de Radarr",
+    "Radarr Upcoming": "Próximo Radarr",
+    "Radarr and Sonarr Calendars": "Calendarios de Radarr y Sonarr",
+    "Rate": "Calificar"
 }
