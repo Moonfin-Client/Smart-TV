@@ -377,7 +377,7 @@ export default function Atlas(props) {
       </view>
       <view alpha={openKey() ? 0 : 1}>
         <Show when={!props.preview}>
-          <MiniPlayer ref={(m) => (mini = m)} barBottom={96} />
+          <MiniPlayer ref={(m) => (mini = m)} barBottom={96} hidden={props.hidden || !!openKey()} />
         </Show>
       </view>
     </view>

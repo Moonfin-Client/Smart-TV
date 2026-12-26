@@ -23,6 +23,7 @@ const CONTROLS = [
 // Each top nav style draws it inside its bar, passing where the bar ends (`barBottom`) and its text
 // color (`ink`), so it fades with the nav, and focuses it with focusPill() on its node. It fills like
 // the top pill, frosted under glass. With the sidebar nav the music sits in the sidebar instead.
+// The title rests while paused or `hidden`, since a scroll redraws the whole canvas.
 export default function MiniPlayer(props) {
   const [cur, setCur] = createSignal(0)
   const [active, setActive] = createSignal(false)
@@ -126,7 +127,7 @@ export default function MiniPlayer(props) {
         lh={33}
         ink={ink()}
         width={titleW() + 1}
-        active
+        active={!props.hidden && audio.playing}
         weight="bold"
       />
       <view x={33} y={13} width={titleW() + 100} height={64} onPointerOver={() => point(0)} />
