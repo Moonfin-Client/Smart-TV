@@ -14,7 +14,7 @@ const STUBS = {
   'services/storage.js': `const data = (globalThis.__storage = {})
     export const initStorage = async () => {}
     export const getFromStorage = async (k) => (k in data ? JSON.parse(data[k]) : null)
-    export const saveToStorage = async (k, v) => { data[k] = JSON.stringify(v) }
+    export const saveToStorage = async (k, v) => { const gate = globalThis.__saveGate; globalThis.__saveGate = null; await gate; data[k] = JSON.stringify(v); globalThis.__saves = (globalThis.__saves || 0) + 1 }
     export const removeFromStorage = async (k) => { delete data[k] }`,
   'services/secureFetch.js': `export const platformFetch = async () => ({ ok: false })`,
   'utils/connectionErrors.js': `export const detectServerType = () => null`,
@@ -29,6 +29,8 @@ const STUBS = {
     export const getApiKey = () => auth.token
     export const reportCapabilities = () => {}
     export const initDeviceId = async () => {}
+    export const readSavedSiloHouseholds = async () => { globalThis.__picture = globalThis.__nextPicture; return globalThis.__households || [] }
+    export const getUserImageUrl = () => globalThis.__picture || null
     export const createApiForServer = (url, token, userId, type) => ({
       logout: async () => { logouts.push({ url, token, userId, type, loaded: globalThis.__sessionsLoaded === true, signedInAs: globalThis.__store?.userId }); await globalThis.__logoutGate },
     })
@@ -44,7 +46,8 @@ const STUBS = {
   'services/userDataSync.js': noop(['bindTo', 'reset']),
   'services/remoteControl.js': noop(['bindTo', 'reset']) + '\nexport const runPlayerCommand = async () => {}',
   'services/plexTv.js': `export const bestPlexAddress = async (e) => e.url`,
-  'services/siloSession.js': noop(['onSiloSessionEnded', 'onSiloTokensRotated']) + `
+  'services/siloSession.js': noop(['onSiloTokensRotated']) + `
+    export const onSiloSessionEnded = (listener) => { globalThis.__endLogin = listener }
     export const siloServerKey = (u) => u
     export const loadSiloSessions = async () => { globalThis.__sessionsLoaded = true }
     export const siloSessionFor = (server, token) => (globalThis.__siloSessions || []).find((s) => s.server === server && (s.tokens.accessToken === token || s.aliases.includes(token))) || null`,
@@ -56,7 +59,7 @@ const STUBS = {
   'state/shell/access.js': noop(['stopAccess']),
   'state/serverEvents.js': noop(['stopServerEvents']),
   'state/serverThemes.js': `export const hydrateServerThemes = async (url) => { globalThis.__hydrated = url }`,
-  'app/router.js': `export const router = {}`,
+  'app/router.js': `export const router = { to: () => {} }`,
 }
 
 registerHooks({
@@ -408,6 +411,169 @@ await test('Remove Server keeps a Silo login another saved server still uses', a
   assert.notEqual(copy.serverId, ids.silo)
   await (await auth.removeSavedServer(ids.silo)).loggedOut
   assert.deepEqual(logouts.map((l) => l.token), ['tok-b'])
+})
+
+// What Silo lists for account acct-a now: Main renamed with a PIN, Kid gone, New added.
+const reread = async (serverId, profiles) => {
+  globalThis.__households = [{ serverId, siloAccountId: 'acct-a', profiles }]
+  try {
+    return await auth.refreshSiloHouseholds(await msm.getAllServersArray())
+  } finally {
+    globalThis.__households = null
+  }
+}
+const now = [{ id: 'main', name: 'Renamed', imageTag: 'pic', hasPin: true }, { id: 'new', name: 'New', imageTag: null, hasPin: false }]
+
+await test('The saved profiles of a Silo account follow the ones Silo lists', async () => {
+  const ids = await seed()
+  await signInAs(ids.silo, 'main')
+  assert.equal(await reread(ids.silo, now), true)
+  const saved = await msm.getAllServersArray()
+  assert.deepEqual(saved.map((e) => e.userId).sort(), ['jf', 'main', 'new', 'other'], 'other accounts stay')
+  const main = saved.find((e) => e.userId === 'main')
+  assert.deepEqual([main.username, main.primaryImageTag, main.siloHasPin, main.accessToken], ['Renamed', 'pic', true, 'tok-a'])
+  const added = saved.find((e) => e.userId === 'new')
+  assert.deepEqual([added.username, added.siloAccountId, added.siloHasPin, added.accessToken], ['New', 'acct-a', false, 'tok-a'])
+  assert.equal((await msm.getActiveServer()).userId, 'main')
+})
+
+await test('Silo profiles that did not change are not saved again', async () => {
+  const ids = await seed()
+  await signInAs(ids.silo, 'main')
+  globalThis.__saves = 0
+  await reread(ids.silo, now)
+  assert.equal(globalThis.__saves, 1)
+  await reread(ids.silo, now)
+  assert.equal(globalThis.__saves, 1)
+})
+
+await test('The signed-in Silo profile stays saved after Silo loses it, and goes once another is signed in', async () => {
+  const ids = await seed()
+  await signInAs(ids.silo, 'kid')
+  await reread(ids.silo, now)
+  assert.ok((await savedUsers()).includes('kid'))
+  assert.equal((await msm.getActiveServer()).userId, 'kid')
+  await signInAs(ids.silo, 'main')
+  await reread(ids.silo, now)
+  assert.ok(!(await savedUsers()).includes('kid'))
+})
+
+await test('The signed-in Silo profile gets its new name and picture, and is left alone when nothing changed', async () => {
+  const ids = await seed()
+  await signInAs(ids.silo, 'main')
+  const store = globalThis.__store
+  store.user = { Id: 'main', Name: 'Renamed', PrimaryImageTag: 'pic', Policy: { a: 1 } }
+  const { user } = store
+  globalThis.__picture = '/7/avatar?sig=a#v=1'
+  globalThis.__nextPicture = '/7/avatar?sig=b#v=1'
+  await reread(ids.silo, now)
+  assert.equal(store.user, user, 'only signed anew')
+  globalThis.__nextPicture = '/7/avatar?sig=b#v=2'
+  await reread(ids.silo, now)
+  assert.notEqual(store.user, user, 'another picture at the same address')
+  globalThis.__nextPicture = null
+  await reread(ids.silo, [{ ...now[0], name: 'Again', imageTag: null }])
+  assert.deepEqual(store.user, { Id: 'main', Name: 'Again', PrimaryImageTag: null, Policy: { a: 1 } })
+})
+
+await test('The nav gets a picture Moonfin had already read elsewhere', async () => {
+  const ids = await seed()
+  await signInAs(ids.silo, 'main')
+  globalThis.__store.user = { Id: 'main', Name: 'Renamed', PrimaryImageTag: 'old' }
+  globalThis.__picture = globalThis.__nextPicture = '/new'
+  await reread(ids.silo, now)
+  assert.equal(globalThis.__store.user.PrimaryImageTag, 'pic')
+})
+
+await test('A profile with the same id on another server is not the signed-in one', async () => {
+  const ids = await seed()
+  await signInAs(ids.jf, 'jf')
+  await msm.updateServer(ids.silo, null, 'kid', { siloAccountId: 'acct-a' })
+  const copy = await msm.addServer('http://copy.test', 'Copy', 'main', 'Main', 'tok-c', null, 'silo')
+  await signInAs(copy.serverId, 'main')
+  const { user } = globalThis.__store
+  await reread(ids.silo, [now[1]])
+  assert.equal(globalThis.__store.user, user)
+  assert.deepEqual((await msm.getAllServersArray()).filter((e) => e.serverId === ids.silo).map((e) => e.userId).sort(), ['new', 'other'])
+})
+
+// A held __saveGate stops the next save only.
+const held = (key) => {
+  let release
+  globalThis[key] = new Promise((resolve) => { release = resolve })
+  return () => { globalThis[key] = null; release() }
+}
+const later = () => new Promise((resolve) => setTimeout(resolve, 5))
+
+await test('Sign Out while the Silo profiles are being saved takes the whole account', async () => {
+  const ids = await seed()
+  await signInAs(ids.silo, 'main')
+  const release = held('__saveGate')
+  const read = reread(ids.silo, now)
+  await later()
+  const out = auth.logout()
+  await later()
+  release()
+  await Promise.all([read, out])
+  assert.deepEqual(await savedUsers(), ['jf', 'other'])
+  assert.deepEqual(logouts.map((l) => l.token), ['tok-a'])
+})
+
+await test('Silo profiles read during Sign Out are not saved', async () => {
+  const ids = await seed()
+  await signInAs(ids.silo, 'main')
+  const release = held('__logoutGate')
+  const out = auth.logout()
+  await later()
+  assert.equal(await reread(ids.silo, now), false)
+  release()
+  await out
+  assert.deepEqual(await savedUsers(), ['jf', 'other'])
+})
+
+await test('A login Silo ended during a save goes even when another server is opened meanwhile', async () => {
+  const ids = await seed()
+  await signInAs(ids.silo, 'main')
+  const api = await import('../services/jellyfinApi.js')
+  const { siloServerKey } = await import('../services/siloSession.js')
+  const release = held('__saveGate')
+  const read = reread(ids.silo, now)
+  await later()
+  const ended = globalThis.__endLogin({ server: siloServerKey(api.getServerUrl()), accountId: 'acct-a' })
+  api.setServer('http://elsewhere.test')
+  release()
+  await Promise.all([read, ended])
+  assert.deepEqual(await savedUsers(), ['jf', 'other'])
+})
+
+await test('A failed save of the Silo profiles does not stop a later Sign Out', async () => {
+  const ids = await seed()
+  await signInAs(ids.silo, 'main')
+  globalThis.__saveGate = Promise.reject(new Error('full'))
+  await assert.rejects(reread(ids.silo, now))
+  await auth.logout()
+  assert.deepEqual(await savedUsers(), ['jf', 'other'])
+})
+
+await test('With nobody signed in, a lost Silo profile that was used last leaves its server without a user', async () => {
+  const ids = await seed()
+  await msm.setActiveServer(ids.silo, 'kid')
+  await reread(ids.silo, now)
+  assert.ok(!(await savedUsers()).includes('kid'))
+  assert.equal(await msm.getActiveServer(), null)
+  assert.equal(await msm.getActiveServerId(), ids.silo)
+})
+
+await test('An empty answer, a failed read or an account signed out meanwhile changes nothing', async () => {
+  const ids = await seed()
+  await reread(ids.silo, [])
+  assert.deepEqual(await savedUsers(), ['jf', 'kid', 'main', 'other'])
+  assert.equal(await auth.refreshSiloHouseholds([]), false)
+  assert.deepEqual(await savedUsers(), ['jf', 'kid', 'main', 'other'])
+  await signInAs(ids.silo, 'main')
+  await auth.logout()
+  await reread(ids.silo, now)
+  assert.deepEqual(await savedUsers(), ['jf', 'other'])
 })
 
 if (failures) {

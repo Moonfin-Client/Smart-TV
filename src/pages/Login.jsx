@@ -682,6 +682,16 @@ export default function Login(props) {
     if (quickConnect) startQuickConnect()
     else focusLater(credentialFocusTarget(user))
   }
+  // A saved account as one of the users. A Silo profile's picture is looked up by its id, so it only needs a marker.
+  const savedUser = (account, imageTag, home) => ({
+    id: account.userId,
+    name: account.username,
+    imageTag: account.serverType === 'silo' ? 'silo' : imageTag,
+    hasToken: true,
+    hasPassword: home ? home.hasPin : true,
+    plexHome: !!home,
+    siloAccountId: account.siloAccountId,
+  })
   const openServer = async (saved, { forceSignIn = false, signInAs = null } = {}) => {
     stopDiscovery()
     const turn = ++opened
@@ -737,14 +747,13 @@ export default function Login(props) {
       if (account.serverId !== target.serverId) return
       byId[account.userId] = true
       const home = homeUsers.find((u) => u.id === account.userId)
-      // The tag saved at sign-in goes stale, so the server's current one wins when it lists this user. A Silo
-      // profile's picture is looked up by its id, so it only needs a marker.
+      // The tag saved at sign-in goes stale, so the server's current one wins when it lists this user.
       const listed = publicUsers.find((u) => u.Id === account.userId)
-      const imageTag = listed ? listed.PrimaryImageTag || null : target.serverType === 'silo' ? 'silo' : account.primaryImageTag
+      const imageTag = listed ? listed.PrimaryImageTag || null : account.primaryImageTag
       if (listed && imageTag !== (account.primaryImageTag || null)) {
         saving = saving.then(() => multiServerManager.updateServer(account.serverId, null, account.userId, { primaryImageTag: imageTag })).catch(() => {})
       }
-      merged.push({ id: account.userId, name: account.username, imageTag, hasToken: true, hasPassword: home ? home.hasPin : true, plexHome: !!home, siloAccountId: account.siloAccountId })
+      merged.push(savedUser(account, imageTag, home))
     })
     publicUsers.forEach((u) => {
       if (byId[u.Id]) return
@@ -775,11 +784,24 @@ export default function Login(props) {
     })
     if (carousel) carousel.setIndex(0)
     focusLater('carousel')
-    // Silo lists only the signed-in account's profiles, so each saved account's pictures are read with its own login.
     if (target.serverType === 'silo') {
-      jellyfinApi.refreshSavedSiloAvatars(s.accounts.filter((account) => account.serverId === target.serverId)).then((recorded) => {
-        if (recorded && !gone && s.users === merged) s.users = merged.slice()
-      })
+      const showing = () => !gone && turn === opened
+      auth
+        .refreshSiloHouseholds(s.accounts.filter((account) => account.serverId === target.serverId))
+        .then(async (read) => {
+          if (!read || !showing()) return
+          await reloadAccounts()
+          if (!showing()) return
+          const on = s.users[hero()]
+          const users = s.accounts.filter((account) => account.serverId === target.serverId).map((account) => savedUser(account))
+          const at = Math.max(0, users.findIndex((u) => on && u.id === on.id))
+          batch(() => {
+            s.users = users
+            setHero(at)
+          })
+          if (carousel) carousel.setIndex(at)
+        })
+        .catch((e) => console.warn('[login] the Silo profiles were not read again', e))
     }
   }
 

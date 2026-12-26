@@ -94,7 +94,7 @@ await test('session writes land in order, so a slow one cannot bring back a clos
   assert.ok(!stored.some((entry) => entry.accountId === 'one' || entry.accountId === 'two'))
 })
 
-await test('avatars of every saved account are read with their own login and never refresh it', async () => {
+await test('the profiles of every saved account are read with their own login and never refresh it', async () => {
   const { siloImageUrl } = await import('../utils/siloUrls.js')
   const asked = []
   const answer = (status, body) => async (url, init) => {
@@ -105,22 +105,29 @@ await test('avatars of every saved account are read with their own login and nev
   const fresh = silo.openSiloSession(SILO, 'house', { accessToken: 'h1', refreshToken: 'hr', expiresAt: Date.now() + hour, lifetimeMs: hour })
   silo.openSiloSession(SILO, 'stale', { accessToken: 's1', refreshToken: 'sr', expiresAt: Date.now() - 1000, lifetimeMs: hour })
   const accounts = [
-    { serverType: 'silo', url: SILO, siloAccountId: 'house', userId: 'p1' },
+    { serverType: 'silo', serverId: 'srv', url: SILO, siloAccountId: 'house', userId: 'p1' },
     { serverType: 'silo', url: SILO, siloAccountId: 'house', userId: 'p2' },
     { serverType: 'silo', url: SILO, siloAccountId: 'stale', userId: 'p3' },
     { serverType: 'jellyfin', url: SILO, userId: 'j' },
   ]
-  globalThis.__fetch = answer(200, { items: [{ id: 7, avatar_url: '/avatars/7.png?sig=1' }] })
-  assert.equal(await silo.refreshSiloAvatars(accounts), true)
+  globalThis.__fetch = answer(200, { items: [{ id: 7, name: 'Kid', has_pin: true, avatar_url: '/avatars/7.png?sig=1' }, { id: 8, name: 'Plain' }] })
+  const read = await silo.readSiloHouseholds(accounts)
+  assert.equal(read.length, 1)
+  assert.equal(read[0].serverId, 'srv')
+  assert.equal(read[0].siloAccountId, 'house')
+  assert.deepEqual(read[0].profiles.map((p) => [p.id, p.name, p.hasPin, !!p.imageTag]), [['7', 'Kid', true, true], ['8', 'Plain', false, false]])
   assert.deepEqual(asked, [`GET ${SILO}/api/v2/profiles Bearer h1`], 'one read per account, none for an expired login')
   assert.equal(siloImageUrl(SILO, '7', 'Primary'), `${SILO}/avatars/7.png?sig=1`)
+  globalThis.__fetch = answer(200, { items: [{ id: 7, name: 'Kid' }] })
+  assert.equal((await silo.readSiloHouseholds(accounts))[0].profiles[0].imageTag, null)
+  assert.equal(siloImageUrl(SILO, '7', 'Primary'), null, 'a removed picture is forgotten')
 
   // Due for a refresh and refused: still no refresh, and the login stays.
   asked.length = 0
   fresh.tokens = { ...fresh.tokens, expiresAt: Date.now() + 30000 }
   const tokens = fresh.tokens
   globalThis.__fetch = answer(401, {})
-  assert.equal(await silo.refreshSiloAvatars(accounts), false)
+  assert.deepEqual(await silo.readSiloHouseholds(accounts), [])
   assert.deepEqual(asked, [`GET ${SILO}/api/v2/profiles Bearer h1`])
   assert.equal(fresh.tokens, tokens)
   globalThis.__fetch = refused
