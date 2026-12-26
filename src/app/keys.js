@@ -10,10 +10,11 @@ export const KEY_MAP = {
   // webOS, Tizen, a keyboard's Escape and Backspace.
   Back: [461, 10009, 27, 8, 'Escape'],
   // webOS and Tizen first, then the codes the Xbox host and the Vega shell raise for their remotes
-  // and the Xbox triggers (utils/keys.js XBOX_KEYS and VEGA_KEYS).
+  // and the Xbox triggers (utils/keys.js XBOX_KEYS and VEGA_KEYS). The VIDAA browser's codes are
+  // the webOS ones but for play/pause, 463 (VIDAA_KEYS).
   Play: [415, 250],
   Pause: 19,
-  PlayPause: [10252, 179],
+  PlayPause: [10252, 179, 463],
   Stop: [413, 178],
   Rewind: [412, 227],
   FastForward: [417, 228],
