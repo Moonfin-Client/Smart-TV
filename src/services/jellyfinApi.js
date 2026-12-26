@@ -3,7 +3,7 @@ import {buildQueryString} from '../utils/urlCompat';
 import {normalizeServerUrl} from '../utils/serverUrl';
 import {classifyError} from '../utils/connectionErrors';
 import {mediaServerQueue} from '../utils/requestQueue';
-import {platformFetch} from './secureFetch';
+import {canRejectRedirects, platformFetch} from './secureFetch';
 import {getPlatform} from '../platform';
 import {makeUserRoutes, trimQuerySeparator, legacyAuthHeader, buildUserImageUrl} from '../utils/serverRoutes';
 import * as userDataSync from './userDataSync';
@@ -538,8 +538,17 @@ const applyRemoteSearchResultVia = (send) => async (itemId, result, replaceAllIm
 	}
 };
 
-// The XHR-based fetch polyfill follows redirects before the caller sees the response.
-export const canRejectRedirects = () => typeof Request !== 'undefined' && 'redirect' in Request.prototype;
+export {canRejectRedirects};
+
+// Keep a confirmation on the account that loaded the page, including while
+// Recordings waits for its shared-owner check.
+export const sessionGuard = () => {
+	const url = currentServer;
+	const user = currentUser;
+	const token = accessToken;
+	const type = serverType;
+	return () => url === currentServer && user === currentUser && token === accessToken && type === serverType;
+};
 
 const deleteItemVia = (send) => async (itemId) => {
 	if (!canRejectRedirects()) throw new Error('Cannot prevent item deletion redirects');

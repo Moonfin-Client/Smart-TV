@@ -12,7 +12,7 @@ import { getStore, toast } from '../../state/store.js'
 import { router } from '../../app/router.js'
 import { configureIncomplete } from '../../ui/components/livetv/incompleteSetup.js'
 import * as settings from '../../state/settings.js'
-import { api, canRejectRedirects, getServerUrl } from '../../services/jellyfinApi.js'
+import { api, canRejectRedirects, getServerUrl, sessionGuard } from '../../services/jellyfinApi.js'
 import {
   canKeepAsComplete, incompleteRecordingFor, keepAsComplete, onIncompleteRecordings, refreshIncompleteRecordings,
 } from '../../services/incompleteRecordings.js'
@@ -95,6 +95,7 @@ const dayKey = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2,
 
 export default function Recordings(props) {
   const store = getStore()
+  const sameSession = sessionGuard()
   const font = uiFont()
   const st = reactive({
     loading: true,
@@ -476,7 +477,9 @@ export default function Recordings(props) {
     if (root) root.setFocus()
   }
   const deleteRecording = async (item) => {
+    if (!sameSession() || !active()) throw new Error('Cannot confirm the original recording account')
     await api.deleteItem(item.Id)
+    if (!sameSession() || !active()) return
     Object.keys(my.rows).forEach((k) => {
       my.rows[k] = my.rows[k].filter((r) => r.Id !== item.Id)
     })

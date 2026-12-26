@@ -1,7 +1,7 @@
 // A Plex Media Server behind the same methods the app calls on a Jellyfin server, answering in Jellyfin's shapes.
 
 import $L from './i18n.js';
-import {corsFreeFetch} from './secureFetch';
+import {corsFreeFetch, platformFetch} from './secureFetch';
 import {mediaServerQueue} from '../utils/requestQueue';
 import {classifyError} from '../utils/connectionErrors';
 import {
@@ -246,15 +246,22 @@ export const createPlexApi = ({getBaseUrl, getToken, getUserId, getDeviceInfo, g
 		return serverStates[key] || (serverStates[key] = {cloudGrids: {}, dvrGrids: {}});
 	};
 
-	const send = async (path, {method = 'GET', query, timeoutMs = DEFAULT_TIMEOUT_MS, headers} = {}) => {
-		const params = plexQuery({...identity(), 'X-Plex-Token': getToken(), ...query});
-		const target = /^https?:/.test(path) ? path : `${trimSlash(getBaseUrl())}${path}`;
+	const send = async (path, {method = 'GET', query, timeoutMs = DEFAULT_TIMEOUT_MS, headers, deletion} = {}) => {
+		const params = plexQuery({...identity(), 'X-Plex-Token': deletion ? deletion.token : getToken(), ...query});
+		const target = /^https?:/.test(path) ? path : `${trimSlash(deletion ? deletion.url : getBaseUrl())}${path}`;
 		let response;
 		try {
-			response = await mediaServerQueue.run(() => corsFreeFetch(`${target}${target.includes('?') ? '&' : '?'}${params}`, {
-				method,
-				headers: {Accept: 'application/json', ...headers}
-			}, timeoutMs));
+			response = await mediaServerQueue.run(() => {
+				const url = `${target}${target.includes('?') ? '&' : '?'}${params}`;
+				const options = {method, headers: {Accept: 'application/json', ...headers}};
+				if (!deletion) return corsFreeFetch(url, options, timeoutMs);
+				// The CORS relays don't carry a redirect policy. Both requests must
+				// use the captured account and a transport that refuses redirects.
+				if (deletion.url !== getBaseUrl() || deletion.token !== getToken() || deletion.user !== getUserId()) {
+					throw new Error('Plex account changed during deletion');
+				}
+				return platformFetch(url, {...options, redirect: 'error'}, timeoutMs);
+			});
 		} catch (err) {
 			const typed = new Error(err.message);
 			typed.connectionType = classifyError(err);
@@ -277,8 +284,8 @@ export const createPlexApi = ({getBaseUrl, getToken, getUserId, getDeviceInfo, g
 
 	const container = async (path, query, options) => (await send(path, {...options, query}))?.MediaContainer || {};
 
-	const plexItem = async (id) => {
-		const item = first((await container(`/library/metadata/${id}`)).Metadata);
+	const plexItem = async (id, options) => {
+		const item = first((await container(`/library/metadata/${id}`, undefined, options)).Metadata);
 		if (!item) throw notFound(`Plex item ${id}`);
 		return item;
 	};
@@ -1513,10 +1520,12 @@ export const createPlexApi = ({getBaseUrl, getToken, getUserId, getDeviceInfo, g
 		// Removing a playlist or collection only drops the list. Anything else deletes its files, which Plex allows only
 		// the owner with the server's own setting on.
 		deleteItem: async (itemId) => {
-			const type = (await plexItem(itemId)).type;
-			if (type === 'playlist') return send(`/playlists/${itemId}`, {method: 'DELETE'});
-			if (type === 'collection') return send(`/library/collections/${itemId}`, {method: 'DELETE'});
-			return send(`/library/metadata/${itemId}`, {method: 'DELETE'});
+			const deletion = {url: getBaseUrl(), token: getToken(), user: getUserId()};
+			const type = (await plexItem(itemId, {deletion})).type;
+			const options = {method: 'DELETE', deletion};
+			if (type === 'playlist') return send(`/playlists/${itemId}`, options);
+			if (type === 'collection') return send(`/library/collections/${itemId}`, options);
+			return send(`/library/metadata/${itemId}`, options);
 		},
 
 		// Plex searches OpenSubtitles itself.

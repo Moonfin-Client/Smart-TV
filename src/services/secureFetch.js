@@ -128,12 +128,26 @@ const proxyRequest = (url, options, timeoutMs, allowInsecure) => traceRequest(
 	() => sendViaProxy(url, options, timeoutMs, allowInsecure)
 );
 
+// The XHR polyfill follows redirects. The bundled webOS service uses Node's
+// http.request and https.request, which return the first response unchanged.
+const nativeRedirects = () => typeof Request !== 'undefined' && 'redirect' in Request.prototype;
+const hasWebOSProxy = () => isWebOS() && typeof window !== 'undefined' && !!window.PalmServiceBridge;
+export const canRejectRedirects = () => nativeRedirects() || hasWebOSProxy();
+
 // fetchWithTimeout with the webOS proxy fallback. It answers with a fetch Response or a
 // Response-like object.
 export const platformFetch = async (url, options = {}, timeoutMs) => {
-	const webos = isWebOS();
 	const origin = originOf(url);
-	const canProxy = webos && isHttps(url) && typeof window !== 'undefined' && window.PalmServiceBridge;
+	const canProxy = hasWebOSProxy() && isHttps(url);
+	// A blocked redirect looks like a network failure. Never retry a deletion
+	// through another transport after it may already have reached the server.
+	if (options.redirect === 'error') {
+		if (hasWebOSProxy() && (!nativeRedirects() || proxyHosts.has(origin))) {
+			return proxyRequest(url, options, timeoutMs, allowInsecureFor(url));
+		}
+		if (!nativeRedirects()) throw new Error('Cannot prevent item deletion redirects');
+		return fetchWithTimeout(url, options, timeoutMs);
+	}
 
 	// A host known to fail natively goes straight to the proxy, which saves a doomed fetch
 	// and its timeout on every request.

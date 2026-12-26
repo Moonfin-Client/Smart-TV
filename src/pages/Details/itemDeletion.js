@@ -1,4 +1,4 @@
-import { api, canRejectRedirects, getApiKey, getServerType, getServerUrl, getUserId } from '../../services/jellyfinApi.js'
+import { api, canRejectRedirects, getApiKey, getServerType, getServerUrl, getUserId, sessionGuard } from '../../services/jellyfinApi.js'
 import { getStore } from '../../state/store.js'
 import { isPlexServer } from '../../utils/plexUrls.js'
 
@@ -8,9 +8,7 @@ const targetFor = ({ api: client, srv, token }, item) => {
   if (!item.CanDelete || !item.Id || !srv || !token || typeof client.deleteItem !== 'function') return null
   const local = srv === getServerUrl()
   const type = local ? getServerType() : item._serverType || 'jellyfin'
-  if (type === 'silo') return null
-  // Plex has its own delete transport. Keep it limited to the signed-in server.
-  if (type === 'plex' ? !local : !canRejectRedirects()) return null
+  if (!canRejectRedirects() || type === 'silo' || (type === 'plex' && !local)) return null
   if (client === api) {
     if (!local || item._serverUrl || item._serverId || item._serverAccessToken || item._serverUserId) return null
   } else {
@@ -36,11 +34,7 @@ export const deleteAction = (page, item, onDeleted, switchUser) => {
   const source = { ...item }
   const original = targetFor(target, source)
   if (!original) return null
-  const server = getServerUrl()
-  const user = getUserId()
-  const key = getApiKey()
-  const type = getServerType()
-  const sameSession = () => server === getServerUrl() && user === getUserId() && key === getApiKey() && type === getServerType()
+  const sameSession = sessionGuard()
   const samePage = () => page.gen === gen && page.actTarget === actTarget
   if (original.account) {
     const { username, name } = original.account

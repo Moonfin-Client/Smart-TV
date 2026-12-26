@@ -71,7 +71,7 @@ assert.throws(prompt.switchUser)
 setAuth('viewer', 'active-token')
 assert.deepEqual(switches, [])
 
-// The XHR polyfill cannot prevent a redirect. Plex has its own transport.
+// The XHR polyfill cannot prevent a redirect, including on Plex.
 const nativeRequest = globalThis.Request
 globalThis.Request = (await import('whatwg-fetch')).Request
 assert.ok(!canDeleteItem(page, item))
@@ -79,13 +79,68 @@ assert.ok(!canDeleteItem(local, plain))
 await assert.rejects(api.deleteItem(item.Id), /redirect/)
 await assert.rejects(page.api.deleteItem(item.Id), /redirect/)
 setServerType('plex')
-for (const Type of ['Movie', 'Playlist', 'BoxSet']) {
-  assert.ok(deleteAction(local, { ...plain, Type }).remove)
-}
-assert.ok(!canDeleteItem(page, item))
-setServerType('jellyfin')
-globalThis.Request = nativeRequest
+assert.ok(!canDeleteItem(local, plain))
+await assert.rejects(api.deleteItem(item.Id), /redirect/)
 assert.deepEqual(calls, [])
+
+// On older LG TVs the bundled proxy returns a redirect without following it.
+const proxy = []
+globalThis.window = {
+  PalmServiceBridge: class {
+    cancel() {}
+    call(uri, payload) {
+      const { method, url } = JSON.parse(payload)
+      proxy.push([method, new URL(url).pathname])
+      const body = JSON.stringify({ MediaContainer: { Metadata: [{ type: 'movie' }] } })
+      this.onservicecallback(JSON.stringify({ returnValue: true, status: method === 'GET' ? 200 : 307, body }))
+    }
+  },
+}
+await assert.rejects(deleteAction(local, plain, onDeleted).remove, { status: 307 })
+assert.deepEqual(proxy, [['GET', '/library/metadata/shared-id'], ['DELETE', '/library/metadata/shared-id']])
+assert.deepEqual(calls, [])
+// Native fetch reports a blocked redirect as a network error. Never retry it through the proxy.
+globalThis.Request = nativeRequest
+const jellyfinFetch = globalThis.fetch
+globalThis.fetch = async () => { throw new TypeError('Failed to fetch') }
+await assert.rejects(api.deleteItem(plain.Id))
+assert.equal(proxy.length, 2)
+delete globalThis.window
+
+// The Plex metadata lookup must not let a change of account retarget the DELETE.
+let plexType = 'movie'
+let switchDuringRead
+globalThis.fetch = async (url, options) => {
+  const { origin, pathname, searchParams } = new URL(url)
+  assert.equal(origin, active)
+  assert.equal(searchParams.get('X-Plex-Token'), 'active-token')
+  assert.equal(options.redirect, 'error')
+  calls.push([options.method, pathname])
+  if (options.method === 'GET') {
+    if (switchDuringRead) switchDuringRead()
+    return Response.json({ MediaContainer: { Metadata: [{ type: plexType }] } })
+  }
+  return new Response(null, { status: 204 })
+}
+const lookup = ['GET', '/library/metadata/shared-id']
+for (const change of [
+  () => setServer('https://other.test'),
+  () => setAuth('other-viewer', 'active-token'),
+  () => setAuth('viewer', 'other-token'),
+]) {
+  switchDuringRead = change
+  await assert.rejects(deleteAction(local, plain, onDeleted).remove, /account changed/)
+  assert.deepEqual(calls.splice(0), [lookup])
+  signIn(active, 'viewer', 'active-token')
+}
+switchDuringRead = null
+for (const [kind, path] of [['movie', '/library/metadata'], ['playlist', '/playlists'], ['collection', '/library/collections']]) {
+  plexType = kind
+  await deleteAction(local, plain, () => {}).remove()
+  assert.deepEqual(calls.splice(0), [lookup, ['DELETE', path + '/shared-id']])
+}
+globalThis.fetch = jellyfinFetch
+setServerType('jellyfin')
 
 const removeLocal = deleteAction(local, plain, onDeleted).remove
 await removeLocal()
