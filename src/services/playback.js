@@ -1320,13 +1320,33 @@ export const getNextEpisode = async (item, step = 1) => {
 		if (!seasonId) return null;
 
 		const api = getApiForItem(item);
-		const episodesResult = await api.getEpisodes(item.SeriesId, seasonId);
-		const next = findNextInSeason(episodesResult.Items, item.Id, step);
+		let season = {Id: seasonId, IndexNumber: item.ParentIndexNumber};
+		let episodes = (await api.getEpisodes(item.SeriesId, seasonId)).Items;
+		let seasons = null;
+
+		// A server showing specials within seasons lists a special in the season it aired in, so it plays on from there.
+		const self = episodes.find((ep) => String(ep.Id) === String(item.Id));
+		const airedIn = self?.AirsAfterSeasonNumber ?? self?.AirsBeforeSeasonNumber;
+		if (airedIn != null) {
+			try {
+				seasons = (await api.getSeasons(item.SeriesId)).Items;
+				const aired = seasons.find((s) => s.IndexNumber === airedIn);
+				const airedEpisodes = aired ? (await api.getEpisodes(item.SeriesId, aired.Id)).Items : [];
+				if (airedEpisodes.some((ep) => String(ep.Id) === String(item.Id))) {
+					season = aired;
+					episodes = airedEpisodes;
+				}
+			} catch {
+				// Without the aired season, the special's own season still has a neighbour.
+			}
+		}
+
+		const next = findNextInSeason(episodes, item.Id, step);
 		if (next) return next;
 
 		// End of season, so roll into the first episode of the next one, or the last of the one before.
-		const seasonsResult = await api.getSeasons(item.SeriesId);
-		const nextSeason = findNextSeason(seasonsResult.Items, seasonId, item.ParentIndexNumber, step);
+		seasons = seasons || (await api.getSeasons(item.SeriesId)).Items;
+		const nextSeason = findNextSeason(seasons, season.Id, season.IndexNumber, step);
 		if (!nextSeason) return null;
 
 		const nextSeasonEpisodes = await api.getEpisodes(item.SeriesId, nextSeason.Id);
