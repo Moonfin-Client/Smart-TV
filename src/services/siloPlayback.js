@@ -29,7 +29,8 @@ const TRAITS = {
 	needsDvh1ForMkvDolbyVision: false,
 	knowsItsDisplay: false,
 	showsDolbyVisionOnlyInOriginal: false,
-	dolbyVision8BaseLayerIds: null
+	dolbyVision8BaseLayerIds: null,
+	playsDolbyVision7Original: false
 };
 
 // webOS's player can't play Silo's progressive remux: a piped fragmented MP4 has no overall duration or index, so the
@@ -60,7 +61,9 @@ const PLATFORM_TRAITS = {
 // profile 7 file for a client that shows profile 8.
 // The base layer it plays is the HDR10 one (compatibility id 1): the HLG and SDR bases of profiles 8.4 and 8.2 aren't
 // offered on their own there.
-const XBOX_CONSOLE_PLAYER_TRAITS = {knowsItsDisplay: true, playsDolbyVision8BaseLayer: true, dolbyVision8BaseLayerIds: [1], showsDolbyVisionOnlyInOriginal: true};
+// Silo sends a profile 7 file as it is only to a client that says it deals with the two layers itself. The console
+// player does: the console's processor shows the file in Dolby Vision, and without it the HDR10 base layer plays.
+const XBOX_CONSOLE_PLAYER_TRAITS = {knowsItsDisplay: true, playsDolbyVision8BaseLayer: true, dolbyVision8BaseLayerIds: [1], showsDolbyVisionOnlyInOriginal: true, playsDolbyVision7Original: true};
 
 // Tizen before 6 can't play HEVC in fMP4 HLS, which is the only way Silo packages an HEVC encode.
 export const siloTraitsFor = (platform, capabilities) => ({
@@ -241,6 +244,13 @@ const HLS_VIDEO_CODECS = ['h264', 'hevc'];
 
 const SILO_CLAIM_DV8_BASE_LAYER = 'client_dv8_base_layer_fallback_v1';
 
+// What the client does with a Dolby Vision profile 7 original, in Silo's names: shows it as Dolby Vision from the base
+// layer and its metadata, or plays the HDR10 base layer alone. Either way the enhancement layer's picture isn't used.
+const SILO_FEATURE_CLIENT_TRANSFORMS = 'client_video_transformations_v1';
+const clientTransformation = (name, claims) => ({name, executor: 'client', recipe_version: '1', validated_claims: claims});
+const SILO_DV7_AS_DOLBY_VISION = clientTransformation('client_dv7_to_dv81', ['profile7_rpu_converted_to_profile81', 'hdr10_base_layer_preserved', 'enhancement_layer_discarded']);
+const SILO_DV7_AS_HDR10 = clientTransformation('client_dv7_to_hdr10', ['dolby_vision_metadata_removed', 'hdr10_base_layer_preserved', 'enhancement_layer_discarded']);
+
 // The source container, when known, narrows the original file's container-scoped caps to the file being played.
 export const siloCapabilitiesFromDeviceProfile = (deviceProfile = {}, traits = TRAITS, serverFeatures = [], sourceContainer = null) => {
 	const directPlay = profiles(deviceProfile.DirectPlayProfiles);
@@ -268,6 +278,11 @@ export const siloCapabilitiesFromDeviceProfile = (deviceProfile = {}, traits = T
 	const dolbyVision8BaseLayer = traits.playsDolbyVision8BaseLayer && !hdr.dolby_vision_profiles.includes(8) &&
 		!mkvWithoutDolbyVision && videoCodecs.includes('hevc') &&
 		['DOVI_WITH_HDR10', 'DOVI_WITH_HDR10_PLUS'].every((range) => allowsRange(codecProfiles, 'hevc', range));
+	// A profile 7 file the profile lets through: in Dolby Vision where the display has profile 8, as HDR10 otherwise.
+	const dolbyVision7 = traits.playsDolbyVision7Original && videoCodecs.includes('hevc') && allowsRange(codecProfiles, 'hevc', 'DOVI_WITH_EL');
+	const originalTransformations = !dolbyVision7 ? []
+		: hdr.dolby_vision_profiles.includes(8) ? [SILO_DV7_AS_DOLBY_VISION]
+			: hdr.hdr10 ? [SILO_DV7_AS_HDR10] : [];
 	const resolution = maxResolution(codecProfiles);
 	const serverHas = (feature) => Array.isArray(serverFeatures) && serverFeatures.includes(feature);
 	const byCodecSupported = serverHas('codec_channel_ceilings_v1');
@@ -298,7 +313,7 @@ export const siloCapabilitiesFromDeviceProfile = (deviceProfile = {}, traits = T
 	// A delivery's own HDR narrows the display's for that delivery. Silo then removes the Dolby Vision from a remux and
 	// keeps the HDR10 under it.
 	const remuxHdr = traits.showsDolbyVisionOnlyInOriginal && hdr.dolby_vision_profiles.length ? {...hdr, dolby_vision_profiles: []} : null;
-	const delivery = ({supported, containers: kinds, scope = kinds, video, audio, subtitles, claims = [], features = [], failureReason, channelCaps, hdrDetails = null, baseLayers = null}) => {
+	const delivery = ({supported, containers: kinds, scope = kinds, video, audio, subtitles, claims = [], features = [], failureReason, channelCaps, hdrDetails = null, baseLayers = null, transformations = []}) => {
 		const channels = channelLimits(codecProfiles, scope, byCodecSupported, channelCaps);
 		// An empty list would read as every codec.
 		const playable = audio.filter((codec) => !channels.unplayable.includes(codec));
@@ -317,7 +332,7 @@ export const siloCapabilitiesFromDeviceProfile = (deviceProfile = {}, traits = T
 			features,
 			auth_header_refresh: false,
 			validated_claims: claims,
-			transformations: []
+			transformations
 		};
 	};
 	const sidecarSubtitles = {
@@ -357,7 +372,8 @@ export const siloCapabilitiesFromDeviceProfile = (deviceProfile = {}, traits = T
 					...(traits.managesDynamicRange && anyHdr ? ['client_managed_dynamic_range_v1'] : []),
 					...(dolbyVision8BaseLayer ? [SILO_CLAIM_DV8_BASE_LAYER] : [])
 				],
-				baseLayers: baseLayerIds
+				baseLayers: baseLayerIds,
+				transformations: originalTransformations
 			}),
 			progressive: delivery({
 				supported: traits.playsProgressive,
@@ -389,7 +405,11 @@ export const siloCapabilitiesFromDeviceProfile = (deviceProfile = {}, traits = T
 				hdrDetails: remuxHdr
 			})
 		},
-		clientFeatures: ['playback_plan_v3', ...(traits.rendersEmbeddedSubtitles ? ['embedded_subtitles_v1'] : [])]
+		clientFeatures: [
+			'playback_plan_v3',
+			...(traits.rendersEmbeddedSubtitles ? ['embedded_subtitles_v1'] : []),
+			...(originalTransformations.length ? [SILO_FEATURE_CLIENT_TRANSFORMS] : [])
+		]
 	};
 };
 
@@ -556,9 +576,11 @@ const WARNING_REASONS = {
 	bandwidth_cap_applied: 'ContainerBitrateExceedsLimit'
 };
 
+const ORIGINAL_WITHOUT_DOLBY_VISION = ['client_dv8_base_layer', 'client_dv7_to_hdr10'];
+
 const siloTranscodeReasons = (plan) => {
-	// The original file shown through its profile 8 base layer, without the Dolby Vision.
-	if (plan?.delivery === 'original_http') return plan.decision_reason === 'client_dv8_base_layer' ? [DECISION_REASONS.client_dv8_base_layer] : [];
+	// The original file shown through its HDR10 base layer, without the Dolby Vision.
+	if (plan?.delivery === 'original_http') return ORIGINAL_WITHOUT_DOLBY_VISION.includes(plan.decision_reason) ? [DECISION_REASONS[plan.decision_reason]] : [];
 	const reasons = [];
 	const add = (reason) => {
 		if (reason && !reasons.includes(reason)) reasons.push(reason);
@@ -775,7 +797,8 @@ export const createSiloPlayback = ({call, getBaseUrl, getUserId, getAccessToken,
 			// here, and a setting can have it off for every title. The TV can also refuse the asked track from the
 			// file. Without this Silo plans the original file anyway.
 			if ((body.EnableDirectPlay === false || body.DirectPlayFailed === true || (body.AudioNotNative === true && body.AudioStreamIndex != null)) && caps.deliveries?.original_http) {
-				caps.deliveries.original_http = {...caps.deliveries.original_http, enabled: false};
+				// Silo takes no client transformation on a delivery that is off.
+				caps.deliveries.original_http = {...caps.deliveries.original_http, enabled: false, transformations: []};
 			}
 			const context = siloPlaybackContext({platform, traits, appVersion: getDeviceInfo().appVersion, capabilities: caps});
 			return {
@@ -920,13 +943,15 @@ export const createSiloPlayback = ({call, getBaseUrl, getUserId, getAccessToken,
 		if ((failure && direct) || (body.AudioNotNative === true && body.AudioStreamIndex != null)) session.offOriginal = true;
 		const deliveries = first.client_playback_context?.deliveries;
 		const original = deliveries?.original_http;
-		// A failed original file can be a Dolby Vision base layer the TV did not show after all, so the claim goes.
+		// A failed original file can be a Dolby Vision base layer the TV did not show after all, so the claim goes, and
+		// so does what the client said it does with a profile 7 file.
 		const context = original && (session.offOriginal || session.recoveries > 0)
 			? {...first.client_playback_context, deliveries: {...deliveries, original_http: {
 				...original,
 				...(session.offOriginal ? {enabled: false} : null),
 				...(Array.isArray(original.validated_claims)
-					? {validated_claims: original.validated_claims.filter((c) => c !== SILO_CLAIM_DV8_BASE_LAYER)} : null)
+					? {validated_claims: original.validated_claims.filter((c) => c !== SILO_CLAIM_DV8_BASE_LAYER)} : null),
+				...(Array.isArray(original.transformations) && original.transformations.length ? {transformations: []} : null)
 			}}}
 			: first.client_playback_context;
 		const sent = {
