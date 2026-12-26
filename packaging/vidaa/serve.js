@@ -55,6 +55,7 @@ const server = http.createServer((req, res) => {
 	} catch (e) {
 		res.writeHead(400); return res.end();
 	}
+	if (rel.includes('\0')) { res.writeHead(400); return res.end(); }
 	if (rel === '/' || rel === '/index.html') {
 		res.writeHead(302, {Location: `/b/${BUILD}/`, 'Cache-Control': 'no-store'});
 		return res.end();

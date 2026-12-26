@@ -64,9 +64,16 @@ function listening(port) {
     return false;
 }
 
-/* Not while setup.js has the server down on purpose, nor once the package is gone. */
+/* Only the root package hook can request a stop. A link or another user's
+ * file in shared temporary storage must not disable crash recovery. */
 function mayStart() {
-    return !fs.existsSync(STOPPED) && fs.existsSync(HOME + "/serve.js");
+    try {
+        const marker = fs.lstatSync(STOPPED);
+        if (marker.uid === 0 && marker.isFile() && marker.nlink === 1 && marker.size === 0) return false;
+    } catch (e) {
+        if (e.code !== "ENOENT") throw e;
+    }
+    return fs.existsSync(HOME + "/serve.js");
 }
 
 /* Starts the server again after a pause that grows with each try. Once it has
@@ -93,7 +100,7 @@ function scheduleRestart() {
  * setup.js may have stopped the server in between. */
 function startServer() {
     if (!mayStart()) { log("server left stopped: setup.js has it down, or the package is gone"); return; }
-    if (listening(PORT)) { log("server already listening on " + PORT); return; }
+    if (listening(PORT)) { ensureAppEntry(); return; }
     let out = "ignore";
     try { out = fs.openSync(LOG, "a"); } catch (_) {}
     let child;
@@ -128,6 +135,8 @@ function startServer() {
     if (child.pid && !mayStart()) {
         log("server pid=" + child.pid + " ended again: setup.js stopped the server meanwhile");
         try { child.kill(); } catch (_) {}
+    } else if (child.pid) {
+        ensureAppEntry();
     }
 }
 
@@ -143,9 +152,12 @@ function watchServer() {
     }, WATCH_MS).unref();
 }
 
-function ensureAppEntry() {
+// Never delay the vendor service manager while the detached server starts.
+async function ensureAppEntry() {
     try {
-        require(HOME + "/setup.js").ensureAppEntry(log);
+        const setup = require(HOME + "/setup.js");
+        await setup.waitForBuild();
+        if (mayStart()) setup.ensureAppEntry(log);
     } catch (e) {
         log("app entry check failed: " + e);
     }
@@ -159,7 +171,6 @@ class Jellyfind extends BaseService {
         log("jellyfind start pid=" + process.pid + " uid=" + process.getuid());
         try { startServer(); } catch (e) { log("start error: " + e); }
         watchServer();
-        ensureAppEntry();
     }
 }
 module.exports = Jellyfind;
