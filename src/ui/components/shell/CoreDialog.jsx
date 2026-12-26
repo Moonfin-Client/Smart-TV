@@ -14,7 +14,7 @@ import { dp, coreFrame } from './coreFrame.js'
 export default function CoreDialog(props) {
   const t = () => theme()
   const L = createMemo(() =>
-    coreFrame({ title: props.title, subtitle: props.subtitle, wide: !!props.wide, bodyH: props.bodyH || 0, cancel: !!props.cancel }),
+    coreFrame({ title: props.title, subtitle: props.subtitle, wide: !!props.wide, width: props.width, bodyH: props.bodyH || 0, cancel: !!props.cancel }),
   )
   // The title takes the theme's display face, and the rest stays in Roboto.
   const titleFont = () => displayFont('bold')

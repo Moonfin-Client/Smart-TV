@@ -13,9 +13,9 @@ const ROW_LABEL = dp(16)
 const ROW_H = dp(14) * 2 + Math.max(dp(20), ROW_LABEL * 1.17)
 
 // The panel around a body of bodyH, centered in the scrim's padded box. A body taller than fits
-// keeps its top and scrolls inside.
-export const coreFrame = ({ title = '', subtitle = '', wide = false, bodyH = 0, cancel = false }) => {
-  const w = dp(wide ? 720 : 440)
+// keeps its top and scrolls inside. `width` is in dp, for a panel that's neither 440 nor 720.
+export const coreFrame = ({ title = '', subtitle = '', wide = false, width = 0, bodyH = 0, cancel = false }) => {
+  const w = dp(width || (wide ? 720 : 440))
   const titleH = TITLE * 1.17 + (subtitle ? dp(4) : dp(12))
   const subH = subtitle ? SUBTITLE * 1.17 + dp(12) : 0
   const cancelH = cancel ? dp(4) + dp(1) + dp(4) + ROW_H : 0
