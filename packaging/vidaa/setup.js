@@ -126,7 +126,8 @@ function restoreStoreType(storeType) {
 
 function removeAppEntry() {
 	const list = readAppInfo();
-	const kept = list.AppInfo.filter((a) => !(a && a.Id === APP_ID));
+	const original = list.AppInfo;
+	const kept = original.filter((a) => !(a && a.Id === APP_ID));
 	if (kept.length === list.AppInfo.length) return;
 	if (kept.length === 0) {
 		// Never leave an empty registry; see the header comment.
@@ -136,6 +137,16 @@ function removeAppEntry() {
 	list.AppInfo = kept;
 	writeAtomic(APPINFO, JSON.stringify(list));
 	say('removed the Jellyfin app entry');
+	// A later failure leaves the package installed. Restore its original tile
+	// and position without undoing other changes the launcher may have made.
+	return () => {
+		const current = readAppInfo();
+		if (current.AppInfo.some((a) => a && a.Id === APP_ID)) return;
+		original.forEach((a, i) => {
+			if (a && a.Id === APP_ID) current.AppInfo.splice(i, 0, a);
+		});
+		writeAtomic(APPINFO, JSON.stringify(current));
+	};
 }
 
 function ownLike(targets, reference) {
@@ -165,8 +176,7 @@ function registerService(added = {}) {
 	ownLike([dir].concat(SERVICE_FILES.map((f) => path.join(dir, f))), SERVICES);
 	fs.chmodSync(dir, 0o755);
 
-	const list = JSON.parse(fs.readFileSync(SERVICE_LIST, 'utf8'));
-	if (!Array.isArray(list)) throw new Error('unexpected serviceList.json shape');
+	const list = readServiceList();
 	if (!list.some((s) => s && s.id === SERVICE_ID)) {
 		backupOnce(SERVICE_LIST);
 		list.push({id: SERVICE_ID, autoStart: true, isKeepAlive: true});
@@ -176,13 +186,26 @@ function registerService(added = {}) {
 	}
 }
 
-function removeServiceEntry() {
+function readServiceList() {
 	const list = JSON.parse(fs.readFileSync(SERVICE_LIST, 'utf8'));
 	if (!Array.isArray(list)) throw new Error('unexpected serviceList.json shape');
+	return list;
+}
+
+function removeServiceEntry() {
+	const list = readServiceList();
 	const kept = list.filter((s) => !(s && s.id === SERVICE_ID));
 	if (kept.length !== list.length) {
 		writeAtomic(SERVICE_LIST, JSON.stringify(kept, null, 4) + '\n');
 		say('unregistered boot service');
+		return () => {
+			const current = readServiceList();
+			if (current.some((s) => s && s.id === SERVICE_ID)) return;
+			list.forEach((s, i) => {
+				if (s && s.id === SERVICE_ID) current.splice(i, 0, s);
+			});
+			writeAtomic(SERVICE_LIST, JSON.stringify(current, null, 4) + '\n');
+		};
 	}
 }
 
@@ -200,8 +223,26 @@ function restoreServiceFiles(saved) {
 }
 
 function unregisterService() {
-	removeServiceEntry();
-	removeServiceDir();
+	const restoreEntry = removeServiceEntry();
+	try {
+		removeServiceDir();
+	} catch (e) {
+		// rmSync can stop partway through. The package still has both files.
+		if (restoreEntry) {
+			try {
+				const dir = path.join(SERVICES, SERVICE_ID);
+				for (const f of SERVICE_FILES) {
+					const target = path.join(dir, f);
+					if (fs.existsSync(target)) continue;
+					fs.copyFileSync(path.join(HOME, 'service', f), target);
+					ownLike([target], SERVICES);
+				}
+			} finally {
+				restoreEntry();
+			}
+		}
+		throw e;
+	}
 }
 
 function serverPids() {
@@ -277,8 +318,18 @@ const askServer = () => new Promise((resolve) => {
 	timer = setTimeout(() => done(''), PROBE_TIMEOUT_MS);
 });
 
-// The server runs on in a session of its own after this script ends, and a
-// start says nothing of whether it came up, so the port is asked.
+// Check the packaged build before registering a tile at boot or after recovery.
+// An unrelated listener on the port is not a successful start.
+async function waitForBuild() {
+	const deadline = Date.now() + START_TIMEOUT_MS;
+	let location = await askServer();
+	while (!isOurBuild(location) && Date.now() < deadline) {
+		await new Promise((resolve) => setTimeout(resolve, 200));
+		location = await askServer();
+	}
+	if (!isOurBuild(location)) throw new Error('the server did not come up on ' + APP_URL + '; see ' + LOG);
+}
+
 async function startServer() {
 	stopServer();
 	const out = openLog();
@@ -290,13 +341,7 @@ async function startServer() {
 	} finally {
 		if (typeof out === 'number') try { fs.closeSync(out); } catch (_) {}
 	}
-	const deadline = Date.now() + START_TIMEOUT_MS;
-	let location = await askServer();
-	while (!isOurBuild(location) && Date.now() < deadline) {
-		await new Promise((resolve) => setTimeout(resolve, 200));
-		location = await askServer();
-	}
-	if (!isOurBuild(location)) throw new Error('the server did not come up on ' + APP_URL + '; see ' + LOG);
+	await waitForBuild();
 	clearStopped();
 	say('server started on ' + APP_URL);
 }
@@ -335,11 +380,15 @@ async function install() {
 }
 
 function uninstall() {
+	let restoreApp;
 	try {
 		stopServer();
+		restoreApp = removeAppEntry();
 		unregisterService();
-		removeAppEntry();
 	} catch (e) {
+		if (restoreApp) {
+			try { restoreApp(); } catch (error) { say('could not restore the app entry: ' + error.message); }
+		}
 		// The package stays, so its boot service may bring the server back.
 		clearStopped();
 		throw e;
@@ -347,7 +396,7 @@ function uninstall() {
 	say('uninstalled. Backups of the original files stay in ' + BACKUP_DIR);
 }
 
-module.exports = {ensureAppEntry};
+module.exports = {ensureAppEntry, waitForBuild};
 
 if (require.main === module) {
 	const run = {install, uninstall}[process.argv[2]];
