@@ -1583,5 +1583,7 @@
     "Died {date}": "Died {date}",
     "Age {age}": "Age {age}",
     "Track {number}": "Track {number}",
-    "File bitrate exceeds the streaming limit.": "File bitrate exceeds the streaming limit."
+    "File bitrate exceeds the streaming limit.": "File bitrate exceeds the streaming limit.",
+    "Or scan this with a phone that's signed in to your server": "Or scan this with a phone that's signed in to your server",
+    "Signing in...": "Signing in..."
 }
