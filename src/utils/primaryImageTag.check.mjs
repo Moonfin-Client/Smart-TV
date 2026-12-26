@@ -32,4 +32,13 @@ assert.deepEqual(favoriteCardImage({ ...song, ImageTags: { Primary: 'own' } }, '
 const show = { Id: 'x', Type: 'Series', ImageTags: { Primary: 'p', Thumb: 'th' } }
 assert.deepEqual(favoriteCardImage(show, 'landscape'), { imageId: 'x', imageType: 'Thumb', tag: 'th' })
 assert.deepEqual(favoriteCardImage(show, 'portrait'), { imageId: 'x', imageType: 'Primary', tag: 'p' })
+
+// Two Silo servers with the same relative address each keep their own picture.
+const { registerSiloImage, siloImageUrl } = await import('./siloUrls.js')
+const tags = ['http://a', 'http://b'].map((server) => registerSiloImage(server, '1', 'Primary', '/art/1.jpg?sig=1'))
+assert.equal(siloImageUrl('http://a', '1', 'Primary', { tag: tags[0] }), 'http://a/art/1.jpg?sig=1')
+assert.equal(siloImageUrl('http://b', '1', 'Primary', { tag: tags[1] }), 'http://b/art/1.jpg?sig=1')
+// A picture only the other server has is still found by its tag.
+const other = registerSiloImage('http://b', '9', 'Primary', '/art/9.jpg?sig=1')
+assert.equal(siloImageUrl('http://a', '9', 'Primary', { tag: other }), 'http://b/art/9.jpg?sig=1')
 console.log('primaryImageTag ok')
