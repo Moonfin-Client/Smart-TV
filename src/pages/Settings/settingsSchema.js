@@ -268,6 +268,7 @@ const inBrowserElement = (ctx) => ctx.isVega || ctx.isXbox;
 const whenPassthrough = (ctx) => ctx.settings.audioPassthroughMode === 'manual' && !inBrowserElement(ctx);
 const isVidaaWeb = (ctx) => ctx.isVidaa && ctx.capabilities?.localPackage;
 const whenVidaaMkvAudio = (ctx) => isVidaaWeb(ctx) && ctx.serverType === 'jellyfin';
+const whenGitHubUpdates = (ctx) => !ctx.isVidaa;
 // Only the Xbox console player can hand the console a file's sound as it is
 const whenXboxPassthrough = (ctx) => ctx.isXbox && ctx.settings.xboxNativePlayer !== false;
 const xboxPassesThrough = (ctx) => whenXboxPassthrough(ctx) && !!ctx.settings.xboxPassthrough;
@@ -1500,10 +1501,10 @@ export const SETTINGS_SCHEMA = [
 						id: 'platform',
 						icon: 'tv',
 						label: () => $L('Platform'),
-						value: (ctx) => (ctx.capabilities?.tizenVersionDisplay ? 'Tizen' : ctx.capabilities?.webosVersionDisplay ? 'webOS' : ctx.capabilities?.vegaVersionDisplay ? 'Fire TV' : ctx.capabilities?.xboxVersionDisplay ? 'Xbox' : ctx.capabilities?.rokuVersionDisplay ? 'Roku' : $L('Unknown'))
+						value: (ctx) => (ctx.capabilities?.tizenVersionDisplay ? 'Tizen' : ctx.capabilities?.webosVersionDisplay ? 'webOS' : ctx.capabilities?.vegaVersionDisplay ? 'Fire TV' : ctx.capabilities?.xboxVersionDisplay ? 'Xbox' : ctx.capabilities?.rokuVersionDisplay ? 'Roku' : ctx.isVidaa ? 'VIDAA' : $L('Unknown'))
 					},
-					{kind: KIND.TOGGLE, key: 'updateNotificationsEnabled', label: () => $L('Update Notifications'), desc: () => $L('Show app update notifications when a new release is available'), icon: 'system_update_alt'},
-					{kind: KIND.CUSTOM, id: 'checkForUpdates', render: 'checkForUpdates'},
+					{kind: KIND.TOGGLE, key: 'updateNotificationsEnabled', label: () => $L('Update Notifications'), desc: () => $L('Show app update notifications when a new release is available'), icon: 'system_update_alt', when: whenGitHubUpdates},
+					{kind: KIND.CUSTOM, id: 'checkForUpdates', render: 'checkForUpdates', when: whenGitHubUpdates},
 					{kind: KIND.NAV, id: 'sourceCode', label: () => $L('Source Code'), desc: () => 'github.com/Moonfin-Client/Smart-TV', icon: 'code', action: (ctx) => ctx.actions.openQrLink($L('Source Code'), 'https://github.com/Moonfin-Client/Smart-TV', 'setting-sourceCode')},
 					{kind: KIND.NAV, id: 'reportIssue', label: () => $L('Report an Issue'), desc: () => $L('Open the issue tracker on GitHub'), icon: 'bug_report', action: (ctx) => ctx.actions.openQrLink($L('Report an Issue'), 'https://github.com/Moonfin-Client/Smart-TV/issues', 'setting-reportIssue')},
 					{kind: KIND.NAV, id: 'diagnosticsLogging', label: () => $L('Diagnostics & Logging'), desc: () => $L('Capture media, login and network logs and send them to the server as a report'), icon: 'troubleshoot', action: (ctx) => ctx.actions.openScreen('about', 'diagnostics', 'setting-diagnosticsLogging')},

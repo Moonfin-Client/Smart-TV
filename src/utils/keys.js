@@ -1,5 +1,6 @@
 /* global tizen */
-import {getPlatform} from '../platform';
+import {getPlatform} from '../platform.js';
+import {VIDAA_KEYS, installVidaaKeys} from '../platform/vidaa/keys.js';
 
 const STANDARD_KEYS = {
 	UP: 38,
@@ -83,25 +84,6 @@ const XBOX_KEYS = {
 	STOP: 178,
 	REWIND: 227,
 	FAST_FORWARD: 228,
-};
-
-// The VIDAA browser's store key map (tvstore_keys.user.js): OIPF codes, with back as 461 and
-// also as Backspace, which isBackKey takes too.
-const VIDAA_KEYS = {
-	BACK: 461,
-	EXIT: 502,
-	PLAY: 415,
-	PAUSE: 19,
-	STOP: 413,
-	REWIND: 412,
-	FAST_FORWARD: 417,
-	PLAY_PAUSE: 463,
-	RED: 403,
-	GREEN: 404,
-	YELLOW: 405,
-	BLUE: 406,
-	CHANNEL_UP: 427,
-	CHANNEL_DOWN: 428,
 };
 
 const PLATFORM_KEYS = {tizen: TIZEN_KEYS, webos: WEBOS_KEYS, vega: VEGA_KEYS, xbox: XBOX_KEYS, vidaa: VIDAA_KEYS};
@@ -198,7 +180,9 @@ const ESSENTIAL_KEY_NAMES = [
 ];
 
 export const registerKeys = (keyNames = ESSENTIAL_KEY_NAMES) => {
-	if (getPlatform() !== 'tizen') return;
+	const platform = getPlatform();
+	if (platform === 'vidaa') return installVidaaKeys();
+	if (platform !== 'tizen') return;
 	if (typeof tizen === 'undefined' || !tizen.tvinputdevice) return;
 
 	try {

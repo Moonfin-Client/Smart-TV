@@ -83,8 +83,6 @@ const getPlatformAssetExtension = () => {
 	if (isTizen()) return '.wgt';
 	if (isVega()) return '.vpkg';
 	if (isXbox()) return '.msix';
-	// Releases carry no VIDAA package, so no release is offered as an update.
-	if (isVidaa()) return '.vidaa.ipk';
 	return '';
 };
 
@@ -137,6 +135,7 @@ export const formatReleaseNotes = (notes) => {
 // that stays quiet when a version was dismissed or nothing is new.
 export const checkForUpdatesDetailed = async () => {
 	const currentVersion = getCurrentVersion();
+	if (isVidaa()) return {status: 'unsupported', currentVersion};
 	try {
 		const releaseInfo = await fetchLatestRelease();
 		await markChecked();
@@ -167,6 +166,8 @@ export const downloadOtaUpdate = (manifest, onProgress) => window.__moonfinOta.d
 // The newer release to offer, or null. forceCheck skips the daily cooldown, and
 // includeDismissed offers a version the user closed before.
 export const checkForUpdates = async (forceCheck = false, {includeDismissed = false} = {}) => {
+	// VIDAA packages are distributed separately. GitHub's .ipk is for webOS.
+	if (isVidaa()) return null;
 	if (!forceCheck) {
 		const shouldCheck = await shouldCheckForUpdate();
 		if (!shouldCheck) {
