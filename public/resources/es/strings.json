@@ -2908,5 +2908,12 @@
     "Recommendation Source": "Fuente de Recomendación",
     "Reconnecting to server...": "Reconectando con el servidor...",
     "Refresh All Enabled Lists": "Actualizar Todas las Listas Habilitadas",
-    "Refreshing metadata": "Actualizando metadatos"
+    "Refreshing metadata": "Actualizando metadatos",
+    "Show Live TV Button": "Mostrar botón de TV en Directo",
+    "Show Missing Collection Items": "Mostrar elementos que faltan de la colección",
+    "Show Seerr Availability Badges": "Mostrar insignias de disponibilidad de Seerr",
+    "Show the Seerr status on posters and seasons across the app": "Muestra el estado de Seerr en los carteles y las temporadas en toda la aplicación",
+    "Buffer Health": "Salud del Búfer",
+    "Network Activity": "Actividad de la Red",
+    "Rebuffers": "Rebuffers"
 }
