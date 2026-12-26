@@ -23,6 +23,11 @@ npm run package:vega      # Fire TV .vpkg
 npm run package:xbox      # Xbox .msix, on Windows
 ```
 
+VIDAA has two build targets. `npm run package:vidaa` builds an opkg IPK for rooted sets.
+`npm run build:vidaa:vidaapp` prepares the local Web app in `dist/vidaa-legacy` for VidaApp packaging.
+Both targets append the revision in `packaging/vidaa/release.json` to the Moonfin version in `package.json`.
+Increment the revision for each VIDAA release on the same Moonfin version. Start at revision 1 when the Moonfin version changes.
+
 `npm run dev` starts a browser dev server for quick iteration, but a desktop browser is only a rough approximation of a TV. Focus behavior, performance and video don't fully reproduce there.
 
 ## Making changes

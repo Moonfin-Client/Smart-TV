@@ -19,6 +19,8 @@ loadImpl();
 export const initVideo = () => loadImpl();
 
 export const getPlayMethod = (...args) => impl.getPlayMethod(...args);
+// Optional negotiation for a platform that needs a server-managed video stream.
+export const getJellyfinPlayback = () => impl?.jellyfinPlayback;
 export const getMimeType = (...args) => impl.getMimeType(...args);
 export const canRenderEmbeddedPgsInBand = (...args) => impl.canRenderEmbeddedPgsInBand(...args);
 export const isAudioStreamPlayable = (...args) => impl.isAudioStreamPlayable(...args);
@@ -54,7 +56,7 @@ export const giveControllerToGame = (given) => impl?.giveControllerToGame?.(give
 // Only webOS has a service bridge to bring up before the player can use it.
 export const initPlayerPlatform = () => (impl.initLunaAPI ? impl.initLunaAPI() : Promise.resolve(false));
 
-const LIFECYCLE_SETUP = {tizen: 'setupTizenLifecycle', webos: 'setupWebOSLifecycle', vega: 'setupVegaLifecycle', xbox: 'setupXboxLifecycle'};
+const LIFECYCLE_SETUP = {tizen: 'setupTizenLifecycle', webos: 'setupWebOSLifecycle', vega: 'setupVegaLifecycle', xbox: 'setupXboxLifecycle', vidaa: 'setupVidaaLifecycle'};
 
 // Asked for before the platform module has loaded, so a caller that tears down first is
 // caught by the flag rather than by a remover for a handler that never went on.

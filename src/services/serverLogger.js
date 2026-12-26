@@ -24,7 +24,7 @@ const LOG_CATEGORIES = {
 };
 
 import packageJson from '../../package.json';
-const APP_VERSION = packageJson.version;
+const APP_VERSION = process.env.REACT_APP_VERSION || packageJson.version;
 
 // Tracing every request fills this fast, but these sets have little memory to spare.
 const MAX_LOG_BUFFER = 500;
@@ -75,7 +75,7 @@ const loadDeviceInfo = async () => {
 	return deviceInfoCache;
 };
 
-const platformName = {tizen: 'Tizen', vega: 'Fire TV', xbox: 'Xbox'}[getPlatform()] || 'webOS';
+const platformName = {tizen: 'Tizen', vega: 'Fire TV', xbox: 'Xbox', vidaa: 'VIDAA'}[getPlatform()] || 'webOS';
 const logEndpointName = `moonfin-${getPlatform()}-log`;
 
 const formatLogAsText = (entry) => {
