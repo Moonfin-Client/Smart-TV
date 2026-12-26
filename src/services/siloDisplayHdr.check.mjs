@@ -18,6 +18,7 @@ const { createSiloPlayback, siloCapabilitiesFromDeviceProfile, siloTraitsFor } =
 const { siloItemMediaSources } = await import('./siloMediaSources.js')
 
 const CLAIM = 'client_dv8_base_layer_fallback_v1'
+const IDS = 'dv8_base_layer_compatibility_ids_v1'
 // The HEVC ranges the Xbox's profile lists on an HDR10 display, with the console's Dolby Vision added, and without the
 // console player.
 const HDR10 = 'SDR|HDR10|HDR10Plus|DOVIWithHDR10|DOVIWithHDR10Plus|DOVIWithEL|DOVIWithELHDR10Plus|DOVIInvalid'
@@ -49,7 +50,7 @@ const plan = {
 const started = async (platform, device, ranges) => {
   const sent = []
   const call = async (path, opts = {}) => {
-    if (path.endsWith('/playback/capabilities')) return { state: 'available', allowed: true, protocol_versions: [3], installation_id: 'install', features: ['playback_plan_v3'] }
+    if (path.endsWith('/playback/capabilities')) return { state: 'available', allowed: true, protocol_versions: [3], installation_id: 'install', features: ['playback_plan_v3', IDS] }
     if (path.endsWith('/playback/start')) {
       sent.push(opts.body)
       return { outcome: 'playable', session_id: 'session', playback_plan: plan }
@@ -71,10 +72,11 @@ const started = async (platform, device, ranges) => {
 const exact = (hdr) => ({ hdr_details: hdr, display: { hdr_evidence: 'exact', hdr_types: hdr } })
 
 // The console player on an HDR10 display: the display is reported exactly, as what the profile says it shows.
-const consolePlayer = { nativePlayer: true, selectsAnyAudioTrack: true }
+const consolePlayer = { nativePlayer: true, selectsAnyAudioTrack: true, displayKnown: true, hdr10Plus: false }
 const hdr10 = await started('xbox', consolePlayer, HDR10)
-assert.deepEqual(hdr10.output, exact({ hdr10: true, hdr10_plus: true, hlg: false, dolby_vision_profiles: [] }))
-assert.deepEqual(hdr10.output.hdr_details, hdr10.decodes, 'the output is what the profile decodes')
+// The player takes an HDR10+ file and shows it as HDR10, so the display has no HDR10+ where the decoder does.
+assert.deepEqual(hdr10.output, exact({ hdr10: true, hdr10_plus: false, hlg: false, dolby_vision_profiles: [] }))
+assert.equal(hdr10.decodes.hdr10_plus, true, 'what the profile takes is left as it is')
 // Without Dolby Vision a profile 8 file plays as its HDR10 base layer.
 assert.ok(hdr10.claims.includes(CLAIM))
 // With no Dolby Vision to keep out of a remux, no delivery narrows the display.
@@ -82,11 +84,11 @@ for (const name of ['original', 'progressive', 'hls']) assert.equal(hdr10[name],
 
 // With the console's Dolby Vision the display carries the profiles, and the base layer isn't claimed over them.
 const dolbyVision = await started('xbox', consolePlayer, DOLBY_VISION)
-assert.deepEqual(dolbyVision.output, exact({ hdr10: true, hdr10_plus: true, hlg: false, dolby_vision_profiles: [5, 7, 8] }))
+assert.deepEqual(dolbyVision.output, exact({ hdr10: true, hdr10_plus: false, hlg: false, dolby_vision_profiles: [5, 7, 8] }))
 assert.ok(!dolbyVision.claims.includes(CLAIM))
 // Only a file the host opens itself reaches the console's Dolby Vision processor, so the remuxes keep the HDR and
 // leave the Dolby Vision out. Silo then sends a profile 7 file as HDR10 instead of an HLS copy converted to profile 8.
-const HDR10_ONLY = { hdr10: true, hdr10_plus: true, hlg: false, dolby_vision_profiles: [] }
+const HDR10_ONLY = { hdr10: true, hdr10_plus: false, hlg: false, dolby_vision_profiles: [] }
 assert.equal(dolbyVision.original, undefined)
 assert.deepEqual(dolbyVision.progressive, HDR10_ONLY)
 assert.deepEqual(dolbyVision.hls, HDR10_ONLY)
@@ -99,10 +101,15 @@ assert.ok(!sdr.claims.includes(CLAIM))
 
 // The WebView's player shows no HDR and doesn't switch the display, so its display stays unknown. So does a console
 // whose capabilities couldn't be read.
-const webView = await started('xbox', { nativePlayer: false, selectsAnyAudioTrack: false }, 'SDR')
+const webView = await started('xbox', { nativePlayer: false, selectsAnyAudioTrack: false, displayKnown: true }, 'SDR')
 assert.deepEqual(webView.output, UNKNOWN)
 assert.ok(!webView.claims.includes(CLAIM))
 assert.deepEqual((await started('xbox', null, HDR10)).output, UNKNOWN)
+// A display the host couldn't read is unknown, where one it read as having no HDR is an SDR display.
+assert.deepEqual((await started('xbox', { ...consolePlayer, displayKnown: false }, 'SDR')).output, UNKNOWN)
+assert.deepEqual((await started('xbox', { nativePlayer: true, selectsAnyAudioTrack: true }, 'SDR')).output, UNKNOWN)
+// A TV's display shows what its profile takes, HDR10+ included.
+assert.equal((await started('tizen', null, HDR10)).output.hdr_details.hdr10_plus, true)
 
 // The TVs report their own panel, and a stick still can't see its display.
 for (const platform of ['webos', 'tizen']) assert.equal((await started(platform, null, HDR10)).output.display.hdr_evidence, 'exact', platform)
@@ -117,12 +124,14 @@ assert.deepEqual((await started('vega', null, HDR10)).output, UNKNOWN)
 assert.deepEqual((await started('vega', consolePlayer, HDR10)).output, UNKNOWN)
 
 // The claim follows the console player, not the platform.
-const claims = (device) => siloCapabilitiesFromDeviceProfile(profile(HDR10), siloTraitsFor('xbox', device), [], 'mkv').deliveries.original_http.validated_claims
+const claims = (device, features = [IDS]) => siloCapabilitiesFromDeviceProfile(profile(HDR10), siloTraitsFor('xbox', device), features, 'mkv').deliveries.original_http.validated_claims
 assert.ok(claims(consolePlayer).includes(CLAIM))
 assert.ok(!claims({ nativePlayer: false }).includes(CLAIM))
 assert.ok(!claims(undefined).includes(CLAIM))
-// It plays the HDR10 base layer only, and says so to a server that reads the list. A TV's claim stays for every base.
-const IDS = 'dv8_base_layer_compatibility_ids_v1'
+// It plays the HDR10 base layer only, and says so to a server that reads the list. A server that doesn't would take
+// the claim for every base layer, so there it isn't made. A TV's claim stays for every base, on either server.
+assert.ok(!claims(consolePlayer, []).includes(CLAIM), 'no list, no claim')
+for (const platform of ['webos', 'tizen']) assert.ok(siloCapabilitiesFromDeviceProfile(profile(HDR10), siloTraitsFor(platform), [], 'mp4').deliveries.original_http.validated_claims.includes(CLAIM), platform)
 const baseLayers = (platform, device, ranges, features) => siloCapabilitiesFromDeviceProfile(profile(ranges), siloTraitsFor(platform, device), features, 'mkv').deliveries.original_http.dv8_base_layer_compatibility_ids
 assert.deepEqual(baseLayers('xbox', consolePlayer, HDR10, [IDS]), [1])
 assert.equal(baseLayers('xbox', consolePlayer, HDR10, []), undefined, 'a server that does not read the list')

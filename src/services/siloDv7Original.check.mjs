@@ -22,7 +22,7 @@ const profile = (ranges) => ({
   TranscodingProfiles: [{ Type: 'Video', Protocol: 'hls', Container: 'mp4', VideoCodec: 'h264,hevc', AudioCodec: 'aac' }],
   CodecProfiles: [{ Type: 'Video', Codec: 'hevc', Conditions: [{ Condition: 'EqualsAny', Property: 'VideoRangeType', Value: ranges, IsRequired: false }] }],
 })
-const consolePlayer = { nativePlayer: true, selectsAnyAudioTrack: true }
+const consolePlayer = { nativePlayer: true, selectsAnyAudioTrack: true, displayKnown: true, hdr10Plus: false }
 const caps = (platform, device, ranges) => siloCapabilitiesFromDeviceProfile(profile(ranges), siloTraitsFor(platform, device), [], 'mkv')
 const said = (c) => c.deliveries.original_http.transformations.map((t) => t.name)
 

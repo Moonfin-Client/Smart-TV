@@ -28,6 +28,7 @@ const TRAITS = {
 	playsDolbyVision8BaseLayer: false,
 	needsDvh1ForMkvDolbyVision: false,
 	knowsItsDisplay: false,
+	displayShowsHdr10Plus: true,
 	showsDolbyVisionOnlyInOriginal: false,
 	dolbyVision8BaseLayerIds: null,
 	playsDolbyVision7Original: false
@@ -61,6 +62,9 @@ const PLATFORM_TRAITS = {
 // profile 7 file for a client that shows profile 8.
 // The base layer it plays is the HDR10 one (compatibility id 1): the HLG and SDR bases of profiles 8.4 and 8.2 aren't
 // offered on their own there.
+// Without a server that reads that list the claim would stand for every base layer, so it isn't made there.
+// The host can fail to read the display, which is then unknown and not one without HDR. The console player takes an
+// HDR10+ file and shows it as HDR10, so the display it reports has no HDR10+.
 // Silo sends a profile 7 file as it is only to a client that says it deals with the two layers itself. The console
 // player does: the console's processor shows the file in Dolby Vision, and without it the HDR10 base layer plays.
 const XBOX_CONSOLE_PLAYER_TRAITS = {knowsItsDisplay: true, playsDolbyVision8BaseLayer: true, dolbyVision8BaseLayerIds: [1], showsDolbyVisionOnlyInOriginal: true, playsDolbyVision7Original: true};
@@ -70,7 +74,9 @@ export const siloTraitsFor = (platform, capabilities) => ({
 	...TRAITS,
 	...PLATFORM_TRAITS[platform],
 	...(platform === 'tizen' && capabilities?.tizenVersion < 6 ? {playsHevcFmp4Hls: false} : null),
-	...(platform === 'xbox' && capabilities?.nativePlayer === true ? XBOX_CONSOLE_PLAYER_TRAITS : null),
+	...(platform === 'xbox' && capabilities?.nativePlayer === true
+		? {...XBOX_CONSOLE_PLAYER_TRAITS, knowsItsDisplay: capabilities.displayKnown === true, displayShowsHdr10Plus: capabilities.hdr10Plus === true}
+		: null),
 	...(typeof capabilities?.selectsAnyAudioTrack === 'boolean' ? {selectsAnyAudioTrack: capabilities.selectsAnyAudioTrack} : null)
 });
 
@@ -275,7 +281,12 @@ export const siloCapabilitiesFromDeviceProfile = (deviceProfile = {}, traits = T
 	const mkvWithoutDolbyVision = traits.needsDvh1ForMkvDolbyVision &&
 		(!csv(sourceContainer).length || csv(sourceContainer).some(isMkv)) &&
 		!videoDirect.some((p) => csv(p.Container).some(isMkv) && csv(p.VideoCodec).includes('dvh1'));
+	const serverHas = (feature) => Array.isArray(serverFeatures) && serverFeatures.includes(feature);
+	// A client that plays only some base layers claims them on a server that reads which. Without the list Silo takes
+	// the claim for every base layer.
+	const limitsBaseLayers = Array.isArray(traits.dolbyVision8BaseLayerIds);
 	const dolbyVision8BaseLayer = traits.playsDolbyVision8BaseLayer && !hdr.dolby_vision_profiles.includes(8) &&
+		(!limitsBaseLayers || serverHas('dv8_base_layer_compatibility_ids_v1')) &&
 		!mkvWithoutDolbyVision && videoCodecs.includes('hevc') &&
 		['DOVI_WITH_HDR10', 'DOVI_WITH_HDR10_PLUS'].every((range) => allowsRange(codecProfiles, 'hevc', range));
 	// A profile 7 file the profile lets through: in Dolby Vision where the display has profile 8, as HDR10 otherwise.
@@ -284,11 +295,10 @@ export const siloCapabilitiesFromDeviceProfile = (deviceProfile = {}, traits = T
 		: hdr.dolby_vision_profiles.includes(8) ? [SILO_DV7_AS_DOLBY_VISION]
 			: hdr.hdr10 ? [SILO_DV7_AS_HDR10] : [];
 	const resolution = maxResolution(codecProfiles);
-	const serverHas = (feature) => Array.isArray(serverFeatures) && serverFeatures.includes(feature);
 	const byCodecSupported = serverHas('codec_channel_ceilings_v1');
-	// The base layers the claim is for, on a server that reads them. Without the list Silo takes it for every one.
-	const baseLayerIds = dolbyVision8BaseLayer && Array.isArray(traits.dolbyVision8BaseLayerIds) && serverHas('dv8_base_layer_compatibility_ids_v1')
-		? traits.dolbyVision8BaseLayerIds : null;
+	const baseLayerIds = dolbyVision8BaseLayer && limitsBaseLayers ? traits.dolbyVision8BaseLayerIds : null;
+	// What the display shows of what the profile takes.
+	const displayHdr = traits.displayShowsHdr10Plus ? hdr : {...hdr, hdr10_plus: false};
 	// webOS before 5 plays no fMP4 HLS, and its profile then asks for TS HLS only.
 	const tsOnlyHls = traits.playsHlsNatively && hlsProfiles.length > 0 && !hlsProfiles.some((p) => csv(p.Container).some((c) => c === 'mp4' || c === 'fmp4'));
 	const mpegtsCopies = (traits.wantsMpegtsHlsCopies || tsOnlyHls) && serverHas('hls_copy_mpegts_v1');
@@ -312,7 +322,7 @@ export const siloCapabilitiesFromDeviceProfile = (deviceProfile = {}, traits = T
 
 	// A delivery's own HDR narrows the display's for that delivery. Silo then removes the Dolby Vision from a remux and
 	// keeps the HDR10 under it.
-	const remuxHdr = traits.showsDolbyVisionOnlyInOriginal && hdr.dolby_vision_profiles.length ? {...hdr, dolby_vision_profiles: []} : null;
+	const remuxHdr = traits.showsDolbyVisionOnlyInOriginal && hdr.dolby_vision_profiles.length ? {...displayHdr, dolby_vision_profiles: []} : null;
 	const delivery = ({supported, containers: kinds, scope = kinds, video, audio, subtitles, claims = [], features = [], failureReason, channelCaps, hdrDetails = null, baseLayers = null, transformations = []}) => {
 		const channels = channelLimits(codecProfiles, scope, byCodecSupported, channelCaps);
 		// An empty list would read as every codec.
@@ -347,6 +357,7 @@ export const siloCapabilitiesFromDeviceProfile = (deviceProfile = {}, traits = T
 		font_attachments: traits.rendersEmbeddedSubtitles && traits.loadsFontAttachments
 	};
 	return {
+		displayHdr,
 		clientCapabilities: {
 			video_evidence: 'declared',
 			audio_evidence: 'declared',
@@ -418,7 +429,7 @@ const NO_HDR = {hdr10: false, hdr10_plus: false, hlg: false, dolby_vision_profil
 // Silo plans HDR and Dolby Vision as they are only for a display it's told about exactly. For any other it maps HDR
 // down, which a 4K file can't have on a server with 4K transcoding off.
 const outputOf = (traits, capabilities) => {
-	const hdr = capabilities.clientCapabilities?.hdr_details;
+	const hdr = capabilities.displayHdr || capabilities.clientCapabilities?.hdr_details;
 	if (!traits.knowsItsDisplay || !hdr) return {hdr_details: NO_HDR, display: {hdr_evidence: 'unknown'}};
 	return {hdr_details: hdr, display: {hdr_evidence: 'exact', hdr_types: hdr}};
 };
