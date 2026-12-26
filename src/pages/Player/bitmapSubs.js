@@ -7,6 +7,8 @@ import {
   disposeAssRenderer,
   assTimelineEvents,
   setAssTime,
+  followAssClock,
+  keepShownTime,
   setAssFontScale,
   clearAssCanvas,
 } from '../../utils/assRenderer.js'
@@ -20,11 +22,18 @@ import { subtitleCanvas, subtitleRect, on as onEngine } from '../../state/videoE
 let ass = null
 let pgs = null
 let gen = 0
+// Stops the clock a playing ASS track is on and returns the time on screen, or null while it is paused.
+let stopFollowing = null
+// The time a paused ASS track shows, or null before it has shown one.
+let shown = null
 
 export const canDrawAss = () => supportsAssRenderer()
 
 export const stop = () => {
   gen++
+  if (stopFollowing) stopFollowing()
+  stopFollowing = null
+  shown = null
   if (ass) disposeAssRenderer(ass)
   if (pgs) disposePgsRenderer(pgs)
   if (ass || pgs) clearAssCanvas(subtitleCanvas())
@@ -133,10 +142,17 @@ export const startPgs = async (stream, at = 0) => {
   return !!r
 }
 
+// A line drawn a little ahead of the player stays, since going back could bring back the line before it.
+const holdAss = () => {
+  shown = keepShownTime(shown, clock)
+  setAssTime(ass, shown)
+}
+
 export const tick = (seconds) => {
   clock = Math.max(0, seconds)
-  if (ass) setAssTime(ass, seconds)
-  else if (pgs) {
+  if (ass) {
+    if (!stopFollowing) holdAss()
+  } else if (pgs) {
     if (pgs.needsRestart && pgs.needsRestart(clock)) {
       const stream = pgsStream
       startPgs(stream, clock)
@@ -146,9 +162,18 @@ export const tick = (seconds) => {
   }
 }
 
-// Playing lets the ASS worker run its own clock between ticks, so animated lines move smoothly.
+// Playing puts the ASS track on an even clock made from the ticks, so animated lines move smoothly and a line
+// that has just changed doesn't change back.
 export const setPaused = (paused, seconds) => {
-  if (ass && ass.setIsPaused) ass.setIsPaused(paused, Math.max(0, seconds))
+  if (!ass) return
+  clock = Math.max(0, seconds)
+  if (stopFollowing) shown = stopFollowing()
+  stopFollowing = null
+  if (paused) {
+    // The time goes after the pause, since the worker drops its next frame as it pauses.
+    ass.setIsPaused(true)
+    holdAss()
+  } else stopFollowing = followAssClock(ass, () => clock, keepShownTime(shown, clock))
 }
 
 // The ASS track's lines, for the offset strip's timeline.

@@ -5,6 +5,7 @@
 // landing later bumps the store's settingsVersion, which lays out again.
 import { cssShift, fontFor, textReady, textWidth as faceWidth } from '../../text.js'
 import { clampLines } from '../music/musicGrid.js'
+import { spacedLength } from '../../letterSpacing.js'
 
 let loaded = false
 
@@ -14,7 +15,7 @@ export const fontsReady = () => loaded
 
 export const textWidth = (text, size, weight = 'regular', spacing = 0) => {
   const str = String(text == null ? '' : text)
-  return faceWidth(str, size, weight) + spacing * str.length
+  return faceWidth(str, size, weight) + spacing * spacedLength(str)
 }
 
 // The lines a paragraph wraps to at a width, breaking at a space or after a hyphen between letters

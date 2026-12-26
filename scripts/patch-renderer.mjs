@@ -1783,4 +1783,30 @@ patch(
         texture.on('freed', this.onTextureFreed);`
 )
 
+// Canvas text with right-to-left letters (Hebrew, Arabic, Syriac, Thaana, N'Ko) ignores
+// letterSpacing. Spaced text is drawn a character at a time from the left, which reverses it and
+// breaks Arabic's joined letters. The spacing is dropped before layout so the width matches what's
+// drawn, and the shadow takes the same value.
+patch(
+  core + 'text-rendering/CanvasTextRenderer.js',
+  '/* moonfin: rtl ignores letterSpacing */',
+  `    const letterSpacing = props.letterSpacing;`,
+  `    /* moonfin: rtl ignores letterSpacing */ const letterSpacing = props.letterSpacing !== 0 && /[\\u0590-\\u065f\\u066a-\\u06ef\\u06fa-\\u08ff\\ufb1d-\\ufdff\\ufe70-\\ufefc]/.test(text) ? 0 : props.letterSpacing;`
+)
+patch(
+  core + 'text-rendering/CanvasTextRenderer.js',
+  '/* moonfin: canvas text keeps its letterSpacing */',
+  `        /* moonfin: canvas text keeps its lines */ lines,
+        font,`,
+  `        /* moonfin: canvas text keeps its lines */ lines,
+        font,
+        /* moonfin: canvas text keeps its letterSpacing */ letterSpacing,`
+)
+patch(
+  text,
+  '/* moonfin: canvas shadow keeps effective letterSpacing */',
+  `                runs.push([line[0], Math.ceil(line[3]), Math.ceil(line[4]), props.letterSpacing]);`,
+  `                /* moonfin: canvas shadow keeps effective letterSpacing */ runs.push([line[0], Math.ceil(line[3]), Math.ceil(line[4]), info.letterSpacing !== undefined ? info.letterSpacing : props.letterSpacing]);`
+)
+
 if (failed) process.exit(1)

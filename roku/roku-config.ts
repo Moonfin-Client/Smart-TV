@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises"
 import path from "node:path"
 import type { Plugin } from "esbuild"
 import { RokuConfig } from "@roku-sdk/rsg-ts/roku-config"
+import { splitPages } from "./split-pages.mjs"
 
 const here = import.meta.dirname
 const bridge = path.join(here, "src/bridge")
@@ -35,6 +36,8 @@ const RENDERER_ALIASES: Record<string, string> = {
     "@solidtv/renderer/canvas": path.join(bridge, "stubs.js"),
     "@solidtv/renderer/webgl/shaders": path.join(bridge, "stubs.js")
 }
+
+const compiled = new Map<string, { source: string; result: { contents: string; loader: "js"; resolveDir: string } }>()
 
 // SolidTV's JSX targets @solidtv/solid, while the SDK compiles every JSX file for its own renderer.
 // This compiles .jsx first, lowers it for Hermes the way the SDK lowers its own code, and keeps one
@@ -73,6 +76,10 @@ const solidtv: Plugin = {
         build.onLoad({ filter: /\.(jsx|m?js|cjs)$/ }, async args => {
             if (/[\\/]@roku-sdk[\\/+]/.test(args.path)) return undefined
             let code = await readFile(args.path, "utf8")
+            // The split build goes over the app twice, and compiling takes most of its time.
+            const before = compiled.get(args.path)
+            if (before?.source === code) return before.result
+            const source = code
             const options = { filename: args.path, babelrc: false, configFile: false, sourceType: "unambiguous" as const }
             if (args.path.endsWith(".jsx")) {
                 const jsx = await babel.transformAsync(code, {
@@ -83,7 +90,9 @@ const solidtv: Plugin = {
                 code = jsx.code
             }
             const out = await babel.transformAsync(code, { ...options, plugins: hermesPlugins, sourceMaps: "inline", inputSourceMap: true })
-            return { contents: out.code, loader: "js", resolveDir: path.dirname(args.path) }
+            const result = { contents: out.code, loader: "js" as const, resolveDir: path.dirname(args.path) }
+            compiled.set(args.path, { source, result })
+            return result
         })
     }
 }
@@ -122,6 +131,13 @@ const zipPackage = ({ pkgDir }: { pkgDir: string }) => {
 
 const steps = { preBuild: copyPublicAssets, plugins: [{ plugin: solidtv, position: { before: "solid" as const } }] }
 
+// The sideload package compiles its pages as they're opened. ROKU_ONE_BUNDLE=1 keeps the app in one
+// bundle with its source map, for a store submission, since Roku's store compiler may not take pages
+// shipped as text.
+const buildSteps = process.env.ROKU_ONE_BUNDLE
+    ? steps
+    : { ...steps, plugins: [...steps.plugins, { plugin: splitPages([solidtv]), position: { before: "solid" as const } }] }
+
 const configuration: RokuConfig = {
     app: {
         entryPoint: "src/index.ts",
@@ -152,7 +168,7 @@ const configuration: RokuConfig = {
             rsg_version: "2.0"
         }
     },
-    pipeline: { build: { ...steps, postBuild: zipPackage }, startDev: steps }
+    pipeline: { build: { ...buildSteps, postBuild: zipPackage }, startDev: steps }
 }
 
 export default configuration

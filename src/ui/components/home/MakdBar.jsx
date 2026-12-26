@@ -13,6 +13,7 @@ import { ease } from '../../fx.js'
 import { theme, navOnLeft } from '../../theme.js'
 import { hex } from '../../color.js'
 import { perfTier } from '../../tier.js'
+import { isRoku } from '../../../platform.js'
 import { focusNav } from '../../../app/focus.js'
 import { breakable, inScale, isExternalItem, logoOf, releaseOf } from './barKit.js'
 import { overlayOpacity } from './featured.js'
@@ -29,6 +30,7 @@ import { placeBar } from './barTree.js'
 import { lookOf } from './barLooks.js'
 import { TreeCards, TreeDots, createLookTree, treeDotsSize } from './TreePieces.jsx'
 import { pointerFocus } from '../../../app/pointer.js'
+import { spacedLength } from '../../letterSpacing.js'
 
 // The MakD media bar, after makd's Jellyfin Media Bar v6 Classic: the art fills the screen under a
 // shade, a wash and a fade into the page, with the slide's details over Info, Play and Favorite
@@ -77,6 +79,19 @@ const overlayOf = (tint, opacity, page) => {
   }
   overlays[key] = tex
   return tex
+}
+
+// Roku can't draw pixels made in JS, so there the shade is a plain color, and the wash and the fade
+// into the page are white pictures from the package, tinted to match. The wash's picture is the one
+// makdOverlay draws up to an opacity of 75%, and a little lighter than it past that.
+function RokuOverlay(props) {
+  return (
+    <view width={1920} height={1080} zIndex={3}>
+      <view width={1920} height={1080} color={props.tint} alpha={Math.min(1, props.opacity * 0.4)} />
+      <view width={1920} height={1080} src="images/makd-wash.png" color={props.tint} alpha={Math.min(1, props.opacity * 1.3)} />
+      <view y={993.6} width={1920} height={86.4} src="images/makd-fade.png" color={props.page} />
+    </view>
+  )
 }
 
 // One slide's art, driven through its handle (props.ref) since each slide restarts the same
@@ -167,13 +182,17 @@ export default function MakdBar(props) {
     const s = settings.all()
     const t = theme()
     const opacity = overlayOpacity(s.mediaBarOverlayOpacity)
+    const tint = makdTint(resolveOverlayColor(s.mediaBarOverlayColor))
     return {
       s,
       left: navOnLeft(s),
       hideDesc: s.hideHomeMediaDescription === true,
       mdb: isMdblistEnabled(s, 'mediaBar'),
       stars: isRatingSourceEnabled(ratingSettingsFor(s, 'mediaBar'), 'stars'),
-      overlay: overlayOf(makdTint(resolveOverlayColor(s.mediaBarOverlayColor)), opacity, t.background),
+      tint,
+      opacity,
+      page: t.background,
+      overlay: isRoku() ? null : overlayOf(tint, opacity, t.background),
     }
   })
   const { tree, placed, has, height, slideArt, otherMarks } = createLookTree(props, 'makd')
@@ -207,7 +226,7 @@ export default function MakdBar(props) {
   const plot = () => (cfg().hideDesc || !has('overview') ? '' : item().Overview || '')
 
   // The theme's letter spacing (Neon Pulse's 0.6px) widens the bar's text too.
-  const textWidth = (t, size, f) => faceWidth(t, size, f) + (themeFace(f) ? 0 : themeSpacing() * String(t).length)
+  const textWidth = (t, size, f) => faceWidth(t, size, f) + (themeFace(f) ? 0 : themeSpacing() * spacedLength(t))
   const fields = createMemo(() => {
     const it = item()
     const c = cfg()
@@ -540,7 +559,12 @@ export default function MakdBar(props) {
       <view width={1920} height={1080} transition={FADE} alpha={active() ? 0 : 1}>
         <MakdLayer ref={(h) => (layers.a = h)} which="a" zIndex={top() === 'a' ? 2 : 1} onSettled={onLayerSettled} />
         <MakdLayer ref={(h) => (layers.b = h)} which="b" zIndex={top() === 'b' ? 2 : 1} onSettled={onLayerSettled} />
-        <view width={1920} height={1080} texture={cfg().overlay} color="#ffffffff" alpha={cfg().overlay ? 1 : 0} zIndex={3} />
+        <Show
+          when={isRoku()}
+          fallback={<view width={1920} height={1080} texture={cfg().overlay} color="#ffffffff" alpha={cfg().overlay ? 1 : 0} zIndex={3} />}
+        >
+          <RokuOverlay tint={cfg().tint} opacity={cfg().opacity} page={cfg().page} />
+        </Show>
       </view>
 
       <view transition={FADE} alpha={active() ? 0 : 1}>

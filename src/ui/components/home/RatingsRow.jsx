@@ -18,6 +18,7 @@ import { cssShift, themeSpacing } from '../../text.js'
 import { inScale, serverOf } from './barKit.js'
 import { face, facesReady, textWidth, themeFace } from './faces.js'
 import { flowWrap } from './makdLayout.js'
+import { spacedLength } from '../../letterSpacing.js'
 
 // A row of ratings: the viewer's own score, the community stars, the server's critic score until
 // the plugin answers, then the plugin's ratings in the order the surface's settings keep them.
@@ -207,7 +208,7 @@ export default function RatingsRow(props) {
       const lead = e.star ? Math.round(m.star * STAR_ADVANCE * zoom) / zoom : e.icon ? m.icon * ICONS[e.icon] : 0
       const gap = e.star ? m.starGap : e.icon ? m.iconGap : 0
       // Neon Pulse's body spacing reaches every face here (the theme's own measure with it already).
-      const spaced = (f, str) => (themeFace(f) ? 0 : themeSpacing() * String(str || '').length)
+      const spaced = (f, str) => (themeFace(f) ? 0 : themeSpacing() * spacedLength(str))
       const valueW = textWidth(e.value, m.value, valueFace, zoom) + spaced(valueFace, e.value)
       const topW = lead + gap + valueW
       const topH = Math.max(e.star ? m.star : e.icon ? m.icon : 0, m.lh)

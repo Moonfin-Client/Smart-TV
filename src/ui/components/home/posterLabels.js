@@ -2,6 +2,7 @@
 // list, so its check runs in node: measuring, the text shift and the icon and flag art come in
 // through `env`.
 import { POSTER_LABEL_FLAGS } from './posterLabelFlags.js'
+import { spacedLength } from '../../letterSpacing.js'
 
 // Label sizes are points on an 1150 wide layout, and this app lays out at 1920.
 const POINT_SCALE = 1920 / 1150
@@ -88,7 +89,7 @@ const labelBox = (badge, scale, maxW, env) => {
   const flagH = at(10)
   const lead = icon ? iconS + gap : flag ? flagW + gap : 0
   const contentH = Math.max(hasText ? font * LINE_HEIGHT : 0, icon ? iconS : 0, flag ? flagH : 0)
-  const textW = hasText ? env.measure(badge.label, font) + 0.8 * badge.label.length : 0
+  const textW = hasText ? env.measure(badge.label, font) + 0.8 * spacedLength(badge.label) : 0
   const natural = lead + textW + 2 * padH + 2 * bw
   const w = Math.min(maxW, natural)
   const h = contentH + 2 * padV + 2 * bw

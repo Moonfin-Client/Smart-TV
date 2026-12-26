@@ -3,6 +3,7 @@
 // calendarLayout.check.mjs runs it under node.
 import { hex2 } from '../../themeColor.js'
 import { assetUrl } from '../../../utils/assetUrl.js'
+import { spacedLength } from '../../letterSpacing.js'
 
 const DP = 1.66957
 export const dp = (n) => n * DP
@@ -60,7 +61,7 @@ export const setMeasure = (fn, ready) => {
 
 export const textWidth = (text, size, weight = 'regular', spacing = LS) => {
   const str = String(text == null ? '' : text)
-  if (measure) return measure(str, size, weight) + spacing * str.length
+  if (measure) return measure(str, size, weight) + spacing * spacedLength(str)
   const key = weight + '|' + size + '|' + spacing + '|' + str
   if (widths[key] != null) return widths[key]
   if (ctx === undefined) {
@@ -76,7 +77,7 @@ export const textWidth = (text, size, weight = 'regular', spacing = LS) => {
     ctx.font = size + 'px calendar-' + weight
     w = ctx.measureText(str).width
   }
-  w += spacing * str.length
+  w += spacing * spacedLength(str)
   widths[key] = w
   return w
 }

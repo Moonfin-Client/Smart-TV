@@ -346,6 +346,7 @@ export default function CollectionRequestSheet(props) {
             <view y={layout().listTop - 1.67} width={652.4} height={1.67} color={theme().os(0.12)} />
             <view y={layout().advTop} width={652.4} height={advanced() ? advanced().h : 0}>
               <Rects list={advanced() ? advanced().rects : NONE} />
+              <Rects list={advanced() ? advanced().rings : NONE} />
               <Icons list={advanced() ? advanced().icons : NONE} />
               <Texts list={advanced() ? oneLine(advanced().texts) : NONE} />
               <Texts list={advanced() ? oneLine(advanced().spaced) : NONE} />
@@ -371,6 +372,7 @@ export default function CollectionRequestSheet(props) {
       </view>
       <view>
         <Rects list={picker() ? picker().rects : NONE} />
+        <Rects list={picker() ? picker().rings : NONE} />
         <Icons list={picker() ? picker().icons : NONE} />
         <Texts list={picker() ? oneLine(picker().texts) : NONE} />
         <Texts list={picker() ? oneLine(picker().spaced) : NONE} />

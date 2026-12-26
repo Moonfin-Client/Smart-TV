@@ -45,6 +45,10 @@ assert.equal(web({ playMethod: 'Transcode', forceHlsJs: true, hlsRetries: 1 }), 
 assert.equal(web({ playMethod: 'Transcode', hlsSupported: false }), 'fail')
 assert.equal(web({ openingVidaaMkv: true, elementPaused: true, readyState: 1 }), 'transcode')
 assert.equal(web({ openingVidaaMkv: true, paused: true, readyState: 1 }), 'ignore')
+// A channel whose converted stream never started goes to live recovery, once the tiers are used up.
+assert.deepEqual(errorStep({ isLive: true, playMethod: 'Transcode', triedTranscode: true, code: -1 }), { step: 'recover', trigger: 'start-error' })
+assert.equal(web({ isLive: true, playMethod: 'Transcode' }), 'h264')
+assert.equal(web({ isLive: true }), 'transcode')
 assert.equal(errorMessage(1), 'Playback was aborted.')
 assert.equal(errorMessage(2), 'A network error occurred. Check your connection.')
 assert.equal(errorMessage(9), 'An unknown playback error occurred.')

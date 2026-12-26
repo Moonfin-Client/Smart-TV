@@ -5,7 +5,8 @@ import $L from '../../../services/i18n.js'
 import { applyButtonLimit, arrange, countSplit, seerrOnlyRow, splitSlots, DETAIL_ORDER_KEY, DETAIL_HIDDEN_KEY } from '../../../utils/buttonLayout.js'
 import { isKidsMode, kidsModeButtons } from '../../../utils/kidsMode.js'
 import { displayRatingLikes, personalRatingOf, starRatingLabel } from '../../../utils/personalRating.js'
-import { offersFavorite } from '../personFavorite.js'
+import { isSiloServer } from '../../../utils/siloUrls.js'
+import { offersFavorite, offersRating } from '../personFavorite.js'
 
 export const ratingIcon = (style, ud) => {
   if (style !== 'thumbs') return style === 'numeric' ? 'rating_numbers' : 'rating_star'
@@ -57,11 +58,11 @@ const catalogue = (p) => {
     { id: 'trailer', icon: 'trailer', label: $L('Trailer'), when: p.hasTrailer },
     { id: 'watchWithGroup', icon: 'group', label: $L('Watch with group'), when: p.inSyncPlayGroup && t !== 'Book' && t !== 'Photo' && !isPerson },
     { id: 'watched', icon: 'watched', label: ud.Played ? $L('Watched') : $L('Mark as Watched'), active: !!ud.Played, when: !isPerson },
-    { id: 'favorite', icon: 'favorite', label: ud.IsFavorite ? $L('Favorited') : $L('Favorite'), active: !!ud.IsFavorite, when: offersFavorite(isPerson, p.serverUrl) },
+    { id: 'favorite', icon: 'favorite', label: ud.IsFavorite ? $L('Favorited') : $L('Favorite'), active: !!ud.IsFavorite, when: offersFavorite(t, p.serverUrl) },
     { id: 'personDisplay', icon: 'tune', label: $L('Display'), when: isPerson },
-    { id: 'personalRating', icon: ratingIcon(p.ratingStyle, ud), label: ratingLabel(p.ratingStyle, ud, p.ratingIntervals), when: p.showsPersonalRating },
+    { id: 'personalRating', icon: ratingIcon(p.ratingStyle, ud), label: ratingLabel(p.ratingStyle, ud, p.ratingIntervals), when: p.showsPersonalRating && offersRating(t, p.serverUrl) },
     { id: 'goToSeries', icon: 'series', label: $L('Go to Series'), when: offersGoToSeries(p) },
-    { id: 'playlist', icon: 'playlist', label: $L('Add to Playlist'), when: !isPerson },
+    { id: 'playlist', icon: 'playlist', label: $L('Add to Playlist'), when: !isPerson && !isSiloServer(p.serverUrl) },
     { id: 'collection', icon: 'collection', label: $L('Add to Collection'), when: p.canAddToCollection },
     { id: 'deleteFiles', icon: 'delete', label: $L('Delete'), when: !!it.CanDelete },
     { id: 'artwork', icon: 'artwork', label: $L('Change Artwork'), when: p.canChangeArtwork },

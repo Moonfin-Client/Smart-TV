@@ -11,6 +11,7 @@ import * as settings from '../../../state/settings.js'
 import { tier } from '../../tier.js'
 import { isVega } from '../../../platform.js'
 import { faceDy, textWidth as baseTextWidth } from '../../text.js'
+import { spacedLength } from '../../letterSpacing.js'
 
 export const DP = 1.66957
 
@@ -55,7 +56,7 @@ export const loginColors = () => {
 
 // One line's width from ui/text.js, an estimate until textReady() resolves.
 export const textWidth = (str, size, weight = 'regular', spacing = 0) =>
-  baseTextWidth(str, size, weight) + spacing * String(str || '').length
+  baseTextWidth(str, size, weight) + spacing * spacedLength(str)
 
 // Where a paragraph breaks into lines at a width.
 export const wrapLines = (str, size, weight, maxW) => {
