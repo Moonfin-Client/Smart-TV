@@ -3234,5 +3234,6 @@
     "Born {date}": "Nato il {date}",
     "Died {date}": "Morto il {date}",
     "Age {age}": "Età: {age}",
-    "Track {number}": "Traccia {number}"
+    "Track {number}": "Traccia {number}",
+    "All rows": "Tutte le righe"
 }
