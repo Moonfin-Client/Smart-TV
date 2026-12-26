@@ -86,6 +86,10 @@ assert.ok(!isEmptySection('resume'))
 resetEmptySections()
 seedEmptySections(['genres'], { timestamp: Date.now() - 4 * 24 * 3600 * 1000, rowData: [{ id: 'resume', items: [{ Id: 'a' }] }] })
 assert.ok(!isEmptySection('genres'))
+// A section that hadn't loaded when the rows were stored isn't known to be empty.
+resetEmptySections()
+seedEmptySections(['genres', 'nextup'], { timestamp: Date.now(), loadedSections: ['resume', 'nextup'], rowData: [{ id: 'resume', items: [{ Id: 'a' }] }] })
+assert.deepEqual([isEmptySection('genres'), isEmptySection('nextup')], [false, true])
 
 // Saving waits out the burst, keeps the keys the items were drawn for, strips the items, and
 // skips a write that would store the same rows again.

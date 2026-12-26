@@ -134,14 +134,15 @@ export const settleSections = (ids, rows) =>
   })
 
 // The first load for an account has no loads of its own to go on, so a section the stored rows
-// hold nothing for counts as empty. On Now is left out, since its rows only hold for the minutes
-// they describe.
+// hold nothing for counts as empty, unless it hadn't loaded when they were stored. On Now is left
+// out, since its rows only hold for the minutes they describe.
 export const seedEmptySections = (ids, stored) => {
   if (memoryCache.emptySectionsSeeded) return
   memoryCache.emptySectionsSeeded = true
   if (!stored || !stored.rowData || !stored.rowData.length || !isCacheValid(stored.timestamp, STORED_ROWS_MAX_AGE)) return
+  const covered = stored.loadedSections || ids
   ids.forEach((id) => {
-    if (id !== 'onnow' && !stored.rowData.some((row) => fillsSection(row, id))) memoryCache.emptySections[id] = true
+    if (id !== 'onnow' && covered.indexOf(id) >= 0 && !stored.rowData.some((row) => fillsSection(row, id))) memoryCache.emptySections[id] = true
   })
 }
 

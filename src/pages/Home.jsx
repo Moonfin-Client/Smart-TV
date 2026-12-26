@@ -444,7 +444,7 @@ function FullHome(props) {
   // `startBar` the bar's remembered items as it starts, so the bar is asked for alongside it, and calls
   // `planned` once every section has its place.
   let loadFetchedVolatile = 0
-  const unstarted = () => slots.slice(0, EAGER_SECTIONS).filter((slot) => !slot.started)
+  const unstarted = () => slots.filter((slot, i) => !slot.started && (i < EAGER_SECTIONS || FIRST_PHASE[slot.section.id]))
   const loadRows = async (startBar, planned) => {
     const g = ++gen
     rowsKey = homeRowsKey()
@@ -634,8 +634,9 @@ function FullHome(props) {
       publish()
       remember()
     }
-    return Promise.all(reads.map(({ slot, read }) => readHomeSection(slot.section, ctx).then((got) => apply(slot, read, got)))).then(
-      () => g === gen
+    return Promise.all(reads.map(({ slot, read }) => readHomeSection(slot.section, ctx).then((got) => (apply(slot, read, got), !!got)))).then(
+      // 'some' when a read failed and its row kept what it had.
+      (got) => g === gen && (got.every(Boolean) ? 'all' : 'some')
     )
   }
   const refreshRecentRows = () => {
@@ -783,7 +784,8 @@ function FullHome(props) {
       const configKey = cache.rowConfigKey()
       const hide = ++hides
       reloadSections(HIDE_REREAD).then((done) => {
-        if (!done || hide !== hides) return
+        // A row whose read failed can still hold the card, so it's read again next time.
+        if (done !== 'all' || hide !== hides) return
         // The rows kept now answer to the new lists.
         cache.memoryCache.rowConfigKey = configKey
         remember()
