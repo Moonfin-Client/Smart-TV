@@ -497,6 +497,7 @@ const siloPlanStreams = ({plan, source, baseUrl, accessToken}) => {
 		stream.DeliveryMethod = 'External';
 		stream.DeliveryUrl = siloAuthorizeUrl(siloPlanUrl(baseUrl, entry.url), baseUrl, accessToken);
 		stream.IsExternalUrl = true;
+		if (entry.font_bundle_url) stream.SiloFontBundleUrl = siloAuthorizeUrl(siloPlanUrl(baseUrl, entry.font_bundle_url), baseUrl, accessToken);
 		// The sidecar's own format is what the app parses, whatever the file holds.
 		stream.SiloSidecarCodec = format;
 		if (format === 'vtt' || format === 'srt') stream.Codec = format === 'vtt' ? 'webvtt' : 'subrip';

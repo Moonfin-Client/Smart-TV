@@ -17,9 +17,12 @@ import { waitForAssReady } from '../../utils/assRendererReady.js'
 import { createInBandPgsSource } from '../../utils/mkvPgsSource.js'
 import { createSupWindowRenderer } from './supWindow.js'
 import * as playback from '../../services/playback.js'
+import { loadSiloFontUrls, releaseFontUrls } from '../../services/siloSubtitleFonts.js'
 import { subtitleCanvas, subtitleRect, on as onEngine } from '../../state/videoEngine.js'
 
 let ass = null
+// The Silo fonts the ASS track was given, kept until it stops.
+let siloFontUrls = []
 let pgs = null
 let gen = 0
 // Stops the clock a playing ASS track is on and returns the time on screen, or null while it is paused.
@@ -35,6 +38,8 @@ export const stop = () => {
   stopFollowing = null
   shown = null
   if (ass) disposeAssRenderer(ass)
+  releaseFontUrls(siloFontUrls)
+  siloFontUrls = []
   if (pgs) disposePgsRenderer(pgs)
   if (ass || pgs) clearAssCanvas(subtitleCanvas())
   ass = null
@@ -47,12 +52,16 @@ export const startAss = async (stream, fontScale, onError) => {
   const mine = gen
   const url = playback.getAssSubtitleUrl(stream)
   if (!url) return false
-  const r = await initAssCanvasRenderer(subtitleCanvas(), url, playback.getAssFontsUrl(stream), onError)
+  const loadingSiloFonts = stream.fontBundleUrl ? loadSiloFontUrls(stream.fontBundleUrl) : null
+  const r = await initAssCanvasRenderer(subtitleCanvas(), url, loadingSiloFonts || playback.getAssFontsUrl(stream), onError)
+  const loadedFontUrls = (await loadingSiloFonts) || []
   if (mine !== gen) {
     disposeAssRenderer(r)
+    releaseFontUrls(loadedFontUrls)
     return false
   }
   ass = r
+  siloFontUrls = loadedFontUrls
   if (r) {
     setAssFontScale(r, fontScale)
     fitAss(subtitleRect())

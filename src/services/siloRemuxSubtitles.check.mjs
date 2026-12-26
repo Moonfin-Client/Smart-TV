@@ -55,4 +55,13 @@ describe('subtitles during a remux', () => {
   })
 })
 
+describe('fonts of an embedded ASS track', () => {
+  test('the bundle keeps its query and gets the token', async () => {
+    inventory[0].font_bundle_url = '/api/v2/stream/s/subtitles/0/fonts?file_id=5'
+    const { MediaSources: [source] } = await playbackFor('original_http').getPlaybackInfo('movie-1', {})
+    const subs = source.MediaStreams.filter((s) => s.Type === 'Subtitle')
+    expect(subs.map((s) => s.SiloFontBundleUrl)).toEqual(['http://silo/api/v2/stream/s/subtitles/0/fonts?file_id=5&token=t', undefined])
+  })
+})
+
 await run('siloRemuxSubtitles')

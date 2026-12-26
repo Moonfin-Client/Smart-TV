@@ -19,7 +19,7 @@ const STUBS = {
       getPlaybackInfo: async (_id, body) => {
         state.profile = body.DeviceProfile
         return { PlaySessionId: 'p' + ++state.plays, MediaSources: [
-          { Id: 'm', LiveStreamId: state.stream, SupportsDirectPlay: true, Container: 'ts', MediaStreams: state.streams || [] }] }
+          { Id: 'm', LiveStreamId: state.stream, SupportsDirectPlay: true, Container: 'ts', MediaStreams: state.streams || [], MediaAttachments: state.attachments }] }
       },
       reportPlaybackStart: report('start'),
       reportPlaybackProgress: report('progress'),
@@ -220,5 +220,10 @@ try {
   console.error = error
   globalThis.fetch = realFetch
 }
+
+// Silo's Jellyfin routes put the play session in a font's address, and Jellyfin sends it bare.
+state.attachments = ['/fonts/1', '/fonts/2?PlaySessionId=p'].map((DeliveryUrl) => ({ MimeType: 'font/ttf', DeliveryUrl }))
+await open()
+assert.deepEqual(playback.getAssFontsUrl({ isAss: true }), ['http://server/fonts/1?ApiKey=key', 'http://server/fonts/2?PlaySessionId=p&ApiKey=key'])
 
 console.log('playback.check: ok')

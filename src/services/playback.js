@@ -499,7 +499,8 @@ const extractSubtitleStreams = (mediaSource, itemId = null, creds = null, assBur
 				inBandText,
 				deliveryUrl: deliveryUrl,
 				deliveryMethod: s.DeliveryMethod,
-				syncKey: s.SiloSyncKey || null
+				syncKey: s.SiloSyncKey || null,
+				fontBundleUrl: s.SiloFontBundleUrl || null
 			};
 		});
 };
@@ -1131,8 +1132,8 @@ export const getAssFontsUrl = (subtitleStream) => {
 	const tokenParam = jellyfinApi.getTokenParam(serverCredentials?.serverType);
 	const embeddedFonts = (mediaSource?.MediaAttachments || [])
 		.filter((attachment) => supportedAssFontMimeTypes.includes(attachment.MimeType))
-		.map((attachment) => attachment.DeliveryUrl ? `${serverUrl}${attachment.DeliveryUrl}?${tokenParam}=${apiKey}` : '')
-		.filter(Boolean);
+		.filter((attachment) => attachment.DeliveryUrl)
+		.map(({DeliveryUrl}) => `${serverUrl}${DeliveryUrl}${DeliveryUrl.includes('?') ? '&' : '?'}${tokenParam}=${apiKey}`);
 
 	return embeddedFonts;
 };

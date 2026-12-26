@@ -21,6 +21,8 @@ globalThis.__renderer = {
 const STUBS = {
   'services/playback.js': `export const getAssSubtitleUrl = () => 'u'
     export const getAssFontsUrl = () => []`,
+  'services/siloSubtitleFonts.js': `export const loadSiloFontUrls = (url) => globalThis.__loadFonts(url)
+    export const releaseFontUrls = (urls) => globalThis.__released.push(...urls)`,
   'state/videoEngine.js': `export const subtitleCanvas = () => globalThis.__canvas
     export const subtitleRect = () => null
     export const on = () => {}`,
@@ -40,6 +42,8 @@ registerHooks({
     return { ...loaded, source }
   },
 })
+const released = (globalThis.__released = [])
+globalThis.__loadFonts = async (url) => [`blob:${url}`]
 const subs = await import('./bitmapSubs.js')
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 const last = (kind) => sent.filter((m) => m[0] === kind).at(-1)
@@ -76,5 +80,15 @@ await wait(100)
 assert.equal(sent.length, sentBy, 'a stopped track has no clock')
 assert.equal(clears, 1)
 assert.deepEqual(globalThis.__renderer.renderFramesData, { canvases: [] }, 'a frame still to be drawn draws nothing')
+
+// Silo's fonts are given back when their track stops, and when it was stopped before they came.
+assert.equal(await subs.startAss({ fontBundleUrl: 'a' }, 1), true)
+assert.deepEqual(released, [])
+subs.stop()
+assert.deepEqual(released, ['blob:a'])
+const overtaken = subs.startAss({ fontBundleUrl: 'b' }, 1)
+subs.stop()
+assert.equal(await overtaken, false)
+assert.deepEqual(released, ['blob:a', 'blob:b'])
 console.log('bitmap subs ok')
 process.exit(0)
