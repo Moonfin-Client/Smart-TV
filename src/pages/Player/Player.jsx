@@ -981,6 +981,8 @@ export default function Player(props) {
       }
     }
     if (moved) {
+      // Pending audio choices refer to stream indexes in the previous Silo file.
+      my.audioRequest = null
       my.quickSubIndex = -1
       if (info.audioStreams) s.audioCount = info.audioStreams.length
       if (info.subtitleStreams) s.subCount = info.subtitleStreams.length
@@ -2544,7 +2546,8 @@ export default function Player(props) {
     // newer choice or leaving the item supersedes it, even for A → B → A.
     const request = { index, seek: my.audioRequest?.seek }
     my.audioRequest = request
-    const stale = () => gone || my.stopped || mine !== my.startGen || request !== my.audioRequest
+    const stale = () => gone || my.stopped || mine !== my.startGen || request !== my.audioRequest ||
+      (!previous?.serverSelectsAudio && index !== my.audioIndex)
     let at = reloadPos()
     try {
       // One ask at a time, so the last pick is planned last, and one a newer pick replaced is dropped.
