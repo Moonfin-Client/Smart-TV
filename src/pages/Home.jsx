@@ -212,9 +212,11 @@ function FullHome(props) {
     slots.forEach((slot) => slot.loaded && slot.rows.forEach((r) => out.push(r)))
     return out
   }
+  const loadedSections = () => slots.filter((slot) => slot.loaded).map((slot) => slot.section.id)
   // Every loader writes Home's rows to the memory cache, and the stored copy follows.
   const remember = () => {
     cache.memoryCache.rowData = loadedRows()
+    cache.memoryCache.loadedSections = loadedSections()
     cache.memoryCache.timestamp = Date.now()
     cache.saveBrowseCache(cache.memoryCache.rowData, cache.memoryCache.libraries || [], cache.memoryCache.featuredItems, owner())
   }
@@ -424,8 +426,10 @@ function FullHome(props) {
         })
       }),
     )
-  const restore = (rowData) => {
+  // A section that hadn't loaded when the rows were kept still has to.
+  const restore = (rowData, sections) => {
     slots.forEach((slot) => {
+      if ((sections || []).indexOf(slot.section.id) < 0) return
       slot.started = true
       slot.loaded = true
       slot.rows = (rowData || []).filter((r) => r._section === slot.section.id)
@@ -436,10 +440,11 @@ function FullHome(props) {
 
   // Plans the sections and fills them from a cache that answers, or reads the first phase. Gives
   // back the bar's remembered items and what to do once the bar has been asked for: after a read,
-  // the eager sections still to load, after a stored copy the refreshes it's due. A read hands
+  // the eager sections still to load, after a kept copy those and the refreshes it's due. A read hands
   // `startBar` the bar's remembered items as it starts, so the bar is asked for alongside it, and calls
   // `planned` once every section has its place.
   let loadFetchedVolatile = 0
+  const unstarted = () => slots.filter((slot, i) => !slot.started && (i < EAGER_SECTIONS || FIRST_PHASE[slot.section.id]))
   const loadRows = async (startBar, planned) => {
     const g = ++gen
     rowsKey = homeRowsKey()
@@ -448,12 +453,12 @@ function FullHome(props) {
     paging = {}
     slots = plan.sections.map((section) => ({ section, rows: [], started: false, loaded: false, placeholder: placeholderRow(section, ctx) }))
     const st = settings.all()
-    const key = cache.rowConfigKey(st)
+    const key = cache.rowConfigKey()
     const mem = cache.memoryCache
     if (!cache.hasDynamicRowConfig(st)) {
       if (mem.rowConfigKey === key && mem.rowData && mem.libraries && mem.featuredItems && cache.isCacheValid(mem.timestamp, cache.CACHE_TTL_VOLATILE)) {
-        restore(mem.rowData)
-        return { g, featured: [mem.featuredItems, mem.featuredConfigKey] }
+        restore(mem.rowData, mem.loadedSections)
+        return { g, featured: [mem.featuredItems, mem.featuredConfigKey], after: () => loadSlots(unstarted(), g) }
       }
       // Silo's artwork is signed and only known once its item is read in this session, so stored
       // rows would come back without pictures.
@@ -462,12 +467,13 @@ function FullHome(props) {
       if (g !== gen) return { g }
       const valid =
         stored &&
-        (stored.rowConfigKey || 'per-library') === key &&
+        stored.rowConfigKey === key &&
         cache.isCacheValid(stored.timestamp, cache.CACHE_TTL_LIBRARIES) &&
         Array.isArray(stored.libraries) &&
         stored.libraries.length > 0
       if (valid) {
-        restore(stored.rowData)
+        restore(stored.rowData, stored.loadedSections)
+        mem.loadedSections = loadedSections()
         mem.libraries = stored.libraries
         mem.rowData = loadedRows()
         mem.timestamp = stored.timestamp
@@ -483,6 +489,7 @@ function FullHome(props) {
               refreshVolatileData(true)
               loadFetchedVolatile = Date.now()
             }
+            loadSlots(unstarted(), g)
           },
         }
       }
@@ -503,7 +510,7 @@ function FullHome(props) {
     if (g !== gen) return { g }
     mem.recentAt = Date.now()
     loadFetchedVolatile = Date.now()
-    const rest = slots.slice(0, EAGER_SECTIONS).filter((slot) => !slot.started)
+    const rest = unstarted()
     // Publishes once more, so a reload whose sections all came back empty clears the old rows.
     return { g, featured: [mem.featuredItems, mem.featuredConfigKey], after: () => loadSlots(rest, g).then(() => g === gen && publish()) }
   }
@@ -627,8 +634,9 @@ function FullHome(props) {
       publish()
       remember()
     }
-    return Promise.all(reads.map(({ slot, read }) => readHomeSection(slot.section, ctx).then((got) => apply(slot, read, got)))).then(
-      () => g === gen
+    return Promise.all(reads.map(({ slot, read }) => readHomeSection(slot.section, ctx).then((got) => (apply(slot, read, got), !!got)))).then(
+      // 'some' when a read failed and its row kept what it had.
+      (got) => g === gen && (got.every(Boolean) ? 'all' : 'some')
     )
   }
   const refreshRecentRows = () => {
@@ -773,10 +781,11 @@ function FullHome(props) {
       rowsKey = homeRowsKey()
       // Taken now, so a setting that syncs in during the read doesn't label rows it didn't build, and
       // only the latest hide labels them.
-      const configKey = cache.rowConfigKey(settings.all())
+      const configKey = cache.rowConfigKey()
       const hide = ++hides
       reloadSections(HIDE_REREAD).then((done) => {
-        if (!done || hide !== hides) return
+        // A row whose read failed can still hold the card, so it's read again next time.
+        if (done !== 'all' || hide !== hides) return
         // The rows kept now answer to the new lists.
         cache.memoryCache.rowConfigKey = configKey
         remember()

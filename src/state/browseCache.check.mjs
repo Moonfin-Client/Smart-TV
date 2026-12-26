@@ -1,6 +1,9 @@
 // Self-check for browseCache.js: node --conditions=browser src/state/browseCache.check.mjs
 import assert from 'node:assert/strict'
-import {
+import { stubUnloadable } from '../../scripts/stubUnloadable.mjs'
+
+stubUnloadable()
+const {
   CACHE_TTL_LIBRARIES,
   CACHE_TTL_VOLATILE,
   clearBrowseCache,
@@ -20,7 +23,8 @@ import {
   seedEmptySections,
   setCacheStorage,
   settleSections,
-} from './browseCache.js'
+} = await import('./browseCache.js')
+const settings = await import('./settings.js')
 
 const store = {}
 const writes = []
@@ -82,12 +86,19 @@ assert.ok(!isEmptySection('resume'))
 resetEmptySections()
 seedEmptySections(['genres'], { timestamp: Date.now() - 4 * 24 * 3600 * 1000, rowData: [{ id: 'resume', items: [{ Id: 'a' }] }] })
 assert.ok(!isEmptySection('genres'))
+// A section that hadn't loaded when the rows were stored isn't known to be empty.
+resetEmptySections()
+seedEmptySections(['genres', 'nextup'], { timestamp: Date.now(), loadedSections: ['resume', 'nextup'], rowData: [{ id: 'resume', items: [{ Id: 'a' }] }] })
+assert.deepEqual([isEmptySection('genres'), isEmptySection('nextup')], [false, true])
 
 // Saving waits out the burst, keeps the keys the items were drawn for, strips the items, and
 // skips a write that would store the same rows again.
 const realSet = globalThis.setTimeout
 const timers = []
 globalThis.setTimeout = (fn) => timers.push(fn)
+const realClear = globalThis.clearTimeout
+const cleared = new Set()
+globalThis.clearTimeout = (id) => cleared.add(id)
 fill()
 memoryCache.featuredConfigKey = 'bar-key'
 memoryCache.rowConfigKey = 'merged-recent'
@@ -113,6 +124,44 @@ assert.equal(timers.length, 0)
 episode.IndexNumberEnd = 5
 saveBrowseCache(rows, [{ Id: 'lib1' }], [], { serverUrl: 'http://s', userId: 'u' })
 assert.equal(timers.length, 1)
+await timers.shift()()
+// Under new row settings the first rows to land are queued on their own, so the full set has to be
+// saved after them even when it's the set already stored.
+const full = [...rows, { id: 'latest-x', items: [{ Id: 'b' }] }]
+const save = (r) => saveBrowseCache(r, [{ Id: 'lib1' }], [], { serverUrl: 'http://s', userId: 'u' })
+save(full)
+await timers.shift()()
+memoryCache.rowConfigKey = 'other-rows'
+save(rows)
+save(full)
+await timers.pop()()
+assert.deepEqual([store.browse_cache_v7.rowConfigKey, store.browse_cache_v7.rowData.length], ['other-rows', 2])
+// A partial set still waiting is dropped when the full one is back to what's stored.
+save(rows)
+const waiting = timers.length
+save(full)
+assert.equal(timers.length, waiting)
+assert.ok(cleared.has(waiting))
+// The sections the rows cover are stored with them, so one that never loaded isn't taken for empty.
+memoryCache.loadedSections = ['resume', 'latest-media']
+save(full)
+await timers.pop()()
+assert.deepEqual(store.browse_cache_v7.loadedSections, ['resume', 'latest-media'])
+// A refresh clears the key while the settings stay, so the same rows don't replace a good copy with one that has none.
+memoryCache.rowConfigKey = null
+const before = timers.length
+save(full)
+assert.equal(timers.length, before)
+assert.equal(store.browse_cache_v7.rowConfigKey, 'other-rows')
+// Changed rows are saved without a key, and the next full load puts it back even when the rows are the same.
+timers.length = 0
+save(rows)
+await timers.pop()()
+memoryCache.rowConfigKey = 'other-rows'
+save(rows)
+await timers.pop()()
+assert.deepEqual([store.browse_cache_v7.rowConfigKey, store.browse_cache_v7.rowData.length], ['other-rows', 1])
+globalThis.clearTimeout = realClear
 globalThis.setTimeout = realSet
 
 // Rows saved before episodes kept their poster fields are dropped on load, so poster rows are fetched again.
@@ -125,15 +174,31 @@ assert.equal((await loadBrowseCache('http://s', 'u')).userId, 'u')
 await clearBrowseCache()
 assert.equal(await loadBrowseCache('http://s', 'u'), null)
 // The keys and the rows that skip the caches.
-assert.equal(rowConfigKey({}), 'per-library')
-assert.equal(rowConfigKey({ mergeRecentRowsByType: true, recentlyReleasedSeriesType: 'episodes', hideWatchedInRecentRows: true }), 'merged-recent:episodes:hide-watched')
-assert.equal(rowConfigKey({ recentlyReleasedSeriesType: 'series' }), 'per-library')
-// A card hidden on this device changes the key, so the rows read before the hide aren't restored.
-const hiddenOne = rowConfigKey({ hiddenContinueWatchingItems: '{"a":"2026-01-01T00:00:00.000Z"}' })
-assert.ok(hiddenOne.startsWith('per-library:hidden-'))
-assert.notEqual(hiddenOne, rowConfigKey({ hiddenContinueWatchingItems: '{"a":"2026-01-01T00:00:00.000Z","b":"2026-01-02T00:00:00.000Z"}' }))
-assert.notEqual(hiddenOne, rowConfigKey({ hiddenNextUpSeries: '{"a":"2026-01-01T00:00:00.000Z"}' }))
-assert.equal(rowConfigKey({ hiddenContinueWatchingItems: { a: '2026-01-01T00:00:00.000Z' } }), hiddenOne)
+const keyWith = (patch) => {
+  const before = settings.all()
+  settings.update(patch)
+  const key = rowConfigKey()
+  settings.update(before)
+  return key
+}
+const rowKey = rowConfigKey()
+const turnedOn = (id) => settings.get('homeRows').map((row) => (row.id === id ? { ...row, enabled: true } : row))
+// A row turned on in Settings, or anything else the rows are built from, changes the key, so the
+// rows read before it aren't restored.
+const rowChanges = [
+  { homeRows: turnedOn('library-tiles') },
+  { homeRows: turnedOn('librarybuttons') },
+  { mergeRecentRowsByType: true },
+  { recentlyReleasedSeriesType: 'episodes' },
+  { hideWatchedInRecentRows: true },
+  { hiddenContinueWatchingItems: '{"a":"2026-01-01T00:00:00.000Z"}' },
+  { hiddenContinueWatchingItems: '{"a":"2026-01-01T00:00:00.000Z","b":"2026-01-02T00:00:00.000Z"}' },
+  { hiddenNextUpSeries: '{"a":"2026-01-01T00:00:00.000Z"}' },
+]
+assert.equal(new Set([rowKey, ...rowChanges.map(keyWith)]).size, rowChanges.length + 1)
+// The same settings read back from storage, and settings no row is built from, keep it.
+assert.equal(keyWith(JSON.parse(JSON.stringify(settings.all()))), rowKey)
+assert.equal(keyWith({ navbarPosition: 'left', featuredItemCount: 3, themeMusicEnabled: true, focusBorderColor: '#123456' }), rowKey)
 assert.equal(featuredConfigKey({ featuredItemCount: 20 }), JSON.stringify([false, false, 'random', 'default', null, 20, null, null, null, false, [], [], [], [], false, false, null]))
 assert.notEqual(featuredConfigKey({ mediaBarSortOrder: 'dateAddedDesc' }), featuredConfigKey({}))
 assert.notEqual(featuredConfigKey({ mediaBarFollowedFirst: true }), featuredConfigKey({}))
@@ -178,3 +243,5 @@ await saveMediaBarCache(barKey, [{ Id: 'fast' }])
 assert.deepEqual(landed, ['slow', 'fast'])
 assert.equal(await loadMediaBarCache(barKey), null)
 console.log('browseCache ok')
+// Leaves before settings.js's delayed save, which has no storage here.
+process.exit(0)
