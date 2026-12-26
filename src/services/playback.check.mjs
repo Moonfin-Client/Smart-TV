@@ -34,6 +34,10 @@ const STUBS = {
       reportPlaybackStopped: report('stop'),
       closeLiveStream: async (id) => { log.push(['close', id]) },
       stopActiveEncodings: async (id) => { log.push(['stop-encoding', id]) },
+      getOwnSessions: async () => {
+        state.sessionReads++
+        return [{TranscodingInfo: state.transcodingInfo}]
+      },
     }
     export const createApiForServer = () => api
     export const getServerType = () => state.type
@@ -252,6 +256,10 @@ assert.equal(mkv.mimeType, 'video/x-matroska')
 assert.match(mkv.url, /[?&]StartTimeTicks=150000000&PlaySessionId=/)
 assert.equal(mkv.selectedAudioStreamIndex, 2)
 assert.equal(playback.getCurrentSession().audioStreamIndex, 2)
+state.sessionReads = 0
+state.transcodingInfo = {IsAudioDirect: false, AudioCodec: 'aac'}
+assert.equal(await playback.getTranscodingInfo(), state.transcodingInfo)
+assert.equal(state.sessionReads, 1)
 playback.openedPlaybackStream(mkv.playSessionId)
 const slice = await playback.reanchorAt(420000000, mkv)
 assert.notEqual(slice.playSessionId, mkv.playSessionId)
@@ -272,6 +280,8 @@ assert.equal(webos.serverSeek, false)
 assert.equal(await playback.reanchorAt(10000000, mkv), null, 'a stale progressive seek cannot replace a different stream')
 assert.doesNotMatch(webos.url, /StartTimeTicks|PlaySessionId/)
 assert.equal(webos.selectedAudioStreamIndex, 1)
+assert.equal(await playback.getTranscodingInfo(), null)
+assert.equal(state.sessionReads, 1, 'ordinary direct streams do not ask for transcoding details')
 
 // A static file can only deliver the TV's own default without audioTracks.
 // An explicit selection must then be sent to the server for a remux.
@@ -281,12 +291,17 @@ state.source = {...remux, SupportsDirectPlay: true, SupportsDirectStream: false,
 const staticFile = await movie({audioStreamIndex: 2})
 assert.equal(staticFile.serverSelectsAudio, true)
 assert.equal(staticFile.selectedAudioStreamIndex, 1)
+assert.equal(await playback.getTranscodingInfo(), null)
+assert.equal(state.sessionReads, 1, 'a static file needs no server audio report')
 state.source = remux
 const changed = await playback.changeAudioStream(2, 170000000)
 assert.equal(state.request.EnableDirectPlay, false)
 assert.equal(state.request.AudioStreamIndex, 2)
 assert.equal(changed.selectedAudioStreamIndex, 2)
 assert.match(changed.url, /StartTimeTicks=170000000/)
+const playing = playback.getCurrentSession()
+assert.equal(await playback.changeAudioStream(1, 200000000, false, () => true), null)
+assert.equal(playback.getCurrentSession(), playing, 'an obsolete audio reply cannot replace the playing session')
 playback.discardCurrentSession()
 state.capabilities = {canSwitchAudio: true}
 state.source = staticFile.mediaSource
@@ -374,9 +389,16 @@ state.capabilities.localPackage = true
 state.settings.vidaaDolbyVisionDirectPlay = true
 state.source.DefaultAudioStreamIndex = 2
 state.source.MediaStreams = [state.source.MediaStreams[0], state.source.MediaStreams[2], state.source.MediaStreams[1]]
-state.originalSource = {...state.source, SupportsDirectPlay: true}
+state.source.MediaStreams.push({Type: 'Subtitle', Index: 3, Codec: 'srt'})
+state.source.DefaultSubtitleStreamIndex = 3
+state.originalSource = {...state.source, SupportsDirectPlay: true, DefaultSubtitleStreamIndex: -1}
 state.copySource = {...state.source, TranscodingUrl: copyUrl}
-assert.equal((await vidaaMovie()).originalMkv, true)
+assert.equal((await vidaaMovie({subtitleStreamIndex: -1})).defaultSubtitleStreamIndex, -1, 'explicitly disabled')
+const original = await vidaaMovie()
+assert.equal(original.originalMkv, true)
+assert.equal(state.request.SubtitleStreamIndex, -1)
+assert.equal(original.defaultSubtitleStreamIndex, 3, 'retain the server preference across the DV probe')
+assert.equal(playback.getCurrentSession().mediaSource.DefaultSubtitleStreamIndex, 3)
 const retried = await vidaaMovie({directRefused: true, startPositionTicks: 150000000})
 assert.equal(retried.audioRemux, true)
 assert.match(retried.url, /VideoCodec=copy&AudioCodec=copy/)

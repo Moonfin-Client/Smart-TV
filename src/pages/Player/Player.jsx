@@ -487,6 +487,7 @@ export default function Player(props) {
     stopAudio()
     const mine = ++my.startGen
     my.audioAsk = null
+    my.audioRequest = null
     my.pinVersion = !!picks.pinVersion
     s.error = ''
     s.buffering = true
@@ -999,7 +1000,7 @@ export default function Player(props) {
     s.hdr = my.isHdr
     s.buffering = true
     await openInfo(info, at, tracks || keptTracks(info))
-    if (gone) return
+    if (gone || (info.serverSelectsAudio && (my.stopped || info.playSessionId !== my.info?.playSessionId))) return
     // The new file's subtitle loads alongside, so the start report doesn't wait for it. A subtitle picked while
     // the new stream opened wins over the planned one.
     if (movedSub != null && my.subIndex === movedSub) selectSubtitle(movedSub, true).catch((e) => console.error('[player] subtitle after version change', e))
@@ -1040,10 +1041,12 @@ export default function Player(props) {
   // Reopen a server stream at a title position and preserve its paused state.
   async function reopenAt(sec) {
     const mine = my.startGen
+    const source = my.info
+    if (source?.serverSeek && my.audioRequest) my.audioRequest.seek = sec
     const wasPaused = engine.isPaused()
-    const info = await playback.reanchorAt(Math.floor(sec * TICKS), my.info)
-    // The player moved to another item while Silo answered, and this stream isn't that item's.
-    if (mine !== my.startGen || gone) return
+    const info = await playback.reanchorAt(Math.floor(sec * TICKS), source)
+    // A track switch can already have opened a new stream at this position.
+    if (mine !== my.startGen || gone || my.stopped || (source?.serverSeek && source !== my.info)) return
     if (!info || !info.url) throw new Error('No stream to reopen')
     my.pos = sec
     await restart(info, sec, wasPaused ? { ...keptTracks(info), hold: true } : undefined)
@@ -1433,6 +1436,7 @@ export default function Player(props) {
   // follow-up seek starts from where the last one was headed.
   function aimSeek(at) {
     my.reloadTo = null
+    if (my.audioRequest) my.audioRequest.seek = at
     my.lastSeek = { to: at, until: Date.now() + (engine.seeksThroughServer() ? 6000 : 2000) }
   }
   function seekBase() {
@@ -2491,14 +2495,17 @@ export default function Player(props) {
   // Direct play switches in the player when the set decodes the track, and only the rest goes back to the server,
   // which sends the stream again with only that track in it.
   async function selectAudio(index) {
-    if (index === my.audioIndex) return
+    if (index === (my.audioRequest?.index ?? my.audioIndex)) return
     const streams = (my.info && my.info.audioStreams) || []
     const target = streams.find((x) => x.index === index)
-    my.audioIndex = index
-    s.audioAt = index
-    // A server-selected track is remembered only after the server delivers it.
+    // Keep showing the delivered track until the server confirms the new choice.
     const serverPick = my.info?.serverSelectsAudio
-    if (!serverPick) saveAudioPref(my.item, index, streams)
+    if (!serverPick) {
+      my.audioRequest = null
+      my.audioIndex = index
+      s.audioAt = index
+      saveAudioPref(my.item, index, streams)
+    }
     my.triedTranscode = false
     my.forceHlsJs = false
     my.hlsRetries = 0
@@ -2507,8 +2514,9 @@ export default function Player(props) {
     // Only direct play has every track, since a remux carries the one the server built it around.
     if (!serverPick && my.info && my.info.playMethod === playback.PlayMethod.DirectPlay && !transcodesAudioCodec(st, target && target.codec)) {
       // A track AVPlay can't decode freezes the picture once switched to, so Tizen asks first.
+      const mine = my.startGen
       const playable = !engine.usesAvplay() || (await playback.canPlayAudioStreamNatively(asServerAudioStream(target)))
-      if (index !== my.audioIndex) return
+      if (gone || my.stopped || mine !== my.startGen || index !== my.audioIndex) return
       notNative = !playable
       try {
         // A track Silo is still being asked for moves its plan, so it's told about this one too.
@@ -2532,22 +2540,33 @@ export default function Player(props) {
   async function reloadWithAudio(index, notNative) {
     const mine = my.startGen
     const previous = my.info
-    const stale = () => gone || mine !== my.startGen || index !== my.audioIndex
+    // A seek can reopen the old track while this request is in flight. Only a
+    // newer choice or leaving the item supersedes it, even for A → B → A.
+    const request = { index, seek: my.audioRequest?.seek }
+    my.audioRequest = request
+    const stale = () => gone || my.stopped || mine !== my.startGen || request !== my.audioRequest
     let at = reloadPos()
     try {
       // One ask at a time, so the last pick is planned last, and one a newer pick replaced is dropped.
       const ask = Promise.resolve(my.audioAsk).then(() => {
         if (stale()) return null
-        at = reloadPos()
+        at = previous?.serverSelectsAudio && request.seek != null ? request.seek : reloadPos()
         s.buffering = true
-        return playback.changeAudioStream(index, Math.floor(at * TICKS), notNative)
+        return playback.changeAudioStream(index, Math.floor(at * TICKS), notNative, previous?.serverSelectsAudio ? stale : undefined)
       })
       const settled = ask.catch(() => {}).then(() => {
         if (my.audioAsk === settled) my.audioAsk = null
       })
       my.audioAsk = settled
-      const info = await ask
+      let info = await ask
       if (stale()) return
+      // HLS uses the new start position directly. A progressive stream also
+      // needs its URL and playback session moved to the new position.
+      if (info?.serverSelectsAudio && request.seek != null && request.seek !== at) {
+        at = request.seek
+        if (info.serverSeek) info = playback.reanchorAt(Math.floor(at * TICKS), info)
+        if (!info) throw new Error('No stream to reopen')
+      }
       if (!info) {
         if (previous?.serverSelectsAudio) throw new Error('No stream for requested audio')
         return
@@ -2562,18 +2581,16 @@ export default function Player(props) {
         ...keptTracks(info),
         audio: direct && !info.serverSelectsAudio ? { streamIndex: index, audioStreams: info.audioStreams || (my.info && my.info.audioStreams) || [], afterReload: true } : null,
       })
-      if (info.serverSelectsAudio && !gone && mine === my.startGen) {
-        if (info.selectedAudioStreamIndex === index && !stale()) saveAudioPref(my.item, index, info.audioStreams)
-        else if (my.audioIndex === info.selectedAudioStreamIndex) toast($L('Could not switch audio track'))
+      if (info.serverSelectsAudio && !stale()) {
+        if (info.selectedAudioStreamIndex === index) saveAudioPref(my.item, index, info.audioStreams)
+        else toast($L('Could not switch audio track'))
       }
     } catch (e) {
       // A refused ask leaves the old stream playing, so the loader it put up doesn't stay over it.
       if (!stale()) s.buffering = false
       if (!playback.isEndedOnServer(e) && !stale()) toast(e.refused ? e.reason : $L('Could not switch audio track'))
-      if (!stale() && previous?.serverSelectsAudio && my.info === previous) {
-        my.audioIndex = previous.selectedAudioStreamIndex
-        s.audioAt = my.audioIndex
-      }
+    } finally {
+      if (my.audioRequest === request) my.audioRequest = null
     }
   }
 
