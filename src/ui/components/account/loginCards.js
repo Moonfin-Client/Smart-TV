@@ -68,6 +68,10 @@ const serversCard = (s, d) => {
   }
   rows.add = y + 26.71
   y += 26.71 + 105.5
+  if (s.discoveryReport) {
+    rows.diagnostics = y + 16
+    y += 16 + 75.46
+  }
   return { w: 1168.7, h: y + 2 * CARD_PAD + 2, rows }
 }
 
@@ -77,6 +81,10 @@ const serversCard = (s, d) => {
 const QR_SIDE = 66.78 + 367.3 + 2 * CARD_PAD + 2
 const QR_CARD_MAX = 948 * 1.66957 - 2 * 40.07
 const qrColumnW = (natural) => Math.min(natural, QR_CARD_MAX - QR_SIDE)
+// Leave space for rounding, letter spacing and differences between the
+// measured font and the TV's canvas. A surprise wrap would touch the code.
+const codeColumnW = (instruction, code) =>
+  qrColumnW(Math.max(textWidth(instruction, 23.374) + LINE, codeWidth(code), 436.73))
 const withQr = (rows, y, qr, mainW, caption) => {
   if (!qr) return { w: 1001.8, h: y + 2 * CARD_PAD + 2, rows }
   rows.captionLines = wrapLines(caption, 20.035, 'regular', 367.3).length
@@ -94,7 +102,7 @@ const signInCard = (s, d, t) => {
   const qcMode = d.supportsQuickConnect && s.showQuickConnect
   // Beside a QR the column is as wide as its widest line, which Silo's eight digits can be.
   const code = s.quickConnectCode ? formatQuickConnectCode(s.quickConnectCode) : ''
-  const mainW = d.showQr ? qrColumnW(Math.max(textWidth(t.qcInstruction, 23.374), codeWidth(code), 436.73)) : 892.9
+  const mainW = d.showQr ? codeColumnW(t.qcInstruction, code) : 892.9
   rows.mainW = mainW
   // A face wider than Roboto can push the instruction onto more lines beside the QR.
   rows.instrShift = (wrapLines(t.qcInstruction, 23.374, 'regular', mainW).length - 1) * LINE
@@ -190,7 +198,7 @@ const listCard = (s) => {
 
 const plexCard = (s, d, t) => {
   const rows = {}
-  const mainW = d.plexQr ? qrColumnW(Math.max(textWidth(t.plexLink, 23.374), codeWidth(s.plexPin && s.plexPin.code), 436.73)) : 892.9
+  const mainW = d.plexQr ? codeColumnW(t.plexLink, s.plexPin && s.plexPin.code) : 892.9
   rows.mainW = mainW
   rows.instrShift = (wrapLines(t.plexLink, 23.374, 'regular', mainW).length - 1) * LINE
   rows.spinShift = descentShift()

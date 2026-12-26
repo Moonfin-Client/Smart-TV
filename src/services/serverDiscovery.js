@@ -6,7 +6,7 @@
 import {detectServerType} from '../utils/connectionErrors';
 import {normalizeServerBaseUrl} from '../utils/serverUrl';
 import {resolvePlatformModule} from './platformModule';
-import {isVega, isXbox} from '../platform';
+import {isVega, isVidaa, isXbox} from '../platform';
 import {loadShellBridge} from './shellBridge';
 import {plexVersion} from './plexMapper';
 import {isSiloSystemInfo} from './siloMapper';
@@ -453,9 +453,31 @@ const discoverPrivateSubnet = async (state) => {
 	await probeCandidates(candidates, state);
 };
 
+// Recheck the selected address without touching the signed-in API client.
+export const checkDiscoveredAddress = async (address) => {
+	if (!isVidaa()) return null;
+	const discovery = await resolvePlatformModule('discovery');
+	return discovery.checkDiscoveredAddress(address);
+};
+
 // Walks the network for servers, reporting each one to onFound the moment it answers, once per address.
 // The cancel it returns stops the walk and drops every request in flight.
-export const discoverLocalServers = ({onFound, onDone}) => {
+export const discoverLocalServers = (options) => {
+	const {onFound, onDone} = options;
+	if (isVidaa() && ['file:', 'pkgapp:', 'app:', 'vidaa:'].includes(window.location?.protocol)) {
+		// A user can leave the login screen before the platform chunk has loaded.
+		let cancelled = false;
+		let stop;
+		resolvePlatformModule('discovery').then((discovery) => {
+			if (!cancelled) stop = discovery.discoverVidaaServers(options);
+		}).catch(() => {
+			if (!cancelled) onDone?.();
+		});
+		return () => {
+			cancelled = true;
+			stop?.();
+		};
+	}
 	const seen = {};
 	const state = {
 		canceled: false,
