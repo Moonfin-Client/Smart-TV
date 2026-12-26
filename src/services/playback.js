@@ -897,6 +897,11 @@ export const getPlaybackInfo = async (itemId, options = {}) => {
 			enableDirectPlay, enableDirectStream: enableDirectStream || retry
 		}, (body) => api.getPlaybackInfo(itemId, body));
 		if (offer) {
+			// The original-file probe disables server subtitles. Keep the first
+			// response's preferred track for the player unless the user chose one.
+			if (offer.originalMkv && !hasExplicitSubtitle && mediaSource.DefaultSubtitleStreamIndex != null) {
+				offer.mediaSource.DefaultSubtitleStreamIndex = mediaSource.DefaultSubtitleStreamIndex;
+			}
 			({mediaSource, playbackInfo, playMethod} = offer);
 			audioStreamIndex = offer.audioIndex ?? audioStreamIndex;
 		}
@@ -953,6 +958,8 @@ export const getPlaybackInfo = async (itemId, options = {}) => {
 	const audioOnlyRemux = playMethod === PlayMethod.Transcode && isVideoCopiedTranscode(mediaSource);
 	const reportedPlayMethod = audioOnlyRemux ? PlayMethod.DirectStream : playMethod;
 
+	// A late audio response must not replace the session for a newer title or track.
+	if (options.audioRequestStale?.()) return null;
 	replaceSession({
 		itemId,
 		playSessionId,
@@ -1390,7 +1397,7 @@ export const getNextEpisode = async (item, step = 1) => {
 };
 
 // notNative: the TV can't play the track from the original file itself.
-export const changeAudioStream = async (streamIndex, currentPositionTicks, notNative = false) => {
+export const changeAudioStream = async (streamIndex, currentPositionTicks, notNative = false, audioRequestStale) => {
 	if (!currentSession) return null;
 
 	// Direct play serves the file as it is, which always plays the default audio track whatever
@@ -1401,7 +1408,8 @@ export const changeAudioStream = async (streamIndex, currentPositionTicks, notNa
 		audioStreamIndex: streamIndex,
 		startPositionTicks: currentPositionTicks ?? currentSession.startPositionTicks,
 		enableDirectPlay: false,
-		audioNotNative: notNative === true
+		audioNotNative: notNative === true,
+		audioRequestStale
 	});
 
 	return newInfo;
@@ -1786,9 +1794,9 @@ export const updateCurrentSession = (updates) => {
 
 export const isDirectPlay = () => currentSession?.playMethod === PlayMethod.DirectPlay;
 
-// What the server says it's doing with a running transcode, or nothing when it doesn't answer in time.
+// A server-managed direct stream can also be converting the selected audio track.
 export const getTranscodingInfo = async () => {
-	if (currentSession?.playMethod !== PlayMethod.Transcode) return null;
+	if (currentSession?.playMethod !== PlayMethod.Transcode && !currentSession?.serverAudio) return null;
 	try {
 		const sessions = await apiForSession(currentSession).getOwnSessions();
 		return (Array.isArray(sessions) && sessions[0]?.TranscodingInfo) || null;
