@@ -85,4 +85,19 @@ await ctx.selectAudio(2)
 assert.equal(ctx.s.audioAt, 2)
 assert.deepEqual(saved, [2, 1, 2])
 assert.equal(pending.length, 0)
+
+// A Silo seek can move to a different file with its own audio indexes.
+my.info = { ...offer(2, false), serverSelectsAudio: false, mediaSourceId: 'old', mediaSource: { SiloDelivery: true } }
+ctx.playback.reanchorAt = (ticks, info) => ({
+  ...info, mediaSourceId: 'new', defaultAudioStreamIndex: 3, startPositionTicks: ticks,
+})
+const oldFile = ctx.selectAudio(1)
+await tick()
+const oldInfo = my.info
+await ctx.reopenAt(40)
+pending.shift().resolve(oldInfo)
+await oldFile
+assert.equal(opened.length, 4)
+assert.equal(my.info.mediaSourceId, 'new')
+assert.equal(ctx.s.audioAt, 3)
 console.log('audioReload.check: ok')
