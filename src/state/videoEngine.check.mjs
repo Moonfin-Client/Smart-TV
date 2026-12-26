@@ -773,5 +773,68 @@ for (const [tracks, mustApply, afterReload, mismatch] of [
   assert.equal(engine.hasEnded(), true)
   await engine.stop()
 }
+{
+  // webOS: a native HLS stream whose time sits still for 20 s after it has moved is reported as a
+  // stall. Xbox, live HLS and non-HLS aren't watched, startup waits for movement, moving/pausing/seeking/resume
+  // reset it, and an ignored stall keeps watching.
+  const v = makeVideo()
+  globalThis.__video = v
+  const realInterval = globalThis.setInterval
+  const realNow = Date.now
+  const origin = realNow()
+  let tick = null
+  globalThis.setInterval = (fn, ms) => (ms === 1000 ? ((tick = fn), 0) : realInterval(fn, ms))
+  globalThis.__platform = 'xbox'
+  await engine.open({ url: 'http://s/master.m3u8', mimeType: 'application/x-mpegURL', playMethod: 'Transcode' })
+  assert.equal(tick, null, 'Xbox native HLS is not watched')
+  globalThis.__platform = 'webos'
+  await engine.open({ url: 'http://s/live.m3u8', mimeType: 'application/x-mpegURL', playMethod: 'Transcode', isLive: true })
+  assert.equal(tick, null, 'live HLS is not watched')
+  await engine.open({ url: 'http://s/v.mkv', playMethod: 'DirectPlay' })
+  assert.equal(tick, null, 'non-HLS is not watched')
+  await engine.open({ url: 'http://s/master.m3u8', mimeType: 'application/x-mpegURL', playMethod: 'Transcode', startSeconds: 500 })
+  globalThis.setInterval = realInterval
+  const errors = named('error').length
+  const after = (ms) => {
+    Date.now = () => origin + ms
+    tick()
+  }
+  // An initial resume jump before real playback starts does not arm stall detection.
+  v.currentTime = 500
+  after(0)
+  after(25000)
+  assert.equal(named('error').length, errors)
+  // Once moving, time updates, pause, seeking, and resuming after hidden each reset the 20 s count.
+  v.fire('timeupdate')
+  v.currentTime = 501
+  v.fire('timeupdate')
+  v.currentTime = 502
+  v.fire('timeupdate')
+  after(30000)
+  after(49000)
+  v.paused = true
+  after(75000)
+  v.paused = false
+  after(94000)
+  v.seeking = true
+  after(120000)
+  v.seeking = false
+  after(139000)
+  // App returns from background without an interval tick while hidden: engine.play() resets the clock.
+  Date.now = () => origin + 200000
+  engine.play()
+  after(200500)
+  after(219000)
+  assert.equal(named('error').length, errors)
+  after(220500)
+  assert.deepEqual(named('error').slice(errors), [['error', { code: null, message: 'stalled', kind: 'stall' }]])
+  // If the consumer ignored the stall (e.g. viewer paused during fallback), it fires again after another 20 s.
+  after(240499)
+  assert.equal(named('error').length, errors + 1)
+  after(240500)
+  Date.now = realNow
+  assert.equal(named('error').length, errors + 2)
+  await engine.stop()
+}
 console.log('videoEngine ok')
 process.exit(0)
