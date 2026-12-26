@@ -20,6 +20,8 @@ import * as playback from '../../services/playback.js'
 import { subtitleCanvas, subtitleRect, on as onEngine } from '../../state/videoEngine.js'
 
 let ass = null
+// The font URLs the ASS track was given, kept until it has read them or stops.
+let fontUrls = []
 let pgs = null
 let gen = 0
 // Stops the clock a playing ASS track is on and returns the time on screen, or null while it is paused.
@@ -29,35 +31,46 @@ let shown = null
 
 export const canDrawAss = () => supportsAssRenderer()
 
+const releaseFonts = () => {
+  playback.releaseAssFonts(fontUrls)
+  fontUrls = []
+}
+
 export const stop = () => {
   gen++
   if (stopFollowing) stopFollowing()
   stopFollowing = null
   shown = null
   if (ass) disposeAssRenderer(ass)
+  releaseFonts()
   if (pgs) disposePgsRenderer(pgs)
   if (ass || pgs) clearAssCanvas(subtitleCanvas())
   ass = null
   pgs = null
 }
 
-// Resolves true once the track draws. A newer start or a stop in between throws this one away.
+/**
+ * Resolves true once the track draws, false when it can't, and null when a newer start or a stop overtook this one.
+ */
 export const startAss = async (stream, fontScale, onError) => {
   stop()
   const mine = gen
   const url = playback.getAssSubtitleUrl(stream)
   if (!url) return false
-  const r = await initAssCanvasRenderer(subtitleCanvas(), url, playback.getAssFontsUrl(stream), onError)
-  if (mine !== gen) {
+  const loadingFonts = playback.loadAssFonts(stream)
+  const r = await initAssCanvasRenderer(subtitleCanvas(), url, loadingFonts, onError, () => mine === gen)
+  const loadedFonts = await loadingFonts
+  const overtaken = mine !== gen
+  if (!r || overtaken) {
     disposeAssRenderer(r)
-    return false
+    playback.releaseAssFonts(loadedFonts)
+    return overtaken ? null : false
   }
   ass = r
-  if (r) {
-    setAssFontScale(r, fontScale)
-    fitAss(subtitleRect())
-  }
-  return !!r
+  fontUrls = loadedFonts
+  setAssFontScale(r, fontScale)
+  fitAss(subtitleRect())
+  return true
 }
 
 // The canvas covers the picture on the <video> path, so the renderer draws at its size.
@@ -180,7 +193,14 @@ export const setPaused = (paused, seconds) => {
 export const assEvents = () => (ass ? assTimelineEvents(ass) : null)
 
 // Resolves once the ASS track has read its script and fonts, or after ms, or once keepWaiting() says no.
-export const ready = (ms, keepWaiting) => (ass ? waitForAssReady(ass, ms, keepWaiting) : Promise.resolve(false))
+export const ready = async (ms, keepWaiting) => {
+  if (!ass) return false
+  const renderer = ass
+  const isReady = await waitForAssReady(renderer, ms, keepWaiting)
+  // The worker has its own copy of the fonts by now, and they can take up a lot of memory.
+  if (isReady && ass === renderer) releaseFonts()
+  return isReady
+}
 
 export const setFontScale = (scale) => {
   if (ass) setAssFontScale(ass, scale)

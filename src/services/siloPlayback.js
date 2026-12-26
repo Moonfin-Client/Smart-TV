@@ -497,6 +497,7 @@ const siloPlanStreams = ({plan, source, baseUrl, accessToken}) => {
 		stream.DeliveryMethod = 'External';
 		stream.DeliveryUrl = siloAuthorizeUrl(siloPlanUrl(baseUrl, entry.url), baseUrl, accessToken);
 		stream.IsExternalUrl = true;
+		if (entry.font_bundle_url) stream.SiloFontBundleUrl = siloAuthorizeUrl(siloPlanUrl(baseUrl, entry.font_bundle_url), baseUrl, accessToken);
 		// The sidecar's own format is what the app parses, whatever the file holds.
 		stream.SiloSidecarCodec = format;
 		if (format === 'vtt' || format === 'srt') stream.Codec = format === 'vtt' ? 'webvtt' : 'subrip';
@@ -760,7 +761,7 @@ export const createSiloPlayback = ({call, getBaseUrl, getUserId, getAccessToken,
 				playback_attempt_id: siloNewUuid(),
 				installation_id: installationId,
 				quality_preference: 'auto',
-				// Styled ASS is drawn here, but a sidecar's fonts can't be fetched, so a simpler rendering is fine.
+				// Styled ASS is drawn here, in the fallback font when its own can't be loaded, so a simpler rendering is fine.
 				subtitle_fidelity_preference: 'compatible',
 				metered: false,
 				client_capabilities: caps.clientCapabilities,
