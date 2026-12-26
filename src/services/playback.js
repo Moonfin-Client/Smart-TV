@@ -1134,7 +1134,11 @@ export const getAssFontsUrl = (subtitleStream) => {
 	const embeddedFonts = (mediaSource?.MediaAttachments || [])
 		.filter((attachment) => supportedAssFontMimeTypes.includes(attachment.MimeType))
 		.filter((attachment) => attachment.DeliveryUrl)
-		.map(({DeliveryUrl}) => `${serverUrl}${DeliveryUrl}${DeliveryUrl.includes('?') ? '&' : '?'}${tokenParam}=${apiKey}`);
+		.map((attachment) => {
+			const url = new URL(`${serverUrl}${attachment.DeliveryUrl}`);
+			url.searchParams.set(tokenParam, apiKey);
+			return url.href;
+		});
 
 	return embeddedFonts;
 };

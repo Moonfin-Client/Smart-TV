@@ -29,7 +29,7 @@ const STUBS = {
     export const createApiForServer = () => api
     export const getServerType = () => state.type
     export const getServerUrl = () => 'http://server'
-    export const getApiKey = () => 'key'
+    export const getApiKey = () => state.apiKey || 'key'
     export const getDeviceId = () => 'device'
     export const getTokenParam = () => 'ApiKey'
     export const getAuthHeader = () => ''
@@ -226,5 +226,7 @@ state.attachments = ['/fonts/1', '/fonts/2?PlaySessionId=p'].map((DeliveryUrl) =
 await open()
 assert.deepEqual(playback.getAssFontsUrl({ isAss: true }), ['http://server/fonts/1?ApiKey=key', 'http://server/fonts/2?PlaySessionId=p&ApiKey=key'])
 assert.deepEqual(await playback.loadAssFonts({ isAss: true }), playback.getAssFontsUrl({ isAss: true }))
+state.apiKey = 'a+b&c'
+assert.equal(new URL(playback.getAssFontsUrl({ isAss: true })[1]).searchParams.get('ApiKey'), 'a+b&c')
 
 console.log('playback.check: ok')

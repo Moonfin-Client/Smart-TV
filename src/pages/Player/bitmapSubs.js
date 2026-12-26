@@ -49,7 +49,9 @@ export const stop = () => {
   pgs = null
 }
 
-// Resolves true once the track draws. A newer start or a stop in between throws this one away.
+/**
+ * Resolves true once the track draws, false when it can't, and null when a newer start or a stop overtook this one.
+ */
 export const startAss = async (stream, fontScale, onError) => {
   stop()
   const mine = gen
@@ -58,10 +60,11 @@ export const startAss = async (stream, fontScale, onError) => {
   const loadingFonts = playback.loadAssFonts(stream)
   const r = await initAssCanvasRenderer(subtitleCanvas(), url, loadingFonts, onError, () => mine === gen)
   const loadedFonts = await loadingFonts
-  if (!r || mine !== gen) {
+  const overtaken = mine !== gen
+  if (!r || overtaken) {
     disposeAssRenderer(r)
     playback.releaseAssFonts(loadedFonts)
-    return false
+    return overtaken ? null : false
   }
   ass = r
   fontUrls = loadedFonts

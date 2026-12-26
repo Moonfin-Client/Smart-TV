@@ -1960,11 +1960,12 @@ export default function Player(props) {
         bitmapSubs.stop()
         if (my.subIndex === index) loadCues(stream, true)
       }
-      if (await trackFetch(bitmapSubs.startAss(stream, getAssFontScale(subStyle()), onError))) {
+      const started = await trackFetch(bitmapSubs.startAss(stream, getAssFontScale(subStyle()), onError))
+      if (started) {
         bitmapSubs.setPaused(engine.isPaused(), my.pos - my.subDelay)
         // The worker reads the whole track and its fonts, which takes a while on a slow TV.
         trackFetch(bitmapSubs.ready(ASS_FETCH_INDICATOR_LIMIT, () => my.subIndex === index))
-      } else if (my.subIndex === index) {
+      } else if (started === false && my.subIndex === index) {
         serverLogger.error(serverLogger.LOG_CATEGORIES.PLAYBACK, 'Subtitle: ass renderer failed to start, falling back to text', { stream: describeSubtitleStream(stream) })
         return loadCues(stream, quiet)
       }
