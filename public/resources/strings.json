@@ -1581,6 +1581,8 @@
     "Failed to cancel request": "Failed to cancel request",
     "Failed to cancel series recording": "Failed to cancel series recording",
     "Failed to connect. Check the address and try again.": "Failed to connect. Check the address and try again.",
+    "Switch to {user} on {server} to review this item before deleting it?": "Switch to {user} on {server} to review this item before deleting it?",
+    "This TV cannot safely delete recordings. Use another device.": "This TV cannot safely delete recordings. Use another device.",
     "Failed to delete item": "Failed to delete item",
     "Failed to load": "Failed to load",
     "Failed to load details": "Failed to load details",

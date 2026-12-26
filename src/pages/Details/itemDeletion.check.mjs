@@ -11,128 +11,125 @@ registerHooks({
     return next(url, url.endsWith('.json') ? { ...ctx, importAttributes: { type: 'json' } } : ctx)
   },
 })
-const { api, setServer, setAuth } = await import('../../services/jellyfinApi.js')
+const { api, setServer, setAuth, setServerType } = await import('../../services/jellyfinApi.js')
 const { getApiForItem } = await import('../../services/connectionPool.js')
 const { getStore } = await import('../../state/store.js')
-const { all } = await import('../../state/settings.js')
 const { canDeleteItem, deleteAction } = await import('./itemDeletion.js')
 
-// Both servers have an item with the same id. A rejection must never retry on the signed-in server.
+// Both servers have the same username and item id. Neither proves account ownership.
 const active = 'https://active.test'
 const origin = 'https://origin.test/media'
 const calls = []
 let status = 204
-let pin = false
-let onPinRead = () => {}
-let pinReads = 0
 globalThis.fetch = async (url, options) => {
   if (options.method === 'POST' && url.endsWith('/Sessions/Capabilities/Full')) return new Response(null, { status: 204 })
-  if (url === origin + '/Moonfin/Pin' && options.method === 'GET') {
-    pinReads++
-    onPinRead()
-    if (!options.headers.Authorization.includes('origin-token')) return new Response(null, { status: 401 })
-    return typeof pin === 'number' ? new Response(null, { status: pin }) : Response.json({ enabled: pin })
-  }
   assert.equal(options.redirect, 'error')
   calls.push([options.method, url, options.headers.Authorization.includes('origin-token')])
   return new Response(null, { status })
 }
-setAuth('viewer', 'active-token')
-setServer(active)
-const item = { Id: 'shared-id', CanDelete: true, _serverUrl: origin, _serverAccessToken: 'origin-token', _serverUserId: 'remote' }
-const account = { url: origin, username: 'Viewer', userId: 'remote', accessToken: 'origin-token' }
 const store = getStore()
-store.authenticated = true
-store.userId = 'viewer'
-store.user = { Id: 'viewer', Name: 'viewer' }
+const signIn = (url, userId, token) => {
+  setServer(url)
+  setAuth(userId, token)
+  store.authenticated = true
+  store.userId = userId
+  store.user = { Id: userId, Name: 'Viewer' }
+}
+signIn(active, 'viewer', 'active-token')
+const item = { Id: 'shared-id', CanDelete: true, _serverId: 'other', _serverUrl: origin, _serverAccessToken: 'origin-token', _serverUserId: 'remote' }
+const account = { serverId: 'other', url: origin, name: 'Other', username: 'Viewer', userId: 'remote', accessToken: 'origin-token' }
 store.servers = [account]
 const page = { api: getApiForItem(item), srv: origin, token: item._serverAccessToken, gen: 1 }
+const local = { api, srv: active, token: 'active-token' }
+const plain = { Id: item.Id, CanDelete: true }
+const switches = []
+const switchUser = (saved, id) => switches.push([saved.serverId, saved.userId, id])
 let closed = 0
 const onDeleted = () => closed++
-await assert.rejects(deleteAction(page, { ...item, _serverUrl: active }))
-await assert.rejects(deleteAction(page, { ...item, _serverAccessToken: 'another-token' }))
-// A fallback user may have permission to delete even when the current viewer doesn't.
-assert.ok(canDeleteItem(page, item))
-const remove = deleteAction(page, item, onDeleted)
+assert.equal(deleteAction(page, { ...item, _serverUrl: active }), null)
+assert.equal(deleteAction(page, { ...item, _serverAccessToken: 'another-token' }), null)
+assert.equal(deleteAction(local, item), null)
+assert.equal(deleteAction(page, { ...item, _serverType: 'plex' }), null)
+assert.equal(deleteAction(page, { ...item, _serverType: 'silo' }), null)
+const prompt = deleteAction(page, item, onDeleted, switchUser)
+assert.equal(prompt.remove, undefined)
+assert.equal(prompt.serverName, 'Other')
+assert.equal(prompt.username, 'Viewer')
 for (const accounts of [
   [],
-  [{ ...account, username: 'Administrator' }],
-  [account, { ...account, userId: 'another' }],
+  [{ ...account, serverId: 'different' }],
   [{ ...account, accessToken: 'rotated' }],
   [{ ...account, userId: 'other' }],
 ]) {
   store.servers = accounts
   assert.ok(!canDeleteItem(page, item))
-  await assert.rejects(remove)
+  assert.throws(prompt.switchUser)
 }
 store.servers = [account]
-const settings = all()
-const previousPins = settings.userPins
-settings.userPins = { remote: { enabled: true } }
-await assert.rejects(remove)
-settings.userPins = previousPins
-assert.equal(pinReads, 0)
-for (const reply of [true, 503]) {
-  pin = reply
-  await assert.rejects(remove)
-}
-pin = false
-onPinRead = () => { store.servers = [] }
-await assert.rejects(remove)
-onPinRead = () => {}
-store.servers = [account]
-assert.deepEqual(calls, [])
+setAuth('other-viewer', 'active-token')
+assert.throws(prompt.switchUser)
+setAuth('viewer', 'active-token')
+assert.deepEqual(switches, [])
 
-// The legacy polyfill uses XHR, which cannot refuse a redirect before it happens.
+// The XHR polyfill cannot prevent a redirect. Plex has its own transport.
 const nativeRequest = globalThis.Request
 globalThis.Request = (await import('whatwg-fetch')).Request
 assert.ok(!canDeleteItem(page, item))
-await assert.rejects(remove)
+assert.ok(!canDeleteItem(local, plain))
 await assert.rejects(api.deleteItem(item.Id), /redirect/)
 await assert.rejects(page.api.deleteItem(item.Id), /redirect/)
+setServerType('plex')
+for (const Type of ['Movie', 'Playlist', 'BoxSet']) {
+  assert.ok(deleteAction(local, { ...plain, Type }).remove)
+}
+assert.ok(!canDeleteItem(page, item))
+setServerType('jellyfin')
 globalThis.Request = nativeRequest
 assert.deepEqual(calls, [])
-pin = 404 // Plain Jellyfin without Moonfin's PIN endpoint.
+
+const removeLocal = deleteAction(local, plain, onDeleted).remove
+await removeLocal()
+assert.deepEqual(calls.splice(0), [['DELETE', active + '/Items/shared-id', false]])
+assert.equal(closed, 1)
+
+// Choosing Switch User never deletes, even if the switch succeeds.
+prompt.switchUser()
+assert.deepEqual(switches, [['other', 'remote', 'shared-id']])
+signIn(origin, account.userId, account.accessToken)
+assert.throws(prompt.switchUser)
+await assert.rejects(removeLocal)
+assert.deepEqual(calls, [])
+
+// A fresh confirmation on the signed-in origin works for both tagged and reloaded items.
 const expected = ['DELETE', origin + '/Items/shared-id', true]
+const reloaded = { api, srv: origin, token: account.accessToken }
+await deleteAction(reloaded, plain, onDeleted).remove()
+assert.deepEqual(calls.splice(0), [expected])
+const { remove } = deleteAction(page, item, onDeleted)
 await remove()
 assert.deepEqual(calls.splice(0), [expected])
-assert.equal(closed, 1)
-pin = false
-const remote = { ...page }
-// Reusing the page while confirmation is open must not retarget the pending action.
-page.api = api
-page.srv = active
-page.gen++
-await remove()
-assert.deepEqual(calls.splice(0), [expected])
-assert.equal(closed, 1)
-const pick = deleteAction(remote, item, onDeleted)
-remote.actTarget = { Id: 'new-pick' }
-await pick()
-assert.deepEqual(calls.splice(0), [expected])
-assert.equal(closed, 1)
+assert.equal(closed, 3)
 status = 404
 await assert.rejects(remove, { status: 404 })
 assert.deepEqual(calls.splice(0), [expected])
-
 status = 204
-const local = { api, srv: active, token: 'active-token' }
-const removeLocal = deleteAction(local, { Id: item.Id, CanDelete: true }, onDeleted)
-await removeLocal()
-assert.deepEqual(calls.splice(0), [['DELETE', active + '/Items/shared-id', false]])
-await assert.rejects(deleteAction(local, { Id: item.Id, CanDelete: true, _serverUrl: origin }))
-assert.equal(closed, 2)
+const inFlight = remove()
+page.gen++
+await inFlight
+assert.deepEqual(calls.splice(0), [expected])
+const pick = deleteAction(page, item, onDeleted)
+page.actTarget = { Id: 'new-pick' }
+await pick.remove()
+assert.deepEqual(calls.splice(0), [expected])
+assert.equal(closed, 3)
 
-// The captured origin client still has its original credentials when the active viewer changes.
-const pending = deleteAction(remote, item, onDeleted)
-setAuth('other-viewer', 'active-token')
-await assert.rejects(pending)
-setAuth('viewer', 'replacement-token')
-await assert.rejects(pending)
-setAuth('viewer', 'active-token')
-setServer(origin)
-await assert.rejects(pending)
-await assert.rejects(removeLocal)
-assert.equal(closed, 2)
+setAuth('other-viewer', account.accessToken)
+await assert.rejects(remove)
+setAuth(account.userId, 'replacement-token')
+await assert.rejects(remove)
+setAuth(account.userId, account.accessToken)
+setServer(active)
+await assert.rejects(remove)
+assert.equal(closed, 3)
 assert.deepEqual(calls, [])
 console.log('itemDeletion ok')

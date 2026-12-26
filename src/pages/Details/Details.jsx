@@ -1194,7 +1194,7 @@ export default function Details(props) {
     else if (id === 'personalRating') modal('openRating', it, normalizeRatingStyle(settings().personalRatingStyle), ratingIntervalsOn(getServerType(), settings().personalRatingIntervals))
     else if (id === 'playlist') modal('openAddTo', 'playlist', it)
     else if (id === 'collection') modal('openAddTo', 'collection', it)
-    else if (id === 'deleteFiles') modal('openDelete', it, deleteAction(m, it, onDeleted))
+    else if (id === 'deleteFiles') modal('openDelete', it, deleteAction(m, it, onDeleted, (account, itemId) => shellApp().onAccountMenu('switch', account, itemId)))
     else if (id === 'artwork') modal('openArtwork', it)
     else if (id === 'admin') modal('openIdentify', it)
     else if (id === 'more') modal('openMore', m.behind)

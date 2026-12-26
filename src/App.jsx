@@ -162,6 +162,7 @@ const Shell = (props) => {
 
   // The newly signed-in account goes through the gates from the startup screen, since Home can't
   // be navigated to from Home itself.
+  let reopenDetails = null
   const resumeAs = () => router.to('/', { resume: true }, { inHistory: false })
 
   const app = {
@@ -219,7 +220,7 @@ const Shell = (props) => {
       markPopupsRead()
       app.openMessages(false)
     },
-    async onAccountMenu(action, account) {
+    async onAccountMenu(action, account, itemId) {
       // The avatar picker replaces the account menu, and Back in it returns focus to the nav.
       if (action === 'avatar') return openOverlay('avatar', true)
       closeOverlay()
@@ -227,7 +228,10 @@ const Shell = (props) => {
       if (action === 'addUser' || action === 'addServer') return router.to('/login', { mode: action }, { inHistory: false })
       await flushSettingsPush()
       if (action === 'switch') {
-        if (await auth.switchUser(account.serverId, account.userId)) return resumeAs()
+        if (await auth.switchUser(account.serverId, account.userId)) {
+          reopenDetails = itemId ? { itemId, url: account.url, userId: account.userId } : null
+          return resumeAs()
+        }
         toast($L('That account needs to sign in again.'))
       } else if (action === 'signOut') {
         // logout moves to the next saved account when there is one.
@@ -430,11 +434,19 @@ const Shell = (props) => {
       quickLookAfter()
       // A party that starts playing leaves its dialog for the player.
       if (untrack(overlay) === 'party' && to.path.indexOf('/player') === 0) setOverlay('')
+      if (to.path === '/login') reopenDetails = null
       if (to.path === '/home') {
         // The previous account's pages, kept alive in the back history, go once Home shows for the next.
         if (fresh) {
           fresh = false
           router.clearHistory()
+          // Only reopen the item after the new account has passed its sign-in gates.
+          // Fetch it afresh without carrying a token or a delete confirmation across.
+          const pending = reopenDetails
+          reopenDetails = null
+          if (pending && pending.url === store.serverUrl && pending.userId === store.userId) {
+            return router.to(`/details/${encodeURIComponent(pending.itemId)}`)
+          }
         }
         app.maybePopup()
       }
