@@ -98,6 +98,7 @@ export const getDeviceCapabilities = async () => {
 		modelName: info.modelName,
 		firmwareVersion: info.tvVersion,
 		localPackage,
+		canSwitchAudio: typeof HTMLMediaElement !== 'undefined' && 'audioTracks' in HTMLMediaElement.prototype,
 		// 4K panel and decoder on every set this build targets; see the header.
 		uhd: true,
 		uhd8K: false,

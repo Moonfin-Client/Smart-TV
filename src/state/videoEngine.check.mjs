@@ -781,7 +781,7 @@ for (const [tracks, mustApply, afterReload, mismatch] of [
   engine.setServerSeek((seconds) => sought.push(seconds))
   await engine.open({
     url, mimeType: 'video/x-matroska', playMethod: 'DirectStream',
-    startSeconds: 40, vidaaMkv: true, vidaaMkvOffset: 40, runTimeSeconds: 200,
+    startSeconds: 40, serverStartSeconds: 40, runTimeSeconds: 200,
   })
   assert.equal(video.src, url, 'the server already positioned the stream')
   assert.equal(engine.duration(), 200)

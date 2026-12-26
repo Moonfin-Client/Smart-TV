@@ -11,6 +11,7 @@ import {getSharedVideoElement as sharedVideoElement} from '@moonfin/platform-web
 import {DEFAULT_PASSTHROUGH_SETTINGS, MAX_BITRATE} from './deviceProfile';
 import {getOptInMkvAudioCodecs} from './mkv';
 
+export {jellyfinPlayback} from './playback.js';
 export {
 	getMimeType,
 	canRenderEmbeddedPgsInBand,

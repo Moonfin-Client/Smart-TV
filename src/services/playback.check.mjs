@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict'
 import { registerHooks } from 'node:module'
 import { fileURLToPath } from 'node:url'
-import { dirname, join } from 'node:path'
+import { dirname, join, sep } from 'node:path'
 
 const src = join(dirname(fileURLToPath(import.meta.url)), '..')
 const STUBS = {
@@ -17,6 +17,7 @@ const STUBS = {
     }
     export const api = {
       getPlaybackInfo: async (_id, body) => {
+        state.request = body
         state.profile = body.DeviceProfile
         let source = state.source
         if (body.AllowAudioStreamCopy && body.EnableTranscoding === false) {
@@ -44,7 +45,9 @@ const STUBS = {
     export const getAuthHeaderFor = () => ''`,
   'services/deviceProfile.js': `export const getDeviceProfile = async () => globalThis.__state.deviceProfile || ({})
     export const getDeviceCapabilities = async () => globalThis.__state.capabilities || ({})`,
-  'services/video.js': `export const getPlayMethod = () => globalThis.__state.source?.SupportsDirectStream ? 'DirectStream' : 'DirectPlay'
+  'services/video.js': `import { jellyfinPlayback } from '../platform/vidaa/playback.js'
+    export const getJellyfinPlayback = () => globalThis.__state.vidaa ? jellyfinPlayback : undefined
+    export const getPlayMethod = () => globalThis.__state.source?.SupportsDirectStream ? 'DirectStream' : 'DirectPlay'
     export const getMimeType = (container) => ({mkv: 'video/x-matroska', mp4: 'video/mp4'})[container] || 'video/mp2t'
     export const isAudioStreamPlayable = () => true
     export const isVideoAudioPlayable = () => true
@@ -59,18 +62,17 @@ const STUBS = {
   'services/secureFetch.js': `export const corsFreeFetch = async () => null`,
   'services/siloSession.js': `export const siloServerKey = (u) => u`,
   'services/siloPlayback.js': `export const siloEndedOnServer = () => new Error('ended')`,
-  'platform.js': `export const isTizen = () => false
-    export const isVidaa = () => !!globalThis.__state.vidaa`,
+  'platform.js': `export const isTizen = () => false`,
 }
 registerHooks({
   resolve(spec, ctx, next) {
     if (spec.startsWith('.') && !/\.(m?js|json)$/.test(spec)) spec += '.js'
     const url = spec.startsWith('.') ? new URL(spec, ctx.parentURL).href : ''
-    if (url && STUBS[fileURLToPath(url).slice(src.length + 1)]) return { url, shortCircuit: true }
+    if (url && STUBS[fileURLToPath(url).slice(src.length + 1).split(sep).join('/')]) return { url, shortCircuit: true }
     return next(spec, ctx)
   },
   load(url, ctx, next) {
-    const rel = url.startsWith('file:') ? fileURLToPath(url).slice(src.length + 1) : ''
+    const rel = url.startsWith('file:') ? fileURLToPath(url).slice(src.length + 1).split(sep).join('/') : ''
     if (STUBS[rel]) return { format: 'module', shortCircuit: true, source: STUBS[rel] }
     return next(url, ctx)
   },
@@ -245,7 +247,7 @@ state.source = {
   ],
 }
 const mkv = await movie({audioStreamIndex: 1, startPositionTicks: 150000000})
-assert.equal(mkv.vidaaMkv, true)
+assert.equal(mkv.serverSeek, true)
 assert.equal(mkv.mimeType, 'video/x-matroska')
 assert.match(mkv.url, /[?&]StartTimeTicks=150000000&PlaySessionId=/)
 assert.equal(mkv.selectedAudioStreamIndex, 2)
@@ -266,9 +268,39 @@ assert.deepEqual(taken(), [['stop-encoding', slice.playSessionId], ['stop', null
 
 state.vidaa = false
 const webos = await movie({audioStreamIndex: 1, startPositionTicks: 150000000})
-assert.equal(webos.vidaaMkv, false)
+assert.equal(webos.serverSeek, false)
+assert.equal(await playback.reanchorAt(10000000, mkv), null, 'a stale progressive seek cannot replace a different stream')
 assert.doesNotMatch(webos.url, /StartTimeTicks|PlaySessionId/)
 assert.equal(webos.selectedAudioStreamIndex, 1)
+
+// A static file can only deliver the TV's own default without audioTracks.
+// An explicit selection must then be sent to the server for a remux.
+state.vidaa = true
+const remux = state.source
+state.source = {...remux, SupportsDirectPlay: true, SupportsDirectStream: false, DefaultAudioStreamIndex: 2}
+const staticFile = await movie({audioStreamIndex: 2})
+assert.equal(staticFile.serverSelectsAudio, true)
+assert.equal(staticFile.selectedAudioStreamIndex, 1)
+state.source = remux
+const changed = await playback.changeAudioStream(2, 170000000)
+assert.equal(state.request.EnableDirectPlay, false)
+assert.equal(state.request.AudioStreamIndex, 2)
+assert.equal(changed.selectedAudioStreamIndex, 2)
+assert.match(changed.url, /StartTimeTicks=170000000/)
+playback.discardCurrentSession()
+state.capabilities = {canSwitchAudio: true}
+state.source = staticFile.mediaSource
+const switchable = await movie({audioStreamIndex: 2})
+assert.equal(switchable.serverSelectsAudio, false)
+assert.equal(switchable.selectedAudioStreamIndex, 2)
+delete state.capabilities
+state.source = remux
+assert.equal((await movie({serverType: 'emby'})).serverSeek, false)
+assert.equal((await movie({item: {Type: 'Audio'}})).serverSelectsAudio, false)
+const live = await movie({isLiveTV: true})
+assert.equal(live.isLiveTV, true)
+assert.equal(live.serverSeek, undefined)
+playback.discardCurrentSession()
 
 // Keep the Dolby Vision codec hints used by the rooted VIDAA build in #847.
 state.vidaa = true
@@ -312,7 +344,7 @@ state.copySource = {...state.source, TranscodingUrl: copyUrl}
 const vidaaMovie = (options = {}) => playback.getPlaybackInfo('movie', {maxBitrate: 50000000, audioStreamIndex: 2, ...options})
 const copied = await vidaaMovie()
 assert.equal(state.copyRequest.AudioStreamIndex, 2)
-assert.equal(copied.vidaaMkv, true)
+assert.equal(copied.serverSeek, true)
 assert.match(copied.url, /VideoCodec=copy&AudioCodec=copy&AudioStreamIndex=2/)
 assert.equal(copied.selectedAudioStreamIndex, 2)
 
@@ -326,6 +358,12 @@ state.settings.downmixToStereo = true
 assert.match((await vidaaMovie()).url, /main\.m3u8/)
 assert.equal(state.copyRequest, undefined)
 state.settings.downmixToStereo = false
+state.settings.transcodeAudioCodecs = ['dts']
+await vidaaMovie()
+assert.equal(state.copyRequest, undefined)
+delete state.settings.transcodeAudioCodecs
+await vidaaMovie({enableDirectStream: false})
+assert.equal(state.copyRequest, undefined)
 state.capabilities.localPackage = false
 assert.match((await vidaaMovie()).url, /main\.m3u8/)
 assert.equal(state.copyRequest, undefined)
@@ -338,8 +376,11 @@ state.source.DefaultAudioStreamIndex = 2
 state.source.MediaStreams = [state.source.MediaStreams[0], state.source.MediaStreams[2], state.source.MediaStreams[1]]
 state.originalSource = {...state.source, SupportsDirectPlay: true}
 state.copySource = {...state.source, TranscodingUrl: copyUrl}
-assert.equal((await vidaaMovie()).mediaSource.vidaaOriginal, true)
-assert.match((await vidaaMovie({directRefused: true})).url, /VideoCodec=copy&AudioCodec=copy/)
+assert.equal((await vidaaMovie()).originalMkv, true)
+const retried = await vidaaMovie({directRefused: true, startPositionTicks: 150000000})
+assert.equal(retried.audioRemux, true)
+assert.match(retried.url, /VideoCodec=copy&AudioCodec=copy/)
+assert.match(retried.url, /StartTimeTicks=150000000/)
 delete state.copyRequest
 assert.match((await vidaaMovie({directRefused: true})).url, /main\.m3u8/)
 assert.equal(state.copyRequest, undefined)

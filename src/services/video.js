@@ -19,6 +19,8 @@ loadImpl();
 export const initVideo = () => loadImpl();
 
 export const getPlayMethod = (...args) => impl.getPlayMethod(...args);
+// Optional negotiation for a platform that needs a server-managed video stream.
+export const getJellyfinPlayback = () => impl?.jellyfinPlayback;
 export const getMimeType = (...args) => impl.getMimeType(...args);
 export const canRenderEmbeddedPgsInBand = (...args) => impl.canRenderEmbeddedPgsInBand(...args);
 export const isAudioStreamPlayable = (...args) => impl.isAudioStreamPlayable(...args);

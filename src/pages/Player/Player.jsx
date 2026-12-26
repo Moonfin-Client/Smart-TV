@@ -623,19 +623,19 @@ export default function Player(props) {
         autoAudio = await directPlayAudio(autoAudio, audioStreams, info.selectedAudioStreamIndex, (x) => playback.canPlayAudioStreamNatively(asServerAudioStream(x)))
       }
       const startingAudio = picks.audioStreamIndex != null ? audioStreams.find((a) => a.index === picks.audioStreamIndex) : autoAudio
-      // A remux or transcode carries only the track the server built it around, and a codec the server converts
-      // can't be switched to in the player either, so those are asked of the server. Direct play switches in the
-      // player, apart from the Fire TV WebView, which has no audioTracks.
+      // Without audioTracks a static file always plays its own default track.
+      // Ask the server for the selected track, including an explicit pick at start.
+      const serverPick = info.serverSelectsAudio
+      const requestedAudio = serverPick ? startingAudio : picks.audioStreamIndex == null ? autoAudio : null
       let negotiated = false
       if (
-        picks.audioStreamIndex == null &&
-        autoAudio &&
-        !s.isLive &&
-        (info.playMethod !== PM.DirectPlay || transcodesAudioCodec(st, autoAudio.codec) || (!tizen && isVega())) &&
-        autoAudio.index !== info.selectedAudioStreamIndex
+        requestedAudio && !s.isLive && !(serverPick && opts.forceDirectPlay) &&
+        (serverPick || info.playMethod !== PM.DirectPlay || transcodesAudioCodec(st, requestedAudio.codec) || (!tizen && isVega())) &&
+        requestedAudio.index !== info.selectedAudioStreamIndex
       ) {
         try {
-          opts.audioStreamIndex = autoAudio.index
+          opts.audioStreamIndex = requestedAudio.index
+          if (serverPick) opts.enableDirectPlay = false
           opts.mediaSourceId = opts.mediaSourceId || info.mediaSourceId
           info = await playback.getPlaybackInfo(itemId, opts)
           negotiated = true
@@ -673,7 +673,9 @@ export default function Player(props) {
       const answered = info.audioStreams || audioStreams
       const startsOn = answered.find((a) => a.isDefault) || answered[0]
       // The subtitle is settled before the url plays, since a burn-in one needs the stream again.
-      let choice = await resolveInitialSubtitle(info, item, picks.subtitleStreamIndex, st, keepStartTrack && startsOn ? startsOn : startingAudio)
+      const playingAudio = info.serverSelectsAudio ? audioStreams.find((a) => a.index === info.selectedAudioStreamIndex)
+        : keepStartTrack && startsOn ? startsOn : startingAudio
+      let choice = await resolveInitialSubtitle(info, item, picks.subtitleStreamIndex, st, playingAudio)
       if (choice && choice.isBurnIn) {
         let baked = choice.index === picks.subtitleStreamIndex
         if (!baked) {
@@ -693,7 +695,7 @@ export default function Player(props) {
       }
       if (mine !== my.startGen || gone) return
       my.info = info
-      my.audioIndex = info.vidaaServerStream
+      my.audioIndex = info.serverSelectsAudio
         ? info.selectedAudioStreamIndex
         : keepStartTrack && startsOn
           ? startsOn.index
@@ -703,7 +705,7 @@ export default function Player(props) {
       if (keepStartTrack && startsOn && siloOriginal(info)) playback.updateCurrentSession({ audioStreamIndex: startsOn.index })
       // Direct play always sets the picked track, since the TV can start on another one whatever the file flags.
       // A negotiated track is in the stream, unless Silo answered with the original file.
-      my.startAudio = keepStartTrack
+      my.startAudio = keepStartTrack || info.serverSelectsAudio
         ? null
         : picks.audioStreamIndex != null
           ? picks.audioStreamIndex
@@ -810,8 +812,8 @@ export default function Player(props) {
         if (!fallback || !fallback.url) throw e
         info = fallback
         my.info = info
-        if (info.vidaaMkvAudioCopy) my.triedTranscode = false
-        if (info.vidaaServerStream) {
+        if (info.audioRemux) my.triedTranscode = false
+        if (info.serverSelectsAudio) {
           my.audioIndex = info.selectedAudioStreamIndex
           s.audioAt = my.audioIndex
           s.audioCount = info.audioStreams.length
@@ -924,8 +926,7 @@ export default function Player(props) {
       mimeType: info.mimeType,
       playMethod: info.playMethod,
       mediaSource: info.mediaSource,
-      vidaaMkv: info.vidaaMkv,
-      vidaaMkvOffset: (info.startPositionTicks || 0) / TICKS,
+      serverStartSeconds: info.serverSeek ? (info.startPositionTicks || 0) / TICKS : null,
       startSeconds,
       isLive: s.isLive,
       runTimeSeconds: (info.runTimeTicks || 0) / TICKS,
@@ -988,7 +989,7 @@ export default function Player(props) {
       playback.updateCurrentSession({ audioStreamIndex: audio })
       if (tracks && tracks.audio) tracks = { ...tracks, audio: { ...tracks.audio, streamIndex: audio, audioStreams: info.audioStreams || [] } }
     }
-    if (info.vidaaServerStream) {
+    if (info.serverSelectsAudio) {
       my.audioIndex = info.selectedAudioStreamIndex
       if (info.audioStreams) s.audioCount = info.audioStreams.length
     }
@@ -2495,15 +2496,16 @@ export default function Player(props) {
     const target = streams.find((x) => x.index === index)
     my.audioIndex = index
     s.audioAt = index
-    // Saved here, since the switch leaves by several routes and the choice was made either way.
-    saveAudioPref(my.item, index, streams)
+    // A server-selected track is remembered only after the server delivers it.
+    const serverPick = my.info?.serverSelectsAudio
+    if (!serverPick) saveAudioPref(my.item, index, streams)
     my.triedTranscode = false
     my.forceHlsJs = false
     my.hlsRetries = 0
     const st = settings.all()
     let notNative = false
     // Only direct play has every track, since a remux carries the one the server built it around.
-    if (my.info && my.info.playMethod === playback.PlayMethod.DirectPlay && !transcodesAudioCodec(st, target && target.codec)) {
+    if (!serverPick && my.info && my.info.playMethod === playback.PlayMethod.DirectPlay && !transcodesAudioCodec(st, target && target.codec)) {
       // A track AVPlay can't decode freezes the picture once switched to, so Tizen asks first.
       const playable = !engine.usesAvplay() || (await playback.canPlayAudioStreamNatively(asServerAudioStream(target)))
       if (index !== my.audioIndex) return
@@ -2529,6 +2531,7 @@ export default function Player(props) {
   }
   async function reloadWithAudio(index, notNative) {
     const mine = my.startGen
+    const previous = my.info
     const stale = () => gone || mine !== my.startGen || index !== my.audioIndex
     let at = reloadPos()
     try {
@@ -2544,7 +2547,11 @@ export default function Player(props) {
       })
       my.audioAsk = settled
       const info = await ask
-      if (!info || stale()) return
+      if (stale()) return
+      if (!info) {
+        if (previous?.serverSelectsAudio) throw new Error('No stream for requested audio')
+        return
+      }
       // A direct play url the element already has wouldn't load again.
       const direct = info.playMethod === playback.PlayMethod.DirectPlay
       const url = direct ? `${info.url}${info.url.indexOf('?') >= 0 ? '&' : '?'}_audioSwitch=${Date.now()}` : info.url
@@ -2553,12 +2560,20 @@ export default function Player(props) {
       my.reloadTo = { at, gen: mine, since: Date.now() }
       await restart({ ...info, url }, at, {
         ...keptTracks(info),
-        audio: direct ? { streamIndex: index, audioStreams: info.audioStreams || (my.info && my.info.audioStreams) || [], afterReload: true } : null,
+        audio: direct && !info.serverSelectsAudio ? { streamIndex: index, audioStreams: info.audioStreams || (my.info && my.info.audioStreams) || [], afterReload: true } : null,
       })
+      if (info.serverSelectsAudio && !gone && mine === my.startGen) {
+        if (info.selectedAudioStreamIndex === index && !stale()) saveAudioPref(my.item, index, info.audioStreams)
+        else if (my.audioIndex === info.selectedAudioStreamIndex) toast($L('Could not switch audio track'))
+      }
     } catch (e) {
       // A refused ask leaves the old stream playing, so the loader it put up doesn't stay over it.
       if (!stale()) s.buffering = false
       if (!playback.isEndedOnServer(e) && !stale()) toast(e.refused ? e.reason : $L('Could not switch audio track'))
+      if (!stale() && previous?.serverSelectsAudio && my.info === previous) {
+        my.audioIndex = previous.selectedAudioStreamIndex
+        s.audioAt = my.audioIndex
+      }
     }
   }
 
@@ -2970,6 +2985,9 @@ export default function Player(props) {
       my.handlingError = false
     }
   }
+  function openingMkv(info) {
+    return !!(info?.originalMkv || info?.audioRemux) && !engine.hasMoved()
+  }
   async function handleError(err) {
     const tizen = engine.usesAvplay()
     const PM = playback.PlayMethod
@@ -2981,7 +2999,7 @@ export default function Player(props) {
       tizen,
       paused: s.paused,
       elementPaused: engine.elementPaused(),
-      openingVidaaMkv: !!(source?.vidaaOriginal || info.vidaaMkvAudioCopy) && !engine.hasMoved(),
+      openingMkv: openingMkv(info),
       readyState: engine.readyState(),
       startTimedOut: engine.startTimedOut(),
       isLive: s.isLive,
@@ -3027,8 +3045,7 @@ export default function Player(props) {
         if ((await reloadHere()) !== false) return
       }
       if (step.step === 'reopen' || step.step === 'transcode') {
-        const vidaaOriginal = source?.vidaaOriginal && session?.capabilities?.localPackage
-        if (await fallbackStream(tizen || vidaaOriginal, false)) return
+        if (await fallbackStream(tizen || session?.retryWithRemux, false)) return
       } else if (step.step === 'h264') {
         if (!step.tier2) my.hlsRetries++
         if (await fallbackStream(false, true)) return
@@ -3049,9 +3066,9 @@ export default function Player(props) {
     if (!h264) my.triedTranscode = true
     const infoBefore = my.info
     const session = playback.getCurrentSession()
-    const at = infoBefore?.mediaSource?.vidaaOriginal && !engine.hasMoved()
+    const at = openingMkv(infoBefore)
       ? (infoBefore.startPositionTicks || 0) / TICKS : my.pos
-    const audio = infoBefore?.vidaaServerStream ? session?.audioStreamIndex ?? my.audioIndex : my.audioIndex
+    const audio = infoBefore?.serverSelectsAudio ? session?.audioStreamIndex ?? my.audioIndex : my.audioIndex
     const st = settings.all()
     // The failed transcode's job ends on the server before the next one starts.
     if (h264) await playback.reportStop(Math.floor(at * TICKS))
@@ -3071,7 +3088,7 @@ export default function Player(props) {
       stereoUpmixEnabled: st.stereoUpmixEnabled,
     })
     if (gone || !info || !info.url) return false
-    if (info.vidaaMkvAudioCopy) my.triedTranscode = false
+    if (info.audioRemux) my.triedTranscode = false
     if (h264) my.forceHlsJs = true
     // A transcode carries no embedded tracks, so a native subtitle is drawn here from now on.
     if (my.nativeSub) {

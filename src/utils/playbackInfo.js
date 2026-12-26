@@ -296,9 +296,9 @@ export const buildPlaybackInfo = ({
 	const capabilities = session?.capabilities || {};
 	const streams = source.MediaStreams || [];
 	const method = playMethod || session?.playMethod;
-	const vidaaStream = session?.vidaaServerStream && !isLiveTV;
-	const transcoding = method === 'Transcode' || vidaaStream;
-	const streamUrl = vidaaStream && method === 'DirectStream'
+	const serverStream = session?.serverAudio && !isLiveTV;
+	const transcoding = method === 'Transcode' || serverStream;
+	const streamUrl = serverStream && method === 'DirectStream'
 		? source.DirectStreamUrl || source.TranscodingUrl
 		: transcoding ? source.TranscodingUrl : null;
 	const params = queryParams(streamUrl);
@@ -312,7 +312,7 @@ export const buildPlaybackInfo = ({
 	const reasons = urlReasons.length || !info ? urlReasons : infoReasons;
 
 	const videoStream = streams.find((stream) => stream.Type === 'Video') || null;
-	const audioStream = pickAudio(streams, vidaaStream ? session.audioStreamIndex : selectedAudioIndex);
+	const audioStream = pickAudio(streams, serverStream ? session.audioStreamIndex : selectedAudioIndex);
 	const subtitleStream = selectedSubtitleIndex >= 0
 		? streams.find((stream) => stream.Type === 'Subtitle' && stream.Index === selectedSubtitleIndex) || null
 		: null;
@@ -336,19 +336,19 @@ export const buildPlaybackInfo = ({
 	const channelCap = number(params.transcodingmaxaudiochannels) || number(params.maxaudiochannels);
 	const sourceChannels = audioStream?.Channels;
 	const cappedChannels = channelCap > 0 && sourceChannels > channelCap ? channelCap : null;
-	const outChannels = info?.AudioChannels > 0 ? info.AudioChannels : vidaaStream ? null : cappedChannels;
+	const outChannels = info?.AudioChannels > 0 ? info.AudioChannels : serverStream ? null : cappedChannels;
 	const deliveredChannels = outChannels && outChannels !== sourceChannels ? outChannels : null;
-	const audioDirect = vidaaStream ? serverAudioIsDirect(audioStream, info, params.audiocodec, deliveredChannels != null) : null;
-	const audioConverted = vidaaStream ? audioDirect === false
+	const audioDirect = serverStream ? serverAudioIsDirect(audioStream, info, params.audiocodec, deliveredChannels != null) : null;
+	const audioConverted = serverStream ? audioDirect === false
 		: typeof info?.IsAudioDirect === 'boolean' ? !info.IsAudioDirect : audio.converted || deliveredChannels != null;
-	const audioOut = audioConverted ? lower(info?.AudioCodec) || (vidaaStream ? null : audio.codec) : null;
+	const audioOut = audioConverted ? lower(info?.AudioCodec) || (serverStream ? null : audio.codec) : null;
 
 	// Converting only to fit a bitrate cap isn't about what this device can play.
 	const bitrateOnly = !transcodeForced && reasons.length > 0 && reasons.every((reason) => BITRATE_REASONS.indexOf(lower(reason)) !== -1);
 	let note = null;
 	if (method === 'DirectPlay') note = $L('Playing the original file as is.');
 	else if (method === 'DirectStream' && isLiveTV) note = $L('The server is relaying the channel without converting it.');
-	else if (method === 'DirectStream' && !vidaaStream) note = $L('The server is repackaging the file without converting it.');
+	else if (method === 'DirectStream' && !serverStream) note = $L('The server is repackaging the file without converting it.');
 	else if (transcoding && videoConverted && audioConverted) {
 		note = bitrateOnly
 			? $L('The server is converting the video and audio to stay under the streaming limit.')
@@ -361,7 +361,7 @@ export const buildPlaybackInfo = ({
 		note = bitrateOnly
 			? $L('The server is converting the audio to stay under the streaming limit.')
 			: $L('The server is converting the audio so this device can play it.');
-	} else if (vidaaStream) {
+	} else if (serverStream) {
 		note = $L('The server has not reported how it is processing the tracks.');
 	} else if (transcoding) {
 		note = bitrateOnly
@@ -443,7 +443,7 @@ export const buildPlaybackInfo = ({
 		const playedCodec = audioOut || audioStream.Codec;
 		audioRows = [
 			{label: $L('Track'), value: name && audioStream.IsDefault ? `${name}, ${$L('Default')}` : name},
-			...(vidaaStream ? [{label: $L('Server audio'), value: audioDirect ? $L('Original track')
+			...(serverStream ? [{label: $L('Server audio'), value: audioDirect ? $L('Original track')
 				: audioConverted ? $L('Converted track') : $L('Unknown')}] : []),
 			{
 				label: $L('Format'),

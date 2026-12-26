@@ -1,6 +1,6 @@
 import * as jellyfinApi from './jellyfinApi';
 import {getDeviceProfile, getDeviceCapabilities} from './deviceProfile';
-import {getPlayMethod, getMimeType, isAudioStreamPlayable, isVideoAudioPlayable, canRenderEmbeddedPgsInBand, rendersSubtitleInHost} from './video';
+import {getJellyfinPlayback, getPlayMethod, getMimeType, isAudioStreamPlayable, isVideoAudioPlayable, canRenderEmbeddedPgsInBand, rendersSubtitleInHost} from './video';
 import {getFromStorage} from './storage';
 import {siloServerKey} from './siloSession';
 import {selectCompatibleAlternateAudio} from '../utils/alternateAudio';
@@ -16,8 +16,7 @@ import {canRetryWithoutMediaSourceId, isStreamlessStaticSource, isUnprobedPlaceh
 import {withPlexToken} from '../utils/plexUrls';
 import {parseSubtitleText} from '../utils/subtitleText';
 import {corsFreeFetch} from './secureFetch';
-import {isTizen, isVidaa} from '../platform';
-import {deliveredAudioIndex, directDvProfile, isProgressiveMkv, mkvAt, newMkvSessionId, originalAudioRequest, originalAudioSource} from '../platform/vidaa/mkv.js';
+import {isTizen} from '../platform';
 import {siloEndedOnServer} from './siloPlayback';
 import {growingEmbyRecordingHls} from '../utils/growingRecording';
 
@@ -177,25 +176,25 @@ const replaceSession = (session) => {
 		endReplacedPlexSession(previous, session);
 		// Stop the old encoding once the new stream has detached it. Offers
 		// replaced before opening never started an encoding job.
-		if (previous.retiredVidaaMkv) session.retiredVidaaMkv = previous.retiredVidaaMkv;
-		if (previous.vidaaMkvStarted && previous.playSessionId !== session.playSessionId) {
-			session.retiredVidaaMkv = previous;
+		if (previous.retiredEncoding) session.retiredEncoding = previous.retiredEncoding;
+		if (previous.encodingStarted && previous.playSessionId !== session.playSessionId) {
+			session.retiredEncoding = previous;
 		}
 	}
 };
 
-const releaseVidaaMkv = (session) => {
-	const old = session?.retiredVidaaMkv;
+const releaseRetiredEncoding = (session) => {
+	const old = session?.retiredEncoding;
 	if (!old) return;
-	delete session.retiredVidaaMkv;
+	delete session.retiredEncoding;
 	apiForSession(old).stopActiveEncodings(old.playSessionId).catch(() => {});
 };
 
 export const openedPlaybackStream = (playSessionId) => {
 	const session = currentSession;
 	if (!session || session.playSessionId !== playSessionId) return;
-	releaseVidaaMkv(session);
-	if (session.vidaaMkv) session.vidaaMkvStarted = true;
+	releaseRetiredEncoding(session);
+	if (session.reopen) session.encodingStarted = true;
 };
 
 const DEFAULT_PASSTHROUGH_SETTINGS = {
@@ -241,9 +240,7 @@ const getPlaybackAudioSettings = async (options = {}, preloadedSettings = null) 
 		eac3Passthrough: claim(options.eac3Passthrough, stored.eac3Passthrough, DEFAULT_PASSTHROUGH_SETTINGS.eac3Passthrough),
 		dtsPassthrough: claim(options.dtsPassthrough, stored.dtsPassthrough, DEFAULT_PASSTHROUGH_SETTINGS.dtsPassthrough),
 		dtshdPassthrough: claim(options.dtshdPassthrough, stored.dtshdPassthrough, DEFAULT_PASSTHROUGH_SETTINGS.dtshdPassthrough),
-		truehdPassthrough: claim(options.truehdPassthrough, stored.truehdPassthrough, DEFAULT_PASSTHROUGH_SETTINGS.truehdPassthrough),
-		vidaaTruehd: stored.vidaaTruehd === true && !transcodesAudioCodec(stored, 'truehd'),
-		vidaaDts: stored.vidaaDts === true && !transcodesAudioCodec(stored, 'dts')
+		truehdPassthrough: claim(options.truehdPassthrough, stored.truehdPassthrough, DEFAULT_PASSTHROUGH_SETTINGS.truehdPassthrough)
 	};
 };
 
@@ -577,6 +574,9 @@ export const getPlaybackInfo = async (itemId, options = {}) => {
 	const creds = options.item ? getServerCredentials(options.item) : null;
 
 	const isLiveTV = options.isLiveTV || options.item?.Type === 'TvChannel';
+	const itemAudio = options.item?.MediaType === 'Audio' || options.item?.Type === 'Audio';
+	const adapter = serverType === 'jellyfin' && !isLiveTV && !itemAudio ? getJellyfinPlayback() : null;
+	if (adapter) Object.assign(passthroughSettings, adapter.audioPreferences(storedSettings, capabilities, passthroughSettings));
 
 	let deviceProfile = applyProfileTuning(
 		options.deviceProfile || await getDeviceProfile(serverType, profileOptions, api),
@@ -885,63 +885,22 @@ export const getPlaybackInfo = async (itemId, options = {}) => {
 		}
 	}
 
-	const vidaaVideo = isVidaa() && serverType === 'jellyfin' && !isLiveTV && !mediaSource.LiveStreamId &&
-		mediaSource.MediaStreams?.some((stream) => stream.Type === 'Video');
-	let copiedVidaaAudio = false;
-	if (vidaaVideo && !options.forceDirectPlay && !options.deviceProfile) {
-		const mkvOptions = {
+	const videoAdapter = inVideo && !mediaSource.LiveStreamId ? adapter : null;
+	let offer;
+	if (videoAdapter && !options.forceDirectPlay && !options.deviceProfile) {
+		// An original file which failed to open can still play as a remux.
+		const retry = directRefused && playing?.retryWithRemux && playing.allowDirectStream && options.enableDirectStream !== false;
+		offer = await videoAdapter.negotiate({
 			source: mediaSource, caps: capabilities, settings: storedSettings, playable: playableAudio,
-			audioIndex: audioStreamIndex, subtitleIndex: sentSubtitleStreamIndex, maxBitrate, profile: deviceProfile
-		};
-		const directProfile = enableDirectPlay ? directDvProfile(mkvOptions) : null;
-		if (directProfile) {
-			try {
-				const response = await api.getPlaybackInfo(itemId, {
-					DeviceProfile: directProfile, MediaSourceId: mediaSource.Id, MaxStreamingBitrate: maxBitrate,
-					StartTimeTicks: requestedStartTime, EnableDirectPlay: true, EnableDirectStream: false,
-					EnableTranscoding: false, AudioStreamIndex: audioStreamIndex ?? mediaSource.DefaultAudioStreamIndex,
-					SubtitleStreamIndex: sentSubtitleStreamIndex
-				});
-				const file = response.MediaSources?.find((s) => s.Id === mediaSource.Id && s.SupportsDirectPlay);
-				if (file) {
-					mediaSource = {...file, vidaaOriginal: true, RunTimeTicks: file.RunTimeTicks || mediaSource.RunTimeTicks};
-					playbackInfo = response;
-					playMethod = PlayMethod.DirectPlay;
-				}
-			} catch {
-				console.warn('[playback] VIDAA Dolby Vision original unavailable');
-			}
-		}
-		// If the original file failed, a fresh MKV carrying just the selected
-		// track can still work. A rejected remux goes through the normal fallback.
-		const retryMkv = directRefused && playing?.mediaSource?.vidaaOriginal && playing.allowDirectStream &&
-			options.enableDirectStream !== false;
-		if ((enableDirectStream || retryMkv) && playMethod !== PlayMethod.DirectPlay) {
-			const request = originalAudioRequest(mkvOptions, passthroughSettings);
-			if (request) {
-				try {
-					const response = await api.getPlaybackInfo(itemId, {
-						...request, MaxStreamingBitrate: maxBitrate, StartTimeTicks: requestedStartTime,
-						SubtitleStreamIndex: sentSubtitleStreamIndex ?? -1
-					});
-					const copy = originalAudioSource(response, request);
-					if (copy) {
-						mediaSource = {...copy, RunTimeTicks: copy.RunTimeTicks || mediaSource.RunTimeTicks,
-							DefaultSubtitleStreamIndex: mediaSource.DefaultSubtitleStreamIndex};
-						audioStreamIndex = request.AudioStreamIndex;
-						playbackInfo = response;
-						playMethod = PlayMethod.DirectStream;
-						copiedVidaaAudio = true;
-					}
-				} catch {
-					console.warn('[playback] VIDAA MKV audio copy unavailable');
-				}
-			}
+			audioIndex: audioStreamIndex, subtitleIndex: sentSubtitleStreamIndex, maxBitrate, profile: deviceProfile,
+			preferences: passthroughSettings, startTicks: requestedStartTime, playMethod,
+			enableDirectPlay, enableDirectStream: enableDirectStream || retry
+		}, (body) => api.getPlaybackInfo(itemId, body));
+		if (offer) {
+			({mediaSource, playbackInfo, playMethod} = offer);
+			audioStreamIndex = offer.audioIndex ?? audioStreamIndex;
 		}
 	}
-
-	const videoStream = mediaSource.MediaStreams?.find(s => s.Type === 'Video');
-	const videoRangeType = videoRangeTypeOf(videoStream);
 
 	// A transcode the server gave no TranscodingUrl for is asked again with the direct routes off.
 	if (playMethod === PlayMethod.Transcode && !mediaSource.TranscodingUrl) {
@@ -972,21 +931,21 @@ export const getPlaybackInfo = async (itemId, options = {}) => {
 		if (measured !== maxBitrate) return getPlaybackInfo(itemId, {...options, linkCappedBitrate: measured});
 	}
 
-	const itemAudio = options.item?.MediaType === 'Audio' || options.item?.Type === 'Audio';
-	const hasVideoStream = (mediaSource.MediaStreams || []).some((s) => s.Type === 'Video');
-	const hasAudioStream = (mediaSource.MediaStreams || []).some((s) => s.Type === 'Audio');
-	const streamInferredAudio = hasAudioStream && !hasVideoStream;
-	const isAudio = itemAudio || streamInferredAudio;
+	const videoStream = mediaSource.MediaStreams?.find(s => s.Type === 'Video');
+	const videoRangeType = videoRangeTypeOf(videoStream);
+	const hasAudioStream = mediaSource.MediaStreams?.some((s) => s.Type === 'Audio');
+	const isAudio = itemAudio || (!!hasAudioStream && !videoStream);
 	const streamUrl = buildPlaybackUrl(itemId, mediaSource, playbackInfo.PlaySessionId, playMethod, creds, isAudio, options);
-	const vidaaServerStream = !!vidaaVideo && !isAudio && playMethod !== PlayMethod.DirectPlay;
-	const vidaaMkv = vidaaServerStream && isProgressiveMkv(streamUrl, mediaSource);
-	const serverSessionId = playbackInfo.PlaySessionId;
-	const playSessionId = vidaaMkv && (!serverSessionId || serverSessionId === playing?.playSessionId)
-		? newMkvSessionId() : serverSessionId;
-	const url = vidaaMkv ? mkvAt(streamUrl, requestedStartTime, playSessionId) : streamUrl;
-
 	const audioStreams = extractAudioStreams(mediaSource);
-	if (vidaaServerStream) audioStreamIndex = deliveredAudioIndex(url, audioStreams) ?? audioStreamIndex;
+	const stream = videoStream && !mediaSource.LiveStreamId && videoAdapter?.prepareStream({
+		url: streamUrl, source: mediaSource, caps: capabilities, playMethod, playSessionId: playbackInfo.PlaySessionId,
+		previousId: playing?.playSessionId, startTicks: requestedStartTime, audioStreams, originalMkv: offer?.originalMkv
+	});
+	const url = stream?.url ?? streamUrl;
+	const playSessionId = stream?.playSessionId ?? playbackInfo.PlaySessionId;
+	const serverSeek = !!stream?.reopen;
+	const serverAudio = !!stream?.serverSelectsAudio && playMethod !== PlayMethod.DirectPlay;
+	audioStreamIndex = stream?.audioIndex ?? audioStreamIndex;
 	const subtitleStreams = extractSubtitleStreams(mediaSource, itemId, creds, storedSettings.assDirectPlay === false, url, playMethod, storedSettings.enablePgsRendering === false, embedTextSubtitles);
 	const chapters = extractChapters(mediaSource);
 
@@ -1002,20 +961,21 @@ export const getPlaybackInfo = async (itemId, options = {}) => {
 		mediaSource,
 		playMethod,
 		reportedPlayMethod,
-		vidaaMkv,
-		vidaaServerStream,
+		serverAudio,
+		reopen: stream?.reopen,
+		retryWithRemux: stream?.retryWithRemux,
 		startPositionTicks: options.startPositionTicks || 0,
 		capabilities,
 		audioStreamIndex: audioStreamIndex ?? mediaSource.DefaultAudioStreamIndex,
 		subtitleStreamIndex: requestedSubtitleStreamIndex,
 		maxBitrate: options.maxBitrate,
 		allowDirectPlay,
-		allowDirectStream: allowDirectStream || copiedVidaaAudio,
+		allowDirectStream: allowDirectStream || !!offer?.audioRemux,
 		serverCredentials: creds
 	});
 
 	let mimeType;
-	if (vidaaMkv) {
+	if (serverSeek) {
 		mimeType = getMimeType('mkv');
 	} else if (playMethod === PlayMethod.Transcode) {
 		if (isHlsTranscode(url, mediaSource, serverType)) {
@@ -1031,10 +991,7 @@ export const getPlaybackInfo = async (itemId, options = {}) => {
 		mimeType = url.includes('/LiveRecordings/') ? 'application/x-mpegURL' : getMimeType(mediaSource.Container);
 	}
 
-	// Keep the Dolby Vision codec hint for normal playback. The VidaApp Web
-	// runtime and the VIDAA progressive or opt-in original paths use the container MIME.
-	const vidaaContainerMime = vidaaVideo && (vidaaMkv || capabilities?.localPackage || mediaSource.vidaaOriginal);
-	if (!vidaaContainerMime && playMethod !== PlayMethod.Transcode && !isAudio && videoRangeType) {
+	if (!stream?.containerMime && playMethod !== PlayMethod.Transcode && !isAudio && videoRangeType) {
 		const rangeType = videoRangeType.toUpperCase();
 		if (rangeType.includes('DOVI')) {
 			const streamCodec = (videoStream.Codec || '').toLowerCase();
@@ -1058,15 +1015,16 @@ export const getPlaybackInfo = async (itemId, options = {}) => {
 		playMethod,
 		mimeType,
 		isAudio,
-		runTimeTicks: vidaaMkv ? mediaSource.RunTimeTicks || options.item?.RunTimeTicks : mediaSource.RunTimeTicks,
+		runTimeTicks: serverSeek ? mediaSource.RunTimeTicks || options.item?.RunTimeTicks : mediaSource.RunTimeTicks,
 		audioStreams,
 		subtitleStreams,
 		chapters,
 		defaultAudioStreamIndex: mediaSource.DefaultAudioStreamIndex,
 		selectedAudioStreamIndex: audioStreamIndex ?? mediaSource.DefaultAudioStreamIndex,
-		vidaaServerStream,
-		vidaaMkv,
-		vidaaMkvAudioCopy: copiedVidaaAudio,
+		serverSelectsAudio: !!stream?.serverSelectsAudio,
+		serverSeek,
+		originalMkv: !!offer?.originalMkv,
+		audioRemux: !!offer?.audioRemux,
 		defaultSubtitleStreamIndex: mediaSource.DefaultSubtitleStreamIndex,
 		startPositionTicks: requestedStartTime
 	};
@@ -1463,22 +1421,20 @@ const streamTokenReplaced = (url, serverUrl, currentToken) => {
 export const siloStreamTokenRenewed = () => streamTokenReplaced(currentSession?.mediaSource?.SiloStreamUrl,
 	jellyfinApi.getServerUrl(), jellyfinApi.getApiKey());
 
-// A seek the stream can't make itself (a Silo remux that only plays forward): the same title is asked for again at
-// the position, which Silo serves by replanning the session there.
+// Silo replans a forward-only stream. A platform with a progressive stream
+// can instead reopen the negotiated URL without requesting another offer.
 export const reanchorAt = (positionTicks, info) => {
 	const session = currentSession;
-	if (!session) return null;
-	if (!session.vidaaMkv) {
+	if (!session || !Number.isFinite(positionTicks) || positionTicks < 0) return null;
+	if (!session.reopen) {
+		if (info?.serverSeek) return null;
 		return getPlaybackInfo(session.itemId, {...session, item: currentSessionItem(), startPositionTicks: positionTicks});
 	}
-	if (info?.playSessionId !== session.playSessionId || !Number.isFinite(positionTicks) || positionTicks < 0) return null;
-	const playSessionId = newMkvSessionId();
-	const url = mkvAt(info.url, positionTicks, playSessionId);
-	const source = session.mediaSource;
-	const field = session.playMethod === PlayMethod.DirectStream && source.DirectStreamUrl ? 'DirectStreamUrl' : 'TranscodingUrl';
-	const mediaSource = {...source, [field]: mkvAt(source[field] || info.url, positionTicks, playSessionId)};
-	replaceSession({...session, mediaSource, playSessionId, vidaaMkvStarted: false, startPositionTicks: positionTicks, positionTicks});
-	return {...info, url, mediaSource, playSessionId, startPositionTicks: positionTicks};
+	if (!info?.serverSeek || info.playSessionId !== session.playSessionId) return null;
+	const next = session.reopen(info, positionTicks);
+	replaceSession({...session, mediaSource: next.mediaSource, playSessionId: next.playSessionId,
+		encodingStarted: false, startPositionTicks: positionTicks, positionTicks});
+	return {...info, ...next};
 };
 
 // `positionTicks` is where the new stream starts, for Silo, which replans the session there.
@@ -1733,7 +1689,7 @@ export const consumeBackgroundStopFired = () => {
 // Lets go of the session without telling the server, for when its stop already
 // went out, so nothing reports on it again.
 export const discardCurrentSession = () => {
-	releaseVidaaMkv(currentSession);
+	releaseRetiredEncoding(currentSession);
 	currentSession = null;
 	shareStopWithShell(null);
 	stopProgressReporting();
@@ -1806,8 +1762,7 @@ export const canPlayAudioStreamNatively = async (stream, options = {}) => {
 	if (!stream) return false;
 	const capabilities = currentSession?.capabilities || await getDeviceCapabilities(options);
 	const passthroughSettings = await getPlaybackAudioSettings(options);
-	const container = capabilities?.localPackage ? currentSession?.mediaSource?.Container : undefined;
-	return isVideoAudioPlayable(stream, capabilities, passthroughSettings, container);
+	return isVideoAudioPlayable(stream, capabilities, passthroughSettings);
 };
 
 // For a native track switch, which needs no reload.
