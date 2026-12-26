@@ -538,7 +538,13 @@ const applyRemoteSearchResultVia = (send) => async (itemId, result, replaceAllIm
 	}
 };
 
-const deleteItemVia = (send) => (itemId) => send(`/Items/${itemId}`, {method: 'DELETE', redirect: 'error'});
+// The XHR-based fetch polyfill follows redirects before the caller sees the response.
+export const canRejectRedirects = () => typeof Request !== 'undefined' && 'redirect' in Request.prototype;
+
+const deleteItemVia = (send) => async (itemId) => {
+	if (!canRejectRedirects()) throw new Error('Cannot prevent item deletion redirects');
+	return send(`/Items/${itemId}`, {method: 'DELETE', redirect: 'error'});
+};
 
 const refreshItemVia = (send) => (itemId, {recursive, replaceAllMetadata, replaceAllImages} = {}) => {
 	const params = [];

@@ -77,11 +77,13 @@ const statusKey = (account) => `pin|${account.serverUrl}|${account.userId}|${acc
 export const readPinStatusAhead = (account) => readAhead(statusKey(account), () => request(account, 'GET', 'Pin'));
 
 // Whether the server keeps a PIN for the account: true, false, or null when it couldn't say.
-export const getServerPinStatus = async (account) => {
+// A caller that needs a definite answer can distinguish a missing plugin from a failed read.
+export const getServerPinStatus = async (account, {missingEndpoint = null} = {}) => {
 	const silo = siloFor(account);
 	if (silo) return silo.profileHasPin(account.userId).catch(() => null);
 	try {
 		const {status, data} = await takeAhead(statusKey(account), () => request(account, 'GET', 'Pin'));
+		if (status === 404) return missingEndpoint;
 		return status === 200 && typeof data?.enabled === 'boolean' ? data.enabled : null;
 	} catch (e) {
 		return null;

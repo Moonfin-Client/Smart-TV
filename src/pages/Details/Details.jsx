@@ -72,7 +72,7 @@ import { seerrPersonCards } from './seerrPersonCredits.js'
 import { copyKey } from '../../utils/mergedCopies.js'
 import { mayManageCollections } from '../../ui/components/modals/itemMenuActions.js'
 import { pickCopy } from '../../ui/components/modals/MergedCopyPicker.jsx'
-import { deleteAction } from './itemDeletion.js'
+import { canDeleteItem, deleteAction } from './itemDeletion.js'
 import { loadServerCopies } from './serverCopies.js'
 import { bookSeriesFor, openBookSeries } from './bookSeries.js'
 import { detailsData, playRoute, withServer } from '../../state/libraryRoutes.js'
@@ -735,6 +735,7 @@ export default function Details(props) {
       seerr: m.seerr,
       seerrOnly: isSeerrOnlyItem(it),
       serverUrl: server,
+      canDelete: canDeleteItem(m, it),
       playlistTracks: t === 'Playlist' ? playlistTracks : undefined,
       hasMultipleVersions: supportsSelection && (it.MediaSources || []).length > 1,
       hasMultipleAudio: supportsSelection && audioStreams.length > 1,
@@ -1609,6 +1610,7 @@ export default function Details(props) {
       actionInput: {
         ...input,
         item: { ...it, SeriesId: null },
+        canDelete: canDeleteItem(m, it),
         seerr: idleSeerr(),
         seerrOnly: false,
         playlistTracks: undefined,
