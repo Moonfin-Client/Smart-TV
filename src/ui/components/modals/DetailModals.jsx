@@ -15,7 +15,7 @@ import Keyboard from '../Keyboard.jsx'
 import { OverNav } from '../../layers.jsx'
 import { openNativeInput, usesNativeKeyboard } from '../account/nativeInput.js'
 import { pollForSubtitleAppearance, remoteSubtitleNotAppearedMessage, subtitleDownloadLanguages, toSubtitleLanguage } from './remoteSubtitleUtils.js'
-import { itemMenuActions, MEDIA_TYPES } from './itemMenuActions.js'
+import { itemMenuActions, mayManageCollections, MEDIA_TYPES } from './itemMenuActions.js'
 import { api, getServerType, getServerUrl, getUserId } from '../../../services/jellyfinApi.js'
 import * as seerrApi from '../../../services/seerrApi.js'
 import {
@@ -48,6 +48,7 @@ import { detailsData } from '../../../state/libraryRoutes.js'
 import { collectionSortOptions } from '../../../pages/Details/nouveau/nouveauCollectionSort.js'
 import { TRANSCODE_QUALITIES } from '../../../pages/Details/detailsMedia.js'
 import { fetchItem, loadTrailerChoices } from '../../../pages/Details/load.js'
+import { offersFavorite } from '../../../pages/Details/personFavorite.js'
 import { formatPlaybackDuration } from '../../../utils/playbackTimeLabels.js'
 import { formatFileSize } from '../../../utils/formatFileSize.js'
 
@@ -172,8 +173,7 @@ export default function DetailModals(props) {
     const mctx = { serverUrl, userId: getUserId() }
     const type = getServerType()
     const sameServer = !item._serverUrl || item._serverUrl === serverUrl
-    const canManageCollections =
-      !((type === 'jellyfin' || type === 'plex') && sameServer) || Boolean(user && user.Policy && (user.Policy.EnableCollectionManagement || user.Policy.IsAdministrator))
+    const canManageCollections = mayManageCollections(type, sameServer, user)
     const m = { item, ctx, playlists: getCachedPlaylistsContaining(item, mctx), collections: getCachedCollectionsContaining(item, mctx) }
     const actionsOf = () =>
       itemMenuActions(item, {
@@ -181,6 +181,8 @@ export default function DetailModals(props) {
         isJellyfin: (item._serverType || type) === 'jellyfin',
         isSilo: (item._serverType || type) === 'silo' && sameServer,
         canManageCollections,
+        hasPlaylists: (item._serverType || type) !== 'silo',
+        canFavorite: offersFavorite(item.Type, item._serverUrl || serverUrl),
         inCollection: Boolean(ctx.collection),
         playlist: ctx.playlist || null,
         playlistMemberships: m.playlists,

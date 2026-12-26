@@ -70,6 +70,7 @@ import { idleSeerr, loadSeerrOverlay } from './seerr.js'
 import { isSeerrOnlyItem } from '../../utils/seerrTarget.js'
 import { seerrPersonCards } from './seerrPersonCredits.js'
 import { copyKey } from '../../utils/mergedCopies.js'
+import { mayManageCollections } from '../../ui/components/modals/itemMenuActions.js'
 import { pickCopy } from '../../ui/components/modals/MergedCopyPicker.jsx'
 import { loadServerCopies } from './serverCopies.js'
 import { bookSeriesFor, openBookSeries } from './bookSeries.js'
@@ -178,6 +179,8 @@ export default function Details(props) {
 
   // What this page holds about one item, outside the signals.
   const m = { gen: 0, picks: {} }
+  const mayCollect = (t) =>
+    COLLECTION_ITEM_TYPES.indexOf(t) >= 0 && mayManageCollections(getServerType(), !m.srv || m.srv === getServerUrl(), store && store.user)
   const refs = {}
   let styled = null
   let modals = null
@@ -742,7 +745,7 @@ export default function Details(props) {
       showsPersonalRating: isRatableItemType(t) && getServerType() !== 'plex',
       ratingStyle,
       ratingIntervals: ratingIntervalsOn(getServerType(), s.personalRatingIntervals),
-      canAddToCollection: COLLECTION_ITEM_TYPES.indexOf(t) >= 0,
+      canAddToCollection: mayCollect(t),
       canChangeArtwork: admin && ARTWORK_TYPES.indexOf(t) >= 0,
       canIdentify: admin && IDENTIFIABLE_TYPES.indexOf(t) >= 0,
       canKeepAsComplete: Boolean(incomplete) && canKeepAsComplete(),
@@ -1612,7 +1615,7 @@ export default function Details(props) {
         supportsMediaSourceSelection: supportsSelection,
         hasTrailer: offersTrailer(it),
         showsPersonalRating: isRatableItemType(t) && getServerType() !== 'plex',
-        canAddToCollection: COLLECTION_ITEM_TYPES.indexOf(t) >= 0,
+        canAddToCollection: mayCollect(t),
         canChangeArtwork: Boolean(m.admin) && ARTWORK_TYPES.indexOf(t) >= 0,
         canIdentify: Boolean(m.admin) && IDENTIFIABLE_TYPES.indexOf(t) >= 0,
         canKeepAsComplete: false,
