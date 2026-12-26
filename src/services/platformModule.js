@@ -4,6 +4,9 @@ import {getPlatform} from '../platform';
 // see, so every platform is spelled out rather than built from a name. A platform it
 // doesn't know gets the webOS one, which runs in a plain browser.
 const LOADERS = {
+	discovery: {
+		vidaa: () => import('@moonfin/platform-vidaa/discovery')
+	},
 	storage: {
 		tizen: () => import('@moonfin/platform-tizen/storage'),
 		webos: () => import('@moonfin/platform-webos/storage'),
@@ -51,5 +54,6 @@ const LOADERS = {
 export const resolvePlatformModule = (name) => {
 	const loaders = LOADERS[name];
 	if (!loaders) return Promise.reject(new Error(`No platform module named ${name}`));
-	return (loaders[getPlatform()] || loaders.webos)();
+	const load = loaders[getPlatform()] || loaders.webos;
+	return load ? load() : Promise.reject(new Error('Unsupported platform module: ' + name));
 };
