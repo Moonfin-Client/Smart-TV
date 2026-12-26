@@ -1290,5 +1290,13 @@
     "Born {date}": "Geboren {date}",
     "Died {date}": "Overleden {date}",
     "Age {age}": "Leeftijd {age}",
-    "Track {number}": "Nummer {number}"
+    "Track {number}": "Nummer {number}",
+    "This account isn't available right now.": "Dit account is momenteel niet beschikbaar.",
+    "{name}'s account isn't available right now.": "Het account van {name} is momenteel niet beschikbaar.",
+    "Time's up": "De tijd is om",
+    "You can use it again on {day} at {time}.": "Je kunt het {day} om {time} weer gebruiken.",
+    "You can use it again today at {time}.": "Je kunt het vandaag om {time} weer gebruiken.",
+    "You can use it again tomorrow at {time}.": "Je kunt het morgen om {time} weer gebruiken.",
+    "Or scan this with a phone that's signed in to your server": "Of scan dit met een telefoon die is ingelogd op je server",
+    "Signing in...": "Inloggen…"
 }
