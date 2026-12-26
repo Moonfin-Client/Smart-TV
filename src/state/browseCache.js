@@ -4,6 +4,7 @@
 // goes through setCacheStorage() (services/storage.js, set by Home, swapped by the check).
 
 import { isKidsMode } from '../utils/kidsMode.js'
+import { homeRowsKey } from './homeRows.js'
 
 // Bumped whenever a card needs a field the cache used to drop, so rows saved under the old shape
 // are fetched again rather than restored with gaps.
@@ -38,27 +39,13 @@ export const featuredConfigKey = (s = {}) =>
     s.syncProfile || null,
   ])
 
-// The recent rows come out per library or merged by type, and Recently Released holds series,
-// seasons or episodes, so rows stored for one of those mustn't answer for another. shortcut: no
-// merged libraries term since Home reads one server, add one when Home reads merged libraries.
-// Cards hidden on this device leave Continue Watching and Next Up, so rows stored before a hide
-// mustn't answer after it.
-const hiddenTerm = (s) => {
-  const lists = [s.hiddenContinueWatchingItems, s.hiddenNextUpSeries].map((v) => (v && typeof v === 'object' ? JSON.stringify(v) : v || ''))
-  if (!lists[0] && !lists[1]) return ''
+// Cached rows only answer for the row settings they were built from, so turning a row on or hiding a
+// card reads them again. Hashed, so the hidden lists and the TMDB key aren't stored a second time.
+export const rowConfigKey = () => {
   let hash = 5381
-  const text = lists.join('|')
+  const text = homeRowsKey()
   for (let i = 0; i < text.length; i++) hash = ((hash * 33) ^ text.charCodeAt(i)) >>> 0
-  return `:hidden-${hash.toString(36)}`
-}
-export const rowConfigKey = (s) => {
-  const released = s.recentlyReleasedSeriesType
-  return (
-    (s.mergeRecentRowsByType ? 'merged-recent' : 'per-library') +
-    (released && released !== 'series' ? `:${released}` : '') +
-    (s.hideWatchedInRecentRows === true ? ':hide-watched' : '') +
-    hiddenTerm(s)
-  )
+  return `rows-${hash.toString(36)}`
 }
 
 // Rows that answer to a setting are rebuilt on every load rather than read back from either cache.
@@ -85,11 +72,12 @@ export const setCacheStorage = (impl) => {
 // everything.
 export const memoryCache = {
   rowData: null,
+  // The sections those rows cover, empty ones included. The rest haven't loaded yet.
+  loadedSections: null,
   libraries: null,
   featuredItems: null,
   timestamp: null,
-  // Which shape of the recent rows these were built for, since a cache of per library rows says
-  // nothing about the merged ones and the other way round.
+  // The row settings these were built from.
   rowConfigKey: null,
   // The media bar settings the shown items were drawn for. A set drawn for other settings replaces them.
   featuredConfigKey: null,
@@ -109,6 +97,7 @@ export const memoryCache = {
 // A refresh keeps the media bar unless the caller asks for it, or an account change clears everything.
 export const clearMemoryCache = ({ keepFeatured = false } = {}) => {
   memoryCache.rowData = null
+  memoryCache.loadedSections = null
   memoryCache.libraries = null
   memoryCache.timestamp = null
   memoryCache.rowConfigKey = null
@@ -245,6 +234,7 @@ const cacheSignature = (rowData) =>
 
 let saveTimer = null
 let lastSignature = null
+let lastRowKey = null
 
 export const cancelPendingCacheSave = () => {
   if (saveTimer) {
@@ -256,12 +246,17 @@ export const cancelPendingCacheSave = () => {
 // Rows settle in bursts as each loader finishes, so the write waits for them to stop rather than
 // running once per burst.
 export const saveBrowseCache = (rowData, libraries, featuredItems, { serverUrl, userId }) => {
-  const signature = cacheSignature(rowData)
-  if (signature === lastSignature) return
   // Read now, since a draw or a load that lands before the write runs would otherwise save its key
   // with these items.
   const featuredConfigKey = memoryCache.featuredConfigKey
   const rowConfigKey = memoryCache.rowConfigKey
+  const loadedSections = memoryCache.loadedSections || []
+  // The key counts too. The same rows under new settings have to replace the first few saved for them. A refresh
+  // clears the key without changing the settings, so the same rows don't replace a copy that still has it.
+  if (rowConfigKey) lastRowKey = rowConfigKey
+  const covered = `${loadedSections.join()}|${cacheSignature(rowData)}`
+  const signature = `${rowConfigKey}|${covered}`
+  if (`${lastRowKey}|${covered}` === lastSignature) return cancelPendingCacheSave()
 
   cancelPendingCacheSave()
   saveTimer = setTimeout(async () => {
@@ -271,6 +266,7 @@ export const saveBrowseCache = (rowData, libraries, featuredItems, { serverUrl, 
         // A row's reader can't be stored, so a row read back from storage can't page until Home
         // loads it again.
         rowData: rowData.map((row) => ({ ...row, readHead: undefined, hasMore: false, items: row.items.map(stripItemForCache) })),
+        loadedSections,
         libraries,
         featuredItems,
         timestamp: Date.now(),
