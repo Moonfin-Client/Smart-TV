@@ -19,7 +19,7 @@ import * as connectionPool from '../../services/connectionPool.js'
 import { getActiveParentalFilter } from '../../services/parentalControls.js'
 import { withoutBlocked } from '../../utils/parentalFilter.js'
 import { BATCH, createSparse, isRangeLoaded, missingBatches, placePage, unloadDistant } from './sparsePages.js'
-import { getBackdropId, getImageUrl, getPrimaryImageId } from '../../utils/helpers.js'
+import { getBackdropId, getBackdropTag, getImageUrl, getPrimaryImageId, getPrimaryImageTag } from '../../utils/helpers.js'
 import { routeForItem } from '../../state/libraryRoutes.js'
 import { menuHold } from '../../ui/components/modals/menuHold.js'
 import * as settings from '../../state/settings.js'
@@ -150,7 +150,7 @@ export default function GenreBrowse(props) {
       if (reset && !my.backdropSet && !settings.get('hideBackdropsInLibraries')) {
         const first = shown.find((it) => getBackdropId(it))
         if (first) {
-          st.backdrop = getImageUrl(first._serverUrl || getServerUrl(), getBackdropId(first), 'Backdrop', { maxWidth: 1920, quality: 100 })
+          st.backdrop = getImageUrl(first._serverUrl || getServerUrl(), getBackdropId(first), 'Backdrop', { maxWidth: 1920, quality: 100, tag: getBackdropTag(first) })
           my.backdropSet = true
         }
       }
@@ -190,7 +190,7 @@ export default function GenreBrowse(props) {
     const title = fitText(it.Name || '', 16, 'medium', 171)
     const year = it.ProductionYear ? String(it.ProductionYear) : ''
     return {
-      key: it.Id + '-' + i, idx: i, image: id ? getImageUrl(it._serverUrl || getServerUrl(), id, 'Primary', { maxHeight: 300, quality: 80 }) : '',
+      key: it.Id + '-' + i, idx: i, image: id ? getImageUrl(it._serverUrl || getServerUrl(), id, 'Primary', { maxHeight: 300, quality: 80, tag: getPrimaryImageTag(it) }) : '',
       icon: 'lib_movie', title, titleFont: fontFor(title, 'medium'), subtitle: year, subtitleFont: uiFont(),
       fav: false, played: !!(it.UserData && it.UserData.Played), clip: null, raw: it,
     }
@@ -288,7 +288,7 @@ export default function GenreBrowse(props) {
     if (!id || settings.get('hideBackdropsInLibraries')) return
     clearTimeout(backdropTimer)
     backdropTimer = setTimeout(() => {
-      st.backdrop = getImageUrl(it._serverUrl || getServerUrl(), id, 'Backdrop', { maxWidth: 1280, quality: 80 })
+      st.backdrop = getImageUrl(it._serverUrl || getServerUrl(), id, 'Backdrop', { maxWidth: 1280, quality: 80, tag: getBackdropTag(it) })
     }, 300)
   }
   const onGridSelect = (card) => {
