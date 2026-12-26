@@ -1253,14 +1253,14 @@ export default function Details(props) {
   // Identify, artwork and Seerr's sheets change what this page shows, so it loads that again.
   // Identify can move the item to a new id, which opens as its own page.
   const onItemRefreshed = (newId) => {
-    if (m.actTarget) return dropPick()
+    if (m.actTarget) return dropPick(m.actTarget.Id)
     if (newId && newId !== props.id) return router.to(`/details/${newId}`, detailsData(props.server))
     start()
   }
   // A pick that was changed or deleted is read again, along with the show's seasons and episodes.
-  const dropPick = () => {
-    delete m.picks[m.actTarget.Id]
-    m.actTarget = null
+  const dropPick = (id) => {
+    delete m.picks[id]
+    if (m.actTarget?.Id === id) m.actTarget = null
     reloadEpisodes(m.item)
     paint()
   }
@@ -1411,9 +1411,9 @@ export default function Details(props) {
     if (choice.local) playItem(choice.local, false)
     else router.to(`/trailer/${choice.videoId}`, { videoId: choice.videoId, title: m.item.Name || '' })
   }
-  const onDeleted = () => {
+  const onDeleted = (pickId) => {
+    if (pickId) return dropPick(pickId)
     if (!isActive()) return
-    if (m.actTarget) return dropPick()
     if (props.quickLook) return props.onQuickLookClose && props.onQuickLookClose()
     router.back()
   }

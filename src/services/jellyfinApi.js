@@ -550,11 +550,6 @@ export const sessionGuard = () => {
 	return () => url === currentServer && user === currentUser && token === accessToken && type === serverType;
 };
 
-const deleteItemVia = (send) => async (itemId) => {
-	if (!canRejectRedirects()) throw new Error('Cannot prevent item deletion redirects');
-	return send(`/Items/${itemId}`, {method: 'DELETE', redirect: 'error'});
-};
-
 const refreshItemVia = (send) => (itemId, {recursive, replaceAllMetadata, replaceAllImages} = {}) => {
 	const params = [];
 	if (recursive != null) params.push(`Recursive=${recursive}`);
@@ -993,7 +988,10 @@ export const api = {
 
 	refreshItem: refreshItemVia(request),
 
-	deleteItem: deleteItemVia(request),
+	deleteItem: async (itemId) => {
+		if (!canRejectRedirects()) throw new Error('Cannot prevent item deletion redirects');
+		return request(`/Items/${itemId}`, {method: 'DELETE', redirect: 'error'});
+	},
 
 	getMediaStreams: (itemId) =>
 		request(`/Items/${itemId}?Fields=MediaStreams`),
@@ -1179,7 +1177,10 @@ export const createApiForServer = (serverUrl, token, userId, serverTypeOverride 
 
 	if (serverTypeOverride === 'plex' || isPlexServer(url)) {
 		registerPlexServer(url, token);
-		return plexApiFor(() => url, () => token, () => userId);
+		const client = plexApiFor(() => url, () => token, () => userId);
+		// As on Jellyfin, only the signed-in client can delete an entire item.
+		delete client.deleteItem;
+		return client;
 	}
 
 	// The token may have rotated since it was saved, and the session it belonged to still knows it. One api per server,
@@ -1220,7 +1221,6 @@ export const createApiForServer = (serverUrl, token, userId, serverTypeOverride 
 			const authHeader = getServerAuthHeader();
 			response = await fetchWithTimeout(requestUrl, {
 				method: options.method || 'GET',
-				redirect: options.redirect,
 				headers: {
 					'Authorization': authHeader,
 					...legacyAuthHeader(serverTypeOverride, authHeader),
@@ -1506,8 +1506,6 @@ export const createApiForServer = (serverUrl, token, userId, serverTypeOverride 
 		applyRemoteSearchResult: applyRemoteSearchResultVia(serverRequest),
 
 		refreshItem: refreshItemVia(serverRequest),
-
-		deleteItem: deleteItemVia(serverRequest),
 
 		getRemoteImages: (itemId, imageType) =>
 			serverRequest(`/Items/${itemId}/RemoteImages?Type=${imageType}&IncludeAllLanguages=true`),

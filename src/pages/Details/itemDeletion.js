@@ -5,7 +5,7 @@ import { isPlexServer } from '../../utils/plexUrls.js'
 // A saved browsing account can be offered for sign-in. Even an identical
 // username on two servers does not authorize a delete on the other one.
 const targetFor = ({ api: client, srv, token }, item) => {
-  if (!item.CanDelete || !item.Id || !srv || !token || typeof client.deleteItem !== 'function') return null
+  if (!item.CanDelete || !item.Id || !srv || !token || !client) return null
   const local = srv === getServerUrl()
   const type = local ? getServerType() : item._serverType || 'jellyfin'
   if (!canRejectRedirects(type) || type === 'silo' || (type === 'plex' && !local)) return null
@@ -17,7 +17,8 @@ const targetFor = ({ api: client, srv, token }, item) => {
   }
   if (local) {
     if (token !== getApiKey() || !getUserId() || (item._serverUserId && item._serverUserId !== getUserId())) return null
-    return { client }
+    // Only the signed-in client can delete, after matching the item's origin.
+    return typeof api.deleteItem === 'function' ? { remove: api.deleteItem } : null
   }
   const store = getStore()
   if (!store.authenticated || store.userId !== getUserId() || !item._serverId) return null
@@ -49,10 +50,12 @@ export const deleteAction = (page, item, onDeleted, switchUser) => {
   }
   return {
     remove: async () => {
-      if (!sameSession() || targetFor(target, source)?.client !== client) throw new Error('Cannot confirm the original account')
-      await client.deleteItem(source.Id)
-      // A later page or Marquee pick must not be closed by this item's reply.
-      if (samePage() && sameSession()) onDeleted()
+      if (!sameSession() || targetFor(target, source)?.remove !== original.remove) throw new Error('Cannot confirm the original account')
+      await original.remove(source.Id)
+      if (!sameSession() || page.gen !== gen) return
+      // A pick still needs eviction when a different pick has taken focus.
+      if (actTarget) onDeleted(source.Id)
+      else if (!page.actTarget) onDeleted()
     },
   }
 }

@@ -51,6 +51,7 @@ assert.equal(deleteAction(page, { ...item, _serverAccessToken: 'another-token' }
 assert.equal(deleteAction(local, item), null)
 assert.equal(deleteAction(page, { ...item, _serverType: 'plex' }), null)
 assert.equal(deleteAction(page, { ...item, _serverType: 'silo' }), null)
+assert.equal(page.api.deleteItem, undefined)
 const prompt = deleteAction(page, item, onDeleted, switchUser)
 assert.equal(prompt.remove, undefined)
 assert.equal(prompt.serverName, 'Other')
@@ -77,7 +78,6 @@ globalThis.Request = (await import('whatwg-fetch')).Request
 assert.ok(!canDeleteItem(page, item))
 assert.ok(!canDeleteItem(local, plain))
 await assert.rejects(api.deleteItem(item.Id), /redirect/)
-await assert.rejects(page.api.deleteItem(item.Id), /redirect/)
 setServerType('plex')
 assert.ok(!canDeleteItem(local, plain))
 await assert.rejects(api.deleteItem(item.Id), /redirect/)
@@ -134,6 +134,13 @@ for (const change of [
   signIn(active, 'viewer', 'active-token')
 }
 switchDuringRead = null
+// A tagged Plex item can still be deleted by its signed-in owner, never by the browsing client.
+const tagged = { ...plain, _serverType: 'plex', _serverUrl: active, _serverUserId: 'viewer', _serverAccessToken: local.token }
+const plexPage = { ...local, api: getApiForItem(tagged) }
+assert.equal(plexPage.api.deleteItem, undefined)
+assert.equal(deleteAction(plexPage, { ...tagged, _serverUserId: 'other' }), null)
+await deleteAction(plexPage, tagged, () => {}).remove()
+assert.deepEqual(calls.splice(0), [lookup, ['DELETE', '/library/metadata/shared-id']])
 for (const [kind, path] of [['movie', '/library/metadata'], ['playlist', '/playlists'], ['collection', '/library/collections']]) {
   plexType = kind
   await deleteAction(local, plain, () => {}).remove()
@@ -177,6 +184,16 @@ page.actTarget = { Id: 'new-pick' }
 await pick.remove()
 assert.deepEqual(calls.splice(0), [expected])
 assert.equal(closed, 3)
+
+// Marquee must reconcile the deleted episode, never the next selection.
+page.actTarget = item
+const deleted = []
+const pendingPick = deleteAction(page, item, (id) => deleted.push(id)).remove()
+page.actTarget = { Id: 'next-pick' }
+await pendingPick
+assert.deepEqual(calls.splice(0), [expected])
+assert.deepEqual(deleted, [item.Id])
+assert.equal(page.actTarget.Id, 'next-pick')
 
 setAuth('other-viewer', account.accessToken)
 await assert.rejects(remove)

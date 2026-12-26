@@ -474,17 +474,19 @@ export default function Recordings(props) {
       if (st.zone === 'rails') st.zone = 'lost'
     })
     my.sel = null
-    if (root) root.setFocus()
+    if (root && active()) root.setFocus()
   }
   const deleteRecording = async (item) => {
     if (!sameSession() || !active()) throw new Error('Cannot confirm the original recording account')
+    const popup = my.sel
     await api.deleteItem(item.Id)
-    if (!sameSession() || !active()) return
+    // Play can cover this page while the delete is pending. Back reuses its rows.
+    if (!sameSession()) return
     Object.keys(my.rows).forEach((k) => {
       my.rows[k] = my.rows[k].filter((r) => r.Id !== item.Id)
     })
     my.myItems = my.myItems.filter((r) => r.Id !== item.Id)
-    closePopup()
+    if (my.sel === popup) closePopup()
     build()
   }
   const cancelTimer = async (item) => {
