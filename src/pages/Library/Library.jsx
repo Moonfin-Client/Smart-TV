@@ -34,7 +34,7 @@ import { readSharedTitles, readsEveryTitle } from '../../services/mergedTitleRea
 import { getFromStorage, saveToStorage } from '../../services/storage.js'
 import { withoutBlockedItems } from '../../services/parentalControls.js'
 import * as userDataSync from '../../services/userDataSync.js'
-import { getImageUrl, getPrimaryImageId } from '../../utils/helpers.js'
+import { getImageUrl, getPrimaryImageId, getPrimaryImageTag } from '../../utils/helpers.js'
 import { showsVideoBadge, videoBadgeDuration } from '../../utils/videoCardBadge.js'
 import { foldForSearch } from '../../utils/accentFolding.js'
 import { formatInlineTitle } from '../../utils/originalTitle.js'
@@ -793,18 +793,21 @@ export default function Library(props) {
     const server = it._serverUrl || my.server
     let id = getPrimaryImageId(it)
     let type = 'Primary'
+    let tag = getPrimaryImageTag(it)
     if (f.imageType === 'thumbnail' && it.ImageTags && it.ImageTags.Thumb) {
       id = it.Id
       type = 'Thumb'
+      tag = it.ImageTags.Thumb
     } else if (f.imageType === 'banner') {
       // Cropping a portrait poster down to a banner loses the most, so it comes last.
       const wide = ['Banner', 'Backdrop', 'Thumb'].find((t) => (t === 'Backdrop' ? it.BackdropImageTags && it.BackdropImageTags.length : it.ImageTags && it.ImageTags[t]))
       if (wide) {
         id = it.Id
         type = wide
+        tag = wide === 'Backdrop' ? it.BackdropImageTags[0] : it.ImageTags[wide]
       }
     }
-    const opts = f.imageType === 'banner' ? { maxWidth: my.metrics.bannerWidth, quality: 70 } : { maxHeight: 300, quality: 70 }
+    const opts = f.imageType === 'banner' ? { maxWidth: my.metrics.bannerWidth, quality: 70, tag } : { maxHeight: 300, quality: 70, tag }
     const ud = it.UserData || {}
     const clip = showsVideoBadge(it) ? videoBadgeDuration(it) : null
     return {
