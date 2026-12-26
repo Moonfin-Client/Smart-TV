@@ -64,7 +64,7 @@ const catalogue = (p) => {
     { id: 'goToSeries', icon: 'series', label: $L('Go to Series'), when: offersGoToSeries(p) },
     { id: 'playlist', icon: 'playlist', label: $L('Add to Playlist'), when: !isPerson && !isSiloServer(p.serverUrl) },
     { id: 'collection', icon: 'collection', label: $L('Add to Collection'), when: p.canAddToCollection },
-    { id: 'deleteFiles', icon: 'delete', label: $L('Delete'), when: !!it.CanDelete },
+    { id: 'deleteFiles', icon: 'delete', label: $L('Delete'), when: !!it.CanDelete && !isSiloServer(p.serverUrl) },
     { id: 'artwork', icon: 'artwork', label: $L('Change Artwork'), when: p.canChangeArtwork },
     { id: 'seerrWatchlist', icon: sr.onWatchlist ? 'watchlistOn' : 'watchlist', label: sr.onWatchlist ? $L('On Watchlist') : $L('Add to Watchlist'), active: sr.onWatchlist, when: sr.showsWatchlist },
     { id: 'seerrReportIssue', icon: 'reportIssue', label: $L('Report Issue'), when: sr.showsReportIssue },

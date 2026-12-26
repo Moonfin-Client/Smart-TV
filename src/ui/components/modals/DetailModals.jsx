@@ -54,7 +54,7 @@ import { formatFileSize } from '../../../utils/formatFileSize.js'
 
 // Every dialog the details screen opens. Only the open one is mounted. The page calls open*() on
 // the handle this gives `ref` and hears back through `page` (onTracksPicked, onSubtitleAdded,
-// onRated, onDeleted, onMoreAction, onItemRefreshed, onSeerrRefresh, onModalClosed and others).
+// onRated, onMoreAction, onItemRefreshed, onSeerrRefresh, onModalClosed and others).
 const describeError = (err) => {
   const status = err && err.status
   if (status === 401) return 'Unauthorized'
@@ -656,13 +656,16 @@ export default function DetailModals(props) {
   // A Live TV recording other users also own asks with the shared warning in place of the usual question.
   h.openDelete = async (item, remove) => {
     const n = item.Name || ''
-    const others = !item.IsFolder && ownersCoverServer(item._serverUrl) ? await freshOtherOwners('item', item.Id) : []
+    const remote = !ownersCoverServer(item._serverUrl)
+    const others = !item.IsFolder && !remote ? await freshOtherOwners('item', item.Id) : []
     if (!alive) return
-    const shared = others.length > 0
+    // A finished recording can look like a movie or episode. The local owner cache
+    // cannot tell who shares a remote recording, so keep the explicit warning.
+    const shared = others.length > 0 || (remote && !item.IsFolder && item._serverType !== 'plex')
     show('dialog', {
       dialog: {
         kind: 'confirm', title: $L('Delete Item?'), initial: 'cancel', toggle: true,
-        message: shared
+        message: others.length
           ? sharedDeleteText(others)
           : n ? $L('Are you sure you want to permanently delete "{itemName}"?').replace('{itemName}', n) : $L('Are you sure you want to permanently delete this item?'),
         buttons: [{ id: 'cancel', label: shared ? $L('Keep') : $L('Cancel') }, { id: 'delete', label: shared ? $L('Delete for Everyone') : $L('Delete'), danger: true }],
@@ -672,7 +675,6 @@ export default function DetailModals(props) {
         if (id !== 'delete') return
         try {
           await remove()
-          p.onDeleted()
         } catch (e) {
           toast($L('Failed to delete item'))
         }

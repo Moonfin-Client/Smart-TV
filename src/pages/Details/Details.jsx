@@ -1193,7 +1193,7 @@ export default function Details(props) {
     else if (id === 'personalRating') modal('openRating', it, normalizeRatingStyle(settings().personalRatingStyle), ratingIntervalsOn(getServerType(), settings().personalRatingIntervals))
     else if (id === 'playlist') modal('openAddTo', 'playlist', it)
     else if (id === 'collection') modal('openAddTo', 'collection', it)
-    else if (id === 'deleteFiles') modal('openDelete', it, deleteAction(m, it))
+    else if (id === 'deleteFiles') modal('openDelete', it, deleteAction(m, it, onDeleted))
     else if (id === 'artwork') modal('openArtwork', it)
     else if (id === 'admin') modal('openIdentify', it)
     else if (id === 'more') modal('openMore', m.behind)
@@ -1411,6 +1411,7 @@ export default function Details(props) {
     else router.to(`/trailer/${choice.videoId}`, { videoId: choice.videoId, title: m.item.Name || '' })
   }
   const onDeleted = () => {
+    if (!isActive()) return
     if (m.actTarget) return dropPick()
     if (props.quickLook) return props.onQuickLookClose && props.onQuickLookClose()
     router.back()
@@ -1742,7 +1743,6 @@ export default function Details(props) {
       h.item = { ...h.item, UserData: { ...h.item.UserData, ...patch } }
       paint()
     },
-    onDeleted,
     openFullPage,
     onPill,
     // A style's own More menu, with the buttons its toolbar left out, and the stage it's centered in

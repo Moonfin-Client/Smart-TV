@@ -21,6 +21,7 @@ const origin = 'https://origin.test/media'
 const calls = []
 let status = 204
 globalThis.fetch = async (url, options) => {
+  if (options.method === 'POST' && url.endsWith('/Sessions/Capabilities/Full')) return new Response(null, { status: 204 })
   assert.equal(options.redirect, 'error')
   calls.push([options.method, url, options.headers.Authorization.includes('origin-token')])
   return new Response(null, { status })
@@ -28,27 +29,51 @@ globalThis.fetch = async (url, options) => {
 setAuth('viewer', 'active-token')
 setServer(active)
 const item = { Id: 'shared-id', _serverUrl: origin, _serverAccessToken: 'origin-token', _serverUserId: 'viewer' }
-const page = { api: getApiForItem(item), srv: origin, token: item._serverAccessToken }
+const page = { api: getApiForItem(item), srv: origin, token: item._serverAccessToken, gen: 1 }
+let closed = 0
+const onDeleted = () => closed++
 await assert.rejects(deleteAction(page, { ...item, _serverUrl: active }))
 await assert.rejects(deleteAction(page, { ...item, _serverAccessToken: 'another-token' }))
-const remove = deleteAction(page, item)
-// Reusing the page while confirmation is open must not retarget the pending action.
-page.api = api
-page.srv = active
+const remove = deleteAction(page, item, onDeleted)
 const expected = ['DELETE', origin + '/Items/shared-id', true]
 await remove()
 assert.deepEqual(calls.splice(0), [expected])
+assert.equal(closed, 1)
+const remote = { ...page }
+// Reusing the page while confirmation is open must not retarget the pending action.
+page.api = api
+page.srv = active
+page.gen++
+await remove()
+assert.deepEqual(calls.splice(0), [expected])
+assert.equal(closed, 1)
+const pick = deleteAction(remote, item, onDeleted)
+remote.actTarget = { Id: 'new-pick' }
+await pick()
+assert.deepEqual(calls.splice(0), [expected])
+assert.equal(closed, 1)
 status = 404
 await assert.rejects(remove, { status: 404 })
 assert.deepEqual(calls.splice(0), [expected])
 
 status = 204
 const local = { api, srv: active, token: 'active-token' }
-const removeLocal = deleteAction(local, { Id: item.Id })
+const removeLocal = deleteAction(local, { Id: item.Id }, onDeleted)
 await removeLocal()
 assert.deepEqual(calls.splice(0), [['DELETE', active + '/Items/shared-id', false]])
 await assert.rejects(deleteAction(local, { Id: item.Id, _serverUrl: origin }))
+assert.equal(closed, 2)
+
+// The captured origin client still has its original credentials when the active viewer changes.
+const pending = deleteAction(remote, item, onDeleted)
+setAuth('other-viewer', 'active-token')
+await assert.rejects(pending)
+setAuth('viewer', 'replacement-token')
+await assert.rejects(pending)
+setAuth('viewer', 'active-token')
 setServer(origin)
+await assert.rejects(pending)
 await assert.rejects(removeLocal)
+assert.equal(closed, 2)
 assert.deepEqual(calls, [])
 console.log('itemDeletion ok')
