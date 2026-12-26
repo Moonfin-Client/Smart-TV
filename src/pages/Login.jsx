@@ -631,9 +631,10 @@ export default function Login(props) {
             multiServerManager.updateServer(savedPlex.serverId, { url, candidateAddresses }).catch(() => {})
           }
         }
-        // An existing LAN login must not hide a newly advertised HTTPS address.
-        if (saved.includes(normalizeServerBaseUrl(f.published || f.address).toLowerCase()) ||
-            (!f.published && s.discoveryReport && s.uniqueServers.some((entry) => entry.serverId === f.id))) return false
+        // The same server can be reached over LAN and HTTPS. A saved login for
+        // one address should still let the user choose the other.
+        const known = (url) => saved.includes(normalizeServerBaseUrl(url).toLowerCase())
+        if (known(f.address) && (!f.published || known(f.published))) return false
         s.discovered = s.discovered.concat([f])
       },
       onDone: () => {
@@ -743,6 +744,7 @@ export default function Login(props) {
       : saved.serverType || 'jellyfin'
     if (gone || turn !== opened) return
     const target = { ...saved, serverType }
+    if (saved.serverId && target.url !== store.serverUrl) suspendSession()
     jellyfinApi.setServer(target.url)
     jellyfinApi.setServerType(target.serverType)
     batch(() => {
@@ -923,10 +925,20 @@ export default function Login(props) {
   // Keep the original account in memory while trying other addresses. Its
   // token can only be restored after resumeServer switches back to its URL.
   let suspendedSession
+  const suspendSession = (anonymous = false) => {
+    if (isAdding() && store.authenticated && !suspendedSession && jellyfinApi.getUserId() === store.userId) {
+      suspendedSession = { url: store.serverUrl, userId: store.userId, token: jellyfinApi.getApiKey() }
+    } else if (!anonymous) return
+    jellyfinApi.setServerType('jellyfin')
+    jellyfinApi.setAuth(null, null)
+  }
   const connectTo = async (input, { inDialog = false, expectedId } = {}) => {
     s.isConnecting = true
     if (inDialog) s.dialogError = null
     else s.error = ''
+    // A manually entered address is probed through the shared client. The
+    // advertised address uses an anonymous request until its ID is verified.
+    if (!expectedId) suspendSession()
     const result = await probeServer(input, expectedId)
     if (gone) return
     // Only Jellyfin, Emby and Silo answer that probe, so a Plex server goes to its plex.tv sign-in.
@@ -951,13 +963,7 @@ export default function Login(props) {
       focusLater('add-continue-btn')
       return
     }
-    if (expectedId) {
-      if (isAdding() && store.authenticated && !suspendedSession && jellyfinApi.getUserId() === store.userId) {
-        suspendedSession = { url: store.serverUrl, userId: store.userId, token: jellyfinApi.getApiKey() }
-      }
-      jellyfinApi.setServerType('jellyfin')
-      jellyfinApi.setAuth(null, null)
-    }
+    if (expectedId) suspendSession(true)
     openServer(result.server)
   }
 
