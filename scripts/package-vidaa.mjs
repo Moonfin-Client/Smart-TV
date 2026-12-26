@@ -40,6 +40,9 @@ const versionFile = join(dist, vidaaVersionFile)
 if (!existsSync(versionFile) || readFileSync(versionFile, 'utf8').trim() !== version) {
   throw new Error(`expected VIDAA Web build ${version} in ${dist}; run npm run build:vidaa`)
 }
+if (readFileSync(join(dist, 'index.html'), 'utf8').includes('window.__moonfinBundle="legacy"')) {
+  throw new Error('Cannot package the VidaApp entry for opkg. Run npm run build:vidaa')
+}
 
 const listFiles = (dir) => readdirSync(dir, { withFileTypes: true, recursive: true })
   .filter((e) => e.isFile())

@@ -72,6 +72,12 @@ try {
   const stale = spawnSync(process.execPath, args, {encoding: 'utf8'})
   assert.notEqual(stale.status, 0)
   assert.ok(stale.stderr.includes(`expected VIDAA Web build ${version}`))
+
+  writeFileSync(versionFile, version + '\n')
+  writeFileSync(join(temp, 'dist', 'index.html'), '<script>window.__moonfinBundle="legacy"</script>' + entry)
+  const vidaapp = spawnSync(process.execPath, args, {encoding: 'utf8'})
+  assert.notEqual(vidaapp.status, 0)
+  assert.ok(vidaapp.stderr.includes('Cannot package the VidaApp entry for opkg'))
 } finally {
   rmSync(temp, {recursive: true, force: true})
 }
