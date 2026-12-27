@@ -43,7 +43,7 @@ import { freshOtherOwners, ownersCoverServer, sharedDeleteText } from '../../../
 import * as settings from '../../../state/settings.js'
 import { browseRefresh } from '../../../state/browseCache.js'
 import { parseHiddenMap } from '../../../state/homeRows.js'
-import { router } from '../../../app/router.js'
+import { current, router } from '../../../app/router.js'
 import { detailsData } from '../../../state/libraryRoutes.js'
 import { collectionSortOptions } from '../../../pages/Details/nouveau/nouveauCollectionSort.js'
 import { TRANSCODE_QUALITIES } from '../../../pages/Details/detailsMedia.js'
@@ -124,6 +124,7 @@ export default function DetailModals(props) {
   let naming = null
   let subCtx = null
   let alive = true
+  let askingTrailers = false
   onCleanup(() => (alive = false))
 
   const focusActive = () => {
@@ -493,9 +494,14 @@ export default function DetailModals(props) {
   }
 
   // The server's trailers first, then YouTube's. One plays straight away, more open TrailerPicker.
+  // Presses while the server is asked don't open it again, and an answer that comes once another page is up is dropped.
   h.openTrailer = async (item) => {
+    if (askingTrailers) return
+    askingTrailers = true
+    const from = current()
     const choices = await loadTrailerChoices(item).catch(() => [])
-    if (!alive) return
+    askingTrailers = false
+    if (!alive || current() !== from) return
     if (!choices.length) {
       toast($L('This item could not be played.'))
       return
