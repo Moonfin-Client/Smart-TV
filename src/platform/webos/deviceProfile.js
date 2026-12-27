@@ -225,9 +225,10 @@ export const getDtsContainerSupport = (webosVersion, rawEdidType = null) => {
 		};
 	}
 	// LG's 2020 and 2021 sets (webOS 5 and 6) dropped DTS although the docs still list it in MKV, so
-	// there the engine's answer decides (an LG C1 plays the picture of a DTS MKV with no sound).
+	// there the engine's answer decides (an LG C1 plays the picture of a DTS MKV with no sound). The
+	// engine says no on a rooted set that got DTS back as well, so the opt-in counts there too.
 	if (webosVersion >= 5) {
-		return { mkv: webosVersion >= 22 || canPlayDts(), mp4: false, ts: false, avi: false };
+		return { mkv: webosVersion >= 22 || canPlayDts() || isOptedIn('experimentalDts'), mp4: false, ts: false, avi: false };
 	}
 	return { mkv: true, mp4: false, ts: false, avi: true };
 };

@@ -283,8 +283,8 @@ const whenSyncCorrection = (ctx) => whenDriftCorrection(ctx) && ctx.settings.syn
 const whenMoonbaseParties = (ctx) => whenWatchParties(ctx) && ctx.watchParties?.moonbase === true;
 // TrueHD only reaches a receiver while something may bitstream, in auto and manual mode alike
 const whenTruehdOptIn = (ctx) => ctx.settings.audioPassthroughMode !== 'disabled' && !ctx.settings.downmixToStereo;
-// Older sets don't look at this: up to webOS 22 the version or the engine decides
-const whenDtsOptIn = (ctx) => whenTruehdOptIn(ctx) && ctx.capabilities?.webosVersion >= 23;
+// webOS 4 and 22 get DTS from the version alone, so there it would do nothing
+const whenDtsOptIn = (ctx) => whenTruehdOptIn(ctx) && ctx.capabilities?.webosVersion >= 5 && ctx.capabilities.webosVersion !== 22;
 const whenSubtitlesOn = (ctx) => ctx.settings.subtitleMode !== 'none';
 
 const countLabel = (count) => $L('{count} selected').replace('{count}', String(count));

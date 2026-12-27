@@ -1,6 +1,6 @@
 // Which containers get DTS offered by webOS version: LG's 2020 and 2021 sets (webOS 5 and 6) have no DTS although the
-// docs list it in MKV, so there the engine's answer decides. From webOS 23 the tv.model.edidType key decides, and the
-// opt-in stands in for it where the set refuses it.
+// docs list it in MKV, so there the engine's answer or the opt-in decides. From webOS 23 the tv.model.edidType key
+// decides, and the opt-in stands in for it where the set refuses it.
 //   node --conditions=browser src/platform/webos/dtsSupport.check.mjs
 import assert from 'node:assert/strict'
 import { registerHooks } from 'node:module'
@@ -37,9 +37,12 @@ assert.deepEqual(getDtsContainerSupport(26), none)
 // A rooted LG C2 on webOS 26 plays DTS but looks the same from here, so its owner can opt in (#860).
 globalThis.window = { localStorage: { getItem: (key) => (key === 'moonfin.experimentalDts' ? 'true' : null) } }
 assert.deepEqual(getDtsContainerSupport(26), all)
-// A set that lets the key be read is still believed, and older ones don't look at the opt-in.
+// A set that lets the key be read is still believed.
 assert.deepEqual(getDtsContainerSupport(26, 'TrueHD'), none)
-for (const v of [5, 6]) assert.deepEqual(getDtsContainerSupport(v), none, `webOS ${v}, opted in`)
+// On webOS 5 and 6 the opt-in brings back MKV, the one container LG lists there. The rest go by the version alone.
+for (const v of [5, 6]) assert.deepEqual(getDtsContainerSupport(v), { ...none, mkv: true }, `webOS ${v}, opted in`)
+assert.deepEqual(getDtsContainerSupport(22), { ...none, mkv: true })
+assert.deepEqual(getDtsContainerSupport(4), { ...none, mkv: true, avi: true })
 delete globalThis.window
 delete globalThis.document
 console.log('dtsSupport ok')
