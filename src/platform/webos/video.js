@@ -126,6 +126,7 @@ export const getPlayMethod = (mediaSource, capabilities, options = {}, passthrou
 	if (!mediaSource) return 'Transcode';
 
 	const rawContainer = (mediaSource.Container || '').toLowerCase();
+	const isStrm = rawContainer === 'strm';
 	const container = normalizeContainer(rawContainer);
 	const videoStream = mediaSource.MediaStreams?.find(s => s.Type === 'Video');
 
@@ -218,7 +219,7 @@ export const getPlayMethod = (mediaSource, capabilities, options = {}, passthrou
 	}
 
 	if(hdrOk && isDolbyVision){
-		if(rawContainer.includes("mkv") || rawContainer.includes("matroska")){
+		if(isStrm || rawContainer.includes("mkv") || rawContainer.includes("matroska")){
 			// Before webOS 25 Dolby Vision doesn't play from MKV
 			if(capabilities.webosVersion<25){
 				containerOk = false;
@@ -254,7 +255,9 @@ export const getPlayMethod = (mediaSource, capabilities, options = {}, passthrou
 
 	// DirectStream only remuxes, so audio the set can't play has to go to Transcode, where the
 	// server copies the video and converts only the audio, keeping HDR and Dolby Vision.
-	if (mediaSource.SupportsDirectStream && videoOk && audioOk && containerOk && hdrOk && bitrateOk) {
+	// STRM streams that cannot direct play should still go through Transcode unless the server gave a
+	// DirectStreamUrl: playback.js only retries Transcode for missing URLs, not bare DirectStream.
+	if (mediaSource.SupportsDirectStream && (!isStrm || !!mediaSource.DirectStreamUrl) && videoOk && audioOk && containerOk && hdrOk && bitrateOk) {
 		return 'DirectStream';
 	}
 

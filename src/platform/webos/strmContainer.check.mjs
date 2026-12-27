@@ -72,4 +72,24 @@ assert.equal(getPlayMethod(makeSource('mp4', 'eac3'), capabilities), 'DirectPlay
 assert.equal(getPlayMethod(makeSource('mkv', 'eac3'), capabilities), 'DirectPlay')
 assert.equal(getPlayMethod(makeSource('strm', 'eac3'), capabilities, { maxBitrate: 20000000 }), 'Transcode')
 
+// Older webOS (< 25) cannot decode Dolby Vision MKV directly: an STRM label must not bypass that guard.
+const dvSource = (container, extra = {}) => ({
+  ...makeSource(container, 'eac3', extra),
+  MediaStreams: [
+    { Type: 'Video', Codec: 'hevc', Width: 3840, Height: 2160, BitRate: 24617583, VideoRangeType: 'DOVI' },
+    { Type: 'Audio', Codec: 'eac3', Channels: 6 },
+  ],
+})
+assert.equal(getPlayMethod(dvSource('strm'), { ...capabilities, webosVersion: 22 }), 'Transcode')
+assert.equal(getPlayMethod(dvSource('strm'), { ...capabilities, webosVersion: 25 }), 'DirectPlay')
+assert.equal(getPlayMethod(dvSource('mp4'), { ...capabilities, webosVersion: 22 }), 'DirectPlay')
+// A non-DV HDR10 STRM on webOS 22 still direct plays.
+assert.equal(getPlayMethod(makeSource('strm', 'eac3'), { ...capabilities, webosVersion: 22 }), 'DirectPlay')
+
+// STRM without DirectStreamUrl must not take bare DirectStream (playback.js has no missing-URL retry for it).
+const dsNoUrl = makeSource('strm', 'eac3', { SupportsDirectPlay: false, SupportsDirectStream: true, DirectStreamUrl: null })
+assert.equal(getPlayMethod(dsNoUrl, capabilities), 'Transcode')
+const dsWithUrl = makeSource('strm', 'eac3', { SupportsDirectPlay: false, SupportsDirectStream: true, DirectStreamUrl: '/Videos/1/stream' })
+assert.equal(getPlayMethod(dsWithUrl, capabilities), 'DirectStream')
+
 console.log('strmContainer ok')
