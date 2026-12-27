@@ -2937,5 +2937,7 @@
     "Running now": "Ejecutando ahora",
     "Runtime & Seasons": "Duración y Temporadas",
     "Score": "Puntuación",
-    "Score bank": "Banco de puntuaciones"
+    "Score bank": "Banco de puntuaciones",
+    "Score earned": "Puntuación obtenida",
+    "{score} points": "{score} puntos"
 }
