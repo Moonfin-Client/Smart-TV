@@ -2084,5 +2084,11 @@
     "Ready": "Pasiruošęs",
     "Joining": "Jungiasi",
     "Rewatches": "Pakartotinai žiūrėta",
-    "Variety": "Įvairovė"
+    "Variety": "Įvairovė",
+    "Follow All rows": "Atkartoti visas eilutes",
+    "Follow All rows ({type})": "Atkartoti visas eilutes ({type})",
+    "Followed Series First": "Sekami serialai pirmiausia",
+    "You're set. Here's what else is in here.": "Viskas paruošta. Štai kas dar čia yra.",
+    "High Quality (1080p)": "Aukšta kokybė (1080p)",
+    "Low Quality (480p)": "Žema kokybė (480p)"
 }
