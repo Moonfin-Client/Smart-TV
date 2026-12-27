@@ -2098,5 +2098,9 @@
     "Lit tabs over the title, a ticket to play, and each part of the page behind its own tab.": "Šviečiantys skirtukai virš pavadinimo, bilieto formos paleidimo mygtukas ir atskiri skirtukai kiekvienai puslapio daliai.",
     "The title centered over a full screen backdrop, with everything else down the page.": "Pavadinimas per vidurį virš viso ekrano fono, o visa kita – žemiau puslapyje.",
     "Full-screen, with sections stacked instead of tabs.": "Viso ekrano vaizdas su skiltimis viena po kitos vietoj skirtukų.",
-    "Hero-first, with pop-up cards for cast and extras.": "Pirmiausia – pagrindinis vaizdas, o aktoriai ir priedai – iškylančiose kortelėse."
+    "Hero-first, with pop-up cards for cast and extras.": "Pirmiausia – pagrindinis vaizdas, o aktoriai ir priedai – iškylančiose kortelėse.",
+    "Cinematic, with tabs for cast and extras.": "Kinematografiškas, su skirtukais aktoriams ir priedams.",
+    "Everything centred in one stack.": "Viskas centruota vienoje krūvoje.",
+    "Larger cards with titles underneath.": "Didesnės kortelės su pavadinimais po jomis.",
+    "Compact. More rows on screen at once.": "Kompaktiškas. Daugiau eilučių ekrane vienu metu."
 }
