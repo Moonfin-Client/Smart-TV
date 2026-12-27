@@ -3596,5 +3596,9 @@
     "The server is converting the video to stay under the streaming limit.": "השרת ממיר את הווידאו כדי להישאר מתחת למגבלת ההזרמה.",
     "The server is converting the audio to stay under the streaming limit.": "השרת ממיר את השמע כדי להישאר מתחת למגבלת ההזרמה.",
     "The server is converting this file to stay under the streaming limit.": "השרת ממיר קובץ זה כדי להישאר מתחת למגבלת ההזרמה.",
-    "Still searching {sources}": "עדיין מחפש ב-{sources}"
+    "Still searching {sources}": "עדיין מחפש ב-{sources}",
+    "Used for music, books and playlists while {name}'s layout is on": "בשימוש עבור מוזיקה, ספרים ופלייליסטים כשהפריסה של {name} פעילה",
+    "Same episode (S{season}:E{episode})": "אותו פרק (S{season}E{episode})",
+    "S{season}:E{episode}": "ע{season} פ{episode}",
+    "Go to Season": "מעבר לעונה"
 }
