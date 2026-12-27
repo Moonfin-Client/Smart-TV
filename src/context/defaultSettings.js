@@ -5,6 +5,7 @@ export const defaultSettings = {
 	preferTranscode: false,
 	forceDirectPlay: false,
 	experimentalTruehd: false,
+	experimentalDts: false,
 	maxBitrate: 0,
 	audioLanguage: '',
 	subtitleLanguage: '',

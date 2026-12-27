@@ -471,10 +471,14 @@ const makeActions = (page, data) => {
         onSave: (picked) => settings.update({ calendarLibraryIds: picked }),
         returnFocusTo: 'setting-calendarLibraries',
       }),
-    // The Tizen and Xbox profiles keep what they detected, so the next playback only follows a
-    // new choice once that's thrown away.
+    // The device profiles keep what they detected, so the next playback only follows a new
+    // choice once that's thrown away.
     toggleExperimentalTruehd: () => {
       settings.set('experimentalTruehd', !s().experimentalTruehd)
+      clearCapabilitiesCache()
+    },
+    toggleExperimentalDts: () => {
+      settings.set('experimentalDts', !s().experimentalDts)
       clearCapabilitiesCache()
     },
     toggleXboxDolbyVision: () => {
