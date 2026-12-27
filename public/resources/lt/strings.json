@@ -2090,5 +2090,9 @@
     "Followed Series First": "Sekami serialai pirmiausia",
     "You're set. Here's what else is in here.": "Viskas paruošta. Štai kas dar čia yra.",
     "High Quality (1080p)": "Aukšta kokybė (1080p)",
-    "Low Quality (480p)": "Žema kokybė (480p)"
+    "Low Quality (480p)": "Žema kokybė (480p)",
+    "Optional": "Neprivaloma",
+    "Details (optional)": "Išsami informacija (neprivaloma)",
+    "Row Name (optional)": "Eilutės pavadinimas (neprivaloma)",
+    "There is more waiting in Settings": "Daugiau parinkčių rasite nustatymuose"
 }
