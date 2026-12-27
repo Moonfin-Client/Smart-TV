@@ -53,6 +53,10 @@ assert.equal(retainedIndex(row.buttons, row.buttons, 1), 1, 'Restart keeps focus
 assert.equal(retainedIndex(unwatched, row.buttons, 0), 0, 'and Resume gives way to Play')
 assert.equal(retainedIndex(unwatched, unwatched.slice(1), 0), 0, 'Play takes focus when it comes in late')
 assert.equal(retainedIndex(unwatched, unwatched.slice(1), 1), 2, 'but not from a button the viewer moved to')
+const asked = [{ id: 'seerrRequest' }, ...unwatched.slice(3)]
+assert.equal(retainedIndex(asked, asked.slice(1), 0), 0, 'Request takes focus when it comes in late')
+assert.equal(retainedIndex([{ id: 'seerrCancel' }, ...asked.slice(1)], asked.slice(1), 0), 0, 'and so does Cancel Request')
+assert.equal(retainedIndex(asked, asked.slice(1), 1), 2, 'but not from a button the viewer moved to')
 // A cap of three keeps three on screen and folds the rest behind More Actions.
 row = actionRow({ ...base, settings: { detailButtonsMaxVisible: 3 } })
 assert.deepEqual(ids(row), ['play', 'audio', 'subtitles', 'more'])
