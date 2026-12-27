@@ -2939,5 +2939,7 @@
     "Score": "Puntuación",
     "Score bank": "Banco de puntuaciones",
     "Score earned": "Puntuación obtenida",
-    "{score} points": "{score} puntos"
+    "{score} points": "{score} puntos",
+    "Score to spend and the boosts you hold": "Puntuación para gastar y los potenciadores que tienes",
+    "SD": "SD"
 }
