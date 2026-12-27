@@ -3597,5 +3597,6 @@
     "The server is converting the video to stay under the streaming limit.": "伺服器正在轉換影片，以符合串流上限。",
     "The server is converting the audio to stay under the streaming limit.": "伺服器正在轉換音訊，以符合串流上限。",
     "The server is converting this file to stay under the streaming limit.": "伺服器正在轉換此檔案，以符合串流上限。",
-    "Go to Season": "前往該季"
+    "Go to Season": "前往該季",
+    "1 book": "1 本書"
 }
