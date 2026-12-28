@@ -65,6 +65,16 @@ const AUDIO_ENCODE_REASONS = ['audioprofilenotsupported', 'audiochannelsnotsuppo
 const CODEC_ALIASES = {h265: 'hevc', avc: 'h264', dvhe: 'hevc', dvh1: 'hevc', dca: 'dts'};
 const sameCodec = (a, b) => (CODEC_ALIASES[a] || a) === (CODEC_ALIASES[b] || b);
 
+// A list of permitted codecs in a Jellyfin URL does not describe the encoder.
+const serverAudioIsDirect = (stream, info, requested, channelsChanged) => {
+	if (!stream) return null;
+	if (typeof info?.IsAudioDirect === 'boolean') return info.IsAudioDirect;
+	const output = lower(info?.AudioCodec);
+	if (output === 'copy') return true;
+	if (channelsChanged || (output && stream.Codec && !sameCodec(output, lower(stream.Codec)))) return false;
+	return lower(requested) === 'copy' ? true : null;
+};
+
 // The server copies a stream whose codec is on the url's list unless something else blocks it,
 // and otherwise encodes to the first codec listed.
 const conversionOf = (stream, codecList, cap, reasons, encodeReasons) => {
@@ -286,8 +296,12 @@ export const buildPlaybackInfo = ({
 	const capabilities = session?.capabilities || {};
 	const streams = source.MediaStreams || [];
 	const method = playMethod || session?.playMethod;
-	const transcoding = method === 'Transcode';
-	const params = queryParams(transcoding ? source.TranscodingUrl : null);
+	const serverStream = session?.serverAudio && !isLiveTV;
+	const transcoding = method === 'Transcode' || serverStream;
+	const streamUrl = serverStream && method === 'DirectStream'
+		? source.DirectStreamUrl || source.TranscodingUrl
+		: transcoding ? source.TranscodingUrl : null;
+	const params = queryParams(streamUrl);
 	// Jellyfin keeps the session's transcoding details after a transcode ends, and an earlier transcode
 	// that's still running reports into the same session, so they only count when the reasons agree.
 	const urlReasons = reasonList(params.transcodereasons);
@@ -298,7 +312,7 @@ export const buildPlaybackInfo = ({
 	const reasons = urlReasons.length || !info ? urlReasons : infoReasons;
 
 	const videoStream = streams.find((stream) => stream.Type === 'Video') || null;
-	const audioStream = pickAudio(streams, selectedAudioIndex);
+	const audioStream = pickAudio(streams, serverStream ? session.audioStreamIndex : selectedAudioIndex);
 	const subtitleStream = selectedSubtitleIndex >= 0
 		? streams.find((stream) => stream.Type === 'Subtitle' && stream.Index === selectedSubtitleIndex) || null
 		: null;
@@ -322,17 +336,19 @@ export const buildPlaybackInfo = ({
 	const channelCap = number(params.transcodingmaxaudiochannels) || number(params.maxaudiochannels);
 	const sourceChannels = audioStream?.Channels;
 	const cappedChannels = channelCap > 0 && sourceChannels > channelCap ? channelCap : null;
-	const outChannels = info?.AudioChannels > 0 ? info.AudioChannels : cappedChannels;
+	const outChannels = info?.AudioChannels > 0 ? info.AudioChannels : serverStream ? null : cappedChannels;
 	const deliveredChannels = outChannels && outChannels !== sourceChannels ? outChannels : null;
-	const audioConverted = typeof info?.IsAudioDirect === 'boolean' ? !info.IsAudioDirect : audio.converted || deliveredChannels != null;
-	const audioOut = audioConverted ? lower(info?.AudioCodec) || audio.codec : null;
+	const audioDirect = serverStream ? serverAudioIsDirect(audioStream, info, params.audiocodec, deliveredChannels != null) : null;
+	const audioConverted = serverStream ? audioDirect === false
+		: typeof info?.IsAudioDirect === 'boolean' ? !info.IsAudioDirect : audio.converted || deliveredChannels != null;
+	const audioOut = audioConverted ? lower(info?.AudioCodec) || (serverStream ? null : audio.codec) : null;
 
 	// Converting only to fit a bitrate cap isn't about what this device can play.
 	const bitrateOnly = !transcodeForced && reasons.length > 0 && reasons.every((reason) => BITRATE_REASONS.indexOf(lower(reason)) !== -1);
 	let note = null;
 	if (method === 'DirectPlay') note = $L('Playing the original file as is.');
 	else if (method === 'DirectStream' && isLiveTV) note = $L('The server is relaying the channel without converting it.');
-	else if (method === 'DirectStream') note = $L('The server is repackaging the file without converting it.');
+	else if (method === 'DirectStream' && !serverStream) note = $L('The server is repackaging the file without converting it.');
 	else if (transcoding && videoConverted && audioConverted) {
 		note = bitrateOnly
 			? $L('The server is converting the video and audio to stay under the streaming limit.')
@@ -345,6 +361,8 @@ export const buildPlaybackInfo = ({
 		note = bitrateOnly
 			? $L('The server is converting the audio to stay under the streaming limit.')
 			: $L('The server is converting the audio so this device can play it.');
+	} else if (serverStream) {
+		note = $L('The server has not reported how it is processing the tracks.');
 	} else if (transcoding) {
 		note = bitrateOnly
 			? $L('The server is converting this file to stay under the streaming limit.')
@@ -425,6 +443,8 @@ export const buildPlaybackInfo = ({
 		const playedCodec = audioOut || audioStream.Codec;
 		audioRows = [
 			{label: $L('Track'), value: name && audioStream.IsDefault ? `${name}, ${$L('Default')}` : name},
+			...(serverStream ? [{label: $L('Server audio'), value: audioDirect ? $L('Original track')
+				: audioConverted ? $L('Converted track') : $L('Unknown')}] : []),
 			{
 				label: $L('Format'),
 				value: audioOut && !sameCodec(audioOut, lower(audioStream.Codec))

@@ -4,9 +4,9 @@
 import $L, {stringFiles} from './i18n.js';
 
 import {getFromStorage, saveToStorage} from './storage';
-import {isTizen, isVega, isWebOS, isXbox} from '../platform';
+import {isTizen, isVega, isVidaa, isWebOS, isXbox} from '../platform';
 import packageJson from '../../package.json';
-const APP_VERSION = packageJson.version;
+const APP_VERSION = process.env.REACT_APP_VERSION || packageJson.version;
 
 const GITHUB_RELEASES_URL = 'https://api.github.com/repos/Moonfin-Client/Smart-TV/releases';
 const CHECK_COOLDOWN_HOURS = 24;
@@ -135,6 +135,7 @@ export const formatReleaseNotes = (notes) => {
 // that stays quiet when a version was dismissed or nothing is new.
 export const checkForUpdatesDetailed = async () => {
 	const currentVersion = getCurrentVersion();
+	if (isVidaa()) return {status: 'unsupported', currentVersion};
 	try {
 		const releaseInfo = await fetchLatestRelease();
 		await markChecked();
@@ -165,6 +166,8 @@ export const downloadOtaUpdate = (manifest, onProgress) => window.__moonfinOta.d
 // The newer release to offer, or null. forceCheck skips the daily cooldown, and
 // includeDismissed offers a version the user closed before.
 export const checkForUpdates = async (forceCheck = false, {includeDismissed = false} = {}) => {
+	// VIDAA packages are distributed separately. GitHub's .ipk is for webOS.
+	if (isVidaa()) return null;
 	if (!forceCheck) {
 		const shouldCheck = await shouldCheckForUpdate();
 		if (!shouldCheck) {

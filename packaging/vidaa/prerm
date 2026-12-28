@@ -1,0 +1,5 @@
+#!/bin/sh
+# Moonfin for Hisense VIDAA: undo everything postinst did, and fail the removal
+# when setup.js does.
+export LD_LIBRARY_PATH=/lib:/usr/local/lib:/basic/lib:/3rd/lib:/vendor/lib:/vendor/lib/utopia
+exec /APPS/pkgs/tv.vidaa.app.phoenix/CHA/bin/phoenix /APPS/pkgs/jellyfin-moonfin/setup.js uninstall

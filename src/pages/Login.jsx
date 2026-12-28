@@ -1,4 +1,5 @@
 import $L from '../services/i18n.js'
+import { discoveryLabels } from '../ui/components/account/discoveryReport.js'
 import { For, Index, batch, createMemo, createSelector, createSignal, onCleanup, onMount } from 'solid-js'
 import { useHold } from '@solidtv/solid/primitives'
 import Keyboard from '../ui/components/Keyboard.jsx'
@@ -19,7 +20,7 @@ import { siloNewPasswordIssue, siloNewPasswordMessage } from '../ui/components/a
 import { usesNativeKeyboard } from '../ui/components/account/nativeInput.js'
 import { qrDataUrl } from '../ui/components/account/qr.js'
 import { roboto } from '../ui/components/shell/MessageMarkdown.js'
-import { fontFor, textReady, uiFont } from '../ui/text.js'
+import { fontFor, normalLine, textReady, uiFont } from '../ui/text.js'
 import { hex } from '../ui/color.js'
 import { isVega } from '../platform.js'
 import { shadowColor, theme } from '../ui/theme.js'
@@ -28,7 +29,7 @@ import * as embyConnect from '../services/embyConnect.js'
 import * as plexTv from '../services/plexTv.js'
 import { probeSiloOrNull } from '../services/siloApi.js'
 import * as multiServerManager from '../services/multiServerManager.js'
-import { discoverLocalServers } from '../services/serverDiscovery.js'
+import { checkDiscoveredAddress, discoverLocalServers } from '../services/serverDiscovery.js'
 import { saveToStorage } from '../services/storage.js'
 import { generateCandidates, normalizeServerBaseUrl, quickConnectApprovalUrl } from '../utils/serverUrl.js'
 import {
@@ -61,7 +62,21 @@ const FOUND_TILES = {
   plex: { bg: '#e5a00d24', fg: '#f2bc45' },
 }
 const NONE = '#00000000'
-const CODE_FONT = roboto('bold')
+// Canvas clips to the line box. Keep the existing row centres but give
+// large text its full font height, including accents in translated titles.
+const CODE_LINE = normalLine(CODE_SIZE, 'roboto')
+const CODE_Y = 79.75 - (CODE_LINE - LINE) / 2
+const SignInCode = (props) => (
+  <view>
+    <Index each={props.cells}>
+      {(c) => (
+        <text fontFamily={roboto('bold', c().ch)} fontSize={CODE_SIZE} lineHeight={CODE_LINE} x={c().x} y={CODE_Y} mountX={0.5} color={theme().accent}>
+          {c().ch}
+        </text>
+      )}
+    </Index>
+  </view>
+)
 // Corner to corner, which is 119 degrees on a 16:9 screen. The renderer's line runs the other way
 // round from CSS's, hence the half turn.
 const pageWash = () => ({ angle: ((119 + 180) * Math.PI) / 180, colors: loginColors().page, stops: [0, 0.5, 1] })
@@ -116,6 +131,7 @@ const FIELDS = {
 }
 
 export default function Login(props) {
+  const diagnostics = discoveryLabels()
   const colors = createMemo(loginColors)
   const store = getStore()
   const [fontsIn, setFontsIn] = createSignal(false)
@@ -128,6 +144,7 @@ export default function Login(props) {
     uniqueServers: [],
     discovered: [],
     isDiscovering: false,
+    discoveryReport: null,
     addressValue: '',
     dialog: null,
     dialogError: null,
@@ -158,6 +175,8 @@ export default function Login(props) {
   })
   const version = process.env.REACT_APP_VERSION || ''
   const bold = uiFont('bold')
+  const titleLine = Math.max(LINE, normalLine(40.07, bold))
+  const titleY = 3.68 + themeDy(40.07, bold) - (titleLine - LINE) / 2
   const medium = uiFont('medium')
   const regular = uiFont()
   const T = {
@@ -216,6 +235,8 @@ export default function Login(props) {
   let carousel
   let pills
   let removeDlg
+  let reportDlg
+  let addressDlg
   const fields = {}
   const timers = new Set()
   const later = (fn, ms) => {
@@ -241,14 +262,16 @@ export default function Login(props) {
   // The remove dialog takes focus off the page, so nothing on it draws focused under it. Nor does
   // anything while dormant: Back out of the TV's own keyboard leaves nothing focused, and the next
   // key only brings focus back to the field.
-  const isFocus = createSelector(() => (s.dormant || (s.dialog && s.dialog.kind === 'remove') ? '' : s.focusId))
+  const modalOpen = () => s.dialog && ['remove', 'discovery', 'published'].includes(s.dialog.kind)
+  const isFocus = createSelector(() => (s.dormant || modalOpen() ? '' : s.focusId))
   const wake = () => {
     if (!s.dormant) return false
     s.dormant = false
     return true
   }
   const dlg = () => (s.dialog ? `${s.dialog.kind}:${s.dialog.step || ''}` : '')
-  const showFrame = () => (!s.loading && s.step !== 'users' ? 1 : 0)
+  // Keep saved server addresses out of photos of the local diagnostics.
+  const showFrame = () => (!s.loading && s.step !== 'users' && dlg() !== 'discovery:' ? 1 : 0)
   const showUsers = () => (!s.loading && s.step === 'users' ? 1 : 0)
   const isAdding = () => props.mode === 'addUser' || props.mode === 'addServer'
   const supportsQuickConnect = () => hasQuickConnect(s.server)
@@ -286,7 +309,7 @@ export default function Login(props) {
       y: 46.36 + i * (TILE_H + TILE_GAP),
       serverType: f.serverType,
       name: f.name,
-      detail: f.address,
+      detail: f.published || f.address,
     })),
   )
   const serverName = () => (s.server && s.server.name) || ''
@@ -362,6 +385,12 @@ export default function Login(props) {
   // The frame sits above center, with a fifth of the spare room above it.
   const frameTop = () => Math.max(0, 1080 - frameH()) * 0.2
   const cardTop = () => frameTop() + FRAME_PAD + logo().box + statusBoxH()
+  const frameScroll = () => {
+    if (s.step !== 'servers' || !rows().diagnostics) return s.scroll
+    const bottom = s.focusId === 'discovery-log' ? rows().diagnostics + 75.46
+      : s.focusId === 'add-server-btn' ? rows().add + 105.5 : 0
+    return Math.max(s.scroll, cardTop() + CARD_PAD + 1 + bottom + FRAME_PAD - 1080)
+  }
   const qcCells = createMemo(() => codeCells(s.quickConnectCode ? formatQuickConnectCode(s.quickConnectCode) : ''))
   const plexCells = createMemo(() => codeCells(s.plexPin ? s.plexPin.code : ''))
   const carouselItems = createMemo(() => {
@@ -450,6 +479,17 @@ export default function Login(props) {
       kb.setFocus()
       return
     }
+    if (s.dialog && s.dialog.kind === 'published') {
+      // Matching public server IDs cannot establish trust in a suggested domain.
+      addressDlg.select('cancel')
+      addressDlg.setFocus()
+      return
+    }
+    if (s.dialog && s.dialog.kind === 'discovery') {
+      reportDlg.select('retry')
+      reportDlg.setFocus()
+      return
+    }
     if (s.dialog && s.dialog.kind === 'remove') {
       removeDlg.select('cancel')
       removeDlg.setFocus()
@@ -471,7 +511,7 @@ export default function Login(props) {
   const focusLater = (id) => later(() => focusOn(id), 100)
   // The Magic Remote's cursor focuses a control, and OK then presses it like Enter (app/pointer.js).
   const over = (id) => () => {
-    if (s.keyboardOpen || (s.dialog && s.dialog.kind === 'remove')) return
+    if (s.keyboardOpen || modalOpen()) return
     if (s.focusId !== id) focusOn(id)
   }
   // What takes focus on screen now, top to bottom, side by side within a row.
@@ -487,8 +527,13 @@ export default function Login(props) {
     const all = (list) => (list || []).map((b) => b.id)
     const r = rows()
     if (st === 'servers') {
+      if (s.isConnecting && s.discoveryReport) return []
       const list = savedItems().map((x) => [x.id]).concat(discoveredItems().map((x) => [x.id]))
-      return s.isConnecting ? list : list.concat([['add-server-btn']])
+      if (!s.isConnecting) {
+        list.push(['add-server-btn'])
+        if (s.discoveryReport) list.push(['discovery-log'])
+      }
+      return list
     }
     if (st === 'signin') {
       const out = []
@@ -565,12 +610,17 @@ export default function Login(props) {
     if (!isDisabled(best)) focusOn(best)
   }
 
-  const startDiscovery = () => {
-    if (cancelDiscovery) return
+  const startDiscovery = (extended = false) => {
+    if (gone || cancelDiscovery) return
     s.discovered = []
     s.isDiscovering = true
     const saved = s.uniqueServers.map((e) => normalizeServerBaseUrl(e.url).toLowerCase())
     cancelDiscovery = discoverLocalServers({
+      extended,
+      searchLan: extended || !saved.length || props.mode === 'addServer',
+      onReport: (report) => {
+        if (!gone) s.discoveryReport = report
+      },
       onFound: (f) => {
         // A saved Plex server may have been reached through the relay, so the next start tries this address first,
         // after plex.tv's https address for the same host. One already saved at that https address keeps it.
@@ -582,10 +632,14 @@ export default function Login(props) {
             multiServerManager.updateServer(savedPlex.serverId, { url, candidateAddresses }).catch(() => {})
           }
         }
-        if (saved.indexOf(normalizeServerBaseUrl(f.address).toLowerCase()) >= 0) return
+        // The same server can be reached over LAN and HTTPS. A saved login for
+        // one address should still let the user choose the other.
+        const known = (url) => saved.includes(normalizeServerBaseUrl(url).toLowerCase())
+        if (known(f.address) && (!f.published || known(f.published))) return false
         s.discovered = s.discovered.concat([f])
       },
       onDone: () => {
+        cancelDiscovery = null
         s.isDiscovering = false
       },
     })
@@ -691,6 +745,7 @@ export default function Login(props) {
       : saved.serverType || 'jellyfin'
     if (gone || turn !== opened) return
     const target = { ...saved, serverType }
+    if (saved.serverId && target.url !== store.serverUrl) suspendSession()
     jellyfinApi.setServer(target.url)
     jellyfinApi.setServerType(target.serverType)
     batch(() => {
@@ -815,26 +870,30 @@ export default function Login(props) {
     else goToServers()
   }
 
-  const probeServer = async (input) => {
-    const candidates = generateCandidates(input)
+  const probeServer = async (input, expectedId) => {
+    const candidates = expectedId ? [input] : generateCandidates(input)
     if (!candidates.length) return { error: getConnectionMessage(INVALID_ADDRESS), errorType: INVALID_ADDRESS }
     // The probe asks the Jellyfin way, even when a Plex server was signed in before.
-    jellyfinApi.setServerType('jellyfin')
+    if (!expectedId) jellyfinApi.setServerType('jellyfin')
     let lastErrorType = null
     for (const candidate of candidates) {
       s.status = $L('Trying {url}...').replace('{url}', candidate)
-      jellyfinApi.setServer(candidate)
+      if (!expectedId) jellyfinApi.setServer(candidate)
       try {
         // Silo's own API is asked first: its web app answers Jellyfin's probe with a page.
-        const siloInfo = await probeSiloOrNull(candidate)
+        const siloInfo = expectedId ? null : await probeSiloOrNull(candidate)
         if (siloInfo) {
           jellyfinApi.setServerType('silo')
           return {
             server: { serverId: null, url: candidate, name: siloInfo.ServerName || candidate, serverType: 'silo', version: siloInfo.Version || null, loginDisclaimer: siloInfo.LoginDisclaimer || null },
           }
         }
-        const info = await jellyfinApi.api.getPublicInfo()
+        const info = expectedId ? await checkDiscoveredAddress(candidate) : await jellyfinApi.api.getPublicInfo()
+        if (expectedId && !info) return { error: diagnostics.unavailable, errorType: SERVER_NOT_JELLYFIN }
         if (!info) continue
+        if (expectedId && (info.ProductName !== 'Jellyfin Server' || info.Id !== expectedId)) {
+          return { error: diagnostics.changed, errorType: SERVER_NOT_JELLYFIN }
+        }
         const serverType = detectServerType(info.ProductName, info.Version)
         if (!serverType) {
           lastErrorType = SERVER_NOT_JELLYFIN
@@ -847,7 +906,7 @@ export default function Login(props) {
             errorType: VERSION_UNSUPPORTED,
           }
         }
-        jellyfinApi.setServerType(serverType)
+        if (!expectedId) jellyfinApi.setServerType(serverType)
         return { server: { serverId: null, url: candidate, name: info.ServerName || candidate, serverType, version: info.Version || null, loginDisclaimer: info.LoginDisclaimer || null } }
       } catch (err) {
         if (err && err.siloApiUnsupported) {
@@ -864,13 +923,27 @@ export default function Login(props) {
     }
     return { error: getConnectionMessage(lastErrorType), errorType: lastErrorType }
   }
-  const connectTo = async (input, { inDialog = false } = {}) => {
+  // Keep the original account in memory while trying other addresses. Its
+  // token can only be restored after resumeServer switches back to its URL.
+  let suspendedSession
+  const suspendSession = (anonymous = false) => {
+    if (isAdding() && store.authenticated && !suspendedSession && jellyfinApi.getUserId() === store.userId) {
+      suspendedSession = { url: store.serverUrl, userId: store.userId, token: jellyfinApi.getApiKey() }
+    } else if (!anonymous) return
+    jellyfinApi.setServerType('jellyfin')
+    jellyfinApi.setAuth(null, null)
+  }
+  const connectTo = async (input, { inDialog = false, expectedId } = {}) => {
     s.isConnecting = true
     if (inDialog) s.dialogError = null
     else s.error = ''
-    const result = await probeServer(input)
+    // A manually entered address is probed through the shared client. The
+    // advertised address uses an anonymous request until its ID is verified.
+    if (!expectedId) suspendSession()
+    const result = await probeServer(input, expectedId)
+    if (gone) return
     // Only Jellyfin, Emby and Silo answer that probe, so a Plex server goes to its plex.tv sign-in.
-    const plex = result.error ? await plexTv.findServerAt(input).catch(() => null) : null
+    const plex = result.error && !expectedId ? await plexTv.findServerAt(input).catch(() => null) : null
     batch(() => {
       s.status = ''
       s.isConnecting = false
@@ -891,6 +964,7 @@ export default function Login(props) {
       focusLater('add-continue-btn')
       return
     }
+    if (expectedId) suspendSession(true)
     openServer(result.server)
   }
 
@@ -1568,6 +1642,7 @@ export default function Login(props) {
 
   // What OK does on the page's own focus.
   const activate = (id) => {
+    if (s.step === 'servers' && s.discoveryReport && !s.dialog && s.isConnecting) return
     if (FIELDS[id]) {
       openKeyboard(id)
       return
@@ -1579,8 +1654,23 @@ export default function Login(props) {
       if (s.isConnecting) return
       const f = listedDiscovered()[Number(id.slice(11))]
       if (f && f.serverType === 'plex') startPlexSignIn({ uri: f.address, machineId: f.id })
-      else if (f) connectTo(f.address)
+      else if (f) {
+        if (s.discoveryReport) stopDiscovery()
+        if (s.discoveryReport && f.published) {
+          s.error = ''
+          s.dialog = { kind: 'published', server: f, returnFocus: id }
+          later(applyFocus, 80)
+        } else connectTo(f.address, { expectedId: s.discoveryReport ? f.id : undefined })
+      }
+    } else if (id === 'discovery-log') {
+      if (s.isConnecting || !s.discoveryReport) return
+      s.dialog = { kind: 'discovery' }
+      later(applyFocus, 80)
     } else if (id === 'add-server-btn') {
+      if (s.discoveryReport && s.isDiscovering) {
+        stopDiscovery()
+        s.discoveryReport = { ...s.discoveryReport, lan: { ...s.discoveryReport.lan, state: 'cancelled' } }
+      }
       s.addressValue = ''
       showChooseStep()
     } else if (id === 'add-close-btn') closeDialog()
@@ -1705,6 +1795,7 @@ export default function Login(props) {
     holdRequiresRepeat: false,
     onEnter: () => activate(heldId),
     onHold: () => {
+      if (s.isConnecting) return
       const entry = s.uniqueServers[Number(heldId.slice(6))]
       if (!entry) return
       s.dialog = { kind: 'remove', server: entry }
@@ -1783,6 +1874,10 @@ export default function Login(props) {
         if (goBack()) return true
         if (isAdding() && store.authenticated) {
           auth.resumeServer()
+          if (suspendedSession && suspendedSession.url === store.serverUrl && suspendedSession.userId === store.userId) {
+            jellyfinApi.setAuth(suspendedSession.userId, suspendedSession.token)
+            suspendedSession = null
+          }
           router.back()
         } else requestExit()
         return true
@@ -1805,7 +1900,7 @@ export default function Login(props) {
         </text>
       </view>
 
-      <view alpha={showFrame()} y={-s.scroll} width={1920} height={Math.max(1080, frameH())}>
+      <view alpha={showFrame()} y={-frameScroll()} width={1920} height={Math.max(1080, frameH())}>
         <view x={960 - logo().w / 2} y={frameTop() + 26.71} width={logo().w} height={logo().h} src="resources/logo-and-text.webp" />
         <view x={960 - card().w / 2} y={frameTop() + 26.71 + logo().box} width={card().w} height={77.07} alpha={statusBoxH() ? 1 : 0}>
           <view width={card().w} height={77.07} borderRadius={20.03} color={theme().accentA(0.18)} border={{ width: 2, color: hex(theme().accentA(0.4)) }} />
@@ -1890,14 +1985,25 @@ export default function Login(props) {
               {s.error || ' '}
             </text>
             <AddServerButton y={rows().add || 0} focused={isFocus('add-server-btn')} onPointerOver={over('add-server-btn')} disabled={s.isConnecting} />
+            <view alpha={rows().diagnostics ? 1 : 0}>
+              <LoginButton
+                y={rows().diagnostics || 0}
+                w={1059.9}
+                kind="action"
+                label={diagnostics.title}
+                focused={isFocus('discovery-log')}
+                onPointerOver={over('discovery-log')}
+                disabled={s.isConnecting}
+              />
+            </view>
           </view>
 
           <view alpha={s.step === 'signin' ? 1 : 0} x={54.43} y={54.43 + (rows().mainY || 0)}>
             <text
-              y={3.68 + themeDy(40.07, bold)}
+              y={titleY}
               fontFamily={bold}
               fontSize={40.07}
-              lineHeight={33}
+              lineHeight={titleLine}
               x={mainW() / 2}
               mountX={0.5}
               color={theme().onSurface}
@@ -1935,15 +2041,7 @@ export default function Login(props) {
                 {T.qcInstruction}
               </text>
               <view alpha={s.quickConnectCode ? 1 : 0} x={mainW() / 2} y={rows().instrShift || 0}>
-                <view>
-                  <Index each={qcCells()}>
-                    {(c) => (
-                      <text fontFamily={CODE_FONT} fontSize={CODE_SIZE} lineHeight={33} x={c().x} y={79.75} mountX={0.5} color={theme().accent}>
-                        {c().ch}
-                      </text>
-                    )}
-                  </Index>
-                </view>
+                <SignInCode cells={qcCells()} />
                 <Ring x={-23.04} y={132.78} size={46.07} tint={theme().accentA(0.7)} />
                 <text
                   fontFamily={regular}
@@ -2056,10 +2154,10 @@ export default function Login(props) {
 
           <view alpha={s.step === 'embyconnect' ? 1 : 0} x={54.43} y={54.43}>
             <text
-              y={3.68 + themeDy(40.07, bold)}
+              y={titleY}
               fontFamily={bold}
               fontSize={40.07}
-              lineHeight={33}
+              lineHeight={titleLine}
               x={446.45}
               mountX={0.5}
               color={theme().onSurface}
@@ -2163,10 +2261,10 @@ export default function Login(props) {
 
           <view alpha={s.step === 'plex' ? 1 : 0} x={54.43} y={54.43 + (rows().mainY || 0)}>
             <text
-              y={3.68 + themeDy(40.07, bold)}
+              y={titleY}
               fontFamily={bold}
               fontSize={40.07}
-              lineHeight={33}
+              lineHeight={titleLine}
               x={mainW() / 2}
               mountX={0.5}
               color={theme().onSurface}
@@ -2187,15 +2285,7 @@ export default function Login(props) {
                 {T.plexLink}
               </text>
               <view alpha={s.plexPin ? 1 : 0} x={mainW() / 2} y={rows().instrShift || 0}>
-                <view>
-                  <Index each={plexCells()}>
-                    {(c) => (
-                      <text fontFamily={CODE_FONT} fontSize={CODE_SIZE} lineHeight={33} x={c().x} y={79.75} mountX={0.5} color={theme().accent}>
-                        {c().ch}
-                      </text>
-                    )}
-                  </Index>
-                </view>
+                <SignInCode cells={plexCells()} />
                 <Ring x={-23.04} y={132.78} size={46.07} tint={theme().accentA(0.7)} />
                 <text
                   fontFamily={regular}
@@ -2639,6 +2729,38 @@ export default function Login(props) {
         </view>
       </view>
 
+      <Dialog
+        ref={(n) => (addressDlg = n)}
+        show={dlg() === 'published:'}
+        title={diagnostics.addressTitle}
+        message={dlg() === 'published:' ? [diagnostics.addressHint, '', s.dialog.server.published, s.dialog.server.address].join('\n') : ''}
+        buttons={[{ id: 'https', label: diagnostics.trust }, { id: 'local', label: diagnostics.local }, { id: 'cancel', label: diagnostics.close }]}
+        onDialog={(id) => {
+          if (dlg() !== 'published:' || s.isConnecting) return
+          const { server, returnFocus } = s.dialog
+          s.dialog = null
+          focusLater(returnFocus)
+          if (id === 'https' || id === 'local') {
+            connectTo(id === 'https' ? server.published : server.address, { expectedId: server.id })
+          }
+        }}
+      />
+      <Dialog
+        ref={(n) => (reportDlg = n)}
+        show={dlg() === 'discovery:'}
+        title={diagnostics.title}
+        message={diagnostics.message(s.discoveryReport)}
+        buttons={[{ id: 'retry', label: diagnostics.retry }, { id: 'cancel', label: diagnostics.close }]}
+        onDialog={(id) => {
+          if (id === 'retry') {
+            stopDiscovery()
+            startDiscovery(true)
+          } else {
+            s.dialog = null
+            focusLater('discovery-log')
+          }
+        }}
+      />
       <Dialog
         ref={(n) => (removeDlg = n)}
         show={dlg() === 'remove:'}

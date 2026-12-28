@@ -12,7 +12,7 @@ const PROBE_HANDOFF_KEY = 'moonfin_probe_handoff';
 
 export const openDeviceProbe = (navigate = (url) => window.location.assign(url)) => {
 	const handoff = {
-		app: packageJson.version,
+		app: process.env.REACT_APP_VERSION || packageJson.version,
 		returnTo: window.location.href,
 		upload: serverLogger.documentRequest(`moonfin-${getPlatform()}-probe`)
 	};

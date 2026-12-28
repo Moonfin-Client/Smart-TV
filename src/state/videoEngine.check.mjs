@@ -773,5 +773,23 @@ for (const [tracks, mustApply, afterReload, mismatch] of [
   assert.equal(engine.hasEnded(), true)
   await engine.stop()
 }
+{
+  const video = makeVideo()
+  globalThis.__video = video
+  const sought = []
+  const url = 'http://s/Videos/title/stream.mkv?StartTimeTicks=400000000'
+  engine.setServerSeek((seconds) => sought.push(seconds))
+  await engine.open({
+    url, mimeType: 'video/x-matroska', playMethod: 'DirectStream',
+    startSeconds: 40, serverStartSeconds: 40, runTimeSeconds: 200,
+  })
+  assert.equal(video.src, url, 'the server already positioned the stream')
+  assert.equal(engine.duration(), 200)
+  assert.equal(engine.seeksThroughServer(), true)
+  await engine.seek(87)
+  assert.deepEqual(sought, [87])
+  engine.setServerSeek(null)
+  await engine.stop()
+}
 console.log('videoEngine ok')
 process.exit(0)

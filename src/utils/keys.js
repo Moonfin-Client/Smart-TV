@@ -1,5 +1,6 @@
 /* global tizen */
-import {getPlatform} from '../platform';
+import {getPlatform} from '../platform.js';
+import {VIDAA_KEYS, installVidaaKeys} from '../platform/vidaa/keys.js';
 
 const STANDARD_KEYS = {
 	UP: 38,
@@ -85,7 +86,7 @@ const XBOX_KEYS = {
 	FAST_FORWARD: 228,
 };
 
-const PLATFORM_KEYS = {tizen: TIZEN_KEYS, webos: WEBOS_KEYS, vega: VEGA_KEYS, xbox: XBOX_KEYS};
+const PLATFORM_KEYS = {tizen: TIZEN_KEYS, webos: WEBOS_KEYS, vega: VEGA_KEYS, xbox: XBOX_KEYS, vidaa: VIDAA_KEYS};
 
 export const KEYS = {
 	...STANDARD_KEYS,
@@ -179,7 +180,9 @@ const ESSENTIAL_KEY_NAMES = [
 ];
 
 export const registerKeys = (keyNames = ESSENTIAL_KEY_NAMES) => {
-	if (getPlatform() !== 'tizen') return;
+	const platform = getPlatform();
+	if (platform === 'vidaa') return installVidaaKeys();
+	if (platform !== 'tizen') return;
 	if (typeof tizen === 'undefined' || !tizen.tvinputdevice) return;
 
 	try {

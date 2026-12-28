@@ -1,6 +1,6 @@
 import * as jellyfinApi from './jellyfinApi';
 import {getDeviceProfile, getDeviceCapabilities} from './deviceProfile';
-import {getPlayMethod, getMimeType, isAudioStreamPlayable, isVideoAudioPlayable, canRenderEmbeddedPgsInBand, rendersSubtitleInHost} from './video';
+import {getJellyfinPlayback, getPlayMethod, getMimeType, isAudioStreamPlayable, isVideoAudioPlayable, canRenderEmbeddedPgsInBand, rendersSubtitleInHost} from './video';
 import {getFromStorage} from './storage';
 import {siloServerKey} from './siloSession';
 import {selectCompatibleAlternateAudio} from '../utils/alternateAudio';
@@ -174,7 +174,27 @@ const replaceSession = (session) => {
 		if (previous.liveStreamId === session.liveStreamId && reportedLiveStream(previous)) session.liveStreamReported = true;
 		closeLiveStreamOnce(previous);
 		endReplacedPlexSession(previous, session);
+		// Stop the old encoding once the new stream has detached it. Offers
+		// replaced before opening never started an encoding job.
+		if (previous.retiredEncoding) session.retiredEncoding = previous.retiredEncoding;
+		if (previous.encodingStarted && previous.playSessionId !== session.playSessionId) {
+			session.retiredEncoding = previous;
+		}
 	}
+};
+
+const releaseRetiredEncoding = (session) => {
+	const old = session?.retiredEncoding;
+	if (!old) return;
+	delete session.retiredEncoding;
+	apiForSession(old).stopActiveEncodings(old.playSessionId).catch(() => {});
+};
+
+export const openedPlaybackStream = (playSessionId) => {
+	const session = currentSession;
+	if (!session || session.playSessionId !== playSessionId) return;
+	releaseRetiredEncoding(session);
+	if (session.reopen) session.encodingStarted = true;
 };
 
 const DEFAULT_PASSTHROUGH_SETTINGS = {
@@ -554,6 +574,9 @@ export const getPlaybackInfo = async (itemId, options = {}) => {
 	const creds = options.item ? getServerCredentials(options.item) : null;
 
 	const isLiveTV = options.isLiveTV || options.item?.Type === 'TvChannel';
+	const itemAudio = options.item?.MediaType === 'Audio' || options.item?.Type === 'Audio';
+	const adapter = serverType === 'jellyfin' && !isLiveTV && !itemAudio ? getJellyfinPlayback() : null;
+	if (adapter) Object.assign(passthroughSettings, adapter.audioPreferences(storedSettings, capabilities, passthroughSettings));
 
 	let deviceProfile = applyProfileTuning(
 		options.deviceProfile || await getDeviceProfile(serverType, profileOptions, api),
@@ -862,8 +885,27 @@ export const getPlaybackInfo = async (itemId, options = {}) => {
 		}
 	}
 
-	const videoStream = mediaSource.MediaStreams?.find(s => s.Type === 'Video');
-	const videoRangeType = videoRangeTypeOf(videoStream);
+	const videoAdapter = inVideo && !mediaSource.LiveStreamId ? adapter : null;
+	let offer;
+	if (videoAdapter && !options.forceDirectPlay && !options.deviceProfile) {
+		// An original file which failed to open can still play as a remux.
+		const retry = directRefused && playing?.retryWithRemux && playing.allowDirectStream && options.enableDirectStream !== false;
+		offer = await videoAdapter.negotiate({
+			source: mediaSource, caps: capabilities, settings: storedSettings, playable: playableAudio,
+			audioIndex: audioStreamIndex, subtitleIndex: sentSubtitleStreamIndex, maxBitrate, profile: deviceProfile,
+			preferences: passthroughSettings, startTicks: requestedStartTime, playMethod,
+			enableDirectPlay, enableDirectStream: enableDirectStream || retry
+		}, (body) => api.getPlaybackInfo(itemId, body));
+		if (offer) {
+			// The original-file probe disables server subtitles. Keep the first
+			// response's preferred track for the player unless the user chose one.
+			if (offer.originalMkv && !hasExplicitSubtitle && mediaSource.DefaultSubtitleStreamIndex != null) {
+				offer.mediaSource.DefaultSubtitleStreamIndex = mediaSource.DefaultSubtitleStreamIndex;
+			}
+			({mediaSource, playbackInfo, playMethod} = offer);
+			audioStreamIndex = offer.audioIndex ?? audioStreamIndex;
+		}
+	}
 
 	// A transcode the server gave no TranscodingUrl for is asked again with the direct routes off.
 	if (playMethod === PlayMethod.Transcode && !mediaSource.TranscodingUrl) {
@@ -894,14 +936,21 @@ export const getPlaybackInfo = async (itemId, options = {}) => {
 		if (measured !== maxBitrate) return getPlaybackInfo(itemId, {...options, linkCappedBitrate: measured});
 	}
 
-	const itemAudio = options.item?.MediaType === 'Audio' || options.item?.Type === 'Audio';
-	const hasVideoStream = (mediaSource.MediaStreams || []).some((s) => s.Type === 'Video');
-	const hasAudioStream = (mediaSource.MediaStreams || []).some((s) => s.Type === 'Audio');
-	const streamInferredAudio = hasAudioStream && !hasVideoStream;
-	const isAudio = itemAudio || streamInferredAudio;
-	const url = buildPlaybackUrl(itemId, mediaSource, playbackInfo.PlaySessionId, playMethod, creds, isAudio, options);
-
+	const videoStream = mediaSource.MediaStreams?.find(s => s.Type === 'Video');
+	const videoRangeType = videoRangeTypeOf(videoStream);
+	const hasAudioStream = mediaSource.MediaStreams?.some((s) => s.Type === 'Audio');
+	const isAudio = itemAudio || (!!hasAudioStream && !videoStream);
+	const streamUrl = buildPlaybackUrl(itemId, mediaSource, playbackInfo.PlaySessionId, playMethod, creds, isAudio, options);
 	const audioStreams = extractAudioStreams(mediaSource);
+	const stream = videoStream && !mediaSource.LiveStreamId && videoAdapter?.prepareStream({
+		url: streamUrl, source: mediaSource, caps: capabilities, playMethod, playSessionId: playbackInfo.PlaySessionId,
+		previousId: playing?.playSessionId, startTicks: requestedStartTime, audioStreams, originalMkv: offer?.originalMkv
+	});
+	const url = stream?.url ?? streamUrl;
+	const playSessionId = stream?.playSessionId ?? playbackInfo.PlaySessionId;
+	const serverSeek = !!stream?.reopen;
+	const serverAudio = !!stream?.serverSelectsAudio && playMethod !== PlayMethod.DirectPlay;
+	audioStreamIndex = stream?.audioIndex ?? audioStreamIndex;
 	const subtitleStreams = extractSubtitleStreams(mediaSource, itemId, creds, storedSettings.assDirectPlay === false, url, playMethod, storedSettings.enablePgsRendering === false, embedTextSubtitles);
 	const chapters = extractChapters(mediaSource);
 
@@ -909,26 +958,33 @@ export const getPlaybackInfo = async (itemId, options = {}) => {
 	const audioOnlyRemux = playMethod === PlayMethod.Transcode && isVideoCopiedTranscode(mediaSource);
 	const reportedPlayMethod = audioOnlyRemux ? PlayMethod.DirectStream : playMethod;
 
+	// A late audio response must not replace the session for a newer title or track.
+	if (options.audioRequestStale?.()) return null;
 	replaceSession({
 		itemId,
-		playSessionId: playbackInfo.PlaySessionId,
+		playSessionId,
 		mediaSourceId: mediaSource.Id,
 		liveStreamId: mediaSource.LiveStreamId || null,
 		mediaSource,
 		playMethod,
 		reportedPlayMethod,
+		serverAudio,
+		reopen: stream?.reopen,
+		retryWithRemux: stream?.retryWithRemux,
 		startPositionTicks: options.startPositionTicks || 0,
 		capabilities,
 		audioStreamIndex: audioStreamIndex ?? mediaSource.DefaultAudioStreamIndex,
 		subtitleStreamIndex: requestedSubtitleStreamIndex,
 		maxBitrate: options.maxBitrate,
 		allowDirectPlay,
-		allowDirectStream,
+		allowDirectStream: allowDirectStream || !!offer?.audioRemux,
 		serverCredentials: creds
 	});
 
 	let mimeType;
-	if (playMethod === PlayMethod.Transcode) {
+	if (serverSeek) {
+		mimeType = getMimeType('mkv');
+	} else if (playMethod === PlayMethod.Transcode) {
 		if (isHlsTranscode(url, mediaSource, serverType)) {
 			mimeType = 'application/x-mpegURL';
 		} else if (url.includes('.ts') || mediaSource.TranscodingContainer === 'ts') {
@@ -942,8 +998,7 @@ export const getPlaybackInfo = async (itemId, options = {}) => {
 		mimeType = url.includes('/LiveRecordings/') ? 'application/x-mpegURL' : getMimeType(mediaSource.Container);
 	}
 
-	// webOS's Starfish player needs a Dolby Vision codec hint in the MIME type to turn on its DV decoder.
-	if (playMethod !== PlayMethod.Transcode && !isAudio && videoRangeType) {
+	if (!stream?.containerMime && playMethod !== PlayMethod.Transcode && !isAudio && videoRangeType) {
 		const rangeType = videoRangeType.toUpperCase();
 		if (rangeType.includes('DOVI')) {
 			const streamCodec = (videoStream.Codec || '').toLowerCase();
@@ -961,18 +1016,22 @@ export const getPlaybackInfo = async (itemId, options = {}) => {
 
 	return {
 		url,
-		playSessionId: playbackInfo.PlaySessionId,
+		playSessionId,
 		mediaSourceId: mediaSource.Id,
 		mediaSource,
 		playMethod,
 		mimeType,
 		isAudio,
-		runTimeTicks: mediaSource.RunTimeTicks,
+		runTimeTicks: serverSeek ? mediaSource.RunTimeTicks || options.item?.RunTimeTicks : mediaSource.RunTimeTicks,
 		audioStreams,
 		subtitleStreams,
 		chapters,
 		defaultAudioStreamIndex: mediaSource.DefaultAudioStreamIndex,
 		selectedAudioStreamIndex: audioStreamIndex ?? mediaSource.DefaultAudioStreamIndex,
+		serverSelectsAudio: !!stream?.serverSelectsAudio,
+		serverSeek,
+		originalMkv: !!offer?.originalMkv,
+		audioRemux: !!offer?.audioRemux,
 		defaultSubtitleStreamIndex: mediaSource.DefaultSubtitleStreamIndex,
 		startPositionTicks: requestedStartTime
 	};
@@ -1338,7 +1397,7 @@ export const getNextEpisode = async (item, step = 1) => {
 };
 
 // notNative: the TV can't play the track from the original file itself.
-export const changeAudioStream = async (streamIndex, currentPositionTicks, notNative = false) => {
+export const changeAudioStream = async (streamIndex, currentPositionTicks, notNative = false, audioRequestStale) => {
 	if (!currentSession) return null;
 
 	// Direct play serves the file as it is, which always plays the default audio track whatever
@@ -1349,7 +1408,8 @@ export const changeAudioStream = async (streamIndex, currentPositionTicks, notNa
 		audioStreamIndex: streamIndex,
 		startPositionTicks: currentPositionTicks ?? currentSession.startPositionTicks,
 		enableDirectPlay: false,
-		audioNotNative: notNative === true
+		audioNotNative: notNative === true,
+		audioRequestStale
 	});
 
 	return newInfo;
@@ -1369,11 +1429,21 @@ const streamTokenReplaced = (url, serverUrl, currentToken) => {
 export const siloStreamTokenRenewed = () => streamTokenReplaced(currentSession?.mediaSource?.SiloStreamUrl,
 	jellyfinApi.getServerUrl(), jellyfinApi.getApiKey());
 
-// A seek the stream can't make itself (a Silo remux that only plays forward): the same title is asked for again at
-// the position, which Silo serves by replanning the session there.
-export const reanchorAt = (positionTicks) => (currentSession
-	? getPlaybackInfo(currentSession.itemId, {...currentSession, item: currentSessionItem(), startPositionTicks: positionTicks})
-	: null);
+// Silo replans a forward-only stream. A platform with a progressive stream
+// can instead reopen the negotiated URL without requesting another offer.
+export const reanchorAt = (positionTicks, info) => {
+	const session = currentSession;
+	if (!session || !Number.isFinite(positionTicks) || positionTicks < 0) return null;
+	if (!session.reopen) {
+		if (info?.serverSeek) return null;
+		return getPlaybackInfo(session.itemId, {...session, item: currentSessionItem(), startPositionTicks: positionTicks});
+	}
+	if (!info?.serverSeek || info.playSessionId !== session.playSessionId) return null;
+	const next = session.reopen(info, positionTicks);
+	replaceSession({...session, mediaSource: next.mediaSource, playSessionId: next.playSessionId,
+		encodingStarted: false, startPositionTicks: positionTicks, positionTicks});
+	return {...info, ...next};
+};
 
 // `positionTicks` is where the new stream starts, for Silo, which replans the session there.
 export const changeSubtitleStream = async (streamIndex, positionTicks) => {
@@ -1627,6 +1697,7 @@ export const consumeBackgroundStopFired = () => {
 // Lets go of the session without telling the server, for when its stop already
 // went out, so nothing reports on it again.
 export const discardCurrentSession = () => {
+	releaseRetiredEncoding(currentSession);
 	currentSession = null;
 	shareStopWithShell(null);
 	stopProgressReporting();
@@ -1723,9 +1794,9 @@ export const updateCurrentSession = (updates) => {
 
 export const isDirectPlay = () => currentSession?.playMethod === PlayMethod.DirectPlay;
 
-// What the server says it's doing with a running transcode, or nothing when it doesn't answer in time.
+// A server-managed direct stream can also be converting the selected audio track.
 export const getTranscodingInfo = async () => {
-	if (currentSession?.playMethod !== PlayMethod.Transcode) return null;
+	if (currentSession?.playMethod !== PlayMethod.Transcode && !currentSession?.serverAudio) return null;
 	try {
 		const sessions = await apiForSession(currentSession).getOwnSessions();
 		return (Array.isArray(sessions) && sessions[0]?.TranscodingInfo) || null;

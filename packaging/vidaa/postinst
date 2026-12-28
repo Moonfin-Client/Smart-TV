@@ -1,0 +1,6 @@
+#!/bin/sh
+# Moonfin for Hisense VIDAA: register the boot service and app entry, then
+# start the local server. Runs as root from opkg, and fails the install when
+# setup.js does.
+export LD_LIBRARY_PATH=/lib:/usr/local/lib:/basic/lib:/3rd/lib:/vendor/lib:/vendor/lib/utopia
+exec /APPS/pkgs/tv.vidaa.app.phoenix/CHA/bin/phoenix /APPS/pkgs/jellyfin-moonfin/setup.js install
