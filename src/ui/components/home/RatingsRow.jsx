@@ -12,7 +12,7 @@ import {
 } from '../../../services/mdblistApi.js'
 import { formatPersonalRatingBadge, personalRatingOf, ratingIntervalsOn } from '../../../utils/personalRating.js'
 import { getServerType } from '../../../services/jellyfinApi.js'
-import * as settings from '../../../state/settings.js'
+import { useTried } from '../previews/tried.js'
 import { theme, rgba } from '../../theme.js'
 import { cssShift, themeSpacing } from '../../text.js'
 import { inScale, serverOf } from './barKit.js'
@@ -22,8 +22,8 @@ import { spacedLength } from '../../letterSpacing.js'
 
 // A row of ratings: the viewer's own score, the community stars, the server's critic score until
 // the plugin answers, then the plugin's ratings in the order the surface's settings keep them.
-// Props: item, serverUrl, compact, singleLineWidth, pluginEnabled, surface, inline, sampleRatings,
-// labels, badges, columns and prefs, plus font, the family it sits in ('roboto' or 'archivo'),
+// Props: item, serverUrl, compact, singleLineWidth, pluginEnabled, surface, inline,
+// labels, badges and columns, plus font, the family it sits in ('roboto' or 'archivo'),
 // maxW, the width it wraps at in its own pixels (or shrinks to, with singleLineWidth), and zoom,
 // the scale set around it. It reports its drawn size through onLayout({ w, h, empty }), 0 by 0
 // when it draws nothing.
@@ -50,16 +50,6 @@ const ICONS = {
   'rt-verified': 0.9567,
   tmdb: 1,
   trakt: 1,
-  // The settings previews' sample tiles (previews/sampleRatings.js).
-  'tile-imdb': 2,
-  'tile-tmdb': 2,
-  'tile-trakt': 2.375,
-  'tile-tomatoes_audience': 1.25,
-  'tile-metacritic': 1.25,
-  'tile-metacriticuser': 1.25,
-  'tile-letterboxd': 1.25,
-  'tile-rogerebert': 1.25,
-  'tile-myanimelist': 1.625,
 }
 const iconOf = (url) => {
   const m = /([\w-]+)\.svg/.exec(url || '')
@@ -137,7 +127,9 @@ export default function RatingsRow(props) {
   const [ratings, setRatings] = createSignal([])
   const [fontsIn, setFontsIn] = createSignal(0)
   const t_ = createMemo(() => theme())
-  const s_ = createMemo(() => ratingSettingsFor(props.prefs || settings.all(), props.surface || undefined))
+  const tried = useTried()
+  const samples = () => tried.ratings
+  const s_ = createMemo(() => ratingSettingsFor(tried.all(), props.surface || undefined))
   const maxW = () => (props.maxW == null ? 1920 : props.maxW)
   const server = () => props.serverUrl || serverOf(props.item)
   const sourcesKey = () => {
@@ -149,9 +141,9 @@ export default function RatingsRow(props) {
   const fetchKey = createMemo(() => {
     const it = props.item
     const episodes = s_().tmdbEpisodeRatingsEnabled === true && isRatingSourceEnabled(s_(), 'tmdb')
-    return [it && it.Id, server(), pluginEnabled(), episodes, sourcesKey(), !!props.sampleRatings].join('|')
+    return [it && it.Id, server(), pluginEnabled(), episodes, sourcesKey(), !!samples()].join('|')
   })
-  const shown = () => (props.sampleRatings && pluginEnabled() ? props.sampleRatings : ratings())
+  const shown = () => (samples() && pluginEnabled() ? samples() : ratings())
   const entries = createMemo(() => {
     const it = props.item
     if (!it) return []
@@ -300,7 +292,7 @@ export default function RatingsRow(props) {
     const srv = server()
     const id = (loadFor = it ? it.Id : null)
     setRatings([])
-    if (!pluginEnabled() || !it || !srv || props.sampleRatings) return
+    if (!pluginEnabled() || !it || !srv || samples()) return
     const apply = (r) => {
       if (loadFor === id) setRatings(buildDisplayRatings(r, srv))
     }

@@ -2,6 +2,7 @@ import { For, createEffect, createMemo, createSelector, createSignal, on } from 
 import { uiFont } from '../../../ui/text.js'
 import { hex } from '../../../ui/color.js'
 import { glowShadow } from '../../../ui/theme.js'
+import { useLit } from '../../../ui/components/previews/bleed.js'
 import { textWidth } from '../../../ui/components/details/measure.js'
 import { byKey, retainedIndex } from '../../../ui/components/details/keyed.js'
 import { holdPress } from '../../../utils/longPress.js'
@@ -31,7 +32,7 @@ const NO_GLOW = glowShadow({ color: '#00000000', x: 0, y: 0, blur: 10, spread: 0
 export default function ClassicButtons(props) {
   const [cur, setCur] = createSignal(0)
   const [shift, setShift] = createSignal(0)
-  const [focused, setFocused] = createSignal(false)
+  const [focused, setFocused] = createSignal(useLit())
   const t = () => props.tokens || DEFAULT_T
   const placed = () => props.placed || []
   const bold = () => uiFont('bold')

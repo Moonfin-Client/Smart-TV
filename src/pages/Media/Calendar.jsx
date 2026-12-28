@@ -11,7 +11,7 @@ import { fontsReady } from '../../ui/components/calendar/calendarLayout.js'
 // What the Calendar button opens: the style the user picked, the countdown or the agenda, over the
 // whole calendar window loaded once. Both open the month grid from their Full calendar button.
 // `preview` draws it in the settings preview with `prefs` as its settings, leaving focus, the nav
-// and the route alone.
+// and the route alone, and opened on an entry the setting `lead` shows on.
 export default function Calendar(props) {
   const store = getStore()
   const now = calendarNow()
@@ -93,12 +93,12 @@ export default function Calendar(props) {
     >
       <view>
         <Show when={style() === 'countdown'}>
-          <CalCountdown ref={(n) => (view = n)} data={data()} prefs={props.prefs} preview={props.preview} reload={reload} openMonth={openMonth} />
+          <CalCountdown ref={(n) => (view = n)} data={data()} prefs={props.prefs} preview={props.preview} lead={props.lead} reload={reload} openMonth={openMonth} />
         </Show>
       </view>
       <view>
         <Show when={style() === 'agenda'}>
-          <CalAgenda ref={(n) => (view = n)} data={data()} prefs={props.prefs} preview={props.preview} reload={reload} openMonth={openMonth} />
+          <CalAgenda ref={(n) => (view = n)} data={data()} prefs={props.prefs} preview={props.preview} lead={props.lead} reload={reload} openMonth={openMonth} />
         </Show>
       </view>
     </view>

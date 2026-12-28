@@ -11,6 +11,7 @@ import { byKey } from '../../../ui/components/details/keyed.js'
 import { taglineBlock, textWidth, wrapLines } from '../../../ui/components/details/measure.js'
 import { cssShift, fontFor, uiFont } from '../../../ui/text.js'
 import { theme } from '../../../ui/theme.js'
+import Scenery, { usePageBleed } from '../../../ui/components/previews/Scenery.jsx'
 import { hex } from '../../../ui/color.js'
 import { scrimSrc } from '../../../utils/scrimImage.js'
 import { isInside } from '../../../app/PageStack.jsx'
@@ -67,6 +68,7 @@ const surfaceRgb = () => {
 
 export default function QuickLook(props) {
   const [open, setOpen] = createSignal(false)
+  const past = usePageBleed()
   const [focused, setFocused] = createSignal(false)
   const [surface, setSurface] = createSignal('#101010ff')
   const [backdrop, setBackdrop] = createSignal('')
@@ -420,19 +422,21 @@ export default function QuickLook(props) {
         else if (s) props.page.openFullPage(s.raw, false)
       })}
     >
-      <view width={1920} height={1080} color="#0000009e" />
-      <view x={DRAWER_X} width={DRAWER_W} height={1080} color={surface()}>
-        <view width={EDGE} height={1080} color="#ffffff1a" />
-        <view x={EDGE} width={INNER_W} height={SCROLL_H} clipping>
-          <view transition={glide() ? SCROLL : undefined} y={-scroll()} width={INNER_W} height={TRACK_H}>
+      <Scenery color="#0000009e" />
+      <Scenery x={DRAWER_X} width={DRAWER_W} color={surface()} />
+      <Scenery x={DRAWER_X} width={EDGE} color="#ffffff1a" />
+      <view x={DRAWER_X} width={DRAWER_W} height={1080}>
+        <view x={EDGE} y={-past().t} width={INNER_W + past().r} height={SCROLL_H + past().t} clipping>
+          <view transition={glide() ? SCROLL : undefined} y={past().t - scroll()} width={INNER_W} height={TRACK_H}>
             <view
               alpha={backdrop() ? 1 : 0}
-              width={INNER_W}
-              height={HEADER_H}
+              y={-past().t}
+              width={INNER_W + past().r}
+              height={HEADER_H + past().t}
               src={backdrop() || undefined}
               textureOptions={{ resizeMode: { type: 'cover', clipX: 0.5, clipY: 0.3 } }}
             />
-            <view alpha={backdrop() && fade() ? 1 : 0} width={INNER_W} height={HEADER_H} src={fade() || undefined} />
+            <view alpha={backdrop() && fade() ? 1 : 0} y={-past().t} width={INNER_W + past().r} height={HEADER_H + past().t} src={fade() || undefined} />
             <Draw list={list()} w={INNER_W} h={TRACK_H} />
             <SeerrStatusDownloads x={dl().x} y={dl().y} bars={dl().bars} />
             <StyledActions
