@@ -3652,5 +3652,10 @@
     "The server is converting the audio to stay under the streaming limit.": "Il server sta convertendo l’audio per restare sotto il limite di streaming.",
     "The server is converting this file to stay under the streaming limit.": "Il server sta convertendo questo file per restare sotto il limite di streaming.",
     "Still searching {sources}": "Ricerca ancora in corso: {sources}",
-    "Go to Season": "Vai alla stagione"
+    "Go to Season": "Vai alla stagione",
+    "Animated Halloween": "Animazione di Halloween",
+    "Christmas Classics": "Classici di Natale",
+    "Christmas Comedies": "Commedie di Natale",
+    "Christmas Favorites": "Preferiti di Natale",
+    "Classic Love Stories": "Storie d’amore classiche"
 }
