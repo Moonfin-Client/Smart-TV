@@ -355,6 +355,8 @@ export const createPlexApi = ({getBaseUrl, getToken, getUserId, getDeviceInfo, g
 		return page(ofTypes(entries, includeItemTypes).filter((item) => !excludeItemTypes.includes(item.Type)), startIndex, limit);
 	};
 
+	const holdsItems = (result) => list(result.Metadata).length > 0 || result.totalSize > 0;
+
 	const getItems = async (q = {}) => {
 		const includeItemTypes = splitList(q.IncludeItemTypes);
 		const excludeItemTypes = splitList(q.ExcludeItemTypes);
@@ -437,6 +439,8 @@ export const createPlexApi = ({getBaseUrl, getToken, getUserId, getDeviceInfo, g
 			: (isFavorite ? Object.values(PLEX_TYPE_NUMBERS) : []);
 		const sectionKey = plexKeyOf(parent, PLEX_SECTION_PREFIX);
 		let path;
+		let underItem = false;
+		let leaves = false;
 		// Playlists sit outside the libraries, filed by where their items live.
 		if (parent === PLEX_PLAYLISTS_VIEW_ID || (includeItemTypes.length === 1 && includeItemTypes[0] === 'Playlist')) {
 			path = '/playlists';
@@ -446,7 +450,8 @@ export const createPlexApi = ({getBaseUrl, getToken, getUserId, getDeviceInfo, g
 		} else if (sectionKey) {
 			path = `/library/sections/${sectionKey}/all`;
 		} else {
-			const leaves = flag(q.Recursive) === true && (types.includes(PLEX_TYPE_NUMBERS.Episode) || types.includes(PLEX_TYPE_NUMBERS.Audio));
+			underItem = true;
+			leaves = flag(q.Recursive) === true && (types.includes(PLEX_TYPE_NUMBERS.Episode) || types.includes(PLEX_TYPE_NUMBERS.Audio));
 			path = `/library/metadata/${parent}/${leaves ? 'allLeaves' : 'children'}`;
 		}
 
@@ -487,9 +492,36 @@ export const createPlexApi = ({getBaseUrl, getToken, getUserId, getDeviceInfo, g
 		if (is4K === true) query.resolution = '4k';
 		else if (isHd != null) query.resolution = isHd ? '720,1080,4k' : 'sd,480,576';
 		if (isFavorite) query.userRating = String(PLEX_FAVORITE_RATING);
+		const unplayed = query.unwatched === '1';
+		const filtered = Object.keys(query).some((key) => query[key] !== undefined && key !== 'sort' && key !== 'includeGuids' &&
+			!(key === 'unwatched' && unplayed));
 		Object.assign(query, paging(startIndex, limit));
 
-		const result = await container(path, query);
+		// A smart collection has no children as an item, and no collection has leaves, so an item with none is asked for as a
+		// collection too. That list can't be filtered or sorted, so a filtered one stays empty, except for unplayed, which each item
+		// tells. What's kept is the path that came back empty and not the id, since a regular collection's children do sort.
+		const state = here();
+		const collectionPaths = state.collectionPaths || (state.collectionPaths = {});
+		const maybeCollection = underItem && !filtered;
+		const known = maybeCollection && collectionPaths[path];
+		let result = known ? {} : await container(path, query);
+		// After a server switch the same id is another server's item.
+		if (maybeCollection && !holdsItems(result) && here() === state) {
+			// Items dropped here would throw off Plex's pages and total, so those lists are read whole.
+			const whole = leaves || unplayed;
+			const collection = await container(`/library/collections/${parent}/children`, whole ? {includeGuids: query.includeGuids} : query).catch((err) => {
+				if (err.status === 404 && !known) return null;
+				throw err;
+			});
+			// With everything watched, the unplayed filter alone empties the path.
+			if (collection && !unplayed && holdsItems(collection)) collectionPaths[path] = true;
+			if (collection && whole) {
+				const items = ofTypes(plexItems(collection.Metadata), includeItemTypes)
+					.filter((item) => !excludeItemTypes.includes(item.Type) && !(unplayed && item.UserData?.Played));
+				return page(items, startIndex, limit);
+			}
+			if (collection) result = collection;
+		}
 		// Children and leaves come back unfiltered, so the type check happens here.
 		return done(ofTypes(plexItems(result.Metadata), includeItemTypes), result.totalSize, startIndex);
 	};

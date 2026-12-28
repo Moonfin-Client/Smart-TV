@@ -46,6 +46,7 @@ globalThis.fetch = async (url) => {
   const { pathname, searchParams } = new URL(url)
   asked.push(pathname)
   const answer = answers[pathname]
+  if (typeof answer === 'number') return new Response('', { status: answer })
   const body = { MediaContainer: (typeof answer === 'function' ? answer(searchParams) : answer) || {} }
   return new Response(JSON.stringify(body), { status: 200 })
 }
@@ -129,6 +130,111 @@ assert.deepEqual((await plex.getItems({ ParentId: 'folder-2-571', Genres: 'Drama
 assert.deepEqual(asked, [], 'no folder is read by its id')
 await plex.getItems({ ParentId: 'section-2' })
 assert.deepEqual(asked, ['/library/sections/2/all'], 'a library browsed whole keeps its flat list')
+
+// Plex lists a smart collection's items only under /library/collections, and no collection has leaves. A list pages the
+// way Plex does, with a totalSize only when a page was asked for.
+const paged = (metadata) => (query) => {
+  if (!query.has('X-Plex-Container-Size')) return { size: metadata.length, Metadata: metadata }
+  const start = Number(query.get('X-Plex-Container-Start'))
+  const Metadata = metadata.slice(start, start + Number(query.get('X-Plex-Container-Size')))
+  return { size: Metadata.length, totalSize: metadata.length, Metadata }
+}
+const entry = (type, ratingKey, title) => ({ ratingKey, type, title })
+const nothing = paged([])
+const itemRoutes = (id, children, leaves, members) => {
+  answers[`/library/metadata/${id}/children`] = children
+  answers[`/library/metadata/${id}/allLeaves`] = leaves
+  answers[`/library/collections/${id}/children`] = members
+}
+const askedFor = async (query) => {
+  asked.length = 0
+  return plex.getItems(query)
+}
+const films = paged([entry('movie', '1', 'Alien'), entry('movie', '2', 'Brazil'), entry('movie', '3', 'Contact')])
+itemRoutes('70', nothing, nothing, films)
+const smart = await askedFor({ ParentId: '70', Limit: 2 })
+assert.deepEqual([names(smart), smart.TotalRecordCount], [['Alien', 'Brazil'], 3], 'a smart collection lists its members')
+assert.deepEqual(asked, ['/library/metadata/70/children', '/library/collections/70/children'])
+assert.deepEqual(names(await askedFor({ ParentId: '70', StartIndex: 2, Limit: 2 })), ['Contact'])
+assert.deepEqual(asked, ['/library/collections/70/children'], 'and is asked for as a collection from then on')
+await apiFor('user-2').getItems({ ParentId: '70' })
+assert.equal(asked[1], '/library/metadata/70/children', 'each account finds its own collections')
+
+itemRoutes('69', nothing, nothing, films)
+asked.length = 0
+const switched = switching.getItems({ ParentId: '69' })
+signedIn = 'user-1'
+await switched
+assert.deepEqual(asked, ['/library/metadata/69/children'], "a switch during the read doesn't send the id to the next server")
+
+itemRoutes('71', films, nothing, films)
+assert.deepEqual(names(await askedFor({ ParentId: '71' })), ['Alien', 'Brazil', 'Contact'])
+assert.deepEqual(asked, ['/library/metadata/71/children'], 'a regular collection takes one request')
+assert.deepEqual(names(await askedFor({ ParentId: '71', IncludeItemTypes: 'Episode,Movie', Recursive: true })), ['Alien', 'Brazil', 'Contact'])
+assert.deepEqual(asked, ['/library/metadata/71/allLeaves', '/library/collections/71/children'])
+await askedFor({ ParentId: '71', SortBy: 'SortName' })
+assert.deepEqual(asked, ['/library/metadata/71/children'], 'its own list still goes where Plex sorts it')
+
+const episodes = paged([entry('episode', '11', 'Pilot'), entry('episode', '12', 'Finale')])
+itemRoutes('72', paged([entry('season', '13', 'Season 1')]), episodes, 404)
+assert.deepEqual(names(await askedFor({ ParentId: '72' })), ['Season 1'])
+assert.deepEqual(asked, ['/library/metadata/72/children'], 'a show takes one request')
+assert.deepEqual(names(await askedFor({ ParentId: '72', IncludeItemTypes: 'Episode', Recursive: true })), ['Pilot', 'Finale'])
+assert.deepEqual(asked, ['/library/metadata/72/allLeaves'])
+const past = await askedFor({ ParentId: '72', StartIndex: 5, Limit: 2 })
+assert.deepEqual([past.Items, past.TotalRecordCount, asked], [[], 1, ['/library/metadata/72/children']], 'a page past the end is just empty')
+
+itemRoutes('73', nothing, nothing, 404)
+const bare = await askedFor({ ParentId: '73', Limit: 2 })
+assert.deepEqual([bare.Items, bare.TotalRecordCount], [[], 0], 'an empty item that is no collection stays empty')
+assert.deepEqual(asked, ['/library/metadata/73/children', '/library/collections/73/children'])
+itemRoutes('74', nothing, nothing, 500)
+await assert.rejects(askedFor({ ParentId: '74' }), { status: 500 }, 'any other failure is reported')
+// A collection deleted since is reported as missing each time.
+itemRoutes('78', nothing, nothing, films)
+await plex.getItems({ ParentId: '78' })
+itemRoutes('78', 404, 404, 404)
+await assert.rejects(askedFor({ ParentId: '78' }), { status: 404 })
+assert.deepEqual(asked, ['/library/collections/78/children'])
+await assert.rejects(askedFor({ ParentId: '78' }), { status: 404 })
+assert.deepEqual(asked, ['/library/collections/78/children'])
+// The collection's list ignores filters, so a filter that leaves nothing isn't answered with every member.
+assert.deepEqual((await askedFor({ ParentId: '70', Years: '1950' })).Items, [])
+assert.deepEqual(asked, ['/library/metadata/70/children'])
+
+// Unplayed is told from the items themselves, so it works on a collection as long as it's the only filter.
+itemRoutes('79', nothing, nothing, paged([
+  { ...entry('movie', '1', 'Alien'), viewCount: 1 }, entry('movie', '2', 'Brazil'), { ...entry('show', '5', 'Lost'), leafCount: 2, viewedLeafCount: 2 },
+  entry('movie', '3', 'Contact'), entry('movie', '4', 'Dune'),
+]))
+const unplayed = { ParentId: '79', Filters: 'IsUnplayed', StartIndex: 1, Limit: 1 }
+for (const paths of [['/library/metadata/79/children', '/library/collections/79/children'], ['/library/collections/79/children']]) {
+  if (paths.length === 1) await plex.getItems({ ParentId: '79' })
+  const unseen = await askedFor(unplayed)
+  assert.deepEqual([names(unseen), unseen.TotalRecordCount, unseen.StartIndex], [['Contact'], 3, 1], 'played items are left out before paging')
+  assert.deepEqual(asked, paths)
+}
+assert.deepEqual((await askedFor({ ...unplayed, Years: '1950' })).Items, [])
+// A regular collection with everything watched leaves nothing unplayed, and its own list still goes where Plex sorts it.
+const seen = paged([{ ...entry('movie', '1', 'Alien'), viewCount: 1 }])
+itemRoutes('84', (query) => (query.get('unwatched') === '1' ? nothing(query) : seen(query)), nothing, seen)
+assert.deepEqual((await askedFor({ ParentId: '84', Filters: 'IsUnplayed' })).Items, [])
+await askedFor({ ParentId: '84', SortBy: 'SortName' })
+assert.deepEqual(asked, ['/library/metadata/84/children'])
+assert.deepEqual((await askedFor({ ...unplayed, Filters: 'IsPlayed' })).Items, [])
+assert.deepEqual(asked, ['/library/metadata/79/children'], 'any other filter stays with the item')
+
+// Asked for episodes or tracks, a collection gives its own members of the types, and pages count those.
+itemRoutes('80', nothing, nothing, paged([entry('movie', '1', 'Alien'), entry('show', '72', 'Lost'), entry('episode', '14', 'Special'), entry('movie', '2', 'Brazil')]))
+const mixed = await askedFor({ ParentId: '80', IncludeItemTypes: 'Episode,Movie', Recursive: true, StartIndex: 1, Limit: 1 })
+assert.deepEqual([names(mixed), mixed.TotalRecordCount, mixed.StartIndex], [['Special'], 3, 1])
+assert.deepEqual(asked, ['/library/metadata/80/allLeaves', '/library/collections/80/children'], 'its shows are not opened')
+itemRoutes('83', nothing, nothing, episodes)
+const some = await askedFor({ ParentId: '83', IncludeItemTypes: 'Episode', Recursive: true, StartIndex: 1, Limit: 1 })
+assert.deepEqual([names(some), some.TotalRecordCount, some.StartIndex], [['Finale'], 2, 1])
+itemRoutes('81', nothing, nothing, paged([entry('show', '72', 'Lost'), entry('show', '82', 'Heroes')]))
+const noEpisodes = await askedFor({ ParentId: '81', IncludeItemTypes: 'Episode', Recursive: true, Limit: 1 })
+assert.deepEqual([noEpisodes.Items, noEpisodes.TotalRecordCount], [[], 0], "the shows aren't counted as episodes")
 
 refuseSaves = true
 await assert.rejects(plex.updateUserConfiguration({ MyMediaExcludes: [] }), 'a refused save is reported, not taken as kept')
