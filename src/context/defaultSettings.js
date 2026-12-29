@@ -154,6 +154,7 @@ export const defaultSettings = {
 	showLibrariesInToolbar: true,
 	showLibrariesIndividually: false,
 	mergeContinueWatchingNextUp: true,
+	enableRewatchingNextUp: true,
 	continueWatchingDefaultAction: 'details',
 	mergeRecentRowsByType: false,
 	// Unset until chosen, so the account's own setting can fill it in.
