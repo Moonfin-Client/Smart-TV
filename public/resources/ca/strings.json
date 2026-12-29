@@ -2443,7 +2443,7 @@
     "Preview Audio": "Vista prèvia d'àudio",
     "Prefer external subtitles": "Prefereix els subtítols externs",
     "Prefer text subtitles": "Prefereix els subtítols de text",
-    "Prioritize external subtitle files over embedded tracks": "Dona prioritat als fitxers de subtítols externs per sobre de les pistes incrustades",
+    "Prioritize external subtitle files over embedded tracks": "Prioritza els fitxers de subtítols externs per sobre de les pistes incrustades.",
     "Prioritize text-based subtitles (SRT, VTT) over image-based formats (PGS, VobSub)": "Dona prioritat als subtítols de text (SRT, VTT) per sobre dels formats basats en imatges (PGS, VobSub)",
     "File Details": "Detalls del fitxer",
     "On Now": "Ara",
