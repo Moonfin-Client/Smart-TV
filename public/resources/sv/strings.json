@@ -3615,5 +3615,7 @@
     "The server is converting the video to stay under the streaming limit.": "Servern konverterar videon för att hålla sig under strömningsgränsen.",
     "The server is converting the audio to stay under the streaming limit.": "Servern konverterar ljudet för att hålla sig under strömningsgränsen.",
     "The server is converting this file to stay under the streaming limit.": "Servern konverterar den här filen för att hålla sig under strömningsgränsen.",
-    "Go to Season": "Gå till säsong"
+    "Go to Season": "Gå till säsong",
+    "Hide settings": "Dölj inställningar",
+    "Show settings": "Visa inställningar"
 }
