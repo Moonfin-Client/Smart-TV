@@ -2600,7 +2600,7 @@
     "Prefer external subtitles": "优先使用外挂字幕",
     "Prefer text subtitles": "优先使用文本字幕",
     "Press left or right to move the highlighted button.": "按左或右方向键移动高亮按钮。",
-    "Prioritize external subtitle files over embedded tracks": "优先使用外挂字幕文件，而非内嵌字幕轨",
+    "Prioritize external subtitle files over embedded tracks": "优先使用外部字幕文件，而非内嵌字幕轨道。",
     "Prioritize text-based subtitles (SRT, VTT) over image-based formats (PGS, VobSub)": "优先使用文本字幕（SRT、VTT），而非图形字幕（PGS、VobSub）",
     "Profiles Like You Enjoyed": "相似观众也喜欢",
     "Publisher": "出版社",
