@@ -727,7 +727,7 @@
     "Bitstream DTS audio to AVR only; requires receiver support and DTS source track": "僅限 AVR 的比特流 DTS 音訊；需要接收器支援和 DTS 源軌道",
     "Couldn't load the Theme Store. Check your connection and try again.": "載入唔到主題商店。檢查吓你嘅連線再試過。",
     "EAC3 Passthrough": "EAC3 直通",
-    "For TV series, use the main series artwork instead of the episode thumbnail.": "僅劇集：使用與每行影像類型相符的系列圖稿",
+    "For TV series, use the main series artwork instead of the episode thumbnail.": "僅劇集：使用與每行影像類型相符的系列圖稿。",
     "Group name": "團體名稱",
     "Metacritic (User)": "元評論家（使用者）",
     "No pages found.": "未找到頁面。",
@@ -805,7 +805,7 @@
     "Neon Pulse": "霓虹脈動",
     "None excluded": "沒有排除",
     "None selected": "未選擇",
-    "Moonfin Recommends": "Moonfin Recommends",
+    "Moonfin Recommends": "Moonfin 推介",
     "No favorites yet": "還沒有收藏夾",
     "TMDb Similarity": "TMDb 相似度",
     "Appearances (Seerr)": "演出（Seerr）",
@@ -2514,7 +2514,7 @@
     "Not supported": "不支援",
     "Nothing recorded yet.": "暫時仲未有錄影。",
     "Nothing selected": "未選擇任何項目",
-    "Nouveau": "Nouveau",
+    "Nouveau": "新派",
     "Nov": "11月",
     "Now Playing Movies": "現正上映電影",
     "Numeric score out of 10": "10 分制數字評分",
@@ -3598,5 +3598,7 @@
     "The server is converting the audio to stay under the streaming limit.": "伺服器正在轉換音訊，以符合串流上限。",
     "The server is converting this file to stay under the streaming limit.": "伺服器正在轉換此檔案，以符合串流上限。",
     "Still searching {sources}": "仲搜尋緊 {sources}",
-    "Go to Season": "前往該季"
+    "Go to Season": "前往該季",
+    "Hide settings": "隱藏設定",
+    "Show settings": "顯示設定"
 }
