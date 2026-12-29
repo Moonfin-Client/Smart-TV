@@ -36,8 +36,8 @@ const TRAITS = {
 // profile sends H.264 and HEVC as TS for that reason, so Silo's HLS copies are asked for in MPEG-TS there too.
 // webOS (the element's audioTracks) and Tizen (AVPlay) put any audio track of the original file on themselves, so a
 // non-default track still direct plays. Without the claim Silo remuxes for it, and on webOS an AV1 file that can't go
-// in HLS is then transcoded. The Fire TV WebView has no audioTracks, and the Xbox has them only through the console
-// player, which its capabilities report.
+// in HLS is then transcoded. The Fire TV and Xbox WebViews have no audioTracks, only the players of their hosts, which
+// their capabilities report.
 // Both TVs play a Dolby Vision profile 8 file without Dolby Vision as its HDR10 or HLG base layer, which their
 // profiles list as DOVIWithHDR10. Without the claim Silo removes the Dolby Vision in a remux, which also turns DTS-HD
 // audio into its DTS core. webOS before 25 plays no Dolby Vision file in MKV, base layer or not, and its profile lists
@@ -55,8 +55,8 @@ export const siloTraitsFor = (platform, capabilities) => ({
 	...(typeof capabilities?.selectsAnyAudioTrack === 'boolean' ? {selectsAnyAudioTrack: capabilities.selectsAnyAudioTrack} : null)
 });
 
-// Only Tizen's and the Xbox's traits depend on the TV, and both keep their capabilities after the first read.
-const READS_CAPABILITIES = ['tizen', 'xbox'];
+// Only Tizen's, the Xbox's and Fire TV's traits depend on the TV, and all keep their capabilities after the first read.
+const READS_CAPABILITIES = ['tizen', 'xbox', 'vega'];
 
 export const siloNewUuid = () => {
 	const bytes = [];

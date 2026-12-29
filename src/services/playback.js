@@ -42,7 +42,7 @@ const plexReadsFromFile = (stream, container, pgsOff = false) => {
 	const codec = stream.Codec?.toLowerCase();
 	if (stream.IsExternal) return true;
 	if (pgsOff && isPgsSubtitleCodec(codec)) return false;
-	return (isTizen() && !isBurnInSubtitleCodec(codec)) || rendersSubtitleInHost(codec) ||
+	return (isTizen() && !isBurnInSubtitleCodec(codec)) || rendersSubtitleInHost(codec, true) ||
 		isInBandSubtitleTrack(codec, {container, canStreamInBand: canRenderEmbeddedPgsInBand()});
 };
 
@@ -467,7 +467,8 @@ const extractSubtitleStreams = (mediaSource, itemId = null, creds = null, assBur
 			// A platform player that draws these bitmaps itself needs the file as it is,
 			// since a transcode carries no subtitle tracks.
 			const bitmapOnly = isBurnInSubtitleCodec(codec);
-			const hostRendered = bitmapOnly && !s.IsExternal && playMethod === PlayMethod.DirectPlay && rendersSubtitleInHost(codec);
+			const inFile = !s.IsExternal && directPlay;
+			const hostRendered = rendersSubtitleInHost(codec, inFile);
 			// Plex can't decode a track it lists as codec none, so it never burns one in.
 			const plexBurns = isPlex && !s.IsExternal && codec !== 'none' &&
 				(playMethod !== PlayMethod.DirectPlay || !plexReadsFromFile(s, mediaSource.Container, pgsOff));
@@ -489,6 +490,7 @@ const extractSubtitleStreams = (mediaSource, itemId = null, creds = null, assBur
 				isImageBased,
 				isBurnIn,
 				hostRendered,
+				hostOrdinal: inFile ? inBandOrdinal : -1,
 				// Bitmap tracks left in the container are AVPlay's to select. Text normally
 				// comes over the API because the profile asks the server to extract it, but a
 				// server that can't transcode can't extract either, and then the copy in the
@@ -1097,16 +1099,39 @@ const siloPlaybackResult = async ({
 	};
 };
 
-// The raw ASS or SSA file, which keeps its styling.
-export const getAssSubtitleUrl = (subtitleStream) => {
-	if (!subtitleStream?.isAss || !currentSession) return null;
-	if (servesSidecars(currentSession.serverCredentials)) return subtitleStream.deliveryUrl || null;
+const subtitleFileUrl = (subtitleStream, format) => {
+	if (!currentSession) return null;
+	if (subtitleStream.isImageBased || servesSidecars(currentSession.serverCredentials)) return subtitleStream.deliveryUrl || null;
 
 	const {itemId, mediaSourceId, serverCredentials} = currentSession;
 	const serverUrl = serverCredentials?.serverUrl || jellyfinApi.getServerUrl();
 	const apiKey = serverCredentials?.accessToken || jellyfinApi.getApiKey();
 
-	return `${serverUrl}/Videos/${itemId}/${mediaSourceId}/Subtitles/${subtitleStream.index}/Stream.ass?${jellyfinApi.getTokenParam(serverCredentials?.serverType)}=${apiKey}`;
+	return `${serverUrl}/Videos/${itemId}/${mediaSourceId}/Subtitles/${subtitleStream.index}/Stream.${format}?${jellyfinApi.getTokenParam(serverCredentials?.serverType)}=${apiKey}`;
+};
+
+// The raw ASS or SSA file, which keeps its styling.
+export const getAssSubtitleUrl = (subtitleStream) => (subtitleStream?.isAss ? subtitleFileUrl(subtitleStream, 'ass') : null);
+
+// Tracks listed again while the file plays, after a download, with what a platform's own player draws of them.
+export const withHostSubtitles = (subtitleStreams, playMethod) => {
+	let embeddedOrdinal = 0;
+	return subtitleStreams.map((stream) => {
+		const inBandOrdinal = stream.isExternal ? -1 : embeddedOrdinal++;
+		const inFile = !stream.isExternal && playMethod === PlayMethod.DirectPlay;
+		if (!rendersSubtitleInHost(stream.codec, inFile)) return stream;
+		return {...stream, hostRendered: true, hostOrdinal: inFile ? inBandOrdinal : -1, isBurnIn: stream.isBurnIn && !isBurnInSubtitleCodec(stream.codec)};
+	});
+};
+
+// Where a platform's own player reads a track it draws: its stream index, its place among the subtitles of the file
+// being played, and the address of its own file when it isn't in that one. Null for a track it doesn't draw.
+export const getHostSubtitle = (subtitleStream) => {
+	if (!subtitleStream?.hostRendered || subtitleStream.isBurnIn) return null;
+	const {index, hostOrdinal: ordinal} = subtitleStream;
+	if (ordinal >= 0) return {index, ordinal, url: null};
+	const url = subtitleFileUrl(subtitleStream, subtitleStream.isAss ? 'ass' : 'srt');
+	return url ? {index, ordinal, url} : null;
 };
 
 const supportedAssFontMimeTypes = [

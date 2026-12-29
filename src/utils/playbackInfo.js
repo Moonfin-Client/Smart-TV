@@ -284,6 +284,7 @@ export const buildPlaybackInfo = ({
 }) => {
 	const source = session?.mediaSource || {};
 	const capabilities = session?.capabilities || {};
+	const consolePlayer = capabilities.nativePlayer && !capabilities.vegaVersionDisplay;
 	const streams = source.MediaStreams || [];
 	const method = playMethod || session?.playMethod;
 	const transcoding = method === 'Transcode';
@@ -390,7 +391,7 @@ export const buildPlaybackInfo = ({
 		const sourceHdr = hdrName(videoStream, true);
 		// The Xbox console player shows Dolby Vision only once the host has the display in that mode,
 		// and otherwise the base picture under it.
-		const showsDolbyVision = capabilities.nativePlayer
+		const showsDolbyVision = consolePlayer
 			? hostDisplay?.ok === true && hostDisplay.hdr === 'dolbyvision'
 			: capabilities.dolbyVision !== false;
 		const shownHdr = hdrName(videoStream, videoConverted || showsDolbyVision);
@@ -470,7 +471,7 @@ export const buildPlaybackInfo = ({
 	const os = capabilities.tizenVersionDisplay || capabilities.webosVersionDisplay ||
 		capabilities.vegaVersionDisplay || capabilities.xboxVersionDisplay || capabilities.rokuVersionDisplay;
 	let player = null;
-	if (session) player = isTizen ? $L('AVPlay (Native)') : capabilities.nativePlayer ? $L('Console Video Player') : $L('HTML5 video');
+	if (session) player = isTizen ? $L('AVPlay (Native)') : consolePlayer ? $L('Console Video Player') : capabilities.nativePlayer ? 'Prismatic Engine' : $L('HTML5 video');
 	const technicalRows = [
 		{label: $L('Player'), value: player},
 		{label: $L('Device'), value: [model, os].filter(Boolean).join(', ')},

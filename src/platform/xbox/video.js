@@ -14,9 +14,8 @@ import {
 } from '@moonfin/platform-webos/video';
 import {onShellMessage, postToShell} from './bridge';
 import {noteHevcRefusal} from './deviceProfile';
-import {getState} from './hostPlayer';
 import {pressOnFocused, raiseHostBack} from './keys';
-import {closeNativeVideo, getNativeDisplay, getNativeVideoElement, isNativePlayerEnabled, isNativeVideoElement, isPassthroughEnabled, placeNativeVideo} from './nativeVideo';
+import {chooseNativeReader, closeNativeVideo, getNativeDisplay, getNativeState, getNativeVideoElement, isNativePlayerEnabled, isNativeVideoElement, isPassthroughEnabled, placeNativeVideo} from './nativeVideo';
 
 export {giveControllerToGame} from './keys';
 
@@ -44,8 +43,8 @@ export const cleanupVideoElement = (video) => (isNativeVideoElement(video) ? clo
 
 // DVD and DVB bitmap subtitles have no renderer in the page, and the console player draws
 // them itself out of a file it plays as it is.
-export const rendersSubtitleInHost = (codec) => isNativePlayerEnabled() && isBurnInSubtitleCodec(codec);
-export const showHostSubtitle = (video, index) => isNativeVideoElement(video) && video.selectSubtitleNative(index);
+export const rendersSubtitleInHost = (codec, inFile) => inFile && isNativePlayerEnabled() && isBurnInSubtitleCodec(codec);
+export const showHostSubtitle = (video, stream) => isNativeVideoElement(video) && video.selectSubtitleNative(stream?.index);
 
 // The WebView's decoder isn't in play with the console player, so there is nothing to wait for.
 export const waitForDecoderRelease = () => (isNativePlayerEnabled() ? Promise.resolve() : waitForWebDecoderRelease());
@@ -233,9 +232,7 @@ export const chooseHostReader = (video, session) => {
 	const dolbyVision = directPlay && session.capabilities?.dolbyVision ? DOLBY_VISION_PROFILES[range.toUpperCase()] : null;
 	const passthrough = isPassthroughEnabled() && directPlay && BITSTREAM_CODECS.includes((playingAudio(session)?.Codec || '').toLowerCase());
 	const wanted = passthrough && !dolbyVision;
-	video.useSystemReaderNative(wanted, wanted && HDR10_RANGE.test(range));
-	video.useDolbyVisionNative(dolbyVision);
-	video.usePassthroughNative(passthrough);
+	chooseNativeReader({system: wanted, hdr10: HDR10_RANGE.test(range), dolbyVision, passthrough});
 };
 
 // Windows names the formats it has no short name for by a GUID
@@ -252,7 +249,7 @@ const readableFormat = (format) => (format ? format.replace(/^\{[0-9A-F-]+\}/i, 
 export const getHostAudioOutput = async () => {
 	if (!isNativePlayerEnabled()) return null;
 	try {
-		const state = await getState();
+		const state = await getNativeState();
 		if (!state?.audioDecoder && !state?.audioFormat) return null;
 		return {decoder: state.audioDecoder || null, format: readableFormat(state.audioFormat)};
 	} catch (e) {

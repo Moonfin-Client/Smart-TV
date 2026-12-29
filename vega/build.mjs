@@ -28,6 +28,7 @@ const ENGINE_DIR = join(SHELL_DIR, 'engine')
 const INJECT_DIR = join(VEGA_DIR, 'inject')
 const BRAND_DIR = join(VEGA_DIR, 'brand')
 const OUT_DIR = join(ROOT_DIR, 'out')
+const engine = process.env.PRISMATIC_VEGA
 
 const args = process.argv.slice(2)
 const flag = (name) => args.includes(name)
@@ -167,10 +168,12 @@ const storeZip = (entries) => {
 }
 
 // The icon named in the manifest is read from assets/image, and the splash service plays
-// assets/raw/SplashScreenImages.zip until the shell hides it.
+// assets/raw/SplashScreenImages.zip until the shell hides it. With the engine that's right away,
+// and the shell shows splash.png in its place.
 const writeBrandAssets = (dir) => {
   mkdirSync(join(dir, 'image'), { recursive: true })
   copyFileSync(join(BRAND_DIR, 'icon.png'), join(dir, 'image', 'icon.png'))
+  copyFileSync(join(BRAND_DIR, 'splash.png'), join(dir, 'image', 'splash.png'))
   mkdirSync(join(dir, 'raw'), { recursive: true })
   const zip = storeZip([
     { name: 'desc.txt', data: Buffer.from('1920 1080 30\nc 0 0 _loop\n', 'utf8') },
@@ -178,6 +181,12 @@ const writeBrandAssets = (dir) => {
     { name: '_loop/loop00000.png', data: readFileSync(join(BRAND_DIR, 'splash.png')) },
   ])
   writeFileSync(join(dir, 'raw', 'SplashScreenImages.zip'), zip)
+}
+
+// The app's subtitle faces, in a folder of their own since the engine reads every file next to them.
+const copyEngineFonts = (dir) => {
+  mkdirSync(join(dir, 'engine-fonts'))
+  for (const file of ['Roboto-Medium.ttf', 'Roboto-Bold.ttf']) copyFileSync(join(dir, 'fonts', file), join(dir, 'engine-fonts', file))
 }
 
 const buildApp = () => {
@@ -193,9 +202,10 @@ const buildApp = () => {
   console.log('\n Patching index.html...')
   injectScripts(ASSETS_DIR)
   writeBrandAssets(ASSETS_DIR)
+  if (engine) copyEngineFonts(ASSETS_DIR)
 }
 
-// The flavor's package and app names, written into the shell's manifest and app.json each build.
+// The flavor's package and app names, and whether the engine is in, written into the shell's manifest and app.json each build.
 const syncManifest = (version) => {
   const manifestPath = join(SHELL_DIR, 'manifest.toml')
   const manifest = readFileSync(manifestPath, 'utf8')
@@ -208,7 +218,7 @@ const syncManifest = (version) => {
   if (updated !== manifest) writeFileSync(manifestPath, updated)
   const appJsonPath = join(SHELL_DIR, 'app.json')
   const appJson = JSON.parse(readFileSync(appJsonPath, 'utf8'))
-  writeFileSync(appJsonPath, JSON.stringify({ ...appJson, name: `${IDENTITY.id}.main`, displayName: IDENTITY.title }, null, '\t') + '\n')
+  writeFileSync(appJsonPath, JSON.stringify({ ...appJson, name: `${IDENTITY.id}.main`, displayName: IDENTITY.title, nativePlayer: !!engine }, null, '\t') + '\n')
 }
 
 // The store wants a build number that only goes up, so it follows the version.
@@ -223,7 +233,6 @@ const buildVpkg = (version) => {
     run('npm install --no-audit --no-fund', { cwd: SHELL_DIR })
   }
   const buildType = flag('--debug') ? 'Debug' : 'Release'
-  const engine = process.env.PRISMATIC_VEGA
   rmSync(ENGINE_DIR, { recursive: true, force: true })
   // The libraries of an earlier build with the engine would end up in this package too.
   rmSync(join(SHELL_DIR, 'build'), { recursive: true, force: true })

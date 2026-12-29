@@ -43,9 +43,13 @@ extern "C" {
 #include <chrono>
 #include <cstdint>
 #include <exception>
+#include <filesystem>
+#include <fstream>
 #include <memory>
 #include <mutex>
+#include <stdexcept>
 #include <string>
+#include <string_view>
 #include <thread>
 #include <utility>
 
@@ -84,6 +88,11 @@ constexpr int TICKS_PER_TIMEUPDATE = 5;
 constexpr int NETWORK_ERROR = 2;
 constexpr int DECODE_ERROR = 3;
 constexpr int NOT_SUPPORTED_ERROR = 4;
+
+// The app's own subtitle faces, which build.mjs puts there.
+constexpr char APP_FONTS[] = "/pkg/assets/engine-fonts";
+// Holds a folder for each face the page sent.
+constexpr char ADDED_FONTS[] = "/cache/subtitle-fonts/";
 
 int errorCode(uint32_t failure) {
     switch (failure) {
@@ -142,23 +151,55 @@ struct Stream {
     bool autoplay;
     double volume;
     bool muted;
-    int32_t subtitle;
+    int32_t audio;
     bool live;
+    bool untrusted;
 };
 
 int64_t micros(double seconds) { return static_cast<int64_t>(seconds * 1e6); }
+
+PrismaticHttpRequest requestFor(std::string const& url, bool untrusted) {
+    PrismaticHttpRequest request{};
+    request.size = sizeof request;
+    request.url = url.data();
+    request.url_len = url.size();
+    if (untrusted) request.flags = PRISMATIC_HTTP_ALLOW_UNTRUSTED;
+    return request;
+}
+
+std::string fromBase64(std::string_view text) {
+    std::string bytes;
+    bytes.reserve(text.size() / 4 * 3);
+    uint32_t bits = 0;
+    int held = 0;
+    for (char const c : text) {
+        int const value = c >= 'A' && c <= 'Z' ? c - 'A' : c >= 'a' && c <= 'z' ? c - 'a' + 26 : c >= '0' && c <= '9' ? c - '0' + 52 : c == '+' ? 62 : c == '/' ? 63 : -1;
+        if (value < 0) break;
+        bits = bits << 6 | value;
+        if ((held += 6) < 8) continue;
+        held -= 8;
+        bytes.push_back(static_cast<char>(bits >> held));
+    }
+    return bytes;
+}
+
+// Each face has a folder of its own, since the engine only reads a folder again when a style names another one.
+void addFont(std::string const& name, std::string_view data) {
+    if (name.find('/') != std::string::npos) throw std::invalid_argument("a font's name holds no slash");
+    auto const folder = ADDED_FONTS + name;
+    std::filesystem::create_directories(folder);
+    std::ofstream file(folder + "/font.ttf", std::ios::binary);
+    if (!(file << fromBase64(data)).flush()) throw std::runtime_error("the font couldn't be written");
+}
 
 class Session {
 public:
     Session(Stream const& stream, Ptr<ui::ISurfaceView> const& surface, PrismaticVegaSubtitleView const& subtitles)
         : id(stream.session), start_(stream.startSeconds), paused_(!stream.autoplay) {
-        PrismaticHttpRequest request{};
-        request.size = sizeof request;
-        request.url = stream.url.data();
-        request.url_len = stream.url.size();
-        if (stream.live) request.flags = PRISMATIC_HTTP_ENDLESS;
+        PrismaticHttpRequest request = requestFor(stream.url, stream.untrusted);
+        if (stream.live) request.flags |= PRISMATIC_HTTP_ENDLESS;
         PrismaticOutputHandle video = 0, audio = 0;
-        bool const opened = !prismatic_engine_media_open_url_at_track(&request, micros(start_), -1, &handle_) &&
+        bool const opened = !prismatic_engine_media_open_url_at_track(&request, micros(start_), stream.audio, &handle_) &&
                             !prismatic_engine_create_vega_video_output(prismatic_vega_surface(surface), prismatic_vega_subtitles(subtitles), &video) &&
                             !prismatic_engine_attach_output(handle_, video) &&
                             !prismatic_engine_create_audio_output(&audio) &&
@@ -169,7 +210,6 @@ public:
         }
         if (paused_) prismatic_engine_media_pause(handle_);
         setVolume(stream.volume, stream.muted);
-        selectSubtitle(stream.subtitle);
         watcher_ = std::thread([this] { watch(); });
     }
 
@@ -199,8 +239,53 @@ public:
 
     void setVolume(double volume, bool muted) { prismatic_engine_media_set_volume(handle_, muted ? 0 : volume); }
     void setRate(double rate) { prismatic_engine_media_set_rate(handle_, rate); }
+
+    void setZoom(std::string_view zoom) {
+        prismatic_engine_vega_set_fit(zoom == "fill" ? 1 : zoom == "stretch" ? 2 : 0);
+        // Setting a crop, even none, shows a paused picture again.
+        prismatic_engine_media_set_crop(handle_, 0, 0, 0, 0);
+    }
+
     void selectAudio(int32_t index) { prismatic_engine_media_select_audio_track_number(handle_, index); }
-    void selectSubtitle(int32_t index) { prismatic_engine_media_select_subtitle_track(handle_, index); }
+
+    void selectSubtitle(bool second, int32_t index) {
+        (second ? prismatic_engine_media_select_second_subtitle_track : prismatic_engine_media_select_subtitle_track)(handle_, index);
+    }
+
+    void openSubtitle(bool second, std::string const& url, bool untrusted) {
+        PrismaticHttpRequest const request = requestFor(url, untrusted);
+        (second ? prismatic_engine_media_open_second_subtitle_url : prismatic_engine_media_open_subtitle_url)(handle_, &request);
+    }
+
+    void setSubtitleDelay(bool second, double seconds) {
+        (second ? prismatic_engine_media_set_second_subtitle_delay : prismatic_engine_media_set_subtitle_delay)(handle_, micros(seconds));
+    }
+
+    void setSubtitleStyle(bool second, View<rx::IJsObject> from) {
+        std::string font = from->getString("font").c_str();
+        bool const bold = from->getBool("bold");
+        std::string const folder = font.empty() ? APP_FONTS : ADDED_FONTS + font + (bold ? " bold" : " regular");
+        if (font.empty()) font = bold ? "Roboto" : "Roboto Medium";
+        PrismaticSubtitleStyle style{};
+        style.size = sizeof style;
+        style.flags = (bold ? PRISMATIC_SUBTITLE_BOLD : 0) | (from->getBool("boxed") ? PRISMATIC_SUBTITLE_BOXED : 0);
+        style.font = font.data();
+        style.font_len = font.size();
+        style.fonts_dir = folder.data();
+        style.fonts_dir_len = folder.size();
+        style.text_size = from->getDouble("size");
+        style.color = from->getDouble("color");
+        style.outline_color = from->getDouble("outlineColor");
+        style.outline = from->getDouble("outline");
+        style.back_color = from->getDouble("backColor");
+        style.shadow = from->getDouble("shadow");
+        style.blur = from->getDouble("blur");
+        style.margin = from->getDouble("margin");
+        style.script_scale = from->getDouble("scriptScale");
+        (second ? prismatic_engine_media_set_second_subtitle_style : prismatic_engine_media_set_subtitle_style)(handle_, &style);
+    }
+
+    void setSubtitleClearance(double share) { prismatic_engine_media_set_subtitle_clearance(handle_, share); }
 
     int64_t const id;
 
@@ -253,6 +338,10 @@ private:
                 started_ = true;
                 if (settles(event.code)) report("seeked");
                 return;
+            case PRISMATIC_MEDIA_EVENT_SUBTITLE_LOADED:
+                // The first track's file reports 0 when it couldn't be read, and the second one's 2.
+                if (event.code == 0 || event.code == 2) report("subtitleFailed");
+                return;
             case PRISMATIC_MEDIA_EVENT_EXPIRED:
                 // Without an answer the engine would wait 30 seconds before it fails.
                 prismatic_engine_media_renew(handle_, nullptr);
@@ -278,6 +367,7 @@ private:
 
             // Sound without a picture has no first picture to go by.
             if (!started_) started_ = position() > start_;
+            if (started_ && !std::exchange(shown_, true)) report("loadeddata");
             char const* const state = paused_ ? "paused" : started_ && !waiting_ ? "playing" : "waiting";
             if (answerPlay_.exchange(false) || state != told) report(state);
             else if (!paused_ && tick % TICKS_PER_TIMEUPDATE == 0) report("timeupdate");
@@ -297,6 +387,7 @@ private:
     // Only the watcher touches these.
     bool opened_ = false;
     bool started_ = false;
+    bool shown_ = false;
     bool waiting_ = false;
     bool over_ = false;
     std::thread watcher_;
@@ -375,10 +466,11 @@ void open(View<ui::IView> view, Stream const& stream) {
 
 // Every command names its session, and one for a session that's gone is dropped.
 void run(View<ui::IView> view, StringView command, View<rx::IJsArray> args) {
+    if (command == "addFont") return addFont(args->getString(0).c_str(), args->getString(1).c_str());
     auto const id = args->getInt(0);
     if (command == "open") {
         return open(view, {id, args->getString(1).c_str(), args->getDouble(2), args->getBool(3), args->getDouble(4), args->getBool(5),
-                           static_cast<int32_t>(args->getInt(6)), args->getBool(7)});
+                           static_cast<int32_t>(args->getInt(6)), args->getBool(7), args->getBool(8)});
     }
     auto& session = stage().session;
     if (!session || session->id != id) return;
@@ -388,8 +480,13 @@ void run(View<ui::IView> view, StringView command, View<rx::IJsArray> args) {
     else if (command == "seek") session->seek(args->getDouble(1));
     else if (command == "setVolume") session->setVolume(args->getDouble(1), args->getBool(2));
     else if (command == "setRate") session->setRate(args->getDouble(1));
+    else if (command == "setZoom") session->setZoom(args->getString(1).c_str());
     else if (command == "selectAudio") session->selectAudio(args->getInt(1));
-    else if (command == "selectSubtitle") session->selectSubtitle(args->getInt(1));
+    else if (command == "selectSubtitle") session->selectSubtitle(args->getBool(1), args->getInt(2));
+    else if (command == "openSubtitle") session->openSubtitle(args->getBool(1), args->getString(2).c_str(), args->getBool(3));
+    else if (command == "setSubtitleDelay") session->setSubtitleDelay(args->getBool(1), args->getDouble(2));
+    else if (command == "setSubtitleStyle") session->setSubtitleStyle(args->getBool(1), args->getObject(2));
+    else if (command == "setSubtitleClearance") session->setSubtitleClearance(args->getDouble(1));
 }
 
 void startEngine() {

@@ -1,24 +1,70 @@
-// The WebView plays through a plain HTML5 video element, so the element, its
-// cleanup and the visibility handling are the webOS ones.
+// Playback on Fire TV.
+//
+// In a build with the Prismatic Engine that's what the page's video element drives, see
+// nativeVideo.js. Otherwise the WebView plays through a plain HTML5 video element, and the
+// element and its cleanup are the webOS ones, as the visibility handling is either way.
+import {isBurnInSubtitleCodec, isPgsSubtitleCodec, isTextSubtitleCodec} from '@moonfin/app/src/utils/subtitleCodecs';
 import {videoRangeTypeOf} from '@moonfin/app/src/utils/videoRange';
-import {getSharedVideoElement as sharedVideoElement} from '@moonfin/platform-webos/video';
+import {
+	getSharedVideoElement as sharedVideoElement,
+	cleanupVideoElement as cleanupWebVideoElement,
+	waitForDecoderRelease as waitForWebDecoderRelease
+} from '@moonfin/platform-webos/video';
 import {onShellMessage} from './bridge';
-import {MAX_BITRATE} from './deviceProfile';
+import {ENGINE_AUDIO_CODECS, ENGINE_VIDEO_CODECS, ENGINE_VIDEO_CONTAINERS, MAX_BITRATE} from './deviceProfile';
+import {closeNativeVideo, describeNextStream, getNativeVideoElement, isNativePlayerEnabled, isNativeVideoElement, layNativeSubtitles, showNativeSubtitle, zoomNativeVideo} from './nativeVideo';
 
 export {
 	getMimeType,
 	canRenderEmbeddedPgsInBand,
-	cleanupVideoElement,
-	waitForDecoderRelease,
 	setupVisibilityHandler
 } from '@moonfin/platform-webos/video';
 export {readTrailerManifest} from './youtubeManifest';
 
 export const getSharedVideoElement = () => {
+	if (isNativePlayerEnabled()) return getNativeVideoElement();
 	const video = sharedVideoElement();
 	video.disableRemotePlayback = true;
 	return video;
 };
+
+// The engine's element is let go of through the shell. Any other element, like the one
+// trailers play in, is the WebView's and is cleaned the webOS way.
+export const cleanupVideoElement = (video) => (isNativeVideoElement(video) ? closeNativeVideo(video) : cleanupWebVideoElement(video));
+
+// The engine's element is no decoder of the WebView's, so there is nothing to wait for.
+export const waitForDecoderRelease = () => (isNativePlayerEnabled() ? Promise.resolve() : waitForWebDecoderRelease());
+
+// The engine reads playlists itself, a growing one included.
+export const playsHlsInHost = isNativePlayerEnabled;
+
+let largePicture = false;
+
+export const chooseHostReader = (video, session, {mediaSource, playMethod, isLive, audio}) => {
+	if (!isNativeVideoElement(video)) return;
+	const picture = mediaSource?.MediaStreams?.find((stream) => stream.Type === 'Video');
+	largePicture = picture?.Width > 1920 || picture?.Height > 1080;
+	// Only the file itself has every track, and in it the server counts them in the file's order
+	const streams = playMethod === 'DirectPlay' ? (mediaSource?.MediaStreams || []).filter((stream) => stream.Type === 'Audio' && !stream.IsExternal) : [];
+	describeNextStream({
+		live: !!isLive,
+		audioTracks: streams.map((stream) => ({language: stream.Language, label: stream.DisplayTitle})),
+		audio: audio ? streams.findIndex((stream) => stream.Index === audio.streamIndex) : -1
+	});
+};
+
+// The engine draws every subtitle over the page. Out of a file of its own it reads all but
+// the DVD and DVB bitmaps.
+export const drawsSubtitlesInHost = isNativePlayerEnabled;
+export const rendersSubtitleInHost = (codec, inFile) => isNativePlayerEnabled() &&
+	(isTextSubtitleCodec(codec) || isPgsSubtitleCodec(codec) || (inFile && isBurnInSubtitleCodec(codec)));
+export const showHostSubtitle = (video, source) => {
+	if (!isNativePlayerEnabled()) return false;
+	showNativeSubtitle(false, source);
+	return true;
+};
+export const showSecondHostSubtitle = (source) => isNativePlayerEnabled() && showNativeSubtitle(true, source);
+export const layHostSubtitles = layNativeSubtitles;
 
 // A backgrounded app may keep no more than 150 MB and loses the decoder, so the
 // player lets go of playback and the user comes back to the details page.
@@ -59,6 +105,7 @@ export const setupVegaLifecycle = () => {
 };
 
 const getSupportedAudioCodecs = (capabilities) => {
+	if (capabilities.nativePlayer) return ENGINE_AUDIO_CODECS;
 	const codecs = ['aac', 'mp3', 'mp2', 'flac', 'opus', 'vorbis', 'pcm_s16le', 'pcm_s24le'];
 	if (capabilities.ac3) codecs.push('ac3');
 	if (capabilities.eac3) codecs.push('eac3', 'ec3');
@@ -120,6 +167,9 @@ export const getPlayMethod = (mediaSource, capabilities, options = {}) => {
 
 	const audioOk = audioStreams.length === 0 || audioStreams.some((stream) => isAudioStreamPlayable(stream, capabilities));
 
+	// Music plays in an audio element of the WebView's, with the engine or without it
+	if (!videoStream && capabilities.nativePlayer) return getPlayMethod(mediaSource, {...capabilities, nativePlayer: false, ac3: false, eac3: false, dts: false}, options);
+
 	if (!videoStream) {
 		const audioContainerOk = !container || containerParts.some((part) => AUDIO_CONTAINERS.includes(part));
 		if (mediaSource.SupportsDirectPlay && audioOk && audioContainerOk) return 'DirectPlay';
@@ -133,18 +183,28 @@ export const getPlayMethod = (mediaSource, capabilities, options = {}) => {
 	if (capabilities.vp9) videoCodecs.push('vp9');
 	const videoCodec = (videoStream.Codec || '').toLowerCase();
 
+	if (capabilities.nativePlayer) videoCodecs.push(...ENGINE_VIDEO_CODECS);
+	const containers = capabilities.nativePlayer ? ENGINE_VIDEO_CONTAINERS : VIDEO_CONTAINERS;
+
 	const videoOk = !videoCodec || videoCodecs.includes(videoCodec);
-	const containerOk = !container || containerParts.some((part) => VIDEO_CONTAINERS.includes(part));
+	const containerOk = !container || containerParts.some((part) => containers.includes(part));
 	const hdrOk = rangeOk(videoStream, capabilities);
 	const maxBitrate = options.maxBitrate > 0 ? options.maxBitrate : decoderBitrateCap(capabilities.modelName, videoCodec);
 	const bitrateOk = !videoStream.BitRate || videoStream.BitRate <= maxBitrate;
 
-	const playable = videoOk && audioOk && containerOk && hdrOk && bitrateOk;
+	const interlaceOk = !capabilities.nativePlayer || !videoStream.IsInterlaced;
+
+	const playable = videoOk && audioOk && containerOk && hdrOk && bitrateOk && interlaceOk;
 	if (mediaSource.SupportsDirectPlay && playable) return 'DirectPlay';
 	if (mediaSource.SupportsDirectStream && playable) return 'DirectStream';
 	return 'Transcode';
 };
 
-export const setDisplayWindow = async () => false;
+export const setDisplayWindow = async ({mode}) => isNativePlayerEnabled() && zoomNativeVideo(mode);
+
+// The engine's own limit, since the system can't cut a larger picture around its middle.
+// shortcut: goes by the file's size, so text comes out too large in Fill when the server scaled
+// a wide film down. Ask the engine once it tells its picture's size.
+export const keepsPictureWhole = () => largePicture;
 
 export const keepScreenOn = async () => true;
