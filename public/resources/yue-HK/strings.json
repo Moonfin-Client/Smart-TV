@@ -1595,7 +1595,7 @@
     "Press left or right to move the highlighted button.": "按左或右方向鍵可移動目前選取的按鈕。",
     "Press left or right to move the highlighted library.": "按左或右方向鍵可移動目前選取的媒體庫。",
     "Pride": "同志驕傲",
-    "Prioritize external subtitle files over embedded tracks": "外掛字幕檔案優先於內嵌軌道",
+    "Prioritize external subtitle files over embedded tracks": "優先選擇外部字幕檔案，而非內嵌字幕軌。",
     "Prioritize text-based subtitles (SRT, VTT) over image-based formats (PGS, VobSub)": "文字字幕（SRT、VTT）優先於圖像格式字幕（PGS、VobSub）",
     "Privacy": "私隱",
     "Profiles Like You Enjoyed": "與你相似的觀眾也喜歡",
