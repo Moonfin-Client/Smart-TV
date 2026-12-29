@@ -33,7 +33,8 @@ const element = () => Object.assign(new EventTarget(), {
     const [left, top, width, height] = ['left', 'top', 'width', 'height'].map((side, i) => parseFloat(this.style[side]) * (/%$/.test(this.style[side]) ? [19.2, 10.8][i % 2] : 1))
     return { left, top, right: left + width, bottom: top + height }
   },
-  canPlayType: (type) => (/hvc1|hev1|av01|vp09|mpegurl/.test(type) ? 'probably' : ''),
+  // The WebView turns AV1 down, which the stick's decoder plays.
+  canPlayType: (type) => (/hvc1|hev1|vp09|mpegurl/.test(type) ? 'probably' : ''),
 })
 const shell = { postMessage: (text) => sent.push(JSON.parse(text)) }
 globalThis.window = Object.assign(new EventTarget(), {
@@ -67,6 +68,8 @@ assert.equal(video.rendersSubtitleInHost('srt'), false)
 assert.equal(video.showHostSubtitle(null, { index: 3, ordinal: 0, url: null }), false)
 assert.equal(video.createSoundElement(), null)
 assert.equal(video.getPlayMethod(file('m4a', null, 'alac'), without.caps), 'Transcode')
+assert.equal(video.getPlayMethod(file('mkv', 'av1', 'opus'), without.caps), 'Transcode')
+assert.ok(!videoProfiles(without.profile).some((entry) => /av1/.test(entry.VideoCodec)))
 assert.deepEqual(sent, [])
 
 const { caps, profile } = await build(true)
@@ -76,12 +79,15 @@ assert.equal(video.getPlayMethod(file('ts', 'mpeg2video', 'ac3'), caps), 'Direct
 assert.equal(video.getPlayMethod(file('ts', 'mpeg2video', 'ac3', { IsInterlaced: true }), caps), 'Transcode')
 assert.equal(video.getPlayMethod(file('mkv', 'hevc', 'truehd', { VideoRangeType: 'HDR10' }), caps), 'DirectPlay')
 assert.equal(video.getPlayMethod(file('mkv', 'vc1', 'dts'), caps), 'Transcode')
+assert.equal(video.getPlayMethod(file('mkv', 'av1', 'opus'), caps), 'DirectPlay')
+assert.match(videoProfiles(profile)[0].VideoCodec, /(^|,)av1(,|$)/)
 assert.equal(video.getPlayMethod(file('m4a', null, 'alac'), caps), 'DirectPlay')
 assert.equal(video.getPlayMethod(file('mpc', null, 'mpc8'), caps), 'Transcode')
 // DVD bitmaps are read out of the file, and burned in when there's no file to read.
 assert.deepEqual(methods(profile, 'dvdsub'), ['Embed', 'Encode'])
 assert.equal(video.rendersSubtitleInHost('dvdsub', true), true)
 assert.equal(video.rendersSubtitleInHost('dvdsub', false), false)
+assert.equal(video.rendersSubtitleInHost('vobsub', true), true)
 assert.equal(video.rendersSubtitleInHost('ass', false), true)
 
 // A track asked for ahead of the stream goes out right behind it, and the sound track counts within the file.

@@ -68,7 +68,7 @@ export const getDeviceCapabilities = async () => {
 		dolbyVision: false,
 
 		hevc: canPlay('video/mp4; codecs="hvc1.2.4.L153.B0"'),
-		av1: canPlay('video/mp4; codecs="av01.0.08M.08"'),
+		av1: nativePlayer || canPlay('video/mp4; codecs="av01.0.08M.08"'),
 		vp9: canPlay('video/mp4; codecs="vp09.02.10.10"'),
 
 		ac3: nativePlayer || canPlay('audio/mp4; codecs="ac-3"'),

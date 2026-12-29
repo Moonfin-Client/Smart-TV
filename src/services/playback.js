@@ -27,6 +27,7 @@ export const PlayMethod = {
 };
 
 const isPlexCreds = (creds) => (creds?.serverType || jellyfinApi.getServerType()) === 'plex';
+const isEmbyCreds = (creds) => (creds?.serverType || jellyfinApi.getServerType()) === 'emby';
 const isSiloCreds = (creds) => (creds?.serverType || jellyfinApi.getServerType()) === 'silo';
 const reportsLiveStream = (creds) => ['jellyfin', 'emby'].includes(creds?.serverType || jellyfinApi.getServerType());
 // Plex and Silo hand subtitles out as files at their own addresses, which are parsed here.
@@ -459,6 +460,8 @@ const extractSubtitleStreams = (mediaSource, itemId = null, creds = null, assBur
 			let deliveryUrl = null;
 			if (s.DeliveryUrl) {
 				deliveryUrl = s.IsExternalUrl ? s.DeliveryUrl : `${serverUrl}${s.DeliveryUrl}`;
+				// Emby hands out a .pgssub address that answers with an empty file. As .sup the track is whole.
+				if (isImageBased && isEmbyCreds(creds)) deliveryUrl = deliveryUrl.replace('/Stream.pgssub', '/Stream.sup');
 			} else if (isImageBased && itemId && !s.IsExternal && !isPlex) {
 				deliveryUrl = `${serverUrl}/Videos/${itemId}/${mediaSource.Id}/Subtitles/${s.Index}/0/Stream.sup?${tokenParam}=${apiKey}`;
 			}
@@ -472,8 +475,10 @@ const extractSubtitleStreams = (mediaSource, itemId = null, creds = null, assBur
 			// Plex can't decode a track it lists as codec none, so it never burns one in.
 			const plexBurns = isPlex && !s.IsExternal && codec !== 'none' &&
 				(playMethod !== PlayMethod.DirectPlay || !plexReadsFromFile(s, mediaSource.Container, pgsOff));
+			// Silo's plan only marks the track it burns in, so one picked with PGS rendering off has to ask for it.
+			const siloBurns = isSiloCreds(creds) && isImageBased && pgsOff;
 			const isBurnIn = (bitmapOnly && !hostRendered) || s.DeliveryMethod === 'Encode' ||
-				(assBurnsIn && isAssSubtitleCodec(codec)) || plexBurns;
+				(assBurnsIn && isAssSubtitleCodec(codec)) || plexBurns || siloBurns;
 			return {
 				index: s.Index,
 				codec: s.Codec,
