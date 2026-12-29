@@ -1743,7 +1743,7 @@
     "Press left or right to move the highlighted library.": "Premi Sinistra o Destra per spostare la libreria evidenziata.",
     "Pride": "Pride",
     "Primary": "Principale",
-    "Prioritize external subtitle files over embedded tracks": "Privilegia i file di sottotitoli esterni rispetto alle tracce incluse",
+    "Prioritize external subtitle files over embedded tracks": "Privilegia i sottotitoli esterni rispetto a quelli inclusi nel video.",
     "Prioritize text-based subtitles (SRT, VTT) over image-based formats (PGS, VobSub)": "Privilegia i sottotitoli testuali (SRT, VTT) rispetto ai formati grafici (PGS, VobSub)",
     "Privacy": "Privacy",
     "Profile": "Profilo",
