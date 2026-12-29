@@ -94,6 +94,8 @@ export const getDeviceCapabilities = async () => {
 		uhd: hevc && protection.uhd === true,
 		uhd8K: false,
 
+		// Whether the host could read the display at all. A display it couldn't read is unknown, not one without HDR.
+		displayKnown: Array.isArray(display.hdr),
 		hdr10: nativePlayer && hdr.includes('hdr10'),
 		hdr10Plus: false,
 		hlg: false,

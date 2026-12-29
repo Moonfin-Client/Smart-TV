@@ -26,7 +26,12 @@ const TRAITS = {
 	wantsMpegtsHlsCopies: false,
 	playsHevcFmp4Hls: true,
 	playsDolbyVision8BaseLayer: false,
-	needsDvh1ForMkvDolbyVision: false
+	needsDvh1ForMkvDolbyVision: false,
+	knowsItsDisplay: false,
+	displayShowsHdr10Plus: true,
+	showsDolbyVisionOnlyInOriginal: false,
+	dolbyVision8BaseLayerIds: null,
+	playsDolbyVision7Original: false
 };
 
 // webOS's player can't play Silo's progressive remux: a piped fragmented MP4 has no overall duration or index, so the
@@ -42,16 +47,36 @@ const TRAITS = {
 // profiles list as DOVIWithHDR10. Without the claim Silo removes the Dolby Vision in a remux, which also turns DTS-HD
 // audio into its DTS core. webOS before 25 plays no Dolby Vision file in MKV, base layer or not, and its profile lists
 // dvh1 for MKV only from 25 on, so there an MKV file keeps the remux.
+// A TV app runs on the panel itself, so what the TV decodes is what it shows. A stick drives a display it can't see,
+// so its HDR stays unknown and Silo maps HDR down for it.
 const PLATFORM_TRAITS = {
-	webos: {playsProgressive: false, playsHlsNatively: true, selectsAnyAudioTrack: true, playsDolbyVision8BaseLayer: true, needsDvh1ForMkvDolbyVision: true},
-	tizen: {wantsMpegtsHlsCopies: true, selectsAnyAudioTrack: true, playsDolbyVision8BaseLayer: true}
+	webos: {playsProgressive: false, playsHlsNatively: true, selectsAnyAudioTrack: true, playsDolbyVision8BaseLayer: true, needsDvh1ForMkvDolbyVision: true, knowsItsDisplay: true},
+	tizen: {wantsMpegtsHlsCopies: true, selectsAnyAudioTrack: true, playsDolbyVision8BaseLayer: true, knowsItsDisplay: true}
 };
+
+// The Xbox's host asks the display for its HDMI modes, and the console player switches it to HDR10 or Dolby Vision
+// for the stream, so with that player on the profile's HDR is what the display shows. It also plays a Dolby Vision
+// profile 8 file as its HDR10 base layer when there's no Dolby Vision. The WebView's element shows no HDR at all.
+// Only a file the host opens itself is tagged for the console's Dolby Vision processor, so a remux has to come without
+// it. The player stalls on the first segment of an HLS copy that carries Dolby Vision, which is what Silo makes of a
+// profile 7 file for a client that shows profile 8.
+// The base layer it plays is the HDR10 one (compatibility id 1): the HLG and SDR bases of profiles 8.4 and 8.2 aren't
+// offered on their own there.
+// Without a server that reads that list the claim would stand for every base layer, so it isn't made there.
+// The host can fail to read the display, which is then unknown and not one without HDR. The console player takes an
+// HDR10+ file and shows it as HDR10, so the display it reports has no HDR10+.
+// Silo sends a profile 7 file as it is only to a client that says it deals with the two layers itself. The console
+// player does: the console's processor shows the file in Dolby Vision, and without it the HDR10 base layer plays.
+const XBOX_CONSOLE_PLAYER_TRAITS = {knowsItsDisplay: true, playsDolbyVision8BaseLayer: true, dolbyVision8BaseLayerIds: [1], showsDolbyVisionOnlyInOriginal: true, playsDolbyVision7Original: true};
 
 // Tizen before 6 can't play HEVC in fMP4 HLS, which is the only way Silo packages an HEVC encode.
 export const siloTraitsFor = (platform, capabilities) => ({
 	...TRAITS,
 	...PLATFORM_TRAITS[platform],
 	...(platform === 'tizen' && capabilities?.tizenVersion < 6 ? {playsHevcFmp4Hls: false} : null),
+	...(platform === 'xbox' && capabilities?.nativePlayer === true
+		? {...XBOX_CONSOLE_PLAYER_TRAITS, knowsItsDisplay: capabilities.displayKnown === true, displayShowsHdr10Plus: capabilities.hdr10Plus === true}
+		: null),
 	...(typeof capabilities?.selectsAnyAudioTrack === 'boolean' ? {selectsAnyAudioTrack: capabilities.selectsAnyAudioTrack} : null)
 });
 
@@ -225,6 +250,13 @@ const HLS_VIDEO_CODECS = ['h264', 'hevc'];
 
 const SILO_CLAIM_DV8_BASE_LAYER = 'client_dv8_base_layer_fallback_v1';
 
+// What the client does with a Dolby Vision profile 7 original, in Silo's names: shows it as Dolby Vision from the base
+// layer and its metadata, or plays the HDR10 base layer alone. Either way the enhancement layer's picture isn't used.
+const SILO_FEATURE_CLIENT_TRANSFORMS = 'client_video_transformations_v1';
+const clientTransformation = (name, claims) => ({name, executor: 'client', recipe_version: '1', validated_claims: claims});
+const SILO_DV7_AS_DOLBY_VISION = clientTransformation('client_dv7_to_dv81', ['profile7_rpu_converted_to_profile81', 'hdr10_base_layer_preserved', 'enhancement_layer_discarded']);
+const SILO_DV7_AS_HDR10 = clientTransformation('client_dv7_to_hdr10', ['dolby_vision_metadata_removed', 'hdr10_base_layer_preserved', 'enhancement_layer_discarded']);
+
 // The source container, when known, narrows the original file's container-scoped caps to the file being played.
 export const siloCapabilitiesFromDeviceProfile = (deviceProfile = {}, traits = TRAITS, serverFeatures = [], sourceContainer = null) => {
 	const directPlay = profiles(deviceProfile.DirectPlayProfiles);
@@ -249,12 +281,24 @@ export const siloCapabilitiesFromDeviceProfile = (deviceProfile = {}, traits = T
 	const mkvWithoutDolbyVision = traits.needsDvh1ForMkvDolbyVision &&
 		(!csv(sourceContainer).length || csv(sourceContainer).some(isMkv)) &&
 		!videoDirect.some((p) => csv(p.Container).some(isMkv) && csv(p.VideoCodec).includes('dvh1'));
+	const serverHas = (feature) => Array.isArray(serverFeatures) && serverFeatures.includes(feature);
+	// A client that plays only some base layers claims them on a server that reads which. Without the list Silo takes
+	// the claim for every base layer.
+	const limitsBaseLayers = Array.isArray(traits.dolbyVision8BaseLayerIds);
 	const dolbyVision8BaseLayer = traits.playsDolbyVision8BaseLayer && !hdr.dolby_vision_profiles.includes(8) &&
+		(!limitsBaseLayers || serverHas('dv8_base_layer_compatibility_ids_v1')) &&
 		!mkvWithoutDolbyVision && videoCodecs.includes('hevc') &&
 		['DOVI_WITH_HDR10', 'DOVI_WITH_HDR10_PLUS'].every((range) => allowsRange(codecProfiles, 'hevc', range));
+	// A profile 7 file the profile lets through: in Dolby Vision where the display has profile 8, as HDR10 otherwise.
+	const dolbyVision7 = traits.playsDolbyVision7Original && videoCodecs.includes('hevc') && allowsRange(codecProfiles, 'hevc', 'DOVI_WITH_EL');
+	const originalTransformations = !dolbyVision7 ? []
+		: hdr.dolby_vision_profiles.includes(8) ? [SILO_DV7_AS_DOLBY_VISION]
+			: hdr.hdr10 ? [SILO_DV7_AS_HDR10] : [];
 	const resolution = maxResolution(codecProfiles);
-	const serverHas = (feature) => Array.isArray(serverFeatures) && serverFeatures.includes(feature);
 	const byCodecSupported = serverHas('codec_channel_ceilings_v1');
+	const baseLayerIds = dolbyVision8BaseLayer && limitsBaseLayers ? traits.dolbyVision8BaseLayerIds : null;
+	// What the display shows of what the profile takes.
+	const displayHdr = traits.displayShowsHdr10Plus ? hdr : {...hdr, hdr10_plus: false};
 	// webOS before 5 plays no fMP4 HLS, and its profile then asks for TS HLS only.
 	const tsOnlyHls = traits.playsHlsNatively && hlsProfiles.length > 0 && !hlsProfiles.some((p) => csv(p.Container).some((c) => c === 'mp4' || c === 'fmp4'));
 	const mpegtsCopies = (traits.wantsMpegtsHlsCopies || tsOnlyHls) && serverHas('hls_copy_mpegts_v1');
@@ -276,7 +320,10 @@ export const siloCapabilitiesFromDeviceProfile = (deviceProfile = {}, traits = T
 	// webOS without native HLS 2). Silo reads no max_channels as no cap, so it would copy 7.1 into HLS.
 	const hlsChannelCaps = hlsProfiles.map((p) => parseInt(p.MaxAudioChannels, 10)).filter((n) => n > 0 && n <= 64);
 
-	const delivery = ({supported, containers: kinds, scope = kinds, video, audio, subtitles, claims = [], features = [], failureReason, channelCaps}) => {
+	// A delivery's own HDR narrows the display's for that delivery. Silo then removes the Dolby Vision from a remux and
+	// keeps the HDR10 under it.
+	const remuxHdr = traits.showsDolbyVisionOnlyInOriginal && hdr.dolby_vision_profiles.length ? {...displayHdr, dolby_vision_profiles: []} : null;
+	const delivery = ({supported, containers: kinds, scope = kinds, video, audio, subtitles, claims = [], features = [], failureReason, channelCaps, hdrDetails = null, baseLayers = null, transformations = []}) => {
 		const channels = channelLimits(codecProfiles, scope, byCodecSupported, channelCaps);
 		// An empty list would read as every codec.
 		const playable = audio.filter((codec) => !channels.unplayable.includes(codec));
@@ -289,11 +336,13 @@ export const siloCapabilitiesFromDeviceProfile = (deviceProfile = {}, traits = T
 			audio_decode_codecs: playable.length ? playable : audio,
 			audio_passthrough_codecs: [],
 			...channels.limits,
+			...(hdrDetails ? {hdr_details: hdrDetails} : null),
+			...(baseLayers ? {dv8_base_layer_compatibility_ids: baseLayers} : null),
 			subtitles,
 			features,
 			auth_header_refresh: false,
 			validated_claims: claims,
-			transformations: []
+			transformations
 		};
 	};
 	const sidecarSubtitles = {
@@ -308,6 +357,7 @@ export const siloCapabilitiesFromDeviceProfile = (deviceProfile = {}, traits = T
 		font_attachments: traits.rendersEmbeddedSubtitles && traits.loadsFontAttachments
 	};
 	return {
+		displayHdr,
 		clientCapabilities: {
 			video_evidence: 'declared',
 			audio_evidence: 'declared',
@@ -332,7 +382,9 @@ export const siloCapabilitiesFromDeviceProfile = (deviceProfile = {}, traits = T
 					...(traits.selectsAnyAudioTrack ? ['client_selected_audio_track_v1'] : []),
 					...(traits.managesDynamicRange && anyHdr ? ['client_managed_dynamic_range_v1'] : []),
 					...(dolbyVision8BaseLayer ? [SILO_CLAIM_DV8_BASE_LAYER] : [])
-				]
+				],
+				baseLayers: baseLayerIds,
+				transformations: originalTransformations
 			}),
 			progressive: delivery({
 				supported: traits.playsProgressive,
@@ -340,7 +392,8 @@ export const siloCapabilitiesFromDeviceProfile = (deviceProfile = {}, traits = T
 				containers: withAliases(['mp4', 'mkv']),
 				video: videoCodecs,
 				audio: audioCodecs,
-				subtitles: sidecarSubtitles
+				subtitles: sidecarSubtitles,
+				hdrDetails: remuxHdr
 			}),
 			hls: delivery({
 				supported: traits.playsHls && hlsVideo.length > 0,
@@ -359,32 +412,35 @@ export const siloCapabilitiesFromDeviceProfile = (deviceProfile = {}, traits = T
 					...(traits.playsHlsNatively ? ['native_hls_playback_v1'] : []),
 					...(mpegtsCopies ? ['hls_copy_mpegts_v1'] : [])
 				],
-				channelCaps: hlsChannelCaps
+				channelCaps: hlsChannelCaps,
+				hdrDetails: remuxHdr
 			})
 		},
-		clientFeatures: ['playback_plan_v3', ...(traits.rendersEmbeddedSubtitles ? ['embedded_subtitles_v1'] : [])]
+		clientFeatures: [
+			'playback_plan_v3',
+			...(traits.rendersEmbeddedSubtitles ? ['embedded_subtitles_v1'] : []),
+			...(originalTransformations.length ? [SILO_FEATURE_CLIENT_TRANSFORMS] : [])
+		]
 	};
 };
 
 const NO_HDR = {hdr10: false, hdr10_plus: false, hlg: false, dolby_vision_profiles: []};
 
-// A TV app runs on the panel itself, so what the TV decodes is what it shows. A stick or a console drives a display it
-// can't see, so its HDR stays unknown and Silo maps HDR down for it.
-const SHOWS_ON_ITS_OWN_PANEL = ['webos', 'tizen'];
-
-const outputOf = (platform, capabilities) => {
-	const hdr = capabilities.clientCapabilities?.hdr_details;
-	if (!SHOWS_ON_ITS_OWN_PANEL.includes(platform) || !hdr) return {hdr_details: NO_HDR, display: {hdr_evidence: 'unknown'}};
+// Silo plans HDR and Dolby Vision as they are only for a display it's told about exactly. For any other it maps HDR
+// down, which a 4K file can't have on a server with 4K transcoding off.
+const outputOf = (traits, capabilities) => {
+	const hdr = capabilities.displayHdr || capabilities.clientCapabilities?.hdr_details;
+	if (!traits.knowsItsDisplay || !hdr) return {hdr_details: NO_HDR, display: {hdr_evidence: 'unknown'}};
 	return {hdr_details: hdr, display: {hdr_evidence: 'exact', hdr_types: hdr}};
 };
 
 // The device and what it shows.
-const siloPlaybackContext = ({platform, appVersion, capabilities}) => ({
+const siloPlaybackContext = ({platform, traits = TRAITS, appVersion, capabilities}) => ({
 	protocol_version: 3,
 	form_factor: 'tv',
 	app_version: String(appVersion || 'unknown').slice(0, 64),
 	device: platform ? {platform: String(platform).slice(0, 32)} : {},
-	output: outputOf(platform, capabilities),
+	output: outputOf(traits, capabilities),
 	deliveries: capabilities.deliveries
 });
 
@@ -531,9 +587,11 @@ const WARNING_REASONS = {
 	bandwidth_cap_applied: 'ContainerBitrateExceedsLimit'
 };
 
+const ORIGINAL_WITHOUT_DOLBY_VISION = ['client_dv8_base_layer', 'client_dv7_to_hdr10'];
+
 const siloTranscodeReasons = (plan) => {
-	// The original file shown through its profile 8 base layer, without the Dolby Vision.
-	if (plan?.delivery === 'original_http') return plan.decision_reason === 'client_dv8_base_layer' ? [DECISION_REASONS.client_dv8_base_layer] : [];
+	// The original file shown through its HDR10 base layer, without the Dolby Vision.
+	if (plan?.delivery === 'original_http') return ORIGINAL_WITHOUT_DOLBY_VISION.includes(plan.decision_reason) ? [DECISION_REASONS[plan.decision_reason]] : [];
 	const reasons = [];
 	const add = (reason) => {
 		if (reason && !reasons.includes(reason)) reasons.push(reason);
@@ -744,14 +802,16 @@ export const createSiloPlayback = ({call, getBaseUrl, getUserId, getAccessToken,
 		const subtitle = siloSubtitleCombinedIndex(file.source, body.SubtitleStreamIndex) ??
 			await storedCombinedIndex(file.source, file.fileId, body.SubtitleStreamIndex);
 		const startBody = ({installationId, features}) => {
-			const caps = siloCapabilitiesFromDeviceProfile(body.DeviceProfile || {}, siloTraitsFor(platform, device), features, file.source?.Container);
+			const traits = siloTraitsFor(platform, device);
+			const caps = siloCapabilitiesFromDeviceProfile(body.DeviceProfile || {}, traits, features, file.source?.Container);
 			// The player's fallback starts a new session with direct play off, after the original file failed to play
 			// here, and a setting can have it off for every title. The TV can also refuse the asked track from the
 			// file. Without this Silo plans the original file anyway.
 			if ((body.EnableDirectPlay === false || body.DirectPlayFailed === true || (body.AudioNotNative === true && body.AudioStreamIndex != null)) && caps.deliveries?.original_http) {
-				caps.deliveries.original_http = {...caps.deliveries.original_http, enabled: false};
+				// Silo takes no client transformation on a delivery that is off.
+				caps.deliveries.original_http = {...caps.deliveries.original_http, enabled: false, transformations: []};
 			}
-			const context = siloPlaybackContext({platform, appVersion: getDeviceInfo().appVersion, capabilities: caps});
+			const context = siloPlaybackContext({platform, traits, appVersion: getDeviceInfo().appVersion, capabilities: caps});
 			return {
 				protocol_version: 3,
 				client_features: caps.clientFeatures,
@@ -894,13 +954,15 @@ export const createSiloPlayback = ({call, getBaseUrl, getUserId, getAccessToken,
 		if ((failure && direct) || (body.AudioNotNative === true && body.AudioStreamIndex != null)) session.offOriginal = true;
 		const deliveries = first.client_playback_context?.deliveries;
 		const original = deliveries?.original_http;
-		// A failed original file can be a Dolby Vision base layer the TV did not show after all, so the claim goes.
+		// A failed original file can be a Dolby Vision base layer the TV did not show after all, so the claim goes, and
+		// so does what the client said it does with a profile 7 file.
 		const context = original && (session.offOriginal || session.recoveries > 0)
 			? {...first.client_playback_context, deliveries: {...deliveries, original_http: {
 				...original,
 				...(session.offOriginal ? {enabled: false} : null),
 				...(Array.isArray(original.validated_claims)
-					? {validated_claims: original.validated_claims.filter((c) => c !== SILO_CLAIM_DV8_BASE_LAYER)} : null)
+					? {validated_claims: original.validated_claims.filter((c) => c !== SILO_CLAIM_DV8_BASE_LAYER)} : null),
+				...(Array.isArray(original.transformations) && original.transformations.length ? {transformations: []} : null)
 			}}}
 			: first.client_playback_context;
 		const sent = {
