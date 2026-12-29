@@ -59,7 +59,7 @@ const RECENT_KEYS = ['mergeRecentRowsByType', 'hideWatchedInRecentRows']
 // The settings each section outside the groups is read with. The since you watched rows share theirs.
 const READ_WITH = {
   nextup: ['nextUpMaxDays', 'enableRewatchingNextUp'],
-  'continue-nextup': ['nextUpMaxDays'],
+  'continue-nextup': ['nextUpMaxDays', 'enableRewatchingNextUp'],
   'latest-media': RECENT_KEYS,
   'recently-released': [...RECENT_KEYS, 'recentlyReleasedSeriesType'],
   rewatch: ['rewatchSortBy', 'rewatchIncludeMovies', 'rewatchIncludeShows', 'rewatchIncludeCollections'],
