@@ -1,4 +1,7 @@
-import { For, Show, createEffect, createMemo, createSignal, on, untrack } from 'solid-js'
+import { For, Show, createEffect, createMemo, createSignal, on, onCleanup, untrack } from 'solid-js'
+import { getRenderer } from '@solidtv/solid'
+import { afterDraw } from '../../afterDraw.js'
+import { perfTier } from '../../tier.js'
 import { keyed, sameFields } from '../library/pageKit.js'
 import SettingsRow from './SettingsRow.jsx'
 import SettingsBlock from './SettingsBlock.jsx'
@@ -16,6 +19,8 @@ import { fx, EASE_OUT } from './fx.js'
 // onListAction(). Back goes on to the holder.
 // The column's corners are rounded by each fill here, since a clip can't be. [corners] overrides
 // them as [topLeft, topRight, bottomRight, bottomLeft] (the Friends drawer rounds only its left side).
+// With [clear] the list draws no fill of its own, and with a null [title] no title. [screen] is what
+// the rows belong to, so the list can tell a new screen from a change to the one it shows.
 const VIEW_TOP = BAR.h
 const FOLLOW = 0.9
 const MARGIN = 420
@@ -35,9 +40,16 @@ export default function SettingsList(props) {
   const rows = () => props.rows || []
   const stops = createMemo(() => stopsOf(rows()))
   const trackH = () => Math.max(view(), props.height || 0)
+  // On the lowest tier a new screen builds only the rows in view, and the ones past them once it's drawn.
+  const [drawn, setDrawn] = createSignal()
+  const margin = createMemo(() => (perfTier() !== 'low' || drawn() === props.screen ? MARGIN : 0))
+  createEffect(() => {
+    const screen = props.screen
+    onCleanup(afterDraw(getRenderer(), () => setDrawn(() => screen)))
+  })
   const shown = createMemo(() => {
-    const lo = scroll() - MARGIN
-    const hi = scroll() + view() + MARGIN
+    const lo = scroll() - margin()
+    const hi = scroll() + view() + margin()
     return rows().filter((r) => r.y + (r.h || 0) >= lo && r.y <= hi)
   })
   const cards = keyed(() => shown().filter((r) => r.type === 'card'), (r) => r.rk, sameFields)
@@ -125,7 +137,7 @@ export default function SettingsList(props) {
         n.setActive = setActive
         if (props.ref) props.ref(n)
       }}
-      transition={fx('x', props.xMs || 0, EASE_OUT)}
+      transition={fx('x,alpha', props.xMs || 0, EASE_OUT)}
       x={props.x || 0}
       alpha={props.alpha == null ? 1 : props.alpha}
       width={COLUMN_W}
@@ -153,12 +165,17 @@ export default function SettingsList(props) {
         return true
       }}
       onLeft={() => {
+        if (sid() === ACTION) return true
         const stop = stopBySid(sid())
         if (stop && props.onListSide && props.onListSide(sid(), 'left', stop)) return true
         move('left')
         return true
       }}
       onRight={() => {
+        if (sid() === ACTION) {
+          edge('right')
+          return true
+        }
         const stop = stopBySid(sid())
         if (stop && props.onListSide && props.onListSide(sid(), 'right', stop)) return true
         if (!move('right')) edge('right')
@@ -174,7 +191,7 @@ export default function SettingsList(props) {
         return true
       }}
     >
-      <view width={COLUMN_W} height={viewH()} borderRadius={corners()} color={p().view} />
+      <view width={COLUMN_W} height={viewH()} borderRadius={corners()} color={p().view} alpha={props.clear ? 0 : 1} />
       <view y={top()} width={COLUMN_W} height={view()} clipping>
         {/* Sized to the content, so the renderer keeps drawing it however far it scrolls. */}
         <view
@@ -260,7 +277,7 @@ export default function SettingsList(props) {
           </view>
         </view>
       </view>
-      <view width={COLUMN_W} height={93.5} borderRadius={[corners()[0], corners()[1], 0, 0]} color={p().bar} alpha={top() ? 1 : 0} />
+      <view width={COLUMN_W} height={93.5} borderRadius={[corners()[0], corners()[1], 0, 0]} color={p().bar} alpha={top() && !props.clear ? 1 : 0} />
       <view width={COLUMN_W} height={93.5} borderRadius={[corners()[0], corners()[1], 0, 0]} color={p().barTint} alpha={props.tinted && scroll() > 0 ? 1 : 0} />
       <text
         fontFamily={faces().title}

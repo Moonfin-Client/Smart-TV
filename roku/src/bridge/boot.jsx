@@ -10,7 +10,7 @@ import { loadSettings } from '@moonfin/app/src/state/settings.js'
 import { registerKeys } from '@moonfin/app/src/utils/keys.js'
 import { measureFonts } from '@moonfin/app/src/ui/text.js'
 import { current } from '@moonfin/app/src/app/router.js'
-import { whenHomeShown } from '@moonfin/app/src/utils/homeReady.js'
+import { afterHomeReady, whenHomeShown } from '@moonfin/app/src/utils/homeReady.js'
 import App from '@moonfin/app/src/App.jsx'
 
 const settle = (p, ms) => Promise.race([p, new Promise((resolve) => setTimeout(resolve, ms))])
@@ -28,6 +28,24 @@ const signalLaunch = (renderer) => {
       drawn.then(() => getSignalBeacon().signal('AppLaunchComplete'))
     }),
   )
+}
+
+// The player is the biggest page and takes a Roku a few seconds to compile, so it loads ahead of the
+// first Play, once Home is up and the remote has been still a moment.
+const STILL_MS = 3000
+const preloadPlayer = () => {
+  let keyAt = 0
+  const onKey = () => (keyAt = Date.now())
+  const wait = () => {
+    if (Date.now() - keyAt < STILL_MS) return setTimeout(wait, 500)
+    window.removeEventListener('keydown', onKey, true)
+    import('@moonfin/app/src/pages/Player/Player.jsx').catch((e) => console.warn(`[boot] player ${e}`))
+  }
+  window.addEventListener('keydown', onKey, true)
+  afterHomeReady().then(() => {
+    onKey()
+    wait()
+  })
 }
 
 export default async () => {
@@ -58,4 +76,5 @@ export default async () => {
   loadFonts(rendererFonts(false))
   render(() => <App />)
   signalLaunch(renderer)
+  preloadPlayer()
 }

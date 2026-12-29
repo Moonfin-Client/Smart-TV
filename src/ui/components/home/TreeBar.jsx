@@ -10,7 +10,8 @@ import { textWidth, wrapLines } from '../details/measure.js'
 import { theme, navOnLeft, rgba } from '../../theme.js'
 import { hex } from '../../color.js'
 import { perfTier, tier } from '../../tier.js'
-import * as settings from '../../../state/settings.js'
+import { useTried } from '../previews/tried.js'
+import { useRunOut } from '../previews/Scenery.jsx'
 import { isMdblistEnabled } from '../../../services/mdblistApi.js'
 import { resolveOverlayColor } from '../../../theme/overlayColors.js'
 import { pointerFocus } from '../../../app/pointer.js'
@@ -42,6 +43,7 @@ const STEP_ASIDE = { alpha: { duration: 300, easing: 'ease' } }
 const NOWHERE = { x: 0, y: 0, w: 0, h: 0, scale: 1, shown: false }
 
 export default function TreeBar(props) {
+  const tried = useTried()
   const { bar, relVer, active } = createBarContext(props)
   let buttons
   const slides = createSlideshow(bar, props, {
@@ -79,7 +81,7 @@ export default function TreeBar(props) {
   const textAlignOf = (id) => ['left', 'center', 'right'][across(id) + 1]
 
   const cfg = createMemo(() => {
-    const s = settings.all()
+    const s = tried.all()
     const t = theme()
     const opacity = overlayOpacity(s.mediaBarOverlayOpacity)
     const overlay = resolveOverlayColor(s.mediaBarOverlayColor)
@@ -223,21 +225,19 @@ export default function TreeBar(props) {
     return laid
   })
   const at = (id) => lay().blocks[id] || NOWHERE
+  const runOut = useRunOut()
+  const frame = createMemo(() => runOut({ w: 1920, h: barH() }))
   const backRect = createMemo(() => {
     const l = lay()
-    if (l.whole) return { x: 0, y: 0, w: 1920, h: barH(), r: 0 }
+    if (l.whole) return { ...frame(), r: 0 }
     const b = l.fills.backdrop || l.blocks.backdrop
     return b ? { x: b.x, y: b.y, w: b.w, h: b.h, r: CARD_RADIUS } : { x: 0, y: 0, w: 0, h: 0, r: 0 }
   })
   const scrimKind = () => optionOf('backdrop', 'scrim', 'none')
-  const scrimProps = () => {
-    const r = backRect()
-    const base = { x: r.x, y: r.y, width: r.w, height: r.h, borderRadius: r.r }
+  // The scrim's color at a corner, which is clear on the far side of the scrim's kind.
+  const scrimAt = (top, end) => {
     const c = cfg().scrim
-    const clear = c.slice(0, 7) + '00'
-    if (scrimKind() === 'bottom') return { ...base, colorTop: clear, colorBottom: c }
-    if (scrimKind() === 'start') return { ...base, colorLeft: c, colorRight: clear }
-    return { ...base, color: c }
+    return (scrimKind() === 'bottom' && top) || (scrimKind() === 'start' && end) ? c.slice(0, 7) + '00' : c
   }
   // Edge arrows sit at either side of their space, level with its middle. A pair sits side by side.
   const arrowList = createMemo(() => {
@@ -308,12 +308,25 @@ export default function TreeBar(props) {
     >
       <view width={1} height={1} alpha={0.001} src={pending()} onEvent={{ loaded: pendingLoaded, failed: pendingLoaded }} />
       {/* The bar doesn't grow, so a tree too tall for it is cut off here rather than drawn over Home's rows */}
-      <view width={1920} height={barH()} clipping>
-        <view transition={FADE} alpha={active() ? 0 : 1}>
+      <view x={frame().x} y={frame().y} width={frame().w} height={frame().h} clipping>
+        <view x={-frame().x} y={-frame().y} transition={FADE} alpha={active() ? 0 : 1}>
           <view x={backRect().x} y={backRect().y} width={backRect().w} height={backRect().h} borderRadius={backRect().r} src={backdrop() || undefined} textureOptions={coverAt(optionOf('backdrop', 'position'))} />
-          <view {...scrimProps()} alpha={placed().backdrop && scrimKind() !== 'none' ? 1 : 0} />
+          <view
+            x={backRect().x}
+            y={backRect().y}
+            width={backRect().w}
+            height={backRect().h}
+            borderRadius={backRect().r}
+            colorTl={scrimAt(true, false)}
+            colorTr={scrimAt(true, true)}
+            colorBl={scrimAt(false, false)}
+            colorBr={scrimAt(false, true)}
+            alpha={placed().backdrop && scrimKind() !== 'none' ? 1 : 0}
+          />
         </view>
+      </view>
 
+      <view width={1920} height={barH()} clipping>
         <view transition={STEP_ASIDE} alpha={blockAlpha()}>
           <Show when={moonfin()} fallback={<TreeCards cards={lay().cards} />}>
             <Index each={lay().cards}>

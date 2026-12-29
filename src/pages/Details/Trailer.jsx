@@ -24,6 +24,7 @@ export default function Trailer(props) {
   const [buffering, setBuffering] = createSignal(true)
   const [paused, setPaused] = createSignal(false)
   const [caption, setCaption] = createSignal('')
+  let root
   let gone = false
   let left = false
   let v = null
@@ -114,6 +115,7 @@ export default function Trailer(props) {
     )
   }
   onMount(async () => {
+    root.setFocus()
     store.navVisible = false
     stopAudio()
     claimSharedVideo('trailer', detach)
@@ -141,6 +143,7 @@ export default function Trailer(props) {
   const loadingText = $L('Loading trailer...')
   return (
     <view
+      ref={root}
       width={1920}
       height={1080}
       onEnter={() => {

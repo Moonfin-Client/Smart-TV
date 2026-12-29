@@ -6,6 +6,7 @@ import { shapeRow } from './cards.js'
 import { shapeTileRow, tileRowBox } from './tileCards.js'
 import { shapeWatchingRow, watchingRowBox } from './WatchingNowRow.jsx'
 import { createCardPreview } from './cardPreview.js'
+import { rowPeekHeight } from './rowPeek.js'
 import { rowSettings, rowTypeId, showsBand } from '../../../utils/homeRowTypes.js'
 import { getBackdropId, getBackdropTag, getImageUrl } from '../../../utils/helpers.js'
 import { mediaPreviewMode } from '../../../utils/mediaPreviewMode.js'
@@ -31,6 +32,27 @@ export const backdropFor = (it) => {
 
 // Where the rows sit under Classic's info area, keeping the top navbar's 130px clearance.
 export const infoBand = (left) => ({ y: 461, h: 619, padTop: left ? 0 : 130, pin: left ? 0 : 20 })
+
+// How much of [row], Home's first, shows along the bottom of a bar drawn as [style].
+export const barPeek = (row, s, rt, style) =>
+  row ? rowPeekHeight({ ...rowSettings(s, rt, rowTypeId(row)), featuredBarStyle: style }, { ...row, type: row.type === 'poster' ? 'portrait' : row.type }) : 0
+
+// Where the rows sit while the bar is up: below it, or along the bottom of it by [peek].
+export const barBand = (style, share, peek, left) => {
+  // A tree's bar takes its share of the screen, and a peeking row's cards meet its bottom edge
+  if (share < 1) {
+    const y = Math.round(share * 1080) - peek
+    return { y, h: 1080 - y, padTop: 0, pin: peek ? 0 : 40 }
+  }
+  if (peek) return { y: 1080 - peek, h: peek, padTop: 0, pin: 0 }
+  if (style === 'banner') return { y: 556, h: 524, padTop: 0, pin: 0 }
+  if (style === 'aya') {
+    const y = left ? 766 : 856
+    return { y, h: 1080 - y, padTop: 0, pin: 40 }
+  }
+  return { y: 1080, h: 1080, padTop: 0, pin: 40 }
+}
+export const barRowsMargin = (style, peek) => (peek || style === 'banner' ? 0 : 40)
 export const sameBand = (a, b) => a.y === b.y && a.h === b.h && a.padTop === b.padTop && a.pin === b.pin
 
 const BACKDROP_SETTLE_MS = 250

@@ -1,7 +1,7 @@
 import {isTizen, isVega, isWebOS, isXbox} from '../platform';
 import {originFreeFetch} from './secureFetch';
 import serverLogger from './serverLogger';
-import {readTrailerManifest} from './video';
+import {playsHlsInHost, readTrailerManifest} from './video';
 import {sha256} from '../utils/sha256';
 import {fetchWithTimeout} from '../utils/fetchTimeout';
 
@@ -11,7 +11,7 @@ const REQUEST_TIMEOUT_MS = 5000;
 
 // What counts as a good enough resolution to stop hunting for a better stream.
 const HIGH_QUALITY_FLOOR = 720;
-const MANIFEST_URL = /\/manifest\/(hls|dash)_|\.(m3u8|mpd)(\?|$)/;
+const MANIFEST_URL = /^data:|\/manifest\/(hls|dash)_|\.(m3u8|mpd)(\?|$)/;
 // hls.js guesses 500 kbps until it has measured, which opens a trailer at 480p on a TV that
 // has bandwidth to spare for YouTube's 2.6 Mbps 1080p.
 const HLS_START_BANDWIDTH = 8000000;
@@ -32,6 +32,7 @@ const NATIVE_MANIFEST_SKIP_KEY = 'moonfin:trailerNativeManifestSkipUntil';
 // Earlier versions handed Fire TV's player the whole manifest, which it never opens, so a skip
 // they saved says nothing about the picture only manifest it gets now.
 const VEGA_MANIFEST_SKIP_KEY = 'moonfin:trailerVideoOnlyManifestSkipUntil';
+const HOST_MANIFEST_SKIP_KEY = 'moonfin:trailerHostManifestSkipUntil';
 const NATIVE_MANIFEST_FAILURES = 2;
 const NATIVE_MANIFEST_SKIP_MS = 7 * 24 * 60 * 60 * 1000;
 let nativeManifestFailures = 0;
@@ -392,9 +393,9 @@ export async function fetchVideoDetails (videoId) {
 	return null;
 }
 
-// A manifest of its own for the best H.264 rung, with the soundtrack and caption groups left out.
-// YouTube also lists VP9 rungs, which only go past the H.264 ones above 1080p.
-function videoOnlyManifest (master) {
+// The best H.264 rung of a manifest. YouTube also lists VP9 rungs, which only go past the H.264 ones
+// above 1080p.
+function bestRung (master) {
 	const lines = (master || '').split('\n');
 	let best = null;
 	for (let i = 0; i < lines.length - 1; i++) {
@@ -402,6 +403,12 @@ function videoOnlyManifest (master) {
 		const bandwidth = Number((lines[i].match(/BANDWIDTH=(\d+)/) || [])[1]) || 0;
 		if (!best || bandwidth > best.bandwidth) best = {bandwidth, info: lines[i], uri: lines[i + 1].trim()};
 	}
+	return best;
+}
+
+// A manifest of its own for that rung, with the soundtrack and caption groups left out.
+function videoOnlyManifest (master) {
+	const best = bestRung(master);
 	if (!best) return null;
 	const info = best.info
 		.replace(/,(AUDIO|SUBTITLES|CLOSED-CAPTIONS)="[^"]*"/g, '')
@@ -417,6 +424,30 @@ function withVideoOnly (stream) {
 	return readTrailerManifest(stream.url).then(function (master) {
 		const manifest = videoOnlyManifest(master);
 		return manifest ? {...stream, videoOnly: {manifest, soundtrack: stream.soundtrack}} : stream;
+	});
+}
+
+// The same rung with its original soundtrack, as an address. A host's own player reads both from one
+// manifest, but takes the largest picture in it and the first soundtrack.
+export function hostManifestUrl (master, language) {
+	const best = bestRung(master);
+	if (!best) return null;
+	const valueOf = function (line, name) { return (line.match(new RegExp('[:,]' + name + '="([^"]*)"')) || [])[1] || ''; };
+	const group = valueOf(best.info, 'AUDIO');
+	const sounds = master.split('\n').filter(function (line) {
+		return line.indexOf('#EXT-X-MEDIA:') === 0 && line.indexOf('TYPE=AUDIO') !== -1 && valueOf(line, 'GROUP-ID') === group;
+	});
+	const original = pickOriginalAudioTrackIndex(sounds.map(function (line) {
+		return {label: valueOf(line, 'NAME'), language: valueOf(line, 'LANGUAGE')};
+	}), language);
+	const lines = ['#EXTM3U', sounds[Math.max(0, original)], best.info, best.uri].filter(Boolean);
+	return 'data:application/vnd.apple.mpegurl,' + encodeURIComponent(lines.join('\n'));
+}
+
+function withHostManifest (stream) {
+	if (!stream || !isManifestUrl(stream.url)) return stream;
+	return readTrailerManifest(stream.url).then(function (master) {
+		return {...stream, url: hostManifestUrl(master, stream.audioLanguage) || stream.url};
 	});
 }
 
@@ -439,7 +470,10 @@ export function fetchVideoStream (videoId, preferHighQuality = false, captionLan
 		timer = setTimeout(function () { finish(null); }, RESOLVE_TIMEOUT_MS);
 
 		tryInnertube(videoId, !!preferHighQuality, captionLanguage, !!muxedOnly)
-			.then(function (stream) { return isVega() ? withVideoOnly(stream) : stream; })
+			.then(function (stream) {
+				if (playsHlsInHost()) return withHostManifest(stream);
+				return isVega() ? withVideoOnly(stream) : stream;
+			})
 			.then(function (stream) { finish(stream); })
 			.catch(function () { finish(null); });
 	});
@@ -453,7 +487,10 @@ export function needsHlsJs (url) {
 	return (isTizen() || isXbox()) && isManifestUrl(url);
 }
 
-const nativeManifestSkipKey = () => (isVega() ? VEGA_MANIFEST_SKIP_KEY : NATIVE_MANIFEST_SKIP_KEY);
+const nativeManifestSkipKey = () => {
+	if (playsHlsInHost()) return HOST_MANIFEST_SKIP_KEY;
+	return isVega() ? VEGA_MANIFEST_SKIP_KEY : NATIVE_MANIFEST_SKIP_KEY;
+};
 
 export function nativeManifestSkipped (now = Date.now()) {
 	try {

@@ -20,6 +20,7 @@ import { typeBadge } from '../seerr/look.js'
 import { isLiveTvProgram } from '../../../utils/liveTvLibrary.js'
 import { libraryTile } from '../../../utils/libraryLook.js'
 import { seasonEpisodeCode } from '../../../utils/episodeLabel.js'
+import { spacedLength } from '../../letterSpacing.js'
 
 const formatRuntime = (ticks) => {
   if (!isFinite(ticks) || ticks <= 0) return ''
@@ -96,7 +97,7 @@ const bannerOf = (status, modern) => {
     bannerFill: color,
     bannerInk: luminance(hexRgb(color)) > 0.45 ? '#000000ff' : t.onBadge,
     bannerFont: fontFor(text, 'bold'),
-    bannerW: textWidth(text, size, 'bold') + text.length * size * 0.1 + (modern ? 20 : 12),
+    bannerW: textWidth(text, size, 'bold') + spacedLength(text) * size * 0.1 + (modern ? 20 : 12),
   }
 }
 

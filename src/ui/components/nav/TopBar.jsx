@@ -1,4 +1,4 @@
-import { For, createMemo, createSelector, createSignal, onCleanup } from 'solid-js'
+import { For, Show, createMemo, createSelector, createSignal, onCleanup } from 'solid-js'
 import { uiFont, fontFor, textWidth, faceDy, themeSpacing } from '../../text.js'
 import { theme, rgba, glowShadow } from '../../theme.js'
 import { hex } from '../../color.js'
@@ -15,10 +15,12 @@ import { navBack } from './navBack.js'
 import { focusScroll } from './focusScroll.js'
 import NavAvatar from './NavAvatar.jsx'
 import TopBarPill from './TopBarPill.jsx'
+import { previewPalette } from '../previews/palette.js'
 import MiniPlayer from '../music/MiniPlayer.jsx'
 
 // The classic top bar: the avatar at the left, a centered pill of icon buttons that grow their label
-// when focused (or always, with Always Expand Navbar), and the clock at the right.
+// when focused (or always, with Always Expand Navbar), and the clock at the right. Settings' live
+// preview draws it without the music and passes the settings it's trying as `preview`.
 const PILL_MAX = 1400
 const LIST_MAX = 800
 const GONE = {
@@ -55,7 +57,7 @@ export default function TopBar(props) {
   const nodes = {}
 
   const t = createMemo(() => theme())
-  const vis = createMemo(() => navVisibility(store, friendsTick()))
+  const vis = createMemo(() => navVisibility(store, friendsTick(), props.preview))
   const entries = createMemo(() => navEntries(vis()))
   // The focus order: the avatar, then each pill, with the open libraries after their pill.
   const items = createMemo(() => {
@@ -140,16 +142,17 @@ export default function TopBar(props) {
   const isOn = createSelector(() => (open() ? cur() : null))
   const pillW = () => Math.min(PILL_MAX, placed().width)
   const pillX = () => Math.round(960 - pillW() / 2)
-  const pillR = () => (t().navPill.square ? 0 : 36)
-  const pillFill = () => t().navPill.fill
+  const pillLook = () => (props.preview ? previewPalette(props.preview) : t()).navPill
+  const pillR = () => (pillLook().square ? 0 : 36)
+  const pillFill = () => pillLook().fill
   const pillBorder = createMemo(() => {
-    const b = t().navPill.border
+    const b = pillLook().border
     return b ? { width: b.w, color: hex(b.color) } : { width: 0, color: 0 }
   })
   const edgeGlows = createMemo(() =>
     t().edgeGlow ? [glowShadow({ color: t().accentA(0.35), x: 0, y: 0, blur: 6, spread: 0 })] : [],
   )
-  const clock = navClock(() => vis().showClock)
+  const clock = navClock(() => vis().showClock, () => props.preview)
   const clockShadow = () => t().titleGlow || { color: '#00000080', x: 0, y: 2, blur: 4 }
   const clockColor = () => (t().accentTitles ? t().accentSecondary : rgba('#ffffff', 0.9))
   const slide = { duration: fx }
@@ -295,7 +298,7 @@ export default function TopBar(props) {
       onEnter={enter}
       onBack={back}
     >
-      <NavAvatar ref={(n) => ((nodes.user = n), (n.onPointerOver = () => point(0)))} x={62} y={10} focused={isOn(0)} opacity={userOpacity()} />
+      <NavAvatar ref={(n) => ((nodes.user = n), (n.onPointerOver = () => point(0)))} x={62} y={10} focused={isOn(0)} opacity={userOpacity(props.preview)} />
       <view>
         <For each={edgeGlows()}>
           {(n) => (
@@ -359,7 +362,11 @@ export default function TopBar(props) {
       >
         {clock()}
       </text>
-      <MiniPlayer ref={(m) => (mini = m)} barBottom={92} />
+      <view>
+        <Show when={!props.preview}>
+          <MiniPlayer ref={(m) => (mini = m)} barBottom={92} />
+        </Show>
+      </view>
     </view>
   )
 }

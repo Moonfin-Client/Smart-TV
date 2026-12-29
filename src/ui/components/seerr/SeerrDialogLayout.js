@@ -7,6 +7,7 @@ import $L from '../../../services/i18n.js'
 import { cssShift, textWidth as faceWidth, uiFont } from '../../text.js'
 import { roboto, robotoShift, robotoWidth } from '../shell/MessageMarkdown.js'
 import { alphaHex, rgba } from '../../themeColor.js'
+import { spacedLength } from '../../letterSpacing.js'
 
 // Only the dialog titles take the theme's face. The rest stays in Roboto on every theme. Node's
 // checks have no canvas to measure Roboto, so they use text.js's widths.
@@ -24,10 +25,14 @@ const white = (a) => `#ffffff${alphaHex(a)}`
 const rgbOf = (lc) => String(lc || '#1a1a1aff').slice(0, 7)
 
 // A builder for one layer's draw lists. The bodies take the theme's colors from it (d.t).
+// Focus rings get their own list, drawn after the fills, and a bordered rect's key says so. Each key
+// keeps its node, and the renderer picks a node's shader when it makes it, so a border on a node
+// made plain never draws.
 const drawList = (t) => {
-  const out = { rects: [], glows: [], icons: [], imgs: [], texts: [], spaced: [], spinners: [], focusables: [], accent: t.accent, t }
+  const out = { rects: [], rings: [], glows: [], icons: [], imgs: [], texts: [], spaced: [], spinners: [], focusables: [], accent: t.accent, t }
   let n = 0
-  out.rect = (x, y, w, h, r, color, bw, bc) => out.rects.push({ k: `r${n++}`, x, y, w, h, r: r || 0, color, bw: bw || 0, bc: bc || '#00000000' })
+  out.rect = (x, y, w, h, r, color, bw, bc) => out.rects.push({ k: `${bw ? 'b' : 'r'}${n++}`, x, y, w, h, r: r || 0, color, bw: bw || 0, bc: bc || '#00000000' })
+  out.ring = (x, y, w, h, r, bw, bc) => out.rings.push({ k: `g${out.rings.length}`, x, y, w, h, r: r || 0, color: '#00000000', bw, bc })
   out.icon = (x, y, size, name, color) => out.icons.push({ k: `i${n++}`, x, y, w: size, h: size, src: `icons/${name}.webp`, color })
   out.image = (x, y, w, h, r, src) => out.imgs.push({ k: `m${n++}`, x, y, w, h, r, src })
   // A text line whose CSS line box starts at top.
@@ -43,7 +48,7 @@ const drawList = (t) => {
 // Wraps text to maxW the way CSS overflow-wrap: break-word does: at spaces and after a hyphen, and
 // a word too long for a line of its own, such as a release name, between letters.
 export const wrapText = (text, size, weight, maxW, ls = 0) => {
-  const fits = (s) => textWidth(s, size, weight) + ls * s.length <= maxW
+  const fits = (s) => textWidth(s, size, weight) + ls * spacedLength(s) <= maxW
   const out = []
   let line = ''
   String(text || '').split(/\s+/).filter(Boolean).forEach((word) => {
@@ -176,16 +181,16 @@ const selectorRow = (d, { id, row, x, y, w, label, value, focusId }) => {
   const on = focusId === id
   const h = 2 * dp(14) + 2 + Math.max(ROW_LH, dp(24))
   d.rect(x, y, w, h, dp(8), '#00000000', 1, d.t.accentA(0.33))
-  if (on) d.rect(x - 1, y - 1, w + 2, h + 2, dp(8), '#00000000', 3, d.t.focus)
+  if (on) d.ring(x - 1, y - 1, w + 2, h + 2, dp(8), 3, d.t.focus)
   const inner = w - 2 - 2 * dp(12)
-  const labelW = textWidth(label, ROW_TEXT) + ROW_LS * label.length
+  const labelW = textWidth(label, ROW_TEXT) + ROW_LS * spacedLength(label)
   const free = Math.max(0, inner - labelW - dp(32))
   const endX = x + 1 + dp(12) + labelW + free / 2
   const endW = dp(32) + free / 2
   const midY = y + h / 2
   d.text(x + 1 + dp(12), midY - ROW_LH / 2, label, ROW_TEXT, 'regular', d.t.os(0.54), ROW_LH, { ls: ROW_LS })
   const valueMax = Math.max(0, endW - dp(24) - dp(8))
-  const valueW = Math.min(valueMax, textWidth(value, ROW_TEXT) + ROW_LS * String(value).length)
+  const valueW = Math.min(valueMax, textWidth(value, ROW_TEXT) + ROW_LS * spacedLength(value))
   d.text(endX, midY - ROW_LH / 2, value, ROW_TEXT, 'regular', d.t.onSurface, ROW_LH, { ls: ROW_LS, maxw: valueMax })
   d.icon(endX + valueW + dp(8), midY - dp(12), dp(24), 'arrowDropDown', d.t.os(0.54))
   d.focus(id, row, x, y, w, h)
@@ -199,9 +204,9 @@ const dialogButton = (d, { id, row, x, y, w, label, icon, primary, primaryColor,
   let fill = d.t.os(0.1)
   if (primary) fill = enabled ? primaryColor || '#ff8f00' : d.t.os(0.12)
   d.rect(x, y, w, h, dp(10), fill)
-  if (focusId === id) d.rect(x, y, w, h, dp(10), '#00000000', 3, d.t.focus)
+  if (focusId === id) d.ring(x, y, w, h, dp(10), 3, d.t.focus)
   const size = dp(15)
-  const lw = textWidth(label, size, 'bold') + dp(0.25) * label.length
+  const lw = textWidth(label, size, 'bold') + dp(0.25) * spacedLength(label)
   const iw = icon ? dp(18) + dp(8) : 0
   const lx = x + (w - lw - iw) / 2
   // A primary button keeps white on its own fill; the others write in the panel's text color.
@@ -247,7 +252,7 @@ const seasonChips = (d, { x, y, w, chips, focusId, firstRow }) => {
   let row = firstRow
   chips.forEach((c, i) => {
     const check = c.available ? dp(14) + dp(6) : 0
-    const cw = 2 * dp(14) + check + textWidth(c.label, size) + ROW_LS * c.label.length
+    const cw = 2 * dp(14) + check + textWidth(c.label, size) + ROW_LS * spacedLength(c.label)
     if (i > 0 && cx + cw > x + w) {
       cx = x + dp(8)
       cy += h + dp(8)
@@ -255,7 +260,7 @@ const seasonChips = (d, { x, y, w, chips, focusId, firstRow }) => {
     }
     const fill = c.selected ? d.t.accent : c.disabled ? d.t.os(0.04) : d.t.os(0.08)
     d.rect(cx, cy, cw, h, h / 2, fill)
-    if (focusId === c.id) d.rect(cx, cy, cw, h, h / 2, '#00000000', 3, d.t.focus)
+    if (focusId === c.id) d.ring(cx, cy, cw, h, h / 2, 3, d.t.focus)
     if (c.available) d.icon(cx + dp(14), cy + (h - dp(14)) / 2, dp(14), 'checkCircle', d.t.status.available)
     // A season already asked for keeps its dimmed text, picked or not.
     const ink = c.disabled ? d.t.os(0.38) : c.selected ? d.t.onAccent : d.t.os(0.7)
@@ -293,13 +298,13 @@ const matchCard = (d, { id, row, x, y, w, match, selected, focusId }) => {
   const overview = match.overview ? wrapText(match.overview, dp(12), 'regular', tw, ROW_LS) : []
   if (overview.length > 2) {
     let cut = overview[1]
-    while (cut && textWidth(`${cut}…`, dp(12)) + ROW_LS * (cut.length + 1) > tw) cut = cut.slice(0, -1)
+    while (cut && textWidth(`${cut}…`, dp(12)) + ROW_LS * spacedLength(`${cut}…`) > tw) cut = cut.slice(0, -1)
     overview.splice(1, overview.length - 1, `${cut.replace(/\s+$/, '')}…`)
   }
   const textH = (match.year > 0 ? yearLh : 0) + titleLh + (overview.length ? dp(4) + overview.length * yearLh : 0)
   const h = 2 + 2 * dp(8) + Math.max(posterH, textH)
   d.rect(x, y, w, h, dp(10), selected ? d.t.accentA(0.18) : d.t.os(0.06), 1, d.t.os(0.12))
-  if (focusId === id) d.rect(x + 1, y + 1, w - 2, h - 2, dp(10) - 1, '#00000000', dp(2), d.accent)
+  if (focusId === id) d.ring(x + 1, y + 1, w - 2, h - 2, dp(10) - 1, dp(2), d.accent)
   d.rect(px, top, posterW, posterH, dp(6), d.t.os(0.1))
   if (match.remotePoster) d.image(px, top, posterW, posterH, dp(6), match.remotePoster)
   let ty = top

@@ -5,6 +5,11 @@
 // Text files are read as text, so the browser decodes them natively. Decoding the bytes in JS cost
 // webOS seconds of boot over the font atlases' data. Anything else is read as bytes, and a body
 // asked for in the other form reads the file again.
+
+// Tizen 6.5 closes the app once pictures decode through createImageBitmap, so it loads them the way
+// webOS 3 does.
+if (/Tizen 6\.5/.test(navigator.userAgent)) window.createImageBitmap = undefined
+
 const original = window.fetch
 const TEXT = /\.(json|txt|html?|css|js|xml|vtt|srt|ass|ssa)([?#]|$)/i
 

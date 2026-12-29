@@ -1,10 +1,11 @@
-import { For, Index, createMemo } from 'solid-js'
+import { For, Index, Show, createMemo } from 'solid-js'
 import { cssShift, fontFor, uiFont } from '../../text.js'
 import { createBarContext } from './barContext.js'
 import { createSlideshow } from './slideshow.js'
 import { genreGlowRgb } from './galleryGlow.js'
 import { glowOf, imageOf, padIndex, rgbA } from './barKit.js'
 import { pointerFocus } from '../../../app/pointer.js'
+import Scenery, { useRunOut } from '../previews/Scenery.jsx'
 
 // The Bookshelf media bar: the slide's poster as a book standing in a lit alcove, between up to
 // seven spines a side in their genre colors. Trailers don't play here.
@@ -111,6 +112,8 @@ export default function BookshelfBar(props) {
   const { cur, go, onFocusChanged, onLeft, onEnter, onEnterRelease } = createSlideshow(bar, props, { ends: true, labels: false })
   const item = createMemo(() => (props.items || [])[cur()] || EMPTY)
   const bannerH = () => 1080 - (props.rowPeek || 0)
+  const runOut = useRunOut()
+  const wall = createMemo(() => runOut({ w: 1920, h: bannerH() }))
   // The shelf is laid out at full height and shrunk from its top middle to what the peek leaves.
   const shelfScale = () => (props.rowPeek ? bannerH() / 1080 : 1)
   const spines = createMemo(() => {
@@ -163,8 +166,11 @@ export default function BookshelfBar(props) {
       onEnter={onEnter}
       onEnterRelease={onEnterRelease}
     >
-      <view>
-        <Index each={GROUND}>{(g) => <view x={g().x} width={g().w} height={bannerH()} colorLeft={g().l} colorRight={g().rc} />}</Index>
+      <Show when={wall().w > 1920}>
+        <Scenery height={bannerH()} color={GROUND[0].l} />
+      </Show>
+      <view y={wall().y}>
+        <Index each={GROUND}>{(g) => <view x={g().x} width={g().w} height={wall().h} colorLeft={g().l} colorRight={g().rc} />}</Index>
       </view>
 
       <view width={1920} height={ROW_H} scale={shelfScale()} pivotX={0.5} pivotY={0}>
@@ -217,9 +223,9 @@ export default function BookshelfBar(props) {
         </view>
       </view>
 
-      <view y={bannerH() - 13} width={1920} height={13} color="#00000000" shadow={SHADOWS.ledge} />
-      <view y={bannerH() - 13} width={1920} height={1} color="#ffffff14" />
-      <view y={bannerH() - 12} width={1920} height={12} colorTop="#5a3d28ff" colorBottom="#26180eff" />
+      <view x={wall().x} y={bannerH() - 13} width={wall().w} height={13} color="#00000000" shadow={SHADOWS.ledge} />
+      <view x={wall().x} y={bannerH() - 13} width={wall().w} height={1} color="#ffffff14" />
+      <view x={wall().x} y={bannerH() - 12} width={wall().w} height={12} colorTop="#5a3d28ff" colorBottom="#26180eff" />
     </view>
   )
 }

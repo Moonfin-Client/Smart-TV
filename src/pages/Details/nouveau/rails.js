@@ -25,6 +25,7 @@ import {
   SECTION_PARTS, SECTION_PEOPLE, SECTION_REVIEWS, nouveauSectionOrder, seerrDiscoveryExpected,
 } from './nouveauSections'
 import { ROW_GAP, ROW_TITLE_GAP } from '../rowSpacing.js'
+import { spacedLength } from '../../../ui/letterSpacing.js'
 
 // A heading's 33px line, 3px down, then the cards. A focused card's ring stays inside it.
 const TITLE_H = 3 + 33 + ROW_TITLE_GAP
@@ -55,7 +56,7 @@ const landscapeCard = (entry, i, w, artH, image, nextUpId, settings) => {
     k: `l${i}-${entry.Id}`, idx: i, kind: 'landscape', item: entry, w, artW: w, artH, image: image || '', title: entry.Name || '',
     titleFont: fontFor(entry.Name || '', 'bold'), overview, overviewFont: fontFor(overview), nextUp: Boolean(nextUpId) && entry.Id === nextUpId && !played,
     nextUpLabel: $L('Up Next'), nextUpW: textWidth($L('Up Next'), 13, 'bold') + 20, played,
-    num, numFont: fontFor(num, 'bold'), numW: num ? textWidth(num, 13, 'bold') + num.length * 0.7 + 20 : 0,
+    num, numFont: fontFor(num, 'bold'), numW: num ? textWidth(num, 13, 'bold') + spacedLength(num) * 0.7 + 20 : 0,
     progress: progressOf(entry), detailsY: artH + 2 + 10, detailsH: LANDSCAPE_DETAILS + (overview ? 7 + 40.5 : 0),
     h: artH + 2 + 10 + LANDSCAPE_DETAILS + (overview ? 7 + 40.5 : 0),
   }

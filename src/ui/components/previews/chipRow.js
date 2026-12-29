@@ -11,3 +11,15 @@ export const chipRowLayout = (list, colW, gap) => {
   const boxW = Math.min(end, colW)
   return { items, boxX: colW - boxW, boxW, max: Math.max(0, end - colW) }
 }
+
+// Which items [{ x, w }] of a row show in [room], whole ones only: { first, last }. The row starts at
+// [first] and moves only as far as showing the item at [at] takes, or back to fill room left at its end.
+export const wholeItems = (items, first, at, room) => {
+  const fits = (a, b) => items[b].x + items[b].w - items[a].x <= room
+  first = Math.min(first, at)
+  while (first < at && !fits(first, at)) first++
+  let last = at
+  while (last < items.length - 1 && fits(first, last + 1)) last++
+  while (first > 0 && fits(first - 1, items.length - 1)) first--
+  return { first, last }
+}

@@ -9,13 +9,14 @@ import { channelLayout, videoCodecName } from '../../../utils/mediaStreamFacts.j
 import { videoRangeLabel } from '../../../utils/videoRange.js'
 import { scrimSrc } from '../../../utils/scrimImage.js'
 import { withTmdbDetails } from '../../../utils/tmdbDetails.js'
-import * as settings from '../../../state/settings.js'
+import { useTried } from '../previews/tried.js'
 import { cssShift, fontFor, textWidth, uiFont } from '../../text.js'
 import { rgba, shadowColor, theme } from '../../theme.js'
 import { rgbTriplet } from '../../themeColor.js'
 import { hex } from '../../color.js'
 import { carouselPanelScrim, getCardDisplayTitle, getEpisodeLabels } from './modernCardLayout.js'
 import { tx } from '../../fx.js'
+import { spacedLength } from '../../letterSpacing.js'
 
 // The focused title's panel under a Carousel row's cards: its backdrop on the right behind a scrim,
 // and its title, episode, info line, media pills and overview stacked and centered on the left.
@@ -92,7 +93,7 @@ const infoParts = (item) => {
 const pillsOf = (labels) => {
   let x = 0
   return labels.map((label) => {
-    const w = textWidth(label, 16, 'bold') + 0.64 * label.length + 20
+    const w = textWidth(label, 16, 'bold') + 0.64 * spacedLength(label) + 20
     const pill = { k: label, label, x, w }
     x += w + 8
     return pill
@@ -106,7 +107,8 @@ export default function CarouselPanel(props) {
   const [titleH, setTitleH] = createSignal(69.3)
   const [overviewH, setOverviewH] = createSignal(30)
   const [ratingsH, setRatingsH] = createSignal(0)
-  const mdb = createMemo(() => isMdblistEnabled(settings.all(), 'homeRows'))
+  const tried = useTried()
+  const mdb = createMemo(() => isMdblistEnabled(tried.all(), 'homeRows'))
   const m = createMemo(() => {
     const raw = props.item
     if (!raw) return null

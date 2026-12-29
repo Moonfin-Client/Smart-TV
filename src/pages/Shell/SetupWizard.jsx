@@ -1,5 +1,5 @@
 import $L from '../../services/i18n.js'
-import { Index, batch, createEffect, createMemo, createSelector, createSignal, on, onCleanup, onMount } from 'solid-js'
+import { Index, Show, batch, createEffect, createMemo, createSelector, createSignal, on, onCleanup, onMount } from 'solid-js'
 import { fontFor, textReady, uiFont } from '../../ui/text.js'
 import { hex } from '../../ui/color.js'
 import { shadowColor, theme } from '../../ui/theme.js'
@@ -9,6 +9,7 @@ import { getStore } from '../../state/store.js'
 import { reactive } from '../../state/reactive.js'
 import { getActiveServer } from '../../services/multiServerManager.js'
 import { moonfinPing } from '../../services/seerrApi.js'
+import { api } from '../../services/jellyfinApi.js'
 import { builtInFocusColor, getAvailableThemeList, isBuiltInThemeId } from '../../theme/themeRegistry.js'
 import { NAVBAR_STYLE_KEYS, answeredNavbarStyles, markComplete, remainingSteps, visibleSteps } from '../../utils/setupWizardGate.js'
 import { STEP_INFO, LANGUAGE_PATH, tourDescription } from '../../ui/components/account/setupSteps.js'
@@ -18,10 +19,9 @@ import { router } from '../../app/router.js'
 import PreviewStage from '../../ui/components/settings/PreviewStage.jsx'
 import { wizardPick } from '../../ui/components/previews/scenePick.js'
 import { withRowTypesPatch } from '../../utils/homeRowTypes.js'
+import MoonbaseDialog from './MoonbaseDialog.jsx'
 
 // Answers are held and written as one batch at the end, except the theme, which restyles at once.
-// shortcut: there's no Moonbase install dialog, so its row shows but OK on it does nothing. Add the
-// dialog to make the row work.
 const label = (options, value, fallback) => {
   const hit = options.find((o) => o.value === value)
   return hit ? hit.label : fallback
@@ -62,6 +62,8 @@ export default function SetupWizard() {
     focusId: '',
     expanded: false,
     offerMoonbase: false,
+    moonbaseOpen: false,
+    moonbaseInstalled: false,
     picker: null,
     pickIndex: 0,
     pickScroll: 0,
@@ -418,6 +420,15 @@ export default function SetupWizard() {
       s.scroll = colScroll()
     } else if (id === 'set-preferDefaultAudioTrack') pick('preferDefaultAudioTrack', !selectedFor('preferDefaultAudioTrack'))
     else if (/^set-/.test(id)) openPicker(id.slice(4))
+    else if (id === 'moonbase' && !s.moonbaseInstalled) s.moonbaseOpen = true
+  }
+  const closeMoonbase = (installed) => {
+    s.moonbaseOpen = false
+    root.setFocus()
+    if (!installed) return
+    s.moonbaseInstalled = true
+    // The server was marked as having no plugin, so turn it on now that it does.
+    settings.update({ useMoonfinPlugin: true })
   }
   const shownValue = () => `opt-${shown() ? shown().value : ''}`
   const stagePick = createMemo(() => {
@@ -799,9 +810,16 @@ export default function SetupWizard() {
                 color={t().os(0.65)}
                 letterSpacing={spacingFor(regular())}
               >
-                {$L('A free server plugin that unlocks more of Moonfin')}
+                {s.moonbaseInstalled ? $L('Installed') : $L('A free server plugin that unlocks more of Moonfin')}
               </text>
-              <view x={542} y={41} width={32} height={32} src="icons/wiz_chevron_right.webp" color={t().os(0.55)} />
+              <view
+                x={542}
+                y={41}
+                width={32}
+                height={32}
+                src={s.moonbaseInstalled ? 'icons/wiz_check.webp' : 'icons/wiz_chevron_right.webp'}
+                color={t().os(0.55)}
+              />
             </view>
           </view>
         </view>
@@ -960,6 +978,16 @@ export default function SetupWizard() {
             </view>
           </view>
         </view>
+      </view>
+      <view>
+        <Show when={s.moonbaseOpen}>
+          <MoonbaseDialog
+            api={api}
+            serverType={store.serverType}
+            isAdmin={Boolean(store.user && store.user.Policy && store.user.Policy.IsAdministrator)}
+            onClose={closeMoonbase}
+          />
+        </Show>
       </view>
     </view>
   )

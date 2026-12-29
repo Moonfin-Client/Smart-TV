@@ -8,11 +8,13 @@ import { getApiForItem } from '../../../services/connectionPool.js'
 import { isMdblistEnabled, isRatingSourceEnabled, ratingSettingsFor } from '../../../services/mdblistApi.js'
 import { formatPlaybackEndsAt } from '../../../utils/playbackTimeLabels.js'
 import { makdTint, resolveOverlayColor } from '../../../theme/overlayColors.js'
-import * as settings from '../../../state/settings.js'
+import { useTried } from '../previews/tried.js'
+import Scenery, { Scrim, useRunOut } from '../previews/Scenery.jsx'
 import { ease } from '../../fx.js'
 import { theme, navOnLeft } from '../../theme.js'
 import { hex } from '../../color.js'
 import { perfTier } from '../../tier.js'
+import { isRoku } from '../../../platform.js'
 import { focusNav } from '../../../app/focus.js'
 import { breakable, inScale, isExternalItem, logoOf, releaseOf } from './barKit.js'
 import { overlayOpacity } from './featured.js'
@@ -29,6 +31,7 @@ import { placeBar } from './barTree.js'
 import { lookOf } from './barLooks.js'
 import { TreeCards, TreeDots, createLookTree, treeDotsSize } from './TreePieces.jsx'
 import { pointerFocus } from '../../../app/pointer.js'
+import { spacedLength } from '../../letterSpacing.js'
 
 // The MakD media bar, after makd's Jellyfin Media Bar v6 Classic: the art fills the screen under a
 // shade, a wash and a fade into the page, with the slide's details over Info, Play and Favorite
@@ -79,6 +82,19 @@ const overlayOf = (tint, opacity, page) => {
   return tex
 }
 
+// Roku can't draw pixels made in JS, so there the shade is a plain color, and the wash and the fade
+// into the page are white pictures from the package, tinted to match. The wash's picture is the one
+// makdOverlay draws up to an opacity of 75%, and a little lighter than it past that.
+function RokuOverlay(props) {
+  return (
+    <view width={1920} height={1080} zIndex={3}>
+      <Scenery color={props.tint} alpha={Math.min(1, props.opacity * 0.4)} />
+      <Scenery src="images/makd-wash.png" color={props.tint} alpha={Math.min(1, props.opacity * 1.3)} />
+      <Scenery y={993.6} height={86.4} src="images/makd-fade.png" color={props.page} />
+    </view>
+  )
+}
+
 // One slide's art, driven through its handle (props.ref) since each slide restarts the same
 // animations once the picture has loaded.
 function MakdLayer(props) {
@@ -88,6 +104,8 @@ function MakdLayer(props) {
   let ready = ''
   let kb = false
   let settled = null
+  const runOut = useRunOut()
+  const at = createMemo(() => runOut({ w: 1920, h: 1080 }))
   const start = () => {
     ease(outer, 'alpha', 1, APPEAR)
     ease(art, 'alpha', 1, BRIGHTEN)
@@ -120,8 +138,10 @@ function MakdLayer(props) {
     <view ref={outer} width={1920} height={1080} alpha={0.001} zIndex={props.zIndex}>
       <view
         ref={art}
-        width={1920}
-        height={1080}
+        x={at().x}
+        y={at().y}
+        width={at().w}
+        height={at().h}
         alpha={0.7}
         textureOptions={{ resizeMode: { type: 'cover', clipX: 0.5, clipY: 0.2 } }}
         onEvent={{
@@ -151,6 +171,7 @@ export default function MakdBar(props) {
   const layers = {}
   let held = false
 
+  const tried = useTried()
   const { bar, relVer, active } = createBarContext(props)
   const { cur, count, focused, go, onFocusChanged, onLeft, onEnter, onEnterRelease, trailer } = createSlideshow(bar, props, {
     trailer: { hidesChrome: true },
@@ -164,16 +185,20 @@ export default function MakdBar(props) {
   })
 
   const cfg = createMemo(() => {
-    const s = settings.all()
+    const s = tried.all()
     const t = theme()
     const opacity = overlayOpacity(s.mediaBarOverlayOpacity)
+    const tint = makdTint(resolveOverlayColor(s.mediaBarOverlayColor))
     return {
       s,
       left: navOnLeft(s),
       hideDesc: s.hideHomeMediaDescription === true,
       mdb: isMdblistEnabled(s, 'mediaBar'),
       stars: isRatingSourceEnabled(ratingSettingsFor(s, 'mediaBar'), 'stars'),
-      overlay: overlayOf(makdTint(resolveOverlayColor(s.mediaBarOverlayColor)), opacity, t.background),
+      tint,
+      opacity,
+      page: t.background,
+      overlay: isRoku() ? null : overlayOf(tint, opacity, t.background),
     }
   })
   const { tree, placed, has, height, slideArt, otherMarks } = createLookTree(props, 'makd')
@@ -207,7 +232,7 @@ export default function MakdBar(props) {
   const plot = () => (cfg().hideDesc || !has('overview') ? '' : item().Overview || '')
 
   // The theme's letter spacing (Neon Pulse's 0.6px) widens the bar's text too.
-  const textWidth = (t, size, f) => faceWidth(t, size, f) + (themeFace(f) ? 0 : themeSpacing() * String(t).length)
+  const textWidth = (t, size, f) => faceWidth(t, size, f) + (themeFace(f) ? 0 : themeSpacing() * spacedLength(t))
   const fields = createMemo(() => {
     const it = item()
     const c = cfg()
@@ -540,7 +565,16 @@ export default function MakdBar(props) {
       <view width={1920} height={1080} transition={FADE} alpha={active() ? 0 : 1}>
         <MakdLayer ref={(h) => (layers.a = h)} which="a" zIndex={top() === 'a' ? 2 : 1} onSettled={onLayerSettled} />
         <MakdLayer ref={(h) => (layers.b = h)} which="b" zIndex={top() === 'b' ? 2 : 1} onSettled={onLayerSettled} />
-        <view width={1920} height={1080} texture={cfg().overlay} color="#ffffffff" alpha={cfg().overlay ? 1 : 0} zIndex={3} />
+        <Show
+          when={isRoku()}
+          fallback={
+            <view zIndex={3}>
+              <Scrim texture={cfg().overlay} />
+            </view>
+          }
+        >
+          <RokuOverlay tint={cfg().tint} opacity={cfg().opacity} page={cfg().page} />
+        </Show>
       </view>
 
       <view transition={FADE} alpha={active() ? 0 : 1}>

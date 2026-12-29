@@ -2,7 +2,7 @@ import { For, Index, Show, createEffect, createMemo, createSignal, on, onCleanup
 import NewReleaseLabel from './NewReleaseLabel.jsx'
 import { cssShift, fontFor } from '../../text.js'
 import { theme, navOnLeft } from '../../theme.js'
-import * as settings from '../../../state/settings.js'
+import { useTried } from '../previews/tried.js'
 import { createBarContext } from './barContext.js'
 import { createSlideshow } from './slideshow.js'
 import { roundedZoom } from './zoomShader.js'
@@ -148,10 +148,11 @@ function AyaSlide(props) {
 }
 
 export default function AyaBar(props) {
+  const tried = useTried()
   const { tree, has, own, height, slideArt, otherMarks } = createLookTree(props, 'aya')
   const treeDots = () => otherMarks('bars') === 'dots'
   // A frame 65 percent of the screen tall, or the room the peek row or the tree's height leaves.
-  const frame = createMemo(() => ayaFrame(navOnLeft(settings.all()), props.rowPeek || 0, height()))
+  const frame = createMemo(() => ayaFrame(navOnLeft(tried.all()), props.rowPeek || 0, height()))
   // A trailer only plays while the frame has focus, so it fills the frame as focus scales it.
   const trailerFrame = () => {
     const f = frame()
@@ -187,7 +188,7 @@ export default function AyaBar(props) {
     const t = theme()
     const glow = t.focusGlow.length ? t.focusGlow : [{ color: t.accentA(0.3), x: 0, y: 0, blur: 18, spread: 1 }]
     return {
-      grow: settings.get('cardFocusZoom') !== false ? 1.006 : 1,
+      grow: tried.all().cardFocusZoom !== false ? 1.006 : 1,
       bg: t.background,
       onSurface: t.onSurface,
       bar: t.os(0.3),

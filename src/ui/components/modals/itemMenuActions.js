@@ -16,12 +16,19 @@ const hasProgress = (item) => {
   return (ud.PlayedPercentage || 0) > 0 || (ud.PlaybackPositionTicks || 0) > 0
 }
 
+// Jellyfin and Plex only let a user with the collection permission, or an admin, change the signed-in
+// server's collections. An item from another server is left to that server to refuse.
+export const mayManageCollections = (serverType, sameServer, user) =>
+  !((serverType === 'jellyfin' || serverType === 'plex') && sameServer) ||
+  Boolean(user && user.Policy && (user.Policy.EnableCollectionManagement || user.Policy.IsAdministrator))
+
 // `playlist` is set when the menu opened on a playlist's row: `canManage` adds the entries that
 // change the playlist, `canRemove` is false where a row can move but not leave, `canMove` is false
 // while the rows show another order, and `first` and `last` say which way the row can still move.
-// `onScreen` is the path of the page the menu opened on.
+// `onScreen` is the path of the page the menu opened on. `hasPlaylists` and `canFavorite` are false where
+// the item's server has no playlists or keeps no favorites for it.
 export const itemMenuActions = (item, {
-  isAdmin = false, isJellyfin = true, isSilo = false, canManageCollections = false, inCollection = false, playlist = null,
+  isAdmin = false, isJellyfin = true, isSilo = false, canManageCollections = false, hasPlaylists = true, canFavorite = true, inCollection = false, playlist = null,
   playlistMemberships = [], collectionMemberships = [], isContinueWatchingOrNextUp = false, playImmediately = false, onScreen = '',
 } = {}) => {
   if (!item) return []
@@ -45,12 +52,12 @@ export const itemMenuActions = (item, {
     if (played) out.push({ id: 'markUnwatched', icon: 'menu_visibilityOff', label: $L('Mark as Unwatched') })
     if (hasPosition) out.push({ id: 'hideContinueWatching', icon: 'menu_visibilityOff', label: $L('Hide from Continue Watching') })
     if (type === 'Episode' && hasSeries) out.push({ id: 'hideNextUp', icon: 'menu_visibilityOff', label: $L('Hide from Next Up') })
-    out.push({ id: 'favorite', icon: ud.IsFavorite ? 'favorite' : 'menu_favoriteBorder', label: ud.IsFavorite ? $L('Remove from Favorites') : $L('Add to Favorites') })
+    if (canFavorite) out.push({ id: 'favorite', icon: ud.IsFavorite ? 'favorite' : 'menu_favoriteBorder', label: ud.IsFavorite ? $L('Remove from Favorites') : $L('Add to Favorites') })
     if (canManageCollections) {
       out.push({ id: 'addToCollection', icon: 'collection', label: $L('Add to Collection') })
       if (inCollection || collectionMemberships.length > 0) out.push({ id: 'removeFromCollection', icon: 'menu_playlistRemove', label: $L('Remove from Collection') })
     }
-    out.push({ id: 'addToPlaylist', icon: 'playlist', label: $L('Add to Playlist') })
+    if (hasPlaylists) out.push({ id: 'addToPlaylist', icon: 'playlist', label: $L('Add to Playlist') })
     if (playlist && playlist.canManage) {
       if (playlist.canRemove !== false) out.push({ id: 'removeFromPlaylist', icon: 'menu_playlistRemove', label: $L('Delete from Playlist') })
       const canMove = playlist.canMove !== false

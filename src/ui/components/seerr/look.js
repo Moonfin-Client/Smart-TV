@@ -6,11 +6,12 @@ import { textWidth } from '../../text.js'
 import { MEDIA_STATUS } from '../../../utils/seerrStatus.js'
 import { mediaStatusLabel } from '../../../utils/seerrBadges.js'
 import * as settings from '../../../state/settings.js'
+import { spacedLength } from '../../letterSpacing.js'
 
 export { textWidth }
 
 // A single line's width with CSS letter-spacing, which adds after every glyph.
-export const spacedWidth = (str, size, weight, spacing) => textWidth(str, size, weight) + spacing * String(str || '').length
+export const spacedWidth = (str, size, weight, spacing) => textWidth(str, size, weight) + spacing * spacedLength(str)
 
 // How posters show a Seerr status, or null when turned off.
 export const seerrBadgeStyle = (s = settings.all()) => {

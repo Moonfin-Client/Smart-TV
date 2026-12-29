@@ -10,6 +10,7 @@ import { byKey } from '../../../ui/components/details/keyed.js'
 import { textWidth, wrapLines } from '../../../ui/components/details/measure.js'
 import { cssShift, fontFor, themeSpacing, uiFont } from '../../../ui/text.js'
 import { navOnLeft, theme } from '../../../ui/theme.js'
+import Scenery, { Scrim } from '../../../ui/components/previews/Scenery.jsx'
 import { highMs } from '../../../ui/tier.js'
 import { hex } from '../../../ui/color.js'
 import { seerrBadgeStyle, spacedWidth, statusBanner, statusDot } from '../../../ui/components/seerr/look.js'
@@ -683,10 +684,10 @@ export default function Frost(props) {
       }}
       onBack={back}
     >
-      <view alpha={env() ? 1 : 0} width={1920} height={1080} src={env() || undefined} textureOptions={{ resizeMode: { type: 'cover' } }} />
-      <view alpha={envSoft() ? 1 : 0} width={1920} height={1080} src={envSoft() || undefined} textureOptions={{ resizeMode: { type: 'cover' } }} shader={softBlur()} />
-      <view width={1920} height={1080} color={dim()} />
-      <view alpha={vignette() ? 1 : 0} width={1920} height={1080} src={vignette() || undefined} />
+      <Scenery alpha={env() ? 1 : 0} src={env()} textureOptions={{ resizeMode: { type: 'cover' } }} />
+      <Scenery alpha={envSoft() ? 1 : 0} src={envSoft()} textureOptions={{ resizeMode: { type: 'cover' } }} shader={softBlur()} />
+      <Scenery color={dim()} />
+      <Scrim src={vignette()} />
       <view x={stg().x} y={stg().y} width={stg().w} height={stg().h} scale={stg().k} pivot={0} alpha={props.held ? 0 : 1}>
         <view x={36} y={18} width={win().w} height={win().h} borderRadius={66} color={look().glass} />
         {/* The window's content, art and rim scroll together inside its clip when a focused stop

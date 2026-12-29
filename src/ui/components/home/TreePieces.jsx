@@ -6,7 +6,7 @@ import { cssShift, fontFor, themeSpacing, uiFont } from '../../text.js'
 import { textWidth } from '../details/measure.js'
 import { theme, navOnLeft, rgba } from '../../theme.js'
 import { hex } from '../../color.js'
-import * as settings from '../../../state/settings.js'
+import { useTried } from '../previews/tried.js'
 import { api } from '../../../services/jellyfinApi.js'
 import { getApiForItem } from '../../../services/connectionPool.js'
 import { resolveOverlayColor } from '../../../theme/overlayColors.js'
@@ -211,8 +211,9 @@ export function TreeButtons(props) {
 // The tree's cards in the Media Bar Overlay Color at three quarters of its opacity, with the theme's
 // card border
 export function TreeCards(props) {
+  const tried = useTried()
   const cfg = createMemo(() => {
-    const s = settings.all()
+    const s = tried.all()
     const t = theme()
     const opacity = overlayOpacity(s.mediaBarOverlayOpacity)
     const b = t.cardBorder
@@ -229,9 +230,10 @@ export function TreeCards(props) {
 // tree places them (has(id)). size(id, W) is a piece's [w, h] in the width it gets, or null when the
 // slide has none of it.
 export const createTreeExtras = (item, has) => {
+  const tried = useTried()
   const [infoW, setInfoW] = createSignal(0)
   const [ratings, setRatings] = createSignal({ w: 0, h: 0 })
-  const overview = createMemo(() => (has('overview') && settings.all().hideHomeMediaDescription !== true ? String(item().Overview || '').trim() : ''))
+  const overview = createMemo(() => (has('overview') && tried.all().hideHomeMediaDescription !== true ? String(item().Overview || '').trim() : ''))
   const hasFacts = createMemo(() => has('info') && !!item().Id && metaParts(item()).length > 0)
   const sizes = {
     info: () => (hasFacts() ? [infoW(), item().OfficialRating ? 37 : 33] : null),
@@ -254,9 +256,10 @@ export const createTreeExtras = (item, has) => {
 // The extras `e` (createTreeExtras), each at its rect from at(id), or hidden where that has none. The
 // ratings wrap in `width`.
 export function TreeExtras(props) {
+  const tried = useTried()
   const e = props.e
   const cfg = createMemo(() => {
-    const s = settings.all()
+    const s = tried.all()
     const t = theme()
     return { text: t.accentTitles ? t.accentSecondary : t.os(0.9), spacing: themeSpacing(), mdb: isMdblistEnabled(s, 'mediaBar') }
   })

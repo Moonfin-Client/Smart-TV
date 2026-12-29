@@ -34,18 +34,33 @@ export const getSharedVideoElement = (...args) => impl.getSharedVideoElement(...
 export const leavesPlayerInBackground = () => !!impl.leavesPlayerInBackground;
 export const resumesAfterFirstFrame = (mediaSource) => !!impl.resumesAfterFirstFrame?.(mediaSource);
 export const notePlaybackError = (...args) => impl?.notePlaybackError?.(...args);
-// Tells a platform whose own player can open a file more than one way what's about to play,
-// and what that player then does with the sound.
+// Tells a platform with a player of its own what's about to play, and what that player then
+// does with the sound.
 export const chooseHostReader = (...args) => impl?.chooseHostReader?.(...args);
 // A platform whose page can't read YouTube's manifests has its host read them.
 export const readTrailerManifest = (url) => (impl?.readTrailerManifest ? impl.readTrailerManifest(url) : Promise.resolve(null));
 export const getHostAudioOutput = async () => (impl?.getHostAudioOutput ? impl.getHostAudioOutput() : null);
 // The HDR mode a platform's own player put the display in for what's playing.
 export const getHostDisplay = () => impl?.getHostDisplay?.() || null;
-// A platform whose own player draws a bitmap subtitle format the page can't, and the call
-// that picks the track by stream index, with -1 for none.
-export const rendersSubtitleInHost = (codec) => !!impl?.rendersSubtitleInHost?.(codec);
-export const showHostSubtitle = (video, index) => !!impl?.showHostSubtitle?.(video, index);
+// A hidden element for music and theme songs, which the platform's own player plays where it can.
+export const createSoundElement = () => {
+	const sound = impl?.createSoundElement?.() || document.createElement('audio');
+	sound.style.display = 'none';
+	document.body.appendChild(sound);
+	return sound;
+};
+// Whether the platform's own player reads playlists, which leaves hls.js out.
+export const playsHlsInHost = () => !!impl?.playsHlsInHost?.();
+// A platform whose own player draws a subtitle format, out of the file it plays or one of the
+// subtitle's own, and the calls that put a track on, with null for none.
+export const rendersSubtitleInHost = (codec, inFile) => !!impl?.rendersSubtitleInHost?.(codec, inFile);
+export const showHostSubtitle = (video, source) => !!impl?.showHostSubtitle?.(video, source);
+export const showSecondHostSubtitle = (source) => impl?.showSecondHostSubtitle?.(source);
+// A platform whose own player draws all of them, over the page, and what they go by.
+export const drawsSubtitlesInHost = () => !!impl?.drawsSubtitlesInHost?.();
+export const layHostSubtitles = (layout) => impl?.layHostSubtitles?.(layout);
+// Whether a platform's own player shows this picture whole where the zoom would cut it.
+export const keepsPictureWhole = () => !!impl?.keepsPictureWhole?.();
 
 // Only Xbox hands the page its controller as keys as well, which a game reading the
 // controller itself would get twice.
