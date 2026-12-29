@@ -1942,7 +1942,7 @@
     "Premiere and finale tags": "首播與完結標籤",
     "Press left or right to move the highlighted button.": "按左鍵或右鍵可移動反白選取的按鈕。",
     "Press left or right to move the highlighted library.": "按左鍵或右鍵可移動目前選取的媒體庫。",
-    "Prioritize external subtitle files over embedded tracks": "外掛字幕檔優先於內嵌軌道",
+    "Prioritize external subtitle files over embedded tracks": "優先選擇外部字幕檔，而非內嵌字幕軌。",
     "Prioritize text-based subtitles (SRT, VTT) over image-based formats (PGS, VobSub)": "文字字幕（SRT、VTT）優先於圖片格式（PGS、VobSub）",
     "Privacy": "隱私權",
     "Profiles Like You Enjoyed": "與您相似的個人檔案也喜歡",
