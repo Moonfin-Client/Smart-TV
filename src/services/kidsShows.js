@@ -2,6 +2,7 @@
 // through the plugin (kidsModeShowIds and the others), and none means everything the account can see.
 import { api } from './jellyfinApi.js'
 import * as gamesApi from './gamesApi.js'
+import * as settings from '../state/settings.js'
 import { withoutBlockedItems } from './parentalControls.js'
 import { gameHeadline } from '../utils/gameArt.js'
 import { mostPlayedFirst, mostWatchedFirst } from '../utils/kidsMode.js'

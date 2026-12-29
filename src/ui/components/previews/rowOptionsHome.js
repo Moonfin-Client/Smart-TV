@@ -58,7 +58,7 @@ const offNotice = (group, reason, s) => {
 const RECENT_KEYS = ['mergeRecentRowsByType', 'hideWatchedInRecentRows']
 // The settings each section outside the groups is read with. The since you watched rows share theirs.
 const READ_WITH = {
-  nextup: ['nextUpMaxDays'],
+  nextup: ['nextUpMaxDays', 'enableRewatchingNextUp'],
   'continue-nextup': ['nextUpMaxDays'],
   'latest-media': RECENT_KEYS,
   'recently-released': [...RECENT_KEYS, 'recentlyReleasedSeriesType'],
@@ -71,6 +71,7 @@ const WATCHING_ROWS = ['continue-nextup', 'resume', 'nextup']
 // The sections a setting puts on Home or takes off it.
 const CHANGED_ROWS = {
   mergeContinueWatchingNextUp: WATCHING_ROWS,
+  enableRewatchingNextUp: WATCHING_ROWS,
   displayRewatchRow: ['rewatch'],
   seasonalRow: ['seasonal'],
 }
