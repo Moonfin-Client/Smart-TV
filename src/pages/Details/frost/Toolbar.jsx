@@ -6,6 +6,7 @@ import { holdPress } from '../../../utils/longPress.js'
 import { buttonLook, tagFor, toolbarLayout, TAG_H } from './toolbar.js'
 import { wa } from './layout.js'
 import { tx } from '../../../ui/fx.js'
+import { useLit } from '../../../ui/components/previews/bleed.js'
 import { pointerFocus } from '../../../app/pointer.js'
 import { retainedIndex } from '../../../ui/components/details/keyed.js'
 
@@ -36,7 +37,7 @@ export function Rim(props) {
 
 export default function Toolbar(props) {
   const [cur, setCur] = createSignal(0)
-  const [focused, setFocused] = createSignal(false)
+  const [focused, setFocused] = createSignal(useLit())
   const lk = () => props.look || LOOK
   const semi = () => uiFont('bold')
   const buttons = () => props.buttons || []

@@ -16,7 +16,7 @@ export const MEDIA_BAR_KEYS = [
 // The home rows' own ratings, which the modern rows draw under the focused card.
 const FOCUSED_CARD_KEYS = ratingRows('homeRows');
 
-const NAV_BUTTON_KEYS = [
+export const NAV_BUTTON_KEYS = [
 	'showShuffleButton', 'showGenresButton', 'showFavoritesButton', 'showLiveTvButton', 'showLibrariesInToolbar',
 	'showLibrariesIndividually', 'syncplayEnabled', 'showSyncPlayButton', 'showSeerrButton', 'showCalendarButton', 'showServerMessagesButton',
 	'showFriendsButton'

@@ -2,11 +2,14 @@
 import {Display, HdrType} from '@amazon-devices/kepler-graphics';
 import {SystemInfoModule} from '@amazon-devices/kepler-system-info';
 import {fetch as fetchNetInfo} from '@amazon-devices/keplerscript-netmgr-lib';
+import {nativePlayer} from '../app.json';
 
 export interface BootData {
 	os: {name: string; version: string};
 	display: {width: number; height: number; hdr: string[]} | null;
 	ip: string | null;
+	// Whether this build carries the engine.
+	nativePlayer: boolean;
 }
 
 const HDR_NAMES: Record<number, string> = {
@@ -54,5 +57,5 @@ const readIp = async (): Promise<string | null> => {
 
 export const collectBootData = async (): Promise<BootData> => {
 	const [os, ip] = await Promise.all([readOs(), readIp()]);
-	return {os, display: readDisplay(), ip};
+	return {os, display: readDisplay(), ip, nativePlayer};
 };

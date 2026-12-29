@@ -6,10 +6,11 @@
 // the background stops it, and the song comes back when the app does.
 import { api as activeApi, getApiKey, getServerType, getServerUrl, getTokenParam } from '../services/jellyfinApi.js'
 import { getApiForItem } from '../services/connectionPool.js'
+import { createSoundElement } from '../services/video.js'
 import { withPlexToken } from '../utils/plexUrls.js'
 import { isSeerrOnlyItem } from '../utils/seerrTarget.js'
 import { audio as music } from './audioPlayer.js'
-import { watchAppVisible } from './browseCache.js'
+import { appHidden, watchAppVisible } from './browseCache.js'
 import * as settings from './settings.js'
 import { shell } from './shell/shellState.js'
 
@@ -25,14 +26,6 @@ let fadeTimer = null
 let owner = null
 let sourceId = null
 let asked = null
-
-const element = () => {
-  if (el) return el
-  el = document.createElement('audio')
-  el.style.display = 'none'
-  document.body.appendChild(el)
-  return el
-}
 
 const target = () => Math.max(0, Math.min(100, Number(settings.get('themeMusicVolume')) || 0)) / 100
 
@@ -78,7 +71,7 @@ const songUrl = async (api, via, ownerId, songId) => {
 export const playThemeMusic = async (who, item, server) => {
   owner = who
   asked = { item, server }
-  if (!settings.get('themeMusicEnabled') || (music.active && music.playing) || shell.timesUp) return
+  if (!settings.get('themeMusicEnabled') || (music.active && music.playing) || shell.timesUp || appHidden()) return
   // There's no theme song for a title the server has never heard of.
   if (!item || isSeerrOnlyItem(item) || TYPES.indexOf(item.Type) < 0) return releaseThemeMusic(who)
   const id = (item.Type === 'Episode' || item.Type === 'Season') && item.SeriesId ? item.SeriesId : item.Id
@@ -97,7 +90,7 @@ export const playThemeMusic = async (who, item, server) => {
     const song = songs[Math.floor(Math.random() * songs.length)]
     const url = await songUrl(api, server || item, (res && res.OwnerId) || id, song.Id)
     if (my !== gen || !url) return
-    const a = element()
+    const a = el || (el = createSoundElement())
     a.loop = settings.get('themeMusicLoop') !== false
     a.volume = 0
     a.src = url

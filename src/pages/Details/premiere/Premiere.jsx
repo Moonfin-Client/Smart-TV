@@ -13,6 +13,7 @@ import { byKey } from '../../../ui/components/details/keyed.js'
 import { SMOOTH_SCROLL } from '../../../ui/components/details/env.js'
 import { cssShift, fontFor } from '../../../ui/text.js'
 import { navOnLeft, sideNavRoom, theme } from '../../../ui/theme.js'
+import Scenery, { Scrim } from '../../../ui/components/previews/Scenery.jsx'
 import { hex } from '../../../ui/color.js'
 import { focusNav } from '../../../app/focus.js'
 import { router } from '../../../app/router.js'
@@ -352,8 +353,8 @@ export default function Premiere(props) {
       onBack={onBack}
     >
       <view transition={SMOOTH_SCROLL ? SCROLL : undefined} y={-scroll()} width={1920} height={trackH()}>
-        <view alpha={backdrop() ? 1 : 0} width={1920} height={1080} src={backdrop() || undefined} textureOptions={BACKDROP_FIT} />
-        <view alpha={scrim() ? 1 : 0} width={1920} height={1080} src={scrim() || undefined} />
+        <Scenery alpha={backdrop() ? 1 : 0} src={backdrop()} textureOptions={BACKDROP_FIT} />
+        <Scrim src={scrim()} />
         <view alpha={props.held ? 0 : 1} width={1920} height={trackH()}>
           <view width={1920} height={trackH()}>
             <For each={frames.keys()}>

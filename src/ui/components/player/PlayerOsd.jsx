@@ -8,6 +8,7 @@ import TrickplayPreview from './TrickplayPreview.jsx'
 import SubtitleFetchIndicator from './SubtitleFetchIndicator.jsx'
 import { BAR, BTN, LIVE_BTN, bottomLayout, buttonXs, logoCrop, logoHeight, topLayout } from './osdLayout.js'
 import { localPoint } from '../../../app/pointer.js'
+import { useRunOut } from '../previews/Scenery.jsx'
 
 const CLEAR = '#00000000'
 const FADE = { duration: 300, easing: 'ease' }
@@ -205,6 +206,10 @@ export default function PlayerOsd(props) {
     )
   )
 
+  const runOut = useRunOut()
+  const fullShade = createMemo(() => runOut({ w: 1920, h: 1080 }))
+  const topShade = createMemo(() => runOut({ w: 1920, h: top().height }))
+  const footShade = createMemo(() => runOut({ y: lay().top, w: 1920, h: 1080 - lay().top }))
   const key = (name) => !!(props.onOsdKey && props.onOsdKey(name, row()))
 
   return (
@@ -255,7 +260,7 @@ export default function PlayerOsd(props) {
         return true
       }}
     >
-      <view width={1920} height={1080} color="#0000004d" />
+      <view x={fullShade().x} y={fullShade().y} width={fullShade().w} height={fullShade().h} color="#0000004d" />
       <TrickplayPreview
         cover
         tp={props.tp}
@@ -267,7 +272,7 @@ export default function PlayerOsd(props) {
         barY={lay().barY}
       />
 
-      <view width={1920} height={top().height} colorTop="#000000de" colorBottom="#00000000" />
+      <view x={topShade().x} y={topShade().y} width={topShade().w} height={topShade().h} colorTop="#000000de" colorBottom="#00000000" />
       <view alpha={top().logo ? 1 : 0} x={24} y={12} width={top().logoW} height={top().logoH} clipping>
         <view src={logoSrc()} x={logoImg().x} y={logoImg().y} width={logoImg().w} height={logoImg().h} />
       </view>
@@ -342,7 +347,7 @@ export default function PlayerOsd(props) {
         {top().program || ' '}
       </text>
 
-      <view y={lay().top} width={1920} height={1080 - lay().top} colorTop="#00000000" colorBottom="#000000de" />
+      <view x={footShade().x} y={footShade().y} width={footShade().w} height={footShade().h} colorTop="#00000000" colorBottom="#000000de" />
       <SubtitleFetchIndicator x={24} y={lay().fetchY || 0} show={!!props.fetching} />
 
       <view alpha={isLive() ? 0 : 1} width={1920} height={1080}>

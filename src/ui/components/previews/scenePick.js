@@ -2,7 +2,7 @@
 import { MEDIA_BAR_KEYS, SEASONAL_KEYS, SUBTITLE_HDR_KEYS, sceneOfRow } from '../../../pages/Settings/previewRows.js'
 import { homeBackdropSettings } from '../../../utils/homeBackdropStyle.js'
 import { legacyFields, readRowTypes } from '../../../utils/homeRowTypes.js'
-import { detailsTree, drawnBarStyle } from '../../../state/themeTrees.js'
+import { detailsTree, drawnBarStyle, mediaBarTree } from '../../../state/themeTrees.js'
 
 const PLAYER_MOMENTS = {
   introAction: 'intro', nextUpCountdownStyle: 'countdown', outroAction: 'outro', replaceSkipOutroWithNextUp: 'outro', nextUpBehavior: 'end',
@@ -27,23 +27,21 @@ export const settingsPick = (scene, row, s) => {
   const stage = row && row.stage && sceneOfRow(row) === scene ? row.stage : null
   if (scene === 'details') {
     // Most styles open playlists in Modern, the only page with tabs to expand.
-    if (focusKey === 'detailExpandedTabs') return { kind: 'details', variant: 'v2', tree: null, focusKey }
-    // The theme's own layout, once taken, draws in place of the picked style
-    const tree = detailsTree(s)
-    return { kind: 'details', variant: tree ? 'layout' : s.detailScreenStyle || 'v9', tree, focusKey }
+    if (focusKey === 'detailExpandedTabs') return { kind: 'details', variant: 'v2', focusKey }
+    // The theme's own layout, once taken, draws in place of the picked style.
+    return { kind: 'details', variant: detailsTree(s) ? 'layout' : s.detailScreenStyle || 'v9', focusKey }
   }
   if (scene === 'search') return { kind: 'search' }
-  if (scene === 'calendar') return { kind: 'calendar', month: focusKey === 'calendarWeekStart' }
+  if (scene === 'calendar') return { kind: 'calendar', month: focusKey === 'calendarWeekStart', lead: focusKey }
   if (scene === 'library') return { kind: 'library', focusKey }
   if (scene === 'player') return { kind: 'player', moment: STAGE_MOMENTS[stage] || PLAYER_MOMENTS[focusKey] || 'middle', hdr: SUBTITLE_HDR_KEYS.indexOf(focusKey) >= 0 }
-  if (MEDIA_BAR_KEYS.indexOf(focusKey) >= 0) return { kind: 'mediaBar', mode: drawnBarStyle(s), homeRows: true, focusKey }
+  if (MEDIA_BAR_KEYS.indexOf(focusKey) >= 0) return { kind: 'mediaBar', mode: drawnBarStyle(s), tree: mediaBarTree(s), homeRows: true, focusKey }
   const seasonal = SEASONAL_KEYS.indexOf(focusKey) >= 0
   return {
     kind: 'home',
     railOpen: RAIL_OPEN_KEYS.indexOf(focusKey) >= 0,
     seasonal,
     homeRows: true,
-    focusCard: focusKey === 'focusBorderColor' || seasonal,
     atUiScale: focusKey === 'uiScale' || focusKey === 'homeRowsPosterSize',
     screensaver: stage === 'screensaver',
   }
@@ -52,7 +50,7 @@ export const settingsPick = (scene, row, s) => {
 export const wizardPick = (step, value, mediaBarMode) => {
   if (step === 'navbar') return { kind: 'navbar', position: value }
   if (step === 'mediaBar') return { kind: 'mediaBar', mode: value }
-  if (step === 'homeRows') return { kind: 'rows', modern: value !== 'v1', carousel: value === 'carousel', focusFirst: value !== 'v1', ground: true }
+  if (step === 'homeRows') return { kind: 'rows', lit: value !== 'v1' }
   if (step === 'detailStyle') return { kind: 'details', variant: value }
   return { kind: 'mediaBar', mode: mediaBarMode }
 }

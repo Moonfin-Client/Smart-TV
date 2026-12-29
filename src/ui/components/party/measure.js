@@ -8,6 +8,8 @@ const FILES = { regular: 'Roboto-Regular', medium: 'Roboto-Medium', bold: 'Robot
 let ctx
 let ready = null
 let loaded = false
+// Keyed by the whole string, so it's capped and the oldest widths are measured again when asked.
+const widths = new Map()
 
 export const fontsReady = () => {
   if (ready) return ready
@@ -36,8 +38,14 @@ export const measure = (text, size, weight = 'regular', spacing = 0) => {
     fontsReady()
   }
   if (!ctx || !loaded) return Math.ceil(str.length * size * 0.52 + spacing * spacedLength(str))
+  const key = `${weight}|${size}|${spacing}|${str}`
+  const known = widths.get(key)
+  if (known !== undefined) return known
   ctx.font = `${size}px party-${FILES[weight] ? weight : 'regular'}`
-  return ctx.measureText(str).width + spacing * spacedLength(str)
+  const w = ctx.measureText(str).width + spacing * spacedLength(str)
+  widths.set(key, w)
+  if (widths.size > 4000) widths.delete(widths.keys().next().value)
+  return w
 }
 
 // Cut to fit `maxW` with an ellipsis, by character, as text-overflow: ellipsis does. `measureFn` takes

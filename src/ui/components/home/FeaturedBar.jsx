@@ -6,7 +6,8 @@ import { MoonfinBox, MoonfinMeta, SHIFT } from './MoonfinPieces.jsx'
 import { displayFont, displaySpacing, fontFor, hasDisplayFace, themeSpacing } from '../../text.js'
 import { theme, navOnLeft } from '../../theme.js'
 import { perfTier, tier } from '../../tier.js'
-import * as settings from '../../../state/settings.js'
+import { useTried } from '../previews/tried.js'
+import Scenery from '../previews/Scenery.jsx'
 import { isMdblistEnabled } from '../../../services/mdblistApi.js'
 import { createBarContext } from './barContext.js'
 import { createSlideshow } from './slideshow.js'
@@ -31,6 +32,7 @@ const FADE = { alpha: { duration: 250, easing: 'ease' } }
 const GLOW_NONE = { color: 0, x: 0, y: 0, blur: 0, spread: 0 }
 
 export default function FeaturedBar(props) {
+  const tried = useTried()
   const { bar, relVer, active } = createBarContext(props)
   const { cur, count, focused, go, onFocusChanged, onLeft, onEnter, onEnterRelease, trailer } = createSlideshow(bar, props, {
     trailer: { hidesChrome: true },
@@ -49,7 +51,7 @@ export default function FeaturedBar(props) {
   const [boxMs, setBoxMs] = createSignal(0)
 
   const cfg = createMemo(() => {
-    const s = settings.all()
+    const s = tried.all()
     const t = theme()
     const glow = t.textGlow[0]
     return {
@@ -189,7 +191,7 @@ export default function FeaturedBar(props) {
         transition={tx({ alpha: active() ? { duration: 250, easing: 'ease' } : { duration: 800, easing: 'ease-in-out' } })}
         alpha={active() ? 0 : 1}
       >
-        <view width={1920} height={1080} src={backdrop() || undefined} textureOptions={COVER} />
+        <Scenery src={backdrop()} textureOptions={COVER} />
       </view>
       <view width={1} height={1} alpha={0.001} src={pending()} onEvent={{ loaded: pendingLoaded, failed: pendingLoaded }} />
 

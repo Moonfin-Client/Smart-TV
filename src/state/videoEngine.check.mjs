@@ -21,7 +21,12 @@ const STUBS = {
     export const setDisplayWindow = (rect) => log.push(['window', rect])
     export const waitForDecoderRelease = async () => log.push(['decoder'])
     export const resumesAfterFirstFrame = () => !!globalThis.__afterFrame
-    export const showHostSubtitle = (video, index) => (log.push(['host', index]), true)
+    export const showHostSubtitle = (video, source) => (log.push(['host', source]), true)
+    export const showSecondHostSubtitle = (source) => log.push(['host second', source])
+    export const drawsSubtitlesInHost = () => !!globalThis.__host
+    export const playsHlsInHost = () => !!globalThis.__host
+    export const layHostSubtitles = (look) => log.push(['lay', look])
+    export const keepsPictureWhole = () => !!globalThis.__whole
     export const isAudioStreamPlayable = (stream) => stream.Codec !== 'truehd'`,
   'services/playback.js': `export const getCurrentSession = () => ({ capabilities: { screenWidth: 3840, screenHeight: 2160 } })`,
   'services/systemVolume.js': `export const getVolumeState = async () => null
@@ -570,9 +575,10 @@ const makeVideo = (audioTracks) => {
   assert.deepEqual([win.destX, win.destY, win.destWidth, win.destHeight], [0, 0, 3840, 2160])
   assert.equal(win.video, v)
   assert.deepEqual([v.style.width, v.style.height], ['1920px', '1080px'])
-  // The Xbox console player's own subtitle.
-  assert.equal(engine.showHostSubtitle(5), true)
-  assert.deepEqual(globalThis.__svc.at(-1), ['host', 5])
+  // A subtitle for the host's own player to draw, with nothing to lay out where it draws none.
+  assert.equal(engine.showHostSubtitle({ index: 5, ordinal: 1, url: null }), true)
+  assert.deepEqual(globalThis.__svc.at(-1), ['host', { index: 5, ordinal: 1, url: null }])
+  assert.equal(globalThis.__svc.some((c) => c[0] === 'lay'), false)
   // A media error carries its code.
   v.error = { code: 3, message: 'DECODER_ERROR_NOT_SUPPORTED' }
   v.fire('error')
@@ -772,6 +778,34 @@ for (const [tracks, mustApply, afterReload, mismatch] of [
   v.fire('ended')
   assert.equal(engine.hasEnded(), true)
   await engine.stop()
+}
+// A host that draws the subtitles hears of the zoom before the stream loads, and lays them out on what's seen of a wide film.
+{
+  globalThis.__host = true
+  const v = makeVideo()
+  globalThis.__video = v
+  globalThis.__svc.length = 0
+  let atLoad = null
+  v.load = () => (atLoad = globalThis.__svc.map((c) => c[0]))
+  engine.setZoom('fill', 2.4)
+  await engine.open({ url: 'http://s/v.mkv', playMethod: 'DirectPlay' })
+  assert.ok(atLoad.includes('window') && atLoad.includes('lay'))
+  const last = (name) => globalThis.__svc.filter((c) => c[0] === name).at(-1)[1]
+  const filled = last('lay').styles[0].size
+  assert.equal(last('window').mode, 'fill')
+  engine.setZoom('stretch', 2.4)
+  assert.equal(last('lay').styles[0].size, filled)
+  // The fitted picture is 800 of the screen's 1080 lines tall, so the same text takes up more of it.
+  engine.setZoom('fit', 2.4)
+  const fitted = last('lay').styles[0].size
+  assert.ok(Math.abs(fitted / filled - 1080 / 800) < 1e-6)
+  // A picture the host can't cut stays fitted in Fill.
+  globalThis.__whole = true
+  engine.setZoom('fill', 2.4)
+  assert.equal(last('lay').styles[0].size, fitted)
+  globalThis.__whole = false
+  await engine.stop()
+  globalThis.__host = false
 }
 console.log('videoEngine ok')
 process.exit(0)

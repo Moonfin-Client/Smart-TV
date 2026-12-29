@@ -1,14 +1,17 @@
 import $L from '../../services/i18n.js'
 import { For, Show, createEffect, createMemo, createSignal, lazy, on, onCleanup, onMount, untrack } from 'solid-js'
+import { getRenderer } from '@solidtv/solid'
 import { router } from '../../app/router.js'
 import { showPageUnder } from '../../app/PageStack.jsx'
 import { OverNav } from '../../ui/layers.jsx'
 import { getStore } from '../../state/store.js'
 import * as settings from '../../state/settings.js'
 import { pageTimers } from '../../ui/components/library/pageKit.js'
-import { fontScale, uiFont, faceDy, textReady, textWidth as uiWidth, themeSpacing } from '../../ui/text.js'
+import { cssShift, fontScale, uiFont, faceDy, textReady, textWidth as uiWidth, themeSpacing } from '../../ui/text.js'
+import { hex } from '../../ui/color.js'
 import { theme } from '../../ui/theme.js'
 import { highMs, perfTier } from '../../ui/tier.js'
+import { afterDraw } from '../../ui/afterDraw.js'
 import Keyboard from '../../ui/components/Keyboard.jsx'
 import { openNativeInput, usesNativeKeyboard } from '../../ui/components/account/nativeInput.js'
 import { fontsReady } from '../../ui/components/party/measure.js'
@@ -21,44 +24,52 @@ import { dp, textWidth } from '../../ui/components/settings/look.js'
 import { palette } from '../../ui/components/settings/palette.js'
 import { layoutRows, setColumnWidth, COLUMN_W } from '../../ui/components/settings/layoutRows.js'
 import { searchBlock } from '../../ui/components/settings/blocks.js'
-import { nextStop } from '../../ui/components/settings/focusStops.js'
+import { wholeItems } from '../../ui/components/previews/chipRow.js'
 import { SETTINGS_SCHEMA, SCHEMA_BY_KEY, KIND, resolve, spotlightIdOf } from './settingsSchema.js'
 import { screenEntries, navEntry, toLightning } from './schemaEntries.js'
 import { SCENE_BY_KEY, describeRow, sceneOfRow } from './previewRows.js'
 import { MIN_QUERY_LENGTH, buildSettingsIndex, matchSettings, resultSpotlightId } from './settingsSearch.js'
 import { buildCtx, loadCtx } from './settingsCtx.js'
 import { SCREENS, CUSTOM } from './screens/index.js'
+import { previewSkips } from './previewSkips.js'
 import { rowOptionsBlockedReason } from './rowOptionsBlocked.js'
-import { fx } from '../../ui/components/settings/fx.js'
+import { fx, EASE_OUT } from '../../ui/components/settings/fx.js'
 
-// Settings with its live preview: the categories in a pill across the top with the search field
-// beside it, the chosen category's screens in a column on the left, and a preview of the screen
-// the focused setting changes on the right, with the setting spelled out under it. Its page is
-// the theme's background.
+// Settings over its live preview. The screen the focused setting changes fills the display, and a
+// glass panel on the left holds the search field, the categories in a row and the chosen one's
+// screens. The preview's own bar picks the scene and hides the panel, and its card spells the
+// setting out.
 //
 // The screen modules (screens/*.js, settingsCtx.js) call the page through `page` below.
 
 // The previews are most of this screen's code, so they load once the list is up.
 const LivePreview = lazy(() => import('../../ui/components/settings/LivePreview.jsx'))
 
-const PANEL_X = dp(32)
-const PILL_FS = dp(15)
-const PILL_PAD_X = dp(16)
-const PILL_PAD = dp(5)
+const PANEL = { x: 48, y: 42, h: 996 }
+const PANEL_R = 33.39
+const PAD = 26.71
+const TITLE_FS = dp(21)
+const SEARCH = { y: 20, h: 60, max: dp(240) }
+const PILL = { x: 14, y: 94, h: 50 }
+const PILL_FS = dp(12.5)
+const PILL_PAD_X = dp(11)
 const PILL_GAP = dp(2)
-const SEARCH_W = dp(300)
-const SEARCH_MIN = dp(180)
+// The arrow at each end of the categories, and the room it takes from them.
+const PILL_ARROW = 44
+const PILL_INSET = 54
+// The list under the categories, clear of the panel's rounded foot.
+const LIST_Y = 154
+const LIST_H = PANEL.h - LIST_Y - 16
 const ENTER_MS = 160
 const LEAVE_MS = 130
-const COL_H = 883
-const COL_X = 53.43
-const COL_Y = 156.89
-const PREVIEW_X = 828.1
+const HIDE_MS = 160
 const EASE = 'cubic-bezier(0.33, 1, 0.68, 1)'
 const TOAST_EASE = 'cubic-bezier(0.25, 0.1, 0.25, 1)'
 const FADE_MS = 220
 // Longer than the gap between the presses a held key sends.
 const PREVIEW_REST_MS = 200
+// Longer in a picker, where every choice can be a whole page to build again.
+const CHOICE_REST_MS = 350
 // The Friends drawer, which is Settings opened on one screen at the right edge.
 const DRAWER_W = dp(420)
 const DRAWER_R = [dp(16), 0, 0, dp(16)]
@@ -77,14 +88,15 @@ export default function Settings(props) {
   const drawer = Boolean(props.initial && SCREENS[props.initial])
   setColumnWidth(drawer ? DRAWER_W : dp(440))
   onCleanup(() => setColumnWidth(dp(440)))
-  const colX = () => (drawer ? 1920 - DRAWER_W : COL_X)
-  const colY = () => (drawer ? 0 : COL_Y)
-  const colH = () => (drawer ? 1080 : COL_H)
+  const colH = drawer ? 1080 : PANEL.h
+  const listY = drawer ? 0 : LIST_Y
+  const listH = drawer ? 1080 : LIST_H
   const [zone, setZone] = createSignal(drawer ? 'list' : 'pill')
   const [category, setCategoryId] = createSignal('')
   const [stack, setStack] = createSignal([])
   const [rowSid, setRowSid] = createSignal(null)
   const [scene, setScene] = createSignal('home')
+  const [hidden, setHidden] = createSignal(false)
   const [trying, setTrying] = createSignal(null)
   const [query, setQueryText] = createSignal('')
   const [enterX, setEnterX] = createSignal(0)
@@ -115,6 +127,7 @@ export default function Settings(props) {
   let kb
   let kbOpts = null
   let lastSid = null
+  let chipsFrom = 'list'
   let clearFrom = null
   let toasts = 0
 
@@ -140,50 +153,28 @@ export default function Settings(props) {
     return SETTINGS_SCHEMA.filter((c) => !c.when || c.when({ settings: all })).map((c) => ({ id: c.id, label: resolve(c.label) }))
   })
   const heading = $L('Settings')
-  // The title, the pill and the search field across the top, laid out as a flex row would: the
-  // search gives up its width well before the pill does. They take the theme's face.
+  // The title with the search field beside it, and the categories under them. They take the theme's face.
   const top = createMemo(() => {
     fontsIn()
     store.settingsVersion
-    const kids = !!s().kidsModeEnabled
-    const width = (text, size) => uiWidth(text, size, 'bold')
-    const titleW = width(heading, dp(24))
-    const items = categories().map((c) => ({ ...c, w: width(c.label, PILL_FS) + 2 * PILL_PAD_X }))
-    const pillW = items.reduce((a, it) => a + it.w, 0) + PILL_GAP * Math.max(0, items.length - 1) + 2 * PILL_PAD
-    const rowW = 1920 - 2 * PANEL_X
-    const wrapX = PANEL_X + titleW + dp(24)
-    let searchW = 0
-    let wrapW = rowW - titleW - dp(24)
-    if (!kids) {
-      const room = wrapW - dp(16)
-      const over = pillW + SEARCH_W - room
-      searchW = over > 0 ? Math.max(SEARCH_MIN, SEARCH_W - (over * 100 * SEARCH_W) / (pillW + 100 * SEARCH_W)) : SEARCH_W
-      wrapW = room - searchW
-    }
-    const pillX = wrapX + Math.max(0, (wrapW - pillW) / 2)
-    let x = PILL_PAD
-    const pill = items.map((it, i) => {
-      const out = { ...it, i, x }
-      x += it.w + PILL_GAP
+    let x = 0
+    const pill = categories().map((c, i) => {
+      const out = { ...c, i, x, w: uiWidth(c.label, PILL_FS, 'bold') + 2 * PILL_PAD_X }
+      x += out.w + PILL_GAP
       return out
     })
-    return { titleW, pill, pillX, pillW, wrapX, wrapW, searchX: wrapX + wrapW + dp(16), searchW, kids }
-  })
-  // The pill is clipped to its room, and a focused category scrolls it just far enough into view,
-  // which a pill set in a wide face needs.
-  const [pillScroll, setPillScroll] = createSignal(0)
-  createEffect(() => {
-    if (zone() !== 'pill') return
-    const tp = top()
-    const it = tp.pill[pillCur()]
-    if (!it) return
-    const now = untrack(pillScroll)
-    const left = tp.pillX - now + it.x
-    const right = left + it.w
-    if (right > tp.wrapX + tp.wrapW) setPillScroll(now + right - (tp.wrapX + tp.wrapW))
-    else if (left < tp.wrapX) setPillScroll(Math.max(0, now - (tp.wrapX - left)))
+    const searchW = Math.min(SEARCH.max, COLUMN_W - 2 * PAD - uiWidth(heading, TITLE_FS, 'bold') - dp(16))
+    return { pill, pillW: x - PILL_GAP, searchX: COLUMN_W - 20 - searchW, searchW, kids: !!s().kidsModeEnabled }
   })
   const pillCur = () => categories().findIndex((c) => c.id === category())
+  const pillRoom = () => COLUMN_W - 2 * PILL.x
+  // Categories wider than the panel show between two arrows, whole names only, from the first one shown.
+  const pillView = createMemo((before) => {
+    const tp = top()
+    const inset = tp.pillW > pillRoom() ? PILL_INSET : 0
+    const shown = wholeItems(tp.pill, before ? before.first : 0, Math.max(0, pillCur()), pillRoom() - 2 * inset)
+    return { ...shown, inset, x: tp.pill[shown.first].x }
+  })
   const current = () => {
     const st = stack()
     return st[st.length - 1] || { view: 'category', id: category() }
@@ -296,6 +287,8 @@ export default function Settings(props) {
     return { title: view.label || '', entries: [] }
   }
   const screen = createMemo(() => screenFor(base()))
+  // The lit category already names its own page, so only a page with an action keeps its title there.
+  const listTitle = () => (!drawer && base() === stack()[0] && !screen().action ? null : screen().title)
   const layout = createMemo(() => {
     fontsIn()
     const st = stack()
@@ -315,14 +308,22 @@ export default function Settings(props) {
   })
   const looking = createMemo(() => ({ sid: rowSid(), trying: trying(), s: edited(), scene: scene() }))
   // Drawing the preview can take longer than the gap between presses, so it waits for a pause and
-  // the list never waits on it.
+  // the list never waits on it. The wait starts once the list is drawn, as building the list can
+  // take longer than the wait.
   let rest
-  const showNext = () => {
+  let drawn
+  const stopNext = () => {
+    if (drawn) drawn()
     clearTimeout(rest)
-    rest = setTimeout(() => setSeen(looking()), PREVIEW_REST_MS)
+  }
+  const showNext = () => {
+    stopNext()
+    drawn = afterDraw(getRenderer(), () => {
+      rest = setTimeout(() => setSeen(looking()), trying() ? CHOICE_REST_MS : PREVIEW_REST_MS)
+    })
   }
   createEffect(on(looking, showNext, { defer: true }))
-  onCleanup(() => clearTimeout(rest))
+  onCleanup(stopNext)
   const describe = (sid, all) => describeRow(sid, all, ctx(), (base() || {}).returnFocusTo)
   const described = createMemo(() => {
     const { sid, s: all, trying: tr } = seen() || {}
@@ -332,7 +333,7 @@ export default function Settings(props) {
     // Judged with the value a picker is trying, as the preview draws it.
     const judged = tr && tr.key === row.key ? { ...all, [row.key]: tr.value } : all
     const blocked = row.key ? rowOptionsBlockedReason(row.key, judged, ctx().hasMultipleServers) : null
-    return blocked ? { ...row, blocked } : row
+    return { ...row, blocked, skipped: !!row.key && previewSkips(row.key, judged, store) }
   })
   const scenes = createMemo(() => {
     const list = ['home', 'details', 'player', 'search']
@@ -440,6 +441,8 @@ export default function Settings(props) {
     else if (sid === null || !listRef.stopBySid(listRef.getSid())) listRef.focusFirst()
     else listRef.focusSid(listRef.getSid())
   }
+  // Focus for a screen whose list came in after it opened, unless the user has moved on by then.
+  const landOn = (view, sid) => timer(() => current() === view && zone() === 'list' && focusList(sid), 0)
   const toPill = () => {
     setZone('pill')
     setRowSid('cat-' + category())
@@ -629,23 +632,20 @@ export default function Settings(props) {
 
   const toChips = () => {
     if (!previewRef || top().kids) return
+    if (zone() !== 'chips') chipsFrom = zone()
     setZone('chips')
     setTrying(null)
     previewRef.setFocus()
   }
-  const onLeaveChips = () => focusList(lastSid || null)
-  // Up from a chip goes to whichever of the pill and the search field nextStop finds above it,
-  // which turns on where the chip sits under them.
-  const onChipsUp = (chip) => {
-    const tp = top()
-    const stops = [{ sid: 'pill', x: tp.pillX, y: 41.9, w: tp.pillW, h: 76.43 }]
-    if (!tp.kids) stops.push({ sid: 'search', x: tp.searchX + 26.71, y: 40.07, w: tp.searchW - 53.43, h: 80.14 })
-    const from = chip ? { sid: 'chip', x: PREVIEW_X + chip.x, y: 156.06, w: chip.w, h: 48.36 } : null
-    const next = from ? nextStop(stops, from, 'up') : stops[0]
-    if (next && next.sid === 'search') toSearch()
-    else toPill()
+  const onLeaveChips = () => {
+    if (chipsFrom === 'pill') toPill()
+    else if (chipsFrom === 'search') toSearch()
+    else focusList(lastSid || null)
   }
-
+  const onToggleHidden = () => {
+    setHidden(!hidden())
+    if (!hidden()) onLeaveChips()
+  }
   const setQuery = (value) => {
     setQueryText(value)
     if (value.trim()) setStack([{ view: 'searchResults' }])
@@ -655,7 +655,8 @@ export default function Settings(props) {
   const fieldRect = () => {
     const stop = listRef && listRef.current()
     if (!stop) return { x: 80, y: 250, w: 681, h: 67 }
-    return { x: colX() + stop.x, y: colY() + 93.5 + stop.y - listRef.getScroll(), w: stop.w, h: stop.h }
+    const at = drawer ? { x: 1920 - DRAWER_W, y: 0 } : PANEL
+    return { x: at.x + stop.x, y: at.y + listY + (listTitle() === null ? 0 : 93.5) + stop.y - listRef.getScroll(), w: stop.w, h: stop.h }
   }
   const onKeyboardChange = (text) => {
     const o = kbOpts
@@ -782,6 +783,7 @@ export default function Settings(props) {
     pop,
     resetStack,
     focusList,
+    landOn,
     openOptions,
     openChecklist,
     openKeyboard,
@@ -845,25 +847,31 @@ export default function Settings(props) {
     store.navVisible = true
   })
 
+  // The category [dir] over from the chosen one, or false past either end.
+  const stepCategory = (dir) => {
+    const next = categories()[pillCur() + dir]
+    if (!next) return false
+    setCategory(next.id)
+    setRowSid('cat-' + next.id)
+    return true
+  }
+
   // Keys from the top bar and whatever the zones leave.
   const onLeft = () => {
-    if (zone() === 'pill') {
-      if (pillCur() > 0) setCategory(categories()[pillCur() - 1].id)
-      setRowSid('cat-' + category())
-    } else if (zone() === 'search') toPill()
+    if (zone() === 'pill') stepCategory(-1)
     return true
   }
   const onRight = () => {
-    if (zone() === 'pill') {
-      if (pillCur() < categories().length - 1) {
-        setCategory(categories()[pillCur() + 1].id)
-        setRowSid('cat-' + category())
-      } else if (!top().kids) toSearch()
-    }
+    if (zone() === 'search' || (zone() === 'pill' && !stepCategory(1))) toChips()
+    return true
+  }
+  const onUp = () => {
+    if (zone() === 'pill' && !top().kids) toSearch()
     return true
   }
   const onDown = () => {
-    if (zone() === 'pill' || zone() === 'search') focusList(null)
+    if (zone() === 'pill' || (zone() === 'search' && query())) focusList(null)
+    else if (zone() === 'search') toPill()
     return true
   }
   const onEnter = () => {
@@ -873,7 +881,7 @@ export default function Settings(props) {
       openKeyboard({
         value: query(),
         purpose: 'text',
-        rect: { x: tp.searchX + 26.71, y: 40.07, w: tp.searchW - 53.43, h: 80.14 },
+        rect: { x: PANEL.x + tp.searchX, y: PANEL.y + SEARCH.y, w: tp.searchW, h: SEARCH.h },
         live: (text) => setQuery(text),
         done: (text) => setQuery(text),
       })
@@ -933,55 +941,80 @@ export default function Settings(props) {
   const titleFont = () => uiFont('bold')
   const pillFont = () => uiFont('bold')
   const searchFont = () => uiFont()
-  const searchSize = () => 23.37 * fontScale(searchFont())
+  const searchSize = () => 22 * fontScale(searchFont())
   const overlayView = () => (isOverlay(current()) ? current() : null)
+  // The arrows only show there are more categories that way, and the Magic Remote can click them.
+  const pillArrow = (dir) => (
+    <view
+      x={dir < 0 ? PILL.x : COLUMN_W - PILL.x - PILL_ARROW}
+      y={PILL.y + (PILL.h - PILL_ARROW) / 2}
+      width={PILL_ARROW}
+      height={PILL_ARROW}
+      borderRadius={PILL_ARROW / 2}
+      color={theme().os(0.12)}
+      alpha={!pillView().inset ? 0 : (dir < 0 ? pillView().first > 0 : pillView().last < top().pill.length - 1) ? 1 : 0.35}
+      pointerRing
+      onPointerClick={() => {
+        if (!pointable()) return
+        stepCategory(dir)
+        if (zone() !== 'pill') toPill()
+      }}
+    >
+      <view x={5} y={5} width={34} height={34} src={dir < 0 ? 'icons/chevron_left.webp' : 'icons/chevron_right.webp'} color={theme().onSurface} />
+    </view>
+  )
   // The list column: the screen, the copy of the one being left, and the pickers over them.
-  const column = (x, y, corners) => (
-    <view x={x} y={y} width={COLUMN_W} height={colH()} clipping>
-      <view width={COLUMN_W} height={colH()} borderRadius={corners} color={p().column} />
-      <view width={COLUMN_W} height={colH()} borderRadius={corners} color={p().page} />
-      <SettingsList
-        ref={(n) => (listRef = n)}
-        onListPointer={(sid) => {
-          if (!pointable()) return
-          if (zone() !== 'list' || listRef.getSid() !== sid) focusList(sid, true)
-        }}
-        x={enterX()}
-        xMs={enterMs()}
-        title={screen().title}
-        root={screen().root}
-        action={screen().action}
-        clean={screen().clean}
-        rows={layout().rows}
-        height={layout().height}
-        p={p()}
-        fade={fade()}
-        slide={slideMs()}
-        scrollMs={scrollMs()}
-        viewH={colH()}
-        corners={drawer ? DRAWER_R : undefined}
-        onListFocus={onListFocus}
-        onListEnter={onListEnter}
-        onListSide={onListSide}
-        onListEdge={onListEdge}
-        onListAction={onListAction}
-      />
-      <SettingsList
-        ref={(n) => (leaveRef = n)}
-        alpha={leave() ? 1 : 0}
-        x={leaveX()}
-        xMs={leaveMs()}
-        title={leave() ? leave().title : ''}
-        clean={leave() ? leave().clean : false}
-        rows={leave() ? leave().rows : []}
-        height={leave() ? leave().height : 0}
-        p={p()}
-        fade={0}
-        slide={0}
-        scrollMs={0}
-        viewH={colH()}
-        corners={drawer ? DRAWER_R : undefined}
-      />
+  const column = () => (
+    <view width={COLUMN_W} height={colH}>
+      <view y={listY} width={COLUMN_W} height={listH} clipping>
+        <SettingsList
+          ref={(n) => (listRef = n)}
+          onListPointer={(sid) => {
+            if (!pointable()) return
+            if (zone() !== 'list' || listRef.getSid() !== sid) focusList(sid, true)
+          }}
+          x={enterX()}
+          xMs={enterMs()}
+          title={listTitle()}
+          root={!drawer || screen().root}
+          action={screen().action}
+          clean={screen().clean}
+          screen={base()}
+          rows={layout().rows}
+          height={layout().height}
+          p={p()}
+          fade={fade()}
+          slide={slideMs()}
+          scrollMs={scrollMs()}
+          viewH={listH}
+          corners={drawer ? DRAWER_R : undefined}
+          clear={!drawer}
+          onListFocus={onListFocus}
+          onListEnter={onListEnter}
+          onListSide={onListSide}
+          onListEdge={onListEdge}
+          onListAction={onListAction}
+        />
+        {/* With no fill to cover the screen it goes back to, the panel's copy fades as it leaves. */}
+        <SettingsList
+          ref={(n) => (leaveRef = n)}
+          alpha={leave() && (drawer || !leaveMs()) ? 1 : 0}
+          x={leaveX()}
+          xMs={leaveMs()}
+          title={leave() ? leave().title : ''}
+          root={!drawer}
+          clean={leave() ? leave().clean : false}
+          rows={leave() ? leave().rows : []}
+          height={leave() ? leave().height : 0}
+          p={p()}
+          fade={0}
+          slide={0}
+          scrollMs={0}
+          viewH={listH}
+          corners={drawer ? DRAWER_R : undefined}
+          clear={!drawer}
+        />
+      </view>
       <view>
         <Show when={overlayView() && overlayView().view === 'options' ? overlayView() : null} keyed>
           {(view) => (
@@ -991,7 +1024,7 @@ export default function Settings(props) {
               options={view.options}
               current={view.value}
               p={p()}
-              colH={colH()}
+              colH={colH}
               onOptionFocus={onOptionFocus}
               onOptionPick={onOptionPick}
             />
@@ -1005,7 +1038,7 @@ export default function Settings(props) {
               ref={(n) => (checklistRef = n)}
               title={view.title}
               p={p()}
-              colH={colH()}
+              colH={colH}
               onChecklistSave={onChecklistSave}
               onChecklistCancel={pop}
             />
@@ -1067,8 +1100,8 @@ export default function Settings(props) {
           <view width={1920} height={1080} onLeft={() => true} onRight={() => true} onUp={() => true} onDown={() => true} onEnter={() => true} onBack={onBack}>
             <view transition={SCRIM_FADE} width={1920 - DRAWER_W} height={1080} color="#0000008a" alpha={open() ? 1 : 0} />
             <view transition={DRAWER_SLIDE} x={open() ? 1920 - DRAWER_W : 1920} width={DRAWER_W} height={1080} alpha={open() ? 1 : 0}>
-              <view width={DRAWER_W} height={1080} borderRadius={DRAWER_R} color={theme().page} />
-              {column(0, 0, DRAWER_R)}
+              <view width={DRAWER_W} height={1080} borderRadius={DRAWER_R} color={p().page} />
+              {column()}
             </view>
             {overlays()}
           </view>
@@ -1096,96 +1129,19 @@ export default function Settings(props) {
       }}
       onLeft={onLeft}
       onRight={onRight}
-      onUp={() => true}
+      onUp={onUp}
       onDown={onDown}
       onEnter={onEnter}
       onBack={onBack}
     >
-      <view ref={(n) => (topEl = n)} width={1920} height={140}>
-        <text
-          fontFamily={titleFont()}
-          fontSize={40.07}
-          lineHeight={33}
-          x={53.43}
-          y={65.65 + faceDy(40.07, false, titleFont())}
-          letterSpacing={themeSpacing()}
-          color={theme().onSurface}
-        >
-          {heading}
-        </text>
-        <view x={top().wrapX} width={Math.max(1, top().wrapW)} height={140} clipping>
-        <view x={top().pillX - top().wrapX - pillScroll()} y={41.9} width={top().pillW} height={76.43} borderRadius={38.2} color={theme().os(0.08)}>
-          <For each={top().pill}>
-            {(it) => (
-              <view
-                onPointerOver={() => {
-                  if (!pointable()) return
-                  const c = categories()[it.i]
-                  if (c) setCategory(c.id)
-                  if (zone() !== 'pill') toPill()
-                }}
-                x={it.x}
-                y={8.35}
-                width={it.w}
-                height={59.72}
-                borderRadius={29.86}
-                color={it.i === pillLit() ? theme().onSurface : it.id === category() ? p().accent : '#00000000'}
-              >
-                <text
-                  fontFamily={pillFont()}
-                  fontSize={25.04}
-                  lineHeight={33}
-                  x={26.71}
-                  y={15.49 + faceDy(25.04, false, pillFont())}
-                  letterSpacing={themeSpacing()}
-                  color={it.i === pillLit() ? theme().page : it.id === category() ? theme().onAccent : theme().os(0.78)}
-                >
-                  {it.label}
-                </text>
-              </view>
-            )}
-          </For>
-        </view>
-        </view>
-        <view
-          x={top().searchX + 26.71}
-          y={40.07}
-          width={Math.max(0, top().searchW - 53.43)}
-          height={80.14}
-          alpha={top().kids ? 0 : 1}
-          onPointerOver={() => pointable() && zone() !== 'search' && toSearch()}
-        >
-          <view
-            width={Math.max(0, top().searchW - 53.43)}
-            height={80.14}
-            borderRadius={40.07}
-            color={searchFocused() ? p().tileFocusFill : p().surfaceVariant}
-          />
-          <view x={23.37} y={20.04} width={40.07} height={40.07} src="icons/settings/search.webp" color={searchFocused() ? p().onButtonFocused : p().caption} />
-          <text
-            fontFamily={searchFont()}
-            fontSize={searchSize()}
-            lineHeight={33}
-            letterSpacing={themeSpacing() || 0.42}
-            x={76.79}
-            y={25.56 + reDy(23.37, searchSize(), searchFont())}
-            maxWidth={Math.max(1, top().searchW - 53.43 - 100)}
-            maxLines={1}
-            color={query() ? (searchFocused() ? p().onButtonFocused : p().onSurface) : p().os55}
-          >
-            {query() || $L('Search settings')}
-          </text>
-        </view>
-      </view>
-
-      {column(COL_X, COL_Y, 33.39)}
       <view>
         {/* Kids Mode has no preview, so the full app's rows don't show through. */}
         <Show when={seen() && !top().kids}>
           <LivePreview
             ref={(n) => (previewRef = n)}
-            x={PREVIEW_X}
-            y={COL_Y}
+            left={PANEL.x + COLUMN_W}
+            top={PANEL.y}
+            bottom={PANEL.y + PANEL.h}
             scenes={scenes()}
             scene={scene()}
             drawnScene={seen().scene}
@@ -1195,17 +1151,94 @@ export default function Settings(props) {
             tryingHere={tryingHere()}
             tried={tried()}
             accent={p().accent}
-            stageProps={p()}
-            colH={COL_H}
+            glass={p().glass}
+            hidden={hidden()}
             multiServer={ctx().hasMultipleServers}
-            bg={theme().page}
-            hasLiveTv={ctx().hasLiveTv}
             onPickScene={setScene}
             onLeaveChips={onLeaveChips}
-            onChipsUp={onChipsUp}
+            onToggleHidden={onToggleHidden}
             onPointerChips={toChips}
           />
         </Show>
+      </view>
+
+      <view x={PANEL.x - (hidden() ? PAD : 0)} y={PANEL.y} width={COLUMN_W} height={PANEL.h} alpha={hidden() ? 0 : 1} transition={fx('x,alpha', highMs(HIDE_MS), EASE_OUT)}>
+        <view width={COLUMN_W} height={PANEL.h} borderRadius={PANEL_R} color={p().glass} border={{ width: 1, color: hex(theme().os(0.14)) }} />
+        <view ref={(n) => (topEl = n)} width={COLUMN_W} height={LIST_Y}>
+          <text
+            fontFamily={titleFont()}
+            fontSize={TITLE_FS}
+            lineHeight={33}
+            x={PAD}
+            y={SEARCH.y + (SEARCH.h - 33) / 2 + cssShift(TITLE_FS) + faceDy(TITLE_FS, false, titleFont())}
+            letterSpacing={themeSpacing()}
+            color={theme().onSurface}
+          >
+            {heading}
+          </text>
+          <view
+            x={top().searchX}
+            y={SEARCH.y}
+            width={top().searchW}
+            height={SEARCH.h}
+            alpha={top().kids ? 0 : 1}
+            onPointerOver={() => pointable() && zone() !== 'search' && toSearch()}
+          >
+            <view width={top().searchW} height={SEARCH.h} borderRadius={SEARCH.h / 2} color={searchFocused() ? p().tileFocusFill : p().surfaceVariant} />
+            <view x={18} y={13} width={34} height={34} src="icons/settings/search.webp" color={searchFocused() ? p().onButtonFocused : p().caption} />
+            <text
+              fontFamily={searchFont()}
+              fontSize={searchSize()}
+              lineHeight={33}
+              letterSpacing={themeSpacing() || 0.42}
+              x={64}
+              y={(SEARCH.h - 33) / 2 + 2 + reDy(22, searchSize(), searchFont())}
+              maxWidth={Math.max(1, top().searchW - 84)}
+              maxLines={1}
+              color={query() ? (searchFocused() ? p().onButtonFocused : p().onSurface) : searchFocused() ? p().soft : p().os55}
+            >
+              {query() || $L('Search settings')}
+            </text>
+          </view>
+          {pillArrow(-1)}
+          {pillArrow(1)}
+          <view x={PILL.x + pillView().inset} y={PILL.y} width={pillRoom() - 2 * pillView().inset} height={PILL.h} clipping>
+            <view x={-pillView().x} width={top().pillW} height={PILL.h} transition={fx('x', scrollMs(), EASE_OUT)}>
+              <For each={top().pill}>
+                {(it) => (
+                  <view
+                    onPointerOver={() => {
+                      if (!pointable()) return
+                      const c = categories()[it.i]
+                      if (c) setCategory(c.id)
+                      if (zone() !== 'pill') toPill()
+                    }}
+                    x={it.x}
+                    width={it.w}
+                    height={PILL.h}
+                    alpha={it.i < pillView().first || it.i > pillView().last ? 0 : 1}
+                    transition={fx('alpha', scrollMs(), EASE_OUT)}
+                    borderRadius={PILL.h / 2}
+                    color={it.i === pillLit() ? theme().onSurface : it.id === category() ? p().accent : '#00000000'}
+                  >
+                    <text
+                      fontFamily={pillFont()}
+                      fontSize={PILL_FS}
+                      lineHeight={33}
+                      x={PILL_PAD_X}
+                      y={(PILL.h - 33) / 2 + cssShift(PILL_FS) + faceDy(PILL_FS, false, pillFont())}
+                      letterSpacing={themeSpacing()}
+                      color={it.i === pillLit() ? theme().page : it.id === category() ? theme().onAccent : theme().os(0.78)}
+                    >
+                      {it.label}
+                    </text>
+                  </view>
+                )}
+              </For>
+            </view>
+          </view>
+        </view>
+        {column()}
       </view>
 
       {overlays()}

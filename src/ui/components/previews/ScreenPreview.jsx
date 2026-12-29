@@ -2,6 +2,7 @@ import { Show, createMemo, lazy } from 'solid-js'
 import { Dynamic } from '@solidtv/solid'
 import HomePreview from './HomePreview.jsx'
 import { isBookLibraryType } from '../../../utils/bookLibrary.js'
+import { Ground } from './Scenery.jsx'
 
 // One of the app's own screens, laid out at the TV's 1920 by 1080 and scaled onto the design screen,
 // with the navbar where it's set for the Calendar and none for a library. The screens are the real
@@ -42,10 +43,11 @@ export default function ScreenPreview(props) {
     return [pg, libId()].concat(TRIED[pg].map((key) => s[key])).join('|')
   })
   return (
-    <view width={960} height={540} color={props.t.background} clipping>
+    <view width={960} height={540}>
+      <Ground color={props.t.background} />
       <view scale={0.5} pivot={0} width={1920} height={1080}>
         <Show when={screenKey()} keyed>
-          {(k) => <Dynamic component={SCREENS[k.split('|')[0]]} preview prefs={props.s} id={libId()} />}
+          {(k) => <Dynamic component={SCREENS[k.split('|')[0]]} preview prefs={props.s} id={libId()} lead={props.pick && props.pick.lead} />}
         </Show>
       </view>
       <view>

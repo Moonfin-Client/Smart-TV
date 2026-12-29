@@ -8,6 +8,7 @@ import { BACKDROP_BLUR } from './env.js'
 import LoopMarquee from './LoopMarquee.jsx'
 import { pointerFocus } from '../../../app/pointer.js'
 import { theme } from '../../theme.js'
+import { useLit } from '../previews/bleed.js'
 
 // Modern's action row: round glass buttons that open into a labeled pill while focused, Play and
 // Resume into a wider one with the icon beside the label. The row is clipped to the hero column and
@@ -36,7 +37,7 @@ const focusedWidth = (b) => {
 export default function ActionButtons(props) {
   const [cur, setCur] = createSignal(0)
   const [scroll, setScroll] = createSignal(0)
-  const [focused, setFocused] = createSignal(false)
+  const [focused, setFocused] = createSignal(useLit())
   const buttons = () => props.buttons || []
   const t = () => props.tokens || { buttonFocused: '#fffffff2', onButtonFocused: '#0a0a12ff', focus: '#00a4dcff' }
   const font = () => uiFont('bold')

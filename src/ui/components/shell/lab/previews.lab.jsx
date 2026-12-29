@@ -1,16 +1,18 @@
 import { createMemo, createSignal, onMount } from 'solid-js'
 import LivePreview from '../../settings/LivePreview.jsx'
 import { describeRow, sceneOfRow } from '../../../../pages/Settings/previewRows.js'
+import { previewSkips } from '../../../../pages/Settings/previewSkips.js'
 import { rowOptionsBlockedReason } from '../../../../pages/Settings/rowOptionsBlocked.js'
 import { seerrState } from '../../../../state/seerr.js'
 import * as settings from '../../../../state/settings.js'
 import { getStore } from '../../../../state/store.js'
 import { theme } from '../../../theme.js'
+import { palette } from '../../settings/palette.js'
 
-// /lab/previews draws the settings live preview where Settings puts it (828.1, 156.89, 883 tall) on
-// Settings' background, wired the way Settings wires it, so each scene can be shot on its own.
+// /lab/previews draws the settings live preview the way Settings does, without the panel, so each
+// scene can be shot on its own.
 // window.__labPreview has focus(sid), the row the list's focus is on, tryIt(key, value, index), a
-// picker's focused choice (or tryIt() to stop), and scene(id).
+// picker's focused choice (or tryIt() to stop), scene(id) and hide(on).
 const VIDEO_TYPES = ['movies', 'tvshows', 'music', 'books', 'audiobooks']
 
 export default function PreviewsLab(props) {
@@ -19,6 +21,7 @@ export default function PreviewsLab(props) {
   const [sid, setSid] = createSignal(props.sid || null)
   const [trying, setTrying] = createSignal(null)
   const [scene, setScene] = createSignal(props.scene || 'home')
+  const [hidden, setHidden] = createSignal(false)
   const described = createMemo(() => {
     if (!sid()) return null
     const s = settings.all()
@@ -27,7 +30,7 @@ export default function PreviewsLab(props) {
     const tr = trying()
     const tried = tr && tr.key === row.key ? { ...s, [row.key]: tr.value } : s
     const blocked = row.key ? rowOptionsBlockedReason(row.key, tried, false) : null
-    return blocked ? { ...row, blocked } : row
+    return { ...row, blocked, skipped: !!row.key && previewSkips(row.key, tried, store) }
   })
   const tryingHere = () => !!(trying() && described() && trying().key === described().key)
   const tried = () => (tryingHere() ? { [trying().key]: trying().value } : null)
@@ -50,6 +53,7 @@ export default function PreviewsLab(props) {
       },
       tryIt: (key, value, index) => setTrying(key ? { key, value, index: index || 0 } : null),
       scene: setScene,
+      hide: setHidden,
       chips: () => node && node.setFocus(),
     }
     if (props.sid) window.__labPreview.focus(props.sid)
@@ -58,19 +62,23 @@ export default function PreviewsLab(props) {
     <view width={1920} height={1080} color="#101010ff">
       <LivePreview
         ref={(n) => (node = n)}
-        x={828.1}
-        y={156.89}
+        left={782.6}
+        top={42}
+        bottom={1038}
+        hidden={hidden()}
+        glass={palette().glass}
         scenes={scenes()}
         scene={scene()}
+        drawnScene={scene()}
+        settings={settings.all()}
         row={described()}
         live={live()}
         tryingHere={tryingHere()}
         tried={tried()}
         accent={theme().accent}
-        colH={883}
         onPickScene={setScene}
         onLeaveChips={() => (window.__labEvent = 'leave')}
-        onChipsUp={() => (window.__labEvent = 'up')}
+        onToggleHidden={() => setHidden(!hidden())}
       />
     </view>
   )

@@ -31,9 +31,9 @@ export const overlayOpacity = (saved) => {
 }
 
 // The info box takes the overlay color at three quarters of its opacity.
-export const panelColor = () => {
-  const hex = resolveOverlayColor(settings.get('mediaBarOverlayColor'))
-  const a = Math.round(overlayOpacity(settings.get('mediaBarOverlayOpacity')) * 0.75 * 255)
+export const panelColor = (s) => {
+  const hex = resolveOverlayColor(s.mediaBarOverlayColor)
+  const a = Math.round(overlayOpacity(s.mediaBarOverlayOpacity) * 0.75 * 255)
   return hex + (a < 16 ? '0' : '') + a.toString(16)
 }
 

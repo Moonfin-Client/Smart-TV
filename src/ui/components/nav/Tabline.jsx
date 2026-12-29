@@ -4,11 +4,11 @@ import { theme } from '../../theme.js'
 import { highMs } from '../../tier.js'
 import { focusActivePage } from '../../../state/pages.js'
 import { focusNav } from '../../../app/focus.js'
-import * as settings from '../../../state/settings.js'
 import { getStore } from '../../../state/store.js'
 import { router } from '../../../app/router.js'
 import { audio } from '../../../state/audioPlayer.js'
 import { previewPalette } from '../previews/palette.js'
+import { useRunOut } from '../previews/Scenery.jsx'
 import { navVisibility, navEntries, openEntry, badgeText } from './navEntries.js'
 import { navClock, friendsTicker, fontsReady, sameFields, userOpacity } from './navKit.js'
 import { navBack } from './navBack.js'
@@ -52,14 +52,10 @@ export default function Tabline(props) {
   let mini
   const nodes = {}
 
-  const tried = () => (props.preview && typeof props.preview === 'object' ? props.preview : null)
-  const lineAccent = () => (tried() ? previewPalette(tried()).accent : '')
-  const vis = createMemo(() => {
-    const v = navVisibility(store, friendsTick(), tried())
-    // The preview shows Messages whenever its switch is on, even on a server without any.
-    if (props.preview) v.showMessages = (tried() || settings.all()).showServerMessagesButton === true
-    return v
-  })
+  const runOut = useRunOut()
+  const shade = createMemo(() => runOut({ w: 1920, h: 124 }))
+  const lineAccent = () => (props.preview ? previewPalette(props.preview).accent : '')
+  const vis = createMemo(() => navVisibility(store, friendsTick(), props.preview))
   const entries = createMemo(() => navEntries(vis()).filter((e) => e.key !== 'search'))
   // The tabs in focus order, the open libraries after their tab, each measured in both weights it's
   // drawn in.
@@ -137,7 +133,7 @@ export default function Tabline(props) {
   }
   const searchIndex = () => tabs().length
   const userIndex = () => tabs().length + 1
-  const clock = navClock(() => vis().showClock, tried)
+  const clock = navClock(() => vis().showClock, () => props.preview)
   const clockW = () => (clock() && measured() ? Math.round(textWidth(clock(), 24, 'medium')) : 0)
   // The right group lays out from the row's right edge: avatar, clock, search, 33px apart.
   const searchX = () => 1824 - 100 - 33 - (clock() ? clockW() + 33 : 0) - 54
@@ -300,8 +296,8 @@ export default function Tabline(props) {
       onEnter={enter}
       onBack={back}
     >
-      <view width={1920} height={124} colorTop={theme().navPanel('#000000bf')} colorBottom={theme().navPanel('#00000059')} />
-      <view y={124} width={1920} height={101} colorTop={theme().navPanel('#00000059')} colorBottom="#00000000" />
+      <view x={shade().x} y={shade().y} width={shade().w} height={shade().h} colorTop={theme().navPanel('#000000bf')} colorBottom={theme().navPanel('#00000059')} />
+      <view x={shade().x} y={124} width={shade().w} height={101} colorTop={theme().navPanel('#00000059')} colorBottom="#00000000" />
       <view x={96} y={33} width={tabsW()} height={72} clipping>
         <view x={-scroll()} width={tabsEnd()} height={72} transition={{ x: { duration: fx } }}>
           <For each={tabKeys()}>
@@ -340,7 +336,7 @@ export default function Tabline(props) {
       >
         {clock()}
       </text>
-      <NavAvatar ref={(n) => ((nodes.user = n), (n.onPointerOver = () => point(userIndex())))} x={1738} y={33} focused={isOn(userIndex())} opacity={userOpacity(tried())} />
+      <NavAvatar ref={(n) => ((nodes.user = n), (n.onPointerOver = () => point(userIndex())))} x={1738} y={33} focused={isOn(userIndex())} opacity={userOpacity(props.preview)} />
       <view>
         <Show when={!props.preview}>
           <MiniPlayer ref={(m) => (mini = m)} barBottom={105} hidden={props.hidden} ink={theme().onSurface} />
