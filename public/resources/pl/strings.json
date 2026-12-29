@@ -1510,7 +1510,7 @@
     "Show messages button": "Pokaż przycisk wiadomości",
     "Show Physical Releases": "Pokaż wydania fizyczne",
     "Show Release Date": "Pokaż datę premiery",
-    "Show Rewatch row in Home Sections.": "Pokaż sekcję „Obejrzyj ponownie” na ekranie głównym",
+    "Show Rewatch row in Home Sections.": "Pokaż sekcję „Obejrzyj ponownie” na ekranie głównym.",
     "Show Technical Details": "Pokaż szczegóły techniczne",
     "Show User Ratings": "Pokaż oceny użytkowników",
     "Show Studio row in Home Sections.": "Pokaż sekcję wytwórni na ekranie głównym.",
@@ -1834,7 +1834,7 @@
     "Show Friends Button": "Pokaż przycisk „Znajomi”",
     "Show Messages Button": "Pokaż przycisk wiadomości",
     "Show Movies, Series, or both in Genres rows.": "Pokazuj filmy, seriale lub oba typy treści w sekcjach gatunków.",
-    "Show Text": "Pokaż tekst?",
+    "Show Text": "Pokaż tekst",
     "Show title and metadata when browsing home rows": "Pokazuj tytuł i metadane podczas przeglądania sekcji ekranu głównego",
     "Sort Audio rows by date added, release date, alphabetically, and more.": "Sortuj audio według daty dodania, daty wydania, alfabetycznie i nie tylko.",
     "Sort Audio rows in ascending or descending order.": "Sortuj sekcje audio rosnąco lub malejąco.",
@@ -1854,7 +1854,7 @@
     "Use Detailed Sub-Headings": "Używaj szczegółowych informacji pomocniczych",
     "Use Series Thumbnails": "Używaj miniatur serialu na ekranie szczegółów",
     "Version {version}": "Wersja {version}",
-    "When resuming playback (from Continue Watching or a media item page), how many seconds should be rewound?": "Przy wznawianiu odtwarzania z sekcji „Oglądaj dalej” lub strony materiału określ, o ile sekund cofnąć odtwarzanie.",
+    "When resuming playback (from Continue Watching or a media item page), how many seconds should be rewound?": "Przy wznawianiu odtwarzania z sekcji „Oglądaj dalej” lub strony materiału określ, o ile sekund cofnąć odtwarzanie?",
     "White is much brighter in HDR than in SDR, so a dimmer style here avoids the glare": "Biel jest w HDR znacznie jaśniejsza niż w SDR, dlatego ciemniejszy styl pomaga ograniczyć oślepiający efekt",
     "Christmas": "Boże Narodzenie",
     "Christmas Movies": "Filmy bożonarodzeniowe",
@@ -3800,5 +3800,7 @@
     "The server is converting the audio to stay under the streaming limit.": "Serwer konwertuje dźwięk, aby nie przekroczyć limitu strumieniowania.",
     "The server is converting this file to stay under the streaming limit.": "Serwer konwertuje ten plik, aby nie przekroczyć limitu strumieniowania.",
     "Still searching {sources}": "Nadal trwa wyszukiwanie: {sources}",
-    "Go to Season": "Przejdź do sezonu"
+    "Go to Season": "Przejdź do sezonu",
+    "Hide settings": "Ukryj ustawienia",
+    "Show settings": "Pokaż ustawienia"
 }
