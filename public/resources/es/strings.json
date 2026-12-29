@@ -2074,7 +2074,7 @@
     "Secondary Subtitles": "Subtítulos secundarios",
     "Show a second subtitle track at the same time. The subtitle menu then asks for the primary or secondary track first": "Muestra una segunda pista de subtítulos al mismo tiempo. El menú de subtítulos le pedirá entonces que seleccione primero la pista principal o secundaria",
     "Prefer text subtitles": "Preferir subtítulos de texto",
-    "Prioritize external subtitle files over embedded tracks": "Prioriza los archivos de subtítulos externos sobre las pistas integradas",
+    "Prioritize external subtitle files over embedded tracks": "Priorice los archivos de subtítulos externos sobre las pistas integradas.",
     "Prioritize text-based subtitles (SRT, VTT) over image-based formats (PGS, VobSub)": "Prioriza los subtítulos basados en texto (SRT, VTT) sobre los formatos basados en imágenes (PGS, VobSub)",
     "Fonts are downloaded from Google Fonts the first time you pick them": "Las fuentes se descargan de Google Fonts la primera vez que las seleccionas",
     "Text Shadow": "Sombra del texto",
