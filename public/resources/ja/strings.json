@@ -1759,7 +1759,7 @@
     "Press left or right to move the highlighted button.": "左右キーを押して、選択中のボタンを移動します。",
     "Press left or right to move the highlighted library.": "左右キーを押して、選択中のライブラリを移動します。",
     "Pride": "プライド",
-    "Prioritize external subtitle files over embedded tracks": "内蔵トラックよりも外部字幕ファイルを優先します",
+    "Prioritize external subtitle files over embedded tracks": "内蔵トラックよりも外部字幕ファイルを優先します。",
     "Prioritize text-based subtitles (SRT, VTT) over image-based formats (PGS, VobSub)": "画像ベース形式 (PGS, VobSub) よりもテキストベースの字幕 (SRT, VTT) を優先します",
     "Privacy": "プライバシー",
     "Profiles Like You Enjoyed": "似たプロフィールのユーザーに人気",
