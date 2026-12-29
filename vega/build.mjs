@@ -11,10 +11,12 @@
 //
 //   [MOONFIN_FLAVOR=test|release] node vega/build.mjs [--debug] [--no-vpkg] [--install] [--launch] [--inject <file>]
 //
+// PRISMATIC_VEGA names the folder tools/release.sh of the Prismatic Engine writes for Vega OS, and
+// has the package carry the engine. Without it the app plays with the web view's player alone.
 // --inject adds one more script to the page head, ahead of the app, for test builds (a write guard).
 // The package version follows package.json. The .vpkg lands in out/.
 import { execSync } from 'node:child_process'
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
+import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -22,6 +24,7 @@ const VEGA_DIR = fileURLToPath(new URL('.', import.meta.url))
 const ROOT_DIR = join(VEGA_DIR, '..')
 const SHELL_DIR = join(VEGA_DIR, 'shell')
 const ASSETS_DIR = join(SHELL_DIR, 'assets')
+const ENGINE_DIR = join(SHELL_DIR, 'engine')
 const INJECT_DIR = join(VEGA_DIR, 'inject')
 const BRAND_DIR = join(VEGA_DIR, 'brand')
 const OUT_DIR = join(ROOT_DIR, 'out')
@@ -220,8 +223,15 @@ const buildVpkg = (version) => {
     run('npm install --no-audit --no-fund', { cwd: SHELL_DIR })
   }
   const buildType = flag('--debug') ? 'Debug' : 'Release'
+  const engine = process.env.PRISMATIC_VEGA
+  rmSync(ENGINE_DIR, { recursive: true, force: true })
+  // The libraries of an earlier build with the engine would end up in this package too.
+  rmSync(join(SHELL_DIR, 'build'), { recursive: true, force: true })
+  if (engine) cpSync(engine, ENGINE_DIR, { recursive: true })
+  // The engine is only built for the sticks, which are all armv7.
+  const target = engine ? ' --target armv7' : ''
   console.log(`\n Building the Vega package (${buildType})...`)
-  run(`npx react-native build-vega --build-type ${buildType} --build-number ${buildNumber(version)}`, { cwd: SHELL_DIR })
+  run(`npx react-native build-vega --build-type ${buildType} --build-number ${buildNumber(version)}${target}`, { cwd: SHELL_DIR })
 
   const builtDir = join(SHELL_DIR, 'build', `armv7-${buildType.toLowerCase()}`)
   const built = existsSync(builtDir) ? readdirSync(builtDir).find((file) => file.endsWith('.vpkg')) : null
