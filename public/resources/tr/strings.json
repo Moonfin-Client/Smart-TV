@@ -2923,7 +2923,7 @@
     "Prefer external subtitles": "Harici altyazıları tercih et",
     "Prefer text subtitles": "Metin altyazılarını tercih et",
     "Press left or right to move the highlighted button.": "Vurgulanan düğmeyi taşımak için sola veya sağa bas.",
-    "Prioritize external subtitle files over embedded tracks": "Gömülü izler yerine harici altyazı dosyalarına öncelik ver",
+    "Prioritize external subtitle files over embedded tracks": "Harici altyazı dosyalarına gömülü izlerden öncelik verir.",
     "Prioritize text-based subtitles (SRT, VTT) over image-based formats (PGS, VobSub)": "Görüntü tabanlı biçimler (PGS, VobSub) yerine metin tabanlı altyazılara (SRT, VTT) öncelik ver",
     "Publisher": "Yayıncı",
     "QR code for the invite link": "Davet bağlantısı için QR kodu",
