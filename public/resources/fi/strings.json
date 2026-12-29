@@ -3830,5 +3830,7 @@
     "Go to Season": "Siirry Kauteen",
     "Used for music, books and playlists while {name}'s layout is on": "Käytetään musiikin, kirjojen ja soittolistojen kuunteluun, kun {name}:n asettelu on käytössä",
     "Same episode (S{season}:E{episode})": "Sama jakso (K{season}:J{episode})",
-    "S{season}:E{episode}": "Kausi {season}: Jakso {episode}"
+    "S{season}:E{episode}": "Kausi {season}: Jakso {episode}",
+    "Hide settings": "Piilota asetukset",
+    "Show settings": "Näytä asetukset"
 }
