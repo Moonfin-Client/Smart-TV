@@ -2885,7 +2885,7 @@
     "Prefer external subtitles": "외부 자막 우선",
     "Prefer text subtitles": "텍스트 자막 우선",
     "Press left or right to move the highlighted button.": "왼쪽 또는 오른쪽 버튼을 눌러 선택한 버튼을 이동합니다.",
-    "Prioritize external subtitle files over embedded tracks": "내장 트랙보다 외부 자막 파일을 우선 적용",
+    "Prioritize external subtitle files over embedded tracks": "내장 트랙보다 외부 자막 파일을 우선합니다.",
     "Prioritize text-based subtitles (SRT, VTT) over image-based formats (PGS, VobSub)": "이미지 기반 형식(PGS, VobSub)보다 텍스트 기반 자막(SRT, VTT)을 우선 적용",
     "Publisher": "출판사",
     "QR code for the invite link": "초대 링크 QR 코드",
