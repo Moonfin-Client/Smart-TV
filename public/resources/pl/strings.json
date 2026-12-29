@@ -2832,7 +2832,7 @@
     "Prefer text subtitles": "Preferuj napisy tekstowe",
     "Premiere and finale tags": "Oznaczenia premier i finałów",
     "Press left or right to move the highlighted button.": "Naciśnij w lewo lub w prawo, aby przesunąć zaznaczony przycisk.",
-    "Prioritize external subtitle files over embedded tracks": "Wybieraj zewnętrzne pliki napisów przed wbudowanymi ścieżkami",
+    "Prioritize external subtitle files over embedded tracks": "Daj pierwszeństwo zewnętrznym plikom napisów przed napisami osadzonymi w pliku.",
     "Prioritize text-based subtitles (SRT, VTT) over image-based formats (PGS, VobSub)": "Wybieraj napisy tekstowe (SRT, VTT) przed formatami graficznymi (PGS, VobSub)",
     "Profiles Like You Enjoyed": "Spodobało się podobnym profilom",
     "Publisher": "Wydawca",
