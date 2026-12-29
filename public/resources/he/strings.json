@@ -2086,7 +2086,7 @@
     "Prefer text subtitles": "העדף כתוביות טקסט",
     "Preferred Secondary Subtitle Language": "שפת כתוביות משנית מועדפת",
     "Premiere and finale tags": "תגיות בכורה וסיום עונה",
-    "Prioritize external subtitle files over embedded tracks": "תן עדיפות לקובצי כתוביות חיצוניים על פני רצועות מוטמעות",
+    "Prioritize external subtitle files over embedded tracks": "תעדף קובצי כתוביות חיצוניים על פני רצועות מוטמעות.",
     "Prioritize text-based subtitles (SRT, VTT) over image-based formats (PGS, VobSub)": "תן עדיפות לכתוביות מבוססות טקסט (SRT, VTT) על פני פורמטי תמונה (PGS, VobSub)",
     "Quality & Decoding": "איכות ופענוח",
     "Reports": "דוחות",
