@@ -2443,7 +2443,7 @@
     "Preview Audio": "Äänen esikatselu",
     "Prefer external subtitles": "Käytä ulkoisia tekstityksiä",
     "Prefer text subtitles": "Mieluummin tekstitykset",
-    "Prioritize external subtitle files over embedded tracks": "Aseta ulkoiset tekstitystiedostot etusijalle upotettuihin tekstityksiin nähden",
+    "Prioritize external subtitle files over embedded tracks": "Aseta ulkoiset tekstitystiedostot etusijalle upotettuihin tekstitysraitoihin nähden.",
     "Prioritize text-based subtitles (SRT, VTT) over image-based formats (PGS, VobSub)": "Aseta tekstipohjaiset tekstitykset (SRT, VTT) etusijalle kuvapohjaisiin muotoihin (PGS, VobSub) nähden",
     "File Details": "Tiedoston tiedot",
     "On Now": "Nyt Esityksessä",
