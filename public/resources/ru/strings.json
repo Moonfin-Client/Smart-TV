@@ -2795,7 +2795,7 @@
     "Prefer external subtitles": "Предпочитать внешние субтитры",
     "Prefer text subtitles": "Предпочитать текстовые субтитры",
     "Press left or right to move the highlighted button.": "Нажимайте влево или вправо, чтобы переместить выделенную кнопку.",
-    "Prioritize external subtitle files over embedded tracks": "Отдавать приоритет внешним файлам субтитров перед встроенными дорожками",
+    "Prioritize external subtitle files over embedded tracks": "Отдавать приоритет отдельным файлам субтитров перед встроенными дорожками.",
     "Prioritize text-based subtitles (SRT, VTT) over image-based formats (PGS, VobSub)": "Отдавать приоритет текстовым субтитрам (SRT, VTT) перед графическими форматами (PGS, VobSub)",
     "Publisher": "Издатель",
     "QR code for the invite link": "QR-код ссылки-приглашения",
