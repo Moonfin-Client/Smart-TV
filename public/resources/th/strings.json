@@ -1759,7 +1759,7 @@
     "Press left or right to move the highlighted button.": "กดซ้ายหรือขวาเพื่อย้ายปุ่มที่เลือกอยู่.",
     "Press left or right to move the highlighted library.": "กดซ้ายหรือขวาเพื่อย้ายคลังสื่อที่เลือกอยู่.",
     "Pride": "ไพรด์",
-    "Prioritize external subtitle files over embedded tracks": "ให้ความสำคัญกับไฟล์คำบรรยายภายนอกก่อนแทร็กที่ฝังมา",
+    "Prioritize external subtitle files over embedded tracks": "ให้ความสำคัญกับไฟล์คำบรรยายภายนอกมากกว่าแทร็กที่ฝังมาในไฟล์.",
     "Prioritize text-based subtitles (SRT, VTT) over image-based formats (PGS, VobSub)": "ให้ความสำคัญกับคำบรรยายแบบข้อความ (SRT, VTT) ก่อนรูปแบบภาพ (PGS, VobSub)",
     "Privacy": "ความเป็นส่วนตัว",
     "Profiles Like You Enjoyed": "รายการที่โปรไฟล์คล้ายคุณชื่นชอบ",
