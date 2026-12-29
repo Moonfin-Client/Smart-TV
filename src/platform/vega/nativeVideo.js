@@ -1,14 +1,14 @@
-// The Prismatic Engine behind the page's video element, see ../nativeVideo.js. The shell
+// The Prismatic Engine behind the page's media elements, see ../nativeVideo.js. The shell
 // has it in a build that was given the engine. It doesn't answer the page's messages, and
 // it reports no tracks, so those come from what the server said about the file.
 import {subtitleFontFile} from '@moonfin/app/src/services/subtitleFonts';
 import {createHostPlayer} from '../hostPlayer';
-import {createNativeVideo} from '../nativeVideo';
+import {createNativeSound, createNativeVideo} from '../nativeVideo';
 import {bootData, onShellMessage, postToShell} from './bridge';
 
 export const isNativePlayerEnabled = () => bootData()?.nativePlayer === true;
 
-// What the page last asked for, sent again with every stream that opens.
+// What the page last asked for, sent again with every stream the player opens.
 const kept = new Map();
 const keep = (slot, type, payload) => {
 	const before = kept.get(slot);
@@ -18,8 +18,10 @@ const keep = (slot, type, payload) => {
 	if (session) postToShell(type, {session, ...payload});
 };
 
-let next = {live: false, audioTracks: [], audio: -1};
-let open = next;
+// A trailer or a preview opens as it is. The player describes its streams.
+const PLAIN = {live: false, audioTracks: [], audio: -1};
+let next = PLAIN;
+let open = PLAIN;
 
 const host = createHostPlayer({
 	askShell: async (type, payload) => {
@@ -28,40 +30,95 @@ const host = createHostPlayer({
 	onShellMessage,
 	postToShell
 });
+const openStream = (session, {url, hls, startSeconds, autoplay, volume, muted}, {live, audio}, sound) => host.openStream(session, {
+	url,
+	autoplay,
+	volume,
+	muted,
+	sound,
+	live: live && !hls,
+	// Told to start at 0, the engine joins a playlist that's still growing at its newest part.
+	startSeconds: live ? 0 : Math.max(startSeconds, 0.00001),
+	audio
+});
+const buffered = (payload) => ({...payload, buffered: [[payload.position, payload.buffered]]});
+
+// Where the page laid the element out, in percent of the screen.
+let element = null;
+const boxOnScreen = () => {
+	const box = element.getBoundingClientRect();
+	const share = (at, all) => Math.max(0, Math.min(100, (at / all) * 100));
+	const x = share(box.left, window.innerWidth);
+	const y = share(box.top, window.innerHeight);
+	return {x, y, width: share(box.right, window.innerWidth) - x, height: share(box.bottom, window.innerHeight) - y};
+};
+// The player's picture has the whole screen, since the engine fits it and lays its subtitles out over all of it.
+const WHOLE_SCREEN = {x: 0, y: 0, width: 100, height: 100};
+// True when that's a new place.
+let place = '';
+const layPicture = (session) => {
+	const rect = open === PLAIN ? boxOnScreen() : WHOLE_SCREEN;
+	const at = JSON.stringify(rect);
+	if (at === place) return false;
+	place = at;
+	host.setRect(session, rect);
+	return true;
+};
+// A box is filled to its edges, and the whole screen shows the whole picture.
+const zoomPlain = (session) => postToShell('PLAYER_ZOOM', {session, zoom: element.style.width === '100%' ? 'fit' : 'fill'});
+
 const native = createNativeVideo({
 	...host,
-	openStream: (session, {url, hls, startSeconds, autoplay, volume, muted}) => {
+	openStream: (session, options) => {
 		open = next;
-		const opening = host.openStream(session, {
-			url,
-			autoplay,
-			volume,
-			muted,
-			live: open.live && !hls,
-			// Told to start at 0, the engine joins a playlist that's still growing at its newest part.
-			startSeconds: open.live ? 0 : Math.max(startSeconds, 0.00001),
-			audio: open.audio
-		});
-		kept.forEach(({type, payload}) => postToShell(type, {session, ...payload}));
+		next = PLAIN;
+		// It came off the page with the last stream, so one that plays on after the app was away puts it back.
+		if (!element.isConnected) document.body.insertBefore(native.getElement(), document.body.firstChild);
+		layPicture(session);
+		const opening = openStream(session, options, open, false);
+		if (open === PLAIN) zoomPlain(session);
+		else kept.forEach(({type, payload}) => postToShell(type, {session, ...payload}));
 		return opening;
 	},
-	onPlayerEvent: (handler) => host.onPlayerEvent((payload) => handler({
-		...payload,
-		buffered: [[payload.position, payload.buffered]],
-		...(payload.event === 'opened' ? {audioTracks: open.audioTracks, selectedAudio: open.audio} : null)
-	}))
+	closeStream: (session) => {
+		// The engine leaves its last picture up, so the page goes solid again unless another stream follows right away.
+		setTimeout(() => native.session() || element.remove(), 0);
+		return host.closeStream(session);
+	},
+	onPlayerEvent: (handler) => host.onPlayerEvent((payload) => {
+		handler({
+			...buffered(payload),
+			...(payload.event === 'opened' ? {audioTracks: open.audioTracks, selectedAudio: open.audio} : null)
+		});
+		// The page may have laid it out anew on hearing that.
+		const session = native.session();
+		if (session && payload.session === session && layPicture(session) && open === PLAIN) zoomPlain(session);
+	})
 });
 
-export const getNativeVideoElement = native.getElement;
-export const isNativeVideoElement = native.isElement;
-
-// The engine leaves its last picture up, so the page has to go solid again.
-export const closeNativeVideo = async (video) => {
-	await native.close();
-	video.remove();
+// The shell closes every stream when the app leaves the screen, and doesn't say so.
+const leaveWithApp = (media) => {
+	document.addEventListener('visibilitychange', () => document.hidden && media.leaveNative());
+	window.addEventListener('pagehide', () => media.leaveNative());
+	return media;
 };
 
-// Whether the next stream is a live one, its audio tracks in the file's order, and the
+export const getNativeVideoElement = () => {
+	const video = native.getElement();
+	if (!element) element = leaveWithApp(video);
+	return video;
+};
+export const isNativeVideoElement = native.isElement;
+export const closeNativeVideo = native.close;
+
+// For sound alone, beside whatever else plays.
+export const createNativeSoundElement = () => leaveWithApp(createNativeSound({
+	...host,
+	openStream: (session, options) => openStream(session, options, PLAIN, true),
+	onPlayerEvent: (handler) => host.onPlayerEvent((payload) => handler(buffered(payload)))
+}));
+
+// The player's next stream: whether it's a live one, its audio tracks in the file's order, and the
 // place of the one it starts on, -1 to leave that to the engine.
 export const describeNextStream = (stream) => {
 	next = stream;

@@ -47,6 +47,7 @@ import {
   getHostDisplay,
   leavesPlayerInBackground,
   notePlaybackError,
+  playsHlsInHost,
   registerAppStateObserver,
   setupVisibilityHandler,
 } from '../../services/video.js'
@@ -3000,7 +3001,7 @@ export default function Player(props) {
     const info = my.info || {}
     const session = playback.getCurrentSession()
     const source = (session && session.mediaSource) || info.mediaSource
-    const hlsSupported = !tizen && info.playMethod === PM.Transcode ? (await import('hls.js')).default.isSupported() : false
+    const hlsSupported = !tizen && info.playMethod === PM.Transcode && (playsHlsInHost() || (await import('hls.js')).default.isSupported())
     const step = errorStep({
       tizen,
       paused: s.paused,

@@ -22,7 +22,11 @@ export const ENGINE_VIDEO_CONTAINERS = ['mp4', 'm4v', 'mov', 'mkv', 'matroska', 
 export const ENGINE_AUDIO_CODECS = [
 	'aac', 'aac_latm', 'mp3', 'mp2', 'ac3', 'eac3', 'truehd', 'mlp', 'dts', 'dca', 'flac', 'alac', 'opus', 'vorbis',
 	'pcm_s16le', 'pcm_s24le', 'pcm_s32le', 'pcm_s16be', 'pcm_s24be', 'pcm_f32le', 'pcm_u8', 'pcm_bluray', 'pcm_dvd', 'pcm_alaw', 'pcm_mulaw',
-	'adpcm_ima_wav', 'adpcm_ms', 'amr_nb', 'amr_wb', 'tta', 'wavpack', 'wmapro', 'wmav1', 'wmav2'
+	'adpcm_ima_wav', 'adpcm_ms', 'amr_nb', 'amr_wb', 'ape', 'tta', 'wavpack', 'wmapro', 'wmav1', 'wmav2'
+];
+export const ENGINE_AUDIO_CONTAINERS = [
+	'mp3', 'aac', 'm4a', 'm4b', 'mp4', 'flac', 'alac', 'ogg', 'oga', 'opus', 'wav', 'webm', 'webma', 'mka', 'matroska',
+	'aiff', 'aif', 'ac3', 'eac3', 'dts', 'amr', 'ape', 'wv', 'tta', 'wma', 'asf'
 ];
 
 let cachedCapabilities = null;
@@ -119,21 +123,19 @@ const buildDirectPlayProfiles = (caps) => {
 	const tsAudioCodecs = ['aac', 'mp2', 'mp3'].concat(caps.ac3 ? ['ac3'] : [], caps.eac3 ? ['eac3'] : []).join(',');
 	const webmVideoCodecs = ['vp8'].concat(caps.vp9 ? ['vp9'] : [], caps.av1 ? ['av1'] : []).join(',');
 
-	const webViewProfiles = [
+	if (caps.nativePlayer) {
+		const AudioCodec = ENGINE_AUDIO_CODECS.join(',');
+		return [
+			{Container: ENGINE_VIDEO_CONTAINERS.join(','), Type: 'Video', VideoCodec: [videoCodecs, webmVideoCodecs, ...ENGINE_VIDEO_CODECS].join(','), AudioCodec},
+			{Container: ENGINE_AUDIO_CONTAINERS.join(','), Type: 'Audio', AudioCodec}
+		];
+	}
+
+	const profiles = [
 		{Container: 'webm', Type: 'Video', VideoCodec: webmVideoCodecs, AudioCodec: 'vorbis,opus'},
 		{Container: 'mp4,m4v', Type: 'Video', VideoCodec: videoCodecs, AudioCodec: audioCodecs},
 		{Container: 'mkv', Type: 'Video', VideoCodec: videoCodecs + (caps.vp9 ? ',vp9' : ''), AudioCodec: audioCodecs + ',vorbis,pcm_s16le,pcm_s24le'},
-		{Container: 'mov', Type: 'Video', VideoCodec: videoCodecs, AudioCodec: audioCodecs}
-	];
-	const engineProfile = {
-		Container: ENGINE_VIDEO_CONTAINERS.join(','),
-		Type: 'Video',
-		VideoCodec: [videoCodecs, webmVideoCodecs, ...ENGINE_VIDEO_CODECS].join(','),
-		AudioCodec: ENGINE_AUDIO_CODECS.join(',')
-	};
-
-	const profiles = [
-		...(caps.nativePlayer ? [engineProfile] : webViewProfiles),
+		{Container: 'mov', Type: 'Video', VideoCodec: videoCodecs, AudioCodec: audioCodecs},
 		{Container: 'mp3', Type: 'Audio'},
 		{Container: 'flac', Type: 'Audio'},
 		{Container: 'aac', Type: 'Audio'},
@@ -146,7 +148,7 @@ const buildDirectPlayProfiles = (caps) => {
 	// A server side HLS source arrives as TS, and the WebView's HLS player pulls H.264, AAC
 	// and MPEG audio out of a TS segment and nothing else, so an HEVC track in there would
 	// play as audio over a black picture.
-	if (caps.nativeHls && !caps.nativePlayer) {
+	if (caps.nativeHls) {
 		profiles.push({Container: 'hls', Type: 'Video', VideoCodec: 'h264', AudioCodec: tsAudioCodecs});
 	}
 	return profiles;

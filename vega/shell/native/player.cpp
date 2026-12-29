@@ -45,6 +45,7 @@ extern "C" {
 #include <exception>
 #include <filesystem>
 #include <fstream>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <stdexcept>
@@ -151,6 +152,7 @@ struct Stream {
     bool autoplay;
     double volume;
     bool muted;
+    bool sound;
     int32_t audio;
     bool live;
     bool untrusted;
@@ -200,8 +202,9 @@ public:
         if (stream.live) request.flags |= PRISMATIC_HTTP_ENDLESS;
         PrismaticOutputHandle video = 0, audio = 0;
         bool const opened = !prismatic_engine_media_open_url_at_track(&request, micros(start_), stream.audio, &handle_) &&
-                            !prismatic_engine_create_vega_video_output(prismatic_vega_surface(surface), prismatic_vega_subtitles(subtitles), &video) &&
-                            !prismatic_engine_attach_output(handle_, video) &&
+                            (stream.sound ||
+                             (!prismatic_engine_create_vega_video_output(prismatic_vega_surface(surface), prismatic_vega_subtitles(subtitles), &video) &&
+                              !prismatic_engine_attach_output(handle_, video))) &&
                             !prismatic_engine_create_audio_output(&audio) &&
                             !prismatic_engine_attach_output(handle_, audio);
         if (!opened) {
@@ -399,7 +402,9 @@ struct Stage {
     // Kept as a Ptr, this would abort the process when it exits.
     View<ui::ISurfaceView> surface;
     PrismaticVegaSubtitleView subtitles;
-    std::unique_ptr<Session> session;
+    // The one with a picture, and the ones without by their numbers.
+    std::unique_ptr<Session> film;
+    std::map<int64_t, std::unique_ptr<Session>> sounds;
     Ptr<apmf::iface::com::amazon::apmf::ISubscription> background;
 };
 
@@ -436,13 +441,16 @@ void tell(Event event) {
 struct Background : ApmfBase<Background, ui::ILifecycleObserver> {
     void onStart(View<ui::ILifecycleOwner>) {}
     void onForeground(View<ui::ILifecycleOwner>) {}
-    void onBackground(View<ui::ILifecycleOwner>) { stage().session.reset(); }
+    void onBackground(View<ui::ILifecycleOwner>) {
+        stage().film.reset();
+        stage().sounds.clear();
+    }
     void onStop(View<ui::ILifecycleOwner>) {}
 };
 
 struct SurfaceEvents : ApmfBase<SurfaceEvents, ui::ISurfaceViewListener> {
     void onSurfaceCreated(View<ui::ISurfaceView> view) {
-        stage().session.reset();
+        stage().film.reset();
         stage().surface = view;
         if (stage().background) stage().background->unsubscribe();
         auto const owner = viewModule()->getViewTreeLifecycleOwner()->getLifecycleOwner(view);
@@ -452,16 +460,28 @@ struct SurfaceEvents : ApmfBase<SurfaceEvents, ui::ISurfaceViewListener> {
     void onSurfaceUpdated(View<ui::ISurfaceView>) {}
     void onSurfaceDestroyed(View<ui::ISurfaceView> view) {
         if (stage().surface != view) return;
-        stage().session.reset();
+        stage().film.reset();
         stage().surface = nullptr;
     }
     Ptr<ui::ILifecycleObserver> const background_ = Ptr<Background>::Make();
 };
 
 void open(View<ui::IView> view, Stream const& stream) {
-    stage().session.reset();
+    auto& session = stream.sound ? stage().sounds[stream.session] : stage().film;
+    session.reset();
     if (!stage().surface) return emit(view, failure(stream.session, NOT_SUPPORTED_ERROR, "there's no surface"));
-    stage().session = std::make_unique<Session>(stream, stage().surface.QueryInterface<ui::ISurfaceView>(), stage().subtitles);
+    session = std::make_unique<Session>(stream, stage().surface.QueryInterface<ui::ISurfaceView>(), stage().subtitles);
+}
+
+Session* find(int64_t id) {
+    if (stage().film && stage().film->id == id) return stage().film.get();
+    auto const sound = stage().sounds.find(id);
+    return sound == stage().sounds.end() ? nullptr : sound->second.get();
+}
+
+void close(int64_t id) {
+    if (stage().film && stage().film->id == id) stage().film.reset();
+    else stage().sounds.erase(id);
 }
 
 // Every command names its session, and one for a session that's gone is dropped.
@@ -470,12 +490,12 @@ void run(View<ui::IView> view, StringView command, View<rx::IJsArray> args) {
     auto const id = args->getInt(0);
     if (command == "open") {
         return open(view, {id, args->getString(1).c_str(), args->getDouble(2), args->getBool(3), args->getDouble(4), args->getBool(5),
-                           static_cast<int32_t>(args->getInt(6)), args->getBool(7), args->getBool(8)});
+                           args->getBool(6), static_cast<int32_t>(args->getInt(7)), args->getBool(8), args->getBool(9)});
     }
-    auto& session = stage().session;
-    if (!session || session->id != id) return;
-    if (command == "close") session.reset();
-    else if (command == "play") session->play();
+    if (command == "close") return close(id);
+    auto* const session = find(id);
+    if (!session) return;
+    if (command == "play") session->play();
     else if (command == "pause") session->pause();
     else if (command == "seek") session->seek(args->getDouble(1));
     else if (command == "setVolume") session->setVolume(args->getDouble(1), args->getBool(2));

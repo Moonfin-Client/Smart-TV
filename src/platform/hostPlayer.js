@@ -1,6 +1,6 @@
 // What the page can ask of a host's own player, and how it hears back. Every call names
 // the session the page gave the stream when it opened it, and the host drops anything
-// for a session that's no longer the one it has.
+// for a session it no longer has.
 const OPEN_WAIT_MS = 20000;
 
 // askShell settles once the host has the message, or has answered it where the host does that.

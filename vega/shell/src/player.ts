@@ -24,8 +24,8 @@ export const MoonfinSubtitles = 'MoonfinSubtitles' as unknown as HostComponent<V
 type VideoRef = ElementRef<typeof MoonfinVideo>;
 
 interface PlayerCommands {
-	// The stream closes without an event when the app goes to the background.
-	open: (view: VideoRef, session: number, url: string, startSeconds: number, autoplay: boolean, volume: number, muted: boolean, audio: number, live: boolean, untrusted: boolean) => void;
+	// Every stream closes without an event when the app goes to the background.
+	open: (view: VideoRef, session: number, url: string, startSeconds: number, autoplay: boolean, volume: number, muted: boolean, sound: boolean, audio: number, live: boolean, untrusted: boolean) => void;
 	close: (view: VideoRef, session: number) => void;
 	play: (view: VideoRef, session: number) => void;
 	pause: (view: VideoRef, session: number) => void;
@@ -54,8 +54,8 @@ export const Commands = codegenNativeCommands<PlayerCommands>({
 export const runPlayerMessage = (view: VideoRef, {type, payload}: PlayerMessage, allowedHosts: Set<string>) => {
 	switch (type) {
 		case 'PLAYER_OPEN': {
-			const {session, url, startSeconds, autoplay, volume, muted, audio, live} = payload;
-			return Commands.open(view, session, url, startSeconds, autoplay, volume, muted, audio, live, allowedHosts.has(hostOf(url)));
+			const {session, url, startSeconds, autoplay, volume, muted, sound, audio, live} = payload;
+			return Commands.open(view, session, url, startSeconds, autoplay, volume, muted, sound, audio, live, allowedHosts.has(hostOf(url)));
 		}
 		case 'PLAYER_CLOSE':
 			return Commands.close(view, payload.session);

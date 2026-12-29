@@ -42,6 +42,13 @@ export const readTrailerManifest = (url) => (impl?.readTrailerManifest ? impl.re
 export const getHostAudioOutput = async () => (impl?.getHostAudioOutput ? impl.getHostAudioOutput() : null);
 // The HDR mode a platform's own player put the display in for what's playing.
 export const getHostDisplay = () => impl?.getHostDisplay?.() || null;
+// A hidden element for music and theme songs, which the platform's own player plays where it can.
+export const createSoundElement = () => {
+	const sound = impl?.createSoundElement?.() || document.createElement('audio');
+	sound.style.display = 'none';
+	document.body.appendChild(sound);
+	return sound;
+};
 // Whether the platform's own player reads playlists, which leaves hls.js out.
 export const playsHlsInHost = () => !!impl?.playsHlsInHost?.();
 // A platform whose own player draws a subtitle format, out of the file it plays or one of the

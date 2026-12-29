@@ -16,6 +16,8 @@ export type PageMessage =
 	| {type: 'PLAYBACK_SESSION'; payload: PlaybackSession | null}
 	| {type: 'READ_MANIFEST'; payload: ManifestRequest}
 	| {type: 'HTTP_REQUEST'; payload: HttpRequest}
+	// Where the picture goes, in percent of the screen.
+	| {type: 'PLAYER_SET_RECT'; payload: {session: number; x: number; y: number; width: number; height: number}}
 	| PlayerMessage;
 
 // What the page asks of the engine's player. The session is the number the page gave the stream, second is the
@@ -43,6 +45,8 @@ export interface PlayerStream {
 	autoplay: boolean;
 	volume: number;
 	muted: boolean;
+	// Plays without a picture, beside whatever else does. Only one stream at a time has a picture.
+	sound: boolean;
 	audio: number;
 	live: boolean;
 }

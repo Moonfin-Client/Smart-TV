@@ -6,14 +6,14 @@ const node = () => Object.assign(new EventTarget(), { style: {}, setAttribute() 
 globalThis.document = { createElement: node }
 globalThis.window = { HTMLVideoElement: { prototype: { setAttribute() {}, removeAttribute() {} } }, requestAnimationFrame: () => 0 }
 
-const { createNativeVideo } = await import('./nativeVideo.js')
+const { createNativeSound, createNativeVideo } = await import('./nativeVideo.js')
 
 const asked = []
 let tell = null
-const player = Object.fromEntries(['openStream', 'closeStream', 'play', 'pause', 'seek', 'setVolume', 'selectAudio', 'selectSubtitle'].map((name) => [name, (...args) => {
+const player = { onPlayerEvent: () => {}, ...Object.fromEntries(['openStream', 'closeStream', 'play', 'pause', 'seek', 'setVolume', 'selectAudio', 'selectSubtitle'].map((name) => [name, (...args) => {
   asked.push([name, ...args])
   return Promise.resolve()
-}]))
+}])) }
 const native = createNativeVideo({ ...player, onPlayerEvent: (handler) => (tell = handler) })
 const video = native.getElement()
 const heard = []
@@ -85,4 +85,47 @@ video.src = 'blob:null/1'
 video.load()
 await new Promise((done) => video.addEventListener('error', done, { once: true }))
 assert.equal(video.error.code, 4)
+
+// A place asked for before the stream opens is where it starts, and a new address ends the stream before it.
+video.src = 'http://s/trailer.m3u8'
+video.currentTime = 12
+const ended = video.play().catch(() => {})
+const third = native.session()
+assert.equal(asked.find(([name, session]) => name === 'openStream' && session === third)[2].startSeconds, 12)
+tell({ session: third, event: 'opened', duration: 60 })
+video.src = 'http://s/trailer-360.mp4'
+await ended
+assert.deepEqual(asked.at(-1), ['closeStream', third])
+assert.equal(native.session(), 0)
+video.currentTime = 75
+video.play().catch(() => {})
+assert.equal(asked.findLast(([name]) => name === 'openStream')[2].startSeconds, 75, "the last stream's length doesn't hold it back")
+
+// The app going away lets go of the stream, and playing again opens it at the same place.
+tell({ session: native.session(), event: 'playing', position: 80 })
+tell({ session: native.session(), event: 'waiting', position: 81 })
+heard.length = 0
+video.leaveNative()
+assert.deepEqual(heard.splice(0), ['pause'])
+assert.equal(native.session(), 0)
+assert.equal(video.currentTime, 81)
+video.play().catch(() => {})
+assert.equal(asked.findLast(([name]) => name === 'openStream')[2].startSeconds, 81)
+
+// Sound has streams of its own, and one that loops starts over without saying that it ended.
+let tellSound = null
+const sound = createNativeSound({ ...player, onPlayerEvent: (handler) => (tellSound = handler) })
+sound.src = 'http://s/theme.mp3'
+assert.equal(sound.getAttribute('src'), 'http://s/theme.mp3')
+sound.loop = true
+sound.addEventListener('ended', () => assert.fail('a song that loops has no end'))
+sound.play().catch(() => {})
+const song = asked.findLast(([name]) => name === 'openStream')[1]
+assert.notEqual(song, native.session())
+tellSound({ session: song, event: 'playing', position: 0 })
+tellSound({ session: song, event: 'ended', position: 90 })
+const again = asked.findLast(([name]) => name === 'openStream')
+assert.notEqual(again[1], song)
+assert.equal(again[2].autoplay, true)
+assert.equal(again[2].startSeconds, 0)
 console.log('nativeVideo ok')

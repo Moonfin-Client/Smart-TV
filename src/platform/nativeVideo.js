@@ -1,4 +1,4 @@
-// A video element that plays through the host's own player.
+// A video or audio element that plays through the host's own player.
 //
 // The player takes a real video element and talks to it as any page would: it sets
 // src, calls play, reads currentTime and listens for timeupdate. This one is a real
@@ -30,8 +30,11 @@ const stripFragment = (url) => {
 
 const define = (target, name, descriptor) => Object.defineProperty(target, name, {configurable: true, enumerable: true, ...descriptor});
 
-const createFacade = (hostPlayer) => {
-	const video = document.createElement('video');
+// A host can have a stream open for each element, so no two share a number.
+let nextSession = 1;
+
+const createFacade = (hostPlayer, tag) => {
+	const video = document.createElement(tag);
 	video.setAttribute('playsinline', '');
 	video.style.position = 'absolute';
 	video.style.width = '100%';
@@ -40,10 +43,10 @@ const createFacade = (hostPlayer) => {
 	video.style.top = '0';
 	video.style.display = 'block';
 
-	let nextSession = 1;
 	const state = {
 		session: 0,
-		pendingSrc: '',
+		src: '',
+		startSeconds: 0,
 		position: 0,
 		positionAt: 0,
 		duration: NaN,
@@ -64,7 +67,7 @@ const createFacade = (hostPlayer) => {
 		subtitle: -1,
 		autoplay: false,
 		playing: [],
-		closing: null
+		closing: Promise.resolve()
 	};
 
 	const fire = (name) => video.dispatchEvent(new Event(name));
@@ -162,6 +165,11 @@ const createFacade = (hostPlayer) => {
 				break;
 			case 'ended':
 				setPosition(payload.position);
+				if (video.loop) {
+					state.startSeconds = 0;
+					open();
+					break;
+				}
 				state.moving = false;
 				state.ended = true;
 				state.paused = true;
@@ -193,7 +201,8 @@ const createFacade = (hostPlayer) => {
 	hostPlayer.onPlayerEvent(onEvent);
 
 	const open = () => {
-		const {url, startSeconds} = stripFragment(state.pendingSrc);
+		if (state.session) hostPlayer.closeStream(state.session).catch(() => {});
+		const {src: url, startSeconds} = state;
 		state.session = nextSession++;
 		state.position = startSeconds;
 		state.positionAt = now();
@@ -222,27 +231,30 @@ const createFacade = (hostPlayer) => {
 		state.networkState = NETWORK_EMPTY;
 		state.moving = false;
 		state.paused = true;
+		state.duration = NaN;
 		settlePlays(false);
-		state.closing = session ? hostPlayer.closeStream(session).catch(() => {}) : Promise.resolve();
+		if (session) state.closing = hostPlayer.closeStream(session).catch(() => {});
 	};
 
 	define(video, 'src', {
-		get: () => stripFragment(state.pendingSrc).url,
+		get: () => state.src,
 		set: (value) => {
-			state.pendingSrc = String(value || '');
+			// As with any media element, a new address ends what was playing.
+			close();
+			const {url, startSeconds} = stripFragment(String(value || ''));
+			state.src = url;
+			state.startSeconds = startSeconds;
 		}
 	});
-	define(video, 'currentSrc', {get: () => stripFragment(state.pendingSrc).url});
+	define(video, 'currentSrc', {get: () => state.src});
 	const prototype = window.HTMLVideoElement.prototype;
 	define(video, 'setAttribute', {value: (name, value) => (name === 'src' ? (video.src = value) : prototype.setAttribute.call(video, name, value))});
+	define(video, 'getAttribute', {value: (name) => (name === 'src' ? state.src || null : prototype.getAttribute.call(video, name))});
 	define(video, 'removeAttribute', {value: (name) => (name === 'src' ? (video.src = '') : prototype.removeAttribute.call(video, name))});
 	define(video, 'load', {
 		value: () => {
-			if (!state.pendingSrc) {
-				close();
-				return;
-			}
-			if (/^(blob|mediasource):/i.test(state.pendingSrc)) {
+			if (!state.src) return;
+			if (/^(blob|mediasource):/i.test(state.src)) {
 				// hls.js would feed the element itself, which the host's player can't take.
 				const session = nextSession++;
 				state.session = session;
@@ -256,7 +268,7 @@ const createFacade = (hostPlayer) => {
 		value: () => new Promise((resolve, reject) => {
 			state.playing.push({resolve, reject});
 			if (!state.session) {
-				if (state.pendingSrc) open();
+				if (state.src) open();
 				else {
 					settlePlays(false);
 					return;
@@ -288,7 +300,10 @@ const createFacade = (hostPlayer) => {
 			let seconds = Math.max(0, Number(value) || 0);
 			if (Number.isFinite(state.duration)) seconds = Math.min(seconds, state.duration);
 			setPosition(seconds);
-			if (!state.session) return;
+			if (!state.session) {
+				state.startSeconds = seconds;
+				return;
+			}
 			state.seeking = true;
 			fire('seeking');
 			hostPlayer.seek(state.session, seconds);
@@ -334,8 +349,16 @@ const createFacade = (hostPlayer) => {
 	video.closeNative = () => {
 		video.pause();
 		video.src = '';
-		video.load();
 		return Promise.race([state.closing, new Promise((resolve) => setTimeout(resolve, CLOSE_WAIT_MS))]);
+	};
+	// Lets go of the stream for now. Playing again opens it where it was.
+	video.leaveNative = () => {
+		if (!state.session) return;
+		const at = video.currentTime;
+		video.pause();
+		close();
+		setPosition(at);
+		state.startSeconds = at;
 	};
 	video.sessionNative = () => state.session;
 	// Which of the file's subtitle tracks the host draws, kept across reopens of the stream
@@ -383,7 +406,7 @@ export const createNativeVideo = (player) => {
 	let element = null;
 	return {
 		getElement: () => {
-			if (!element) element = createFacade(player);
+			if (!element) element = createFacade(player, 'video');
 			window.requestAnimationFrame(() => {
 				if (element.isConnected && !document.documentElement.classList.contains(CLEAR_CLASS)) clearBehind(element);
 			});
@@ -401,3 +424,6 @@ export const createNativeVideo = (player) => {
 		}
 	};
 };
+
+// An element for sound alone, which leaves the page as it is.
+export const createNativeSound = (player) => createFacade(player, 'audio');

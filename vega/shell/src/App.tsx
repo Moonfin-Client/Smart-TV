@@ -11,7 +11,7 @@ import type {OnSslErrorCallback, SslErrorData, WebViewErrorEvent, WebViewMessage
 import {useNetInfo} from '@amazon-devices/keplerscript-netmgr-lib';
 import * as React from 'react';
 import {useCallback, useEffect, useRef, useState} from 'react';
-import {BackHandler, Image, NativeSyntheticEvent, StyleSheet, View} from 'react-native';
+import {BackHandler, Image, NativeSyntheticEvent, StyleSheet, View, ViewStyle} from 'react-native';
 import {
 	HWEvent,
 	useHideSplashScreenCallback,
@@ -38,6 +38,7 @@ export const App = () => {
 	const [hasSurface, setHasSurface] = useState(false);
 	const [loaded, setLoaded] = useState(false);
 	const [covered, setCovered] = useState(false);
+	const [place, setPlace] = useState<ViewStyle>();
 
 	usePreventHideSplashScreen();
 	const hideSplashScreen = useHideSplashScreenCallback();
@@ -104,6 +105,11 @@ export const App = () => {
 			case 'HTTP_REQUEST':
 				httpRequest(message.payload).then((answer) => send({type: 'HTTP_RESPONSE', payload: answer}));
 				break;
+			case 'PLAYER_SET_RECT': {
+				const {x, y, width, height} = message.payload;
+				setPlace({left: `${x}%`, top: `${y}%`, width: `${width}%`, height: `${height}%`});
+				break;
+			}
 			default:
 				if (message.type === 'PLAYER_COVERED') setCovered(message.payload.hidden);
 				if (videoRef.current) runPlayerMessage(videoRef.current, message, insecureHosts.current);
@@ -128,7 +134,7 @@ export const App = () => {
 	// The layers stack in the order they're made, so the page waits for the surface it goes over.
 	return (
 		<View style={styles.container}>
-			{nativePlayer && <MoonfinVideo ref={videoRef} style={StyleSheet.absoluteFill} onPlayerEvent={onPlayerEvent} />}
+			{nativePlayer && <MoonfinVideo ref={videoRef} style={[StyleSheet.absoluteFill, place]} onPlayerEvent={onPlayerEvent} />}
 			{boot && (hasSurface || !nativePlayer) && <WebView
 				ref={webRef}
 				style={nativePlayer ? styles.overVideo : styles.webview}
