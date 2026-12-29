@@ -49,7 +49,7 @@ export const loadNewKidsMovies = async (ids) => {
 // What Kids Home's big card plays: of everything part way through and each show's next episode, the
 // one played last. A next episode carries the date its show was last played.
 export const loadKeepWatching = async () => {
-  const [resume, next] = await Promise.all([api.getResumeItems(12).catch(() => null), api.getNextUp(12).catch(() => null)])
+  const [resume, next] = await Promise.all([api.getResumeItems(12).catch(() => null), api.getNextUp(12, null, 0, null, settings.get('enableRewatchingNextUp')).catch(() => null)])
   const seen = {}
   const all = withoutBlockedItems(
     [].concat((resume && resume.Items) || [], (next && next.Items) || []).filter((it) => !seen[it.Id] && (seen[it.Id] = true)),

@@ -306,7 +306,7 @@ const notHidden = (items, hidden, seriesOnly) => items.filter((it) => !isHidden(
 const readResume = (ctx) => (limit) =>
   api.getResumeItems(limit).then((res) => ({ Items: notHidden(itemsOf(res), ctx.hiddenCW, false), hasMore: moreAfter(res, limit) }))
 const readNextUp = (ctx) => (limit) =>
-  api.getNextUp(limit, null, ctx.s.nextUpMaxDays, settings.get('enableRewatchingNextUp')).then((res) => ({ Items: notHidden(itemsOf(res), ctx.hiddenNU, true), hasMore: moreAfter(res, limit) }))
+  api.getNextUp(limit, null, ctx.s.nextUpMaxDays, null, settings.get('enableRewatchingNextUp')).then((res) => ({ Items: notHidden(itemsOf(res), ctx.hiddenNU, true), hasMore: moreAfter(res, limit) }))
 const NONE = { Items: [], hasMore: false }
 // The played episodes the merged row borrows series dates from.
 const recentlyPlayed = () =>

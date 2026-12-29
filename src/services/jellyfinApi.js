@@ -673,7 +673,7 @@ export const api = {
 	getResumeAudioItems: (limit = 20) =>
 		request(`${userRoutes.resume()}Limit=${limit}&MediaTypes=Audio&Fields=${encodeURIComponent(HOME_ROW_ITEM_FIELDS)}`),
 
-	getNextUp: (limit = 24, seriesId = null, maxDays = 0, enableRewatching = false) => {
+	getNextUp: (limit = 24, seriesId = null, maxDays = 0, parentId = null, enableRewatching = false) => {
 		const fields = encodeURIComponent(HOME_ROW_ITEM_FIELDS);
 		let url = `/Shows/NextUp?UserId=${currentUser}&Limit=${limit}&Fields=${fields}&EnableRewatching=${enableRewatching}`;
 		if (seriesId) url += `&SeriesId=${seriesId}`;
