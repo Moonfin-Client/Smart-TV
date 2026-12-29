@@ -3682,5 +3682,7 @@
     "The server is converting the audio to stay under the streaming limit.": "O servidor está a converter o áudio para se manter abaixo do limite de transmissão.",
     "The server is converting this file to stay under the streaming limit.": "O servidor está a converter este ficheiro para se manter abaixo do limite de transmissão.",
     "Still searching {sources}": "Ainda a pesquisar em {sources}",
-    "Go to Season": "Ir para a temporada"
+    "Go to Season": "Ir para a temporada",
+    "Hide settings": "Esconder definições",
+    "Show settings": "Mostrar definições"
 }
