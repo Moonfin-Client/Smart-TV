@@ -3617,5 +3617,7 @@
     "{count} devices couldn't be reached.": "기기 {count}대에 연결할 수 없습니다.",
     "Sending": "전송 중",
     "Notifications couldn't be loaded": "알림을 불러올 수 없습니다",
-    "Clear History": "기록 지우기"
+    "Clear History": "기록 지우기",
+    "Hide settings": "설정 숨기기",
+    "Show settings": "설정 표시"
 }
