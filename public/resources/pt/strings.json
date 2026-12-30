@@ -3598,5 +3598,7 @@
     "The server is converting this file to stay under the streaming limit.": "O servidor está convertendo este arquivo para ficar dentro do limite de streaming.",
     "Still searching {sources}": "Ainda buscando em {sources}",
     "Go to Season": "Ir para a Temporada",
-    "1 (Play only)": "1 (apenas Reproduzir)"
+    "1 (Play only)": "1 (apenas Reproduzir)",
+    "Hide settings": "Ocultar configurações",
+    "Show settings": "Mostrar configurações"
 }
