@@ -145,7 +145,7 @@ export default function Marquee(props) {
 
   // State that paint() works out and only the key handlers read.
   const m = {
-    id: null, v: null, tab: 'main', seen: new Set(), pickedId: null, posterId: null, steady: 0, lastRow: null, pos: {}, rails: {}, stops: [], contentH: VIEW_H,
+    id: null, v: null, tab: 'main', seen: new Set(), pickedId: null, posterId: null, openGen: 0, steady: 0, lastRow: null, pos: {}, rails: {}, stops: [], contentH: VIEW_H,
     artist: null, artistAlbums: [], artistFor: null, cellsY: 0, films: [],
   }
   const refs = { rails: [], cells: null }
@@ -177,11 +177,13 @@ export default function Marquee(props) {
     return out
   }
 
-  const applyOpenOn = (it) => {
-    const openOn = it && it.Type === 'Series' ? takeMarqueeOpenOn(it.Id) : null
+  const applyOpenOn = (it, server, active) => {
+    if (!active) return false
+    const openOn = it && it.Type === 'Series' ? takeMarqueeOpenOn(it.Id, server) : null
     if (!openOn || !openOn.seasonId) return false
     m.tab = `season:${openOn.seasonId}`
     m.pickedId = openOn.episodeId || null
+    m.openGen++
     m.focusEpisodes = true
     setZone('tabs')
     setScrollTo(0)
@@ -211,14 +213,14 @@ export default function Marquee(props) {
         // The list starts on its marked track the first time it's entered.
         m.cellsFresh = true
         // A season or episode page sent here opens on its season with the episode picked.
-        if (!applyOpenOn(it)) {
+        if (!applyOpenOn(it, v.server, v.active !== false)) {
           setZone('strip')
           setScrollTo(0)
           setOverviewExpanded(false)
           if (refs.strip) refs.strip.selectFirst()
         }
       } else {
-        applyOpenOn(it)
+        applyOpenOn(it, v.server, v.active !== false)
       }
       m.v = v
       if (it.Type === 'MusicAlbum') loadArtist(it)
@@ -663,7 +665,7 @@ export default function Marquee(props) {
       let listing = null
       let bioText = ''
       if (season) {
-        if (eps.length) add({ id: `${EPISODES_PREFIX}${season.Id}`, title: `${season.Name || ''} · ${episodeCount(eps.length)}`, kind: 'extra', ...WIDE, start: Math.max(0, eps.indexOf(pickCard)), entries: eps.map(episodeEntry(v, pickCard && pickCard.Id)) })
+        if (eps.length) add({ id: `${EPISODES_PREFIX}${season.Id}`, title: `${season.Name || ''} · ${episodeCount(eps.length)}`, kind: 'extra', ...WIDE, sort: m.openGen, start: Math.max(0, eps.indexOf(pickCard)), entries: eps.map(episodeEntry(v, pickCard && pickCard.Id)) })
         else status = lists.seriesEpisodesFailed ? 'failed' : lists.seriesEpisodes.length ? 'empty' : 'loading'
         // A season's tab lists the season folder's own extras under its episodes. A season just picked
         // has none until they're read.
@@ -1149,7 +1151,7 @@ export default function Marquee(props) {
     paint,
     skeletonBoxes,
     setFocus: () => {
-      if (m.v && applyOpenOn(m.v.item)) layout()
+      if (m.v && applyOpenOn(m.v.item, m.v.server, true)) layout()
       toolbar.follow(scroll())
       focusZone(zone())
     },

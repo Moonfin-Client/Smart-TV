@@ -122,18 +122,20 @@ const makeRouter = (initial) => {
 // 6. Marquee style (v10) already on the series page hands off next season/episode selection and pops back.
 {
   const nextInSeries = { Id: 'ep-2', Type: 'Episode', SeriesId: 'series-1', SeasonId: 'season-2' }
+  const srv = { _serverId: 'srv-1' }
   let marqueeTarget = null
-  const r = makeRouter([{ path: '/home' }, { path: '/details/series-1' }, { path: '/player/ep-1' }])
+  const r = makeRouter([{ path: '/home' }, { path: '/details/series-1', data: { server: srv } }, { path: '/player/ep-1' }])
   await exitToEpisodeCompletion(r, {
     finishedItem: ep1,
     nextItem: nextInSeries,
+    server: srv,
     detailScreenStyle: 'v10',
     onMarqueeReturn: (target) => {
       marqueeTarget = target
     },
   })
   assert.deepEqual(r.stack.map((e) => e.path), ['/home', '/details/series-1'])
-  assert.deepEqual(marqueeTarget, { seriesId: 'series-1', seasonId: 'season-2', episodeId: 'ep-2' })
+  assert.deepEqual(marqueeTarget, { seriesId: 'series-1', seasonId: 'season-2', episodeId: 'ep-2', server: srv })
 }
 
 // 7. Marquee style (v10) falls back to navigating to the episode when SeasonId is absent.

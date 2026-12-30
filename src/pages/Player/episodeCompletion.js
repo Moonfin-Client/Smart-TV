@@ -44,7 +44,7 @@ export const exitToEpisodeCompletion = async (
     prev.path === `/details/${nextItem.SeriesId}`
   ) {
     if (onMarqueeReturn) {
-      onMarqueeReturn({ seriesId: nextItem.SeriesId, seasonId: nextItem.SeasonId, episodeId: nextItem.Id })
+      onMarqueeReturn({ seriesId: nextItem.SeriesId, seasonId: nextItem.SeasonId, episodeId: nextItem.Id, server })
     }
     router.back()
     return
