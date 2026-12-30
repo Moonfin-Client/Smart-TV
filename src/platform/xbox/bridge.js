@@ -95,5 +95,7 @@ export const requestThroughShell = (url, {method = 'GET', headers = {}, body = n
 	if (!postToShell('HTTP_REQUEST', {id, url, method, headers, body, timeoutMs, quiet})) finish({status: 0, body: ''});
 });
 
-// A host that has the console's own player says so at boot.
+// A host that has the console's own player says so at boot, and one built with the Prismatic
+// Engine says that.
 export const nativePlayerAvailable = () => !!bootData()?.nativePlayer;
+export const engineAvailable = () => !!bootData()?.engine;

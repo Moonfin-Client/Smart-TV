@@ -43,6 +43,7 @@ import * as serverSocket from '../../services/serverSocket.js'
 import serverLogger from '../../services/serverLogger.js'
 import {
   initVideo,
+  chooseHostPlayer,
   getHostAudioOutput,
   getHostDisplay,
   leavesPlayerInBackground,
@@ -915,6 +916,7 @@ export default function Player(props) {
       audioStreams: (info.audioStreams || []).map(describeAudioStream),
       subtitleStreams: (info.subtitleStreams || []).map(describeSubtitleStream),
     })
+    chooseHostPlayer(session)
     engine.setZoom(s.zoomMode, my.aspect)
     // A host that draws the tracks itself reads them where this stream has them.
     const hostTrack = (index) => playback.getHostSubtitle((info.subtitleStreams || []).find((x) => x.index === index))

@@ -180,7 +180,7 @@ namespace Moonfin.Xbox
                     {
                         // The page closed it while the display was switching
                         if (session < 0) await DisplayModes.RestoreAsync();
-                        MainPage.Current?.Reply(message, Ok(), null);
+                        MainPage.Current?.Reply(message, Bridge.Ok(), null);
                         return;
                     }
                     answer.SetNamedValue("hdr", JsonValue.CreateStringValue("dolbyvision"));
@@ -190,7 +190,7 @@ namespace Moonfin.Xbox
                     if (!inDolbyVision && dolbyVisionProfile == 5)
                     {
                         Fail(4, "The display would not switch to Dolby Vision: " + Bridge.NamedString(answer, "reason"));
-                        MainPage.Current?.Reply(message, Ok(), null);
+                        MainPage.Current?.Reply(message, Bridge.Ok(), null);
                         return;
                     }
                     // The probe leaves the tags off to see what the console does without them
@@ -210,13 +210,13 @@ namespace Moonfin.Xbox
                     Show();
                     player.Source = item;
                 }
-                MainPage.Current?.Reply(message, Ok(), null);
+                MainPage.Current?.Reply(message, Bridge.Ok(), null);
             }
             catch (Exception ex)
             {
                 HostLog.Write("player", "Could not open " + uri.Host + ": " + ex.Message);
                 Fail(2, ex.Message);
-                MainPage.Current?.Reply(message, Ok(), null);
+                MainPage.Current?.Reply(message, Bridge.Ok(), null);
             }
         }
 
@@ -365,7 +365,7 @@ namespace Moonfin.Xbox
         private async void CloseFor(PageMessage message)
         {
             if (IsCurrent(message)) await CloseAsync();
-            MainPage.Current?.Reply(message, Ok(), null);
+            MainPage.Current?.Reply(message, Bridge.Ok(), null);
         }
 
         // Lets go of whatever is open, puts the display back and tells the page.
@@ -552,10 +552,7 @@ namespace Moonfin.Xbox
         private void Fail(int code, string message)
         {
             ticker.Stop();
-            var payload = new JsonObject();
-            payload.SetNamedValue("code", JsonValue.CreateNumberValue(code));
-            payload.SetNamedValue("message", JsonValue.CreateStringValue(message ?? ""));
-            Push("error", payload);
+            Push("error", Bridge.PlayerError(code, message));
         }
 
         private void OnStateChanged()
@@ -683,13 +680,6 @@ namespace Moonfin.Xbox
             }
         }
 
-        private static JsonObject Ok()
-        {
-            var payload = new JsonObject();
-            payload.SetNamedValue("ok", JsonValue.CreateBooleanValue(true));
-            return payload;
-        }
-
         private static HttpClient UntrustingClient()
         {
             var filter = new HttpBaseProtocolFilter();
@@ -707,10 +697,7 @@ namespace Moonfin.Xbox
 
         private void Push(double forSession, string kind, JsonObject payload)
         {
-            if (forSession < 0) return;
-            payload.SetNamedValue("session", JsonValue.CreateNumberValue(forSession));
-            payload.SetNamedValue("event", JsonValue.CreateStringValue(kind));
-            send("PLAYER_EVENT", payload);
+            if (forSession >= 0) send("PLAYER_EVENT", Bridge.PlayerEvent(forSession, kind, payload));
         }
 
         // The player raises its events off the UI thread, and the page is reached from it.

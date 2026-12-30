@@ -1,4 +1,5 @@
 shell/**/www
+shell/Moonfin.Xbox/engine
 bin
 obj
 .vs

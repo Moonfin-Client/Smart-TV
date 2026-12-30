@@ -73,6 +73,7 @@ export const defaultSettings = {
 	cinemaModeEpisodesEnabled: false,
 	vegaNativePlayer: false,
 	xboxNativePlayer: true,
+	xboxPrismaticEngine: false,
 	xboxDolbyVision: true,
 	xboxPassthrough: false,
 	trickPlayMode: 'single',

@@ -3,15 +3,15 @@
 // With the Prismatic Engine turned on, that's what the page's media elements drive, see
 // nativeVideo.js. Otherwise the WebView plays through a plain HTML5 video element, and the
 // element and its cleanup are the webOS ones, as the visibility handling is either way.
-import {isBurnInSubtitleCodec, isPgsSubtitleCodec, isTextSubtitleCodec} from '@moonfin/app/src/utils/subtitleCodecs';
 import {videoRangeTypeOf} from '@moonfin/app/src/utils/videoRange';
 import {
 	getSharedVideoElement as sharedVideoElement,
 	cleanupVideoElement as cleanupWebVideoElement,
 	waitForDecoderRelease as waitForWebDecoderRelease
 } from '@moonfin/platform-webos/video';
+import {ENGINE_AUDIO_CODECS, ENGINE_AUDIO_CONTAINERS, ENGINE_VIDEO_CODECS, ENGINE_VIDEO_CONTAINERS, engineDrawsSubtitle} from '../engineFormats';
 import {onShellMessage} from './bridge';
-import {ENGINE_AUDIO_CODECS, ENGINE_AUDIO_CONTAINERS, ENGINE_VIDEO_CODECS, ENGINE_VIDEO_CONTAINERS, MAX_BITRATE} from './deviceProfile';
+import {MAX_BITRATE} from './deviceProfile';
 import {closeNativeVideo, createNativeSoundElement, describeNextStream, getNativeVideoElement, isNativePlayerEnabled, isNativeVideoElement, layNativeSubtitles, showNativeSubtitle, zoomNativeVideo} from './nativeVideo';
 
 export {
@@ -42,24 +42,16 @@ export const playsHlsInHost = isNativePlayerEnabled;
 
 let largePicture = false;
 
-export const chooseHostReader = (video, session, {mediaSource, playMethod, isLive, audio}) => {
+export const chooseHostReader = (video, session, opening) => {
 	if (!isNativeVideoElement(video)) return;
-	const picture = mediaSource?.MediaStreams?.find((stream) => stream.Type === 'Video');
+	const picture = opening.mediaSource?.MediaStreams?.find((stream) => stream.Type === 'Video');
 	largePicture = picture?.Width > 1920 || picture?.Height > 1080;
-	// Only the file itself has every track, and in it the server counts them in the file's order
-	const streams = playMethod === 'DirectPlay' ? (mediaSource?.MediaStreams || []).filter((stream) => stream.Type === 'Audio' && !stream.IsExternal) : [];
-	describeNextStream({
-		live: !!isLive,
-		audioTracks: streams.map((stream) => ({language: stream.Language, label: stream.DisplayTitle})),
-		audio: audio ? streams.findIndex((stream) => stream.Index === audio.streamIndex) : -1
-	});
+	describeNextStream(opening);
 };
 
-// The engine draws every subtitle over the page. Out of a file of its own it reads all but
-// the DVD and DVB bitmaps.
+// The engine draws every subtitle over the page.
 export const drawsSubtitlesInHost = isNativePlayerEnabled;
-export const rendersSubtitleInHost = (codec, inFile) => isNativePlayerEnabled() &&
-	(isTextSubtitleCodec(codec) || isPgsSubtitleCodec(codec) || (inFile && isBurnInSubtitleCodec(codec)));
+export const rendersSubtitleInHost = (codec, inFile) => isNativePlayerEnabled() && engineDrawsSubtitle(codec, inFile);
 export const showHostSubtitle = (video, source) => {
 	if (!isNativePlayerEnabled()) return false;
 	showNativeSubtitle(false, source);

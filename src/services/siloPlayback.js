@@ -56,7 +56,8 @@ export const siloTraitsFor = (platform, capabilities) => ({
 	...PLATFORM_TRAITS[platform],
 	...(platform === 'tizen' && capabilities?.tizenVersion < 6 ? {playsHevcFmp4Hls: false} : null),
 	...(typeof capabilities?.selectsAnyAudioTrack === 'boolean' ? {selectsAnyAudioTrack: capabilities.selectsAnyAudioTrack} : null),
-	...(platform === 'vega' && capabilities?.nativePlayer ? {playsProgressive: false} : null)
+	...((platform === 'vega' && capabilities?.nativePlayer) || capabilities?.engine ? {playsProgressive: false} : null),
+	...(capabilities?.engine ? {playsDolbyVision8BaseLayer: true} : null)
 });
 
 // Only Tizen's, the Xbox's and Fire TV's traits depend on the TV, and all keep their capabilities after the first read.

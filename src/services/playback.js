@@ -39,12 +39,12 @@ const isHlsTranscode = (url, mediaSource, serverType) => url.includes('/master.m
 // Plex can't take a track out of a file, so on Plex a track the TV can't read from the file it plays only shows burned
 // into a transcode. Tizen's player reads every embedded track itself except dvd and dvb bitmaps, and PGS with its
 // rendering turned off is burned in too.
-const plexReadsFromFile = (stream, container, pgsOff = false) => {
+const plexReadsFromFile = (stream, source, pgsOff = false) => {
 	const codec = stream.Codec?.toLowerCase();
 	if (stream.IsExternal) return true;
 	if (pgsOff && isPgsSubtitleCodec(codec)) return false;
-	return (isTizen() && !isBurnInSubtitleCodec(codec)) || rendersSubtitleInHost(codec, true) ||
-		isInBandSubtitleTrack(codec, {container, canStreamInBand: canRenderEmbeddedPgsInBand()});
+	return (isTizen() && !isBurnInSubtitleCodec(codec)) || rendersSubtitleInHost(codec, true, source) ||
+		isInBandSubtitleTrack(codec, {container: source?.Container, canStreamInBand: canRenderEmbeddedPgsInBand()});
 };
 
 const findSubtitleStreamByIndex = (index, ...streamSets) => {
@@ -471,10 +471,10 @@ const extractSubtitleStreams = (mediaSource, itemId = null, creds = null, assBur
 			// since a transcode carries no subtitle tracks.
 			const bitmapOnly = isBurnInSubtitleCodec(codec);
 			const inFile = !s.IsExternal && directPlay;
-			const hostRendered = rendersSubtitleInHost(codec, inFile);
+			const hostRendered = rendersSubtitleInHost(codec, inFile, directPlay ? mediaSource : null);
 			// Plex can't decode a track it lists as codec none, so it never burns one in.
 			const plexBurns = isPlex && !s.IsExternal && codec !== 'none' &&
-				(playMethod !== PlayMethod.DirectPlay || !plexReadsFromFile(s, mediaSource.Container, pgsOff));
+				(playMethod !== PlayMethod.DirectPlay || !plexReadsFromFile(s, mediaSource, pgsOff));
 			// Silo's plan only marks the track it burns in, so one picked with PGS rendering off has to ask for it.
 			const siloBurns = isSiloCreds(creds) && isImageBased && pgsOff;
 			const isBurnIn = (bitmapOnly && !hostRendered) || s.DeliveryMethod === 'Encode' ||
@@ -606,10 +606,9 @@ export const getPlaybackInfo = async (itemId, options = {}) => {
 	const subtitleIsPgs = serverType !== 'plex' && storedSettings.enablePgsRendering !== false &&
 		!!requestedSubStream && isPgsSubtitleCodec(requestedSubStream.Codec);
 	const subtitleStreamIndex = subtitleIsPgs ? -1 : requestedSubtitleStreamIndex;
-	const sourceContainer = options.mediaSource?.Container || chosenSource?.Container || itemSources?.[0]?.Container ||
-		currentSession?.mediaSource?.Container;
+	const knownSource = [options.mediaSource, chosenSource, itemSources?.[0], currentSession?.mediaSource].find((source) => source?.Container);
 	const plexBurnsSubtitle = serverType === 'plex' && !options.forceDirectPlay && !!requestedSubStream && requestedSubStream.Codec !== 'none' &&
-		!plexReadsFromFile(requestedSubStream, sourceContainer, storedSettings.enablePgsRendering === false);
+		!plexReadsFromFile(requestedSubStream, knownSource, storedSettings.enablePgsRendering === false);
 	const enableDirectPlay = allowDirectPlay && options.enableDirectPlay !== false && !plexBurnsSubtitle;
 	// Auto starts on the link's last measurement, so direct play never waits on a test. Only a start that has to
 	// transcode, or a live one that can't be asked for again, measures first. The rest measure once the server
@@ -1123,8 +1122,9 @@ export const withHostSubtitles = (subtitleStreams, playMethod) => {
 	let embeddedOrdinal = 0;
 	return subtitleStreams.map((stream) => {
 		const inBandOrdinal = stream.isExternal ? -1 : embeddedOrdinal++;
-		const inFile = !stream.isExternal && playMethod === PlayMethod.DirectPlay;
-		if (!rendersSubtitleInHost(stream.codec, inFile)) return stream;
+		const directPlay = playMethod === PlayMethod.DirectPlay;
+		const inFile = !stream.isExternal && directPlay;
+		if (!rendersSubtitleInHost(stream.codec, inFile, directPlay ? currentSession?.mediaSource : null)) return stream;
 		return {...stream, hostRendered: true, hostOrdinal: inFile ? inBandOrdinal : -1, isBurnIn: stream.isBurnIn && !isBurnInSubtitleCodec(stream.codec)};
 	});
 };

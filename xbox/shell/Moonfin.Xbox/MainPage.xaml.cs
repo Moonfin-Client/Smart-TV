@@ -65,6 +65,8 @@ namespace Moonfin.Xbox
 
         private readonly NativePlayer nativePlayer;
 
+        private readonly EnginePlayer enginePlayer;
+
         private readonly SocketRelay socketRelay;
 
         private readonly HttpRelay httpRelay;
@@ -75,6 +77,7 @@ namespace Moonfin.Xbox
             Current = this;
 
             nativePlayer = new NativePlayer(VideoHost, VideoBackdrop, Dispatcher, SendToPage, authority => insecureHosts.Contains(authority));
+            enginePlayer = new EnginePlayer(WebViewHost, VideoBackdrop, SendToPage, authority => insecureHosts.Contains(authority));
             socketRelay = new SocketRelay(Dispatcher, SendToPage, authority => insecureHosts.Contains(authority));
             // Answers go out even while the page is loading, like replies do, so a request made at startup still gets one.
             httpRelay = new HttpRelay((type, payload) => RunScript(Bridge.ToPageScript(type, payload), true), authority => insecureHosts.Contains(authority));
@@ -226,7 +229,7 @@ namespace Moonfin.Xbox
             {
                 pageReady = false;
                 // A page that loads afresh knows nothing of what the last one left playing or open.
-                _ = nativePlayer.CloseAsync();
+                _ = ClosePlayersAsync();
                 socketRelay.CloseAll();
                 return;
             }
@@ -317,7 +320,7 @@ namespace Moonfin.Xbox
 
             pageReady = false;
             SetDisplayActive(false);
-            _ = nativePlayer.CloseAsync();
+            _ = ClosePlayersAsync();
             socketRelay.CloseAll();
 
             DateTimeOffset now = DateTimeOffset.UtcNow;
@@ -346,7 +349,7 @@ namespace Moonfin.Xbox
             WebView2 failed = webView;
             webView = null;
             pageReady = false;
-            _ = nativePlayer.CloseAsync();
+            _ = ClosePlayersAsync();
             socketRelay.CloseAll();
             WebViewHost.Children.Clear();
             try
@@ -424,6 +427,7 @@ namespace Moonfin.Xbox
                     break;
 
                 default:
+                    if (enginePlayer.Handle(message)) break;
                     if (nativePlayer.Handle(message)) break;
                     if (socketRelay.Handle(message)) break;
                     if (httpRelay.Handle(message)) break;
@@ -599,13 +603,19 @@ namespace Moonfin.Xbox
             await Dispatcher.RunAsync(CoreDispatcherPriority.Normal, SendNetwork);
         }
 
+        private async Task ClosePlayersAsync()
+        {
+            await enginePlayer.CloseAsync();
+            await nativePlayer.CloseAsync();
+        }
+
         // Called by the app with a deferral held. The page is told, though it may be frozen
         // before it hears, and the stop report for whatever is playing goes out from here.
         public async Task SuspendAsync()
         {
             SetDisplayActive(false);
             SendAppState(false);
-            await nativePlayer.CloseAsync();
+            await ClosePlayersAsync();
             await DisplayModes.RestoreAsync();
 
             PlaybackSession session = playbackSession;

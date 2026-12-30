@@ -1,8 +1,10 @@
-// The console's own player behind the page's video element, see ../nativeVideo.js, and
-// the settings that go with it.
+// The host's two players behind the page's media elements, see ../nativeVideo.js, and the
+// settings that go with them: the console's own one, and the Prismatic Engine in a build
+// that has it.
+import {createEngineVideo} from '../engineVideo';
 import {createHostPlayer} from '../hostPlayer';
 import {createNativeVideo} from '../nativeVideo';
-import {askShell, nativePlayerAvailable, onShellMessage, postToShell} from './bridge';
+import {askShell, engineAvailable, nativePlayerAvailable, onShellMessage, postToShell} from './bridge';
 
 const SETTINGS_KEY = 'moonfin_settings';
 
@@ -17,14 +19,22 @@ const savedSettings = () => {
 // The console player plays unless the host doesn't have one or the viewer turned it off.
 export const isNativePlayerEnabled = () => nativePlayerAvailable() && savedSettings().xboxNativePlayer !== false;
 
-export const isPassthroughEnabled = () => isNativePlayerEnabled() && savedSettings().xboxPassthrough === true;
+// The engine plays once the viewer turned it on.
+export const isEngineEnabled = () => engineAvailable() && savedSettings().xboxPrismaticEngine === true;
+
+export const isPassthroughEnabled = () => (isEngineEnabled() || isNativePlayerEnabled()) && savedSettings().xboxPassthrough === true;
 
 export const isDolbyVisionEnabled = () => isNativePlayerEnabled() && savedSettings().xboxDolbyVision !== false;
 
-let display = null;
 let reader = {};
 
-const host = createHostPlayer({askShell, onShellMessage, postToShell});
+const shell = {askShell, onShellMessage, postToShell};
+export const engine = createEngineVideo({
+	...shell,
+	askShell: (type, payload, wait) => askShell(type, type === 'PLAYER_OPEN' ? {...payload, engine: true} : payload, wait)
+});
+
+const host = createHostPlayer(shell);
 const native = createNativeVideo({
 	...host,
 	openStream: (session, options) => {
@@ -32,11 +42,7 @@ const native = createNativeVideo({
 		const chosen = reader;
 		reader = {};
 		return host.openStream(session, {...options, ...chosen});
-	},
-	onPlayerEvent: (handler) => host.onPlayerEvent((payload) => {
-		if (payload?.event === 'display' && payload.session === native.session()) display = payload;
-		handler(payload);
-	})
+	}
 });
 
 export const getNativeVideoElement = native.getElement;
@@ -51,8 +57,15 @@ export const placeNativeVideo = () => {
 	return true;
 };
 
-// What the host last put the display in for the open stream, {ok, mode, reason, hdr}, or null
-export const getNativeDisplay = () => (display && display.session === native.session() ? display : null);
+let display = null;
+host.onPlayerEvent((payload) => {
+	if (payload?.event === 'display') display = payload;
+});
+export const forgetNativeDisplay = () => {
+	display = null;
+};
+// What the host last put the display in for the open film, {ok, mode, reason, hdr}, or null
+export const getNativeDisplay = () => display;
 
 // How the next stream opens: with the system's reader, told whether it's HDR10 since only
 // FFmpeg would have read that out of the file, in which Dolby Vision profile (5, 7 or 8, or
