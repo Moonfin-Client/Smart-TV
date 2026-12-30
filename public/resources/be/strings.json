@@ -3598,5 +3598,7 @@
     "The server is converting the audio to stay under the streaming limit.": "Сервер канвертуе аўдыя, каб не перавысіць ліміт трансляцыі.",
     "The server is converting this file to stay under the streaming limit.": "Сервер канвертуе гэты файл, каб не перавысіць ліміт трансляцыі.",
     "Still searching {sources}": "Яшчэ ідзе пошук: {sources}",
-    "Go to Season": "Перайсці да сезона"
+    "Go to Season": "Перайсці да сезона",
+    "Hide settings": "Схаваць налады",
+    "Show settings": "Паказаць налады"
 }
