@@ -70,7 +70,9 @@ import { formatPlaybackDuration, formatPlaybackTimeSlot } from '../../utils/play
 import { formatClockTime } from '../../utils/clock.js'
 import { episodeLine, programAiringAt } from '../../utils/liveTvGuide.js'
 import { kidsAudioChoices, selectPreferredAudioStream } from '../../utils/audioTrackSelection.js'
-import { isKidsMode } from '../../utils/kidsMode.js'
+import { isKidsMode, kidsModeSettings } from '../../utils/kidsMode.js'
+import { detailSettingsStyle } from '../../state/themeTrees.js'
+import { setMarqueeOpenOn } from '../Details/marquee/marqueeRules.js'
 import { languageOwnName } from '../Settings/settingsOptions.js'
 import { shouldAskStillWatching } from '../../utils/stillWatching.js'
 import { buildPlaybackInfo } from '../../utils/playbackInfo.js'
@@ -2896,7 +2898,7 @@ export default function Player(props) {
     await my.stopSent
   }
   async function playAdjacent(item, step, finished) {
-    if (!item) return
+    if (!item || my.closing) return
     await stopSession(finished)
     if (my.list.length > 1) my.listPos += step
     my.cues = null
@@ -2982,7 +2984,7 @@ export default function Player(props) {
       return
     }
     if (gone || my.closing) return
-    my.closing = true
+    const startGen = my.startGen
     const finishedItem = my.item
     const autoPlay = settings.get('autoPlay')
     const completionBehavior = settings.get('onEpisodeCompletion')
@@ -2995,8 +2997,9 @@ export default function Player(props) {
       finishedItem.Type === 'Episode'
     ) {
       nextCandidate = await playback.getNextEpisode(finishedItem, 1).catch(() => null)
-      if (gone) return
+      if (gone || my.closing || my.stopped || my.startGen !== startGen) return
     }
+    my.closing = true
     const nextTarget = resolveEpisodeCompletionTarget({
       autoPlay,
       behavior: completionBehavior,
@@ -3004,13 +3007,14 @@ export default function Player(props) {
       nextItem: nextCandidate,
     })
     await closeStream(false, true)
-    if (gone) return
+    if (gone || my.startGen !== startGen) return
     await exitToEpisodeCompletion(router, {
       finishedItem,
       launchedItemId: props.id,
       nextItem: nextTarget,
       server: props.server,
-      detailScreenStyle: settings.get('detailScreenStyle'),
+      detailScreenStyle: detailSettingsStyle(kidsModeSettings(settings.all())),
+      onMarqueeReturn: setMarqueeOpenOn,
     })
   }
   // playbackFallback.js picks the step for a playback error: a Silo stream reconnects, a channel recovers, a

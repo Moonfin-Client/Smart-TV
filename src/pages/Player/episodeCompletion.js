@@ -25,7 +25,7 @@ const sameServer = (a, b) => {
 // back instead of stacking a duplicate series page after marqueeRedirect.
 export const exitToEpisodeCompletion = async (
   router,
-  { finishedItem, launchedItemId, nextItem, server, detailScreenStyle }
+  { finishedItem, launchedItemId, nextItem, server, detailScreenStyle, onMarqueeReturn }
 ) => {
   if (!nextItem) {
     router.back()
@@ -39,9 +39,13 @@ export const exitToEpisodeCompletion = async (
   if (
     detailScreenStyle === 'v10' &&
     nextItem.SeriesId &&
+    nextItem.SeasonId &&
     samePrevServer &&
     prev.path === `/details/${nextItem.SeriesId}`
   ) {
+    if (onMarqueeReturn) {
+      onMarqueeReturn({ seriesId: nextItem.SeriesId, seasonId: nextItem.SeasonId, episodeId: nextItem.Id })
+    }
     router.back()
     return
   }

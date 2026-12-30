@@ -223,7 +223,12 @@ export default function SettingsList(props) {
             if (props.onListPointer) props.onListPointer(it.sid)
             else if (it.sid !== sid()) focusSid(it.sid, false, true)
           }}
-          onPointerItemClick={(it) => !it.disabled}
+          onPointerItemClick={(it) => {
+            if (it.disabled) return false
+            if (props.onListPointer) props.onListPointer(it.sid)
+            else if (it.sid !== sid()) focusSid(it.sid, false, true)
+            return true
+          }}
         >
           <view width={COLUMN_W} height={trackH()}>
             <For each={sections.keys()}>

@@ -119,16 +119,33 @@ const makeRouter = (initial) => {
   assert.deepEqual(r.stack.map((e) => e.path), ['/details/series-1', '/details/ep-3'])
 }
 
-// 6. Marquee style (v10) already on the series page simply goes back instead of duplicating the series page.
+// 6. Marquee style (v10) already on the series page hands off next season/episode selection and pops back.
 {
-  const nextInSeries = { Id: 'ep-2', Type: 'Episode', SeriesId: 'series-1' }
+  const nextInSeries = { Id: 'ep-2', Type: 'Episode', SeriesId: 'series-1', SeasonId: 'season-2' }
+  let marqueeTarget = null
   const r = makeRouter([{ path: '/home' }, { path: '/details/series-1' }, { path: '/player/ep-1' }])
   await exitToEpisodeCompletion(r, {
     finishedItem: ep1,
     nextItem: nextInSeries,
     detailScreenStyle: 'v10',
+    onMarqueeReturn: (target) => {
+      marqueeTarget = target
+    },
   })
   assert.deepEqual(r.stack.map((e) => e.path), ['/home', '/details/series-1'])
+  assert.deepEqual(marqueeTarget, { seriesId: 'series-1', seasonId: 'season-2', episodeId: 'ep-2' })
+}
+
+// 7. Marquee style (v10) falls back to navigating to the episode when SeasonId is absent.
+{
+  const nextNoSeason = { Id: 'ep-2', Type: 'Episode', SeriesId: 'series-1' }
+  const r = makeRouter([{ path: '/home' }, { path: '/details/series-1' }, { path: '/player/ep-1' }])
+  await exitToEpisodeCompletion(r, {
+    finishedItem: ep1,
+    nextItem: nextNoSeason,
+    detailScreenStyle: 'v10',
+  })
+  assert.deepEqual(r.stack.map((e) => e.path), ['/home', '/details/series-1', '/details/ep-2'])
 }
 
 console.log('episodeCompletion.check.mjs: all assertions passed')

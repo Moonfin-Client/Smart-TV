@@ -177,6 +177,19 @@ export default function Marquee(props) {
     return out
   }
 
+  const applyOpenOn = (it) => {
+    const openOn = it && it.Type === 'Series' ? takeMarqueeOpenOn(it.Id) : null
+    if (!openOn || !openOn.seasonId) return false
+    m.tab = `season:${openOn.seasonId}`
+    m.pickedId = openOn.episodeId || null
+    m.focusEpisodes = true
+    setZone('tabs')
+    setScrollTo(0)
+    setOverviewExpanded(false)
+    if (refs.strip) refs.strip.selectFirst()
+    return true
+  }
+
   const paint = (v) =>
     untrack(() => {
       const it = v.item
@@ -198,16 +211,14 @@ export default function Marquee(props) {
         // The list starts on its marked track the first time it's entered.
         m.cellsFresh = true
         // A season or episode page sent here opens on its season with the episode picked.
-        const openOn = it.Type === 'Series' ? takeMarqueeOpenOn(it.Id) : null
-        if (openOn && openOn.seasonId) {
-          m.tab = `season:${openOn.seasonId}`
-          m.pickedId = openOn.episodeId || null
-          m.focusEpisodes = true
+        if (!applyOpenOn(it)) {
+          setZone('strip')
+          setScrollTo(0)
+          setOverviewExpanded(false)
+          if (refs.strip) refs.strip.selectFirst()
         }
-        setZone(openOn ? 'tabs' : 'strip')
-        setScrollTo(0)
-        setOverviewExpanded(false)
-        if (refs.strip) refs.strip.selectFirst()
+      } else {
+        applyOpenOn(it)
       }
       m.v = v
       if (it.Type === 'MusicAlbum') loadArtist(it)
@@ -1138,6 +1149,7 @@ export default function Marquee(props) {
     paint,
     skeletonBoxes,
     setFocus: () => {
+      if (m.v && applyOpenOn(m.v.item)) layout()
       toolbar.follow(scroll())
       focusZone(zone())
     },
