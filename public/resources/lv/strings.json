@@ -3598,5 +3598,7 @@
     "The server is converting the audio to stay under the streaming limit.": "Serveris pārveido audio, lai nepārsniegtu straumēšanas ierobežojumu.",
     "The server is converting this file to stay under the streaming limit.": "Serveris pārveido šo failu, lai nepārsniegtu straumēšanas ierobežojumu.",
     "Still searching {sources}": "Vēl meklē: {sources}",
-    "Go to Season": "Pāriet uz sezonu"
+    "Go to Season": "Pāriet uz sezonu",
+    "Hide settings": "Paslēpt iestatījumus",
+    "Show settings": "Rādīt iestatījumus"
 }
