@@ -3598,5 +3598,7 @@
     "The server is converting the audio to stay under the streaming limit.": "স্ট্রিমিং সীমার মধ্যে রাখতে সার্ভার অডিও রূপান্তর করছে।",
     "The server is converting this file to stay under the streaming limit.": "স্ট্রিমিং সীমার মধ্যে রাখতে সার্ভার এই ফাইলটি রূপান্তর করছে।",
     "Still searching {sources}": "এখনো {sources} অনুসন্ধান করা হচ্ছে",
-    "Go to Season": "সিজনে যান"
+    "Go to Season": "সিজনে যান",
+    "Hide settings": "সেটিংস লুকান",
+    "Show settings": "সেটিংস দেখান"
 }
