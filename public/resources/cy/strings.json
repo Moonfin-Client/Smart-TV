@@ -3598,5 +3598,7 @@
     "The server is converting the audio to stay under the streaming limit.": "Mae'r gweinydd yn trosi'r sain er mwyn aros o dan y terfyn ffrydio.",
     "The server is converting this file to stay under the streaming limit.": "Mae'r gweinydd yn trosi'r ffeil hon er mwyn aros o dan y terfyn ffrydio.",
     "Still searching {sources}": "Yn dal i chwilio {sources}",
-    "Go to Season": "Mynd i'r Tymor"
+    "Go to Season": "Mynd i'r Tymor",
+    "Hide settings": "Cuddio gosodiadau",
+    "Show settings": "Dangos gosodiadau"
 }
