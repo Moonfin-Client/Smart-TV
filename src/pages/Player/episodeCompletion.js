@@ -5,7 +5,7 @@ export const resolveEpisodeCompletionTarget = ({ autoPlay, behavior, currentItem
   if (behavior !== 'nextEpisode') return null
   if (!currentItem || currentItem.Type !== 'Episode') return null
   if (!nextItem || nextItem.Type !== 'Episode' || !nextItem.Id) return null
-  if (nextItem.LocationType === 'Virtual') return null
+  if (nextItem.LocationType === 'Virtual' || nextItem.IsVirtualItem || nextItem.IsMissing || nextItem.IsPlaceholder) return null
   const currentServer = currentItem._serverId || currentItem._serverUrl || ''
   const nextServer = nextItem._serverId || nextItem._serverUrl || ''
   if (String(nextItem.Id) === String(currentItem.Id) && currentServer === nextServer) return null

@@ -30,15 +30,17 @@ assert.equal(
   resolveEpisodeCompletionTarget({ autoPlay: false, behavior: 'nextEpisode', currentItem: ep1, nextItem: ep1 }),
   null
 )
-assert.equal(
-  resolveEpisodeCompletionTarget({
-    autoPlay: false,
-    behavior: 'nextEpisode',
-    currentItem: ep1,
-    nextItem: { Id: 'ep-3', Type: 'Episode', LocationType: 'Virtual' },
-  }),
-  null
-)
+for (const flag of [{ LocationType: 'Virtual' }, { IsVirtualItem: true }, { IsMissing: true }, { IsPlaceholder: true }]) {
+  assert.equal(
+    resolveEpisodeCompletionTarget({
+      autoPlay: false,
+      behavior: 'nextEpisode',
+      currentItem: ep1,
+      nextItem: { Id: 'ep-3', Type: 'Episode', ...flag },
+    }),
+    null
+  )
+}
 const crossServerNext = { Id: 'ep-1', Type: 'Episode', _serverId: 'srv-2' }
 assert.equal(
   resolveEpisodeCompletionTarget({
