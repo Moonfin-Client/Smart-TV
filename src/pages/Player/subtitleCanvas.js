@@ -271,12 +271,14 @@ const drawBlock = (ctx, b, bx, by) => {
 
 // Both tracks' lines as one picture: { src, x, y, w, h, alpha }, or null with nothing to show.
 // The second track stacks right above the first. langs holds each track's two letter language.
-// onLate runs once if a face was still loading, so the caller can draw again.
-export const drawSubtitles = (primary, secondary, style, secondaryLoaded, onLate, langs = {}) => {
+// onLate runs once if a face was still loading, so the caller can draw again. A raster, when the
+// caller passes one, is the reusable surface of subtitleRaster.js; without one a line gets a
+// canvas of its own, as it always did.
+export const drawSubtitles = (primary, secondary, style, secondaryLoaded, onLate, langs = {}, raster = null) => {
   if (!primary && !secondary) return null
   const fonts = loadAppFaces()
-  const canvas = document.createElement('canvas')
-  const ctx = canvas.getContext('2d')
+  let canvas = raster ? raster.measureCanvas() : document.createElement('canvas')
+  let ctx = canvas.getContext('2d')
   const blocks = []
   if (secondary) blocks.push(layoutBlock(ctx, secondary, subtitleLook(style, true, langs.secondary)))
   if (primary) blocks.push(layoutBlock(ctx, primary, subtitleLook(style, false, langs.primary)))
@@ -291,8 +293,18 @@ export const drawSubtitles = (primary, secondary, style, secondaryLoaded, onLate
   const place = overlayPlace(style, secondaryLoaded)
   const left = Math.floor(960 - widest / 2) - m
   const top = Math.floor(place.bottom - stackH) - m
-  canvas.width = Math.ceil(widest) + 2 * m + 2
-  canvas.height = Math.ceil(place.bottom - top + m)
+  const w = Math.ceil(widest) + 2 * m + 2
+  const h = Math.ceil(place.bottom - top + m)
+  let temporary = false
+  if (raster) {
+    const surface = raster.prepare(w, h)
+    canvas = surface.canvas
+    ctx = surface.ctx
+    temporary = surface.temporary
+  } else {
+    canvas.width = w
+    canvas.height = h
+  }
   let y = place.bottom - stackH - top
   blocks.forEach((b, i) => {
     drawBlock(ctx, b, 960 - b.w / 2 - left, y)
@@ -312,21 +324,26 @@ export const drawSubtitles = (primary, secondary, style, secondaryLoaded, onLate
     late.push(waitFace(f, b.look.family, 40))
   })
   if (late.length && onLate) Promise.all(late).then(() => onLate())
-  // The texture asks for the canvas once to upload it, and dropping it then lets the old pictures go
-  // as the lines change instead of piling up until the renderer's next cleanup.
-  // shortcut: a picture the renderer evicts and reloads comes back blank until the next line, which
-  // only happens after the player was hidden. Keep the canvas if that ever shows.
+  // The caller reads these pixels synchronously before it can draw another cue.
   let once = canvas
   const src = () => {
     const out = once
     once = null
     return out
   }
-  return { src, x: left, y: top, w: canvas.width, h: canvas.height, alpha: place.alpha }
+  return { src, x: left, y: top, w, h, alpha: place.alpha, temporary }
 }
 
-// The picture as pixels, the form this renderer uploads (its textures take no canvas).
+// The picture as pixels, the form this renderer uploads (its textures take no canvas). Only the
+// picture's own region is read, since a raster's scratch canvas can be bigger than the picture.
+// A temporary canvas is zeroed once its pixels are out, so an oversized line's surface goes back
+// to the allocator at once instead of at the next collection.
 export const pictureData = (pic) => {
   const c = pic && pic.src()
-  return c && c.width && c.height ? c.getContext('2d').getImageData(0, 0, c.width, c.height) : null
+  if (!c || !pic.w || !pic.h) return null
+  try {
+    return c.getContext('2d').getImageData(0, 0, pic.w, pic.h)
+  } finally {
+    if (pic.temporary) c.width = c.height = 0
+  }
 }
