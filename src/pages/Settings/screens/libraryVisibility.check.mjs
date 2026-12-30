@@ -23,7 +23,7 @@ connectionPool.updateUserConfigOnServer = async (url, token, userId, config) => 
   stored[url] = config.MyMediaExcludes
 }
 settings.set('unifiedLibraryMode', true)
-const page = { ctx: { hasMultipleServers: true }, refresh() {}, $setTimeout() {}, focusList() {}, pop() {}, showToast() {} }
+const page = { ctx: { hasMultipleServers: true }, refresh() {}, $setTimeout() {}, focusList() {}, landOn() {}, pop() {}, showToast() {} }
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
 const open = async (screen) => {
   const view = {}

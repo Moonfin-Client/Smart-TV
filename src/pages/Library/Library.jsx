@@ -48,6 +48,8 @@ import {
 import { alphabetApplies, librarySortKeys, orderByMyRating, savedSortOrder, sortField, sortLabel } from '../../utils/librarySorts.js'
 import * as settings from '../../state/settings.js'
 import { playQueue } from '../Music/music.js'
+import { useBleed, wholeScreen } from '../../ui/components/previews/bleed.js'
+import { useRunOut } from '../../ui/components/previews/Scenery.jsx'
 import { menuHold } from '../../ui/components/modals/menuHold.js'
 import {
   DIRECTORY_TYPES, FACET_PAGE, FILTER_FIELDS, FOLDER_DETAIL_TYPES, IMAGE_TYPE_OPTIONS, MUSIC_CONTENT_TYPES, SERIES_STATUS_BY_KEY,
@@ -147,6 +149,11 @@ export default function Library(props) {
     return last ? last.y + last.h : 0
   }
   const gridShown = () => st.cards.length > 0 && !st.groupRows.length
+  // Settings' preview lays the page out smaller than the display, and its ground fills the rest.
+  const bleed = useBleed()
+  const whole = createMemo(() => wholeScreen(bleed()))
+  const runOut = useRunOut()
+  const ground = createMemo(() => runOut({ w: 1920, h: 1080 }))
   // BackdropLayer stays mounted unless Hide Backdrops in Libraries is on, and its scrim covers the
   // page whether or not a picture is under it.
   const backdropLayer = createMemo(() => {
@@ -1497,17 +1504,20 @@ export default function Library(props) {
       onBack={onBack}
     >
       {/* The page runs from the theme's background at the top left to its surface. */}
-      <view width={1920} height={1080} colorTl={theme().background} colorTr={theme().surface} colorBl={theme().surface} colorBr={theme().surface} />
+      <view x={ground().x} y={ground().y} width={ground().w} height={ground().h} colorTl={theme().background} colorTr={theme().surface} colorBl={theme().surface} colorBr={theme().surface} />
       <view>
         <Show when={backdropLayer()}>
-          <BackdropLayer url={st.backdrop} blur={backdropLayer().blur} />
+          <view x={whole().x * 2} y={whole().y * 2} scale={whole().scale} pivot={0} width={1920} height={1080}>
+            <BackdropLayer url={st.backdrop} blur={backdropLayer().blur} />
+          </view>
         </Show>
       </view>
       <view>
         <For each={boxes.keys()}>
           {(k) => {
             const b = boxes.item(k)
-            return <view x={b().x} y={b().y} width={b().w} height={b().h} borderRadius={b().r || 0} color={b().color} />
+            const at = createMemo(() => runOut(b()))
+            return <view x={at().x} y={at().y} width={at().w} height={at().h} borderRadius={b().r || 0} color={b().color} />
           }}
         </For>
       </view>

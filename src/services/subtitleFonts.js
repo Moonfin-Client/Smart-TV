@@ -25,6 +25,7 @@ const FONT_TAGS = [0x00010000, 0x74727565, 0x4f54544f];
 const isFontData =(bytes) => !!bytes && bytes.byteLength >= 4 && FONT_TAGS.indexOf(new DataView(bytes).getUint32(0)) >= 0;
 
 const faces = {};
+const files = {};
 const rules = [];
 const faceKey = (family, bold) => `${family} ${bold ? 700 : 400}`;
 
@@ -46,19 +47,22 @@ const loadFace = (font, bold) => {
 	const key = faceKey(font.family, bold);
 	if (faces[key]) return;
 	faces[key] = 'loading';
-	Promise.resolve()
+	files[key] = Promise.resolve()
 		.then(() => window.fetch(bold ? font.bold : font.regular))
 		.then((response) => (response.ok ? response.arrayBuffer() : null))
 		.then((bytes) => {
 			// A captive portal answers with a page of its own, which must never stand in for the font.
 			if (!isFontData(bytes)) throw new Error('not a font');
-			const url = window.URL.createObjectURL(new window.Blob([bytes], {type: 'font/ttf'}));
+			const file = new window.Blob([bytes], {type: 'font/ttf'});
+			const url = window.URL.createObjectURL(file);
 			addRule(`@font-face { font-family: 'Moonfin Subtitles ${font.family}'; font-weight: ${bold ? 700 : 400}; src: url('${url}') format('truetype'); }`);
 			faces[key] = 'loaded';
+			return file;
 		})
 		.catch((err) => {
 			faces[key] = 'failed';
 			console.warn('[SubtitleFonts] Could not load', key, err);
+			return null;
 		});
 };
 
@@ -70,6 +74,14 @@ export const subtitleFontFamily = (family, bold) => {
 	loadFace(font, false);
 	if (bold) loadFace(font, true);
 	return `'Moonfin Subtitles ${family}', ${APP_FONT}`;
+};
+
+// The face's file as a blob, for a player outside the page, or null when it can't be had.
+export const subtitleFontFile = (family, bold) => {
+	const font = SUBTITLE_FONTS.find((entry) => entry.family === family);
+	if (!font) return Promise.resolve(null);
+	loadFace(font, bold);
+	return files[faceKey(family, bold)];
 };
 
 export const subtitleFontFailed = (family) => faces[faceKey(family, false)] === 'failed';

@@ -11,6 +11,7 @@ import SectionModal from './SectionModal.jsx'
 import { cssShift, fontFor } from '../../../ui/text.js'
 import { hex } from '../../../ui/color.js'
 import { rgba, shadowColor, sideNavRoom, theme } from '../../../ui/theme.js'
+import Scenery, { Scrim } from '../../../ui/components/previews/Scenery.jsx'
 import { wrapLines } from '../../../ui/components/details/measure.js'
 import { getServerType } from '../../../services/jellyfinApi.js'
 import { formatDetailReleaseDate } from '../../../utils/dateFormat.js'
@@ -411,10 +412,10 @@ export default function Spotlight(props) {
         return true
       }}
     >
-      <view alpha={painted() ? 1 : 0} width={1920} height={1080} color={theme().page} />
-      <view alpha={backdrop() ? 1 : 0} width={1920} height={1080} src={backdrop() || undefined} textureOptions={{ resizeMode: { type: 'cover' } }} />
-      <view width={1920} height={1080} color={shade()} />
-      <view alpha={scrim() ? 1 : 0} width={1920} height={1080} src={scrim() || undefined} />
+      <Scenery alpha={painted() ? 1 : 0} color={theme().page} />
+      <Scenery alpha={backdrop() ? 1 : 0} src={backdrop()} textureOptions={{ resizeMode: { type: 'cover' } }} />
+      <Scenery color={shade()} />
+      <Scrim src={scrim()} />
 
       <view y={-pscroll()} width={1920} height={contentH()} alpha={painted() && !props.held ? 1 : 0}>
         <Draw list={hero()} />

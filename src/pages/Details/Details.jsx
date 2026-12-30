@@ -44,6 +44,7 @@ import { sideNavRoom, navOnLeft, theme } from '../../ui/theme.js'
 import { router } from '../../app/router.js'
 import { focusNav } from '../../app/focus.js'
 import { usePage } from '../../app/PageStack.jsx'
+import Scenery, { Scrim } from '../../ui/components/previews/Scenery.jsx'
 import { COLLECTION_ITEM_TYPES, IDENTIFIABLE_TYPES, getMediaBadges, hidesMediaDescription, seriesThumbUrl, splitCastAndCrew } from './detailsMedia.js'
 import { backdropIntervalMs, borrowedBackdropUrl, createBackdropCycler, detailBackdropUrls, glassBackdropUrl } from './detailsBackdropCycle.js'
 import { shuffled } from '../../utils/shuffled.js'
@@ -108,7 +109,9 @@ import { seasonEpisodeCode } from '../../utils/episodeLabel.js'
 // `mediatype` marks a title only Seerr knows, `bookSeries` keys the book series the page carries,
 // `server` holds another server's item. When Quick Look's drawer holds the page, `quickLook` comes with
 // onQuickLookClose() and onQuickLookFull(pick), and `parked` is set while the drawer is put away behind
-// another screen.
+// another screen. `preview` draws the page in Settings with `prefs` as its settings, leaving focus, the
+// nav and playback alone. There `sample` changes the loaded record and `sampleRatings` stand in for the
+// title's own scores, so every setting has something to show.
 // The fades blend the art into the theme's background, and the vignette is in the theme's scrim color.
 const SCRIM = scrimFor((key) => {
   const [rgb, page] = key.split('|')
@@ -122,6 +125,8 @@ const PERSON_SCRIM = scrimFor((page) => [{ to: 'top', rgb: page, stops: [[0, 1],
 const VIEW_H = 1080
 // Longest the action row waits for the loads that add its buttons.
 const ACTIONS_WAIT_MS = 250
+// Loads landing this close together lay a preview out once, since each layout holds up Settings' keys.
+const PREVIEW_PAINT_MS = 400
 const NO_SEASONS = new Map()
 // The width each style draws the logo at (logoAt), 400 where it isn't listed. The probe asks for the
 // picked style's, so the logo it draws is the same download.
@@ -152,7 +157,8 @@ const offersTrailer = (it) =>
 
 export default function Details(props) {
   const store = getStore()
-  const page = usePage()
+  const page = props.preview ? null : usePage()
+  const saved = () => props.prefs || all()
   const [loading, setLoading] = createSignal(true)
   const [blocked, setBlocked] = createSignal(false)
   const [backdrop, setBackdrop] = createSignal('')
@@ -194,7 +200,7 @@ export default function Details(props) {
   // The record is asked for before the page builds, which takes a TV a few hundred ms of its own.
   let early = props.mediatype ? null : { id: props.id, rec: loadRecord(props.id, props.card, props.server) }
   const modal = (name, ...args) => (modals && modals[name] ? modals[name](...args) : undefined)
-  const settings = () => kidsModeSettings(all())
+  const settings = () => kidsModeSettings(saved())
 
   // Which style draws this item (screenPick.js). Before the record loads, the route's type picks it,
   // so a person or an album doesn't open on one screen and then swap to another.
@@ -204,9 +210,9 @@ export default function Details(props) {
       type: it ? it.Type : knownType,
       style: settings().detailScreenStyle,
       quickLook: Boolean(props.quickLook),
-      kids: isKidsMode(all()),
-      detailsTree: Boolean(detailsTree(all())),
-      personTree: Boolean(personTree(all())),
+      kids: isKidsMode(saved()),
+      detailsTree: Boolean(detailsTree(saved())),
+      personTree: Boolean(personTree(saved())),
       has: (st) => Boolean(STYLES[st]),
     })
   const pickStyle = (it) => {
@@ -308,7 +314,7 @@ export default function Details(props) {
     const rec = props.mediatype ? await loadSeerrOnlyRecord(props.mediatype, props.id) : await (pre || loadRecord(props.id, null, props.server))
     if (!ctx.alive()) return
     if (!rec || rec.blocked) {
-      if (!rec) toast($L('Failed to load details'))
+      if (!rec && !props.preview) toast($L('Failed to load details'))
       batch(() => {
         setBlocked(!!rec)
         setLoading(false)
@@ -322,7 +328,7 @@ export default function Details(props) {
       })
       return
     }
-    const item = rec.item
+    const item = props.sample ? props.sample(rec.item) : rec.item
     if (marqueeRedirect(item)) return
     // Quick Look's drawer leaves the song to the full page.
     if (!props.quickLook && isActive()) playThemeMusic(themeOwner, item, props.server)
@@ -347,8 +353,8 @@ export default function Details(props) {
       paintSoon()
     })
     // The intros are asked for now, so Play finds them waiting. fetchPrerolls skips when Cinema Mode is off.
-    m.prerolls = isSeerrOnlyItem(item) ? null : { id: item.Id, p: fetchPrerolls(m.api, item, all()) }
-    showNav()
+    m.prerolls = isSeerrOnlyItem(item) || props.preview ? null : { id: item.Id, p: fetchPrerolls(m.api, item, all()) }
+    if (!props.preview) showNav()
     m.lists.cast = withServer(props.server, peopleOf(item))
     // The page draws before the tracks it opens on are worked out (that can read the season first),
     // and they land a moment later unless one was picked here meanwhile.
@@ -438,7 +444,7 @@ export default function Details(props) {
   // in this page's place. It doesn't when the page was opened to play, in Quick Look, for a title only
   // in Seerr, or from a page that's no longer on top. A card naming its show and season goes at once.
   const marqueeRedirect = (it) => {
-    if (props.autoPlay || props.quickLook || props.mediatype || detailSettingsStyle(settings()) !== 'v10') return false
+    if (props.autoPlay || props.quickLook || props.preview || props.mediatype || detailSettingsStyle(settings()) !== 'v10') return false
     const seasonId = it.Type === 'Season' ? it.Id : it.Type === 'Episode' ? it.SeasonId : null
     if (!it.SeriesId || !seasonId || (page && getActivePage() !== page)) return false
     setMarqueeOpenOn({ seriesId: it.SeriesId, seasonId, episodeId: it.Type === 'Episode' ? it.Id : null })
@@ -465,7 +471,7 @@ export default function Details(props) {
   }
   const loadRatings = (item) => {
     const s = settings()
-    if (!isMdblistEnabled(s) || item.Type === 'Person') return Promise.resolve([])
+    if (props.sampleRatings || !isMdblistEnabled(s) || item.Type === 'Person') return Promise.resolve([])
     const server = m.srv
     if (item.Type === 'Episode') {
       if (s.tmdbEpisodeRatingsEnabled !== true || !isRatingSourceEnabled(s, 'tmdb')) return Promise.resolve([])
@@ -522,7 +528,7 @@ export default function Details(props) {
 
   // The placeholder boxes Modern shows while the record loads.
   const skeletonBoxes = () => {
-    const x = contentLeft(sideNavRoom(all()))
+    const x = contentLeft(sideNavRoom(saved()))
     const tok = untrack(tokens)
     const box = tok.isGlass ? '#ffffff29' : tok.os(0.14)
     const out = [{ k: 'bg', x: 0, y: 0, w: 1920, h: 594, r: 0, top: '#ffffff19', bottom: '#ffffff00' }]
@@ -584,7 +590,7 @@ export default function Details(props) {
     batch(paintNow)
   }
   const paintSoon = () => {
-    if (paintTimer === null) paintTimer = setTimeout(paint, 0)
+    if (paintTimer === null) paintTimer = setTimeout(paint, props.preview ? PREVIEW_PAINT_MS : 0)
   }
   const paintNow = () => {
     const it = m.item || m.card
@@ -722,7 +728,8 @@ export default function Details(props) {
           upcomingText: m.upcoming,
           seerr: m.seerr,
         })
-    const ratings = isPerson ? [] : ratingEntries(ratingValues(it, s, m.ratings))
+    const scores = !props.sampleRatings ? m.ratings : isMdblistEnabled(s) ? props.sampleRatings : []
+    const ratings = isPerson ? [] : ratingEntries(ratingValues(it, s, scores))
     const overviewText = cleanOverview(isPerson && !showsSection('biography') ? '' : it.Overview || '')
       .replace(/\s+/g, ' ')
       .trim()
@@ -924,7 +931,7 @@ export default function Details(props) {
     paintSoon()
   }
 
-  const isActive = () => (page ? page.active() : !props.parked)
+  const isActive = () => (page ? page.active() : !props.parked && !props.preview)
   // Behind another page, or the app behind another app.
   const outOfSight = () => appHidden() || !isActive() || (page && getActivePage() !== page)
   const themeOwner = {}
@@ -1771,8 +1778,8 @@ export default function Details(props) {
     createEffect(on(() => props.id, start))
   })
   // A setting changed here or synced from the server, or a theme's face landed, which measures
-  // differently: lay the page out again.
-  createEffect(on(() => store.settingsVersion, () => m.item && paint(), { defer: true }))
+  // differently: lay the page out again. Only the theme reaches a preview from the saved settings.
+  createEffect(on(() => (props.preview ? [theme(), props.prefs] : store.settingsVersion), () => m.item && paint(), { defer: true }))
   // Joining or leaving a group or a room shows or hides Watch with group.
   createEffect(on(() => store.watchPartyActive, () => m.item && paintSoon(), { defer: true }))
   // The nav comes back each time this page is on top again, hidden only over a playlist.
@@ -1884,16 +1891,10 @@ export default function Details(props) {
         return false
       }}
     >
-      <view width={1920} height={1080} color={theme().page} alpha={props.quickLook ? 0 : 1} />
-      <view
-        alpha={backdrop() ? 1 : 0}
-        width={1920}
-        height={1080}
-        src={backdrop() || undefined}
-        textureOptions={{ resizeMode: { type: 'cover' } }}
-      />
-      <view width={1920} height={1080} color={backdropShade()} />
-      <view alpha={scrim() ? 1 : 0} width={1920} height={1080} src={scrim() || undefined} />
+      <Scenery color={theme().page} alpha={props.quickLook ? 0 : 1} />
+      <Scenery alpha={backdrop() ? 1 : 0} src={backdrop()} textureOptions={{ resizeMode: { type: 'cover' } }} />
+      <Scenery color={backdropShade()} />
+      <Scrim src={scrim()} />
 
       <view>
         <For each={skeleton()}>
@@ -2087,7 +2088,7 @@ export default function Details(props) {
       </view>
 
       <view>
-        <Show when={MODALS}>
+        <Show when={MODALS && !props.preview}>
           <Dynamic component={MODALS} ref={(h) => (modals = h)} page={dt} tokens={tokens()} />
         </Show>
       </view>

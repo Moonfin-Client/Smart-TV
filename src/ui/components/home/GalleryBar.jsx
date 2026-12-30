@@ -12,7 +12,7 @@ import { formatDuration } from '../../../utils/helpers.js'
 import { api } from '../../../services/jellyfinApi.js'
 import { getApiForItem } from '../../../services/connectionPool.js'
 import { isMdblistEnabled } from '../../../services/mdblistApi.js'
-import * as settings from '../../../state/settings.js'
+import { useTried } from '../previews/tried.js'
 import { createBarContext } from './barContext.js'
 import { createSlideshow } from './slideshow.js'
 import { genreGlowRgb } from './galleryGlow.js'
@@ -55,6 +55,7 @@ const SHADOWS = {
 }
 
 export default function GalleryBar(props) {
+  const tried = useTried()
   const { bar, relVer, active } = createBarContext(props)
   const { cur, count, go, onFocusChanged, onLeft, onEnter, onEnterRelease, trailer } = createSlideshow(bar, props, {
     trailer: { rect: () => trailerRect() },
@@ -80,7 +81,7 @@ export default function GalleryBar(props) {
   let pulseTimer = null
 
   const cfg = createMemo(() => {
-    const s = settings.all()
+    const s = tried.all()
     const t = theme()
     const low = perfTier() === 'low'
     return {

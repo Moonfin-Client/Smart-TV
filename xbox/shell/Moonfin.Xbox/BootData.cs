@@ -48,6 +48,7 @@ namespace Moonfin.Xbox
             data.SetNamedValue("package", ReadPackage());
             data.SetNamedValue("nativePlayer", ReadNativePlayer());
             data.SetNamedValue("rejectRedirects", JsonValue.CreateBooleanValue(true));
+            data.SetNamedValue("engine", JsonValue.CreateBooleanValue(Engine.IsPackaged));
             data.SetNamedValue("ip", NullableString(ReadIp()));
             data.SetNamedValue("country", NullableString(ReadCountry()));
             return data;

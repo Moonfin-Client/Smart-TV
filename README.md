@@ -84,7 +84,7 @@ Fire TV sticks running Vega OS can get Moonfin from the [Amazon Appstore](https:
 | **Tizen Regular** | `Moonfin_Tizen_Regular_v*.wgt` | Samsung Smart TVs (2017+, square icon) |
 | **Tizen Oblong** | `Moonfin_Tizen_Oblong_v*.wgt` | Samsung Smart TVs (2017+, oblong icon) |
 | **webOS** | `Moonfin_webOS_v*.ipk` | LG Smart TVs (2016+, webOS 3.0+) |
-| **Vega** | `Moonfin_Vega_v*.vpkg` | Fire TV sticks on Vega OS (Fire TV Stick 4K Select and newer) |
+| **Vega** | `Moonfin_Vega_v*.vpkg` | Fire TV sticks on Vega OS 2.0 or newer (Fire TV Stick 4K Select and newer) |
 
 3.1.1 is the last version for 2016 Samsung TVs (Tizen 2.4).
 

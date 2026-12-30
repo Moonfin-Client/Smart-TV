@@ -1,5 +1,5 @@
 import $L from '../../../services/i18n.js'
-import { Index, Show, createMemo, createSignal, onCleanup } from 'solid-js'
+import { Index, Show, createEffect, createMemo, createSignal, on, onCleanup } from 'solid-js'
 import RatingsRow from './RatingsRow.jsx'
 import { api, getServerUrl } from '../../../services/jellyfinApi.js'
 import { isMdblistEnabled } from '../../../services/mdblistApi.js'
@@ -7,7 +7,7 @@ import { keptTitleDetails, outsideTitleDetails } from '../../../services/mediaPr
 import { outsideTitleIds } from '../../../utils/tmdbThumb.js'
 import { withTmdbDetails } from '../../../utils/tmdbDetails.js'
 import { formatDuration, getImageUrl, videoResolutionLabel } from '../../../utils/helpers.js'
-import * as settings from '../../../state/settings.js'
+import { useTried } from '../previews/tried.js'
 import { fontFor, textWidth, uiFont } from '../../text.js'
 import { theme } from '../../theme.js'
 import { hex } from '../../color.js'
@@ -17,10 +17,10 @@ import { seasonEpisodeCode } from '../../../utils/episodeLabel.js'
 // certification, runtime, resolution and genres, the ratings and the overview. It follows focus
 // 400ms after it settles and reads the full item when the row's copy has no backdrop or provider
 // ids. An outside title gets its logo, genres and runtime from TMDB through the plugin instead.
-// Props: `visible`, `left` (a docked sidebar), `titleRight` (room the title leaves at the
-// right, 60 unless the page has buttons there), `ref`, and onFocusedItemChange(item), which feeds
-// the backdrop. Its node has focusItem(item), cancel(), which drops a title still on its way
-// without touching the backdrop, and clear().
+// Props: `visible`, `left` (a docked sidebar), `titleRight` (room the title leaves at the right, 60
+// unless the page has buttons there), `item` (one to show at once, for a preview), `ref`, and
+// onFocusedItemChange(item), which feeds the backdrop. Its node has focusItem(item), cancel(), which
+// drops a title still on its way without touching the backdrop, and clear().
 
 const FOCUS_ITEM_DEBOUNCE_MS = 400
 const GENRES = 3
@@ -66,6 +66,7 @@ export default function DetailSection(props) {
   const [loadedLogo, setLoadedLogo] = createSignal('')
   const [logoW, setLogoW] = createSignal(640)
   const [ratingsH, setRatingsH] = createSignal(0)
+  const tried = useTried()
   const t = () => theme()
   const x = () => (props.left ? X.left : X.top)
   const m = createMemo(() => {
@@ -73,7 +74,7 @@ export default function DetailSection(props) {
     if (!it) return null
     const title = detailTitleFor(it)
     const logo = logoUrlFor(it)
-    const s = settings.all()
+    const s = tried.all()
     const overview = !s.hideHomeMediaDescription && it.Overview ? it.Overview : ''
     // Laid out along the 36px line. A chip is its text padded 10 by 1.
     let px = 0
@@ -121,6 +122,7 @@ export default function DetailSection(props) {
     setItem(it)
     if (props.onFocusedItemChange) props.onFocusedItemChange(it)
   }
+  createEffect(on(() => props.item, (it) => it && show(it)))
   // Called by the page for each focused card. The item lands after focus has rested.
   const focusItem = (it) => {
     cancel()

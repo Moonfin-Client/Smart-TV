@@ -8,12 +8,12 @@ id = "org.moonfin.androidtv"
 icon = "@image/icon.png"
 
 [os.version]
-min = "1.2"
-target = "1.2"
+min = "2.0"
+target = "2.0"
 
 [needs]
 [[needs.module]]
-id = "/com.amazon.vega.os@IVega_1_2"
+id = "/com.amazon.kepler.async_storage__async_storage_2@IAsyncStorage__AsyncStorage_1"
 
 [[needs.module]]
 id = "/com.amazon.kepler.kepler_graphics_2@IKeplerGraphics_1"

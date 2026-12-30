@@ -30,6 +30,8 @@ export const palette = () => {
     surface: t.surface,
     surfaceVariant: t.surfaceVariant,
     panel: t.page,
+    // Settings' panel, the scene bar and the card, over the live preview.
+    glass: withAlpha(t.page, 0.94),
     column,
     page,
     view,

@@ -105,15 +105,15 @@ export const laneWindow = (cards, left, right, margin) => {
 }
 
 // The rows a band draws, as [from, to) indices into `placed` (each { y, box: { h } }): those showing
-// in the band's stretch from `top` down `h`, one more either side for the glide, and always `keep`
+// in the band's stretch from `top` down `h`, `spare` more either side for the glide, and always `keep`
 // (the focused row).
-export const bandWindow = (placed, top, h, keep) => {
+export const bandWindow = (placed, top, h, keep, spare = 1) => {
   let from = 0
   while (from < placed.length && placed[from].y + placed[from].box.h <= top) from++
   let to = from
   while (to < placed.length && placed[to].y < top + h) to++
-  from = Math.max(0, from - 1)
-  to = Math.min(placed.length, to + 1)
+  from = Math.max(0, from - spare)
+  to = Math.min(placed.length, to + spare)
   if (keep >= 0 && keep < placed.length) {
     from = Math.min(from, keep)
     to = Math.max(to, keep + 1)
