@@ -335,6 +335,15 @@ const withExternalSlides = async (libraryItems, listIds, s, dated) => {
   return slides.filter(Boolean)
 }
 
+export const missingFeaturedIds = async (items) => {
+  const ids = (items || []).filter((item) => item && item.Id && (!item._external || item._resolvedFromExternal)).map((item) => item.Id)
+  if (!ids.length) return []
+  const res = await api.getItems({ Ids: ids.join(','), EnableImages: false, EnableTotalRecordCount: false }).catch(() => null)
+  if (!res || !Array.isArray(res.Items)) return []
+  const held = res.Items.map((item) => bareId(item.Id))
+  return ids.filter((id) => held.indexOf(bareId(id)) < 0)
+}
+
 export const loadFeaturedItems = async () => {
   const s = settings.all()
   const count = s.featuredItemCount || 10

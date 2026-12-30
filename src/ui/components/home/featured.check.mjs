@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { stubUnloadable } from '../../../../scripts/stubUnloadable.mjs'
 
 stubUnloadable()
-const { readDatedSources, sortFeaturedItems, swapInSeries, isFollowedSeries, followedFirst } = await import('./featured.js')
+const { readDatedSources, sortFeaturedItems, swapInSeries, isFollowedSeries, followedFirst, missingFeaturedIds } = await import('./featured.js')
 
 // Dated sources take turns in the order they were picked, and a shared title goes to the first turn.
 const sources = {
@@ -53,3 +53,27 @@ assert.equal(isFollowedSeries({ Id: 'm', Type: 'Movie', UserData: { IsFavorite: 
 const bar = [{ Id: 'a', Type: 'Movie' }, show({ IsFavorite: true }, { Id: 'f1' }), { Id: 'b', Type: 'Movie' }, show({ Played: true }, { Id: 'f2' })]
 assert.deepEqual(followedFirst(bar, true).map((x) => x.Id), ['f1', 'f2', 'a', 'b'])
 assert.deepEqual(followedFirst(bar, false).map((x) => x.Id), ['a', 'f1', 'b', 'f2'])
+
+const { api } = await import('../../../services/jellyfinApi.js')
+const asked = []
+const answer = (reply) => {
+  api.getItems = async (params) => {
+    asked.push(params.Ids)
+    return reply()
+  }
+}
+const slides = [{ Id: 'aa-1' }, { Id: 'b2' }, { Id: 'tmdb-1', _external: true }, { Id: 'c3', _external: true, _resolvedFromExternal: true }]
+answer(() => ({ Items: [{ Id: 'AA1' }, { Id: 'c3' }] }))
+assert.deepEqual(await missingFeaturedIds(slides), ['b2'])
+assert.deepEqual(asked, ['aa-1,b2,c3'])
+answer(() => ({ Items: [] }))
+assert.deepEqual(await missingFeaturedIds(slides), ['aa-1', 'b2', 'c3'])
+answer(() => {
+  throw new Error('offline')
+})
+assert.deepEqual(await missingFeaturedIds(slides), [])
+answer(() => null)
+assert.deepEqual(await missingFeaturedIds(slides), [])
+asked.length = 0
+assert.deepEqual(await missingFeaturedIds([slides[2]]), [])
+assert.deepEqual(asked, [])
