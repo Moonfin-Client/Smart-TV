@@ -130,7 +130,7 @@
     "Continue Listening": "Klausytis toliau",
     "Continue Watching": "Žiūrėti toliau",
     "Continue Watching & Next Up": "Žiūrėti toliau ir „Kitas“",
-    "Continuing": "Tęsinys",
+    "Continuing": "Tęsiamas",
     "Core video engine and streaming quality settings": "Pagrindiniai vaizdo įrašų variklio ir srautinio perdavimo kokybės nustatymai",
     "Create": "Sukurti",
     "Create New Playlist": "Sukurti naują grojaraštį",
@@ -3602,5 +3602,7 @@
     "Intro": "Įžanga",
     "Intro Segments": "Įžangų segmentai",
     "Hide settings": "Slėpti nustatymus",
-    "Show settings": "Rodyti nustatymus"
+    "Show settings": "Rodyti nustatymus",
+    "Play video and music with Moonfin's own player, which plays more formats without converting them. Takes effect after you exit Moonfin and open it again": "Atkurti vaizdo įrašus ir muziką naudojant paties Moonfin leistuvą, kuris atkuria daugiau formatų be perkodavimo. Įsigalioja išėjus iš Moonfin ir atidarius ją iš naujo",
+    "Prismatic Engine (Beta)": "Prismatic Engine (beta versija)"
 }
