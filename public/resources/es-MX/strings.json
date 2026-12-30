@@ -3580,5 +3580,7 @@
     "{users} watching now · {movies} movies · {shows} shows": "{users} viendo ahora · {movies} películas · {shows} series",
     "{users} watched today · {movies} movies · {shows} shows": "{users} vieron hoy · {movies} películas · {shows} series",
     "{count} watching": "{count} viendo",
-    "New Release Banner": "Banner de nuevo estreno"
+    "New Release Banner": "Banner de nuevo estreno",
+    "Hide settings": "Ocultar configuración",
+    "Show settings": "Mostrar configuración"
 }
