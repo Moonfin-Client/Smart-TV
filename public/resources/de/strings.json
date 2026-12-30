@@ -3698,5 +3698,7 @@
     "Used for music, books and playlists while {name}'s layout is on": "Wird für Musik, Bücher und Wiedergabelisten verwendet, solange das Layout von {name} aktiv ist",
     "Media Type Badges": "Medientyp-Abzeichen",
     "Same episode (S{season}:E{episode})": "Gleiche Episode (S{season}:E{episode})",
-    "S{season}:E{episode}": "S{season}:E{episode}"
+    "S{season}:E{episode}": "S{season}:E{episode}",
+    "Hide settings": "Einstellungen ausblenden",
+    "Show settings": "Einstellungen anzeigen"
 }
