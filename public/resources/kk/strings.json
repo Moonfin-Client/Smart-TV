@@ -3598,5 +3598,7 @@
     "The server is converting the audio to stay under the streaming limit.": "Ағын шегінен аспау үшін сервер аудионы түрлендіріп жатыр.",
     "The server is converting this file to stay under the streaming limit.": "Ағын шегінен аспау үшін сервер бұл файлды түрлендіріп жатыр.",
     "Still searching {sources}": "Іздеу жалғасуда: {sources}",
-    "Go to Season": "Маусымға өту"
+    "Go to Season": "Маусымға өту",
+    "Hide settings": "Баптауларды жасыру",
+    "Show settings": "Баптауларды көрсету"
 }
