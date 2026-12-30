@@ -340,16 +340,19 @@ const withExternalSlides = async (libraryItems, listIds, s, dated) => {
 export const missingFeaturedIds = async (items) => {
   const ids = (items || []).filter((item) => item && item.Id && (!item._external || item._resolvedFromExternal)).map((item) => item.Id)
   if (!ids.length) return []
+  const session = () => `${getServerUrl()}|${getApiKey()}`
+  const asked = session()
   const res = await api.getItems({ Ids: ids.join(','), EnableImages: false, EnableTotalRecordCount: false }).catch((e) =>
     e && e.status === 404 && isPlexServer(getServerUrl()) ? { Items: [] } : null
   )
-  if (!res || !Array.isArray(res.Items)) return []
+  if (session() !== asked || !res || !Array.isArray(res.Items)) return []
   const held = res.Items.map((item) => bareId(item.Id))
   const absent = ids.filter((id) => held.indexOf(bareId(id)) < 0)
   if (!absent.length || !(isSiloServer(getServerUrl()) || isPlexServer(getServerUrl()))) return absent
   const gone = []
   for (const id of absent) {
     if (await api.getItem(id).then(() => false, (e) => !!e && e.status === 404)) gone.push(id)
+    if (session() !== asked) return []
   }
   return gone
 }

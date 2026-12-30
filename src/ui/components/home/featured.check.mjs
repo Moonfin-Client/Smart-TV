@@ -98,6 +98,14 @@ failWith(404)
 assert.deepEqual(await missingFeaturedIds(slides), ['b2'])
 failWith(503)
 assert.deepEqual(await missingFeaturedIds(slides), [])
+failWith(404)
+const readPlex = api.getItem
+api.getItem = async (id) => {
+  setServer('http://other')
+  return readPlex(id)
+}
+assert.deepEqual(await missingFeaturedIds([slides[1]]), [])
+api.getItem = readPlex
 setServer('http://jellyfin')
 failWith(404)
 assert.deepEqual(await missingFeaturedIds(slides), [])
