@@ -3601,5 +3601,7 @@
     "The server is converting the audio to stay under the streaming limit.": "Serveren konverterer lyden for å holde seg under strømmegrensen.",
     "The server is converting this file to stay under the streaming limit.": "Serveren konverterer denne filen for å holde seg under strømmegrensen.",
     "Still searching {sources}": "Søker fortsatt i {sources}",
-    "Go to Season": "Gå til sesong"
+    "Go to Season": "Gå til sesong",
+    "Hide settings": "Skjul innstillinger",
+    "Show settings": "Vis innstillinger"
 }
