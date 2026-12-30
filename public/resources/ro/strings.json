@@ -3799,5 +3799,7 @@
     "The server is converting the audio to stay under the streaming limit.": "Serverul convertește fluxul audio pentru a rămâne sub limita de streaming.",
     "The server is converting this file to stay under the streaming limit.": "Serverul convertește acest fișier pentru a rămâne sub limita de streaming.",
     "Still searching {sources}": "Încă se caută în {sources}",
-    "Go to Season": "Mergi la sezon"
+    "Go to Season": "Mergi la sezon",
+    "Hide settings": "Ascunde setările",
+    "Show settings": "Arată setările"
 }
