@@ -3598,5 +3598,7 @@
     "The server is converting the audio to stay under the streaming limit.": "Server konvertuje zvuk, aby nebol prekročený limit streamovania.",
     "The server is converting this file to stay under the streaming limit.": "Server konvertuje tento súbor, aby nebol prekročený limit streamovania.",
     "Still searching {sources}": "Stále sa prehľadáva: {sources}",
-    "Go to Season": "Prejsť na sériu"
+    "Go to Season": "Prejsť na sériu",
+    "Hide settings": "Skryť nastavenia",
+    "Show settings": "Zobraziť nastavenia"
 }
