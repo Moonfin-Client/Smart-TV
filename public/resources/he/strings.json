@@ -3600,5 +3600,7 @@
     "Used for music, books and playlists while {name}'s layout is on": "בשימוש עבור מוזיקה, ספרים ופלייליסטים כשהפריסה של {name} פעילה",
     "Same episode (S{season}:E{episode})": "אותו פרק (S{season}E{episode})",
     "S{season}:E{episode}": "ע{season} פ{episode}",
-    "Go to Season": "מעבר לעונה"
+    "Go to Season": "מעבר לעונה",
+    "Hide settings": "הסתר הגדרות",
+    "Show settings": "הצג הגדרות"
 }
