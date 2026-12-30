@@ -348,7 +348,12 @@ function FullHome(props) {
     const current = mem.featuredItems
     if (!missing.length || !current || mem.owner !== who || !barEnabled()) return
     const kept = current.filter((item) => missing.indexOf(item.Id) < 0)
-    if (kept.length === current.length) return
+    if (kept.length === current.length) {
+      if (!featured().some((item) => missing.indexOf(item.Id) >= 0)) return
+      barDropped = barDropped.concat(missing)
+      showBar(current)
+      return
+    }
     const next = kept.length ? kept : null
     barDropped = barDropped.concat(missing)
     cache.dropStoredFeatured(missing, owner())
