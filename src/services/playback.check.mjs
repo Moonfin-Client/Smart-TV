@@ -179,6 +179,17 @@ await movie()
 await movie({ directRefused: true })
 assert.deepEqual(offered(), ['hevc,h264', 'av1'])
 
+// With ASS direct play off the server burns an ASS track in, which encodes the video, so the AV1 only
+// profile sits out as it does for a bitmap track. With it on, the TV draws the track and the profile stays.
+state.streams = [{ Type: 'Video', Codec: 'av1' }, { Type: 'Subtitle', Codec: 'ass', Index: 2 }]
+const withAss = { mediaSource: { MediaStreams: state.streams }, subtitleStreamIndex: 2 }
+await movie(withAss)
+assert.deepEqual(offered(), ['hevc,h264', 'av1'])
+state.settings = { assDirectPlay: false }
+await movie(withAss)
+assert.deepEqual(offered(), ['hevc,h264'])
+state.settings = null
+
 // A PGS track with a file of its own. Emby's address for it answers with an empty file, so it's asked for as .sup.
 // Silo burns one in only when it isn't drawn here.
 const pgsTrack = async (type) => {
