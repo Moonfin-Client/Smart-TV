@@ -87,3 +87,17 @@ api.getItem = async (id) => {
   throw Object.assign(new Error(id), { status: id === 'b2' ? 404 : 0 })
 }
 assert.deepEqual(await missingFeaturedIds(slides), ['b2'])
+const { registerPlexServer } = await import('../../../utils/plexUrls.js')
+const failWith = (status) =>
+  answer(() => {
+    throw Object.assign(new Error('failed'), { status })
+  })
+setServer('http://plex')
+registerPlexServer('http://plex')
+failWith(404)
+assert.deepEqual(await missingFeaturedIds(slides), ['aa-1', 'b2', 'c3'])
+failWith(503)
+assert.deepEqual(await missingFeaturedIds(slides), [])
+setServer('http://jellyfin')
+failWith(404)
+assert.deepEqual(await missingFeaturedIds(slides), [])
