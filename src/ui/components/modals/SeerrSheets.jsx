@@ -8,9 +8,10 @@ import { MEDIA_STATUS, REQUEST_STATUS, ISSUE_TYPE, getIssueTypeLabel, isUnlimite
 import { cancelableRequests, isAvailableStatus, isContinuingSeries, seasonNumbersOf, seasonRequestTracks, unavailableOrRequestedSeasons } from '../../../utils/seerrRequestRules.js'
 import { arrServiceName } from '../../../utils/seerrArrQueue.js'
 import { focusScrollFor } from '../../../pages/Seerr/browseGrid.js'
+import { enterKey } from '../../../app/enterKey.js'
 import { openNativeInput, usesNativeKeyboard } from '../account/nativeInput.js'
 import { coreAlert, manageDialog, matchDialog, moveFocus, pickerDialog, reportDialog, requestDialog } from '../seerr/SeerrDialogLayout.js'
-import { matchState, needsSeriesMatch, newSubmissionId, resolveAdvanced, requestSheet, requestedByLabel, reportSheet, siloReportError, siloReportSheet } from '../seerr/SeerrDialogModels.js'
+import { matchState, needsSeriesMatch, newSubmissionId, resolveAdvanced, requestSheet, requestedByLabel, reportSheet, restoredSheetFocus, settleRequestFocus, siloReportError, siloReportSheet, unavailableSubmitFocus } from '../seerr/SeerrDialogModels.js'
 import { Glows, Icons, Imgs, Rects, Texts, oneLine } from './draw.jsx'
 
 // The Seerr popups on a details page: the request sheet with its Sonarr match step, 4K switch, seasons and advanced server picks, Cancel Request's
@@ -80,7 +81,10 @@ export default function SeerrSheets(props) {
     const toggle = tracks ? tracks.fourK : choose && hd && fourK
     const matching = isTv() && needsSeriesMatch(S.details)
     const g = {
-      kind: 'request', focus: toggle ? 'quality' : isTv() ? 'all' : 'advanced',
+      // Requesting is the sheet's action: keep focus on Cancel while viewer and advanced options load,
+      // then move it to Submit once requestState() can submit. The Sonarr match step parks focus on
+      // Cancel while it loads, then returns to sheetFocus.
+      kind: 'request', focus: 'cancel', focusTouched: false,
       is4k, startIs4k: is4k, toggle, allSeasons: season == null, seasons: open ? [season] : [],
       advanced: null, picks: { serverId: null, profileId: null, rootFolderId: null }, expanded: false, quota: null,
       tracks, pendingViewer: true, matching, matches: null, lookupFailed: false, tvdbId: null, scroll: 0,
@@ -88,7 +92,6 @@ export default function SeerrSheets(props) {
     S.dialog = g
     if (matching) {
       g.sheetFocus = g.focus
-      g.focus = 'cancel'
       loadMatches()
     }
     render()
@@ -103,11 +106,12 @@ export default function SeerrSheets(props) {
       const list = await Promise.all(viewer.servers.map((s) => load(s.id))).catch(() => null)
       if (!alive || S.dialog !== g) return
       g.advanced = { loading: false, servers: list }
-    } else if (g.focus === 'advanced') {
-      g.focus = 'cancel'
-    } else if (g.sheetFocus === 'advanced') {
-      g.sheetFocus = 'cancel'
     }
+    // Submit is available only after viewer and advanced options have landed. If it is still blocked
+    // (quota, invalid seasons, a 4K opt-in), fall back to the control that resolves that instead of
+    // leaving focus on a disabled Submit.
+    const target = requestState().canSubmit ? 'submit' : unavailableSubmitFocus(g)
+    settleRequestFocus(g, target)
     render()
   }
   // Sonarr's series for the title. With no Sonarr to ask the sheet goes on to the request, and a
@@ -122,20 +126,26 @@ export default function SeerrSheets(props) {
       console.warn('[Seerr] Sonarr lookup failed:', e && e.message)
       if (!alive || S.dialog !== g) return
       g.lookupFailed = true
-      g.focus = 'next'
+      if (!(g.focusTouched && g.focus === 'cancel')) g.focus = 'next'
       return render()
     }
     if (!alive || S.dialog !== g) return
     if (found === null) return leaveMatches()
     // Seerr's own modal shows the first six, which is where the right one lands.
     g.matches = found.slice(0, 6)
-    g.focus = !g.matches.length ? 'next' : `match:${g.matches[0].tvdbId}`
+    // A viewer who already chose Cancel keeps it, so a queued pointer Enter still cancels.
+    if (!g.matches.length) g.focus = 'next'
+    else if (!(g.focusTouched && g.focus === 'cancel')) g.focus = `match:${g.matches[0].tvdbId}`
     render()
   }
   const leaveMatches = () => {
     const g = S.dialog
+    const keepCancel = g.focusTouched && g.focus === 'cancel'
+    const focus = restoredSheetFocus(g, requestState().canSubmit)
     g.matching = false
-    g.focus = g.sheetFocus
+    // Keep Cancel protected from a late loading completion before its queued Enter runs.
+    g.focusTouched = keepCancel
+    g.focus = focus
     g.scroll = 0
     render()
   }
@@ -490,6 +500,7 @@ export default function SeerrSheets(props) {
     const next = moveFocus(list, layer.focus, dir)
     if (next) {
       layer.focus = next
+      if (layer === S.dialog) layer.focusTouched = true
       render()
     }
     return true
@@ -513,6 +524,7 @@ export default function SeerrSheets(props) {
     const layer = S.picker || S.dialog
     const s = pointSpots()[i]
     if (!layer || !s || (!click && !s.whole)) return false
+    if (layer === S.dialog) layer.focusTouched = true
     if (layer.focus !== s.f.id) {
       layer.focus = s.f.id
       render()
@@ -636,7 +648,8 @@ export default function SeerrSheets(props) {
       onDown={() => move('down')}
       onLeft={() => move('left')}
       onRight={() => move('right')}
-      onEnter={() => {
+      onEnter={(e) => {
+        if ((e && e.repeat) || enterKey.isRepeat()) return true
         press()
         return true
       }}
