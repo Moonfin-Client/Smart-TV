@@ -6,6 +6,8 @@ import {createHostPlayer} from '../hostPlayer';
 import {createNativeSound, createNativeVideo} from '../nativeVideo';
 import {bootData, onShellMessage, postToShell} from './bridge';
 
+// Whether the build has the engine, and whether the app started with it on.
+export const nativePlayerAvailable = () => bootData()?.nativePlayerAvailable === true;
 export const isNativePlayerEnabled = () => bootData()?.nativePlayer === true;
 
 // What the page last asked for, sent again with every stream the player opens.

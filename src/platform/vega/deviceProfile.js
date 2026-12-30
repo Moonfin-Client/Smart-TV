@@ -4,7 +4,7 @@
 // sound itself.
 import {bootData} from './bridge';
 import {modelFromUserAgent} from './deviceInfo';
-import {isNativePlayerEnabled} from './nativeVideo';
+import {isNativePlayerEnabled, nativePlayerAvailable} from './nativeVideo';
 
 export const MAX_BITRATE = 120_000_000;
 
@@ -56,6 +56,7 @@ export const getDeviceCapabilities = async () => {
 		modelName: model || 'Fire TV',
 		vegaVersionDisplay: version ? `Vega OS ${version}` : 'Vega OS',
 		nativePlayer,
+		nativePlayerAvailable: nativePlayerAvailable(),
 		// The WebView always plays a file's first audio track, and the engine any of them
 		selectsAnyAudioTrack: nativePlayer,
 

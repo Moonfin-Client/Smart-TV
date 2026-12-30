@@ -11,9 +11,12 @@ export const PAGE_EVENT = 'moonfin:vega';
 // Page to shell
 export type PageMessage =
 	| {type: 'EXIT_APP'}
+	// Whether the engine plays from the next start on.
+	| {type: 'PLAYER_CHOICE'; payload: {on: boolean}}
 	| {type: 'LOG'; payload: unknown}
 	| {type: 'ALLOW_INSECURE_HOST'; payload: {host: string}}
 	| {type: 'PLAYBACK_SESSION'; payload: PlaybackSession | null}
+	| {type: 'PLAYBACK_STOP'; payload: PlaybackSession}
 	| {type: 'READ_MANIFEST'; payload: ManifestRequest}
 	| {type: 'HTTP_REQUEST'; payload: HttpRequest}
 	// Where the picture goes, in percent of the screen.
@@ -67,8 +70,7 @@ export interface SubtitleStyle {
 	scriptScale: number;
 }
 
-// What the shell needs to report a stop on the page's behalf when the page is
-// frozen in the background.
+// What the shell needs to report a stop on the page's behalf.
 export interface PlaybackSession {
 	stopUrl: string;
 	headers: Record<string, string>;

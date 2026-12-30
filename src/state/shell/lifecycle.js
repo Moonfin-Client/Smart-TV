@@ -4,10 +4,12 @@
 // - The video let go when the page goes away or the app closes itself, and paused while another
 //   app is in front.
 // - webOS Developer Mode renewed once per launch, or later if someone turns Keep Developer Mode on.
+// - Fire TV's Prismatic Engine setting, handed to the shell, which needs it before there's a page to ask.
 import { createEffect, createSignal, untrack } from 'solid-js'
+import { loadShellBridge } from '../../services/shellBridge.js'
 import { cleanupVideoElement, initVideo, setupVisibilityHandler } from '../../services/video.js'
 import { renewDevMode } from '../../utils/appLifecycle.js'
-import { isTizen } from '../../platform.js'
+import { isTizen, isVega } from '../../platform.js'
 import { router } from '../../app/router.js'
 import * as settings from '../settings.js'
 import { getStore } from '../store.js'
@@ -51,4 +53,11 @@ export const startLifecycle = (ready) => {
     renewed = true
     renewDevMode()
   })
+
+  if (isVega()) {
+    createEffect(() => {
+      const on = settings.get('vegaNativePlayer') === true
+      loadShellBridge().then((shell) => shell.postToShell('PLAYER_CHOICE', { on })).catch(() => {})
+    })
+  }
 }

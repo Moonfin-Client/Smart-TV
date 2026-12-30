@@ -71,6 +71,7 @@ export const defaultSettings = {
 	playerZoomMode: 'fit',
 	mediaSegmentAutoHide: 'off',
 	cinemaModeEpisodesEnabled: false,
+	vegaNativePlayer: false,
 	xboxNativePlayer: true,
 	xboxDolbyVision: true,
 	xboxPassthrough: false,

@@ -1,6 +1,6 @@
 // Playback on Fire TV.
 //
-// In a build with the Prismatic Engine that's what the page's media elements drive, see
+// With the Prismatic Engine turned on, that's what the page's media elements drive, see
 // nativeVideo.js. Otherwise the WebView plays through a plain HTML5 video element, and the
 // element and its cleanup are the webOS ones, as the visibility handling is either way.
 import {isBurnInSubtitleCodec, isPgsSubtitleCodec, isTextSubtitleCodec} from '@moonfin/app/src/utils/subtitleCodecs';

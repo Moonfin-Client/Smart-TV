@@ -10,7 +10,7 @@ import { dirname, join } from 'node:path'
 const src = join(dirname(fileURLToPath(import.meta.url)), '..')
 const STUBS = {
   'services/jellyfinApi.js': `const log = (globalThis.__log = [])
-    const state = (globalThis.__state = { type: 'jellyfin', stream: 'a', plays: 0, failStop: false })
+    const state = (globalThis.__state = { type: 'jellyfin', stream: 'a', plays: 0, failStop: false, toShell: [] })
     const report = (kind) => async (data) => {
       log.push([kind, data.LiveStreamId ?? null])
       if (kind === 'stop' && state.failStop) throw new Error('offline')
@@ -48,12 +48,13 @@ const STUBS = {
   'services/serverLogger.js': `export const serverLogger = { playback() {} }`,
   'services/systemVolume.js': `export const getVolumeState = async () => null
     export const lastVolumeState = () => null`,
-  'services/shellBridge.js': `export const loadShellBridge = async () => null`,
+  'services/shellBridge.js': `export const loadShellBridge = async () => ({ postToShell: (type, payload) => globalThis.__state.toShell.push([type, payload]) })`,
   'services/linkBitrate.js': `export const linkBitrate = async () => null`,
   'services/secureFetch.js': `export const corsFreeFetch = async () => null`,
   'services/siloSession.js': `export const siloServerKey = (u) => u`,
   'services/siloPlayback.js': `export const siloEndedOnServer = () => new Error('ended')`,
-  'platform.js': `export const isTizen = () => globalThis.__state.tizen === true`,
+  'platform.js': `export const isTizen = () => globalThis.__state.tizen === true
+    export const isVega = () => globalThis.__state.vega === true`,
 }
 registerHooks({
   resolve(spec, ctx, next) {
@@ -119,6 +120,21 @@ await playback.reportStart(0)
 await playback.reportProgress(6)
 await playback.reportStop(7)
 assert.deepEqual(taken(), [['start', 'a'], ['start', null], ['progress', null], ['stop', null]])
+
+// Fire TV's shell sends that stop, and only once.
+await open()
+await playback.reportStart(0)
+state.vega = true
+state.toShell.length = 0
+playback.reportBackgroundStop(9)
+await playback.reportStop(10)
+state.vega = false
+const [[, handed], ...more] = state.toShell.filter(([type]) => type === 'PLAYBACK_STOP')
+assert.match(handed.stopUrl, /\/Sessions\/Playing\/Stopped\?/)
+assert.equal(JSON.parse(handed.body).PositionTicks, 9)
+assert.deepEqual(more, [])
+assert.equal(beacons.length, 1)
+assert.deepEqual(taken(), [['start', 'a']])
 
 // A stop that failed may still have reached the server, so there's no close after it.
 await open()

@@ -1,5 +1,5 @@
-// Fire TV with the Prismatic Engine in the build and without it: what the server is told, what plays as
-// it is, and what the shell hears about a stream.
+// Fire TV with the Prismatic Engine on and off: what the server is told, what plays as it is,
+// and what the shell hears about a stream.
 //   node --conditions=browser src/platform/vega/engine.check.mjs
 import assert from 'node:assert/strict'
 import { registerHooks } from 'node:module'
@@ -47,7 +47,7 @@ Object.defineProperty(globalThis, 'navigator', { value: { userAgent: 'Mozilla/5.
 const { clearCapabilitiesCache, getDeviceCapabilities, getJellyfinDeviceProfile } = await import('./deviceProfile.js')
 const video = await import('./video.js')
 const build = async (nativePlayer) => {
-  window.__MOONFIN_VEGA__ = { v: 1, os: { version: '2.0' }, display: { width: 3840, height: 2160, hdr: ['hdr10'] }, nativePlayer }
+  window.__MOONFIN_VEGA__ = { v: 1, os: { version: '2.0' }, display: { width: 3840, height: 2160, hdr: ['hdr10'] }, nativePlayer, nativePlayerAvailable: true }
   clearCapabilitiesCache()
   const caps = await getDeviceCapabilities()
   return { caps, profile: await getJellyfinDeviceProfile() }
@@ -61,6 +61,7 @@ const methods = (profile, format) => profile.SubtitleProfiles.filter((entry) => 
 
 const without = await build(false)
 assert.equal(without.caps.nativePlayer, false)
+assert.equal(without.caps.nativePlayerAvailable, true, 'the setting shows while it is off')
 assert.ok(!videoProfiles(without.profile).some((entry) => /(^|,)ts(,|$)/.test(entry.Container)))
 assert.equal(video.getPlayMethod(file('ts', 'mpeg2video', 'ac3'), without.caps), 'Transcode')
 assert.equal(video.getPlayMethod(file('mkv', 'h264', 'aac', { IsInterlaced: true }), without.caps), 'DirectPlay')

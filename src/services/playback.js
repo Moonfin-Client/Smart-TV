@@ -16,7 +16,7 @@ import {canRetryWithoutMediaSourceId, isStreamlessStaticSource, isUnprobedPlaceh
 import {withPlexToken} from '../utils/plexUrls';
 import {parseSubtitleText} from '../utils/subtitleText';
 import {corsFreeFetch} from './secureFetch';
-import {isTizen} from '../platform';
+import {isTizen, isVega} from '../platform';
 import {siloEndedOnServer} from './siloPlayback';
 import {growingEmbyRecordingHls} from '../utils/growingRecording';
 
@@ -1487,20 +1487,23 @@ loadShellBridge().then((mod) => {
 	shellBridge = mod;
 });
 
+const forShell = ({endpoint, json}) => ({
+	stopUrl: endpoint,
+	headers: {'Content-Type': 'application/json'},
+	body: json
+});
+
 const shareStopWithShell = (positionTicks) => {
 	if (!shellBridge) return;
 	const request = stopRequest(positionTicks);
-	shellBridge.postToShell('PLAYBACK_SESSION', request && {
-		stopUrl: request.endpoint,
-		headers: {'Content-Type': 'application/json'},
-		body: request.json
-	});
+	shellBridge.postToShell('PLAYBACK_SESSION', request && forShell(request));
 };
 
 export const reportStart = async (positionTicks = 0) => {
 	if (!currentSession) return;
 	// Once playback starts again, a stop at the same position is a new one.
 	delete currentSession.lastStopBeaconKey;
+	delete currentSession.stoppedByShell;
 	if (currentSession.liveStreamId && reportsLiveStream(currentSession.serverCredentials)) currentSession.liveStreamReported = true;
 
 	try {
@@ -1580,6 +1583,13 @@ export const endSessionByServer = (playSessionId, reason = null, retire = null) 
 };
 
 const sendStopRequest = ({endpoint, json}) => {
+	// Fire TV's page is a file:// one, and servers don't take a beacon with JSON from those.
+	if (isVega() && shellBridge) {
+		shellBridge.postToShell('PLAYBACK_STOP', forShell({endpoint, json}));
+		currentSession.stoppedByShell = true;
+		return true;
+	}
+
 	if (typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {
 		try {
 			return navigator.sendBeacon(endpoint, new Blob([json], {type: 'application/json'}));
@@ -1672,8 +1682,9 @@ export const reportStop = async (positionTicks) => {
 	if (!session) return;
 	discardCurrentSession();
 
-	// A beacon already sent this exact stop.
-	if (stopKey(session, positionTicks) !== session.lastStopBeaconKey) {
+	// A beacon already sent this exact stop. The one Fire TV's shell sent counts at any position, since the
+	// player closes right behind it and its clock may have moved on a little.
+	if (!session.stoppedByShell && stopKey(session, positionTicks) !== session.lastStopBeaconKey) {
 		const generation = endedHoldGeneration;
 		const liveStream = reportedLiveStream(session);
 		if (liveStream) session.liveStreamClosed = true;
