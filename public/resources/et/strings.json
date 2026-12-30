@@ -3598,5 +3598,7 @@
     "The server is converting the audio to stay under the streaming limit.": "Server teisendab heli, et mitte ületada voogedastuspiirangut.",
     "The server is converting this file to stay under the streaming limit.": "Server teisendab seda faili, et mitte ületada voogedastuspiirangut.",
     "Still searching {sources}": "Otsimine jätkub: {sources}",
-    "Go to Season": "Ava hooaeg"
+    "Go to Season": "Ava hooaeg",
+    "Hide settings": "Peida seaded",
+    "Show settings": "Kuva seaded"
 }
