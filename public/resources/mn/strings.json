@@ -3598,5 +3598,7 @@
     "The server is converting the audio to stay under the streaming limit.": "Дамжуулалтын хязгаараас хэтрүүлэхгүйн тулд сервер аудиог хөрвүүлж байна.",
     "The server is converting this file to stay under the streaming limit.": "Дамжуулалтын хязгаараас хэтрүүлэхгүйн тулд сервер энэ файлыг хөрвүүлж байна.",
     "Still searching {sources}": "Хайсаар байна: {sources}",
-    "Go to Season": "Улирал руу очих"
+    "Go to Season": "Улирал руу очих",
+    "Hide settings": "Тохиргоог нуух",
+    "Show settings": "Тохиргоог харуулах"
 }
