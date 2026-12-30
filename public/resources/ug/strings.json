@@ -3598,5 +3598,7 @@
     "The server is converting the audio to stay under the streaming limit.": "مۇلازىمېتىر ئېقىم چەكلىمىسىدىن ئېشىپ كەتمەسلىك ئۈچۈن ئاۋازنى ئايلاندۇرۇۋاتىدۇ.",
     "The server is converting this file to stay under the streaming limit.": "مۇلازىمېتىر ئېقىم چەكلىمىسىدىن ئېشىپ كەتمەسلىك ئۈچۈن بۇ ھۆججەتنى ئايلاندۇرۇۋاتىدۇ.",
     "Still searching {sources}": "{sources} تېخى ئىزدىلىۋاتىدۇ",
-    "Go to Season": "پەسىلگە ئۆتۈش"
+    "Go to Season": "پەسىلگە ئۆتۈش",
+    "Hide settings": "تەڭشەكلەرنى يوشۇرۇش",
+    "Show settings": "تەڭشەكلەرنى كۆرسىتىش"
 }
