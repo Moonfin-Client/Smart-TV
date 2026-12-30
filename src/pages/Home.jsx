@@ -8,7 +8,7 @@ import DetailSection from '../ui/components/home/DetailSection.jsx'
 import HomeSkeleton, { skeletonBoxes } from '../ui/components/home/HomeSkeleton.jsx'
 import WatchPartyAlert from '../ui/components/home/WatchPartyAlert.jsx'
 import { ALERT_MS, alertOf, createPartyRooms, partiesEnabled, partyRowOf } from '../ui/components/home/partyRooms.js'
-import { barEnabled, featuredKey, loadFeaturedItems, missingFeaturedIds } from '../ui/components/home/featured.js'
+import { barEnabled, featuredKey, hasRemovedTitle, loadFeaturedItems } from '../ui/components/home/featured.js'
 import { barShare } from '../ui/components/home/barTree.js'
 import { drawnBarStyle, mediaBarTree } from '../state/themeTrees.js'
 import { homeLook, placeholderCard } from '../ui/components/home/look.js'
@@ -20,7 +20,6 @@ import { uiFont } from '../ui/text.js'
 import { forgetSharedReads, homeRowsKey, isExternalItem, loadHomeSection, noteHomeRows, pageRow, parseHiddenMap, placeholderRow, planHomeRows, readHomeSection, serverLibraries, withHiddenLists } from '../state/homeRows.js'
 import * as cache from '../state/browseCache.js'
 import { playbackClosing } from '../state/playbackClose.js'
-import * as serverSocket from '../services/serverSocket.js'
 import * as storage from '../services/storage.js'
 import * as userDataSync from '../services/userDataSync.js'
 import { playRoute, routeForItem, routeForLibrary } from '../state/libraryRoutes.js'
@@ -228,8 +227,6 @@ function FullHome(props) {
   // drawKey holds the settings the latest draw is for.
   let barDraw = 0
   let drawKey = null
-  let barHeld = null
-  let barDropped = []
   // `force` draws even when the bar already holds a set for these settings (a redraw). `held.up` says
   // whether primeFeatured put a stored set up, and `held.items` is that set.
   const fetchFreshFeatured = async (fallback = null, force = false, held = null) => {
@@ -242,8 +239,6 @@ function FullHome(props) {
       return null
     }
     const mine = ++barDraw
-    const droppedBefore = barDropped.length
-    const withoutDropped = (list) => (list || []).filter((item) => barDropped.indexOf(item.Id, droppedBefore) < 0)
     drawKey = key
     const storeKey = cache.mediaBarCacheKey(key, owner(), getBlockedRatings())
     const publishBar = (items) => {
@@ -263,7 +258,6 @@ function FullHome(props) {
       console.warn('[home] media bar failed', e)
     }
     if (mine !== barDraw) return null
-    items = withoutDropped(items)
     // The stored set stays up if the draw fails. A new random draw would swap the slide out from
     // under the viewer, so it only goes to storage for the next start.
     const stored = held && held.items && held.items === mem.featuredItems ? held.items : null
@@ -277,10 +271,9 @@ function FullHome(props) {
     }
     if (stored) return stored
     // The fallback is already cached under the settings it was drawn for, so a later draw tries again.
-    const left = withoutDropped(fallback)
-    if (left.length) {
-      showBar(left)
-      return left
+    if (fallback && fallback.length) {
+      showBar(fallback)
+      return fallback
     }
     showBar([])
     return null
@@ -299,7 +292,7 @@ function FullHome(props) {
       cache.memoryCache.featuredConfigKey = rememberedKey
       showBar(remembered)
       fetchFreshFeatured(remembered, redraw)
-      dropMissingFeatured()
+      redrawIfRemoved(remembered)
       return
     }
     // Every remembered title is now blocked, so none of them stays up while the new set is drawn
@@ -314,14 +307,16 @@ function FullHome(props) {
       mem.featuredItems = stored
       mem.featuredConfigKey = key
       showBar(stored)
-      dropMissingFeatured()
       return true
     }
-    const held = {}
-    barHeld = held
-    held.up = showStored()
+    const held = { up: showStored() }
     const fresh = fetchFreshFeatured(remembered, redraw, held)
-    if (!(await held.up)) await fresh
+    if (await held.up) redrawIfRemoved(held.items)
+    else await fresh
+  }
+  const redrawIfRemoved = async (shown) => {
+    await afterHomeReady()
+    if ((await hasRemovedTitle(shown)) && cache.memoryCache.featuredItems === shown) redrawMediaBar()
   }
   const loadBar = (featured = [cache.memoryCache.featuredItems, cache.memoryCache.featuredConfigKey]) => {
     barKey = featuredKey()
@@ -339,28 +334,6 @@ function FullHome(props) {
     } finally {
       drawing = false
     }
-  }
-  const dropMissingFeatured = async () => {
-    const mem = cache.memoryCache
-    const who = mem.owner
-    if (!barEnabled() || !mem.featuredItems || !mem.featuredItems.length) return
-    const missing = await missingFeaturedIds(mem.featuredItems)
-    const current = mem.featuredItems
-    if (!missing.length || !current || mem.owner !== who || !barEnabled()) return
-    const kept = current.filter((item) => missing.indexOf(item.Id) < 0)
-    if (kept.length === current.length) {
-      if (!featured().some((item) => missing.indexOf(item.Id) >= 0)) return
-      barDropped = barDropped.concat(missing)
-      showBar(current)
-      return
-    }
-    const next = kept.length ? kept : null
-    barDropped = barDropped.concat(missing)
-    cache.dropStoredFeatured(missing, owner())
-    if (barHeld && barHeld.items === current) barHeld.items = next
-    mem.featuredItems = next
-    if (next) showBar(next)
-    else redrawMediaBar()
   }
 
   // Lays the watched state and progress heard since the rows were read, from the server's
@@ -671,7 +644,6 @@ function FullHome(props) {
     afterPlayback = false
     lastVolatile = Date.now()
     reloadSections(VOLATILE)
-    dropMissingFeatured()
   }
 
   // The sections held back load once focus comes within a few rows of where they sit.
@@ -782,10 +754,6 @@ function FullHome(props) {
   const offVisible = cache.watchAppVisible((hidden) => {
     if (!hidden) refreshVolatileData()
   })
-  const offLibrary = serverSocket.onMessage((message) => {
-    const data = message && message.MessageType === 'LibraryChanged' && message.Data
-    if (data && data.ItemsRemoved && data.ItemsRemoved.length) dropMissingFeatured()
-  })
   const offRefresh = cache.onBrowseRefresh((detail) => {
     // A card hidden from Continue Watching or Next Up comes off Home right away. The rows read again
     // in place with this device's hidden lists, rather than Home building again, so focus stays put.
@@ -827,7 +795,6 @@ function FullHome(props) {
     party.destroy()
     offVisible()
     offRefresh()
-    offLibrary()
     cache.cancelPendingCacheSave()
   })
 

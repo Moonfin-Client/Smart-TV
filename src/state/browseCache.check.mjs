@@ -4,7 +4,6 @@ import {
   CACHE_TTL_LIBRARIES,
   CACHE_TTL_VOLATILE,
   clearBrowseCache,
-  dropStoredFeatured,
   clearMemoryCache,
   featuredConfigKey,
   hasDynamicRowConfig,
@@ -114,17 +113,6 @@ assert.equal(timers.length, 0)
 episode.IndexNumberEnd = 5
 saveBrowseCache(rows, [{ Id: 'lib1' }], [], { serverUrl: 'http://s', userId: 'u' })
 assert.equal(timers.length, 1)
-saveBrowseCache(rows, [{ Id: 'lib1' }], [{ Id: 'f' }, { Id: 'gone' }], { serverUrl: 'http://s', userId: 'u' })
-await dropStoredFeatured(['gone'], { serverUrl: 'http://s', userId: 'u' })
-await timers.pop()()
-assert.deepEqual(store.browse_cache_v7.featuredItems, [{ Id: 'f' }])
-episode.IndexNumberEnd = 6
-saveBrowseCache(rows, [{ Id: 'lib1' }], [], { serverUrl: 'http://s', userId: 'u' })
-await Promise.all([timers.pop()(), clearBrowseCache()])
-assert.equal(store.browse_cache_v7, undefined)
-saveBrowseCache(rows, [{ Id: 'lib1' }], [{ Id: 'f' }], { serverUrl: 'http://s', userId: 'u' })
-await timers.pop()()
-assert.deepEqual(store.browse_cache_v7.featuredItems, [{ Id: 'f' }])
 globalThis.setTimeout = realSet
 
 // Rows saved before episodes kept their poster fields are dropped on load, so poster rows are fetched again.
@@ -166,22 +154,6 @@ await saveMediaBarCache(barKey, [{ Id: 'b1' }])
 assert.deepEqual(await loadMediaBarCache(barKey), [{ Id: 'b1' }])
 assert.equal(await loadMediaBarCache(mediaBarCacheKey('cfg', { serverUrl: 'http://s', userId: 'other' }, ['R'])), null)
 assert.equal(await loadMediaBarCache(mediaBarCacheKey('other', { serverUrl: 'http://s', userId: 'u' }, ['R'])), null)
-const barStore = JSON.parse(JSON.stringify(store.media_bar_cache_v1))
-store.media_bar_cache_v1.items = [{ Id: 'b1' }, { Id: 'gone' }]
-store.browse_cache_v7 = { rowData: [{ id: 'resume' }], featuredItems: [{ Id: 'gone' }, { Id: 'b2' }], timestamp: 5, serverUrl: 'http://s', userId: 'u' }
-await dropStoredFeatured(['gone'], { serverUrl: 'http://s', userId: 'u' })
-assert.deepEqual(store.media_bar_cache_v1, barStore)
-assert.deepEqual(store.browse_cache_v7, { rowData: [{ id: 'resume' }], featuredItems: [{ Id: 'b2' }], timestamp: 5, serverUrl: 'http://s', userId: 'u' })
-const writesBefore = writes.length
-await dropStoredFeatured(['gone'], { serverUrl: 'http://s', userId: 'u' })
-assert.equal(writes.length, writesBefore)
-await dropStoredFeatured(['b1', 'b2'], { serverUrl: 'http://other', userId: 'u' })
-await dropStoredFeatured(['b1', 'b2'], { serverUrl: 'http://s', userId: 'other' })
-assert.equal(writes.length, writesBefore)
-const pruning = dropStoredFeatured(['b2'], { serverUrl: 'http://s', userId: 'u' })
-await Promise.all([pruning, clearBrowseCache()])
-assert.equal(store.browse_cache_v7, undefined)
-delete store.browse_cache_v7
 store.media_bar_cache_v1.savedAt = Date.now() - 3 * 24 * 3600 * 1000 + 60000
 assert.deepEqual(await loadMediaBarCache(barKey), [{ Id: 'b1' }])
 store.media_bar_cache_v1.savedAt = Date.now() - 3 * 24 * 3600 * 1000 - 60000

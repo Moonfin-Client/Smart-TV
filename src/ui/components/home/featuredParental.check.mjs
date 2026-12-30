@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path'
 
 const src = join(dirname(fileURLToPath(import.meta.url)), '../../..')
 const STUBS = {
-  'services/jellyfinApi.js': 'export const api = new Proxy({}, { get: (_, k) => globalThis.__api[k] }); export const getServerUrl = () => "http://jf"; export const getApiKey = () => "key"; export const getUserId = () => "u"',
+  'services/jellyfinApi.js': 'export const api = new Proxy({}, { get: (_, k) => globalThis.__api[k] }); export const getServerUrl = () => "http://jf"; export const getApiKey = () => "key"',
   'services/seerrApi.js': 'export const getMoonfinMediaBar = async () => globalThis.__plugin; export const moonfinPing = async () => ({}); export const getImageUrl = (p) => p',
   'services/externalRowsApi.js': 'export const fetchTmdbDetails = async () => null',
   'services/libraryScope.js': 'export const retainPermitted = async (api, ids) => ids',

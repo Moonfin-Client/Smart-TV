@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { stubUnloadable } from '../../../../scripts/stubUnloadable.mjs'
 
 stubUnloadable()
-const { readDatedSources, sortFeaturedItems, swapInSeries, isFollowedSeries, followedFirst, missingFeaturedIds } = await import('./featured.js')
+const { readDatedSources, sortFeaturedItems, swapInSeries, isFollowedSeries, followedFirst, hasRemovedTitle } = await import('./featured.js')
 
 // Dated sources take turns in the order they were picked, and a shared title goes to the first turn.
 const sources = {
@@ -55,57 +55,17 @@ assert.deepEqual(followedFirst(bar, true).map((x) => x.Id), ['f1', 'f2', 'a', 'b
 assert.deepEqual(followedFirst(bar, false).map((x) => x.Id), ['a', 'f1', 'b', 'f2'])
 
 const { api } = await import('../../../services/jellyfinApi.js')
-const asked = []
-const answer = (reply) => {
-  api.getItems = async (params) => {
-    asked.push(params.Ids)
-    return reply()
-  }
+const removed = (slides, reply) => {
+  api.getItems = async () => reply()
+  return hasRemovedTitle(slides)
 }
-const slides = [{ Id: 'aa-1' }, { Id: 'b2' }, { Id: 'tmdb-1', _external: true }, { Id: 'c3', _external: true, _resolvedFromExternal: true }]
-answer(() => ({ Items: [{ Id: 'AA1' }, { Id: 'c3' }] }))
-assert.deepEqual(await missingFeaturedIds(slides), ['b2'])
-assert.deepEqual(asked, ['aa-1,b2,c3'])
-answer(() => ({ Items: [] }))
-assert.deepEqual(await missingFeaturedIds(slides), ['aa-1', 'b2', 'c3'])
-answer(() => {
-  throw new Error('offline')
-})
-assert.deepEqual(await missingFeaturedIds(slides), [])
-answer(() => null)
-assert.deepEqual(await missingFeaturedIds(slides), [])
-asked.length = 0
-assert.deepEqual(await missingFeaturedIds([slides[2]]), [])
-assert.deepEqual(asked, [])
-
-const { setServer } = await import('../../../services/jellyfinApi.js')
-const { registerSiloServer } = await import('../../../utils/siloUrls.js')
-setServer('http://silo')
-registerSiloServer('http://silo')
-answer(() => ({ Items: [{ Id: 'aa-1' }] }))
-api.getItem = async (id) => {
-  throw Object.assign(new Error(id), { status: id === 'b2' ? 404 : 0 })
+const slides = [{ Id: 'aa-1' }, { Id: 'b2' }, { Id: 'tmdb-1', _external: true }]
+const failWith = (status) => () => {
+  throw Object.assign(new Error('failed'), { status })
 }
-assert.deepEqual(await missingFeaturedIds(slides), ['b2'])
-const { registerPlexServer } = await import('../../../utils/plexUrls.js')
-const failWith = (status) =>
-  answer(() => {
-    throw Object.assign(new Error('failed'), { status })
-  })
-setServer('http://plex')
-registerPlexServer('http://plex')
-failWith(404)
-assert.deepEqual(await missingFeaturedIds(slides), ['b2'])
-failWith(503)
-assert.deepEqual(await missingFeaturedIds(slides), [])
-failWith(404)
-const readPlex = api.getItem
-api.getItem = async (id) => {
-  setServer('http://other')
-  return readPlex(id)
-}
-assert.deepEqual(await missingFeaturedIds([slides[1]]), [])
-api.getItem = readPlex
-setServer('http://jellyfin')
-failWith(404)
-assert.deepEqual(await missingFeaturedIds(slides), [])
+assert.equal(await removed(slides, () => ({ Items: [{ Id: 'AA1' }, { Id: 'b2' }] })), false)
+assert.equal(await removed(slides, () => ({ Items: [{ Id: 'aa-1' }] })), true)
+assert.equal(await removed(slides, () => ({ Items: [] })), true)
+assert.equal(await removed(slides, failWith(404)), true)
+assert.equal(await removed(slides, failWith(503)), false)
+assert.equal(await removed([slides[2]], () => ({ Items: [] })), false)

@@ -1,8 +1,6 @@
 // The media bar's slides.
 // shortcut: one server only (no merged libraries). Add the merged reads when Home merges servers.
-import { api, getServerUrl, getApiKey, getUserId } from '../../../services/jellyfinApi.js'
-import { isPlexServer } from '../../../utils/plexUrls.js'
-import { isSiloServer } from '../../../utils/siloUrls.js'
+import { api, getServerUrl, getApiKey } from '../../../services/jellyfinApi.js'
 import * as seerrApi from '../../../services/seerrApi.js'
 import { fetchTmdbDetails } from '../../../services/externalRowsApi.js'
 import { tmdbDetailFields } from '../../../utils/tmdbDetails.js'
@@ -337,24 +335,15 @@ const withExternalSlides = async (libraryItems, listIds, s, dated) => {
   return slides.filter(Boolean)
 }
 
-export const missingFeaturedIds = async (items) => {
-  const ids = (items || []).filter((item) => item && item.Id && (!item._external || item._resolvedFromExternal)).map((item) => item.Id)
-  if (!ids.length) return []
-  const session = () => `${getServerUrl()}|${getUserId()}`
-  const asked = session()
-  const res = await api.getItems({ Ids: ids.join(','), EnableImages: false, EnableTotalRecordCount: false }).catch((e) =>
-    e && e.status === 404 && isPlexServer(getServerUrl()) ? { Items: [] } : null
-  )
-  if (session() !== asked || !res || !Array.isArray(res.Items)) return []
-  const held = res.Items.map((item) => bareId(item.Id))
-  const absent = ids.filter((id) => held.indexOf(bareId(id)) < 0)
-  if (!absent.length || !(isSiloServer(getServerUrl()) || isPlexServer(getServerUrl()))) return absent
-  const gone = []
-  for (const id of absent) {
-    if (await api.getItem(id).then(() => false, (e) => !!e && e.status === 404)) gone.push(id)
-    if (session() !== asked) return []
+export const hasRemovedTitle = async (items) => {
+  const ids = items.filter((item) => !item._external || item._resolvedFromExternal).map((item) => item.Id)
+  if (!ids.length) return false
+  try {
+    const held = itemsOf(await api.getItems({ Ids: ids.join(','), EnableImages: false, EnableTotalRecordCount: false })).map((item) => bareId(item.Id))
+    return ids.some((id) => held.indexOf(bareId(id)) < 0)
+  } catch (e) {
+    return !!e && e.status === 404
   }
-  return gone
 }
 
 export const loadFeaturedItems = async () => {
