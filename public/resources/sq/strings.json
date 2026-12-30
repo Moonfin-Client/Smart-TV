@@ -3598,5 +3598,7 @@
     "The server is converting the audio to stay under the streaming limit.": "Serveri po konverton audion për të qëndruar nën kufirin e transmetimit.",
     "The server is converting this file to stay under the streaming limit.": "Serveri po konverton këtë skedar për të qëndruar nën kufirin e transmetimit.",
     "Still searching {sources}": "Po kërkohet ende në {sources}",
-    "Go to Season": "Shko te sezoni"
+    "Go to Season": "Shko te sezoni",
+    "Hide settings": "Fshih cilësimet",
+    "Show settings": "Shfaq cilësimet"
 }
