@@ -1,4 +1,4 @@
-import { For, createSignal, onCleanup, untrack } from 'solid-js'
+import { For, createEffect, createSignal, on, onCleanup, untrack } from 'solid-js'
 import { activeElement } from '@solidtv/solid'
 import $L from '../../../services/i18n.js'
 import Draw from '../stage/Draw.jsx'
@@ -1146,6 +1146,15 @@ export default function Marquee(props) {
       </view>
     </view>
   )
+
+  // Apply a pending next-episode handoff when a retained series page regains focus without a repaint.
+  if (page) {
+    createEffect(
+      on(page.active, (active, was) => {
+        if (active && was === false && m.v && applyOpenOn(m.v.item, m.v.routeServer, true)) layout()
+      }),
+    )
+  }
 
   props.ref({
     paint,
