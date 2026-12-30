@@ -3803,5 +3803,7 @@
     "The server is converting the video to stay under the streaming limit.": "O servidor está convertendo o vídeo para ficar abaixo do limite de streaming.",
     "The server is converting the audio to stay under the streaming limit.": "O servidor está convertendo o áudio para ficar abaixo do limite de streaming.",
     "The server is converting this file to stay under the streaming limit.": "O servidor está convertendo este arquivo para ficar abaixo do limite de streaming.",
-    "Still searching {sources}": "Ainda buscando em {sources}"
+    "Still searching {sources}": "Ainda buscando em {sources}",
+    "Hide settings": "Ocultar configurações",
+    "Show settings": "Mostrar configurações"
 }
