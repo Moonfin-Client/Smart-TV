@@ -719,6 +719,11 @@ export const getRatingSourceOptions = () => [
 	{ value: 'myanimelist', label: $L('MyAnimeList') }
 ];
 
+export const getOnEpisodeCompletionOptions = () => [
+	{ value: 'episodeDetails', label: $L('Episode Details') },
+	{ value: 'nextEpisode', label: $L('Next Episode') }
+];
+
 export const getNextUpBehaviorOptions = () => [
 	{ value: 'extended', label: $L('Extended') },
 	{ value: 'minimal', label: $L('Minimal') },

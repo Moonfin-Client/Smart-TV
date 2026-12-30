@@ -301,6 +301,7 @@ const VALUE_CONVERSIONS = {
   homeBackdropStyle: oneOf(['off', 'fullScreen', 'corner', 'top']),
   detailsBackdropEnabled: oneOf([true, false]),
   detailExpandedTabs: oneOf([true, false]),
+  onEpisodeCompletion: oneOf(['episodeDetails', 'nextEpisode']),
   // homeRows is missing on purpose. The layout is two server fields that move together.
 }
 
@@ -346,7 +347,7 @@ export const SYNCABLE_KEYS = [
   'playbackTimeAboveLeft', 'playbackTimeAboveCenter', 'playbackTimeAboveRight',
   'playbackTimeBelowLeft', 'playbackTimeBelowCenter', 'playbackTimeBelowRight',
   'musicPlaybackTimeDisplay', 'liveTvChannelSortBy',
-  'autoPlay', 'nextUpBehavior', 'nextUpTimeout', 'nextUpCountdownStyle',
+  'autoPlay', 'onEpisodeCompletion', 'nextUpBehavior', 'nextUpTimeout', 'nextUpCountdownStyle',
   'replaceSkipOutroWithNextUp',
   'showHomeBackdrop', 'homeBackdropStyle', 'detailsBackdropEnabled', 'detailsBackdropShuffle', 'detailsBackdropIntervalMs', 'backdropBlurHome', 'backdropBlurDetail',
   'mediaBarSourceType', 'mediaBarSortOrder', 'mediaBarLibraryIds', 'mediaBarCollectionIds', 'mediaBarExternalLists',

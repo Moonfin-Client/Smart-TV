@@ -3510,5 +3510,8 @@
     "Still searching {sources}": "Still searching {sources}",
     "Go to Season": "Go to Season",
     "Hide settings": "Hide settings",
-    "Show settings": "Show settings"
+    "Show settings": "Show settings",
+    "On Episode Completion": "On Episode Completion",
+    "Choose whether to return to the current episode's details page or navigate to the next episode when playback finishes.": "Choose whether to return to the current episode's details page or navigate to the next episode when playback finishes.",
+    "Episode Details": "Episode Details"
 }

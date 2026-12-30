@@ -1,0 +1,113 @@
+import assert from 'node:assert/strict'
+import { resolveEpisodeCompletionTarget, exitToEpisodeCompletion } from './episodeCompletion.js'
+
+const ep1 = { Id: 'ep-1', Type: 'Episode' }
+const ep2 = { Id: 'ep-2', Type: 'Episode' }
+const movie = { Id: 'mov-1', Type: 'Movie' }
+
+// resolveEpisodeCompletionTarget
+assert.equal(
+  resolveEpisodeCompletionTarget({ autoPlay: false, behavior: 'nextEpisode', currentItem: ep1, nextItem: ep2 }),
+  ep2
+)
+assert.equal(
+  resolveEpisodeCompletionTarget({ autoPlay: true, behavior: 'nextEpisode', currentItem: ep1, nextItem: ep2 }),
+  null
+)
+assert.equal(
+  resolveEpisodeCompletionTarget({ autoPlay: false, behavior: 'episodeDetails', currentItem: ep1, nextItem: ep2 }),
+  null
+)
+assert.equal(
+  resolveEpisodeCompletionTarget({ autoPlay: false, behavior: 'nextEpisode', currentItem: movie, nextItem: ep2 }),
+  null
+)
+assert.equal(
+  resolveEpisodeCompletionTarget({ autoPlay: false, behavior: 'nextEpisode', currentItem: ep1, nextItem: movie }),
+  null
+)
+assert.equal(
+  resolveEpisodeCompletionTarget({ autoPlay: false, behavior: 'nextEpisode', currentItem: ep1, nextItem: ep1 }),
+  null
+)
+assert.equal(
+  resolveEpisodeCompletionTarget({
+    autoPlay: false,
+    behavior: 'nextEpisode',
+    currentItem: ep1,
+    nextItem: { Id: 'ep-3', Type: 'Episode', LocationType: 'Virtual' },
+  }),
+  null
+)
+assert.notEqual(
+  resolveEpisodeCompletionTarget({
+    autoPlay: false,
+    behavior: 'nextEpisode',
+    currentItem: { Id: 'ep-1', Type: 'Episode', _serverId: 'srv-1' },
+    nextItem: { Id: 'ep-1', Type: 'Episode', _serverId: 'srv-2' },
+  }),
+  null
+)
+
+// exitToEpisodeCompletion
+const makeRouter = (initial) => {
+  const stack = initial.map((e) => ({ options: { inHistory: true }, data: {}, ...e }))
+  const calls = []
+  return {
+    calls,
+    get stack() {
+      return stack
+    },
+    get history() {
+      return stack.slice(0, -1)
+    },
+    get currentRoute() {
+      return stack[stack.length - 1] || null
+    },
+    back() {
+      calls.push({ op: 'back' })
+      if (stack.length > 1) stack.pop()
+      return true
+    },
+    async to(path, data = {}, options = {}) {
+      calls.push({ op: 'to', path, data, options })
+      const top = stack[stack.length - 1]
+      if (top && (top.options.inHistory === false || options.replace)) stack.pop()
+      stack.push({ path, data, options: { inHistory: true, ...options } })
+      return true
+    },
+  }
+}
+
+// 1. No nextItem simply goes back.
+{
+  const r = makeRouter([{ path: '/details/ep-1' }, { path: '/player/ep-1' }])
+  await exitToEpisodeCompletion(r, { finishedItem: ep1, nextItem: null })
+  assert.deepEqual(r.stack.map((e) => e.path), ['/details/ep-1'])
+}
+
+// 2. Replaces completed episode details page so Back returns to parent.
+{
+  const r = makeRouter([{ path: '/details/series-1' }, { path: '/details/ep-1' }, { path: '/player/ep-1' }])
+  await exitToEpisodeCompletion(r, { finishedItem: ep1, nextItem: ep2 })
+  assert.deepEqual(r.stack.map((e) => e.path), ['/details/series-1', '/details/ep-2'])
+}
+
+// 3. Preserves /home or series details underneath when player was not launched from ep-1 details.
+{
+  const r = makeRouter([{ path: '/home' }, { path: '/player/ep-1' }])
+  await exitToEpisodeCompletion(r, { finishedItem: ep1, nextItem: ep2 })
+  assert.deepEqual(r.stack.map((e) => e.path), ['/home', '/details/ep-2'])
+}
+
+// 4. Preserves server context and does not replace a different server's page with the same ID.
+{
+  const srvA = { _serverId: 'srv-a' }
+  const srvB = { _serverId: 'srv-b' }
+  const r = makeRouter([{ path: '/details/ep-1', data: { server: srvB } }, { path: '/player/ep-1' }])
+  await exitToEpisodeCompletion(r, { finishedItem: ep1, nextItem: ep2, server: srvA })
+  assert.deepEqual(r.stack.map((e) => e.path), ['/details/ep-1', '/details/ep-2'])
+  assert.deepEqual(r.stack[1].data, { server: srvA })
+}
+
+console.log('episodeCompletion.check.mjs: all assertions passed')

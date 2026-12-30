@@ -116,6 +116,7 @@ import { reactive } from '../../state/reactive.js'
 import { tx } from '../../ui/fx.js'
 import { transcodesAudioCodec } from '../../utils/deviceProfileTuning.js'
 import { isPreroll, shouldAutoAdvance } from '../../utils/cinemaMode.js'
+import { resolveEpisodeCompletionTarget, exitToEpisodeCompletion } from './episodeCompletion.js'
 import { isTrickplayOn } from '../../utils/trickplayLayout.js'
 import { createInBandTextSource } from '../../utils/mkvTextSource.js'
 import { shellApp } from '../../state/shell/shellState.js'
@@ -2980,8 +2981,22 @@ export default function Player(props) {
       await autoAdvance(false)
       return
     }
+    if (gone || my.closing) return
+    my.closing = true
+    const finishedItem = my.item
+    const nextTarget = resolveEpisodeCompletionTarget({
+      autoPlay: settings.get('autoPlay'),
+      behavior: settings.get('onEpisodeCompletion'),
+      currentItem: finishedItem,
+      nextItem: my.next,
+    })
     await closeStream(false, true)
-    router.back()
+    if (gone) return
+    await exitToEpisodeCompletion(router, {
+      finishedItem,
+      nextItem: nextTarget,
+      server: props.server,
+    })
   }
   // playbackFallback.js picks the step for a playback error: a Silo stream reconnects, a channel recovers, a
   // broken trailer is skipped, and anything else tries the server's transcode, then hls.js with H.264, before

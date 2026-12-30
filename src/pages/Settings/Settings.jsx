@@ -562,6 +562,7 @@ export default function Settings(props) {
     const row = entry && entry.row
     if (!row) return
     const c = ctx()
+    if (row.disabled && row.disabled(c)) return
     if (row.kind === KIND.TOGGLE) {
       if (row.onToggle) row.onToggle(c)
       else settings.set(row.key, !s()[row.key])

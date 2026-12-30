@@ -374,6 +374,7 @@ export const defaultSettings = {
 	excludedGenres: [],
 	autoAdvance: true,
 	autoAdvanceInterval: 10,
+	onEpisodeCompletion: 'episodeDetails',
 	nextUpBehavior: 'extended',
 	nextUpCountdownStyle: 'both',
 	nextUpTimeout: 7,

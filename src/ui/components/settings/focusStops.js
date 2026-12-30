@@ -5,7 +5,7 @@
 export const stopsOf = (rows) => {
   const stops = []
   rows.forEach((r) => {
-    if (r.type === 'card' && !r.static) stops.push({ sid: r.sid, x: r.x, y: r.y, w: r.w, h: r.h, row: r })
+    if (r.type === 'card' && !r.static && !r.disabled) stops.push({ sid: r.sid, x: r.x, y: r.y, w: r.w, h: r.h, row: r })
     else if (r.type === 'block' && r.stops) r.stops.forEach((s) => stops.push({ ...s, x: (r.x || 0) + s.x, y: r.y + s.y, row: r }))
   })
   return stops

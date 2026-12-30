@@ -74,7 +74,7 @@ export default function SettingsRow(props) {
   }
   const bubbleText = () => (m().bubble == null ? '' : String(m().bubble))
   return (
-    <view x={m().x} y={m().y} width={m().w} height={m().h}>
+    <view x={m().x} y={m().y} width={m().w} height={m().h} alpha={m().disabled ? 0.38 : 1}>
       <view
         width={m().w}
         height={m().h}
