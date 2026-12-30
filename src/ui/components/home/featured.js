@@ -346,7 +346,7 @@ export const missingFeaturedIds = async (items) => {
   if (!res || !Array.isArray(res.Items)) return []
   const held = res.Items.map((item) => bareId(item.Id))
   const absent = ids.filter((id) => held.indexOf(bareId(id)) < 0)
-  if (!absent.length || !isSiloServer(getServerUrl())) return absent
+  if (!absent.length || !(isSiloServer(getServerUrl()) || isPlexServer(getServerUrl()))) return absent
   const gone = await Promise.all(absent.map((id) => api.getItem(id).then(() => false, (e) => !!e && e.status === 404)))
   return absent.filter((id, i) => gone[i])
 }

@@ -95,7 +95,7 @@ const failWith = (status) =>
 setServer('http://plex')
 registerPlexServer('http://plex')
 failWith(404)
-assert.deepEqual(await missingFeaturedIds(slides), ['aa-1', 'b2', 'c3'])
+assert.deepEqual(await missingFeaturedIds(slides), ['b2'])
 failWith(503)
 assert.deepEqual(await missingFeaturedIds(slides), [])
 setServer('http://jellyfin')
