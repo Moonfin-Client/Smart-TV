@@ -1,14 +1,14 @@
 import $L from '../../../services/i18n.js'
-import { createSignal, onMount } from 'solid-js'
+import { batch, createSignal, onMount } from 'solid-js'
 import { hasFocus } from '@solidtv/solid'
 import ProfileCarousel, { carouselHeight } from '../account/ProfileCarousel.jsx'
 import PillRow from '../account/PillRow.jsx'
 import { switcherColors } from '../account/look.js'
 import { rowFont, rowUiFont } from '../settings/rowFont.js'
-import { getUserImageUrl, refreshSavedSiloAvatars } from '../../../services/jellyfinApi.js'
+import { getUserImageUrl } from '../../../services/jellyfinApi.js'
 import * as multiServerManager from '../../../services/multiServerManager.js'
 import * as settings from '../../../state/settings.js'
-import { loadServers } from '../../../state/auth.js'
+import { loadServers, refreshSiloHouseholds } from '../../../state/auth.js'
 import { avatarsAvailable } from '../../../state/avatars.js'
 import { getStore } from '../../../state/store.js'
 
@@ -65,42 +65,50 @@ export default function AccountMenu(props) {
     pills.select(id)
     pills.setFocus()
   }
-  onMount(async () => {
-    const { all, active: current } = await loadServers()
+  // Keep the same account selected when the list is updated.
+  const show = ({ all, active: current }) => {
     const list = sorted(all)
     const active = current ? list.findIndex((s) => s.serverId === current.serverId && s.userId === current.userId) : -1
     const me = active >= 0 ? list[active] : null
-    setStart(Math.max(0, active))
-    const build = () =>
-      list.map((s, i) => {
-        const on = i === active
-        const tag = on && store.user && store.user.PrimaryImageTag ? store.user.PrimaryImageTag : s.primaryImageTag
-        const brand = BRAND_NAMES[s.serverType || 'jellyfin']
-        const lines = [{ text: brand ? `${s.name} · ${brand}` : s.name }]
-        if (on) lines.push({ text: $L('Active'), accent: true })
-        return {
-          key: `${s.serverId}-${s.userId}`,
-          id: s.userId,
-          name: s.username,
-          imageUrl: getUserImageUrl(s.url, s.userId, tag, s.serverType),
-          badge: on ? 'active' : null,
-          lines,
-          server: s,
-        }
-      })
-    setItems(build())
-    // Silo lists only the signed-in account's profiles, so the other accounts' pictures are read with their own logins.
-    if (list.some((s) => s.serverType === 'silo')) {
-      refreshSavedSiloAvatars(list).then((recorded) => recorded && setItems(build()))
+    const built = list.map((s, i) => {
+      const on = i === active
+      const tag = on && store.user && store.user.PrimaryImageTag ? store.user.PrimaryImageTag : s.primaryImageTag
+      const brand = BRAND_NAMES[s.serverType || 'jellyfin']
+      const lines = [{ text: brand ? `${s.name} · ${brand}` : s.name }]
+      if (on) lines.push({ text: $L('Active'), accent: true })
+      return {
+        key: `${s.serverId}-${s.userId}`,
+        id: s.userId,
+        name: s.username,
+        imageUrl: getUserImageUrl(s.url, s.userId, tag, s.serverType),
+        badge: on ? 'active' : null,
+        lines,
+        server: s,
+      }
+    })
+    const was = items()[start()]
+    const at = was ? built.findIndex((item) => item.key === was.key) : -1
+    batch(() => {
+      setItems(built)
+      setStart(at >= 0 ? at : Math.max(0, active))
+      // Sign Out already takes a Silo profile's whole household, so Sign Out All Users is only
+      // offered for more than that.
+      setOthers(me ? list.some((s) => s !== me && !multiServerManager.sameSiloHousehold(s, me)) : list.length > 1)
+      setSignedIn(me ? $L('Signed in as {user} on {server}').replace('{user}', me.username || '').replace('{server}', me.name || '') : '')
+      carousel.setIndex(start())
+    })
+  }
+  onMount(async () => {
+    const saved = await loadServers()
+    show(saved)
+    if (saved.all.some((s) => s.serverType === 'silo')) {
+      refreshSiloHouseholds(saved.all)
+        .then(async (read) => read && show(await loadServers()))
+        .catch((e) => console.warn('[account] the Silo profiles were not read again', e))
     }
-    // Sign Out already takes a Silo profile's whole household, so Sign Out All Users is only
-    // offered for more than that.
-    setOthers(me ? list.some((s) => s !== me && !multiServerManager.sameSiloHousehold(s, me)) : list.length > 1)
-    setSignedIn(me ? $L('Signed in as {user} on {server}').replace('{user}', me.username || '').replace('{server}', me.name || '') : '')
     // Slow or failed, Choose an avatar just stays out of the pills.
     avatarsAvailable().then(setCanAvatar, () => setCanAvatar(false))
     open = true
-    carousel.setIndex(start())
     if (items().length) carousel.setFocus()
     else focusPills('addUser')
   })

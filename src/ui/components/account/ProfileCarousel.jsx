@@ -91,6 +91,7 @@ export default function ProfileCarousel(props) {
           // (app/pointer.js). The carousel turns under focus, so hover doesn't move it.
           if (props.onPointerFace) props.onPointerFace()
           setCur(clampIndex(fp.index(), items().length))
+          if (props.onCarouselIndex) props.onCarouselIndex(sel())
           return true
         }}
         x={960 - HERO / 2 + slot().x * DP}

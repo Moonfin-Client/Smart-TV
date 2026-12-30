@@ -19,7 +19,7 @@ import {createSiloPlayerExtras, siloPlayingFile} from './siloPlayerExtras';
 import {createSiloTrackChoices} from './siloTrackChoices';
 import {siloItemMediaSources} from './siloMediaSources';
 import * as userDataSync from './userDataSync';
-import {registerSiloImage, registerSiloServer, siloAvatarUrl, siloImageTagFor} from '../utils/siloUrls';
+import {registerSiloAvatar, registerSiloImage, registerSiloServer, siloImageTagFor} from '../utils/siloUrls';
 import {base64ToBlob} from '../utils/avatarPack';
 import {TIMEOUT} from '../utils/connectionErrors';
 import {
@@ -129,8 +129,8 @@ export const createSiloApi = ({getBaseUrl, getToken, getUserId, getDeviceInfo, p
 
 	// A profile's avatar is recorded as the profile's picture, where the user image lookups find it.
 	const withAvatar = (user, profile) => {
-		const tag = images.register(user.Id, 'Primary', siloAvatarUrl(profile));
-		return {...user, PrimaryImageTag: tag || null};
+		registerSiloServer(base());
+		return {...user, PrimaryImageTag: registerSiloAvatar(base(), profile)};
 	};
 
 	// The account and its profiles change rarely, and a screen asks for the user several times as it opens.
