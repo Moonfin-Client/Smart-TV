@@ -354,8 +354,8 @@ function FullHome(props) {
     cache.dropStoredFeatured(missing, owner())
     if (barHeld && barHeld.items === current) barHeld.items = next
     mem.featuredItems = next
-    showBar(next || [])
-    if (!next) redrawMediaBar()
+    if (next) showBar(next)
+    else redrawMediaBar()
   }
 
   // Lays the watched state and progress heard since the rows were read, from the server's
