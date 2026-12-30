@@ -3584,5 +3584,7 @@
     "The server is converting the audio to stay under the streaming limit.": "Poslužitelj pretvara zvuk kako bi prijenos ostao unutar ograničenja strujanja.",
     "The server is converting this file to stay under the streaming limit.": "Poslužitelj pretvara ovu datoteku kako bi prijenos ostao unutar ograničenja strujanja.",
     "Still searching {sources}": "Još se pretražuje: {sources}",
-    "Go to Season": "Idite na sezonu"
+    "Go to Season": "Idite na sezonu",
+    "Hide settings": "Sakrijte postavke",
+    "Show settings": "Prikažite postavke"
 }
