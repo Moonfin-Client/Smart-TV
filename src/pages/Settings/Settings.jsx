@@ -438,6 +438,7 @@ export default function Settings(props) {
     listRef.setFocus()
     listRef.setActive(true)
     if (sid && listRef.stopBySid(sid)) listRef.focusSid(sid, false, still)
+    else if (sid && listRef.focusNearest && listRef.focusNearest(sid)) return
     else if (sid === null || !listRef.stopBySid(listRef.getSid())) listRef.focusFirst()
     else listRef.focusSid(listRef.getSid())
   }

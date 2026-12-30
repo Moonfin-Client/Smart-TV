@@ -2984,18 +2984,33 @@ export default function Player(props) {
     if (gone || my.closing) return
     my.closing = true
     const finishedItem = my.item
+    const autoPlay = settings.get('autoPlay')
+    const completionBehavior = settings.get('onEpisodeCompletion')
+    let nextCandidate = my.next
+    if (
+      !nextCandidate &&
+      !autoPlay &&
+      completionBehavior === 'nextEpisode' &&
+      finishedItem &&
+      finishedItem.Type === 'Episode'
+    ) {
+      nextCandidate = await playback.getNextEpisode(finishedItem, 1).catch(() => null)
+      if (gone) return
+    }
     const nextTarget = resolveEpisodeCompletionTarget({
-      autoPlay: settings.get('autoPlay'),
-      behavior: settings.get('onEpisodeCompletion'),
+      autoPlay,
+      behavior: completionBehavior,
       currentItem: finishedItem,
-      nextItem: my.next,
+      nextItem: nextCandidate,
     })
     await closeStream(false, true)
     if (gone) return
     await exitToEpisodeCompletion(router, {
       finishedItem,
+      launchedItemId: props.id,
       nextItem: nextTarget,
       server: props.server,
+      detailScreenStyle: settings.get('detailScreenStyle'),
     })
   }
   // playbackFallback.js picks the step for a playback error: a Silo stream reconnects, a channel recovers, a

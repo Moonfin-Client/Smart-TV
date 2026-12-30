@@ -39,14 +39,15 @@ assert.equal(
   }),
   null
 )
-assert.notEqual(
+const crossServerNext = { Id: 'ep-1', Type: 'Episode', _serverId: 'srv-2' }
+assert.equal(
   resolveEpisodeCompletionTarget({
     autoPlay: false,
     behavior: 'nextEpisode',
     currentItem: { Id: 'ep-1', Type: 'Episode', _serverId: 'srv-1' },
-    nextItem: { Id: 'ep-1', Type: 'Episode', _serverId: 'srv-2' },
+    nextItem: crossServerNext,
   }),
-  null
+  crossServerNext
 )
 
 // exitToEpisodeCompletion
@@ -108,6 +109,26 @@ const makeRouter = (initial) => {
   await exitToEpisodeCompletion(r, { finishedItem: ep1, nextItem: ep2, server: srvA })
   assert.deepEqual(r.stack.map((e) => e.path), ['/details/ep-1', '/details/ep-2'])
   assert.deepEqual(r.stack[1].data, { server: srvA })
+}
+
+// 5. Replaces launching episode page after manual Next (E1 -> E2 -> E3).
+{
+  const ep3 = { Id: 'ep-3', Type: 'Episode' }
+  const r = makeRouter([{ path: '/details/series-1' }, { path: '/details/ep-1' }, { path: '/player/ep-1' }])
+  await exitToEpisodeCompletion(r, { finishedItem: ep2, launchedItemId: 'ep-1', nextItem: ep3 })
+  assert.deepEqual(r.stack.map((e) => e.path), ['/details/series-1', '/details/ep-3'])
+}
+
+// 6. Marquee style (v10) already on the series page simply goes back instead of duplicating the series page.
+{
+  const nextInSeries = { Id: 'ep-2', Type: 'Episode', SeriesId: 'series-1' }
+  const r = makeRouter([{ path: '/home' }, { path: '/details/series-1' }, { path: '/player/ep-1' }])
+  await exitToEpisodeCompletion(r, {
+    finishedItem: ep1,
+    nextItem: nextInSeries,
+    detailScreenStyle: 'v10',
+  })
+  assert.deepEqual(r.stack.map((e) => e.path), ['/home', '/details/series-1'])
 }
 
 console.log('episodeCompletion.check.mjs: all assertions passed')

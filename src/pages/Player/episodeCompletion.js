@@ -19,9 +19,14 @@ const sameServer = (a, b) => {
 }
 
 // Leaves the player route after an episode finishes. When [nextItem] is provided, opens its
-// details page — replacing the finished episode's own details page if that was directly under the
-// player so Back returns to the parent screen instead of stacking completed episodes.
-export const exitToEpisodeCompletion = async (router, { finishedItem, nextItem, server }) => {
+// details page — replacing the finished (or launching) episode's own details page if that was
+// directly under the player so Back returns to the parent screen instead of stacking completed
+// episodes. When Marquee style ('v10') already sits on the next episode's series page, simply pops
+// back instead of stacking a duplicate series page after marqueeRedirect.
+export const exitToEpisodeCompletion = async (
+  router,
+  { finishedItem, launchedItemId, nextItem, server, detailScreenStyle }
+) => {
   if (!nextItem) {
     router.back()
     return
@@ -29,13 +34,23 @@ export const exitToEpisodeCompletion = async (router, { finishedItem, nextItem, 
   const data = server ? { server } : {}
   const history = router.history || []
   const prev = history[history.length - 1]
-  const finishedPath = finishedItem && finishedItem.Id ? `/details/${finishedItem.Id}` : ''
-  const replacesFinished =
-    !!finishedPath &&
-    !!prev &&
-    prev.path === finishedPath &&
-    sameServer(prev.data && prev.data.server, server)
+  const samePrevServer = !!prev && sameServer(prev.data && prev.data.server, server)
 
-  if (replacesFinished) router.back()
+  if (
+    detailScreenStyle === 'v10' &&
+    nextItem.SeriesId &&
+    samePrevServer &&
+    prev.path === `/details/${nextItem.SeriesId}`
+  ) {
+    router.back()
+    return
+  }
+
+  const finishedPath = finishedItem && finishedItem.Id ? `/details/${finishedItem.Id}` : ''
+  const launchedPath = launchedItemId ? `/details/${launchedItemId}` : ''
+  const replacesUnderlying =
+    samePrevServer && ((!!finishedPath && prev.path === finishedPath) || (!!launchedPath && prev.path === launchedPath))
+
+  if (replacesUnderlying) router.back()
   await router.to(`/details/${nextItem.Id}`, data, { replace: true })
 }
