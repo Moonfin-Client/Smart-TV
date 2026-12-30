@@ -3600,5 +3600,7 @@
     "The server is converting the audio to stay under the streaming limit.": "Ο διακομιστής μετατρέπει τον ήχο για να παραμείνει κάτω από το όριο ροής.",
     "The server is converting this file to stay under the streaming limit.": "Ο διακομιστής μετατρέπει αυτό το αρχείο ώστε να παραμείνει εντός του ορίου ροής.",
     "Still searching {sources}": "Συνεχίζεται η αναζήτηση σε {sources}",
-    "Go to Season": "Μετάβαση στον κύκλο"
+    "Go to Season": "Μετάβαση στον κύκλο",
+    "Hide settings": "Απόκρυψη ρυθμίσεων",
+    "Show settings": "Εμφάνιση ρυθμίσεων"
 }
