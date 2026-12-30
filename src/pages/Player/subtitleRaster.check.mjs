@@ -5,16 +5,18 @@ let allocations = 0
 let resizes = 0
 let clears = 0
 let region = null
+let maxArea = 0
 const raster = createSubtitleRaster(() => {
   allocations++
+  const isScratch = allocations === 1
   let width = 300
   let height = 150
   const ctx = { clearRect: (...args) => { clears++; region = args } }
   return {
     get width() { return width },
-    set width(v) { resizes++; width = v },
+    set width(v) { resizes++; width = v; if (isScratch) maxArea = Math.max(maxArea, width * height) },
     get height() { return height },
-    set height(v) { resizes++; height = v },
+    set height(v) { resizes++; height = v; if (isScratch) maxArea = Math.max(maxArea, width * height) },
     getContext: () => ctx,
   }
 })
@@ -36,6 +38,27 @@ const oversized = raster.prepare(1920, 1080)
 assert.equal(oversized.temporary, true)
 assert.notEqual(oversized.canvas, tall.canvas)
 assert.equal(raster.measureCanvas(), tall.canvas)
+assert.ok(maxArea <= 1024 * 1024, 'no intermediate canvas size exceeded the pixel cap')
+
+// Tall cue followed by a wide cue: both pictures fit the cap, but resizing
+// width first would leave the backing store at 1406x839 on the way through.
+let probeMaxArea = 0
+const probe = createSubtitleRaster(() => {
+  let width = 300
+  let height = 150
+  const ctx = { clearRect: () => {} }
+  return {
+    get width() { return width },
+    set width(v) { width = v; probeMaxArea = Math.max(probeMaxArea, width * height) },
+    get height() { return height },
+    set height(v) { height = v; probeMaxArea = Math.max(probeMaxArea, width * height) },
+    getContext: () => ctx,
+  }
+})
+probe.prepare(400, 839)
+probe.prepare(1406, 100)
+assert.ok(probeMaxArea <= 1024 * 1024, 'tall-to-wide resize stayed within the pixel cap')
+probe.dispose()
 raster.dispose()
 assert.equal(tall.canvas.width, 0)
 assert.equal(tall.canvas.height, 0)

@@ -2876,6 +2876,10 @@ export default function Player(props) {
     if (subtitleRaster) {
       clearSubtitlePixels()
       subtitleRaster.dispose()
+      // drawSubs will not run again for this stream (it refuses once stopped),
+      // so drop the texture here. Otherwise the last cue of the item just left
+      // stays on screen into the next one until its first cue replaces it.
+      s.subTex = null
     }
     my.reconnect.end()
     playback.stopProgressReporting()

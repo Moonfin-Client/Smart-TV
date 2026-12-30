@@ -40,6 +40,14 @@ class FakeCtx {
   fill() {}
   clearRect() {}
   getImageData(x, y, w, h) {
+    // Stricter than a real canvas on purpose. A browser pads an overhanging
+    // read with blank pixels instead of throwing, so an undersized backing
+    // canvas would pass the readback assertions below while the upload
+    // carried a blank band. The invariant this check exists to hold is that
+    // the draw path never asks for pixels outside the backing canvas.
+    if (x < 0 || y < 0 || x + w > this.canvas.width || y + h > this.canvas.height) {
+      throw new RangeError(`getImageData ${w}x${h} at ${x},${y} exceeds backing canvas ${this.canvas.width}x${this.canvas.height}`)
+    }
     stats.readbacks++
     stats.readbackBytes += w * h * 4
     return { width: w, height: h, data: new Uint8ClampedArray(w * h * 4) }

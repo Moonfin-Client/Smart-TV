@@ -27,6 +27,13 @@ export function createSubtitleRaster(makeCanvas = () => document.createElement('
       const fits = growW * growH <= MAX_PIXELS
       const width = fits ? growW : w
       const height = fits ? growH : h
+      // Shrink before growing. Setting the wider dimension while the old
+      // taller one is still in place would briefly allocate a backing store
+      // over the cap (a 400x839 canvas resized width-first to 1406x100 peaks
+      // at 1406x839). With reductions applied first, every intermediate size
+      // stays within the larger of the old and new pictures, both under the cap.
+      if (height < canvas.height) canvas.height = height
+      if (width < canvas.width) canvas.width = width
       if (canvas.width !== width) canvas.width = width
       if (canvas.height !== height) canvas.height = height
 
