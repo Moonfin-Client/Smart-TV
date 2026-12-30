@@ -213,14 +213,14 @@ export default function Marquee(props) {
         // The list starts on its marked track the first time it's entered.
         m.cellsFresh = true
         // A season or episode page sent here opens on its season with the episode picked.
-        if (!applyOpenOn(it, v.server, v.active !== false)) {
+        if (!applyOpenOn(it, v.routeServer, v.active !== false)) {
           setZone('strip')
           setScrollTo(0)
           setOverviewExpanded(false)
           if (refs.strip) refs.strip.selectFirst()
         }
       } else {
-        applyOpenOn(it, v.server, v.active !== false)
+        applyOpenOn(it, v.routeServer, v.active !== false)
       }
       m.v = v
       if (it.Type === 'MusicAlbum') loadArtist(it)
@@ -1151,7 +1151,7 @@ export default function Marquee(props) {
     paint,
     skeletonBoxes,
     setFocus: () => {
-      if (m.v && applyOpenOn(m.v.item, m.v.server, true)) layout()
+      if (m.v && applyOpenOn(m.v.item, m.v.routeServer, true)) layout()
       toolbar.follow(scroll())
       focusZone(zone())
     },

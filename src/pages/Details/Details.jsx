@@ -782,7 +782,7 @@ export default function Details(props) {
         collectionItems, nextUp, extras, seerrSeasons, studios, studioCards, playlistTracks, playlistBar, runtime, runtimeTicks, endsAt, ratingStyle, hasTrailer,
         admin, hideDescription, logoUrl, logoLive, logoSize: logo400, logoAt, posterUrl, born, birthPlace, meta, ratings,
         overviewText, tagline: tagline || '', seerr: m.seerr, seerrDone: m.seerrDone, upcoming: m.upcoming, actionInput, settled: m.settled,
-        bookSeriesItem: m.bookSeries, incomplete, anime, seerrCredits: L.seerrCredits, active: isActive(),
+        bookSeriesItem: m.bookSeries, incomplete, anime, seerrCredits: L.seerrCredits, active: isActive(), routeServer: props.server,
       })
       return
     }

@@ -280,6 +280,7 @@ export default function Player(props) {
     cueText: createCueText(),
     consecutive: 0,
     startGen: 0,
+    completionGen: 0,
     chapters: [],
     secGen: 0,
     secIndex: null,
@@ -1403,6 +1404,7 @@ export default function Player(props) {
   }
   function seekTo(to) {
     const [low, high] = seekBounds()
+    cancelCompletion()
     if (s.seekTarget < 0) my.seekFrom = seekBase()
     s.seekTarget = Math.max(low, Math.min(high, to))
     my.consecutive = 0
@@ -1507,8 +1509,12 @@ export default function Player(props) {
       s.seekGrace = false
     }, 3000)
   }
-  function seekNow(at) {
+  function cancelCompletion() {
+    my.completionGen++
     my.ending = null
+  }
+  function seekNow(at) {
+    cancelCompletion()
     noteSeek()
     my.popups.seeked()
     s.position = at
@@ -1520,6 +1526,7 @@ export default function Player(props) {
   function resumeHeldScrub() {
     const held = my.held
     if (!held) return false
+    cancelCompletion()
     my.held = null
     s.seeking = false
     if (s.scrubPos >= 0) {
@@ -1602,7 +1609,7 @@ export default function Player(props) {
   }
   // Playing again goes back the Unpause Rewind seconds first.
   function unpause() {
-    my.ending = null
+    cancelCompletion()
     const rewind = Number(settings.get('unpauseRewind')) || 0
     if (rewind > 0) seekNow(Math.max(0, engine.currentTime() - rewind))
     engine.play()
@@ -2987,7 +2994,7 @@ export default function Player(props) {
     }
     if (gone || my.closing) return
     const startGen = my.startGen
-    const endedId = my.ending
+    const completionGen = ++my.completionGen
     const finishedItem = my.item
     const autoPlay = settings.get('autoPlay')
     const completionBehavior = settings.get('onEpisodeCompletion')
@@ -3000,7 +3007,7 @@ export default function Player(props) {
       finishedItem.Type === 'Episode'
     ) {
       nextCandidate = await playback.getNextEpisode(finishedItem, 1).catch(() => null)
-      if (gone || my.closing || my.stopped || my.startGen !== startGen || (endedId != null && my.ending !== endedId)) return
+      if (gone || my.closing || my.stopped || my.startGen !== startGen || my.completionGen !== completionGen) return
     }
     my.closing = true
     const nextTarget = resolveEpisodeCompletionTarget({
