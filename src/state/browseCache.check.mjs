@@ -118,6 +118,13 @@ saveBrowseCache(rows, [{ Id: 'lib1' }], [{ Id: 'f' }, { Id: 'gone' }], { serverU
 await dropStoredFeatured(['gone'], { serverUrl: 'http://s', userId: 'u' })
 await timers.pop()()
 assert.deepEqual(store.browse_cache_v7.featuredItems, [{ Id: 'f' }])
+episode.IndexNumberEnd = 6
+saveBrowseCache(rows, [{ Id: 'lib1' }], [], { serverUrl: 'http://s', userId: 'u' })
+await Promise.all([timers.pop()(), clearBrowseCache()])
+assert.equal(store.browse_cache_v7, undefined)
+saveBrowseCache(rows, [{ Id: 'lib1' }], [{ Id: 'f' }], { serverUrl: 'http://s', userId: 'u' })
+await timers.pop()()
+assert.deepEqual(store.browse_cache_v7.featuredItems, [{ Id: 'f' }])
 globalThis.setTimeout = realSet
 
 // Rows saved before episodes kept their poster fields are dropped on load, so poster rows are fetched again.

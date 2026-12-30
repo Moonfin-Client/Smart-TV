@@ -300,7 +300,12 @@ export const saveBrowseCache = (rowData, libraries, featuredItems, { serverUrl, 
 export const clearBrowseCache = () => {
   cancelPendingCacheSave()
   lastSignature = null
-  browseWrite = browseWrite.then(() => storage.removeFromStorage(STORAGE_KEY_BROWSE)).catch(() => {})
+  browseWrite = browseWrite
+    .then(() => storage.removeFromStorage(STORAGE_KEY_BROWSE))
+    .catch(() => {})
+    .then(() => {
+      lastSignature = null
+    })
   return browseWrite
 }
 
