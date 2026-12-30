@@ -3598,5 +3598,7 @@
     "The server is converting the audio to stay under the streaming limit.": "Die bediener skakel die oudio om sodat dit onder die stroomlimiet bly.",
     "The server is converting this file to stay under the streaming limit.": "Die bediener skakel hierdie lêer om sodat dit onder die stroomlimiet bly.",
     "Still searching {sources}": "Soek nog in {sources}",
-    "Go to Season": "Gaan na seisoen"
+    "Go to Season": "Gaan na seisoen",
+    "Hide settings": "Versteek instellings",
+    "Show settings": "Wys instellings"
 }
