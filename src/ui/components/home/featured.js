@@ -1,6 +1,6 @@
 // The media bar's slides.
 // shortcut: one server only (no merged libraries). Add the merged reads when Home merges servers.
-import { api, getServerUrl, getApiKey } from '../../../services/jellyfinApi.js'
+import { api, getServerUrl, getApiKey, getUserId } from '../../../services/jellyfinApi.js'
 import { isPlexServer } from '../../../utils/plexUrls.js'
 import { isSiloServer } from '../../../utils/siloUrls.js'
 import * as seerrApi from '../../../services/seerrApi.js'
@@ -340,7 +340,7 @@ const withExternalSlides = async (libraryItems, listIds, s, dated) => {
 export const missingFeaturedIds = async (items) => {
   const ids = (items || []).filter((item) => item && item.Id && (!item._external || item._resolvedFromExternal)).map((item) => item.Id)
   if (!ids.length) return []
-  const session = () => `${getServerUrl()}|${getApiKey()}`
+  const session = () => `${getServerUrl()}|${getUserId()}`
   const asked = session()
   const res = await api.getItems({ Ids: ids.join(','), EnableImages: false, EnableTotalRecordCount: false }).catch((e) =>
     e && e.status === 404 && isPlexServer(getServerUrl()) ? { Items: [] } : null
