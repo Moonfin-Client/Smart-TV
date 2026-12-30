@@ -3497,6 +3497,11 @@ export default function Player(props) {
     my.sleep.clear()
     my.secGen++
     my.recovery.abandon('the viewer left the player')
+    // Destroy before stopSession: closeStream clears the s.subTex reference,
+    // and on an unmount the texture-change effect is already disposed, so this
+    // is the only destroy that would run. After stopSession the reference is
+    // null and the last cue's texture would linger until renderer eviction.
+    if (s.subTex) s.subTex.destroy()
     const stop = stopSession()
     if (my.leftAt) userDataSync.publish(my.leftAt.id, my.leftAt.patch)
     if (my.live) my.live.dispose()
@@ -3504,7 +3509,6 @@ export default function Player(props) {
     disposeTextSource()
     clearSubtitlePixels()
     if (subtitleRaster) subtitleRaster.dispose()
-    if (s.subTex) s.subTex.destroy()
     if (my.offMedia) my.offMedia()
     engine.setServerSeek(null)
     playback.releaseEndedOnServer()
