@@ -3598,5 +3598,7 @@
     "The server is converting the audio to stay under the streaming limit.": "Server sedang mengonversi audio agar tidak melebihi batas streaming.",
     "The server is converting this file to stay under the streaming limit.": "Server sedang mengonversi file ini agar tidak melebihi batas streaming.",
     "Still searching {sources}": "Masih mencari di {sources}",
-    "Go to Season": "Buka Musim"
+    "Go to Season": "Buka Musim",
+    "Hide settings": "Sembunyikan pengaturan",
+    "Show settings": "Tampilkan pengaturan"
 }
