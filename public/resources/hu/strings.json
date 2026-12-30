@@ -3649,5 +3649,7 @@
     "The server is converting the audio to stay under the streaming limit.": "A szerver átalakítja a hangot, hogy a streamelési korláton belül maradjon.",
     "The server is converting this file to stay under the streaming limit.": "A szerver átalakítja ezt a fájlt, hogy a streamelési korláton belül maradjon.",
     "Still searching {sources}": "Keresés folyamatban: {sources}",
-    "Go to Season": "Ugrás az évadhoz"
+    "Go to Season": "Ugrás az évadhoz",
+    "Hide settings": "Beállítások elrejtése",
+    "Show settings": "Beállítások megjelenítése"
 }
