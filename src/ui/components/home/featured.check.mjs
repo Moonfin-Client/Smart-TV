@@ -77,3 +77,13 @@ assert.deepEqual(await missingFeaturedIds(slides), [])
 asked.length = 0
 assert.deepEqual(await missingFeaturedIds([slides[2]]), [])
 assert.deepEqual(asked, [])
+
+const { setServer } = await import('../../../services/jellyfinApi.js')
+const { registerSiloServer } = await import('../../../utils/siloUrls.js')
+setServer('http://silo')
+registerSiloServer('http://silo')
+answer(() => ({ Items: [{ Id: 'aa-1' }] }))
+api.getItem = async (id) => {
+  throw Object.assign(new Error(id), { status: id === 'b2' ? 404 : 0 })
+}
+assert.deepEqual(await missingFeaturedIds(slides), ['b2'])

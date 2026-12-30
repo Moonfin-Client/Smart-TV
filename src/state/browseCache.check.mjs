@@ -4,6 +4,7 @@ import {
   CACHE_TTL_LIBRARIES,
   CACHE_TTL_VOLATILE,
   clearBrowseCache,
+  dropStoredFeatured,
   clearMemoryCache,
   featuredConfigKey,
   hasDynamicRowConfig,
@@ -154,6 +155,16 @@ await saveMediaBarCache(barKey, [{ Id: 'b1' }])
 assert.deepEqual(await loadMediaBarCache(barKey), [{ Id: 'b1' }])
 assert.equal(await loadMediaBarCache(mediaBarCacheKey('cfg', { serverUrl: 'http://s', userId: 'other' }, ['R'])), null)
 assert.equal(await loadMediaBarCache(mediaBarCacheKey('other', { serverUrl: 'http://s', userId: 'u' }, ['R'])), null)
+const barStore = JSON.parse(JSON.stringify(store.media_bar_cache_v1))
+store.media_bar_cache_v1.items = [{ Id: 'b1' }, { Id: 'gone' }]
+store.browse_cache_v7 = { rowData: [{ id: 'resume' }], featuredItems: [{ Id: 'gone' }, { Id: 'b2' }], timestamp: 5 }
+await dropStoredFeatured(['gone'])
+assert.deepEqual(store.media_bar_cache_v1, barStore)
+assert.deepEqual(store.browse_cache_v7, { rowData: [{ id: 'resume' }], featuredItems: [{ Id: 'b2' }], timestamp: 5 })
+const writesBefore = writes.length
+await dropStoredFeatured(['gone'])
+assert.equal(writes.length, writesBefore)
+delete store.browse_cache_v7
 store.media_bar_cache_v1.savedAt = Date.now() - 3 * 24 * 3600 * 1000 + 60000
 assert.deepEqual(await loadMediaBarCache(barKey), [{ Id: 'b1' }])
 store.media_bar_cache_v1.savedAt = Date.now() - 3 * 24 * 3600 * 1000 - 60000

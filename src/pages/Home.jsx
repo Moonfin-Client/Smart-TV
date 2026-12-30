@@ -229,6 +229,7 @@ function FullHome(props) {
   let barDraw = 0
   let drawKey = null
   let barHeld = null
+  let barDropped = []
   // `force` draws even when the bar already holds a set for these settings (a redraw). `held.up` says
   // whether primeFeatured put a stored set up, and `held.items` is that set.
   const fetchFreshFeatured = async (fallback = null, force = false, held = null) => {
@@ -273,9 +274,10 @@ function FullHome(props) {
     }
     if (stored) return stored
     // The fallback is already cached under the settings it was drawn for, so a later draw tries again.
-    if (fallback && fallback.length) {
-      showBar(fallback)
-      return fallback
+    const left = (fallback || []).filter((item) => barDropped.indexOf(item.Id) < 0)
+    if (left.length) {
+      showBar(left)
+      return left
     }
     showBar([])
     return null
@@ -341,10 +343,12 @@ function FullHome(props) {
     if (!barEnabled() || !mem.featuredItems || !mem.featuredItems.length) return
     const missing = await missingFeaturedIds(mem.featuredItems)
     const current = mem.featuredItems
-    if (!missing.length || !current || mem.owner !== who) return
+    if (!missing.length || !current || mem.owner !== who || !barEnabled()) return
     const kept = current.filter((item) => missing.indexOf(item.Id) < 0)
     if (kept.length === current.length) return
     const next = kept.length ? kept : null
+    barDropped = missing
+    cache.dropStoredFeatured(missing)
     if (barHeld && barHeld.items === current) barHeld.items = next
     mem.featuredItems = next
     if (next) showBar(next)

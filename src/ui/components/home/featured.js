@@ -1,6 +1,7 @@
 // The media bar's slides.
 // shortcut: one server only (no merged libraries). Add the merged reads when Home merges servers.
 import { api, getServerUrl, getApiKey } from '../../../services/jellyfinApi.js'
+import { isSiloServer } from '../../../utils/siloUrls.js'
 import * as seerrApi from '../../../services/seerrApi.js'
 import { fetchTmdbDetails } from '../../../services/externalRowsApi.js'
 import { tmdbDetailFields } from '../../../utils/tmdbDetails.js'
@@ -341,7 +342,10 @@ export const missingFeaturedIds = async (items) => {
   const res = await api.getItems({ Ids: ids.join(','), EnableImages: false, EnableTotalRecordCount: false }).catch(() => null)
   if (!res || !Array.isArray(res.Items)) return []
   const held = res.Items.map((item) => bareId(item.Id))
-  return ids.filter((id) => held.indexOf(bareId(id)) < 0)
+  const absent = ids.filter((id) => held.indexOf(bareId(id)) < 0)
+  if (!absent.length || !isSiloServer(getServerUrl())) return absent
+  const gone = await Promise.all(absent.map((id) => api.getItem(id).then(() => false, (e) => !!e && e.status === 404)))
+  return absent.filter((id, i) => gone[i])
 }
 
 export const loadFeaturedItems = async () => {

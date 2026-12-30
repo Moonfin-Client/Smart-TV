@@ -329,6 +329,21 @@ export const saveMediaBarCache = (key, items) => {
   return mediaBarWrite
 }
 
+export const dropStoredFeatured = (ids) => {
+  const keep = (item) => ids.indexOf(item.Id) < 0
+  const prune = async (key, field) => {
+    const saved = await storage.getFromStorage(key)
+    if (!saved || !Array.isArray(saved[field]) || saved[field].every(keep)) return
+    await storage.saveToStorage(key, { ...saved, [field]: saved[field].filter(keep) })
+  }
+  mediaBarWrite = mediaBarWrite
+    .then(() => prune(STORAGE_KEY_MEDIA_BAR, 'items'))
+    .catch(() => {})
+    .then(() => prune(STORAGE_KEY_BROWSE, 'featuredItems'))
+    .catch(() => {})
+  return mediaBarWrite
+}
+
 export const loadMediaBarCache = async (key) => {
   try {
     const saved = await storage.getFromStorage(STORAGE_KEY_MEDIA_BAR)
