@@ -242,6 +242,8 @@ function FullHome(props) {
       return null
     }
     const mine = ++barDraw
+    const droppedBefore = barDropped.length
+    const withoutDropped = (list) => (list || []).filter((item) => barDropped.indexOf(item.Id, droppedBefore) < 0)
     drawKey = key
     const storeKey = cache.mediaBarCacheKey(key, owner(), getBlockedRatings())
     const publishBar = (items) => {
@@ -261,6 +263,7 @@ function FullHome(props) {
       console.warn('[home] media bar failed', e)
     }
     if (mine !== barDraw) return null
+    items = withoutDropped(items)
     // The stored set stays up if the draw fails. A new random draw would swap the slide out from
     // under the viewer, so it only goes to storage for the next start.
     const stored = held && held.items && held.items === mem.featuredItems ? held.items : null
@@ -274,7 +277,7 @@ function FullHome(props) {
     }
     if (stored) return stored
     // The fallback is already cached under the settings it was drawn for, so a later draw tries again.
-    const left = (fallback || []).filter((item) => barDropped.indexOf(item.Id) < 0)
+    const left = withoutDropped(fallback)
     if (left.length) {
       showBar(left)
       return left
@@ -347,8 +350,8 @@ function FullHome(props) {
     const kept = current.filter((item) => missing.indexOf(item.Id) < 0)
     if (kept.length === current.length) return
     const next = kept.length ? kept : null
-    barDropped = missing
-    cache.dropStoredFeatured(missing)
+    barDropped = barDropped.concat(missing)
+    cache.dropStoredFeatured(missing, owner())
     if (barHeld && barHeld.items === current) barHeld.items = next
     mem.featuredItems = next
     if (next) showBar(next)

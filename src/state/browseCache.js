@@ -244,12 +244,15 @@ const cacheSignature = (rowData) =>
     .join('|')
 
 let saveTimer = null
+let pendingSave = null
+let browseWrite = Promise.resolve()
 let lastSignature = null
 
 export const cancelPendingCacheSave = () => {
   if (saveTimer) {
     clearTimeout(saveTimer)
     saveTimer = null
+    pendingSave = null
   }
 }
 
@@ -264,22 +267,28 @@ export const saveBrowseCache = (rowData, libraries, featuredItems, { serverUrl, 
   const rowConfigKey = memoryCache.rowConfigKey
 
   cancelPendingCacheSave()
+  const pending = { featuredItems, serverUrl, userId }
+  pendingSave = pending
   saveTimer = setTimeout(async () => {
     saveTimer = null
+    pendingSave = null
     try {
-      await storage.saveToStorage(STORAGE_KEY_BROWSE, {
+      const entry = {
         // A row's reader can't be stored, so a row read back from storage can't page until Home
         // loads it again.
         rowData: rowData.map((row) => ({ ...row, readHead: undefined, hasMore: false, items: row.items.map(stripItemForCache) })),
         libraries,
-        featuredItems,
+        featuredItems: pending.featuredItems,
         timestamp: Date.now(),
         serverUrl,
         userId,
         rowConfigKey,
         recentAt: memoryCache.recentAt,
         featuredConfigKey,
-      })
+      }
+      const write = browseWrite.then(() => storage.saveToStorage(STORAGE_KEY_BROWSE, entry))
+      browseWrite = write.catch(() => {})
+      await write
       lastSignature = signature
     } catch (e) {
       console.warn('[Browse] Failed to save cache:', e)
@@ -291,9 +300,8 @@ export const saveBrowseCache = (rowData, libraries, featuredItems, { serverUrl, 
 export const clearBrowseCache = () => {
   cancelPendingCacheSave()
   lastSignature = null
-  return Promise.resolve()
-    .then(() => storage.removeFromStorage(STORAGE_KEY_BROWSE))
-    .catch(() => {})
+  browseWrite = browseWrite.then(() => storage.removeFromStorage(STORAGE_KEY_BROWSE)).catch(() => {})
+  return browseWrite
 }
 
 // A cache written for a different server or user says nothing about this one.
@@ -329,19 +337,19 @@ export const saveMediaBarCache = (key, items) => {
   return mediaBarWrite
 }
 
-export const dropStoredFeatured = (ids) => {
+export const dropStoredFeatured = (ids, { serverUrl, userId }) => {
   const keep = (item) => ids.indexOf(item.Id) < 0
-  const prune = async (key, field) => {
+  const isOwn = (saved) => saved.serverUrl === serverUrl && saved.userId === userId
+  const prune = async (key, field, owned) => {
     const saved = await storage.getFromStorage(key)
-    if (!saved || !Array.isArray(saved[field]) || saved[field].every(keep)) return
+    if (!saved || !Array.isArray(saved[field]) || !owned(saved) || saved[field].every(keep)) return
     await storage.saveToStorage(key, { ...saved, [field]: saved[field].filter(keep) })
   }
-  mediaBarWrite = mediaBarWrite
-    .then(() => prune(STORAGE_KEY_MEDIA_BAR, 'items'))
-    .catch(() => {})
-    .then(() => prune(STORAGE_KEY_BROWSE, 'featuredItems'))
-    .catch(() => {})
-  return mediaBarWrite
+  if (pendingSave && isOwn(pendingSave)) pendingSave.featuredItems = (pendingSave.featuredItems || []).filter(keep)
+  const barOwner = JSON.stringify([serverUrl, userId]).slice(0, -1) + ','
+  mediaBarWrite = mediaBarWrite.then(() => prune(STORAGE_KEY_MEDIA_BAR, 'items', (saved) => String(saved.key).indexOf(barOwner) === 0)).catch(() => {})
+  browseWrite = browseWrite.then(() => prune(STORAGE_KEY_BROWSE, 'featuredItems', isOwn)).catch(() => {})
+  return Promise.all([mediaBarWrite, browseWrite])
 }
 
 export const loadMediaBarCache = async (key) => {
