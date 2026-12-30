@@ -3832,5 +3832,6 @@
     "Same episode (S{season}:E{episode})": "Sama jakso (K{season}:J{episode})",
     "S{season}:E{episode}": "Kausi {season}: Jakso {episode}",
     "Hide settings": "Piilota asetukset",
-    "Show settings": "Näytä asetukset"
+    "Show settings": "Näytä asetukset",
+    "Play video and music with Moonfin's own player, which plays more formats without converting them. Takes effect after you exit Moonfin and open it again": "Toista videoita ja musiikkia Moonfinin omalla soittimella, joka toistaa enemmän tiedostomuotoja ilman niiden muuntamista. Tulee voimaan, kun poistut Moonfinista ja avaat sen uudelleen"
 }
