@@ -1597,7 +1597,7 @@ export default function Library(props) {
                   ref={(n) => (rowRefs[k] = n)}
                   y={row().y}
                   title={row().title}
-                  items={row().items.map(withLibServer)}
+                  items={row().items.map((c) => (c && c.raw ? { ...c, raw: withLibServer(c.raw) } : withLibServer(c)))}
                   type={row().type}
                   rowKey={k}
                   look="media"

@@ -1649,18 +1649,15 @@ export default function Details(props) {
       const target = fromStart ? queue[0] : collectionPlayTarget(queue)
       if (target) playItem(target, !fromStart && shouldResumeTarget(target), { queue: queue.map((x) => x.Id) })
     } else if (t === 'Playlist') {
-      const tracks =
-        m.shownTracks != null
-          ? m.shownTracks
-          : sortAndFilterPlaylistTracks({
-              tracks: L.playlistItems,
-              sortBy: m.pl.sortBy,
-              sortDirection: m.pl.sortDirection,
-              playedFilter: m.pl.playedFilter,
-              favoriteOnly: m.pl.favoriteOnly,
-              mediaTypeFilter: m.pl.mediaTypeFilter,
-              randomSeed: m.pl.seed,
-            })
+      const tracks = sortAndFilterPlaylistTracks({
+        tracks: L.playlistItems,
+        sortBy: m.pl.sortBy,
+        sortDirection: m.pl.sortDirection,
+        playedFilter: m.pl.playedFilter,
+        favoriteOnly: m.pl.favoriteOnly,
+        mediaTypeFilter: m.pl.mediaTypeFilter,
+        randomSeed: m.pl.seed,
+      })
       const isAudioPlaylist = it.MediaType === 'Audio' || (tracks.length > 0 && tracks.every((x) => x.MediaType === 'Audio'))
       const target = fromStart || isAudioPlaylist ? tracks[0] : collectionPlayTarget(tracks)
       playFromList(tracks, target, fromStart)
