@@ -65,7 +65,7 @@ import {
 // route alone. A photo page that holds it passes onViewPhoto, viewing, onLibraryItems and
 // onLibraryPhotoCount, and gets { loadMore, focusItem } through ref.
 const PAGE = 150
-const FIELDS = 'SortName,OriginalTitle,ProductionYear,ImageTags,OfficialRating,CommunityRating,CriticRating,RunTimeTicks,ProviderIds,UserData,Genres,Studios'
+const FIELDS = 'SortName,OriginalTitle,ProductionYear,ImageTags,OfficialRating,CommunityRating,CriticRating,RunTimeTicks,ProviderIds,UserData,Genres,Studios,CanDelete'
 const FOLDER_FIELDS = 'PrimaryImageAspectRatio,SortName,OriginalTitle,Path,ChildCount,MediaSourceCount,ProductionYear,ImageTags,OfficialRating,CommunityRating,CriticRating,RunTimeTicks,UserData'
 const FOCUS_SETTLE_MS = 150
 // A merged library orders the servers' pages by the dates the sort reads and searches the original titles.
@@ -1103,8 +1103,13 @@ export default function Library(props) {
   }
   // Holding OK on a card opens its long press menu, and a short press opens the card as it lets go.
   const gridCard = () => (grid && grid.current()) || null
+  const withLibServer = (raw) => {
+    if (!raw || raw._serverUrl) return raw
+    const srv = detailsData(my.lib).server
+    return srv ? { ...srv, ...raw } : raw
+  }
   const hold = menuHold(
-    () => (props.preview || !gridCard() ? null : gridCard().raw || null),
+    () => (props.preview || !gridCard() ? null : withLibServer(gridCard().raw) || null),
     () => gridCard() && openItem(gridCard().raw),
     null,
     { onStructuralChange: () => reload() },
@@ -1592,12 +1597,13 @@ export default function Library(props) {
                   ref={(n) => (rowRefs[k] = n)}
                   y={row().y}
                   title={row().title}
-                  items={row().items}
+                  items={row().items.map(withLibServer)}
                   type={row().type}
                   rowKey={k}
                   look="media"
                   onRowFocus={onRowFocus}
                   onRowSelect={(card) => card && openItem(card.raw)}
+                  onStructuralChange={() => reload()}
                 />
               )
             }}

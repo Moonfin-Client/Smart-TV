@@ -206,7 +206,10 @@ export default function PlaylistsScreen(props) {
   }
   const hold = menuHold(
     () => (st.zone === 'list' ? st.items[st.cur] || null : null),
-    () => openMusicItem(st.items[st.cur]),
+    () => {
+      const it = st.items[st.cur]
+      if (it) openMusicItem(it)
+    },
     null,
     { onStructuralChange: reload },
   )
@@ -316,8 +319,10 @@ export default function PlaylistsScreen(props) {
       onCaptureEnterRelease={hold.up}
       onMenu={hold.menu}
       onEnter={() => {
-        if (st.zone === 'list') openMusicItem(st.items[st.cur])
-        else if (st.zone === 'buttons') {
+        if (st.zone === 'list') {
+          const it = st.items[st.cur]
+          if (it) openMusicItem(it)
+        } else if (st.zone === 'buttons') {
           const id = buttons[st.bcur].id
           if (id === 'play') playQueue(st.songs || [], 0)
           else if (id === 'shuffle') playQueue(shuffled(st.songs || []), 0)

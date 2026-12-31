@@ -741,7 +741,7 @@ export const api = {
 		}),
 
 	search: (query, limit = 240, types = searchTypes(serverType)) =>
-		request(`${userRoutes.items()}searchTerm=${encodeURIComponent(query)}&Limit=${limit}&Recursive=true&IncludeItemTypes=${types}&Fields=PrimaryImageAspectRatio,ProductionYear,AlbumArtist,SeriesName,ParentIndexNumber,IndexNumber,ProviderIds,UserData,OfficialRating&EnableTotalRecordCount=false`),
+		request(`${userRoutes.items()}searchTerm=${encodeURIComponent(query)}&Limit=${limit}&Recursive=true&IncludeItemTypes=${types}&Fields=PrimaryImageAspectRatio,ProductionYear,AlbumArtist,SeriesName,ParentIndexNumber,IndexNumber,ProviderIds,UserData,OfficialRating,CanDelete&EnableTotalRecordCount=false`),
 
 	searchPeople: (query, limit = 24, fields = 'PrimaryImageAspectRatio') =>
 		request(`/Persons?searchTerm=${encodeURIComponent(query)}&Limit=${limit}&Fields=${fields}`, {timeoutMs: PEOPLE_SEARCH_TIMEOUT_MS}),
@@ -1045,7 +1045,7 @@ export const api = {
 		}),
 
 	getPlaylists: (sortBy = 'SortName', sortOrder = 'Ascending') =>
-		request(`${userRoutes.items()}IncludeItemTypes=Playlist&Recursive=true&SortBy=${sortBy}&SortOrder=${sortOrder}`),
+		request(`${userRoutes.items()}IncludeItemTypes=Playlist&Recursive=true&SortBy=${sortBy}&SortOrder=${sortOrder}&Fields=CanDelete`),
 
 	createPlaylist: createPlaylistVia(request, () => serverType, () => currentUser),
 
@@ -1329,7 +1329,7 @@ export const createApiForServer = (serverUrl, token, userId, serverTypeOverride 
 			serverRequest(`${serverUserRoutes.items()}IncludeItemTypes=${includeTypes}&Recursive=true&SortBy=Random&Limit=1&Fields=PrimaryImageAspectRatio,Overview&ExcludeItemTypes=BoxSet`),
 
 		search: (query, limit = 240, types = searchTypes(serverTypeOverride)) =>
-			serverRequest(`${serverUserRoutes.items()}SearchTerm=${encodeURIComponent(query)}&IncludeItemTypes=${types}&Recursive=true&Limit=${limit}&Fields=PrimaryImageAspectRatio,Overview,AlbumArtist,SeriesName,ParentIndexNumber,IndexNumber,ProviderIds,UserData,OfficialRating&EnableTotalRecordCount=false`),
+			serverRequest(`${serverUserRoutes.items()}SearchTerm=${encodeURIComponent(query)}&IncludeItemTypes=${types}&Recursive=true&Limit=${limit}&Fields=PrimaryImageAspectRatio,Overview,AlbumArtist,SeriesName,ParentIndexNumber,IndexNumber,ProviderIds,UserData,OfficialRating,CanDelete&EnableTotalRecordCount=false`),
 
 		searchPeople: (query, limit = 24) =>
 			serverRequest(`/Persons?searchTerm=${encodeURIComponent(query)}&Limit=${limit}&Fields=PrimaryImageAspectRatio`, {timeoutMs: PEOPLE_SEARCH_TIMEOUT_MS}),
@@ -1464,7 +1464,7 @@ export const createApiForServer = (serverUrl, token, userId, serverTypeOverride 
 			}),
 
 		getPlaylists: (sortBy = 'SortName', sortOrder = 'Ascending') =>
-			serverRequest(`${serverUserRoutes.items()}IncludeItemTypes=Playlist&Recursive=true&SortBy=${sortBy}&SortOrder=${sortOrder}`),
+			serverRequest(`${serverUserRoutes.items()}IncludeItemTypes=Playlist&Recursive=true&SortBy=${sortBy}&SortOrder=${sortOrder}&Fields=CanDelete`),
 
 		createPlaylist: createPlaylistVia(serverRequest, () => serverTypeOverride, () => userId),
 

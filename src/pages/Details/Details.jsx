@@ -245,6 +245,7 @@ export default function Details(props) {
     m.bookSeries = bookSeriesFor(props.bookSeries)
     m.anime = null
     m.lists = emptyLists()
+    m.shownTracks = null
     m.tracks = { version: 0, audio: 0, subtitle: -1 }
     m.chosen = { audio: false, subtitle: false }
     m.seerr = idleSeerr()
@@ -455,7 +456,7 @@ export default function Details(props) {
     if (!autoPlay || !it || isSeerrOnlyItem(it)) return
     autoPlay = false
     if (props.onAutoPlayed) props.onAutoPlayed()
-    if (props.resume !== false && it.UserData && it.UserData.PlaybackPositionTicks > 0) playOwn(true)
+    if (props.resume !== false && it.Type !== 'Playlist' && it.UserData && it.UserData.PlaybackPositionTicks > 0) playOwn(true)
     else play(props.resume === false)
   }
   const maybeSettle = (ctx) => {
@@ -1649,7 +1650,7 @@ export default function Details(props) {
       if (target) playItem(target, !fromStart && shouldResumeTarget(target), { queue: queue.map((x) => x.Id) })
     } else if (t === 'Playlist') {
       const tracks =
-        m.shownTracks && m.shownTracks.length
+        m.shownTracks != null
           ? m.shownTracks
           : sortAndFilterPlaylistTracks({
               tracks: L.playlistItems,
@@ -1660,7 +1661,7 @@ export default function Details(props) {
               mediaTypeFilter: m.pl.mediaTypeFilter,
               randomSeed: m.pl.seed,
             })
-      const isAudioPlaylist = it.MediaType === 'Audio' || (tracks[0] && tracks[0].MediaType === 'Audio')
+      const isAudioPlaylist = it.MediaType === 'Audio' || (tracks.length > 0 && tracks.every((x) => x.MediaType === 'Audio'))
       const target = fromStart || isAudioPlaylist ? tracks[0] : collectionPlayTarget(tracks)
       playFromList(tracks, target, fromStart)
     } else if (t === 'MusicAlbum') {

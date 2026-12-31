@@ -91,6 +91,7 @@ export default function MediaRow(props) {
       if (c && props.onRowSelect) props.onRowSelect(c, props.row.key, cur())
     },
     () => props.row.key,
+    () => (props.onStructuralChange ? { onStructuralChange: props.onStructuralChange } : null),
   )
   // On See All the panel keeps the card focus left.
   const card = createMemo(() => cards()[onSeeAll() ? landing() : cur()] || cards()[0])

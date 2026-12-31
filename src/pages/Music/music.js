@@ -207,7 +207,7 @@ export const playSongFromAlbum = async (song, albumTracks) => {
 }
 
 const PLAYLIST_WORKERS = 4
-export const PLAYLIST_FIELDS = 'PrimaryImageAspectRatio,ImageTags,MediaType,ChildCount,RecursiveItemCount'
+export const PLAYLIST_FIELDS = 'PrimaryImageAspectRatio,ImageTags,MediaType,ChildCount,RecursiveItemCount,CanDelete'
 
 // Albums and favorites are the only rows that carry a release year, so the rest fall back to name.
 export const resolveSort = (option, type) => {

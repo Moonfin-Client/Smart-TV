@@ -229,8 +229,8 @@ export default function DetailModals(props) {
     try {
       if (id === 'play' || id === 'restart') p.playCard(item, id === 'restart')
       else if (id === 'viewDetails') p.open(item)
-      else if (id === 'markWatched' || id === 'markUnwatched') await api.setWatched(item.Id, id === 'markWatched')
-      else if (id === 'favorite') await api.setFavorite(item.Id, !ud.IsFavorite)
+      else if (id === 'markWatched' || id === 'markUnwatched') await clientFor(item).setWatched(item.Id, id === 'markWatched')
+      else if (id === 'favorite') await clientFor(item).setFavorite(item.Id, !ud.IsFavorite)
       else if (id === 'hideContinueWatching') {
         const type = item._serverType || getServerType()
         if (!(await hiddenBySilo(type, () => api.hideFromResume(item.Id, item)))) {

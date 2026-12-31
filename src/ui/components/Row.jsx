@@ -89,6 +89,7 @@ export default function Row(props) {
             setCur(index)
             if (current() && props.onRowSelect) props.onRowSelect(current(), props.rowKey, index)
           }}
+          onStructuralChange={props.onStructuralChange}
         />
       </Show>
     </view>
