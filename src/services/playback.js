@@ -623,10 +623,11 @@ export const getPlaybackInfo = async (itemId, options = {}) => {
 	// Burning a subtitle in means encoding the video, and a transcoding profile that only offers
 	// AV1 would ask for an AV1 encode most servers can't do, so it sits those requests out. It sits
 	// out a fallback from AV1 the TV refused too, since the server would only copy that AV1 into it.
-	// ASS is burned in as well when its direct play is off, since the device profile leaves it out then.
+	// ASS is burned in as well when its direct play is off, since the device profile leaves it out then. Silo is the
+	// exception: it hands ASS out as a file of its own whatever the setting.
 	const refusedAv1 = directRefused &&
 		(playing?.mediaSource || chosenSource)?.MediaStreams?.some((s) => s.Type === 'Video' && s.Codec === 'av1');
-	const burnsAss = storedSettings.assDirectPlay === false && isAssSubtitleCodec(requestedSubStream?.Codec);
+	const burnsAss = serverType !== 'silo' && storedSettings.assDirectPlay === false && isAssSubtitleCodec(requestedSubStream?.Codec);
 	if (refusedAv1 || (requestedSubStream && subtitleStreamIndex >= 0 &&
 			(isBurnInSubtitleCodec(requestedSubStream.Codec) || isPgsSubtitleCodec(requestedSubStream.Codec) || burnsAss))) {
 		deviceProfile = {...deviceProfile, TranscodingProfiles: deviceProfile.TranscodingProfiles?.filter((p) => p.VideoCodec !== 'av1')};

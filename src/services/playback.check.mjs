@@ -188,6 +188,11 @@ assert.deepEqual(offered(), ['hevc,h264', 'av1'])
 state.settings = { assDirectPlay: false }
 await movie(withAss)
 assert.deepEqual(offered(), ['hevc,h264'])
+// Silo hands an ASS track out as a file of its own whatever the setting, so it burns nothing in and the profile stays.
+state.type = 'silo'
+await movie(withAss)
+assert.deepEqual(offered(), ['hevc,h264', 'av1'])
+state.type = 'jellyfin'
 state.settings = null
 
 // A PGS track with a file of its own. Emby's address for it answers with an empty file, so it's asked for as .sup.
