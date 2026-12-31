@@ -59,9 +59,7 @@ const released = { homeRows: [{ id: 'recently-released', enabled: true, order: 0
 noteHomeRows('recently-released', [{ id: 'rr-movies', items: [film('d')] }, { id: 'rr-shows', items: [{ ...film('e'), Type: 'Series' }] }], { ...saved, ...released })
 assert.deepEqual(rowIds('recentlyReleasedSeriesType', released), ['rr-shows'])
 // Media Type Badges draws the first row holding a title the server doesn't have.
-const pill = (mediaTypeBadgeBehavior) => rowOptionsHome({ key: 'mediaTypeBadgeBehavior', s: { ...saved, mediaTypeBadgeBehavior } }).rows[0].items[0].typeBadge
-assert.equal(pill('always').label, 'MOVIE')
-assert.equal(pill('mixedRowsOnly'), null)
+assert.deepEqual(rowIds('mediaTypeBadgeBehavior'), ['nextup', 'latest-x'])
 console.log('rowOptionsHome ok')
 // The loads those asked for have no server to answer them.
 process.exit(0)

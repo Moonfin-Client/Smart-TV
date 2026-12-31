@@ -8,7 +8,8 @@ import { getApiForItem } from '../../../services/connectionPool.js'
 import { isMdblistEnabled, isRatingSourceEnabled, ratingSettingsFor } from '../../../services/mdblistApi.js'
 import { formatPlaybackEndsAt } from '../../../utils/playbackTimeLabels.js'
 import { makdTint, resolveOverlayColor } from '../../../theme/overlayColors.js'
-import * as settings from '../../../state/settings.js'
+import { useTried } from '../previews/tried.js'
+import Scenery, { Scrim, useRunOut } from '../previews/Scenery.jsx'
 import { ease } from '../../fx.js'
 import { theme, navOnLeft } from '../../theme.js'
 import { hex } from '../../color.js'
@@ -87,9 +88,9 @@ const overlayOf = (tint, opacity, page) => {
 function RokuOverlay(props) {
   return (
     <view width={1920} height={1080} zIndex={3}>
-      <view width={1920} height={1080} color={props.tint} alpha={Math.min(1, props.opacity * 0.4)} />
-      <view width={1920} height={1080} src="images/makd-wash.png" color={props.tint} alpha={Math.min(1, props.opacity * 1.3)} />
-      <view y={993.6} width={1920} height={86.4} src="images/makd-fade.png" color={props.page} />
+      <Scenery color={props.tint} alpha={Math.min(1, props.opacity * 0.4)} />
+      <Scenery src="images/makd-wash.png" color={props.tint} alpha={Math.min(1, props.opacity * 1.3)} />
+      <Scenery y={993.6} height={86.4} src="images/makd-fade.png" color={props.page} />
     </view>
   )
 }
@@ -103,6 +104,8 @@ function MakdLayer(props) {
   let ready = ''
   let kb = false
   let settled = null
+  const runOut = useRunOut()
+  const at = createMemo(() => runOut({ w: 1920, h: 1080 }))
   const start = () => {
     ease(outer, 'alpha', 1, APPEAR)
     ease(art, 'alpha', 1, BRIGHTEN)
@@ -135,8 +138,10 @@ function MakdLayer(props) {
     <view ref={outer} width={1920} height={1080} alpha={0.001} zIndex={props.zIndex}>
       <view
         ref={art}
-        width={1920}
-        height={1080}
+        x={at().x}
+        y={at().y}
+        width={at().w}
+        height={at().h}
         alpha={0.7}
         textureOptions={{ resizeMode: { type: 'cover', clipX: 0.5, clipY: 0.2 } }}
         onEvent={{
@@ -166,6 +171,7 @@ export default function MakdBar(props) {
   const layers = {}
   let held = false
 
+  const tried = useTried()
   const { bar, relVer, active } = createBarContext(props)
   const { cur, count, focused, go, onFocusChanged, onLeft, onEnter, onEnterRelease, trailer } = createSlideshow(bar, props, {
     trailer: { hidesChrome: true },
@@ -179,7 +185,7 @@ export default function MakdBar(props) {
   })
 
   const cfg = createMemo(() => {
-    const s = settings.all()
+    const s = tried.all()
     const t = theme()
     const opacity = overlayOpacity(s.mediaBarOverlayOpacity)
     const tint = makdTint(resolveOverlayColor(s.mediaBarOverlayColor))
@@ -561,7 +567,11 @@ export default function MakdBar(props) {
         <MakdLayer ref={(h) => (layers.b = h)} which="b" zIndex={top() === 'b' ? 2 : 1} onSettled={onLayerSettled} />
         <Show
           when={isRoku()}
-          fallback={<view width={1920} height={1080} texture={cfg().overlay} color="#ffffffff" alpha={cfg().overlay ? 1 : 0} zIndex={3} />}
+          fallback={
+            <view zIndex={3}>
+              <Scrim texture={cfg().overlay} />
+            </view>
+          }
         >
           <RokuOverlay tint={cfg().tint} opacity={cfg().opacity} page={cfg().page} />
         </Show>

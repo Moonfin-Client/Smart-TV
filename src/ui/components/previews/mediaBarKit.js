@@ -1,7 +1,6 @@
-// What the media bar previews share: the dots and the facts line laid out the way CSS flows them,
-// and CSS gradients drawn into a canvas, since the renderer's own gradients can't fade to see-through.
-import { textWidth } from '../details/measure.js'
-import { cssShift } from '../../text.js'
+// CSS gradients drawn into a canvas, since the renderer's own gradients can't fade to see-through, and
+// the media bar's stand-in drawn with them.
+import { fallbackShapes, toBottomRight } from './mediaBarMath.js'
 
 const rgbaOf = (c) => {
   const v = String(c).replace('#', '')
@@ -73,45 +72,8 @@ export const gradientUrl = (g) => {
   return url
 }
 
-// The facts line: the facts 12px semibold with a bullet between each and no spaces around it, the
-// official rating in an outlined 11px chip. Each item's text sits on a 33px line, so a line is 33
-// tall, or 37 with the chip's padding and border. Wraps at [maxW]. Returns texts
-// { k, text, x, y, size, chip } with y the text's top, chips { k, x, y, w, h } and the height.
-const LINE = 33
-// [lh] gives an item's line height from its font size, for a parent that sets a unitless one.
-export const metaLayout = (parts, rating, maxW, lh = () => LINE) => {
-  const items = []
-  parts.forEach((p, i) => {
-    if (i > 0) items.push({ text: '•', size: 12, chip: false })
-    items.push({ text: p, size: rating && p === rating ? 11 : 12, chip: !!(rating && p === rating) })
-  })
-  const lines = []
-  let line = null
-  items.forEach((it) => {
-    it.w = textWidth(it.text, it.size, 'bold') + (it.chip ? 12 : 0)
-    it.h = lh(it.size) + (it.chip ? 4 : 0)
-    if (!line || (line.items.length && line.w + it.w > maxW + 0.01)) {
-      line = { items: [], w: 0, h: 0 }
-      lines.push(line)
-    }
-    line.items.push(it)
-    line.w += it.w
-    line.h = Math.max(line.h, it.h)
-  })
-  const texts = []
-  const chips = []
-  let y = 0
-  lines.forEach((ln, li) => {
-    let x = 0
-    ln.items.forEach((it, i) => {
-      const top = y + (ln.h - it.h) / 2
-      if (it.chip) chips.push({ k: `c${li}-${i}`, x, y: top, w: it.w, h: it.h })
-      texts.push({ k: `t${li}-${i}`, text: it.text, x: x + (it.chip ? 6 : 0), y: top + (it.chip ? 2 : 0) + cssShift(it.size), size: it.size, chip: it.chip })
-      x += it.w
-    })
-    y += ln.h
-  })
-  return { texts, chips, h: y }
-}
+// A stand-in's backdrop, fading from the accent in its top left corner to the surface.
+export const accentWash = (w, h, t) => gradientUrl({ w: Math.round(w), h: Math.round(h), angle: toBottomRight(w, h), stops: [[t.accentA(0.34), 0], [t.surface, 1]] })
 
-export { dotsLayout, containBox, rowPeekCover, withNewReleasePreview, fallbackShapes, toBottomRight } from './mediaBarMath.js'
+// The stand-in bar's boxes with their backdrops drawn.
+export const barFallback = (mode, t) => fallbackShapes(mode, t).map((b) => (b.grad ? { ...b, src: accentWash(b.w, b.h, t) } : b))

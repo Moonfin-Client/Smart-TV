@@ -1,7 +1,8 @@
-// The music player. One HTML5 audio element (both webOS and Tizen play it) walks a queue and
-// sends start, progress and stop reports through services/playback.js. Screens read the reactive
-// `audio` object, which is also set on the store's audio key once something plays.
+// The music player. One audio element walks a queue and sends start, progress and stop reports
+// through services/playback.js. Screens read the reactive `audio` object, which is also set on the
+// store's audio key once something plays.
 import $L from '../services/i18n.js'
+import { createSoundElement } from '../services/video.js'
 import { appState } from './reactive.js'
 import { getStore, toast } from './store.js'
 import * as settings from './settings.js'
@@ -151,9 +152,7 @@ const onError = () => {
 
 const element = () => {
   if (el) return el
-  el = document.createElement('audio')
-  el.style.display = 'none'
-  document.body.appendChild(el)
+  el = createSoundElement()
   el.addEventListener('play', onPlay)
   el.addEventListener('playing', () => {
     audio.loading = false

@@ -16,7 +16,8 @@ import { friendsState } from './friends.js'
 
 // `store` is read so a computed that calls this re-runs when the libraries, Seerr or the settings
 // change, and `friendsTick` is a count the style bumps on onFriendsChange, so the Friends button
-// and its badge follow the plugin's answers. [prefs] are the settings Settings' live preview tries.
+// and its badge follow the plugin's answers. [prefs] are the settings Settings' live preview tries, and
+// it shows Messages with none to read.
 export const navVisibility = (store, friendsTick = 0, prefs = null) => {
   const s = store.settingsVersion >= 0 ? prefs || settings.all() : {}
   const seerr = store.seerrAvailable || store.seerrName ? seerrState() : seerrState()
@@ -36,7 +37,7 @@ export const navVisibility = (store, friendsTick = 0, prefs = null) => {
     showSyncPlay: !kids && s.syncplayEnabled !== false && s.showSyncPlayButton !== false,
     navLibraries,
     showLibraries: !kids && s.showLibrariesInToolbar !== false && navLibraries.length > 0,
-    showMessages: s.showServerMessagesButton === true && shell.messages > 0,
+    showMessages: s.showServerMessagesButton === true && (!!prefs || shell.messages > 0),
     // Only where the Achievement Badges plugin has friends switched on, so it never takes a color
     // slot for a button that can't open.
     showFriends: friends.social && s.showFriendsButton === true,

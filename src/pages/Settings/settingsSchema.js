@@ -266,8 +266,10 @@ const whenTrickplay = (ctx) => isTrickplayOn(ctx.settings);
 // of its own, so neither uses these rows
 const inBrowserElement = (ctx) => ctx.isVega || ctx.isXbox;
 const whenPassthrough = (ctx) => ctx.settings.audioPassthroughMode === 'manual' && !inBrowserElement(ctx);
-// Only the Xbox console player can hand the console a file's sound as it is
-const whenXboxPassthrough = (ctx) => ctx.isXbox && ctx.settings.xboxNativePlayer !== false;
+const whenXboxEngine = (ctx) => !!ctx.capabilities?.engineAvailable;
+const xboxEngineOn = (ctx) => whenXboxEngine(ctx) && ctx.settings.xboxPrismaticEngine === true;
+// Both of the shell's players can hand the console a file's sound as it is, and the WebView can't
+const whenXboxPassthrough = (ctx) => ctx.isXbox && (ctx.settings.xboxNativePlayer !== false || xboxEngineOn(ctx));
 const xboxPassesThrough = (ctx) => whenXboxPassthrough(ctx) && !!ctx.settings.xboxPassthrough;
 // The platforms where the app can be told to accept a certificate the device refuses
 const whenCertificateChoice = (ctx) => ctx.isWebOS || ctx.isVega || ctx.isXbox;
@@ -1083,7 +1085,9 @@ export const SETTINGS_SCHEMA = [
 					{kind: KIND.SECTION, id: 'decodingRendering', label: () => $L('Decoding & Rendering')},
 					{kind: KIND.TOGGLE, key: 'preferTranscode', label: () => $L('Prefer Transcoding'), desc: () => $L('Request transcoded streams when available'), icon: 'transform'},
 					{kind: KIND.TOGGLE, key: 'forceDirectPlay', label: () => $L('Force Direct Play'), desc: () => $L('Skip codec checks and always attempt DirectPlay (debug)'), icon: 'play_arrow'},
+					{kind: KIND.TOGGLE, key: 'vegaNativePlayer', label: () => $L('Prismatic Engine (Beta)'), desc: () => $L("Play video and music with Moonfin's own player, which plays more formats without converting them. Takes effect after you exit Moonfin and open it again"), icon: 'play_circle', when: (ctx) => ctx.isVega && !!ctx.capabilities?.nativePlayerAvailable},
 					{kind: KIND.TOGGLE, key: 'xboxNativePlayer', label: () => $L('Console Video Player'), desc: () => $L("Play video through the console's own player for HEVC, 4K and HDR. Turn off to use the built-in web player. Takes effect on the next playback"), icon: 'play_circle', when: (ctx) => ctx.isXbox},
+					{kind: KIND.TOGGLE, key: 'xboxPrismaticEngine', label: () => $L('Prismatic Engine (Beta)'), desc: () => $L("Play video and music with Moonfin's own player, which plays more formats without converting them. Takes effect on the next playback"), icon: 'play_circle', when: whenXboxEngine},
 					{kind: KIND.TOGGLE, key: 'xboxDolbyVision', label: () => $L('Dolby Vision'), desc: () => $L('Sends Dolby Vision to a TV that supports it. Turn off to play Dolby Vision as HDR10.'), icon: 'hdr_on', when: (ctx) => ctx.isXbox && ctx.settings.xboxNativePlayer !== false && !!ctx.consoleDolbyVision, onToggle: (ctx) => ctx.actions.toggleXboxDolbyVision()},
 					{kind: KIND.SLIDER, key: 'videoStartDelay', label: () => $L('Video Start Delay'), min: 0, max: 5, step: 0.5, format: (v) => (v === 0 ? $L('Off') : `${Number(v).toFixed(1)}s`), icon: 'schedule'}
 				]

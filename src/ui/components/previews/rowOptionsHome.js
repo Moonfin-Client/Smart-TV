@@ -9,13 +9,6 @@ import { getServerUrl, getUserId } from '../../../services/jellyfinApi.js'
 import { isPickedRow } from '../../../utils/pickedRows.js'
 import { showsWatchedCheck } from '../../../utils/playedState.js'
 import { isUnownedSeerrTitle } from '../../../utils/tmdbThumb.js'
-import { classicEpisodeArtwork, modernCardImageUrl, requestedArtwork } from '../home/cardArtwork.js'
-import { isCarouselRow, isStaticLibraryCard } from '../home/modernCardLayout.js'
-import { classicShape, rowCardType, rowImageType } from '../home/rowPeek.js'
-import { labelsIdOf, showsMediaTypeBadges } from '../home/cards.js'
-import { typeBadge } from '../seerr/look.js'
-import { adaptItem } from './previewData.js'
-import { rowSettings, rowTypeId, rowTypesOf, showsBand } from '../../../utils/homeRowTypes.js'
 
 // When a row's group is off in Rows, the notice names the row or rows to turn on.
 const singleRowOff = (name) => (on) => (on
@@ -158,63 +151,12 @@ const rowShowing = (key) => {
   return null
 }
 
-// An item with the artwork its card on Home picks: the modern card's at rest and focused, or the
-// classic card's for the row's image type. A wide classic card without that art falls back to
-// a thumb or backdrop, and a genre card draws on one of its own items.
-const previewItem = (item, look) => {
-  const adapted = adaptItem(item)
-  const itemServerUrl = item._serverUrl || look.serverUrl
-  if (look.modern) {
-    const card = { itemServerUrl, isStaticMyMedia: look.isStaticMyMedia, useSeriesThumbnails: look.useSeriesThumbnails }
-    return { ...adapted, cardUrl: modernCardImageUrl(item, false, card), focusUrl: modernCardImageUrl(item, true, card) }
-  }
-  const art = (item.Type === 'Genre' && item._representative) || item
-  // A poster row takes the series poster for an episode, as Home's cards do.
-  const seriesArt = look.useSeriesThumbnails || (look.imageType === 'poster' && look.shape === 'portrait')
-  const episode = item.Type === 'Episode' && look.shape !== 'banner' ? classicEpisodeArtwork(item, itemServerUrl, look.imageType, look.shape, seriesArt) : null
-  const wide = look.shape === 'landscape' ? requestedArtwork(art, 'thumb', itemServerUrl) || adapted.backdropUrl : null
-  return {
-    ...adapted,
-    cardUrl: item._studioLogoUrl || (episode && episode.url) || requestedArtwork(art, look.imageType, itemServerUrl) || wide ||
-      (art === item ? adapted : adaptItem(art)).posterUrl || modernCardImageUrl(item, false, { itemServerUrl }),
-  }
-}
-
-// A row in its own type, details and image type, as Home draws it.
-const previewRow = (row, saved, serverUrl) => {
-  const rt = rowTypesOf(saved)
-  const id = rowTypeId(row)
-  const s = rowSettings(saved, rt, id)
-  const imageType = rowImageType(row, s)
-  const shape = classicShape(rowCardType(row, s), imageType)
-  const modern = s.homeRowsStyle !== 'v1'
-  const staticCards = modern && isStaticLibraryCard(row.id === 'library-tiles', s)
-  const look = { modern, imageType, shape, serverUrl, useSeriesThumbnails: s.useSeriesThumbnails, isStaticMyMedia: staticCards }
-  const typeBadges = showsMediaTypeBadges(s.mediaTypeBadgeBehavior, row.items)
-  return {
-    id: row.id,
-    title: row.title,
-    items: row.items.slice(0, 8).map((item) => ({
-      ...previewItem(item, look),
-      labeled: !row.isOnlineRecoRow && !row.isGenreRow && labelsIdOf(item, s, item._serverUrl || serverUrl) ? item : null,
-      typeBadge: typeBadges && isUnownedSeerrTitle(item) ? typeBadge(item._seerrMediaType) : null,
-    })),
-    shape,
-    staticCards,
-    modern,
-    carousel: isCarouselRow(row, s),
-    details: s.homeRowOverlay,
-    band: showsBand(rt, id),
-  }
-}
-
 // Each section's rows as last drawn, which stay up until the ones for a new choice are in.
 let held = { owner: '', rows: {} }
 let settle = null
 let waiting = ''
 let last = null
-// The rows last drawn and what they were drawn from.
-let drawn = { from: [], s: null, rows: null }
+let drawn = null
 
 // What the Home preview draws for the setting [key] with [s], the saved settings with the value
 // being tried laid over them, and [focusRowId] the row whose settings are open. [rows] are Home's
@@ -263,9 +205,8 @@ export const rowOptionsHome = ({ key, s, focusRowId = null, hasMultipleServers =
     const got = rowsOf(section)
     if (got) held.rows[section.id] = got
     const list = got || held.rows[section.id] || own.rows[section.id] || own.rows[STAND_INS[section.id]] || []
-    // Seerr's rows and Watching on MDBList draw cards of their own, so the preview leaves them out.
     list.forEach((row) => {
-      if (!row || !row.items || !row.items.length || row.isSeerrRow || row.isWatchingNowRow) return
+      if (!row || !row.items || !row.items.length) return
       if (firstWanted < 0 && wanted.indexOf(section) >= 0 && (!showing || showing(row))) firstWanted = rows.length
       rows.push(row)
     })
@@ -273,10 +214,8 @@ export const rowOptionsHome = ({ key, s, focusRowId = null, hasMultipleServers =
   const focusedAt = firstWanted >= 0 ? firstWanted : Math.max(0, showing ? rows.findIndex(showing) : 0)
   // Most settings leave the rows as they are, and the same list back draws nothing again.
   const from = rows.slice(focusedAt, focusedAt + ROWS_SHOWN)
-  if (drawn.s !== s || drawn.from.length !== from.length || from.some((row, i) => row !== drawn.from[i])) {
-    const serverUrl = getServerUrl()
-    drawn = { from, s, rows: from.length ? from.map((row) => previewRow(row, s, serverUrl)) : null }
-  }
+  if (!from.length) drawn = null
+  else if (!drawn || drawn.length !== from.length || from.some((row, i) => row !== drawn[i])) drawn = from
 
   let notice = null
   let caption = null
@@ -290,7 +229,7 @@ export const rowOptionsHome = ({ key, s, focusRowId = null, hasMultipleServers =
       } else if (firstWanted < 0 && ready && wanted.length) notice = NOTICES[group].empty()
     }
   }
-  const out = { rows: drawn.rows, notice, caption }
+  const out = { rows: drawn, notice, caption }
   last = { memo, out }
   return out
 }

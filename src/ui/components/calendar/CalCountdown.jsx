@@ -12,7 +12,7 @@ import * as settings from '../../../state/settings.js'
 import { router } from '../../../app/router.js'
 import { focusNav } from '../../../app/focus.js'
 import { inLibrary, nextOf, pad, readyToWatchOf, thisWeekOf } from '../../../utils/calendarEntries.js'
-import { calendarNow, filterCalendar } from './calendarData.js'
+import { calendarNow, filterCalendar, leadEntries } from './calendarData.js'
 import {
   KICKER_LS, LH, LS, insets, READY_COLOR, argb, artIcon, artUrl, calendarActions, calendarLook, calendarSubtitle, calendarWhen, dp,
   fitLine, fitLines, flowPills, lineY, linesY, messageModel, pillBox, pillModel, textWidth, thumbOf, titleButton,
@@ -160,7 +160,7 @@ export default function CalCountdown(props) {
     my.spoilers = hidesSpoilers
     my.now = data.now
     my.today = data.today
-    const next = nextOf(entries, data.now)
+    const next = nextOf(leadEntries(props.lead, entries), data.now) || nextOf(entries, data.now)
     const ready = readyToWatchOf(entries, data.today)
     const hero = next || ready[0] || null
     if (data.loading || data.problem || !hero) {
@@ -535,8 +535,8 @@ export default function CalCountdown(props) {
 
   createEffect(
     on(
-      () => props.data,
-      (data) => {
+      () => [props.data, props.lead],
+      ([data]) => {
         if (!data) return
         my.data = data
         batch(build)

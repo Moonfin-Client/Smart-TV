@@ -5,7 +5,7 @@ import {PGS_SUBTITLE_CODECS, BURN_IN_SUBTITLE_CODECS} from '../../utils/subtitle
 // position against the full Jellyfin list drifts whenever one sits before the
 // target. When the counts disagree, the codecs AVPlay hides are dropped first.
 const HIDDEN_AUDIO_CODECS = [...DTS_FAMILY_CODECS, 'truehd', 'mlp'];
-const HIDDEN_TEXT_CODECS = [...PGS_SUBTITLE_CODECS, ...BURN_IN_SUBTITLE_CODECS, 'vobsub'];
+const HIDDEN_TEXT_CODECS = [...PGS_SUBTITLE_CODECS, ...BURN_IN_SUBTITLE_CODECS];
 const TIZEN_TEXT_TRACK_LIMIT = 30;
 
 export const mapJellyfinTrackToTizen = (avplayTracks, jellyfinStreams, type, jellyfinIndex) => {

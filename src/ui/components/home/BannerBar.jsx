@@ -7,7 +7,7 @@ import { perfTier } from '../../tier.js'
 import { formatDuration } from '../../../utils/helpers.js'
 import { seerrThumbUrl } from '../../../utils/tmdbThumb.js'
 import { isMdblistEnabled } from '../../../services/mdblistApi.js'
-import * as settings from '../../../state/settings.js'
+import { useTried } from '../previews/tried.js'
 import { createBarContext } from './barContext.js'
 import { createSlideshow } from './slideshow.js'
 import { roundedZoom } from './zoomShader.js'
@@ -49,6 +49,7 @@ const metaOf = (item) => {
 }
 
 export default function BannerBar(props) {
+  const tried = useTried()
   const { bar, relVer } = createBarContext(props)
   let buttons
   const slides = createSlideshow(bar, props, {
@@ -68,7 +69,7 @@ export default function BannerBar(props) {
   const treeBars = () => otherMarks('dots') === 'bars'
 
   const cfg = createMemo(() => {
-    const s = settings.all()
+    const s = tried.all()
     const t = theme()
     const glow = t.focusGlow.length ? t.focusGlow : [{ color: t.accentA(0.4), x: 0, y: 0, blur: 30, spread: 0 }]
     return {

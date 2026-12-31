@@ -14,6 +14,9 @@
 // probe/make-clips.cjs. They are some 70 MB, so no build takes them unless asked. --clips takes only
 // the ones named. --server, --emby, --image, --report and --media are written into the probe's config.
 //
+// PRISMATIC_XBOX names a folder with the Prismatic Engine's library for Xbox and the FFmpeg libraries
+// it needs, and has the package carry the engine. Without it the app plays with the console's player.
+//
 // The package is Moonfin.Xbox, the earlier Moonfin TV app's identity, so it installs over that app
 // and keeps its storage. MOONFIN_FLAVOR=test makes Moonfin.Xbox.SolidTV, "Moonfin SolidTV", which
 // installs beside it. --store makes the Store upload under the Store product's identity, as CI does
@@ -39,6 +42,7 @@ const ROOT_DIR = join(XBOX_DIR, '..')
 const OUT_DIR = join(ROOT_DIR, 'out')
 const HOST_DIR = join(XBOX_DIR, 'shell', 'Moonfin.Xbox')
 const WWW_DIR = join(HOST_DIR, 'www')
+const ENGINE_DIR = join(HOST_DIR, 'engine')
 const PACKAGES_DIR = join(HOST_DIR, 'AppPackages')
 const CERT_DIR = join(XBOX_DIR, '.cert')
 const MANIFEST_PATH = join(HOST_DIR, 'Package.appxmanifest')
@@ -102,6 +106,21 @@ const buildApp = () => {
     media: every('--media'),
   })
   console.log(` Device probe added, ${probe.bundled.length} test clips${clips ? '' : ' (pass --probe-clips to bundle them)'}`)
+}
+
+// The engine's libraries go beside the app, and the app's subtitle faces into a folder of their own,
+// since the engine reads every file next to them.
+const copyEngine = (from) => {
+  // The libraries of an earlier build with the engine would end up in this package too.
+  rmSync(ENGINE_DIR, { recursive: true, force: true })
+  if (!from) return
+  const fonts = join(ENGINE_DIR, 'engine-fonts')
+  mkdirSync(fonts, { recursive: true })
+  const libraries = readdirSync(from).filter((name) => name.endsWith('.dll'))
+  if (!libraries.includes('prismatic_ffi.dll')) throw new Error(`There is no prismatic_ffi.dll in ${from}`)
+  for (const name of libraries) copyFileSync(join(from, name), join(ENGINE_DIR, name))
+  for (const name of ['Roboto-Medium.ttf', 'Roboto-Bold.ttf']) copyFileSync(join(ROOT_DIR, 'public', 'fonts', name), join(fonts, name))
+  console.log(` Prismatic Engine added, ${libraries.length} libraries`)
 }
 
 // Nothing is packed for a dev server build. The host finds the address in the one file www holds.
@@ -285,6 +304,7 @@ try {
   else if (!flag('--no-web')) buildApp()
   else if (!existsSync(join(WWW_DIR, 'index.html'))) throw new Error(`--no-web needs the web app in ${WWW_DIR}, and it is not there`)
   syncManifestVersion(version)
+  copyEngine(process.env.PRISMATIC_XBOX)
 
   if (flag('--no-msix')) {
     console.log(`\n Web app ready in ${WWW_DIR}. Run again without --no-msix on Windows with the Visual Studio Build Tools to build the package.`)

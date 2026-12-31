@@ -498,6 +498,12 @@ export const createPlexApi = ({getBaseUrl, getToken, getUserId, getDeviceInfo, g
 
 	const getItem = async (itemId) => {
 		if (itemId === PLEX_PLAYLISTS_VIEW_ID) return playlistsView();
+		const channel = plexChannelOf(itemId);
+		if (channel) {
+			const found = (await (channel.source === CLOUD_SOURCE ? freeChannels() : dvrChannels())).find((c) => c.Id === itemId);
+			if (!found) throw notFound(`Plex channel ${itemId}`);
+			return found;
+		}
 		const state = here();
 		const sectionKey = plexKeyOf(itemId, PLEX_SECTION_PREFIX);
 		if (sectionKey) {
@@ -876,7 +882,7 @@ export const createPlexApi = ({getBaseUrl, getToken, getUserId, getDeviceInfo, g
 		return null;
 	};
 
-	// The tuners and the free lineup are kept a while, and a load that fails is asked for again next time.
+	// The tuners and the lineups are kept a while, and a load that fails is asked for again next time.
 	const cached = (name, load) => {
 		const state = here();
 		const kept = state[name];
@@ -893,7 +899,7 @@ export const createPlexApi = ({getBaseUrl, getToken, getUserId, getDeviceInfo, g
 		.filter((dvr) => dvr && typeof dvr.epgIdentifier === 'string')
 		.map((dvr) => ({key: String(dvr.key), epg: dvr.epgIdentifier})));
 
-	const dvrChannels = async () => {
+	const dvrChannels = () => cached('dvrChannels', async () => {
 		const channels = [];
 		for (const dvr of await dvrList()) {
 			const lineup = await container(`/${dvr.epg}/lineups/dvr/channels`);
@@ -902,7 +908,7 @@ export const createPlexApi = ({getBaseUrl, getToken, getUserId, getDeviceInfo, g
 			});
 		}
 		return channels;
-	};
+	});
 
 	const cloudSend = (path, query) => send(`${CLOUD_EPG}${path}`, {headers: CLOUD_HEADERS, query});
 

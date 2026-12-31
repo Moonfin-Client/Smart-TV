@@ -11,10 +11,12 @@
 //
 //   [MOONFIN_FLAVOR=test|release] node vega/build.mjs [--debug] [--no-vpkg] [--install] [--launch] [--inject <file>]
 //
+// PRISMATIC_VEGA names the folder tools/release.sh of the Prismatic Engine writes for Vega OS, and
+// has the package carry the engine. Without it the app plays with the web view's player alone.
 // --inject adds one more script to the page head, ahead of the app, for test builds (a write guard).
 // The package version follows package.json. The .vpkg lands in out/.
 import { execSync } from 'node:child_process'
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
+import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -22,9 +24,11 @@ const VEGA_DIR = fileURLToPath(new URL('.', import.meta.url))
 const ROOT_DIR = join(VEGA_DIR, '..')
 const SHELL_DIR = join(VEGA_DIR, 'shell')
 const ASSETS_DIR = join(SHELL_DIR, 'assets')
+const ENGINE_DIR = join(SHELL_DIR, 'engine')
 const INJECT_DIR = join(VEGA_DIR, 'inject')
 const BRAND_DIR = join(VEGA_DIR, 'brand')
 const OUT_DIR = join(ROOT_DIR, 'out')
+const engine = process.env.PRISMATIC_VEGA
 
 const args = process.argv.slice(2)
 const flag = (name) => args.includes(name)
@@ -164,10 +168,12 @@ const storeZip = (entries) => {
 }
 
 // The icon named in the manifest is read from assets/image, and the splash service plays
-// assets/raw/SplashScreenImages.zip until the shell hides it.
+// assets/raw/SplashScreenImages.zip until the shell hides it. With the engine that's right away,
+// and the shell shows splash.png in its place.
 const writeBrandAssets = (dir) => {
   mkdirSync(join(dir, 'image'), { recursive: true })
   copyFileSync(join(BRAND_DIR, 'icon.png'), join(dir, 'image', 'icon.png'))
+  copyFileSync(join(BRAND_DIR, 'splash.png'), join(dir, 'image', 'splash.png'))
   mkdirSync(join(dir, 'raw'), { recursive: true })
   const zip = storeZip([
     { name: 'desc.txt', data: Buffer.from('1920 1080 30\nc 0 0 _loop\n', 'utf8') },
@@ -175,6 +181,12 @@ const writeBrandAssets = (dir) => {
     { name: '_loop/loop00000.png', data: readFileSync(join(BRAND_DIR, 'splash.png')) },
   ])
   writeFileSync(join(dir, 'raw', 'SplashScreenImages.zip'), zip)
+}
+
+// The app's subtitle faces, in a folder of their own since the engine reads every file next to them.
+const copyEngineFonts = (dir) => {
+  mkdirSync(join(dir, 'engine-fonts'))
+  for (const file of ['Roboto-Medium.ttf', 'Roboto-Bold.ttf']) copyFileSync(join(dir, 'fonts', file), join(dir, 'engine-fonts', file))
 }
 
 const buildApp = () => {
@@ -190,9 +202,10 @@ const buildApp = () => {
   console.log('\n Patching index.html...')
   injectScripts(ASSETS_DIR)
   writeBrandAssets(ASSETS_DIR)
+  if (engine) copyEngineFonts(ASSETS_DIR)
 }
 
-// The flavor's package and app names, written into the shell's manifest and app.json each build.
+// The flavor's package and app names, and whether the engine is in, written into the shell's manifest and app.json each build.
 const syncManifest = (version) => {
   const manifestPath = join(SHELL_DIR, 'manifest.toml')
   const manifest = readFileSync(manifestPath, 'utf8')
@@ -205,7 +218,7 @@ const syncManifest = (version) => {
   if (updated !== manifest) writeFileSync(manifestPath, updated)
   const appJsonPath = join(SHELL_DIR, 'app.json')
   const appJson = JSON.parse(readFileSync(appJsonPath, 'utf8'))
-  writeFileSync(appJsonPath, JSON.stringify({ ...appJson, name: `${IDENTITY.id}.main`, displayName: IDENTITY.title }, null, '\t') + '\n')
+  writeFileSync(appJsonPath, JSON.stringify({ ...appJson, name: `${IDENTITY.id}.main`, displayName: IDENTITY.title, nativePlayer: !!engine }, null, '\t') + '\n')
 }
 
 // The store wants a build number that only goes up, so it follows the version.
@@ -220,8 +233,14 @@ const buildVpkg = (version) => {
     run('npm install --no-audit --no-fund', { cwd: SHELL_DIR })
   }
   const buildType = flag('--debug') ? 'Debug' : 'Release'
+  rmSync(ENGINE_DIR, { recursive: true, force: true })
+  // The libraries of an earlier build with the engine would end up in this package too.
+  rmSync(join(SHELL_DIR, 'build'), { recursive: true, force: true })
+  if (engine) cpSync(engine, ENGINE_DIR, { recursive: true })
+  // The engine is only built for the sticks, which are all armv7.
+  const target = engine ? ' --target armv7' : ''
   console.log(`\n Building the Vega package (${buildType})...`)
-  run(`npx react-native build-vega --build-type ${buildType} --build-number ${buildNumber(version)}`, { cwd: SHELL_DIR })
+  run(`npx react-native build-vega --build-type ${buildType} --build-number ${buildNumber(version)}${target}`, { cwd: SHELL_DIR })
 
   const builtDir = join(SHELL_DIR, 'build', `armv7-${buildType.toLowerCase()}`)
   const built = existsSync(builtDir) ? readdirSync(builtDir).find((file) => file.endsWith('.vpkg')) : null

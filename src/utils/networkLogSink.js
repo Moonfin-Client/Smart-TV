@@ -9,8 +9,9 @@ export const setNetworkLogSink = (fn) => {
 };
 
 // Query values that would otherwise put a working credential into a report that gets
-// uploaded to the server.
-const SECRET_PARAMS = ['apikey', 'api_key', 'token', 'x-plex-token'];
+// uploaded to the server. Emby Connect signs in with the password and email in the query, and
+// a Plex Home switch sends the PIN there.
+const SECRET_PARAMS = ['apikey', 'api_key', 'token', 'x-plex-token', 'rawpw', 'nameoremail', 'pin'];
 
 const redactUrl = (url) => {
 	const text = String(url || '');

@@ -9,7 +9,7 @@ import { channelLayout, videoCodecName } from '../../../utils/mediaStreamFacts.j
 import { videoRangeLabel } from '../../../utils/videoRange.js'
 import { scrimSrc } from '../../../utils/scrimImage.js'
 import { withTmdbDetails } from '../../../utils/tmdbDetails.js'
-import * as settings from '../../../state/settings.js'
+import { useTried } from '../previews/tried.js'
 import { cssShift, fontFor, textWidth, uiFont } from '../../text.js'
 import { rgba, shadowColor, theme } from '../../theme.js'
 import { rgbTriplet } from '../../themeColor.js'
@@ -107,7 +107,8 @@ export default function CarouselPanel(props) {
   const [titleH, setTitleH] = createSignal(69.3)
   const [overviewH, setOverviewH] = createSignal(30)
   const [ratingsH, setRatingsH] = createSignal(0)
-  const mdb = createMemo(() => isMdblistEnabled(settings.all(), 'homeRows'))
+  const tried = useTried()
+  const mdb = createMemo(() => isMdblistEnabled(tried.all(), 'homeRows'))
   const m = createMemo(() => {
     const raw = props.item
     if (!raw) return null

@@ -10,6 +10,7 @@ import serverLogger from '../../../services/serverLogger.js'
 import * as settings from '../../../state/settings.js'
 import { followCaptions, getTrailerStartTime, loadCaptions, skipSegments } from './trailerExtras.js'
 import { isPlexServer, withPlexToken } from '../../../utils/plexUrls.js'
+import { getSharedVideoElement as playerElement, playsHlsInHost } from '../../../services/video.js'
 import { getSharedVideoElement } from '@moonfin/platform-webos/video'
 
 const itemsOf = (res) => (Array.isArray(res) ? res : (res && res.Items) || [])
@@ -109,10 +110,11 @@ export const failed = (s, label, reason, movesOn) => {
   if (s.native) noteNativeManifest(false)
 }
 
-// The element videoEngine plays into on webOS, placed the way its mountVideo places it: first in
-// the page, under the canvas, which shows it wherever its own pixels are clear.
+// The element videoEngine plays into on webOS, and on Fire TV with a player of its own. It's placed
+// the way mountVideo places it: first in the page, under the canvas, which shows it wherever its
+// own pixels are clear.
 export const video = () => {
-  const v = getSharedVideoElement()
+  const v = playsHlsInHost() ? playerElement() : getSharedVideoElement()
   if (!v.parentNode) document.body.insertBefore(v, document.body.firstChild)
   v.style.zIndex = '0'
   const app = document.getElementById('app')

@@ -940,7 +940,7 @@ SCREENS.blockedRatings = {
         .then((list) => {
           view.ratings = list
           page.refresh()
-          page.$setTimeout(() => page.focusList(null), 0)
+          page.landOn(view, null)
         })
         .catch(() => {
           view.failed = true

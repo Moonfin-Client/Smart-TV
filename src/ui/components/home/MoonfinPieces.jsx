@@ -2,7 +2,7 @@ import { Index, createEffect, createMemo, createSignal, on, untrack } from 'soli
 import Frost from './Frost.jsx'
 import { cssShift, fontFor, themeSpacing, uiFont } from '../../text.js'
 import { theme } from '../../theme.js'
-import * as settings from '../../../state/settings.js'
+import { useTried } from '../previews/tried.js'
 import { panelColor } from './featured.js'
 import { glowOf, metaParts, shade } from './barKit.js'
 import { tx } from '../../fx.js'
@@ -18,13 +18,13 @@ const FADE = { alpha: { duration: 250, easing: 'ease' } }
 // its fill and the theme's card border. A playing trailer (active) takes the glow and the fill away,
 // and ms times the box's resize.
 export function MoonfinBox(props) {
+  const tried = useTried()
   const cfg = createMemo(() => {
-    settings.all()
     const t = theme()
     return {
       // The pixel theme squares the box.
       radius: t.isPixel ? 0 : 16,
-      fill: panelColor(),
+      fill: panelColor(tried.all()),
       border: shade(t.cardBorder),
       glowA: glowOf(t.focusGlow[0]),
       glowB: glowOf(t.focusGlow[1]),
@@ -93,7 +93,6 @@ export function MoonfinMeta(props) {
   const [metaW, setMetaW] = createSignal({})
   const [bulletW, setBulletW] = createSignal(9)
   const cfg = createMemo(() => {
-    settings.all()
     const t = theme()
     return {
       spacing: themeSpacing(),

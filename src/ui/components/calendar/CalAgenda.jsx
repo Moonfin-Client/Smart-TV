@@ -13,7 +13,7 @@ import { router } from '../../../app/router.js'
 import { focusNav } from '../../../app/focus.js'
 import { inLibrary, recentOf, sameDay, upcomingOf } from '../../../utils/calendarEntries.js'
 import { formatShortDayName, localeDate } from '../../../utils/dateFormat.js'
-import { filterCalendar } from './calendarData.js'
+import { filterCalendar, leadEntries } from './calendarData.js'
 import { nextStop } from '../settings/focusStops.js'
 import {
   KICKER_LS, LH, LS, insets, agendaRowModel, artIcon, artUrl, calendarActions, calendarDayName, calendarLook, calendarSubtitle, calendarWhen,
@@ -158,6 +158,8 @@ export default function CalAgenda(props) {
     let i = my.focusedKey ? list.findIndex((e) => e.key === my.focusedKey) : -1
     if (changed && !(first && restore)) i = 0
     if (i < 0) i = 0
+    const [lead] = leadEntries(props.lead, list)
+    if (lead) i = list.indexOf(lead)
     if (restore && restore.zone === 'preview') {
       focusRow(i)
       st.zone = 'preview'
@@ -413,8 +415,8 @@ export default function CalAgenda(props) {
 
   createEffect(
     on(
-      () => props.data,
-      (data) => {
+      () => [props.data, props.lead],
+      ([data]) => {
         if (!data) return
         my.data = data
         batch(build)

@@ -84,6 +84,14 @@ namespace Moonfin.Xbox
             }
         }
 
+        // How many of the display's pixels each unit of a page this wide gets. The page keeps
+        // its size when the output goes to 4K.
+        public static int PixelsPerUnit(double pageWidth)
+        {
+            HdmiDisplayMode current = HdmiDisplayInformation.GetForCurrentView()?.GetCurrentDisplayMode();
+            return current == null ? 1 : Math.Max(1, (int)Math.Round(current.ResolutionWidthInRawPixels / pageWidth));
+        }
+
         // Back to the mode the console was in, if this app took it out of it.
         public static async Task<bool> RestoreAsync()
         {

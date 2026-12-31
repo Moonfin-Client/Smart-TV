@@ -8,12 +8,12 @@ import { displayRatingLikes, personalRatingOf, starRatingLabel } from '../../../
 import { isSiloServer } from '../../../utils/siloUrls.js'
 import { offersFavorite, offersRating } from '../personFavorite.js'
 
-export const ratingIcon = (style, ud) => {
+const ratingIcon = (style, ud) => {
   if (style !== 'thumbs') return style === 'numeric' ? 'rating_numbers' : 'rating_star'
   return displayRatingLikes(ud) === false ? 'rating_thumbDown' : 'rating_thumbUp'
 }
 
-export const ratingLabel = (style, ud, intervals) => {
+const ratingLabel = (style, ud, intervals) => {
   const rating = personalRatingOf(ud)
   if (style === 'thumbs') {
     const likes = displayRatingLikes(ud)
