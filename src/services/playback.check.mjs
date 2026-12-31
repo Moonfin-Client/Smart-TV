@@ -284,6 +284,11 @@ const after = async (Id, step) => (await playback.getNextEpisode({ Id, Type: 'Ep
 assert.equal(await after('sp1'), 'e2')
 assert.equal(await after('sp2', -1), 'e2')
 assert.equal(await after('sp3'), 'e3')
+// A regular episode can carry the same field, and still plays on in its own season.
+const s2e1 = { Id: 's2e1', AirsAfterSeasonNumber: 1 }
+state.episodes.s1.push(s2e1)
+state.episodes.s2 = [s2e1, { Id: 's2e2' }]
+assert.equal((await playback.getNextEpisode({ Id: 's2e1', Type: 'Episode', SeriesId: 'show', SeasonId: 's2', ParentIndexNumber: 2 }))?.Id, 's2e2')
 // A failed read of the aired season still leaves the special's own season.
 state.failSeason = 's1'
 assert.equal(await after('sp1'), 'sp2')

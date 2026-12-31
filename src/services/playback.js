@@ -1357,7 +1357,7 @@ export const getNextEpisode = async (item, step = 1) => {
 		// A server showing specials within seasons lists a special in the season it aired in, so it plays on from there.
 		const self = episodes.find((ep) => String(ep.Id) === String(item.Id));
 		const airedIn = self?.AirsAfterSeasonNumber ?? self?.AirsBeforeSeasonNumber;
-		if (airedIn != null) {
+		if (item.ParentIndexNumber === 0 && airedIn != null) {
 			try {
 				seasons = (await api.getSeasons(item.SeriesId)).Items;
 				const aired = seasons.find((s) => s.IndexNumber === airedIn);
