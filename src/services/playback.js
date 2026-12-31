@@ -595,12 +595,17 @@ export const getPlaybackInfo = async (itemId, options = {}) => {
 	// so their index goes through and the server burns them in, and so does PGS with its rendering turned off.
 	const itemSources = options.item?.MediaSources;
 	const chosenSource = itemSources?.find((s) => s.Id === options.mediaSourceId);
+	// The version the server answered with for this item comes before the item's own streams, which are its first
+	// version's: a burn-in retry names only the track, and another version can hold a different one at that index.
+	// Another item's session says nothing about this one's tracks.
+	const playingSource = playing && (!options.mediaSourceId || options.mediaSourceId === playing.mediaSourceId)
+		? playing.mediaSource : null;
 	const requestedSubStream = findSubtitleStreamByIndex(
 		requestedSubtitleStreamIndex,
 		options.mediaSource?.MediaStreams,
 		chosenSource?.MediaStreams,
-		options.item?.MediaStreams,
-		currentSession?.mediaSource?.MediaStreams
+		playingSource?.MediaStreams,
+		options.item?.MediaStreams
 	);
 	// Plex can't hand a bitmap track out on its own, so it burns one in whenever the TV can't read it from the file.
 	const subtitleIsPgs = serverType !== 'plex' && storedSettings.enablePgsRendering !== false &&
@@ -623,11 +628,12 @@ export const getPlaybackInfo = async (itemId, options = {}) => {
 	// Burning a subtitle in means encoding the video, and a transcoding profile that only offers
 	// AV1 would ask for an AV1 encode most servers can't do, so it sits those requests out. It sits
 	// out a fallback from AV1 the TV refused too, since the server would only copy that AV1 into it.
-	// ASS is burned in as well when its direct play is off, since the device profile leaves it out then. Silo is the
-	// exception: it hands ASS out as a file of its own whatever the setting.
+	// Jellyfin and Emby burn ASS in as well when its direct play is off, since the device profile leaves it out then.
+	// Silo hands ASS out as a file of its own whatever the setting, and Plex decides for itself.
 	const refusedAv1 = directRefused &&
 		(playing?.mediaSource || chosenSource)?.MediaStreams?.some((s) => s.Type === 'Video' && s.Codec === 'av1');
-	const burnsAss = serverType !== 'silo' && storedSettings.assDirectPlay === false && isAssSubtitleCodec(requestedSubStream?.Codec);
+	const burnsAss = (serverType === 'jellyfin' || serverType === 'emby') && storedSettings.assDirectPlay === false &&
+		isAssSubtitleCodec(requestedSubStream?.Codec);
 	if (refusedAv1 || (requestedSubStream && subtitleStreamIndex >= 0 &&
 			(isBurnInSubtitleCodec(requestedSubStream.Codec) || isPgsSubtitleCodec(requestedSubStream.Codec) || burnsAss))) {
 		deviceProfile = {...deviceProfile, TranscodingProfiles: deviceProfile.TranscodingProfiles?.filter((p) => p.VideoCodec !== 'av1')};

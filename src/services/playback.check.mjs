@@ -192,7 +192,21 @@ assert.deepEqual(offered(), ['hevc,h264'])
 state.type = 'silo'
 await movie(withAss)
 assert.deepEqual(offered(), ['hevc,h264', 'av1'])
+// Plex decides for itself whether it burns a track in, so the profile stays there too.
+state.type = 'plex'
+await movie(withAss)
+assert.deepEqual(offered(), ['hevc,h264', 'av1'])
 state.type = 'jellyfin'
+// Another title's session says nothing about this one's tracks.
+await movie()
+await playback.getPlaybackInfo('other', { deviceProfile: profile, subtitleStreamIndex: 2 })
+assert.deepEqual(offered(), ['hevc,h264', 'av1'])
+// A burn-in retry names only the track. The version the server answered with holds it, while the item's own
+// streams are its first version's and can have another track at that index.
+const versions = { Id: 'movie', MediaStreams: [{ Type: 'Video', Codec: 'h264' }, { Type: 'Subtitle', Codec: 'srt', Index: 2 }] }
+await movie({ item: versions })
+await movie({ item: versions, subtitleStreamIndex: 2 })
+assert.deepEqual(offered(), ['hevc,h264'])
 state.settings = null
 
 // A PGS track with a file of its own. Emby's address for it answers with an empty file, so it's asked for as .sup.
