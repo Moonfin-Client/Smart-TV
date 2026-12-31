@@ -1622,6 +1622,10 @@ export const createPlexApi = ({getBaseUrl, getToken, getUserId, getDeviceInfo, g
 			return createdItem('/playlists', {type, title: name, smart: 0, uri: itemIds.length ? await itemsUri(itemIds) : undefined});
 		},
 
+		renamePlaylist: (playlistId, name) => send(`/playlists/${playlistId}`, {method: 'PUT', query: {title: name}}),
+
+		deletePlaylist: (playlistId) => send(`/playlists/${playlistId}`, {method: 'DELETE'}),
+
 		addToPlaylist: async (playlistId, itemIds) => send(`/playlists/${playlistId}/items`, {method: 'PUT', query: {uri: await itemsUri(itemIds)}}),
 
 		removeFromPlaylist: async (playlistId, entryIds) => {

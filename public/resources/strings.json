@@ -3511,5 +3511,12 @@
     "Still searching {sources}": "Still searching {sources}",
     "Go to Season": "Go to Season",
     "Hide settings": "Hide settings",
-    "Show settings": "Show settings"
+    "Show settings": "Show settings",
+    "Rename Playlist": "Rename Playlist",
+    "Delete Playlist": "Delete Playlist",
+    "Delete this playlist from the server?": "Delete this playlist from the server?",
+    "Failed to delete playlist": "Failed to delete playlist",
+    "Failed to rename playlist": "Failed to rename playlist",
+    "Item deleted": "Item deleted",
+    "You do not have permission to do that": "You do not have permission to do that"
 }

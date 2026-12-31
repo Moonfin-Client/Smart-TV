@@ -1106,6 +1106,8 @@ export default function Library(props) {
   const hold = menuHold(
     () => (props.preview || !gridCard() ? null : gridCard().raw || null),
     () => gridCard() && openItem(gridCard().raw),
+    null,
+    { onStructuralChange: () => reload() },
   )
   const onChromeSelect = (id, c) => {
     if (id === 'home') return goHome()

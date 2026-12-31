@@ -502,6 +502,17 @@ const createPlaylistVia = (send, type, userId) => (name, itemIds = []) => send('
 		: {Name: name, Ids: itemIds, UserId: userId(), IsPublic: false}
 });
 
+// Emby has no playlist update endpoint, so renaming sends the full item back to /Items/{id}.
+const renamePlaylistVia = (send, type, getItemFn) => async (playlistId, name) => {
+	if (type() === 'emby') {
+		const item = await getItemFn(playlistId);
+		return send(`/Items/${playlistId}`, {method: 'POST', body: {...item, Name: name}});
+	}
+	return send(`/Playlists/${playlistId}`, {method: 'POST', body: {Name: name}});
+};
+
+const deletePlaylistVia = (send) => (playlistId) => send(`/Items/${playlistId}`, {method: 'DELETE'});
+
 // The casing the remote search endpoint wants in its path.
 const REMOTE_SEARCH_TYPES = {
 	movie: 'Movie',
@@ -1038,6 +1049,10 @@ export const api = {
 
 	createPlaylist: createPlaylistVia(request, () => serverType, () => currentUser),
 
+	renamePlaylist: renamePlaylistVia(request, () => serverType, (id) => api.getItem(id)),
+
+	deletePlaylist: deletePlaylistVia(request),
+
 	addToPlaylist: (playlistId, itemIds) =>
 		request(`/Playlists/${playlistId}/Items?Ids=${itemIds.join(',')}`, {
 			method: 'POST'
@@ -1452,6 +1467,14 @@ export const createApiForServer = (serverUrl, token, userId, serverTypeOverride 
 			serverRequest(`${serverUserRoutes.items()}IncludeItemTypes=Playlist&Recursive=true&SortBy=${sortBy}&SortOrder=${sortOrder}`),
 
 		createPlaylist: createPlaylistVia(serverRequest, () => serverTypeOverride, () => userId),
+
+		renamePlaylist: renamePlaylistVia(
+			serverRequest,
+			() => serverTypeOverride,
+			(id) => serverRequest(serverUserRoutes.item(id))
+		),
+
+		deletePlaylist: deletePlaylistVia(serverRequest),
 
 		addToPlaylist: (playlistId, itemIds) =>
 			serverRequest(`/Playlists/${playlistId}/Items?Ids=${itemIds.join(',')}`, {

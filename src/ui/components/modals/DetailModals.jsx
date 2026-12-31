@@ -16,7 +16,7 @@ import { OverNav } from '../../layers.jsx'
 import { openNativeInput, usesNativeKeyboard } from '../account/nativeInput.js'
 import { pollForSubtitleAppearance, remoteSubtitleNotAppearedMessage, subtitleDownloadLanguages, toSubtitleLanguage } from './remoteSubtitleUtils.js'
 import { itemMenuActions, mayManageCollections, MEDIA_TYPES } from './itemMenuActions.js'
-import { api, getServerType, getServerUrl, getUserId } from '../../../services/jellyfinApi.js'
+import { api, createApiForServer, getServerType, getServerUrl, getUserId } from '../../../services/jellyfinApi.js'
 import * as seerrApi from '../../../services/seerrApi.js'
 import {
   canonicalServerKey,
@@ -271,7 +271,9 @@ export default function DetailModals(props) {
         // Identify matches a whole show, so an episode or a season hands over its series.
         const tvChild = (item.Type === 'Episode' || item.Type === 'Season') && item.SeriesId
         h.openIdentify(tvChild ? { Id: item.SeriesId, Type: 'Series', Name: item.SeriesName, ProductionYear: null } : item)
-      } else if (id === 'changeArtwork') h.openArtwork(item)
+      } else if (id === 'renamePlaylist') openRenamePlaylist(item, ctx)
+      else if (id === 'changeArtwork') h.openArtwork(item, item.Type === 'Playlist' ? ctx.onStructuralChange : null)
+      else if (id === 'deletePlaylist') confirmDeletePlaylist(item, ctx)
       else if (id === 'goToSeries') router.to(`/details/${item.SeriesId}`)
       else if (id === 'goToSeason') router.to(`/details/${item.SeasonId}`, detailsData(item))
     } catch (e) {
@@ -680,7 +682,81 @@ export default function DetailModals(props) {
     })
   }
 
-  h.openArtwork = (item) => raise('artwork', { item })
+  const clientFor = (item) =>
+    item && item._serverUrl && item._serverAccessToken
+      ? createApiForServer(item._serverUrl, item._serverAccessToken, item._serverUserId, item._serverType)
+      : api
+
+  const openRenamePlaylist = (item, ctx) => {
+    const initialName = item.Name || ''
+    let value = initialName
+    const spec = () => ({
+      kind: 'list', form: 'create', initial: 'input', value,
+      title: $L('Rename Playlist'),
+      placeholder: $L('Playlist name'),
+      buttons: [
+        { id: 'save', label: $L('Save'), primary: true, disabled: !value.trim() || value.trim() === initialName },
+        { id: 'cancel', label: $L('Cancel') },
+      ],
+    })
+    const submit = async () => {
+      const trimmed = value.trim()
+      if (!trimmed || trimmed === initialName) return
+      close()
+      try {
+        await clientFor(item).renamePlaylist(item.Id, trimmed)
+        notifyItemAddedToPlaylist(canonicalServerKey(item, { serverUrl: getServerUrl(), userId: getUserId() }))
+        browseRefresh({ libraries: true })
+        if (ctx && ctx.onStructuralChange) ctx.onStructuralChange()
+      } catch (e) {
+        const status = e && (e.status || (e.response && e.response.status))
+        toast(status === 401 || status === 403 ? $L('You do not have permission to do that') : $L('Failed to rename playlist'))
+      }
+    }
+    show('dialog', {
+      dialog: spec(),
+      onBack: close,
+      onPick: (id) => {
+        if (id === 'cancel') return close()
+        if (id === 'save') return submit()
+        if (id !== 'input') return
+        typeName(
+          spec(),
+          (text) => {
+            value = String(text || '')
+            setDialog(spec())
+          },
+          (submitted) => submitted && submit(),
+        )
+      },
+    })
+  }
+
+  const confirmDeletePlaylist = (item, ctx) => {
+    show('dialog', {
+      dialog: {
+        kind: 'confirm', title: $L('Delete Playlist'), initial: 'cancel', toggle: true,
+        message: $L('Delete this playlist from the server?'),
+        buttons: [{ id: 'cancel', label: $L('Cancel') }, { id: 'delete', label: $L('Delete'), danger: true }],
+      },
+      onPick: async (id) => {
+        close()
+        if (id !== 'delete') return
+        try {
+          await clientFor(item).deletePlaylist(item.Id)
+          notifyItemAddedToPlaylist(canonicalServerKey(item, { serverUrl: getServerUrl(), userId: getUserId() }))
+          browseRefresh({ libraries: true })
+          if (ctx && ctx.onStructuralChange) ctx.onStructuralChange()
+          toast($L('Item deleted'))
+        } catch (e) {
+          const status = e && (e.status || (e.response && e.response.status))
+          toast(status === 401 || status === 403 ? $L('You do not have permission to do that') : $L('Failed to delete playlist'))
+        }
+      },
+    })
+  }
+
+  h.openArtwork = (item, onStructuralChange) => raise('artwork', { item, onStructuralChange })
   h.openIdentify = (item) => raise('identify', { item })
 
   // The buttons a capped row folds behind More Actions.
@@ -866,8 +942,16 @@ export default function DetailModals(props) {
           item={a().item}
           tokens={props.tokens}
           onArtworkClose={(changed) => {
+            const artItem = a().item
+            const onStructuralChange = a().onStructuralChange
             close()
-            if (changed && p.onItemRefreshed) p.onItemRefreshed()
+            if (changed) {
+              if (artItem && artItem.Type === 'Playlist') {
+                browseRefresh({ libraries: true })
+                if (onStructuralChange) onStructuralChange()
+              }
+              if (p.onItemRefreshed) p.onItemRefreshed()
+            }
           }}
         />
       </Match>
