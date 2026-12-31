@@ -597,9 +597,10 @@ export const getPlaybackInfo = async (itemId, options = {}) => {
 	const chosenSource = itemSources?.find((s) => s.Id === options.mediaSourceId);
 	// The version the server answered with for this item comes before the item's own streams, which are its first
 	// version's: a burn-in retry names only the track, and another version can hold a different one at that index.
-	// Another item's session says nothing about this one's tracks.
-	const playingSource = playing && (!options.mediaSourceId || options.mediaSourceId === playing.mediaSourceId)
-		? playing.mediaSource : null;
+	// It counts when this request asks for that version, or asks again what got it, since the server can answer with
+	// another version than the one asked for. Another version, or another item's session, says nothing about these tracks.
+	const playingSource = playing && (!options.mediaSourceId || options.mediaSourceId === playing.mediaSourceId ||
+		options.mediaSourceId === playing.askedMediaSourceId) ? playing.mediaSource : null;
 	const requestedSubStream = findSubtitleStreamByIndex(
 		requestedSubtitleStreamIndex,
 		options.mediaSource?.MediaStreams,
@@ -929,6 +930,7 @@ export const getPlaybackInfo = async (itemId, options = {}) => {
 		itemId,
 		playSessionId: playbackInfo.PlaySessionId,
 		mediaSourceId: mediaSource.Id,
+		askedMediaSourceId: options.mediaSourceId || null,
 		liveStreamId: mediaSource.LiveStreamId || null,
 		mediaSource,
 		playMethod,

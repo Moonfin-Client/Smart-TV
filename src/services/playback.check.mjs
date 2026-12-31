@@ -207,6 +207,14 @@ const versions = { Id: 'movie', MediaStreams: [{ Type: 'Video', Codec: 'h264' },
 await movie({ item: versions })
 await movie({ item: versions, subtitleStreamIndex: 2 })
 assert.deepEqual(offered(), ['hevc,h264'])
+// The same holds when the server answered with another version than the one asked for: the retry asks the same again.
+// A different version asked for is another file, whose tracks the playing one says nothing about.
+const placeholder = { Id: 'movie', MediaSources: [{ Id: 'listed' }] }
+await movie({ item: placeholder, mediaSourceId: 'listed' })
+await movie({ item: placeholder, mediaSourceId: 'listed', subtitleStreamIndex: 2 })
+assert.deepEqual(offered(), ['hevc,h264'])
+await movie({ item: placeholder, mediaSourceId: 'other', subtitleStreamIndex: 2 })
+assert.deepEqual(offered(), ['hevc,h264', 'av1'])
 state.settings = null
 
 // A PGS track with a file of its own. Emby's address for it answers with an empty file, so it's asked for as .sup.
