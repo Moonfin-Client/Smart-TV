@@ -66,7 +66,7 @@ import {
 // onLibraryPhotoCount, and gets { loadMore, focusItem } through ref.
 const PAGE = 150
 const FIELDS = 'SortName,OriginalTitle,ProductionYear,ImageTags,OfficialRating,CommunityRating,CriticRating,RunTimeTicks,ProviderIds,UserData,Genres,Studios,CanDelete'
-const FOLDER_FIELDS = 'PrimaryImageAspectRatio,SortName,OriginalTitle,Path,ChildCount,MediaSourceCount,ProductionYear,ImageTags,OfficialRating,CommunityRating,CriticRating,RunTimeTicks,UserData'
+const FOLDER_FIELDS = 'PrimaryImageAspectRatio,SortName,OriginalTitle,Path,ChildCount,MediaSourceCount,ProductionYear,ImageTags,OfficialRating,CommunityRating,CriticRating,RunTimeTicks,UserData,CanDelete'
 const FOCUS_SETTLE_MS = 150
 // A merged library orders the servers' pages by the dates the sort reads and searches the original titles.
 const MERGED_FIELDS = ',DateCreated,DateLastMediaAdded,PremiereDate'
