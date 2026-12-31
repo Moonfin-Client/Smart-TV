@@ -204,10 +204,11 @@ export default function DetailModals(props) {
       if (i >= 0) list.setCur(i)
     }
     if (!isExternalItem(item) && MEDIA_TYPES.indexOf(item.Type) >= 0) {
-      getPlaylistsContaining(item, api, mctx)
+      const targetApi = clientFor(item)
+      getPlaylistsContaining(item, targetApi, mctx)
         .then((playlists) => refresh({ playlists }))
         .catch(() => {})
-      getCollectionsContaining(item, api, { ...mctx, canManageCollections })
+      getCollectionsContaining(item, targetApi, { ...mctx, canManageCollections })
         .then((collections) => refresh({ collections }))
         .catch(() => {})
     }

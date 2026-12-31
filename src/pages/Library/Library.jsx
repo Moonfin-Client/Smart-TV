@@ -282,10 +282,12 @@ export default function Library(props) {
     my.seen = {}
     my.items = []
     my.group = null
+    my.rowFocus = 0
     my.landing = landing !== false
     batch(() => {
       st.loading = true
       st.focusedItem = null
+      st.rowsY = 0
       layout()
       redraw()
     })
