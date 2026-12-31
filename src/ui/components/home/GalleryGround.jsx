@@ -1,5 +1,6 @@
 import { Index, Show, createMemo } from 'solid-js'
 import { over, rgbA, toNum } from './barKit.js'
+import { useRunOut } from '../previews/Scenery.jsx'
 
 // The Gallery's page: the theme background under a radial glow in the slide's genre color. While a
 // trailer plays in the active panel, the ground leaves that panel's rounded rect clear for the video
@@ -16,12 +17,14 @@ export default function GalleryGround(props) {
   const bg = () => props.bg || '#000000ff'
   const glow = () => props.glow || '74, 90, 120'
   const hole = createMemo(() => (props.hw > 0 ? { x: props.hx, y: props.hy, w: props.hw, h: props.hh, r: props.hr || 0 } : null))
+  const runOut = useRunOut()
+  const whole = createMemo(() => runOut({ w: 1920, h: 1080 }))
   const gradient = createMemo(() => ({
     colors: STOPS.map((d) => toNum(colorAt(bg(), glow(), d))),
     stops: STOPS,
     w: R,
     h: R,
-    pivot: [CX / 1920, CY / 1080],
+    pivot: [(CX - whole().x) / whole().w, (CY - whole().y) / whole().h],
   }))
   // Four bands around the hole, plus a corner piece at each of its rounded corners. The bands clip
   // on whole pixels, so their edges are rounded into the hole and no seam of video shows between.
@@ -55,7 +58,7 @@ export default function GalleryGround(props) {
     <view width={1920} height={1080}>
       <view>
         <Show when={!hole()}>
-          <view width={1920} height={1080} color="#ffffffff" radialGradient={gradient()} />
+          <view x={whole().x} y={whole().y} width={whole().w} height={whole().h} color="#ffffffff" radialGradient={gradient()} />
         </Show>
       </view>
       <view>

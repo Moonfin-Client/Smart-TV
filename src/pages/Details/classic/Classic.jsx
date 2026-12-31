@@ -5,6 +5,7 @@ import SeerrStatusDownloads, { downloadsLayout } from '../../../ui/components/se
 import { byKey } from '../../../ui/components/details/keyed.js'
 import { displayFont, displaySpacing, fontFor, hasDisplayFace, themeSpacing, uiFont } from '../../../ui/text.js'
 import { glowShadow, theme, sideNavRoom, navOnLeft } from '../../../ui/theme.js'
+import Scenery, { Scrim } from '../../../ui/components/previews/Scenery.jsx'
 import { focusNav } from '../../../app/focus.js'
 import { scrimSrc } from '../../../utils/scrimImage.js'
 import { backdropBlur, createBlur } from '../stage/page.jsx'
@@ -548,16 +549,10 @@ export default function Classic(props) {
         return true
       }}
     >
-      <view alpha={painted() ? 1 : 0} width={1920} height={1080} color={theme().page} />
-      <view
-        alpha={backdrop() ? 1 : 0}
-        width={1920}
-        height={810}
-        src={backdrop() || undefined}
-        textureOptions={{ resizeMode: { type: 'cover', clipX: 0.5, clipY: 0 } }}
-      />
+      <Scenery alpha={painted() ? 1 : 0} color={theme().page} />
+      <Scenery alpha={backdrop() ? 1 : 0} height={810} src={backdrop()} textureOptions={{ resizeMode: { type: 'cover', clipX: 0.5, clipY: 0 } }} />
       <view alpha={person() ? 1 : 0} width={1920} height={1080} color="#ffffffff" linearGradient={PERSON_WASH} />
-      <view alpha={scrim() ? 1 : 0} width={1920} height={1080} src={scrim() || undefined} />
+      <Scrim src={scrim()} />
       <view alpha={randomBg() ? 0.4 : 0} width={1920} height={1080} src={randomBg() || undefined} textureOptions={{ resizeMode: { type: 'cover' } }} />
 
       <view transition={SCROLL} y={-scroll()} alpha={painted() && !props.held ? 1 : 0} width={1920} height={contentH()}>

@@ -10,7 +10,7 @@ import { dirname, join } from 'node:path'
 const src = join(dirname(fileURLToPath(import.meta.url)), '..')
 const STUBS = {
   'services/jellyfinApi.js': `const log = (globalThis.__log = [])
-    const state = (globalThis.__state = { type: 'jellyfin', stream: 'a', plays: 0, failStop: false })
+    const state = (globalThis.__state = { type: 'jellyfin', stream: 'a', plays: 0, failStop: false, toShell: [] })
     const report = (kind) => async (data) => {
       log.push([kind, data.LiveStreamId ?? null])
       if (kind === 'stop' && state.failStop) throw new Error('offline')
@@ -18,6 +18,7 @@ const STUBS = {
     export const api = {
       getPlaybackInfo: async (_id, body) => {
         state.profile = body.DeviceProfile
+        state.direct = body.EnableDirectPlay
         return { PlaySessionId: 'p' + ++state.plays, MediaSources: [
           { Id: 'm', LiveStreamId: state.stream, SupportsDirectPlay: true, Container: 'ts', MediaStreams: state.streams || [] }] }
       },
@@ -30,6 +31,7 @@ const STUBS = {
         if (seasonId === state.failSeason) throw new Error('offline')
         return { Items: state.episodes[seasonId] }
       },
+      stopActiveEncodings: async () => {},
     }
     export const createApiForServer = () => api
     export const getServerType = () => state.type
@@ -46,17 +48,18 @@ const STUBS = {
     export const isAudioStreamPlayable = () => true
     export const isVideoAudioPlayable = () => true
     export const canRenderEmbeddedPgsInBand = () => false
-    export const rendersSubtitleInHost = () => false`,
-  'services/storage.js': `export const getFromStorage = async () => null`,
+    export const rendersSubtitleInHost = () => globalThis.__state.drawsInHost === true`,
+  'services/storage.js': `export const getFromStorage = async () => globalThis.__state.settings || null`,
   'services/serverLogger.js': `export const serverLogger = { playback() {} }`,
   'services/systemVolume.js': `export const getVolumeState = async () => null
     export const lastVolumeState = () => null`,
-  'services/shellBridge.js': `export const loadShellBridge = async () => null`,
+  'services/shellBridge.js': `export const loadShellBridge = async () => ({ postToShell: (type, payload) => globalThis.__state.toShell.push([type, payload]) })`,
   'services/linkBitrate.js': `export const linkBitrate = async () => null`,
   'services/secureFetch.js': `export const corsFreeFetch = async () => null`,
   'services/siloSession.js': `export const siloServerKey = (u) => u`,
   'services/siloPlayback.js': `export const siloEndedOnServer = () => new Error('ended')`,
-  'platform.js': `export const isTizen = () => false`,
+  'platform.js': `export const isTizen = () => globalThis.__state.tizen === true
+    export const isVega = () => globalThis.__state.vega === true`,
 }
 registerHooks({
   resolve(spec, ctx, next) {
@@ -123,6 +126,21 @@ await playback.reportProgress(6)
 await playback.reportStop(7)
 assert.deepEqual(taken(), [['start', 'a'], ['start', null], ['progress', null], ['stop', null]])
 
+// Fire TV's shell sends that stop, and only once.
+await open()
+await playback.reportStart(0)
+state.vega = true
+state.toShell.length = 0
+playback.reportBackgroundStop(9)
+await playback.reportStop(10)
+state.vega = false
+const [[, handed], ...more] = state.toShell.filter(([type]) => type === 'PLAYBACK_STOP')
+assert.match(handed.stopUrl, /\/Sessions\/Playing\/Stopped\?/)
+assert.equal(JSON.parse(handed.body).PositionTicks, 9)
+assert.deepEqual(more, [])
+assert.equal(beacons.length, 1)
+assert.deepEqual(taken(), [['start', 'a']])
+
 // A stop that failed may still have reached the server, so there's no close after it.
 await open()
 await playback.reportStart(0)
@@ -165,6 +183,35 @@ state.streams = [{ Type: 'Video', Codec: 'hevc' }]
 await movie()
 await movie({ directRefused: true })
 assert.deepEqual(offered(), ['hevc,h264', 'av1'])
+
+// A PGS track with a file of its own. Emby's address for it answers with an empty file, so it's asked for as .sup.
+// Silo burns one in only when it isn't drawn here.
+const pgsTrack = async (type) => {
+  state.type = type
+  state.streams = [{ Type: 'Subtitle', Codec: 'PGSSUB', Index: 3, DeliveryMethod: 'External', DeliveryUrl: '/Videos/m/Subtitles/3/0/Stream.pgssub?k=1' }]
+  const { subtitleStreams: [track] } = await movie()
+  return [track.deliveryUrl.split('/').pop(), track.isBurnIn]
+}
+assert.deepEqual(await pgsTrack('emby'), ['Stream.sup?k=1', false])
+assert.deepEqual(await pgsTrack('jellyfin'), ['Stream.pgssub?k=1', false])
+assert.deepEqual(await pgsTrack('silo'), ['Stream.pgssub?k=1', false])
+state.settings = { enablePgsRendering: false }
+assert.deepEqual(await pgsTrack('silo'), ['Stream.pgssub?k=1', true])
+state.settings = null
+
+// Plex can't hand out a DVD track, which it calls vobsub. A player that draws it from the file keeps the direct play,
+// and everywhere else, Tizen included, Plex burns it in.
+state.type = 'plex'
+state.streams = [{ Type: 'Subtitle', Codec: 'vobsub', Index: 3 }]
+const dvdTrack = async (tv) => {
+  Object.assign(state, tv)
+  const { subtitleStreams: [track] } = await playback.getPlaybackInfo('dvd', { mediaSource: { Id: 'm', MediaStreams: state.streams }, subtitleStreamIndex: 3 })
+  Object.assign(state, { tizen: false, drawsInHost: false })
+  return [state.direct, track.isBurnIn]
+}
+assert.deepEqual(await dvdTrack({ drawsInHost: true }), [true, false])
+assert.deepEqual(await dvdTrack({ tizen: true }), [false, true])
+assert.deepEqual(await dvdTrack({}), [false, true])
 
 // Text subtitles come from the server's .js conversion. An Emby-compatible server that sends the file as
 // it is, or can't convert at all, still gets its cues read from the SRT.

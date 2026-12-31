@@ -43,10 +43,12 @@ import * as serverSocket from '../../services/serverSocket.js'
 import serverLogger from '../../services/serverLogger.js'
 import {
   initVideo,
+  chooseHostPlayer,
   getHostAudioOutput,
   getHostDisplay,
   leavesPlayerInBackground,
   notePlaybackError,
+  playsHlsInHost,
   registerAppStateObserver,
   setupVisibilityHandler,
 } from '../../services/video.js'
@@ -59,6 +61,8 @@ import { stop as stopAudio } from '../../state/audioPlayer.js'
 import * as settings from '../../state/settings.js'
 import { getStore, toast } from '../../state/store.js'
 import { browseRefresh } from '../../state/browseCache.js'
+import { closePlayback, playbackClosing, resumePatch, WATCHED } from '../../state/playbackClose.js'
+import * as userDataSync from '../../services/userDataSync.js'
 import { router } from '../../app/router.js'
 import { getPlatform, isRoku, isVega } from '../../platform.js'
 import { applyResumeRewind, skipBackSeconds, skipForwardSeconds, zoomInternalFromSetting, zoomSettingFromInternal } from '../../utils/playbackTuning.js'
@@ -146,6 +150,9 @@ const ASS_READY_WAIT = 15000
 const ASS_FETCH_INDICATOR_LIMIT = 180000
 // A subtitle the server answers right away doesn't flash the indicator.
 const FETCH_SHOW_DELAY_MS = 500
+// The share of the screen's height the controls take up at the bottom.
+const CONTROLS_SHARE = 218 / 1080
+const KIDS_CONTROLS_SHARE = 410 / 1080
 // The modals the remote's Subtitles button owns.
 const SUBTITLE_KINDS = ['subs', 'subSlot', 'secSubs', 'download', 'subOffset', 'secOffset', 'secAppearance', 'subSettings', 'subSync']
 // Each modal over the player, with the component that draws it.
@@ -535,6 +542,8 @@ export default function Player(props) {
     const tizen = getPlatform() === 'tizen'
     const PM = playback.PlayMethod
     try {
+      // The player before this one may still be stopping, and its stream (a tuner, say) has to be free first.
+      await playbackClosing()
       const read = await apiOf(props.server).getItem(itemId)
       const item = props.server ? { ...read, ...props.server } : read
       if (mine !== my.startGen || gone) return
@@ -561,7 +570,8 @@ export default function Player(props) {
       // A growing recording's playlist opens at its newest part, so it's taken back to where it should start once
       // it plays. A seek sooner doesn't hold on webOS.
       my.growStart = my.growing ? startTicks / TICKS : null
-      const directAllowed = !my.forceTranscode && !st.preferTranscode
+      // A channel's retry skips the direct routes the TV has already refused.
+      const directAllowed = !my.forceTranscode && !(s.isLive && my.triedTranscode) && !st.preferTranscode
       let opts = {
         item,
         startPositionTicks: startTicks,
@@ -621,12 +631,13 @@ export default function Player(props) {
       // A remux or transcode carries only the track the server built it around, and a codec the server converts
       // can't be switched to in the player either, so those are asked of the server. Direct play switches in the
       // player, apart from the Fire TV WebView, which has no audioTracks.
+      const noTrackList = isVega() && !((playback.getCurrentSession() || {}).capabilities || {}).selectsAnyAudioTrack
       let negotiated = false
       if (
         picks.audioStreamIndex == null &&
         autoAudio &&
         !s.isLive &&
-        (info.playMethod !== PM.DirectPlay || transcodesAudioCodec(st, autoAudio.codec) || (!tizen && isVega())) &&
+        (info.playMethod !== PM.DirectPlay || transcodesAudioCodec(st, autoAudio.codec) || noTrackList) &&
         autoAudio.index !== info.selectedAudioStreamIndex
       ) {
         try {
@@ -772,7 +783,7 @@ export default function Player(props) {
       my.nativeSub = !!(tizen && choice && choice.isEmbeddedNative && info.playMethod !== PM.Transcode)
       // Wait for ASS/SSA: the track's renderer gets up to 15 s before the stream starts, so the first lines aren't
       // missed.
-      if (choice && my.burnIn == null && !my.nativeSub && choice.isAss && bitmapSubs.canDrawAss() && st.waitForAssSubtitles) {
+      if (choice && my.burnIn == null && !my.nativeSub && !choice.hostRendered && choice.isAss && bitmapSubs.canDrawAss() && st.waitForAssSubtitles) {
         await selectSubtitle(choice.index, true)
         await bitmapSubs.ready(ASS_READY_WAIT, () => mine === my.startGen && !gone)
         if (mine !== my.startGen || gone) return
@@ -905,7 +916,12 @@ export default function Player(props) {
       audioStreams: (info.audioStreams || []).map(describeAudioStream),
       subtitleStreams: (info.subtitleStreams || []).map(describeSubtitleStream),
     })
+    chooseHostPlayer(session)
     engine.setZoom(s.zoomMode, my.aspect)
+    // A host that draws the tracks itself reads them where this stream has them.
+    const hostTrack = (index) => playback.getHostSubtitle((info.subtitleStreams || []).find((x) => x.index === index))
+    engine.showHostSubtitle(hostTrack(my.subIndex))
+    engine.showSecondHostSubtitle(hostTrack(my.secIndex))
     await engine.open({
       url: info.url,
       mimeType: info.mimeType,
@@ -1655,6 +1671,10 @@ export default function Player(props) {
     s.secSize = st.secondarySubtitleSize > 0 ? st.secondarySubtitleSize : s.subSize
     drawSubs()
     bitmapSubs.setFontScale(getAssFontScale(st))
+    layOutHostSubtitles()
+  }
+  function layOutHostSubtitles() {
+    engine.setHostSubtitles({ settings: subStyle(), secondOn: s.secOn, delays: [my.subDelay, my.secDelay] })
   }
   // Both tracks' lines are one picture, drawn again when a line or the look changes. They stay
   // put under the controls while those show.
@@ -1701,6 +1721,7 @@ export default function Player(props) {
     my.secIndex = null
     my.secEvents = null
     s.secCue = ''
+    engine.showSecondHostSubtitle(null)
     if (s.secOn) {
       s.secOn = false
       applySubtitleStyle()
@@ -1712,6 +1733,13 @@ export default function Player(props) {
     my.secIndex = stream.index
     my.secEvents = null
     s.secCue = ''
+    const source = playback.getHostSubtitle(stream)
+    if (source) {
+      engine.showSecondHostSubtitle(source)
+      s.secOn = true
+      applySubtitleStyle()
+      return
+    }
     trackFetch(playback.fetchSubtitleData(stream)).then((data) => {
       if (gen !== my.secGen) return
       my.secEvents = (data && data.TrackEvents) || null
@@ -1765,14 +1793,27 @@ export default function Player(props) {
       my.subDelay = seconds
       updateCue(my.pos)
     } else setSecondaryDelay(seconds)
+    layOutHostSubtitles()
     s.offsetShown = s.panel === 'subOffset' ? my.subDelay : my.secDelay
     updateOffsetTimeline()
   }
   // The strip's timeline follows the playhead while it's open.
   function updateOffsetTimeline() {
     // An ASS track drawn by libass has no cues of its own, so its timeline reads the script's lines.
-    if (s.panel === 'subOffset') s.offsetTimeline = buildSubtitleTimeline(my.cues || bitmapSubs.assEvents(), my.pos, my.subDelay)
-    else if (s.panel === 'secOffset') s.offsetTimeline = buildSubtitleTimeline(my.secEvents, my.pos, my.secDelay)
+    if (s.panel === 'subOffset') s.offsetTimeline = buildSubtitleTimeline(my.cues || bitmapSubs.assEvents() || my.hostCues, my.pos, my.subDelay)
+    else if (s.panel === 'secOffset') s.offsetTimeline = buildSubtitleTimeline(my.secEvents || my.hostCues, my.pos, my.secDelay)
+  }
+  // The lines of a track the host draws are only needed for the strip, so they're fetched once it opens.
+  async function loadHostCues(kind) {
+    my.hostCues = null
+    const picked = () => (kind === 'subOffset' ? my.subIndex : my.secIndex)
+    const index = picked()
+    const stream = ((my.info && my.info.subtitleStreams) || []).find((x) => x.index === index)
+    if (!playback.getHostSubtitle(stream)) return
+    const data = await playback.fetchSubtitleData(stream)
+    if (s.panel !== kind || index !== picked()) return
+    my.hostCues = data && data.TrackEvents
+    updateOffsetTimeline()
   }
   // The second track's settings stay on this device, settings sync never sends them.
   function onSecondaryStep(key, dir) {
@@ -1883,7 +1924,7 @@ export default function Player(props) {
     disposeTextSource()
     my.nativeSub = false
     if (engine.usesAvplay()) engine.silenceNativeSubtitles()
-    else engine.showHostSubtitle(-1)
+    else engine.showHostSubtitle(null)
   }
   // dvd and dvb bitmaps have no renderer here, so the server burns them into the picture, which needs the stream
   // again whenever one is picked or dropped.
@@ -1945,7 +1986,8 @@ export default function Player(props) {
       if (!quiet) toast($L('Could not switch subtitles'))
       return false
     }
-    if (!tizen && stream.hostRendered && engine.showHostSubtitle(index)) return
+    const source = playback.getHostSubtitle(stream)
+    if (source && engine.showHostSubtitle(source)) return
     const pgsOn = settings.get('enablePgsRendering') !== false
     if (tizen && stream.isEmbeddedNative && stream.isImageBased && pgsOn) return startPgs(stream, quiet)
     if (stream.isAss && bitmapSubs.canDrawAss()) {
@@ -1955,8 +1997,7 @@ export default function Player(props) {
         if (my.subIndex === index) loadCues(stream, true)
       }
       if (await trackFetch(bitmapSubs.startAss(stream, getAssFontScale(subStyle()), onError))) {
-        bitmapSubs.setPaused(engine.isPaused(), my.pos)
-        bitmapSubs.tick(my.pos - my.subDelay)
+        bitmapSubs.setPaused(engine.isPaused(), my.pos - my.subDelay)
         // The worker reads the whole track and its fonts, which takes a while on a slow TV.
         trackFetch(bitmapSubs.ready(ASS_FETCH_INDICATOR_LIMIT, () => my.subIndex === index))
       } else if (my.subIndex === index) {
@@ -2101,6 +2142,7 @@ export default function Player(props) {
     } else if (kind === 'secOffset' || kind === 'subOffset') {
       s.offsetShown = kind === 'subOffset' ? my.subDelay : my.secDelay
       refs.offset.open()
+      loadHostCues(kind)
     } else if (kind === 'episodes') refs.episodes.open(my.item)
     else if (kind === 'queue') {
       const byId = {}
@@ -2321,7 +2363,10 @@ export default function Player(props) {
     // Tizen keeps the embedded tracks AVPlay reads itself.
     my.info = {
       ...my.info,
-      subtitleStreams: mapSubtitleStreamsFromMediaSource(ms, item._serverUrl || getServerUrl(), { includeEmbeddedNative: engine.usesAvplay() }),
+      subtitleStreams: playback.withHostSubtitles(
+        mapSubtitleStreamsFromMediaSource(ms, item._serverUrl || getServerUrl(), { includeEmbeddedNative: engine.usesAvplay() }),
+        my.info.playMethod
+      ),
     }
     s.subCount = my.info.subtitleStreams.length
     closePanel()
@@ -2450,7 +2495,7 @@ export default function Player(props) {
   async function onCastMember(person) {
     if (!person || !person.Id) return
     my.recovery.abandon('the viewer left the player')
-    await stopSession()
+    await closeStream()
     router.currentRoute.options.inHistory = false
     router.to(`/person/${person.Id}`)
   }
@@ -2763,7 +2808,7 @@ export default function Player(props) {
   // it when the player was opened from there.
   async function openGuide() {
     my.recovery.abandon('the viewer left the player')
-    await stopSession()
+    await closeStream()
     const history = router.history
     const prev = history[history.length - 1]
     if (prev && prev.path === '/livetv') router.back()
@@ -2785,7 +2830,7 @@ export default function Player(props) {
     if (liveReleased()) await (my.liveStop = stopReport)
     else if (!wasDirect) await Promise.race([stopReport, new Promise((resolve) => setTimeout(resolve, 3000))])
     if (left()) return
-    const directAllowed = !my.forceTranscode && !settings.get('preferTranscode')
+    const directAllowed = !my.forceTranscode && !my.triedTranscode && !settings.get('preferTranscode')
     const info = await playback.getPlaybackInfo(s.itemId, {
       startPositionTicks: 0,
       maxBitrate: my.quality || settings.get('maxBitrate') || 0,
@@ -2818,24 +2863,38 @@ export default function Player(props) {
     await openInfo(my.info, 0, {})
   }
 
-  async function stopSession(finished) {
-    if (my.stopped) return
+  // Lets go of the stream and sends the stop. my.stopSent settles once the server has answered it, which
+  // can take seconds while a transcode ends, so leaving the player doesn't wait for that.
+  function closeStream(finished, ended) {
+    if (my.stopped) return my.streamOff
     my.stopped = true
     my.reconnect.end()
     playback.stopProgressReporting()
     // The last position heard, since the element reads 0 before a resume lands and after it's let go.
     const ticks = Math.floor(my.pos * TICKS)
     const runTicks = my.info && my.info.runTimeTicks
+    const item = my.item
+    const patch = my.startReported && item && !s.isLive && !s.preroll && (finished ? WATCHED : resumePatch(ticks, runTicks, ended))
+    my.leftAt = patch ? { id: item.Id, patch } : null
     bitmapSubs.stop()
-    await engine.stop()
-    try {
-      // Moving on from Next Up leaves the item done, even when its credits start under the server's threshold.
-      if (finished && my.item) await playback.reportFinished(my.item, runTicks, ticks)
-      else await playback.reportStop(ticks)
-    } catch (e) {
-      // The server may already have ended the session.
+    my.streamOff = engine.stop()
+    const report = async () => {
+      await my.streamOff
+      try {
+        // Moving on from Next Up leaves the item done, even when its credits start under the server's threshold.
+        if (finished && item) await playback.reportFinished(item, runTicks, ticks)
+        else await playback.reportStop(ticks)
+      } catch (e) {
+        // The server may already have ended the session.
+      }
+      await my.liveStop
     }
-    await my.liveStop
+    my.stopSent = report()
+    return my.streamOff
+  }
+  async function stopSession(finished) {
+    closeStream(finished)
+    await my.stopSent
   }
   async function playAdjacent(item, step, finished) {
     if (!item) return
@@ -2923,7 +2982,7 @@ export default function Player(props) {
       await autoAdvance(false)
       return
     }
-    await stopSession()
+    await closeStream(false, true)
     router.back()
   }
   // playbackFallback.js picks the step for a playback error: a Silo stream reconnects, a channel recovers, a
@@ -2944,7 +3003,7 @@ export default function Player(props) {
     const info = my.info || {}
     const session = playback.getCurrentSession()
     const source = (session && session.mediaSource) || info.mediaSource
-    const hlsSupported = !tizen && info.playMethod === PM.Transcode ? (await import('hls.js')).default.isSupported() : false
+    const hlsSupported = !tizen && info.playMethod === PM.Transcode && (playsHlsInHost() || (await import('hls.js')).default.isSupported())
     const step = errorStep({
       tizen,
       paused: s.paused,
@@ -2970,7 +3029,8 @@ export default function Player(props) {
     })
     if (step.step === 'ignore') return
     if (step.step === 'reconnect') return my.reconnect.lost(err.message || `error ${err.code || 'timeout'}`)
-    if (step.step === 'recover') return my.recovery.recover('source-error')
+    // On Roku a stream that never moved is one the server couldn't make, so opening it again wouldn't help.
+    if (step.step === 'recover') return my.recovery.recover(step.trigger || (isRoku() && !engine.hasMoved() ? 'start-error' : 'source-error'))
     if (step.step === 'skip') {
       playAdjacent({ Id: my.list[my.listPos + 1] }, 1, false)
       return
@@ -3074,7 +3134,7 @@ export default function Player(props) {
     if (my.closing) return
     my.closing = true
     my.recovery.abandon('the viewer left the player')
-    await stopSession(finished)
+    await closeStream(finished)
     // Leaving a slideshow's own video leaves the slideshow too.
     if (props.slideshow) props.slideshow.onExit()
     else router.back()
@@ -3103,6 +3163,13 @@ export default function Player(props) {
     )
   )
   createEffect(on([() => s.cue, () => s.secCue], () => drawSubs(), { defer: true }))
+  // Subtitles a host draws lie over the page, so they move up for the controls and go away for anything bigger.
+  createEffect(() =>
+    engine.setHostSubtitles({
+      cover: osdShown() ? (kids ? KIDS_CONTROLS_SHARE : CONTROLS_SHARE) : 0,
+      hidden: s.loading || !!s.error || !!s.dialog || pauseShown() || nextUpShown() || (s.panel !== 'none' && !offsetUp()),
+    })
+  )
   // A texture made from pixels isn't shared, so the line before goes once the view holds the next.
   createEffect(on(() => s.subTex, (now, before) => before && before !== now && before.destroy()))
   // The Record button follows the controls and the airing program.
@@ -3182,7 +3249,7 @@ export default function Player(props) {
       my.recovery.setPaused(false)
       my.recovery.update({ playing: true, buffering: false })
       my.reconnect.playing()
-      bitmapSubs.setPaused(false, my.pos)
+      bitmapSubs.setPaused(false, my.pos - my.subDelay)
       channelPlaying()
       engine.setMediaPlaybackState(false)
       // On webOS 3 the video wants the memory, so the pictures of the pages hidden under the player are freed
@@ -3212,7 +3279,7 @@ export default function Player(props) {
       if (s.pauseInfo && !my.held && s.osd && s.panel === 'none') hideOsd()
       my.recovery.setPaused(true)
       my.reconnect.interrupted()
-      bitmapSubs.setPaused(true, my.pos)
+      bitmapSubs.setPaused(true, my.pos - my.subDelay)
       engine.setMediaPlaybackState(true)
       if (my.startReported && !my.stopped) playback.reportProgress(posTicks(), { isPaused: true, eventName: 'pause' })
     }),
@@ -3220,6 +3287,10 @@ export default function Player(props) {
       if (my.nativeSub && text !== s.cue) s.cue = text
     }),
     engine.on('subFallback', (stream) => nativeFallback(stream)),
+    engine.on('hostSubtitleFailed', () => {
+      serverLogger.error(serverLogger.LOG_CATEGORIES.PLAYBACK, "Subtitle: the host's player couldn't read the file", { index: my.subIndex, secondIndex: my.secIndex })
+      toast($L('Subtitles could not be loaded'))
+    }),
     // The TV's own track list didn't match, so the server sends a stream with only the picked track in it. Silo is
     // told the TV couldn't play it from the file, as the audio menu does, or it could send the same file back.
     engine.on('audioMismatch', (index) => {
@@ -3413,7 +3484,8 @@ export default function Player(props) {
     my.sleep.clear()
     my.secGen++
     my.recovery.abandon('the viewer left the player')
-    if (!my.stopped) stopSession()
+    const stop = stopSession()
+    if (my.leftAt) userDataSync.publish(my.leftAt.id, my.leftAt.patch)
     if (my.live) my.live.dispose()
     if (my.rec) my.rec.dispose()
     disposeTextSource()
@@ -3421,9 +3493,9 @@ export default function Player(props) {
     if (my.offMedia) my.offMedia()
     engine.setServerSeek(null)
     playback.releaseEndedOnServer()
-    // Home and the rows refresh what was watched, and a viewer in a room or a group goes back to its dialog over
-    // the page, where they can rejoin. Another player taking this one's place doesn't.
-    browseRefresh({ played: true })
+    // Home and the rows refresh what was watched once the server has it, and a viewer in a room or a group goes back
+    // to its dialog over the page, where they can rejoin. Another player taking this one's place doesn't.
+    closePlayback(stop).then(() => browseRefresh({ played: true }))
     if (party.inPartyOrGroup()) {
       setTimeout(() => {
         const route = router.currentRoute

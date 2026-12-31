@@ -3,26 +3,21 @@
 // SolidTV's settings sync and Seerr code iterate with. Each response gets both fixed.
 const CHUNK = 8192
 
+// A character past ASCII, as its lead byte and the bytes after it.
+const WIDE = /[\xc2-\xdf][\x80-\xbf]|[\xe0-\xef][\x80-\xbf]{2}|[\xf0-\xf3][\x80-\xbf]{3}|\xf4[\x80-\x8f][\x80-\xbf]{2}/g
+const joined = (m) => {
+  let c = m.charCodeAt(0) & (m.length === 2 ? 31 : m.length === 3 ? 15 : 7)
+  for (let i = 1; i < m.length; i++) c = (c << 6) | (m.charCodeAt(i) & 63)
+  return String.fromCodePoint(c)
+}
+
+// Home reads over 1.5 MB of JSON as it opens, and a loop over the bytes takes 2 seconds for each
+// megabyte on the device. So the engine's own calls make a string of one character per byte, and
+// only the characters past ASCII are put together here.
 export const utf8 = (bytes) => {
-  const units = new Uint16Array(bytes.length)
-  let n = 0
-  for (let i = 0; i < bytes.length; ) {
-    const b = bytes[i++]
-    let c = b
-    if (b >= 0xf0) c = ((b & 7) << 18) | ((bytes[i++] & 63) << 12) | ((bytes[i++] & 63) << 6) | (bytes[i++] & 63)
-    else if (b >= 0xe0) c = ((b & 15) << 12) | ((bytes[i++] & 63) << 6) | (bytes[i++] & 63)
-    else if (b >= 0xc0) c = ((b & 31) << 6) | (bytes[i++] & 63)
-    if (c > 0xffff) {
-      c -= 0x10000
-      units[n++] = 0xd800 + (c >> 10)
-      units[n++] = 0xdc00 + (c & 1023)
-    } else {
-      units[n++] = c
-    }
-  }
   let out = ''
-  for (let i = 0; i < n; i += CHUNK) out += String.fromCharCode.apply(null, units.subarray(i, Math.min(n, i + CHUNK)))
-  return out
+  for (let i = 0; i < bytes.length; i += CHUNK) out += String.fromCharCode.apply(null, bytes.subarray(i, i + CHUNK))
+  return /[\x80-\xff]/.test(out) ? out.replace(WIDE, joined) : out
 }
 
 const iterable = (headers) => {

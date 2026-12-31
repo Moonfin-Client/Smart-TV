@@ -2,6 +2,7 @@ import $L from '../../../services/i18n.js'
 import { cssShift, fontFor, normalLine, normalShift, textWidth, uiFont } from '../../text.js'
 import { CELL_KINDS, TV_CANVAS_SCALE, episodeLine, genreFor, guideWindowFor, isLiveAt, programEnd, programStart, progressAt, recordingMark } from '../../../utils/liveTvGuide.js'
 import { rgba as fade, theme } from '../../theme.js'
+import { spacedLength } from '../../letterSpacing.js'
 
 // The guide's layout at 1920x1080, as models its nodes draw from. LH is the 33px line height text
 // gets when it sets none, and buttons use the normal line height.
@@ -259,7 +260,7 @@ export const heroModel = (props) => {
       const { badge, lineH } = blocks.line
       const titleText = props.title || ''
       const titleBase = textWidth(titleText, 23, 'bold')
-      const badgeW = badge ? textWidth(badge, 14.5, 'bold') + badge.length * 0.6 + 21 : 0
+      const badgeW = badge ? textWidth(badge, 14.5, 'bold') + spacedLength(badge) * 0.6 + 21 : 0
       const metaBase = meta ? textWidth(meta, 20) : 0
       const fixed = (badge ? 12 + badgeW : 0) + (meta ? 14 : 0) + (props.mark ? 34 : 0)
       const over = titleBase + metaBase + fixed - textW

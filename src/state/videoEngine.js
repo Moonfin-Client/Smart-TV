@@ -1,7 +1,8 @@
 // One playback interface over the platforms' video paths. webOS, Fire TV and Xbox play through the
-// shared <video> element under the transparent canvas, natively or through hls.js. Tizen plays
-// through AVPlay, which draws on a hardware plane under the page. Both report time in seconds, on
-// the title's timeline: a Silo remux opened mid-title counts from where it starts.
+// shared <video> element under the transparent canvas, natively, through hls.js, or through a player of
+// their host's that the element stands in for. Tizen plays through AVPlay, which draws on a hardware
+// plane under the page. Both report time in seconds, on the title's timeline: a Silo remux opened
+// mid-title counts from where it starts.
 import { getPlatform, isVega } from '../platform.js'
 import {
   initVideo,
@@ -14,6 +15,11 @@ import {
   waitForDecoderRelease,
   resumesAfterFirstFrame,
   showHostSubtitle as hostSubtitle,
+  showSecondHostSubtitle as hostSecondSubtitle,
+  drawsSubtitlesInHost,
+  keepsPictureWhole,
+  layHostSubtitles,
+  playsHlsInHost,
   isAudioStreamPlayable,
 } from '../services/video.js'
 import { getCurrentSession } from '../services/playback.js'
@@ -28,6 +34,7 @@ import { matchAudioTrack } from '../pages/Player/webosTrackUtils.js'
 import { panelRect, zoomWindow } from '../pages/Player/zoomWindow.js'
 import { avplaySubtitleText } from '../utils/subtitleText.js'
 import { isPlexUrl } from '../utils/plexUrls.js'
+import { engineClearance, engineSubtitleStyles } from '../pages/Player/engineSubtitleStyle.js'
 import { describeAvplayTracks, describeSubtitleStream } from '../pages/Player/playbackLog.js'
 
 const listeners = {}
@@ -209,7 +216,8 @@ const placeSubtitleCanvas = () => {
 const applyVideoGeometry = () => {
   if (mode !== 'video' || !video) return
   const r = videoRects()
-  const box = zoom.mode === 'stretch' ? { x: 0, y: 0, w: r.sw, h: r.sh } : zoom.mode === 'fill' ? r.fill : r.fit
+  const filled = zoom.mode === 'fill' && !keepsPictureWhole()
+  const box = zoom.mode === 'stretch' ? { x: 0, y: 0, w: r.sw, h: r.sh } : filled ? r.fill : r.fit
   const st = video.style
   st.position = 'absolute'
   st.objectFit = 'fill'
@@ -218,11 +226,12 @@ const applyVideoGeometry = () => {
   st.height = `${box.h}px`
   st.left = `${box.x}px`
   st.top = `${box.y}px`
-  contentRect = zoom.mode === 'fill' ? r.fill : r.fit
+  contentRect = filled ? r.fill : r.fit
   placeSubtitleCanvas()
+  layOutHostSubtitles()
   emit('geometry', contentRect)
-  // webOS 3 to 5 draw Stretch only when the TV is told the window, and the Xbox console player
-  // takes its box from the element. Every other host ignores this.
+  // webOS 3 to 5 draw Stretch only when the TV is told the window, the Xbox console player takes its
+  // box from the element, and Fire TV's engine takes the mode. Every other host ignores this.
   setDisplayWindow({
     ...zoomWindow({
       screen: panelRect(window),
@@ -234,6 +243,27 @@ const applyVideoGeometry = () => {
     }),
     video,
   })
+}
+
+// What a host that draws the subtitles itself goes by: the resolved settings, whether the second
+// track is on, both delays in seconds, the share of the screen's height the controls cover from the
+// bottom, and whether the page covers all of it.
+let hostSubs = { settings: {}, secondOn: false, delays: [0, 0], cover: 0, hidden: false }
+const layOutHostSubtitles = () => {
+  if (!drawsSubtitlesInHost()) return
+  const sh = window.innerHeight || 1080
+  // The host lays them out on what's seen of the picture, and one that fills the screen reaches past it.
+  const picture = contentRect && zoom.mode !== 'stretch' ? { top: Math.max(contentRect.y, 0) / sh, height: Math.min(contentRect.h, sh) / sh } : { top: 0, height: 1 }
+  layHostSubtitles({
+    styles: engineSubtitleStyles(hostSubs.settings, hostSubs.secondOn, picture),
+    delays: hostSubs.delays.map((seconds) => seconds - line.offset),
+    clearance: engineClearance(hostSubs.cover, picture),
+    hidden: hostSubs.hidden,
+  })
+}
+export const setHostSubtitles = (change) => {
+  hostSubs = { ...hostSubs, ...change }
+  layOutHostSubtitles()
 }
 
 const onResize = () => (mode === 'video' ? applyVideoGeometry() : null)
@@ -331,6 +361,7 @@ const videoEvents = {
     lastError = { code: e ? e.code : null, message: (e && e.message) || '' }
     emit('error', { ...lastError, kind: 'media' })
   },
+  subtitleerror: () => emit('hostSubtitleFailed'),
   loadedmetadata: () => {
     emit('duration', videoDuration())
     applyVideoGeometry()
@@ -360,6 +391,8 @@ const openVideo = async (o) => {
     if (mine !== gen) return
   }
   mountVideo()
+  // A host that draws the subtitles has the zoom and their look by the first picture.
+  if (drawsSubtitlesInHost()) applyVideoGeometry()
   unbindVideo()
   bindVideo()
   video.autoplay = !o.hold
@@ -380,9 +413,11 @@ const openVideo = async (o) => {
   const src = startAt > 0 && !afterFrame ? `${url}#t=${streamStart}` : url
   // The Fire TV WebView's own HLS player keeps what it has played, so a high bitrate remux or a live channel runs the
   // stick out of memory. hls.js can't read a Plex stream there though. A Silo copy grows as it's
-  // copied, and webOS's own player takes it for live and can't start or seek it.
-  const nativeHlsOk = !o.forceHlsJs && !(isVega() && !isPlexUrl(url)) && !!video.canPlayType('application/x-mpegURL').replace(/no/, '')
-  const growingCopy = isHls && !!source.SiloDelivery && line.viaServer
+  // copied, and webOS's own player takes it for live and can't start or seek it. A host's own player
+  // that reads playlists takes them all.
+  const hostPlays = playsHlsInHost()
+  const nativeHlsOk = hostPlays || (!o.forceHlsJs && !(isVega() && !isPlexUrl(url)) && !!video.canPlayType('application/x-mpegURL').replace(/no/, ''))
+  const growingCopy = !hostPlays && isHls && !!source.SiloDelivery && line.viaServer
   while (video.firstChild) video.removeChild(video.firstChild)
   video.removeAttribute('src')
   video.load()
@@ -418,9 +453,9 @@ const openVideo = async (o) => {
       loadingFrags.push({ frag: data.frag, counted: 0 })
     })
   } else {
-    // The Xbox console player opens the stream as the src is set, in Dolby Vision or with
-    // passthrough when the session calls for it. Every other element ignores this.
-    chooseHostReader(video, getCurrentSession())
+    // A host's own player opens the stream as the src is set, the way the session calls for.
+    // Every other element ignores this.
+    chooseHostReader(video, getCurrentSession(), o)
     video.src = src
     if (o.mimeType) video.type = o.mimeType
     video.load()
@@ -446,12 +481,13 @@ const openVideo = async (o) => {
   }, START_TIMEOUT_MS)
   if (o.hold) {
     // A set joining a paused group would sit on a black screen until play, and a seek to where it
-    // already is makes it draw the frame. Not on a transcode, where a seek restarts the stream.
+    // already is makes it draw the frame. Not on a transcode, where a seek restarts the stream, or
+    // in a host's own player, which has drawn it.
     video.addEventListener(
       'loadeddata',
       () => {
         if (mine !== gen || !holding) return
-        if (o.playMethod !== 'Transcode') video.currentTime = video.currentTime
+        if (o.playMethod !== 'Transcode' && !hostPlays) video.currentTime = video.currentTime
         emit('held')
       },
       { once: true }
@@ -1122,8 +1158,10 @@ export const silenceNativeSubtitles = () => {
 
 export const nativeSubtitleOn = () => !!nativeSub
 
-// Xbox: a DVD or DVB track the console player draws itself, by stream index, -1 for none.
-export const showHostSubtitle = (index) => mode === 'video' && !!video && hostSubtitle(video, index)
+// A track the host's own player draws itself, as playback.getHostSubtitle has it, null for none. Asked
+// for ahead of a stream, it's there from its start.
+export const showHostSubtitle = (source) => hostSubtitle(video, source)
+export const showSecondHostSubtitle = (source) => hostSecondSubtitle(source)
 
 // Tizen pauses and lets go of the decoder while the app is away. What comes back says how to pick it
 // up again: whether it was playing, and whether AVPlay suspended.

@@ -6,6 +6,7 @@ import { formatDetailReleaseDate } from '../../../utils/dateFormat.js'
 import { metaPieces } from '../modern/meta.js'
 import { ratingsRow } from '../modern/hero.js'
 import { drawStatusPill, drawStatusPills, statusPillH, statusPillsW, statusPillW } from '../statusPill.js'
+import { spacedLength } from '../../../ui/letterSpacing.js'
 
 // A Seerr title's TMDB art has no server blur, so a small size of it stands in for one.
 // shortcut: w300 stretched is softer than sharp but not a 20px blur, draw a real blur if it reads too crisp.
@@ -16,7 +17,7 @@ export const softExternal = (url, blur) => (blur > 0 && /image\.tmdb\.org|\/t\/p
 const spacedW = (str, size, weight, ls) => {
   const s = String(str)
   const inherit = /^neon-/.test(fontFor(s, weight)) ? themeSpacing() : 0
-  return textWidth(s, size, weight) + (ls ? (ls - inherit) * s.length : 0)
+  return textWidth(s, size, weight) + (ls ? (ls - inherit) * spacedLength(s) : 0)
 }
 
 export const txt = (out, k, x, y, str, size, weight, color, extra) => {

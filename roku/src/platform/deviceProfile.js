@@ -78,6 +78,11 @@ const rangeProfiles = (hdr, codec, extra = []) =>
     Conditions: [...extra, { Condition: 'EqualsAny', Property: 'VideoRangeType', Value: videoRanges(hdr, codec, inHls), IsRequired: false }],
   }))
 
+// A live channel's pieces come only as fast as it airs, and Roku looks for the next one about once per piece.
+// When it runs out it stops and goes back over what it played, so it starts with three in hand, kept short
+// because waiting for them is most of the start.
+const hlsPieces = (live) => (live ? { MinSegments: '3', SegmentLength: '2' } : { MinSegments: '1', SegmentLength: '6' })
+
 export const getJellyfinDeviceProfile = async (options = {}) => {
   const caps = await getDeviceCapabilities()
   const c = caps.roku
@@ -112,8 +117,7 @@ export const getJellyfinDeviceProfile = async (options = {}) => {
         Context: 'Streaming',
         Protocol: 'hls',
         MaxAudioChannels: channels,
-        MinSegments: '1',
-        SegmentLength: '6',
+        ...hlsPieces(options.isLiveTV),
         BreakOnNonKeyFrames: false,
       },
       { Container: 'mp3', Type: 'Audio', AudioCodec: 'mp3', Context: 'Streaming', Protocol: 'http', MaxAudioChannels: '2' },

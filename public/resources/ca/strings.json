@@ -2443,7 +2443,7 @@
     "Preview Audio": "Vista prèvia d'àudio",
     "Prefer external subtitles": "Prefereix els subtítols externs",
     "Prefer text subtitles": "Prefereix els subtítols de text",
-    "Prioritize external subtitle files over embedded tracks": "Dona prioritat als fitxers de subtítols externs per sobre de les pistes incrustades",
+    "Prioritize external subtitle files over embedded tracks": "Prioritza els fitxers de subtítols externs per sobre de les pistes incrustades.",
     "Prioritize text-based subtitles (SRT, VTT) over image-based formats (PGS, VobSub)": "Dona prioritat als subtítols de text (SRT, VTT) per sobre dels formats basats en imatges (PGS, VobSub)",
     "File Details": "Detalls del fitxer",
     "On Now": "Ara",
@@ -3776,7 +3776,7 @@
     "{count} devices couldn't be reached.": "No s'ha pogut contactar amb {count} dispositius.",
     "Sending": "S'està enviant",
     "Notifications couldn't be loaded": "No s'han pogut carregar les notificacions",
-    "New": "Nou",
+    "New": "Nova",
     "Clear History": "Esborra l'historial",
     "My Shows": "Les meves sèries",
     "My Movies": "Les meves pel·lícules",
@@ -3829,5 +3829,9 @@
     "Go to Season": "Ves a la temporada",
     "Used for music, books and playlists while {name}'s layout is on": "S'utilitza per a la música, els llibres i les llistes de reproducció mentre el disseny de {name} està activat",
     "Same episode (S{season}:E{episode})": "Mateix episodi (T{season}:E{episode})",
-    "S{season}:E{episode}": "T{season}:E{episode}"
+    "S{season}:E{episode}": "T{season}:E{episode}",
+    "Hide settings": "Amaga la configuració",
+    "Show settings": "Mostra la configuració",
+    "Play video and music with Moonfin's own player, which plays more formats without converting them. Takes effect after you exit Moonfin and open it again": "Reprodueix vídeo i música amb el reproductor propi de Moonfin, que reprodueix més formats sense convertir-los. Té efecte quan surts de Moonfin i el tornes a obrir",
+    "Prismatic Engine (Beta)": "Motor Prismatic (beta)"
 }

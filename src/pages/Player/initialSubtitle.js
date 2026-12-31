@@ -12,10 +12,6 @@ import {
 const SPECIAL = /\b(commentary|commentaries|jump\s*scare)\b/;
 const SDH = /\b(sdh|cc|hoh|hearing\s*impaired|closed\s*caption)\b/;
 
-// Server codecs that always burn in on Smart-TV beyond subtitleCodecs's list
-// (Silo's dvd_subtitle and Plex's vobsub; kept local so Xbox host-rendering stays scoped).
-const EXTRA_BURN_IN_CODECS = ['dvd_subtitle', 'vobsub'];
-
 const getCodec = (s) => String(s?.codec || s?.Codec || '').trim().toLowerCase();
 const getLanguage = (s) => s?.language || s?.Language || '';
 const getIsDefault = (s) => s?.isDefault === true || s?.IsDefault === true;
@@ -28,8 +24,7 @@ const isExternal = (s) => {
 };
 const isText = (s) => s?.IsTextSubtitleStream === true || isTextSubtitleCodec(getCodec(s));
 const isBurnInFormat = (s) => {
-	const codec = getCodec(s);
-	if (isBurnInSubtitleCodec(codec) || EXTRA_BURN_IN_CODECS.includes(codec)) return true;
+	if (isBurnInSubtitleCodec(getCodec(s))) return true;
 	if (s?.isBurnIn === true) return true;
 	return String(s?.deliveryMethod || s?.DeliveryMethod || '').trim().toLowerCase() === 'encode';
 };

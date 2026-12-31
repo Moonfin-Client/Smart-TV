@@ -9,10 +9,16 @@
 // of the last attempt it's opened again as it is. Re-resolving would restart
 // the tuner and the transcode only to send the same stream back.
 //
+// A start the server couldn't make is different. A provider can open a channel in
+// the middle of a picture, and the server's remux then quits. The channel closed
+// and opened again starts from a new spot, though not within the same second, so
+// those attempts re-resolve with a short gap.
+//
 // Gaps count from the end of the previous attempt, since a tune can take 17s
 // or more, and they grow so a restarting server can come back.
 const LIVE_RECOVERY_MAX_ATTEMPTS = 3;
 const RECOVERY_DEBOUNCE_MS = 4000;
+const START_ERROR_GAP_MS = 2000;
 const GAP_BEFORE_ATTEMPT_2_MS = 10000;
 const GAP_BEFORE_ATTEMPT_3_MS = 20000;
 const RECOVERY_WINDOW_MS = 60000;
@@ -205,7 +211,7 @@ export const createLiveRecovery = ({
 		const startedAt = now();
 		const sinceLast = lastAt == null ? null : startedAt - lastAt;
 		const windowExpired = sinceLast != null && sinceLast >= RECOVERY_WINDOW_MS;
-		const gap = gapBefore(sinceLast == null || windowExpired ? 1 : attempts + 1);
+		const gap = trigger === 'start-error' ? START_ERROR_GAP_MS : gapBefore(sinceLast == null || windowExpired ? 1 : attempts + 1);
 		// A burst is held, never dropped. By the time a second failure arrives the
 		// player is usually stopped, and nothing else would ever ask again.
 		if (inFlight || (sinceLast != null && !windowExpired && sinceLast < gap)) {

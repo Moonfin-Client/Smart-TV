@@ -1,5 +1,8 @@
 node_modules
 build
 buildinfo.json
+CMakeUserPresets.json
 # written by build.mjs from the SolidTV build
 assets
+# copied by build.mjs from PRISMATIC_VEGA
+engine

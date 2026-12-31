@@ -1,3 +1,6 @@
+import { patchCase } from './casing.js'
+import { patchCompare } from './collate.js'
+import { patchLocaleText } from './dates.js'
 import { patchFetch, utf8 } from './fetchPatch.js'
 import { ASCENT, DESCENT, drawableText } from './text.js'
 
@@ -318,6 +321,9 @@ if (typeof g.history === 'undefined') {
 if (typeof g.navigator === 'undefined') {
   g.navigator = { userAgent: 'Roku/16.0 Moonfin SolidTV', language: 'en-US', languages: ['en-US'], onLine: true, platform: 'Roku' }
 }
+patchLocaleText()
+patchCompare()
+patchCase()
 if (typeof g.screen === 'undefined') g.screen = { width: 1920, height: 1080 }
 if (typeof g.devicePixelRatio === 'undefined') g.devicePixelRatio = 1
 if (typeof g.requestAnimationFrame === 'undefined') {

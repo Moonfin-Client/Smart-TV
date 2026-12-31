@@ -55,6 +55,8 @@ export const setPlayerControls = (ref) => {
 
 const app = () => appRef?.current || null;
 const player = () => playerRef?.current || null;
+// Music has no player page, so its controls answer the transport commands whenever no player is up.
+const transport = () => player() || app()?.music;
 
 // The mini player's buttons drive the running player through the same controls a remote gets.
 export const runPlayerCommand = (name) => player()?.[name]?.();
@@ -136,7 +138,7 @@ const handlePlaystate = async (data) => {
 	const commandName = data.Command.toLowerCase();
 	// A Stop also calls off a remote play that's still loading, before any player is up.
 	if (commandName === 'stop') navigationGeneration++;
-	const target = player();
+	const target = transport();
 	if (!target) return;
 	switch (commandName) {
 		case 'pause':
@@ -252,11 +254,11 @@ const handleGeneralCommand = async (data) => {
 		}
 		case 'setrepeatmode': {
 			const mode = arg('RepeatMode');
-			if (mode != null) player()?.setRepeatMode(REPEAT_MODES[mode.toLowerCase()] || 'off');
+			if (mode != null) transport()?.setRepeatMode(REPEAT_MODES[mode.toLowerCase()] || 'off');
 			break;
 		}
 		case 'setshufflequeue':
-			if (arg('ShuffleMode') != null) player()?.setShuffle(arg('ShuffleMode').toLowerCase() === 'shuffle');
+			if (arg('ShuffleMode') != null) transport()?.setShuffle(arg('ShuffleMode').toLowerCase() === 'shuffle');
 			break;
 		case 'gohome': {
 			const generation = ++navigationGeneration;

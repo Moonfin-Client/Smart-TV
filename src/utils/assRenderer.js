@@ -1,5 +1,5 @@
 // ASS and SSA subtitles through SubtitlesOctopus (libass-wasm), drawn on a canvas that
-// setAssTime keeps in step with the video.
+// setAssTime and followAssClock keep in step with the video.
 
 import {parseSubtitleText} from './subtitleText.js';
 import {assetUrl} from './assetUrl.js';
@@ -144,6 +144,8 @@ export const assTimelineEvents = (renderer) => {
 
 export const disposeAssRenderer = (renderer) => {
 	if (renderer?.dispose) {
+		// A frame it already asked the browser for still draws after this, and would stay on the canvas.
+		renderer.renderFramesData = {canvases: []};
 		try {
 			renderer.dispose();
 		} catch (err) {
@@ -152,10 +154,100 @@ export const disposeAssRenderer = (renderer) => {
 	}
 };
 
+// How far the subtitles may run ahead of the player's last reading, which is as far as they get when the
+// video stalls. It has to cover the steps the player's clock moves in, so it grows with them.
+const MIN_LEAD_SECONDS = 0.3;
+const LEAD_PER_STEP = 1.2;
+// A longer step is a seek or a stall.
+const LONGEST_STEP_SECONDS = 1;
+// Kept between tracks, since the steps are down to the TV.
+let leadSeconds = MIN_LEAD_SECONDS;
+// Being ahead by less than this at a new reading is down to when it was read.
+const LEAD_TOLERANCE_SECONDS = 0.05;
+const CATCH_UP_RATE = 0.8;
+// A reading that is behind the last by less than this came late, and one further behind is a seek.
+const LATE_READING_SECONDS = 0.5;
+
+/**
+ * The time to draw when the player says `seconds` and `shown` is on screen: what is shown when it is only
+ * ahead by its lead, since going back could bring back the line before.
+ */
+export const keepShownTime = (shown, seconds) =>
+	shown !== null && shown >= seconds && shown - seconds <= leadSeconds ? shown : seconds;
+
 export const setAssTime = (renderer, currentTimeSeconds) => {
 	if (renderer?.setCurrentTime) {
 		renderer.setCurrentTime(Math.max(0, currentTimeSeconds));
 	}
+};
+
+/**
+ * Turns a player clock that moves in steps into one that moves evenly. It never goes back unless the
+ * player seeks back: when it is ahead it slows down, since a line that has just changed would change back.
+ *
+ * @param startSeconds the time on screen as it starts
+ * @return a function from the player's reading and the wall clock, both in seconds, to a point of the even
+ * clock: its time, how fast it runs from there and up to where, and whether it went somewhere else
+ */
+export const createSmoothClock = (startSeconds) => {
+	let seconds = startSeconds;
+	let lastReading = null;
+	let lastWall = 0;
+	let rate = 1;
+	return (playerReading, wall) => {
+		const first = lastReading === null;
+		const jumped = first
+			? keepShownTime(seconds, playerReading) !== seconds
+			: playerReading < lastReading - LATE_READING_SECONDS;
+		const reading = first || jumped ? playerReading : Math.max(playerReading, lastReading);
+		const elapsed = first ? 0 : Math.max(0, wall - lastWall);
+		const step = first ? 0 : reading - lastReading;
+		if (step > 0 && step <= LONGEST_STEP_SECONDS) leadSeconds = Math.max(MIN_LEAD_SECONDS, step * LEAD_PER_STEP);
+		if (jumped) {
+			seconds = reading;
+			rate = 1;
+		} else {
+			const estimate = seconds + elapsed * rate;
+			if (first || reading > lastReading) rate = estimate - reading > LEAD_TOLERANCE_SECONDS ? CATCH_UP_RATE : 1;
+			seconds = Math.max(seconds, reading, Math.min(estimate, reading + leadSeconds));
+		}
+		lastReading = reading;
+		lastWall = wall;
+		return {seconds, rate, until: Math.max(seconds, reading + leadSeconds), jumped};
+	};
+};
+
+const FOLLOW_INTERVAL_MS = 1000 / 24;
+
+/**
+ * Keeps a playing renderer on the player's clock, read through readSeconds, until the returned function is
+ * called, which returns the time on screen then. scripts/ass-worker-clock.js is the worker's side of it.
+ */
+export const followAssClock = (renderer, readSeconds, startSeconds) => {
+	if (!renderer?.worker) return () => startSeconds;
+	const smooth = createSmoothClock(startSeconds);
+	let clock = null;
+	let posted = null;
+	const send = () => {
+		// The renderer drops its worker when it fails.
+		if (!renderer.worker) return;
+		const reading = readSeconds();
+		const at = Date.now();
+		const point = smooth(reading, at / 1000);
+		// The worker starts over at the first point, since it still holds the time from before a pause.
+		clock = {at, ...point, jumped: point.jumped || !clock};
+		// Until the player's clock moves, the worker works the same times out by itself.
+		if (reading !== posted) renderer.worker.postMessage({target: 'player-clock', ...clock});
+		posted = reading;
+	};
+	send();
+	renderer.setIsPaused(false, startSeconds);
+	const timer = setInterval(send, FOLLOW_INTERVAL_MS);
+	return () => {
+		clearInterval(timer);
+		const elapsed = Math.max(0, Date.now() - clock.at) / 1000;
+		return Math.min(clock.seconds + elapsed * clock.rate, clock.until);
+	};
 };
 
 export const clearAssCanvas = (canvas) => {

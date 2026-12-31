@@ -44,9 +44,9 @@ const decode = (v) => {
   }
 }
 
-// The registry holds 32 KB in all, so the browse cache (often over 100 KB) stays in memory, as does
-// a canvas: picture, which is a handle into this session's drawings.
-const sessionOnly = (key, v) => key.indexOf('browse_cache_') === 0 || (typeof v === 'string' && v.indexOf('canvas:') === 0)
+// The registry holds 32 KB in all, so the browse cache (often over 100 KB) and the media bar's (about
+// 30 KB) stay in memory, as does a canvas: picture, which is a handle into this session's drawings.
+const sessionOnly = (key, v) => key.indexOf('browse_cache_') === 0 || key.indexOf('media_bar_cache_') === 0 || (typeof v === 'string' && v.indexOf('canvas:') === 0)
 
 const loadStorage = async () => {
   try {

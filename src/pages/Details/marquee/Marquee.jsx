@@ -12,6 +12,7 @@ import { overviewBox, textWidth, wrapLines } from '../../../ui/components/detail
 import { cssShift, fontFor, themeSpacing, uiFont } from '../../../ui/text.js'
 import { hex } from '../../../ui/color.js'
 import { navOnLeft, sideNavRoom, theme } from '../../../ui/theme.js'
+import Scenery, { Scrim } from '../../../ui/components/previews/Scenery.jsx'
 import { focusNav } from '../../../app/focus.js'
 import { pointerFocus } from '../../../app/pointer.js'
 import { isInside, usePage } from '../../../app/PageStack.jsx'
@@ -998,10 +999,10 @@ export default function Marquee(props) {
       }}
       onBack={onBack}
     >
-      <view width={1920} height={1080} color={theme().page} />
-      <view alpha={backdrop() ? 1 : 0} width={1920} height={1080} src={backdrop() || undefined} textureOptions={{ resizeMode: { type: 'cover' } }} />
-      <view alpha={backdrop() ? dim() : 0} width={1920} height={1080} color="#000000ff" />
-      <view alpha={scrim() ? 1 : 0} width={1920} height={1080} src={scrim() || undefined} />
+      <Scenery color={theme().page} />
+      <Scenery alpha={backdrop() ? 1 : 0} src={backdrop()} textureOptions={{ resizeMode: { type: 'cover' } }} />
+      <Scenery alpha={backdrop() ? dim() : 0} color="#000000ff" />
+      <Scrim src={scrim()} />
       <view transition={SCROLL} y={-scroll()} alpha={props.held ? 0 : 1} width={1920} height={PAGE_H}>
         <Draw list={hero()} w={1920} h={PAGE_H} />
         <Draw list={groups().list} x={groups().x} y={groups().y} w={1920} h={PAGE_H} />

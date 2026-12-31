@@ -16,7 +16,8 @@ registerHooks({
 })
 
 const settings = await import('../state/settings.js')
-const { theme, themeColorKey } = await import('./theme.js')
+const { THEME_KEYS, build, theme, themeColorKey } = await import('./theme.js')
+const { createComputed, createRoot } = await import('solid-js')
 const use = (id, focusBorderColor = '') => {
   settings.update({ visualTheme: id, customThemeId: id, focusBorderColor })
   return theme()
@@ -42,12 +43,31 @@ assert.equal(use('moonfin').onFocus, '#ffffffff')
 assert.equal(use('moonfin', '#ff9800').onFocus, '#000000ff')
 assert.equal(use('moonfin', '#ffffff').onFocus, '#000000ff')
 
-// A setting that isn't a color rebuilds theme() but leaves the key alone. A theme change moves it.
+// A setting the theme isn't made from leaves theme() and its readers alone. A theme change moves both.
 const before = use('moonfin')
 const key = themeColorKey()
+let runs = 0
+let ownRuns = 0
+createRoot(() => {
+  createComputed(() => (theme(), runs++))
+  createComputed(() => (settings.get('homeRowsStyle'), ownRuns++))
+})
 settings.update({ homeRowsSpacing: 'compact' })
-assert.notEqual(theme(), before)
+assert.equal(theme(), before)
 assert.equal(themeColorKey(), key)
+assert.deepEqual([runs, ownRuns], [1, 1], 'an unrelated setting wakes neither')
+settings.update({ homeRowsStyle: 'classic' })
+assert.deepEqual([runs, ownRuns], [1, 2], 'get() follows its own key')
+for (const [k, v] of [['visualTheme', 'glass'], ['customThemeId', 'glass'], ['focusBorderColor', '#123456'], ['oledMode', 'vivid'], ['navbarColor', 'teal'], ['navbarOpacity', 71]]) {
+  const was = [runs, theme()]
+  settings.update({ [k]: v })
+  assert.equal(runs, was[0] + 1, k + ' wakes the theme')
+  assert.notEqual(theme(), was[1], k + ' rebuilds the theme')
+}
+const read = new Set()
+build(new Proxy({ ...settings.all() }, { get: (all, k) => (read.add(k), all[k]) }))
+assert.deepEqual([...read].filter((k) => THEME_KEYS.indexOf(k) < 0), [], 'THEME_KEYS holds every setting build() reads')
+settings.update({ oledMode: '', navbarColor: 'black', navbarOpacity: 50 })
 use('neon_pulse')
 assert.notEqual(themeColorKey(), key)
 use('moonfin', '#ff9800')

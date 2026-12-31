@@ -11,9 +11,10 @@ import { uiLocale } from '../../../utils/uiLocale.js'
 import { BADGE, PROBLEM, daysBetween, inLibrary, isEpisode, isMovie, playableId, statusAt } from '../../../utils/calendarEntries.js'
 import { episodeCode } from '../../../utils/episodeLabel.js'
 import { hex2 } from '../../themeColor.js'
+import { spacedLength } from '../../letterSpacing.js'
 
 // The calendar sets its own letter spacing, which replaces the theme's (Neon Pulse's 0.6px).
-setMeasure((str, size, weight) => themedWidth(str, size, weight) - themeSpacing() * str.length, textReady)
+setMeasure((str, size, weight) => themedWidth(str, size, weight) - themeSpacing() * spacedLength(str), textReady)
 
 // The calendar views' colors, labels and actions, and the models the views draw from.
 

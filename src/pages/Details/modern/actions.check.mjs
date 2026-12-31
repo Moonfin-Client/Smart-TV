@@ -106,4 +106,20 @@ assert.equal(classic.buttons[5].state, 'watched')
 assert.ok(ids(classicActions({ ...base, item: { ...sourced, Type: 'Series' }, settings: {} }, { version: 0, audio: 0, subtitle: 0 })).indexOf('trailer') >= 0)
 assert.ok(ids(classicActions({ ...base, hasTrailer: false, item: sourced, settings: {} }, { version: 0, audio: 0, subtitle: 0 })).indexOf('trailer') < 0)
 
+// Silo has no playlists and keeps no favorites for people, so neither is offered there.
+const { registerSiloServer } = await import('../../../utils/siloUrls.js')
+registerSiloServer('http://silo')
+row = actionRow({ ...base, serverUrl: 'http://silo', settings: {} })
+assert.ok(ids(row).indexOf('playlist') < 0)
+assert.ok(ids(actionRow({ ...base, item: { ...movie, Type: 'Person' }, settings: {} })).indexOf('favorite') >= 0)
+assert.ok(ids(actionRow({ ...base, serverUrl: 'http://silo', item: { ...movie, Type: 'Person' }, settings: {} })).indexOf('favorite') < 0)
+
+// Silo keeps favorites on films, shows and episodes, and ratings on films and shows only.
+const siloRow = (Type) => ids(actionRow({ ...base, showsPersonalRating: true, serverUrl: 'http://silo', item: { ...movie, Type }, settings: {} }))
+for (const Type of ['Movie', 'Series', 'Episode']) assert.ok(siloRow(Type).indexOf('favorite') >= 0, Type)
+for (const Type of ['Season', 'BoxSet']) assert.ok(siloRow(Type).indexOf('favorite') < 0, Type)
+for (const Type of ['Movie', 'Series']) assert.ok(siloRow(Type).indexOf('personalRating') >= 0, Type)
+for (const Type of ['Season', 'Episode', 'BoxSet']) assert.ok(siloRow(Type).indexOf('personalRating') < 0, Type)
+assert.ok(ids(actionRow({ ...base, showsPersonalRating: true, item: { ...movie, Type: 'Season' }, settings: {} })).indexOf('personalRating') >= 0)
+
 console.log('actions ok')

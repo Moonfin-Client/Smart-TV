@@ -8,7 +8,7 @@ import { focusArt, preloadUrls } from './artPreload.js'
 import { laneWindow } from './rowLayout.js'
 import { isMdblistEnabled } from '../../../services/mdblistApi.js'
 import { nearRowEnd } from '../../../utils/rowPaging.js'
-import * as settings from '../../../state/settings.js'
+import { useTried } from '../previews/tried.js'
 import { cssShift, fontFor, uiFont } from '../../text.js'
 import { hex } from '../../color.js'
 import { glowShadow } from '../../theme.js'
@@ -30,12 +30,12 @@ import { onlyChanges } from '../../onlyChanges.js'
 // (pool.js). Given another row, it starts over as that one and keeps its nodes.
 //
 // Props: `row` (a shaped row with `cards` and `seeAll`), `box` (rowLayout.rowBox), `look`, `leftNav`,
-// `preview` (the 'rowKey|cardKey' whose preview plays), `startIndex`, `x`, `y`, `ref`. It calls
-// onRowFocus(card, rowKey, index) once focus has rested on a card for 50ms, onRowSelect(card,
-// rowKey, index) on Enter, onRowSeeAll(row), onRowLoadMore(rowKey) near the end, onRowGrow(rowKey,
-// h) as a grown Modern card's text outgrows the row, onRowCur(rowKey, index) on every move, and
-// onCardPreview(rowKey, card, rect) as focus settles (card null when it leaves). Its node has
-// focusIndex(i), cur() and landingArt().
+// `preview` (the 'rowKey|cardKey' whose preview plays), `lit`, `still` (it never slides), `startIndex`,
+// `x`, `y`, `ref`. It calls onRowFocus(card, rowKey, index) once focus has rested on a card for 50ms,
+// onRowSelect(card, rowKey, index) on Enter, onRowSeeAll(row), onRowLoadMore(rowKey) near the end,
+// onRowGrow(rowKey, h) as a grown Modern card's text outgrows the row, onRowCur(rowKey, index) on
+// every move, and onCardPreview(rowKey, card, rect) as focus settles (card null when it leaves). Its
+// node has focusIndex(i), cur() and landingArt().
 
 // How long a card waits for its wide art before it opens anyway.
 const ART_WAIT_MS = 300
@@ -122,7 +122,7 @@ export default function MediaRow(props) {
   })
   const laneFrom = () => scroll() - L().pad
   const laneTo = () => laneFrom() + L().viewW + extra()
-  const range = createMemo(() => laneWindow(cards(), laneFrom(), laneTo(), MARGIN), undefined, { equals: (a, b) => a[0] === b[0] && a[1] === b[1] })
+  const range = createMemo(() => laneWindow(cards(), laneFrom(), laneTo(), props.still ? 0 : MARGIN), undefined, { equals: (a, b) => a[0] === b[0] && a[1] === b[1] })
   const slotKey = (i) => props.row.key + '|' + i
   const near = createMemo(() => {
     const row = props.row.key
@@ -187,7 +187,8 @@ export default function MediaRow(props) {
     const c = card()
     return c && c.focusLines ? c.h + 8 + L().modernCardTitle * 1.2 + c.focusLines.length * 26 : 0
   }
-  const mdb = createMemo(() => isMdblistEnabled(settings.all(), 'homeRows'))
+  const tried = useTried()
+  const mdb = createMemo(() => isMdblistEnabled(tried.all(), 'homeRows'))
   const titleFont = () => uiFont('bold')
   const subtitleFont = () => fontFor(props.row.subtitle || '', 'bold')
   const seeAllText = $L('See All').toUpperCase()
@@ -342,6 +343,9 @@ export default function MediaRow(props) {
     clearTimeout(waitTimer)
     if (props.onCardPreview) props.onCardPreview(props.row.key, null)
   }
+
+  // A preview shows the row the way it looks with the remote on it, without holding the focus.
+  createEffect(on(() => (props.lit ? props.row.key : ''), (key, was) => (key || was) && onFocusChanged(!!key)))
 
   // The Magic Remote's cursor rings a card, and a click focuses it and presses it (app/pointer.js).
   // Focus doesn't follow the cursor, since the row slides to the focused card. onPointerRow lets the

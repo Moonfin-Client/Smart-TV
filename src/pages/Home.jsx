@@ -12,14 +12,14 @@ import { barEnabled, featuredKey, loadFeaturedItems } from '../ui/components/hom
 import { barShare } from '../ui/components/home/barTree.js'
 import { drawnBarStyle, mediaBarTree } from '../state/themeTrees.js'
 import { homeLook, placeholderCard } from '../ui/components/home/look.js'
-import { rowPeekHeight } from '../ui/components/home/rowPeek.js'
-import { allRowsBand, rowSettings, rowTypeId, rowTypesOf } from '../utils/homeRowTypes.js'
+import { allRowsBand, rowTypesOf } from '../utils/homeRowTypes.js'
 import { onScreen } from '../ui/components/home/onScreen.js'
-import { backdropFor, createBackdropFocus, createRowLooks, createRowPreview, infoBand, sameBand, shapeRows } from '../ui/components/home/rowStack.js'
+import { backdropFor, barBand, barPeek, barRowsMargin, createBackdropFocus, createRowLooks, createRowPreview, infoBand, sameBand, shapeRows } from '../ui/components/home/rowStack.js'
 import { setNavFeatured } from '../ui/components/nav/navEntries.js'
 import { uiFont } from '../ui/text.js'
 import { forgetSharedReads, homeRowsKey, isExternalItem, loadHomeSection, noteHomeRows, pageRow, parseHiddenMap, placeholderRow, planHomeRows, readHomeSection, serverLibraries, withHiddenLists } from '../state/homeRows.js'
 import * as cache from '../state/browseCache.js'
+import { playbackClosing } from '../state/playbackClose.js'
 import * as storage from '../services/storage.js'
 import * as userDataSync from '../services/userDataSync.js'
 import { playRoute, routeForItem, routeForLibrary } from '../state/libraryRoutes.js'
@@ -138,9 +138,8 @@ function FullHome(props) {
   const shaped = whenDrawn(() => (partyRow() ? [partyRow()] : []).concat(shapeRows(rows(), s(), rowTypes(), rowLooks())))
   // The first row's title and the top half of its cards along the bottom of the bar.
   const rowPeek = createMemo(() => {
-    const first = shaped()[0]
-    if (mode() !== 'bar' || !barEnabled() || !featured().length || !first) return 0
-    return rowPeekHeight({ ...rowSettings(s(), rowTypes(), rowTypeId(first)), featuredBarStyle: barStyle() }, { ...first, type: first.type === 'poster' ? 'portrait' : first.type })
+    if (mode() !== 'bar' || !barEnabled() || !featured().length) return 0
+    return barPeek(shaped()[0], s(), rowTypes(), barStyle())
   })
   // Where the rows band sits: under the navbar's clip edge in rows mode, below the bar while it's
   // up, or along the bottom of the bar as a peek.
@@ -163,24 +162,12 @@ function FullHome(props) {
         const y = left ? 42 : 130
         return { y, h: 1080 - y, padTop: 0, pin: 0 }
       }
-      // A tree's bar takes its share of the screen, and a peeking row's cards meet its bottom edge
-      const share = barShare(barTree())
-      if (share < 1) {
-        const y = Math.round(share * 1080) - rowPeek()
-        return { y, h: 1080 - y, padTop: 0, pin: rowPeek() ? 0 : 40 }
-      }
-      if (rowPeek()) return { y: 1080 - rowPeek(), h: rowPeek(), padTop: 0, pin: 0 }
-      if (barStyle() === 'banner') return { y: 556, h: 524, padTop: 0, pin: 0 }
-      if (barStyle() === 'aya') {
-        const y = left ? 766 : 856
-        return { y, h: 1080 - y, padTop: 0, pin: 40 }
-      }
-      return { y: 1080, h: 1080, padTop: 0, pin: 40 }
+      return barBand(barStyle(), barShare(barTree()), rowPeek(), left)
     },
     undefined,
     { equals: sameBand },
   )
-  const firstMargin = () => (mode() === 'bar' && (rowPeek() || barStyle() === 'banner') ? 0 : 40)
+  const firstMargin = () => (mode() === 'bar' ? barRowsMargin(barStyle(), rowPeek()) : 40)
   // The card previews stop whenever the rows leave the screen (the bar, another page).
   const rowPreview = createRowPreview(() => active() && mode() === 'rows')
   const { previewKey, cardHole } = rowPreview
@@ -643,6 +630,8 @@ function FullHome(props) {
   // Set when the player closes, so the rows read again even right after a load.
   let afterPlayback = false
   const refreshVolatileData = (force = false) => {
+    // The server doesn't have a player's stop yet, and the rows are read again when it does.
+    if (playbackClosing()) return
     if (!afterPlayback && Date.now() - loadFetchedVolatile < LOAD_FRESH_MS) return
     if (cache.memoryCache.recentAt && !cache.isCacheValid(cache.memoryCache.recentAt, cache.CACHE_TTL_LIBRARIES)) refreshRecentRows()
     if (!force && Date.now() - lastVolatile < cache.VOLATILE_REFRESH_COOLDOWN_MS) return
@@ -788,6 +777,8 @@ function FullHome(props) {
     }
     cache.clearMemoryCache({ keepFeatured: !detail.featured })
     if (detail.libraries) cache.clearBrowseCache().then(load)
+    // The player's stop can land after Home is back, and a catch-up that's still to come covers it.
+    if (detail.played && untrack(active) && !catchUp) refreshVolatileData(true)
   })
   onCleanup(() => {
     offUserData()

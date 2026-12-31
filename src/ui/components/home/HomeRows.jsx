@@ -1,5 +1,5 @@
 import { For, createEffect, createMemo, createSignal, on, onCleanup, onMount, untrack } from 'solid-js'
-import { Dynamic } from '@solidtv/solid'
+import { Dynamic, getRenderer } from '@solidtv/solid'
 import MediaRow from './MediaRow.jsx'
 import LibraryButtonRow from './LibraryButtonRow.jsx'
 import WatchPartyRow from './WatchPartyRow.jsx'
@@ -10,6 +10,7 @@ import { bandWindow } from './rowLayout.js'
 import { onScreen } from './onScreen.js'
 import { createPool } from '../../pool.js'
 import { onlyChanges } from '../../onlyChanges.js'
+import { afterDraw } from '../../afterDraw.js'
 import { afterHomeReady } from '../../../utils/homeReady.js'
 
 // Home's rows: the rows stacked in a band that clips at its top edge, with the focused row pinned
@@ -18,11 +19,12 @@ import { afterHomeReady } from '../../../utils/homeReady.js'
 // first ones sooner, and only the rows near the band exist, each coming back on the card it was
 // left on. A row of cards scrolled away hands its nodes to the next one coming in (pool.js).
 //
-// Props: `rows` (shaped, each with its `box` and its own `look`), `look` for the page, `band` ({ y, h, padTop, pin }, pin being how
-// far below the band's top a focused row rests), `firstMargin`, `preview`, `alpha`, `ref`. It calls
-// onRowFocus(card, rowKey, index, rowIndex), onRowSelect(card, rowKey, index), onRowSeeAll(row),
-// onRowLoadMore(rowKey), onCardPreview(rowKey, card, rect) and onRowsNear(rowIndex). Its node has
-// focusRow(i) and cur().
+// Props: `rows` (shaped, each with its `box` and its own `look`), `look` for the page, `band`
+// ({ y, h, padTop, pin }, pin being how far below the band's top a focused row rests), `firstMargin`,
+// `preview`, `alpha`, `ref`, and for a settings preview `lit` (the first row drawn as focused) and
+// `still` (it never moves, so no row or card is built ahead). It calls onRowFocus(card, rowKey, index,
+// rowIndex), onRowSelect(card, rowKey, index), onRowSeeAll(row), onRowLoadMore(rowKey),
+// onCardPreview(rowKey, card, rect) and onRowsNear(rowIndex). Its node has focusRow(i) and cur().
 
 const FIRST_ROWS = 3
 const ROW_MOUNT_GAP_MS = 50
@@ -50,7 +52,8 @@ const kindOf = (r) => {
 
 export default function HomeRows(props) {
   const [cur, setCur] = createSignal(0)
-  const [mounted, setMounted] = createSignal(FIRST_ROWS)
+  // Three rows at once hold a slow TV for most of a second, and Settings has to answer keys meanwhile.
+  const [mounted, setMounted] = createSignal(props.still && props.look.tier === 'low' ? 1 : FIRST_ROWS)
   const [grown, setGrown] = createSignal({ key: '', h: 0 })
   const [dim, setDim] = createSignal(false)
   const [focused, setFocused] = createSignal(false)
@@ -92,7 +95,7 @@ export default function HomeRows(props) {
   const near = createMemo(
     () => {
       const list = placed()
-      let [from, to] = bandWindow(list, scrollY(), props.band.h, cur())
+      let [from, to] = bandWindow(list, scrollY(), props.band.h, cur(), props.still ? 0 : 1)
       if (started()) {
         const bottom = focused() ? scrollTo(Math.min(cur() + 1, list.length - 1)) + props.band.h : scrollY() + 1080
         while (to < list.length && list[to].y < bottom) to++
@@ -118,15 +121,21 @@ export default function HomeRows(props) {
   const nodeOf = (key) => nodes[pool.idOf(key)]
   const breathing = createMemo(() => rows().some((r) => r.isPlaceholder) && props.look.tier !== 'low')
 
-  // Builds one more row every 50ms until all of them are in, while Home shows.
-  let mountTimer = null
+  // Builds one more row every 50ms until all of them are in, while Home shows. A preview draws each
+  // one first, so a key press gets in between them.
+  let stopMount = null
   const mountMore = () => {
-    if (mountTimer || mounted() >= rows().length) return
-    mountTimer = setTimeout(() => {
-      mountTimer = null
+    if (stopMount || mounted() >= rows().length) return
+    const next = () => {
+      stopMount = null
       if (onScreen(root)) setMounted(Math.min(rows().length, mounted() + 1))
       mountMore()
-    }, ROW_MOUNT_GAP_MS)
+    }
+    if (props.still) stopMount = afterDraw(getRenderer(), next)
+    else {
+      const timer = setTimeout(next, ROW_MOUNT_GAP_MS)
+      stopMount = () => clearTimeout(timer)
+    }
   }
   // Starts dim and rises, and only while placeholders show, so nothing changes on screen once the
   // rows are in.
@@ -148,10 +157,10 @@ export default function HomeRows(props) {
   createEffect(on(breathing, (on) => on && breathe()))
   onMount(() => {
     mountMore()
-    afterHomeReady().then(() => setStarted(true))
+    if (!props.still) afterHomeReady().then(() => setStarted(true))
   })
   onCleanup(() => {
-    clearTimeout(mountTimer)
+    if (stopMount) stopMount()
     clearTimeout(breathTimer)
   })
 
@@ -299,7 +308,9 @@ export default function HomeRows(props) {
                 look={row().look || props.look}
                 leftNav={props.look.left}
                 preview={props.preview}
+                still={props.still}
                 dim={dim()}
+                lit={!!props.lit && at().i === 0}
                 startIndex={rowCur[row().key] || 0}
                 onRowFocus={hand.onRowFocus}
                 onRowSelect={hand.onRowSelect}

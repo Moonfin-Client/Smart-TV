@@ -11,6 +11,7 @@ import { hex } from '../../../ui/color.js'
 import { overviewBox, textWidth } from '../../../ui/components/details/measure.js'
 import { byKey } from '../../../ui/components/details/keyed.js'
 import { navOnLeft, sideNavRoom, theme } from '../../../ui/theme.js'
+import Scenery, { Scrim } from '../../../ui/components/previews/Scenery.jsx'
 import { focusNav } from '../../../app/focus.js'
 import { nextStop } from '../../../ui/components/settings/focusStops.js'
 import { focusScroll } from '../../../ui/components/nav/focusScroll.js'
@@ -809,9 +810,9 @@ export default function Nouveau(props) {
         return false
       }}
     >
-      <view alpha={backdrop() ? 1 : 0} width={1920} height={1080} src={backdrop() || undefined} textureOptions={COVER} />
-      <view width={1920} height={1080} color={wash()} />
-      <view alpha={scrim() ? 1 : 0} width={1920} height={1080} src={scrim() || undefined} />
+      <Scenery alpha={backdrop() ? 1 : 0} src={backdrop()} textureOptions={COVER} />
+      <Scenery color={wash()} />
+      <Scrim src={scrim()} />
 
       <view transition={jump() || !SMOOTH_SCROLL ? undefined : SCROLL} y={-scroll()} alpha={props.held ? 0 : 1} width={1920} height={contentH()}>
         <Draw list={hero()} />

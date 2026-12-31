@@ -13,7 +13,10 @@ registerHooks({
     return next(spec, ctx)
   },
 })
-const { overviewBox, taglineBlock, wrapLines } = await import('./measure.js')
+const { overviewBox, taglineBlock, textWidth, wrapLines } = await import('./measure.js')
+
+assert.equal(textWidth('שלום', 20, 'regular', 4), 40, 'RTL text ignores letter spacing')
+assert.equal(textWidth('abcd', 20, 'regular', 4), 56, 'Latin text keeps letter spacing')
 
 const long = 'aaa bbb ccc ddd eee fff ggg hhh iii jjj kkk lll'
 assert.deepEqual(wrapLines(long, 20, 'regular', 70), ['aaa bbb', 'ccc ddd', 'eee fff', 'ggg hhh', 'iii jjj', 'kkk lll'])

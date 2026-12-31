@@ -138,11 +138,12 @@ const siloCollectionToBoxSet = (collection, register, libraryId = null) => {
 	};
 };
 
-// Silo keeps favorites, watched state and ratings on titles: films, shows, seasons and episodes.
+// Silo keeps watched state on films, shows, seasons and episodes, favorites on films, shows and episodes,
+// and ratings on films and shows. The ids the app makes up for anything else are refused here.
 const titleId = (itemId, action) => {
 	const id = String(itemId || '').trim();
 	if (!id || siloGenreNameOf(id) || siloStudioNameOf(id) || parseSiloCollectionId(id) || /^\d+$/.test(id)) {
-		throw Object.assign(new Error(`Silo keeps a ${action} only on films, shows, seasons and episodes, not on ${itemId}`), {status: 501});
+		throw Object.assign(new Error(`Silo keeps no ${action} on ${itemId}`), {status: 501});
 	}
 	return encodeURIComponent(id);
 };
@@ -1141,6 +1142,7 @@ export const createSiloItems = ({call, images, getConfiguration, mediaSources, g
 		// Silo has no music, audiobooks in these rows, playlists or Live TV.
 		getResumeAudioItems: async () => empty(0),
 		getPlaylists: async () => empty(0),
+		getLiveTvChannels: async () => empty(0),
 		forgetViews: () => viewsRead.forget(),
 		detailJson,
 		// A title with one of its files read in full, for playback.

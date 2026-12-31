@@ -589,6 +589,8 @@ const finishSeek = () => {
 const runSeek = (timeMs, settlers) => {
 	const maxAttempts = 8;
 	const retryDelayMs = 120;
+	const endReachMs = 30000;
+	const endStepMs = 2000;
 	const epoch = seekEpoch;
 	let attempts = 0;
 
@@ -675,6 +677,13 @@ const runSeek = (timeMs, settlers) => {
 			if (isInvalidState && attempts < maxAttempts) {
 				attempts += 1;
 				seekRetryTimer = setTimeout(trySeek, retryDelayMs);
+				return;
+			}
+			// AVPlay turns down a seek into the last seconds of some streams and leaves the picture frozen, so
+			// the seek steps back until one lands and the stream plays out from there.
+			if (err && err.name === 'InvalidValuesError' && duration > 0 && target > Math.max(0, duration - endReachMs)) {
+				target = Math.max(0, target - endStepMs);
+				trySeek();
 				return;
 			}
 			settle(false, err);

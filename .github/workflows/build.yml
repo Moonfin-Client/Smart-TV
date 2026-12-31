@@ -134,6 +134,8 @@ jobs:
     name: Build Vega
     # Deadsnakes doesn't build Python 3.8 for the amd64v3 packages the 26.04 runners install from.
     runs-on: ubuntu-24.04
+    env:
+      PRISMATIC_COMMIT: 40b14d35740631b836516d6f5fdf7fae55fd3cc1
     steps:
       - uses: actions/checkout@v5
 
@@ -145,16 +147,49 @@ jobs:
       # Amazon lists libpython3.8 as an SDK prerequisite, and this Ubuntu only gets it
       # from deadsnakes. The virtual device is skipped since it can't run WebView apps.
       - name: Install the Vega SDK
+        id: sdk
         run: |
           sudo add-apt-repository -y ppa:deadsnakes/ppa
           sudo apt-get update
           sudo apt-get install -y libpython3.8-dev
           curl -fsSL https://sdk-installer.vega.labcollab.net/get_vvm.sh | NONINTERACTIVE=true SKIP_VVD_INSTALL=true bash
+          source ~/vega/env
+          echo "version=$(basename "$KEPLER_SDK_PATH")" >> "$GITHUB_OUTPUT"
 
       - name: Install dependencies
         run: |
           npm ci
           npm ci --no-audit --no-fund --prefix vega/shell
+
+      # Only with this repository's PRISMATIC_ENGINE variable set to on. The engine's own repository has
+      # to be public for that, since its license and FFmpeg's want the source open to whoever gets the app.
+      - name: Check out the Prismatic Engine
+        if: vars.PRISMATIC_ENGINE == 'on'
+        uses: actions/checkout@v5
+        with:
+          repository: Moonfin-Client/Prismatic-Engine
+          ref: ${{ env.PRISMATIC_COMMIT }}
+          path: prismatic
+          persist-credentials: false
+
+      # Building it takes a while, so it's kept until its commit, the SDK or the build script changes.
+      - uses: actions/cache@v5
+        if: vars.PRISMATIC_ENGINE == 'on'
+        id: engine
+        with:
+          path: ~/prismatic-vega
+          key: prismatic-vega-${{ env.PRISMATIC_COMMIT }}-${{ steps.sdk.outputs.version }}-${{ hashFiles('vega/engine.sh') }}
+
+      - name: Build the Prismatic Engine
+        if: vars.PRISMATIC_ENGINE == 'on' && steps.engine.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get install -y --no-install-recommends clang libclang-dev cmake ninja-build pkg-config xz-utils gperf
+          # Fontconfig needs a newer one than Ubuntu has.
+          pipx install meson
+          version=$(sed -n 's/^channel = "\(.*\)"$/\1/p' prismatic/rust-toolchain.toml)
+          rustup toolchain install "$version" --profile minimal --target armv7-unknown-linux-gnueabihf
+          source ~/vega/env
+          VEGA_SDK=$KEPLER_SDK_PATH vega/engine.sh prismatic "$RUNNER_TEMP/engine" ~/prismatic-vega
 
       # Before the build, since the shell's tsconfig takes in every file under it, and the
       # app copy and build output the build leaves there run tsc and ESLint out of memory.
@@ -169,6 +204,7 @@ jobs:
         id: build
         run: |
           source ~/vega/env
+          if [ "${{ vars.PRISMATIC_ENGINE }}" = on ]; then export PRISMATIC_VEGA=~/prismatic-vega; fi
           npm run package:vega
 
       - uses: actions/upload-artifact@v6

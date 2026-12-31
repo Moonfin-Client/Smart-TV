@@ -16,10 +16,11 @@ import { drawStatusPill, drawStatusPills, statusPillH, statusPillsW, statusPillW
 import { FROST_COLUMNS } from './frostRules.js'
 import { detailOriginalTitleSubtitle, eligibleOriginalTitle, formatInlineTitle } from '../../../utils/originalTitle.js'
 import { episodeNumberText, seasonEpisodeCode } from '../../../utils/episodeLabel.js'
+import { spacedLength } from '../../../ui/letterSpacing.js'
 
 export const wa = (hex, a) => `${String(hex).slice(0, 7)}${Math.round(Math.max(0, Math.min(1, a)) * 255).toString(16).padStart(2, '0')}`
 
-const width = (str, size, weight, ls = 0) => textWidth(str, size, weight) + ls * String(str).length
+const width = (str, size, weight, ls = 0) => textWidth(str, size, weight) + ls * spacedLength(str)
 
 // Text with no letter spacing of its own takes the theme's.
 const T = (out, k, x, y, str, size, weight, color, extra) => {

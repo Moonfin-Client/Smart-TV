@@ -96,6 +96,20 @@ class Target {
     const tween = this.tweens && this.tweens[key]
     return !!(tween && tween.active)
   }
+  // A tween node sits in a layer of its own and holds on to the node it moves, so both would outlive
+  // the page. An animation still running ends a moment later, once the page has finished closing.
+  dropTweens() {
+    for (const key in this.tweens) {
+      const { sg, active, owner } = this.tweens[key]
+      if (active) sgSet(sg, 'control', 'stop')
+      // Without a target it lets go of the Animation it keeps beside itself.
+      sgSet(sg, 'targetNode', null)
+      sgRemove(tweenLayer, sg)
+      this.tweens[key].owner = null
+      if (owner) Promise.resolve().then(() => owner.done())
+    }
+    this.tweens = null
+  }
 }
 
 const GROUP_DEFAULTS = () => ({ translation: [0, 0], opacity: 1, visible: true, scale: [1, 1], rotation: 0, clippingRect: [0, 0, 0, 0] })
@@ -246,6 +260,9 @@ let nextId = 0
 // once. The oldest are let go past a few thousand.
 const loadedImages = new Set()
 const LOADED_KEPT = 4000
+// The pictures on their way, as the renderer's texture list shows them: Home holds its first frame for a
+// backdrop still in here (src/ui/whenBackdrop.js).
+const loadingImages = new Map()
 const imageKey = (props) => (props && typeof props.src === 'string' ? pkgUri(props.src) : null)
 
 export class RokuNode extends EventEmitter {
@@ -320,6 +337,15 @@ export class RokuNode extends EventEmitter {
       }
     }
     order.splice(i, 0, this)
+    if (at >= 0 && this.attachedTo === parent.sg) {
+      if (at === i) return
+      // The device finds the anchor's place before it takes a moved node out of its old one, so a node
+      // moving up would land on the anchor's far side. The siblings it passes move below it instead.
+      if (at < i && anchor) {
+        for (let k = at; k < i; k++) if (order[k].attachedTo === parent.sg) sgInsert(parent.sg, order[k].sg, this.sg)
+        return
+      }
+    }
     if (this.attachedTo && this.attachedTo !== parent.sg) sgRemove(this.attachedTo, this.sg)
     sgInsert(parent.sg, this.sg, anchor)
     this.attachedTo = parent.sg
@@ -363,6 +389,9 @@ export class RokuNode extends EventEmitter {
   markDestroyed() {
     this.destroyed = true
     dirty.delete(this)
+    if (this.main) this.main.dropTweens()
+    loadingImages.delete(this.main)
+    loadingImages.delete(this.image)
     for (const child of this.children) child.markDestroyed()
   }
 
@@ -400,6 +429,7 @@ export class RokuNode extends EventEmitter {
       report()
     })
     sgSet(t.sg, 'onLoadStatus', (status) => {
+      if (status === 'ready' || status === 'failed') loadingImages.delete(t)
       if (status === 'ready') {
         if (t.cache.uri) loadedImages.add(t.cache.uri)
         if (loadedImages.size > LOADED_KEPT) loadedImages.delete(loadedImages.values().next().value)
@@ -598,6 +628,8 @@ export class RokuNode extends EventEmitter {
       t.reported = false
       t.bw = 0
       t.bh = 0
+      if (src) loadingImages.set(t, { state: 'loading', shownBy: this })
+      else loadingImages.delete(t)
     }
     t.put('uri', src || '')
   }
@@ -616,6 +648,10 @@ export class RokuNode extends EventEmitter {
     return new Anim(this, props, settings || {})
   }
 
+  get worldAlpha() {
+    const parent = this.props.parent
+    return this.props.alpha * (parent ? parent.worldAlpha : 1)
+  }
   get absX() {
     const parent = this.props.parent
     return this.props.x - this.props.w * this.props.mountX + (parent ? parent.absX : 0)
@@ -715,6 +751,22 @@ const fontNode = (family, size) => {
   return f
 }
 
+// A font loads once something on screen draws with it, so one that only a hidden label uses may never be
+// ready. The labels wait here, by font, and leave as they're destroyed. A wait of a label's own would hold
+// on to it, and to the whole page around it, for good.
+const fontWaits = new Map()
+const onFontReady = (font, label, run) => {
+  let labels = fontWaits.get(font)
+  if (!labels) {
+    fontWaits.set(font, (labels = new Map()))
+    whenFontReady(font.r).then(() => {
+      fontWaits.delete(font)
+      labels.forEach((go) => go())
+    })
+  }
+  labels.set(label, run)
+}
+
 const SCALES = scalesFor('fhd', 'fhd')
 const ALIGN = { left: 'left', center: 'center', right: 'right' }
 
@@ -800,12 +852,16 @@ export class RokuText extends RokuNode {
       t.put('text', lines[i])
     }
   }
+  markDestroyed() {
+    super.markDestroyed()
+    fontWaits.forEach((labels) => labels.delete(this))
+  }
   // The device can say a font is ready seconds before it measures with it, so a layout that finds it
   // not loaded tries again every half second for up to 15 seconds. Until then its size stays unknown.
   measure(font, key, tries = 0) {
     if (key === this.measureKey && !tries) return
     this.measureKey = key
-    whenFontReady(font.r).then(() => {
+    onFontReady(font, this, () => {
       if (this.destroyed || this.measureKey !== key) return
       try {
         this.measured(font, key)
@@ -1067,6 +1123,7 @@ export class RendererMain extends EventEmitter {
       txManager: {
         createTexture: (type, props) => this.createTexture(type, props),
         loadTexture: (tex) => setTimeout(() => tex && tex.emit && tex.emit('loaded', { type: 'texture' }), 0),
+        keyCache: loadingImages,
         txConstructors: { ImageTexture: { makeCacheKey: imageKey } },
         getTextureFromCache: (key) => (key && loadedImages.has(key) ? { state: 'loaded' } : null),
       },

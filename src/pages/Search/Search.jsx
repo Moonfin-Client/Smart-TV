@@ -192,6 +192,7 @@ export default function Search(props) {
   const [query, setQuery] = createSignal('')
   const [loading, setLoading] = createSignal(false)
   const [groups, setGroups] = createSignal([])
+  const [searchNo, setSearchNo] = createSignal(0)
   const [seerrResults, setSeerrResults] = createSignal([])
   const [gameResults, setGameResults] = createSignal([])
   // Seerr and Games answer after the library, so the page keeps searching instead of saying no results.
@@ -202,6 +203,7 @@ export default function Search(props) {
   const [grown, setGrown] = createSignal({})
   const [smartItems, setSmartItems] = createSignal([])
   const [smartSeerr, setSmartSeerr] = createSignal([])
+  const [smartQuery, setSmartQuery] = createSignal('')
   const [activeTab, setActiveTab] = createSignal('all')
   const [zone, setZoneSig] = createSignal('field')
   const [rowIndex, setRowIndex] = createSignal(0)
@@ -259,11 +261,11 @@ export default function Search(props) {
   // The All tab: Smart Search first, then the type groups, then Seerr, then games.
   const rows = createMemo(() => {
     const raw = []
-    if (smartItems().length) raw.push({ id: 'smart', title: $L('Smart Search'), items: smartItems(), kind: 'jellyfin' })
+    if (smartItems().length) raw.push({ id: 'smart', title: $L('Smart Search'), items: smartItems(), kind: 'jellyfin', from: smartQuery() })
     if (smartSeerr().length) {
-      raw.push({ id: 'smartSeerr', title: $L('Smart Search on {name}').replace('{name}', seerrLabel()), items: smartSeerr(), kind: 'seerr' })
+      raw.push({ id: 'smartSeerr', title: $L('Smart Search on {name}').replace('{name}', seerrLabel()), items: smartSeerr(), kind: 'seerr', from: smartQuery() })
     }
-    groups().forEach((g) => raw.push({ id: g.key, title: g.title, items: g.items, kind: 'jellyfin' }))
+    groups().forEach((g) => raw.push({ id: g.key, title: g.title, items: g.items, kind: 'jellyfin', from: searchNo() }))
     if (seerrResults().length) raw.push({ id: 'seerr', title: seerrLabel(), items: seerrResults(), kind: 'seerr' })
     if (gameResults().length) raw.push({ id: 'games', title: $L('Games'), items: gameResults(), kind: 'game' })
     const serverUrl = getServerUrl()
@@ -288,6 +290,8 @@ export default function Search(props) {
       const shape = r.kind === 'jellyfin' ? SHAPES[aspectClassForType(r.items[0] && r.items[0].Type)] : SHAPES.poster
       return {
         key: r.id,
+        // The search these results came from. The row goes back to its first card when it changes.
+        from: r.from || r.items,
         i,
         h,
         hs,
@@ -303,6 +307,7 @@ export default function Search(props) {
       }
     })
   })
+  const rowOf = (node) => rows().find((r) => rowRefs[r.key] === node)
   // Where each row starts, with the rows near focus at their own height and the rest at their
   // placeholder's.
   const activeRow = () => Math.min(rowIndex(), Math.max(0, rows().length - 1))
@@ -412,7 +417,7 @@ export default function Search(props) {
     if (kbOpen()) return kb && kb.setFocus()
     if (zone() === 'tabs' && hasResults() && tabsRef) return tabsRef.setFocus()
     if (zone() === 'content' && hasResults()) {
-      const row = rows()[rowIndex()]
+      const row = rows()[activeRow()]
       const el = activeTab() === 'all' ? row && rowRefs[row.key] : gridRef
       if (el) return el.setFocus()
     }
@@ -561,6 +566,7 @@ export default function Search(props) {
       batch(() => {
         setUnified(uni)
         showResults(people || [])
+        setSearchNo(id)
         setGrown({})
         setRowIndex(0)
         setScroll(0)
@@ -637,22 +643,29 @@ export default function Search(props) {
     const s = settings.all()
     const info = seerrState().pluginInfo
     const enabled = !!s.useMoonfinPlugin && !!info && info.smartSearchEnabled === true
-    const none = () => {
-      setSmartItems([])
-      setSmartSeerr([])
-    }
+    const none = () => setSmart(q, [], [])
     if (!enabled || q.split(/\s+/).length < 2 || q.toLowerCase().indexOf('studio:') === 0) return none()
     api.smartSearch(q, SMART_SEARCH_LIMIT).then((res) => {
       if (id !== my.smartReq) return
       if (!res || res.Ready !== true) return none()
-      batch(() => {
-        setSmartItems(withoutBlockedItems(res.Items || []))
-        setSmartSeerr(seerrState().enabled && !isKidsMode(s) ? res.Seerr || [] : [])
-      })
+      setSmart(q, withoutBlockedItems(res.Items || []), seerrState().enabled && !isKidsMode(s) ? res.Seerr || [] : [])
     }).catch(() => {
       if (id === my.smartReq) none()
     })
   }
+  // Smart Search's rows go above the others, so a focused row moves and the page scrolls with it.
+  const setSmart = (q, items, seerr) =>
+    batch(() => {
+      const was = rowOf(activeElement())
+      const top = was && rowTops()[was.i]
+      setSmartQuery(q)
+      setSmartItems(items)
+      setSmartSeerr(seerr)
+      const row = was && rowOf(activeElement())
+      if (!row) return
+      setRowIndex(row.i)
+      setScroll(Math.max(0, scroll() + rowTops()[row.i] - top))
+    })
   // Recorded once a search returns, so the half-typed prefixes never reach the list.
   const remember = (q) => {
     const lower = q.toLowerCase()
@@ -912,9 +925,9 @@ export default function Search(props) {
         for (let p = n; p; p = p.parent) {
           if (p === tabsRef) return setZone('tabs') || true
           if (p === gridRef) return setZone('content') || true
-          const at = rows().findIndex((r) => rowRefs[r.key] === p)
-          if (at >= 0) {
-            setRowIndex(at)
+          const row = rowOf(p)
+          if (row) {
+            setRowIndex(row.i)
             setZone('content')
             return true
           }
@@ -949,6 +962,8 @@ export default function Search(props) {
           <For each={rowsKeyed.keys()}>
             {(k) => {
               const row = rowsKeyed.item(k)
+              // A focused row that goes away hands focus to the one in its place.
+              onCleanup(() => rowRefs[k] === activeElement() && later(focusZone, 0))
               return (
                 <SearchRow
                   ref={(n) => (rowRefs[k] = n)}

@@ -1,4 +1,4 @@
-import { For, Index, Show, batch, createSignal, mergeProps, untrack } from 'solid-js'
+import { For, Index, Show, batch, createMemo, createSignal, mergeProps, untrack } from 'solid-js'
 import { activeElement } from '@solidtv/solid'
 import Draw from '../stage/Draw.jsx'
 import { emptyList, finishList } from '../stage/Draw.js'
@@ -13,6 +13,7 @@ import { reviewsRow } from '../classic/sections.js'
 import SeerrStatusDownloads, { downloadsLayout } from '../../../ui/components/seerr/SeerrStatusDownloads.jsx'
 import { themeSpacing } from '../../../ui/text.js'
 import { navOnLeft, rgba, sideNavRoom, theme } from '../../../ui/theme.js'
+import Scenery from '../../../ui/components/previews/Scenery.jsx'
 import { focusNav } from '../../../app/focus.js'
 import { cursorShown } from '../../../app/pointer.js'
 import { hex } from '../../../ui/color.js'
@@ -539,16 +540,14 @@ export default function Layout(props) {
 
   // The scrim color at the backdrop's strength. Bottom is clear down to a fifth of the way and full
   // at the bottom, and start is full at the start side and clear three quarters across.
-  const scrimView = () => {
-    const b = back()
-    const base = { x: b.x - b.wx, y: b.y, width: b.w, height: b.h, borderRadius: CARD_RADIUS }
+  const scrimFill = createMemo(() => {
     const scrimKind = shape().scrimKind
     const c = scrim()
-    if (scrimKind !== 'bottom' && scrimKind !== 'start') return { ...base, color: c, src: undefined }
+    if (scrimKind !== 'bottom' && scrimKind !== 'start') return { color: c }
     const rgb = rgbTriplet(c)
     const strength = Math.round((parseInt(c.slice(7, 9), 16) / 255) * 100) / 100
-    return { ...base, color: '#ffffffff', src: scrimSrc(FADE(`${rgb}|${scrimKind}`), strength) || undefined }
-  }
+    return { color: '#ffffffff', src: scrimSrc(FADE(`${rgb}|${scrimKind}`), strength) || undefined }
+  })
 
   const view = (
     <view
@@ -580,10 +579,10 @@ export default function Layout(props) {
       }}
       onBack={onBack}
     >
-      <view width={1920} height={1080} color={theme().page} />
+      <Scenery color={theme().page} />
       {/* A placed backdrop draws where the tree puts it over the plain page color. Without one the page keeps Stage's picture behind it. */}
-      <view alpha={!placed().backdrop && backdrop() ? 1 : 0} width={1920} height={1080} src={(!placed().backdrop && backdrop()) || undefined} textureOptions={COVER} />
-      <view alpha={placed().backdrop ? 0 : 1} width={1920} height={1080} color={scrim()} />
+      <Scenery alpha={!placed().backdrop && backdrop() ? 1 : 0} src={!placed().backdrop && backdrop()} textureOptions={COVER} />
+      <Scenery alpha={placed().backdrop ? 0 : 1} color={scrim()} />
       <view transition={SCROLL} y={-scroll()} alpha={props.held ? 0 : 1} width={1920} height={PAGE_H}>
         <Draw list={cardsUnder()} w={1920} h={PAGE_H} />
         <Cut at={back()}>
@@ -597,7 +596,16 @@ export default function Layout(props) {
             src={(placed().backdrop && backdrop()) || undefined}
             textureOptions={shape().cover}
           />
-          <view {...scrimView()} alpha={back().show && backdrop() && shape().scrimKind !== 'none' ? 1 : 0} />
+          <view
+            x={back().x - back().wx}
+            y={back().y}
+            width={back().w}
+            height={back().h}
+            borderRadius={CARD_RADIUS}
+            color={scrimFill().color}
+            src={scrimFill().src}
+            alpha={back().show && backdrop() && shape().scrimKind !== 'none' ? 1 : 0}
+          />
         </Cut>
         <Draw list={cardsOver()} w={1920} h={PAGE_H} />
         <Cut at={posterAt()}>

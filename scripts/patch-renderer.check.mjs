@@ -121,4 +121,68 @@ for (const f of readdirSync(fonts).filter((n) => n.endsWith('.msdf.json'))) {
 }
 const roboto = JSON.parse(readFileSync(join(fonts, 'Roboto-Regular.msdf.json'), 'utf8'))
 assert.ok(roboto.kerningSets[roboto.kerningTable[86]][65] < 0)
+
+// Right-to-left canvas text is measured, drawn and shadowed without letterSpacing. Latin text
+// still draws a character at a time with it.
+const { default: CanvasTextRenderer } = await import(join(root, 'node_modules/@solidtv/renderer/dist/src/core/text-rendering/CanvasTextRenderer.js'))
+const { CoreTextNode } = await import(join(root, 'node_modules/@solidtv/renderer/dist/src/core/CoreTextNode.js'))
+const drawn = []
+const makeCtx = () => ({
+  measureText: (s) => ({ width: s.length * 10 }),
+  fillText: (s, x, y) => drawn.push({ text: s, x, y }),
+  fillRect: () => {},
+  getImageData: (x, y, w, h) => ({ width: w, height: h }),
+})
+CanvasTextRenderer.init({
+  platform: { createCanvas: () => ({ width: 0, height: 0, getContext: makeCtx }) },
+})
+const renderCanvas = (text, letterSpacing) => {
+  drawn.length = 0
+  return CanvasTextRenderer.renderText({
+    text,
+    fontFamily: 'sans-serif',
+    fontStyle: 'normal',
+    fontSize: 24,
+    textAlign: 'left',
+    maxLines: 0,
+    lineHeight: 30,
+    verticalAlign: 'top',
+    overflowSuffix: '…',
+    maxWidth: 0,
+    maxHeight: 0,
+    wordBreak: 'break-word',
+    letterSpacing,
+    color: 0xffffffff,
+  })
+}
+const hebrew = renderCanvas('שלום', 4)
+assert.deepEqual(drawn.map((d) => d.text), ['שלום'])
+assert.equal(hebrew.width, 40)
+assert.equal(hebrew.letterSpacing, 0)
+for (const sample of ['مرحبا', '\u0710\u0712', '\u0780\u0781', '\u07ca\u07cb', '\ufb2a\ufb2b', '\ufe8d\ufe8e']) {
+  const rtl = renderCanvas(sample, 4)
+  assert.deepEqual(drawn.map((d) => d.text), [sample])
+  assert.equal(rtl.width, sample.length * 10)
+  assert.equal(rtl.letterSpacing, 0)
+}
+const latin = renderCanvas('Hello', 4)
+assert.deepEqual(drawn.map((d) => d.text), ['H', 'e', 'l', 'l', 'o'])
+assert.equal(latin.width, 66)
+assert.equal(latin.letterSpacing, 4)
+const range = renderCanvas('\u0661-\u0662', 4)
+assert.deepEqual(drawn.map((d) => d.text), ['\u0661', '-', '\u0662'])
+assert.equal(range.letterSpacing, 4)
+const hebrewShadow = CoreTextNode.prototype.shadowPlan.call({ _type: 'canvas', textProps: { letterSpacing: 4 } }, hebrew)
+assert.equal(hebrewShadow.runs[0][3], 0)
+const latinShadow = CoreTextNode.prototype.shadowPlan.call({ _type: 'canvas', textProps: { letterSpacing: 4 } }, latin)
+assert.equal(latinShadow.runs[0][3], 4)
+
+// The app measures text with the ranges the renderer draws by.
+const { RTL_CHARS, spacedLength } = await import(join(here, '../src/ui/letterSpacing.js'))
+assert.ok(readFileSync(join(root, 'node_modules/@solidtv/renderer/dist/src/core/text-rendering/CanvasTextRenderer.js'), 'utf8').includes(RTL_CHARS.source))
+assert.equal(spacedLength('\u0661-\u0662'), 3)
+assert.equal(spacedLength('\u0627 \u0661-\u0662'), 0)
+assert.equal(spacedLength('Hello'), 5)
+assert.equal(spacedLength('שלום 2024'), 0)
+
 console.log('patch-renderer ok')

@@ -252,7 +252,7 @@ const openHomeRows = (page, view) => {
       view.sections = sections
       view.loading = false
       page.refresh()
-      page.$setTimeout(() => page.focusList(null), 0)
+      page.landOn(view, null)
     }
   )
 }
@@ -1316,7 +1316,7 @@ const loadLibraryVisibility = async (page, view) => {
   }
   view.loading = false
   page.refresh()
-  page.$setTimeout(() => page.focusList(null), 0)
+  page.landOn(view, null)
 }
 
 const saveLibraryVisibility = async (page, view) => {
@@ -1437,8 +1437,8 @@ const loadLibraryOrder = async (page, view) => {
   view.loading = false
   page.refresh()
   // Nothing here can take focus while the list loads, so the first row, or Retry, asks for it once it shows.
-  if (view.libraries && view.libraries.length) page.$setTimeout(() => page.focusList(rowIdOf(view.libraries[0])), 0)
-  else if (view.loadFailed) page.$setTimeout(() => page.focusList('library-order-retry'), 0)
+  if (view.libraries && view.libraries.length) page.landOn(view, rowIdOf(view.libraries[0]))
+  else if (view.loadFailed) page.landOn(view, 'library-order-retry')
 }
 
 // The server replaces the whole configuration on every write, so each save starts from the

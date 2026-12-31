@@ -130,6 +130,18 @@ assert.deepEqual(asked, [], 'no folder is read by its id')
 await plex.getItems({ ParentId: 'section-2' })
 assert.deepEqual(asked, ['/library/sections/2/all'], 'a library browsed whole keeps its flat list')
 
+// The player looks a live channel up by its id before it tunes, which has to answer from the tuner's lineup or the free one.
+answers['/livetv/dvrs'] = { Dvr: [{ key: '2', epgIdentifier: 'tv.plex.providers.epg.xmltv:2' }] }
+answers['/tv.plex.providers.epg.xmltv:2/lineups/dvr/channels'] = { Channel: [{ id: '1', vcn: '4.1', title: 'News' }, { id: '7-b', vcn: '7', title: 'Films' }] }
+answers['/lineups/plex/channels'] = { Channel: [{ id: '5e20-ab', title: 'Free Films' }] }
+asked.length = 0
+const tuned = await plex.getItem('channel-2-7-b')
+assert.deepEqual([tuned.Id, tuned.Type, tuned.Name, tuned.ChannelNumber], ['channel-2-7-b', 'TvChannel', 'Films', '7'])
+assert.equal((await plex.getItem('channel-2-1')).Name, 'News')
+assert.deepEqual(asked, ['/livetv/dvrs', '/tv.plex.providers.epg.xmltv:2/lineups/dvr/channels'], 'the next channel reuses the lineup')
+assert.equal((await plex.getItem('channel-plex-5e20-ab')).Name, 'Free Films')
+await assert.rejects(plex.getItem('channel-2-99'), (e) => e.status === 404)
+
 refuseSaves = true
 await assert.rejects(plex.updateUserConfiguration({ MyMediaExcludes: [] }), 'a refused save is reported, not taken as kept')
 assert.deepEqual((await plex.getUserConfiguration()).Configuration, config)

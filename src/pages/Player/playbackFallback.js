@@ -2,8 +2,9 @@
 // message to show if it comes to that. Messages are English keys for $L().
 //
 // Steps: 'reconnect' (a Silo stream that played reopens where it was), 'ignore', 'recover' (live
-// recovery), 'skip' (a broken pre-roll goes on to the next item), 'reopen' (Tizen: a stream that
-// ran opens again as it was), 'transcode' (tier 1), 'h264' (tiers 2 and 3, hls.js with H.264), 'fail'.
+// recovery, with what asked for it), 'skip' (a broken pre-roll goes on to the next item), 'reopen'
+// (Tizen: a stream that ran opens again as it was), 'transcode' (tier 1), 'h264' (tiers 2 and 3,
+// hls.js with H.264), 'fail'.
 
 const TIZEN_FAILED = 'Playback failed. The file format may not be supported.'
 
@@ -50,5 +51,7 @@ export const errorStep = (c) => {
       plain: message,
     }
   }
+  // A channel the server couldn't start often starts on the next try.
+  if (c.isLive) return { step: 'recover', trigger: 'start-error' }
   return { step: 'fail', message }
 }
