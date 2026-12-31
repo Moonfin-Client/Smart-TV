@@ -814,6 +814,7 @@ export default function Library(props) {
       }
     }
     const opts = f.imageType === 'banner' ? { maxWidth: my.metrics.bannerWidth, quality: 70 } : { maxHeight: 300, quality: 70 }
+    if (it.Type === 'Playlist' && id === it.Id && it.ImageTags && it.ImageTags[type]) opts.tag = it.ImageTags[type]
     const ud = it.UserData || {}
     const clip = showsVideoBadge(it) ? videoBadgeDuration(it) : null
     return {

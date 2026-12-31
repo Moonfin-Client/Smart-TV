@@ -230,8 +230,15 @@ export default function DetailModals(props) {
     try {
       if (id === 'play' || id === 'restart') p.playCard(item, id === 'restart')
       else if (id === 'viewDetails') p.open(item)
-      else if (id === 'markWatched' || id === 'markUnwatched') await clientFor(item).setWatched(item.Id, id === 'markWatched')
-      else if (id === 'favorite') await clientFor(item).setFavorite(item.Id, !ud.IsFavorite)
+      else if (id === 'markWatched' || id === 'markUnwatched') {
+        const watched = id === 'markWatched'
+        await clientFor(item).setWatched(item.Id, watched)
+        item.UserData = { ...ud, Played: watched, PlayedPercentage: watched ? 100 : 0, PlaybackPositionTicks: 0 }
+      } else if (id === 'favorite') {
+        const nextFav = !ud.IsFavorite
+        await clientFor(item).setFavorite(item.Id, nextFav)
+        item.UserData = { ...ud, IsFavorite: nextFav }
+      }
       else if (id === 'hideContinueWatching') {
         const type = item._serverType || getServerType()
         if (!(await hiddenBySilo(type, () => api.hideFromResume(item.Id, item)))) {
@@ -308,6 +315,7 @@ export default function DetailModals(props) {
     const playlist = kind === 'playlist'
     const title = playlist ? $L('Remove from Playlist') : $L('Remove from Collection')
     const mctx = { serverUrl: getServerUrl(), userId: getUserId() }
+    const targetApi = clientFor(item)
     const gen = ++removeGen
     const cancel = { id: 'cancel', label: $L('Cancel') }
     const pickList = (lists, loading) => {
@@ -350,11 +358,11 @@ export default function DetailModals(props) {
           try {
             const key = canonicalServerKey(item, mctx)
             if (playlist) {
-              await api.removeFromPlaylist(match.playlistId, [match.entryId])
+              await targetApi.removeFromPlaylist(match.playlistId, [match.entryId])
               notifyItemRemovedFromPlaylist(key, match.playlistId, item.Id)
               toast($L('Removed from {playlist}').replace('{playlist}', match.playlistName))
             } else {
-              await api.removeFromCollection(match.collectionId, [item.Id])
+              await targetApi.removeFromCollection(match.collectionId, [item.Id])
               notifyItemRemovedFromCollection(key, match.collectionId, item.Id)
               toast($L('Removed from {collection}').replace('{collection}', match.collectionName))
             }
@@ -371,7 +379,7 @@ export default function DetailModals(props) {
     pickList([], true)
     let fresh = known || []
     try {
-      fresh = await getPlaylistsContaining(item, api, mctx)
+      fresh = await getPlaylistsContaining(item, targetApi, mctx)
     } catch (e) {
       fresh = known || []
     }
