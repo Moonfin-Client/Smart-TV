@@ -9,7 +9,7 @@ import { registerHooks } from 'node:module'
 registerHooks({
   resolve(spec, ctx, next) {
     // Details asks for the set's device profile, which needs the TV.
-    if (/detailPlaybackInfo/.test(ctx.parentURL || '') && /services\/deviceProfile$/.test(spec)) return { url: 'data:text/javascript,export const getDeviceProfile = async () => null', shortCircuit: true }
+    if (/detailPlaybackInfo/.test(ctx.parentURL || '') && /services\/deviceProfile$/.test(spec)) return { url: 'data:text/javascript,export const getDeviceProfile = async () => null; export const getDeviceCapabilities = async () => null', shortCircuit: true }
     if (spec.startsWith('.') && !/\.m?js$/.test(spec)) spec += '.js'
     return next(spec, ctx)
   },

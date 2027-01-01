@@ -178,15 +178,44 @@ const limits = (codecProfiles, type, property, codec = null) => {
 	return out;
 };
 
-const maxResolution = (codecProfiles) => {
-	const widths = limits(codecProfiles, 'Video', 'Width');
+// Silo applies max_resolution to every codec, so only a rule with no codec counts: the panel size or the user's Max
+// Resolution. One for a single codec (Samsung plays MPEG-4 ASP up to 1080p) would hold the rest down with it. The
+// panel and user caps come as a landscape and a portrait rule that apply by the source's width, and only the landscape
+// one limits Width.
+//
+// Silo compares only the height, so an upright video the portrait rule allows would be over it. None is sent for one.
+const maxResolution = (codecProfiles, video = null) => {
+	const everyCodec = codecProfiles
+		.filter((p) => !csv(p.Codec).length)
+		.map((p) => ({...p, ApplyConditions: []}));
+	const widths = limits(everyCodec, 'Video', 'Width');
 	if (!widths.length) return null;
-	const widest = Math.max(...widths);
-	if (widest <= 854) return '480p';
-	if (widest <= 1280) return '720p';
-	if (widest <= 2560) return '1080p';
-	if (widest <= 4096) return '2160p';
+	const width = Math.min(...widths);
+	const height = Math.min(...limits(everyCodec, 'Video', 'Height'));
+	if (video && video.Height > video.Width && video.Width <= height && video.Height <= width) return null;
+	if (width <= 854) return '480p';
+	if (width <= 1280) return '720p';
+	if (width <= 2560) return '1080p';
+	if (width <= 4096) return '2160p';
 	return '4320p';
+};
+
+// The size limits of single codecs (Samsung's MPEG-4 and the Xbox engine's AV1 and VP9 stop at 1080p), which
+// max_resolution can't carry. Silo checks a file against its codec's video_decode entry, so each goes on that one.
+const addCodecSizeLimits = (videoDecode, codecProfiles, videoCodecs) => {
+	const codecRules = codecProfiles.filter((p) => csv(p.Codec).length);
+	videoCodecs.forEach((codec) => {
+		const widths = limits(codecRules, 'Video', 'Width', codec);
+		const heights = limits(codecRules, 'Video', 'Height', codec);
+		if (!widths.length && !heights.length) return;
+		let entry = videoDecode.find((d) => d.codec === codec);
+		if (!entry) {
+			entry = {codec, hardware: true};
+			videoDecode.push(entry);
+		}
+		if (widths.length) entry.max_width = Math.min(...widths);
+		if (heights.length) entry.max_height = Math.min(...heights);
+	});
 };
 
 const containerKey = (container) => ({mpegts: 'ts', m2ts: 'ts', mts: 'ts', matroska: 'mkv'}[container] || container);
@@ -231,7 +260,8 @@ const HLS_VIDEO_CODECS = ['h264', 'hevc'];
 const SILO_CLAIM_DV8_BASE_LAYER = 'client_dv8_base_layer_fallback_v1';
 
 // The source container, when known, narrows the original file's container-scoped caps to the file being played.
-export const siloCapabilitiesFromDeviceProfile = (deviceProfile = {}, traits = TRAITS, serverFeatures = [], sourceContainer = null) => {
+// The source's video stream, when known, tells an upright video from a landscape one.
+export const siloCapabilitiesFromDeviceProfile = (deviceProfile = {}, traits = TRAITS, serverFeatures = [], sourceContainer = null, sourceVideo = null) => {
 	const directPlay = profiles(deviceProfile.DirectPlayProfiles);
 	const codecProfiles = profiles(deviceProfile.CodecProfiles);
 	const transcoding = profiles(deviceProfile.TranscodingProfiles);
@@ -245,6 +275,7 @@ export const siloCapabilitiesFromDeviceProfile = (deviceProfile = {}, traits = T
 	const hlsAudio = union(hlsProfiles.map((p) => csv(p.AudioCodec)));
 	const hdr = hdrDetails(codecProfiles, videoCodecs);
 	const videoDecode = videoDecodeEntries(codecProfiles, videoCodecs);
+	addCodecSizeLimits(videoDecode, codecProfiles, videoCodecs);
 	const anyHdr = hdr.hdr10 || hdr.hlg || hdr.hdr10_plus || hdr.dolby_vision_profiles.length > 0;
 	// Only a TV without Dolby Vision claims the base layer: Silo would otherwise take it over a remux that keeps the
 	// Dolby Vision whenever the original file can't carry it. The profile has to let the HDR10 base through, and Silo
@@ -257,7 +288,7 @@ export const siloCapabilitiesFromDeviceProfile = (deviceProfile = {}, traits = T
 	const dolbyVision8BaseLayer = traits.playsDolbyVision8BaseLayer && !hdr.dolby_vision_profiles.includes(8) &&
 		!mkvWithoutDolbyVision && videoCodecs.includes('hevc') &&
 		['DOVI_WITH_HDR10', 'DOVI_WITH_HDR10_PLUS'].every((range) => allowsRange(codecProfiles, 'hevc', range));
-	const resolution = maxResolution(codecProfiles);
+	const resolution = maxResolution(codecProfiles, sourceVideo);
 	const serverHas = (feature) => Array.isArray(serverFeatures) && serverFeatures.includes(feature);
 	const byCodecSupported = serverHas('codec_channel_ceilings_v1');
 	// webOS before 5 plays no fMP4 HLS, and its profile then asks for TS HLS only.
@@ -752,7 +783,11 @@ export const createSiloPlayback = ({call, getBaseUrl, getUserId, getAccessToken,
 		const subtitle = siloSubtitleCombinedIndex(file.source, body.SubtitleStreamIndex) ??
 			await storedCombinedIndex(file.source, file.fileId, body.SubtitleStreamIndex);
 		const startBody = ({installationId, features}) => {
-			const caps = siloCapabilitiesFromDeviceProfile(body.DeviceProfile || {}, siloTraitsFor(platform, device), features, file.source?.Container);
+			// A version the viewer picked plays as that version.
+			const pinned = file.explicit && features.includes('fixed_media_file_v1');
+			// Otherwise Silo can play another version under the same limits, so the video's shape only counts when it can't.
+			const video = pinned || file.sources.length === 1 ? file.source?.MediaStreams?.find((stream) => stream.Type === 'Video') : null;
+			const caps = siloCapabilitiesFromDeviceProfile(body.DeviceProfile || {}, siloTraitsFor(platform, device), features, file.source?.Container, video);
 			// The player's fallback starts a new session with direct play off, after the original file failed to play
 			// here, and a setting can have it off for every title. The TV can also refuse the asked track from the
 			// file. Without this Silo plans the original file anyway.
@@ -777,8 +812,7 @@ export const createSiloPlayback = ({call, getBaseUrl, getUserId, getAccessToken,
 				...(audioTrack && audioTrack.kind === 'audio' ? {audio_track_index: audioTrack.ordinal} : null),
 				...(subtitle != null ? {subtitle_track_index: subtitle} : null),
 				...(kbps(body.MaxStreamingBitrate) ? {bandwidth_cap_kbps: kbps(body.MaxStreamingBitrate)} : null),
-				// A version the viewer picked plays as that version.
-				...(file.explicit && features.includes('fixed_media_file_v1') ? {allow_alternate_versions: false} : null)
+				...(pinned ? {allow_alternate_versions: false} : null)
 			};
 		};
 		const send = (startRequest) => sendWithRetries(

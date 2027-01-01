@@ -43,7 +43,7 @@ globalThis.document = Object.assign(new EventTarget(), { createElement: element,
 const boot = (more) => (window.__MOONFIN_XBOX__ = { v: 1, nativePlayer: true, engine: true, protection: { hevc: true, uhd: true }, display: { hdr: ['hdr10'] }, ...more })
 boot()
 
-const { getDeviceCapabilities, getJellyfinDeviceProfile } = await import('./deviceProfile.js')
+const { ENGINE_1080P_CODECS, getDeviceCapabilities, getJellyfinDeviceProfile } = await import('./deviceProfile.js')
 const video = await import('./video.js')
 const film = (Codec, more, Container = 'mkv') => ({
   Container, SupportsDirectPlay: true, MediaStreams: [{ Type: 'Video', Codec, Width: 1920, ...more }, { Type: 'Audio', Index: 1, Codec: 'aac' }, { Type: 'Audio', Index: 2, Codec: 'truehd' }],
@@ -69,6 +69,13 @@ assert.equal(video.getPlayMethod(film('av1', { Width: 3840 }), caps), 'Transcode
 assert.equal(video.getPlayMethod(film('mpeg2video', {}, 'vob'), caps), 'DirectPlay')
 assert.equal(video.getPlayMethod(film('hevc', { VideoRangeType: 'DOVI' }), caps), 'DirectPlay')
 assert.match(ranges(await getJellyfinDeviceProfile()), /HLG\|DOVI\|/)
+// Silo hears that a 4K display takes 4K, and that the codecs the processor decodes stop at 1080p.
+const { siloCapabilitiesFromDeviceProfile } = await import('../../services/siloPlayback.js')
+const { applyProfileTuning } = await import('../../utils/deviceProfileTuning.js')
+const toSilo = siloCapabilitiesFromDeviceProfile(applyProfileTuning(await getJellyfinDeviceProfile(), {}, caps)).clientCapabilities
+assert.equal(toSilo.max_resolution, '2160p')
+for (const codec of ENGINE_1080P_CODECS) assert.equal(toSilo.video_decode.find((entry) => entry.codec === codec)?.max_width, 1920, codec)
+for (const codec of ['h264', 'hevc']) assert.equal(toSilo.video_decode?.find((entry) => entry.codec === codec)?.max_width, undefined, codec)
 assert.equal(video.rendersSubtitleInHost('srt', false), true)
 assert.equal(video.rendersSubtitleInHost('dvdsub', false), false)
 
