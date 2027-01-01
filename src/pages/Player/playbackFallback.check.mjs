@@ -65,6 +65,11 @@ assert.equal(tz({ played: false }), 'transcode')
 assert.equal(tz({ triedTranscode: true }), 'fail')
 assert.equal(tz({ playMethod: 'Transcode', played: true }), 'fail')
 assert.equal(errorStep({ tizen: true, playMethod: 'Transcode' }).message, 'Playback failed. The file format may not be supported.')
+// A remux that only copied the video has not tried a real encode yet, so it gets the transcode fallback.
+assert.equal(tz({ playMethod: 'Transcode', videoCopied: true }), 'transcode')
+assert.equal(tz({ playMethod: 'Transcode', videoCopied: true, played: true }), 'transcode')
+assert.equal(tz({ playMethod: 'Transcode', videoCopied: true, triedTranscode: true }), 'fail')
+assert.equal(tz({ playMethod: 'Transcode', videoCopied: false }), 'fail')
 // A stalled direct stream skips the reconnect and the reopen.
 assert.equal(tz({ stalled: true, played: true, canReconnect: true }), 'transcode')
 assert.equal(tz({ stalled: true, played: true, triedTranscode: true }), 'reopen')

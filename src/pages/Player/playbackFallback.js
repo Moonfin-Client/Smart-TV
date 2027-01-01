@@ -19,16 +19,19 @@ export const errorMessage = (code) => (code ? CODE_MESSAGES[code] || 'An unknown
 
 export const errorStep = (c) => {
   const transcoding = c.playMethod === 'Transcode'
+  // A remux that copied the video hasn't encoded it yet, so a real transcode can still fix it.
+  const remuxing = transcoding && c.videoCopied === true
   if (c.tizen) {
-    // A direct stream that stalled would stall again at the same spot, so it goes straight to the transcode.
-    if (c.stalled && !c.triedTranscode && !transcoding) return { step: 'transcode', message: TIZEN_FAILED }
+    // A direct stream or a video-copied remux that stalled would stall again at the same spot, so it goes
+    // straight to the transcode.
+    if (c.stalled && !c.triedTranscode && (!transcoding || remuxing)) return { step: 'transcode', message: TIZEN_FAILED }
     // A file the set can't play isn't the connection's fault.
     if (!c.paused && c.canReconnect && (c.reconnecting || (c.played && !/NOT_SUPPORTED/.test(c.type || '')))) return { step: 'reconnect' }
     if (c.liveEngaged) return { step: 'recover' }
     if (c.skipTo) return { step: 'skip' }
     // Sitting paused long enough kills the pipeline, and nothing about such a stream is unplayable.
     if (c.played && !c.reopened && !transcoding) return { step: 'reopen', message: TIZEN_FAILED }
-    if (!c.triedTranscode && !transcoding) return { step: 'transcode', message: TIZEN_FAILED }
+    if (!c.triedTranscode && (!transcoding || remuxing)) return { step: 'transcode', message: TIZEN_FAILED }
     return { step: 'fail', message: TIZEN_FAILED }
   }
   if (!c.paused && c.canReconnect && (c.reconnecting || c.code === 2 || (c.code === 4 && c.played))) return { step: 'reconnect' }

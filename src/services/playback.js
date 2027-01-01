@@ -36,6 +36,19 @@ const servesSidecars = (creds) => isPlexCreds(creds) || isSiloCreds(creds);
 const isHlsTranscode = (url, mediaSource, serverType) => url.includes('/master.m3u8') || url.includes('TranscodingProtocol=hls') ||
 	(serverType === 'plex' && mediaSource.TranscodingSubProtocol === 'hls');
 
+// An AV1 source the set refused must not be copied into a transcode profile again: the server would
+// copy the same AV1 into fMP4 HLS instead of encoding the video, which is what failed.
+const hasAv1Video = (mediaSource) =>
+	(mediaSource?.MediaStreams || []).some((s) => s?.Type === 'Video' && ['av1', 'av01'].includes(String(s?.Codec || '').toLowerCase()));
+
+const withoutAv1Transcode = (profiles) => profiles?.map((profile) => {
+	if (typeof profile?.VideoCodec !== 'string') return profile;
+	const codecs = profile.VideoCodec.split(',').map((codec) => codec.trim()).filter(Boolean);
+	const kept = codecs.filter((codec) => !['av1', 'av01'].includes(codec.toLowerCase()));
+	if (kept.length === codecs.length) return profile;
+	return kept.length ? {...profile, VideoCodec: kept.join(',')} : null;
+}).filter(Boolean);
+
 // Plex can't take a track out of a file, so on Plex a track the TV can't read from the file it plays only shows burned
 // into a transcode. Tizen's player reads every embedded track itself except dvd and dvb bitmaps, and PGS with its
 // rendering turned off is burned in too.
@@ -630,17 +643,19 @@ export const getPlaybackInfo = async (itemId, options = {}) => {
 	const sentSubtitleStreamIndex = hasExplicitSubtitle ? subtitleStreamIndex : undefined;
 	// Burning a subtitle in means encoding the video, and a transcoding profile that only offers
 	// AV1 would ask for an AV1 encode most servers can't do, so it sits those requests out. It sits
-	// out a fallback from AV1 the TV refused too, since the server would only copy that AV1 into it.
-	const refusedAv1 = directRefused &&
-		(playing?.mediaSource || chosenSource)?.MediaStreams?.some((s) => s.Type === 'Video' && s.Codec === 'av1');
-	if (refusedAv1 || (requestedSubStream && subtitleStreamIndex >= 0 &&
-			(isBurnInSubtitleCodec(requestedSubStream.Codec) || isPgsSubtitleCodec(requestedSubStream.Codec)))) {
-		deviceProfile = {...deviceProfile, TranscodingProfiles: deviceProfile.TranscodingProfiles?.filter((p) => p.VideoCodec !== 'av1')};
+	// out a fallback from AV1 the TV refused too, since the server would only copy that AV1 into it,
+	// and stays out for the rest of the item so a track switch doesn't bring it back.
+	const av1Source = hasAv1Video(playing?.mediaSource) || hasAv1Video(chosenSource) || hasAv1Video(options.mediaSource);
+	const av1Refused = options.av1Refused === true || (av1Source && (directRefused || playing?.av1Refused === true));
+	const burnsSubtitle = requestedSubStream && subtitleStreamIndex >= 0 &&
+		(isBurnInSubtitleCodec(requestedSubStream.Codec) || isPgsSubtitleCodec(requestedSubStream.Codec));
+	if (av1Refused || burnsSubtitle) {
+		deviceProfile = {...deviceProfile, TranscodingProfiles: withoutAv1Transcode(deviceProfile.TranscodingProfiles)};
 	}
 	if (serverType === 'silo') {
 		// eslint-disable-next-line no-use-before-define
 		return siloPlaybackResult({
-			itemId, options, api, creds, deviceProfile, maxBitrate, capabilities, storedSettings, allowDirectPlay, allowDirectStream, refusedAudio,
+			itemId, options, api, creds, deviceProfile, maxBitrate, capabilities, storedSettings, allowDirectPlay, allowDirectStream, refusedAudio, av1Refused,
 			startPositionTicks: requestedStartTime,
 			subtitleStreamIndex: hasExplicitSubtitle ? requestedSubtitleStreamIndex : undefined,
 			requestedSubtitleStreamIndex
@@ -717,6 +732,7 @@ export const getPlaybackInfo = async (itemId, options = {}) => {
 			allowDirectPlay,
 			allowDirectStream,
 			refusedAudio,
+			av1Refused,
 			serverCredentials: creds
 		});
 
@@ -941,6 +957,7 @@ export const getPlaybackInfo = async (itemId, options = {}) => {
 		allowDirectPlay,
 		allowDirectStream,
 		refusedAudio,
+		av1Refused,
 		serverCredentials: creds
 	});
 
@@ -999,7 +1016,7 @@ export const getPlaybackInfo = async (itemId, options = {}) => {
 // delivery is the play method and its address is the stream. Asked again while the title plays (another track, a
 // quality, a seek a remux can't make), Silo replans the same session.
 const siloPlaybackResult = async ({
-	itemId, options, api, creds, deviceProfile, maxBitrate, capabilities, storedSettings, allowDirectPlay, allowDirectStream, refusedAudio,
+	itemId, options, api, creds, deviceProfile, maxBitrate, capabilities, storedSettings, allowDirectPlay, allowDirectStream, refusedAudio, av1Refused,
 	startPositionTicks, subtitleStreamIndex, requestedSubtitleStreamIndex
 }) => {
 	const generation = endedHoldGeneration;
@@ -1085,6 +1102,7 @@ const siloPlaybackResult = async ({
 		allowDirectPlay,
 		allowDirectStream,
 		refusedAudio,
+		av1Refused,
 		serverCredentials: creds
 	});
 	// Silo retired the playing session (it expired, or the server was reset) and this plan started a new one. A seek on
