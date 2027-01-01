@@ -446,7 +446,7 @@ export default function Details(props) {
     if (props.autoPlay || props.quickLook || props.preview || props.mediatype || detailSettingsStyle(settings()) !== 'v10') return false
     const seasonId = it.Type === 'Season' ? it.Id : it.Type === 'Episode' ? it.SeasonId : null
     if (!it.SeriesId || !seasonId || (page && getActivePage() !== page)) return false
-    setMarqueeOpenOn({ seriesId: it.SeriesId, seasonId, episodeId: it.Type === 'Episode' ? it.Id : null })
+    setMarqueeOpenOn({ seriesId: it.SeriesId, seasonId, episodeId: it.Type === 'Episode' ? it.Id : null, server: props.server })
     router.to(`/details/${it.SeriesId}`, detailsData(props.server), { replace: true })
     return true
   }
@@ -782,7 +782,7 @@ export default function Details(props) {
         collectionItems, nextUp, extras, seerrSeasons, studios, studioCards, playlistTracks, playlistBar, runtime, runtimeTicks, endsAt, ratingStyle, hasTrailer,
         admin, hideDescription, logoUrl, logoLive, logoSize: logo400, logoAt, posterUrl, born, birthPlace, meta, ratings,
         overviewText, tagline: tagline || '', seerr: m.seerr, seerrDone: m.seerrDone, upcoming: m.upcoming, actionInput, settled: m.settled,
-        bookSeriesItem: m.bookSeries, incomplete, anime, seerrCredits: L.seerrCredits,
+        bookSeriesItem: m.bookSeries, incomplete, anime, seerrCredits: L.seerrCredits, active: isActive(), routeServer: props.server,
       })
       return
     }

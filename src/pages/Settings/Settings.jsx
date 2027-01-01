@@ -438,6 +438,7 @@ export default function Settings(props) {
     listRef.setFocus()
     listRef.setActive(true)
     if (sid && listRef.stopBySid(sid)) listRef.focusSid(sid, false, still)
+    else if (sid && listRef.focusNearest && listRef.focusNearest(sid)) return
     else if (sid === null || !listRef.stopBySid(listRef.getSid())) listRef.focusFirst()
     else listRef.focusSid(listRef.getSid())
   }
@@ -562,6 +563,7 @@ export default function Settings(props) {
     const row = entry && entry.row
     if (!row) return
     const c = ctx()
+    if (row.disabled && row.disabled(c)) return
     if (row.kind === KIND.TOGGLE) {
       if (row.onToggle) row.onToggle(c)
       else settings.set(row.key, !s()[row.key])

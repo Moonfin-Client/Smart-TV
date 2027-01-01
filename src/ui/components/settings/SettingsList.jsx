@@ -122,12 +122,22 @@ export default function SettingsList(props) {
     ),
   )
 
+  const focusNearest = (s) => {
+    const target = rows().find((r) => r.sid === s)
+    const list = stops()
+    if (!target || !list.length) return false
+    const above = list.filter((st) => st.y <= target.y)
+    const pick = above.length ? above[above.length - 1] : list[0]
+    return focusSid(pick.sid)
+  }
+
   const edge = (dir) => props.onListEdge && props.onListEdge(dir)
   return (
     <view
       ref={(n) => {
         n.stopBySid = stopBySid
         n.focusSid = focusSid
+        n.focusNearest = focusNearest
         n.focusFirst = focusFirst
         n.current = () => stopBySid(sid())
         n.getSid = () => sid()
@@ -200,10 +210,24 @@ export default function SettingsList(props) {
           width={COLUMN_W}
           height={trackH()}
           // The Magic Remote's cursor focuses the setting under it, and OK then uses it (app/pointer.js).
-          pointerItems={() => stops()}
+          // Disabled cards are included as non-activatable hits so clicking them does not fall through
+          // to Enter on the previously focused setting.
+          pointerItems={() => [
+            ...stops(),
+            ...rows()
+              .filter((r) => r.type === 'card' && r.disabled)
+              .map((r) => ({ sid: r.sid, x: r.x, y: r.y, w: r.w, h: r.h, disabled: true })),
+          ]}
           onPointerItem={(it) => {
+            if (it.disabled) return
             if (props.onListPointer) props.onListPointer(it.sid)
             else if (it.sid !== sid()) focusSid(it.sid, false, true)
+          }}
+          onPointerItemClick={(it) => {
+            if (it.disabled) return false
+            if (props.onListPointer) props.onListPointer(it.sid)
+            else if (it.sid !== sid()) focusSid(it.sid, false, true)
+            return true
           }}
         >
           <view width={COLUMN_W} height={trackH()}>

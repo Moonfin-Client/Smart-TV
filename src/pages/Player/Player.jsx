@@ -71,7 +71,9 @@ import { formatPlaybackDuration, formatPlaybackTimeSlot } from '../../utils/play
 import { formatClockTime } from '../../utils/clock.js'
 import { episodeLine, programAiringAt } from '../../utils/liveTvGuide.js'
 import { kidsAudioChoices, selectPreferredAudioStream } from '../../utils/audioTrackSelection.js'
-import { isKidsMode } from '../../utils/kidsMode.js'
+import { isKidsMode, kidsModeSettings } from '../../utils/kidsMode.js'
+import { detailSettingsStyle } from '../../state/themeTrees.js'
+import { setMarqueeOpenOn } from '../Details/marquee/marqueeRules.js'
 import { languageOwnName } from '../Settings/settingsOptions.js'
 import { shouldAskStillWatching } from '../../utils/stillWatching.js'
 import { buildPlaybackInfo } from '../../utils/playbackInfo.js'
@@ -117,6 +119,7 @@ import { reactive } from '../../state/reactive.js'
 import { tx } from '../../ui/fx.js'
 import { transcodesAudioCodec } from '../../utils/deviceProfileTuning.js'
 import { isPreroll, shouldAutoAdvance } from '../../utils/cinemaMode.js'
+import { resolveEpisodeCompletionTarget, exitToEpisodeCompletion } from './episodeCompletion.js'
 import { isTrickplayOn } from '../../utils/trickplayLayout.js'
 import { createInBandTextSource } from '../../utils/mkvTextSource.js'
 import { shellApp } from '../../state/shell/shellState.js'
@@ -279,6 +282,7 @@ export default function Player(props) {
     cueText: createCueText(),
     consecutive: 0,
     startGen: 0,
+    completionGen: 0,
     chapters: [],
     secGen: 0,
     secIndex: null,
@@ -1405,6 +1409,7 @@ export default function Player(props) {
   }
   function seekTo(to) {
     const [low, high] = seekBounds()
+    cancelCompletion()
     if (s.seekTarget < 0) my.seekFrom = seekBase()
     s.seekTarget = Math.max(low, Math.min(high, to))
     my.consecutive = 0
@@ -1509,7 +1514,12 @@ export default function Player(props) {
       s.seekGrace = false
     }, 3000)
   }
+  function cancelCompletion() {
+    my.completionGen++
+    my.ending = null
+  }
   function seekNow(at) {
+    cancelCompletion()
     noteSeek()
     my.popups.seeked()
     s.position = at
@@ -1521,6 +1531,7 @@ export default function Player(props) {
   function resumeHeldScrub() {
     const held = my.held
     if (!held) return false
+    cancelCompletion()
     my.held = null
     s.seeking = false
     if (s.scrubPos >= 0) {
@@ -1603,6 +1614,7 @@ export default function Player(props) {
   }
   // Playing again goes back the Unpause Rewind seconds first.
   function unpause() {
+    cancelCompletion()
     const rewind = Number(settings.get('unpauseRewind')) || 0
     if (rewind > 0) seekNow(Math.max(0, engine.currentTime() - rewind))
     engine.play()
@@ -2900,7 +2912,7 @@ export default function Player(props) {
     await my.stopSent
   }
   async function playAdjacent(item, step, finished) {
-    if (!item) return
+    if (!item || my.closing) return
     await stopSession(finished)
     if (my.list.length > 1) my.listPos += step
     my.cues = null
@@ -2985,8 +2997,40 @@ export default function Player(props) {
       await autoAdvance(false)
       return
     }
+    if (gone || my.closing) return
+    const startGen = my.startGen
+    const completionGen = ++my.completionGen
+    const finishedItem = my.item
+    const autoPlay = settings.get('autoPlay')
+    const completionBehavior = settings.get('onEpisodeCompletion')
+    let nextCandidate = my.next
+    if (
+      !nextCandidate &&
+      !autoPlay &&
+      completionBehavior === 'nextEpisode' &&
+      finishedItem &&
+      finishedItem.Type === 'Episode'
+    ) {
+      nextCandidate = await playback.getNextEpisode(finishedItem, 1).catch(() => null)
+      if (gone || my.closing || my.stopped || my.startGen !== startGen || my.completionGen !== completionGen) return
+    }
+    my.closing = true
+    const nextTarget = resolveEpisodeCompletionTarget({
+      autoPlay,
+      behavior: completionBehavior,
+      currentItem: finishedItem,
+      nextItem: nextCandidate,
+    })
     await closeStream(false, true)
-    router.back()
+    if (gone || my.startGen !== startGen) return
+    await exitToEpisodeCompletion(router, {
+      finishedItem,
+      launchedItemId: props.id,
+      nextItem: nextTarget,
+      server: props.server,
+      detailScreenStyle: detailSettingsStyle(kidsModeSettings(settings.all())),
+      onMarqueeReturn: setMarqueeOpenOn,
+    })
   }
   // playbackFallback.js picks the step for a playback error: a Silo stream reconnects, a channel recovers, a
   // broken trailer is skipped, and anything else tries the server's transcode, then hls.js with H.264, before

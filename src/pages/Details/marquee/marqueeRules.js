@@ -364,13 +364,14 @@ export const bulbAlpha = (i, head, count, chasing) => {
 
 // A season or episode page opens as its show's page, on its season with it picked. Where to open
 // is kept here rather than in the route, and the show's page takes it once.
+const marqueeServerKey = (server) => (server && (server._serverId || server._serverUrl || server.serverId || server.serverUrl)) || ''
 let pendingOpen = null
 export const setMarqueeOpenOn = (on) => {
-  pendingOpen = on
+  pendingOpen = on ? { ...on, serverKey: marqueeServerKey(on.server) } : null
 }
-export const takeMarqueeOpenOn = (seriesId) => {
+export const takeMarqueeOpenOn = (seriesId, server) => {
   const on = pendingOpen
-  if (!on || on.seriesId !== seriesId) return null
+  if (!on || on.seriesId !== seriesId || on.serverKey !== marqueeServerKey(server)) return null
   pendingOpen = null
   return on
 }

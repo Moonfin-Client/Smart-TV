@@ -72,10 +72,11 @@ const rowEntry = (row, ctx, p, custom) => {
         on: !!(row.isOn ? row.isOn(ctx) : s[row.key]),
       }
     case KIND.OPTION: {
+      const disabled = !!(row.disabled && row.disabled(ctx))
       const options = row.options(ctx)
       const value = row.value ? row.value(ctx) : s[row.key]
       const caption = getChipLabel(options, value, text(row.fallback, ctx))
-      const base = { type: 'card', sid: spotlightIdOf(row), row, title: text(row.label, ctx), icon: text(row.icon, ctx) }
+      const base = { type: 'card', sid: spotlightIdOf(row), row, title: text(row.label, ctx), icon: text(row.icon, ctx), ...(disabled ? { disabled: true } : {}) }
       if (row.colorTile) {
         const color = row.colorTile(ctx)
         return { ...base, iconStyle: 'plain', trail: 'circle', swatch: toLightning(color), swatchEdge: p.swatchRing }
