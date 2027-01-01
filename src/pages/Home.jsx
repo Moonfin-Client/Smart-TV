@@ -8,7 +8,7 @@ import DetailSection from '../ui/components/home/DetailSection.jsx'
 import HomeSkeleton, { skeletonBoxes } from '../ui/components/home/HomeSkeleton.jsx'
 import WatchPartyAlert from '../ui/components/home/WatchPartyAlert.jsx'
 import { ALERT_MS, alertOf, createPartyRooms, partiesEnabled, partyRowOf } from '../ui/components/home/partyRooms.js'
-import { barEnabled, featuredKey, loadFeaturedItems } from '../ui/components/home/featured.js'
+import { barEnabled, featuredKey, hasRemovedTitle, loadFeaturedItems } from '../ui/components/home/featured.js'
 import { barShare } from '../ui/components/home/barTree.js'
 import { drawnBarStyle, mediaBarTree } from '../state/themeTrees.js'
 import { homeLook, placeholderCard } from '../ui/components/home/look.js'
@@ -292,6 +292,7 @@ function FullHome(props) {
       cache.memoryCache.featuredConfigKey = rememberedKey
       showBar(remembered)
       fetchFreshFeatured(remembered, redraw)
+      redrawIfRemoved(remembered)
       return
     }
     // Every remembered title is now blocked, so none of them stays up while the new set is drawn
@@ -310,7 +311,12 @@ function FullHome(props) {
     }
     const held = { up: showStored() }
     const fresh = fetchFreshFeatured(remembered, redraw, held)
-    if (!(await held.up)) await fresh
+    if (await held.up) redrawIfRemoved(held.items)
+    else await fresh
+  }
+  const redrawIfRemoved = async (shown) => {
+    await afterHomeReady()
+    if ((await hasRemovedTitle(shown)) && cache.memoryCache.featuredItems === shown) redrawMediaBar()
   }
   const loadBar = (featured = [cache.memoryCache.featuredItems, cache.memoryCache.featuredConfigKey]) => {
     barKey = featuredKey()

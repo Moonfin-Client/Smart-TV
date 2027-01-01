@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { stubUnloadable } from '../../../../scripts/stubUnloadable.mjs'
 
 stubUnloadable()
-const { readDatedSources, sortFeaturedItems, swapInSeries, isFollowedSeries, followedFirst } = await import('./featured.js')
+const { readDatedSources, sortFeaturedItems, swapInSeries, isFollowedSeries, followedFirst, hasRemovedTitle } = await import('./featured.js')
 
 // Dated sources take turns in the order they were picked, and a shared title goes to the first turn.
 const sources = {
@@ -53,3 +53,19 @@ assert.equal(isFollowedSeries({ Id: 'm', Type: 'Movie', UserData: { IsFavorite: 
 const bar = [{ Id: 'a', Type: 'Movie' }, show({ IsFavorite: true }, { Id: 'f1' }), { Id: 'b', Type: 'Movie' }, show({ Played: true }, { Id: 'f2' })]
 assert.deepEqual(followedFirst(bar, true).map((x) => x.Id), ['f1', 'f2', 'a', 'b'])
 assert.deepEqual(followedFirst(bar, false).map((x) => x.Id), ['a', 'f1', 'b', 'f2'])
+
+const { api } = await import('../../../services/jellyfinApi.js')
+const removed = (slides, reply) => {
+  api.getItems = async () => reply()
+  return hasRemovedTitle(slides)
+}
+const slides = [{ Id: 'aa-1' }, { Id: 'b2' }, { Id: 'tmdb-1', _external: true }]
+const failWith = (status) => () => {
+  throw Object.assign(new Error('failed'), { status })
+}
+assert.equal(await removed(slides, () => ({ Items: [{ Id: 'AA1' }, { Id: 'b2' }] })), false)
+assert.equal(await removed(slides, () => ({ Items: [{ Id: 'aa-1' }] })), true)
+assert.equal(await removed(slides, () => ({ Items: [] })), true)
+assert.equal(await removed(slides, failWith(404)), true)
+assert.equal(await removed(slides, failWith(503)), false)
+assert.equal(await removed([slides[2]], () => ({ Items: [] })), false)
