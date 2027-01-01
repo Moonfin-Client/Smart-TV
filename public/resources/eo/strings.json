@@ -3598,5 +3598,7 @@
     "The server is converting the audio to stay under the streaming limit.": "La servilo konvertas la aŭdion por resti sub la elsenda limo.",
     "The server is converting this file to stay under the streaming limit.": "La servilo konvertas ĉi tiun dosieron por resti sub la elsenda limo.",
     "Still searching {sources}": "Ankoraŭ serĉante en {sources}",
-    "Go to Season": "Iru al la sezono"
+    "Go to Season": "Iru al la sezono",
+    "Hide settings": "Kaŝi agordojn",
+    "Show settings": "Montri agordojn"
 }

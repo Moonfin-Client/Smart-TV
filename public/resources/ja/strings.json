@@ -3598,5 +3598,7 @@
     "The server is converting the audio to stay under the streaming limit.": "ストリーミング上限を超えないように、サーバーで音声を変換しています。",
     "The server is converting this file to stay under the streaming limit.": "ストリーミング上限を超えないように、サーバーでこのファイルを変換しています。",
     "Still searching {sources}": "{sources} を検索中",
-    "Go to Season": "シーズンへ移動"
+    "Go to Season": "シーズンへ移動",
+    "Hide settings": "設定を非表示",
+    "Show settings": "設定を表示"
 }

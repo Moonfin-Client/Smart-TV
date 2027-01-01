@@ -3619,5 +3619,7 @@
     "The server is converting the audio to stay under the streaming limit.": "服务器正在转换音频，以符合串流上限。",
     "The server is converting this file to stay under the streaming limit.": "服务器正在转换此文件，以符合串流上限。",
     "Still searching {sources}": "仍在搜索 {sources}",
-    "Go to Season": "前往该季"
+    "Go to Season": "前往该季",
+    "Hide settings": "隐藏设置",
+    "Show settings": "显示设置"
 }

@@ -3,9 +3,9 @@
 // The app itself is the SolidTV build under assets/, loaded into the Vega WebView.
 // This shell only does what a page can't: it reports the device and its address,
 // forwards app state and the keys the WebView swallows, reads the YouTube trailer
-// manifests and the Plex answers the page isn't allowed to, sends the playback stop report once page
-// scripts are frozen in the background, and exits the app. In a build with the Prismatic Engine it also
-// lays the video under the page and the subtitles over it.
+// manifests and the Plex answers the page isn't allowed to, sends the playback stop report when the app
+// goes to the background, and exits the app. With the Prismatic Engine turned on it also lays the video
+// under the page and the subtitles over it.
 import {WebView} from '@amazon-devices/webview';
 import type {OnSslErrorCallback, SslErrorData, WebViewErrorEvent, WebViewMessageEvent} from '@amazon-devices/webview/dist/types/WebViewTypes';
 import {useNetInfo} from '@amazon-devices/keplerscript-netmgr-lib';
@@ -19,12 +19,12 @@ import {
 	usePreventHideSplashScreen,
 	useTVEventHandler
 } from '@amazon-devices/react-native-kepler';
-import {nativePlayer} from '../app.json';
 import {bootScript, hostOf, parsePageMessage, toPageScript, PlayerEvent, ShellMessage} from './bridge';
 import {BootData, collectBootData} from './bootData';
-import {sendStopReport, setPlaybackSession} from './playbackSession';
+import {sendStopReport, setPlaybackSession, stopInBackground} from './playbackSession';
 import {readManifest} from './youtubeManifest';
 import {MoonfinSubtitles, MoonfinVideo, runPlayerMessage} from './player';
+import {savePlayerChoice} from './playerChoice';
 import {httpRequest} from './httpRequest';
 
 // The WebView handles the back key itself and passes no menu key to the page.
@@ -39,6 +39,7 @@ export const App = () => {
 	const [loaded, setLoaded] = useState(false);
 	const [covered, setCovered] = useState(false);
 	const [place, setPlace] = useState<ViewStyle>();
+	const player = !!boot?.nativePlayer;
 
 	usePreventHideSplashScreen();
 	const hideSplashScreen = useHideSplashScreenCallback();
@@ -55,12 +56,12 @@ export const App = () => {
 
 	// The video view gets no surface under the system's splash screen, so the app shows the same picture itself.
 	useEffect(() => {
-		if (nativePlayer || loaded) hideSplashScreen();
-	}, [loaded, hideSplashScreen]);
+		if (player || loaded) hideSplashScreen();
+	}, [player, loaded, hideSplashScreen]);
 
 	useEffect(() => {
 		const change = appState.addEventListener('change', (state) => {
-			if (state === 'background') sendStopReport();
+			if (state === 'background') stopInBackground();
 			send({type: 'APP_STATE', payload: {state: String(state)}});
 		});
 		const display = appState.addEventListener('displayChange', (state) => {
@@ -90,6 +91,9 @@ export const App = () => {
 			case 'EXIT_APP':
 				BackHandler.exitApp();
 				break;
+			case 'PLAYER_CHOICE':
+				savePlayerChoice(message.payload.on);
+				break;
 			case 'LOG':
 				console.log('[moonfin]', JSON.stringify(message.payload));
 				break;
@@ -98,6 +102,9 @@ export const App = () => {
 				break;
 			case 'PLAYBACK_SESSION':
 				setPlaybackSession(message.payload);
+				break;
+			case 'PLAYBACK_STOP':
+				sendStopReport(message.payload);
 				break;
 			case 'READ_MANIFEST':
 				readManifest(message.payload).then((answer) => send({type: 'MANIFEST', payload: answer}));
@@ -134,10 +141,10 @@ export const App = () => {
 	// The layers stack in the order they're made, so the page waits for the surface it goes over.
 	return (
 		<View style={styles.container}>
-			{nativePlayer && <MoonfinVideo ref={videoRef} style={[StyleSheet.absoluteFill, place]} onPlayerEvent={onPlayerEvent} />}
-			{boot && (hasSurface || !nativePlayer) && <WebView
+			{player && <MoonfinVideo ref={videoRef} style={[StyleSheet.absoluteFill, place]} onPlayerEvent={onPlayerEvent} />}
+			{boot && (hasSurface || !player) && <WebView
 				ref={webRef}
-				style={nativePlayer ? styles.overVideo : styles.webview}
+				style={player ? styles.overVideo : styles.webview}
 				source={{uri: 'file:///pkg/assets/index.html'}}
 				injectedJavaScriptBeforeContentLoaded={bootScript(boot)}
 				hasTVPreferredFocus
@@ -152,8 +159,8 @@ export const App = () => {
 				onSslError={onSslError}
 				onCloseWindow={BackHandler.exitApp}
 			/>}
-			{nativePlayer && <View style={[StyleSheet.absoluteFill, covered && styles.hidden]}><MoonfinSubtitles style={StyleSheet.absoluteFill} /></View>}
-			{nativePlayer && !loaded && <Image style={StyleSheet.absoluteFill} source={{uri: 'file:///pkg/assets/image/splash.png'}} />}
+			{player && <View style={[StyleSheet.absoluteFill, covered && styles.hidden]}><MoonfinSubtitles style={StyleSheet.absoluteFill} /></View>}
+			{player && !loaded && <Image style={StyleSheet.absoluteFill} source={{uri: 'file:///pkg/assets/image/splash.png'}} />}
 		</View>
 	);
 };

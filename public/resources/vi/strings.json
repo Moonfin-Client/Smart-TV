@@ -3598,5 +3598,7 @@
     "The server is converting the audio to stay under the streaming limit.": "Máy chủ đang chuyển đổi âm thanh để không vượt quá giới hạn phát trực tuyến.",
     "The server is converting this file to stay under the streaming limit.": "Máy chủ đang chuyển đổi tệp này để không vượt quá giới hạn phát trực tuyến.",
     "Still searching {sources}": "Vẫn đang tìm trong {sources}",
-    "Go to Season": "Đi đến mùa"
+    "Go to Season": "Đi đến mùa",
+    "Hide settings": "Ẩn cài đặt",
+    "Show settings": "Hiện cài đặt"
 }

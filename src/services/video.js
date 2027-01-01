@@ -34,6 +34,9 @@ export const getSharedVideoElement = (...args) => impl.getSharedVideoElement(...
 export const leavesPlayerInBackground = () => !!impl.leavesPlayerInBackground;
 export const resumesAfterFirstFrame = (mediaSource) => !!impl.resumesAfterFirstFrame?.(mediaSource);
 export const notePlaybackError = (...args) => impl?.notePlaybackError?.(...args);
+// A platform with more than one player of its own picks the one for a film by its session, ahead
+// of everything else it's asked about it.
+export const chooseHostPlayer = (session) => impl?.chooseHostPlayer?.(session || {});
 // Tells a platform with a player of its own what's about to play, and what that player then
 // does with the sound.
 export const chooseHostReader = (...args) => impl?.chooseHostReader?.(...args);
@@ -52,8 +55,9 @@ export const createSoundElement = () => {
 // Whether the platform's own player reads playlists, which leaves hls.js out.
 export const playsHlsInHost = () => !!impl?.playsHlsInHost?.();
 // A platform whose own player draws a subtitle format, out of the file it plays or one of the
-// subtitle's own, and the calls that put a track on, with null for none.
-export const rendersSubtitleInHost = (codec, inFile) => !!impl?.rendersSubtitleInHost?.(codec, inFile);
+// subtitle's own, and the calls that put a track on, with null for none. film is the media source
+// when it plays as it is.
+export const rendersSubtitleInHost = (codec, inFile, film) => !!impl?.rendersSubtitleInHost?.(codec, inFile, film);
 export const showHostSubtitle = (video, source) => !!impl?.showHostSubtitle?.(video, source);
 export const showSecondHostSubtitle = (source) => impl?.showSecondHostSubtitle?.(source);
 // A platform whose own player draws all of them, over the page, and what they go by.

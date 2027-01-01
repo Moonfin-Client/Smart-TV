@@ -3598,5 +3598,7 @@
     "The server is converting the audio to stay under the streaming limit.": "يحوّل الخادم ترميز الصوت للبقاء ضمن حد البث.",
     "The server is converting this file to stay under the streaming limit.": "يحوّل الخادم ترميز هذا الملف للبقاء ضمن حد البث.",
     "Still searching {sources}": "لا يزال البحث جاريًا في {sources}",
-    "Go to Season": "الانتقال إلى الموسم"
+    "Go to Season": "الانتقال إلى الموسم",
+    "Hide settings": "إخفاء الإعدادات",
+    "Show settings": "إظهار الإعدادات"
 }

@@ -3598,5 +3598,7 @@
     "The server is converting the audio to stay under the streaming limit.": "เซิร์ฟเวอร์กำลังแปลงรหัสเสียงเพื่อไม่ให้เกินขีดจำกัดการสตรีม.",
     "The server is converting this file to stay under the streaming limit.": "เซิร์ฟเวอร์กำลังแปลงรหัสไฟล์นี้เพื่อไม่ให้เกินขีดจำกัดการสตรีม.",
     "Still searching {sources}": "ยังค้นหาใน {sources} อยู่",
-    "Go to Season": "ไปที่ซีซัน"
+    "Go to Season": "ไปที่ซีซัน",
+    "Hide settings": "ซ่อนการตั้งค่า",
+    "Show settings": "แสดงการตั้งค่า"
 }

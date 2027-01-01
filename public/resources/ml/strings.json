@@ -3598,5 +3598,7 @@
     "The server is converting the audio to stay under the streaming limit.": "സ്ട്രീമിംഗ് പരിധിക്കുള്ളിൽ നിർത്താൻ സെർവർ ഓഡിയോ കൺവെർട്ട് ചെയ്യുകയാണ്.",
     "The server is converting this file to stay under the streaming limit.": "സ്ട്രീമിംഗ് പരിധിക്കുള്ളിൽ നിർത്താൻ സെർവർ ഈ ഫയൽ കൺവെർട്ട് ചെയ്യുകയാണ്.",
     "Still searching {sources}": "{sources} എന്നിവിടങ്ങളിൽ ഇപ്പോഴും തിരയുന്നു",
-    "Go to Season": "സീസണിലേക്ക് പോകുക"
+    "Go to Season": "സീസണിലേക്ക് പോകുക",
+    "Hide settings": "ക്രമീകരണങ്ങൾ മറയ്ക്കുക",
+    "Show settings": "ക്രമീകരണങ്ങൾ കാണിക്കുക"
 }

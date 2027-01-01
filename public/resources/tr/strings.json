@@ -3618,5 +3618,7 @@
     "{count} devices couldn't be reached.": "{count} cihaza ulaşılamadı.",
     "Sending": "Gönderiliyor",
     "Notifications couldn't be loaded": "Bildirimler yüklenemedi",
-    "Clear History": "Geçmişi Temizle"
+    "Clear History": "Geçmişi Temizle",
+    "Hide settings": "Ayarları gizle",
+    "Show settings": "Ayarları göster"
 }

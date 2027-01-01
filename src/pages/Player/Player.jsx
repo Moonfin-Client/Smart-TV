@@ -43,6 +43,7 @@ import * as serverSocket from '../../services/serverSocket.js'
 import serverLogger from '../../services/serverLogger.js'
 import {
   initVideo,
+  chooseHostPlayer,
   getHostAudioOutput,
   getHostDisplay,
   leavesPlayerInBackground,
@@ -63,7 +64,7 @@ import { browseRefresh } from '../../state/browseCache.js'
 import { closePlayback, playbackClosing, resumePatch, WATCHED } from '../../state/playbackClose.js'
 import * as userDataSync from '../../services/userDataSync.js'
 import { router } from '../../app/router.js'
-import { getPlatform, isRoku, isVega } from '../../platform.js'
+import { getPlatform, isRoku, isVega, isXbox } from '../../platform.js'
 import { applyResumeRewind, skipBackSeconds, skipForwardSeconds, zoomInternalFromSetting, zoomSettingFromInternal } from '../../utils/playbackTuning.js'
 import { chapterStep, chapterMarkerPositions } from '../../utils/chapterMarkers.js'
 import { formatPlaybackDuration, formatPlaybackTimeSlot } from '../../utils/playbackTimeLabels.js'
@@ -228,6 +229,7 @@ export default function Player(props) {
     secColorLabel: '',
     error: '',
     reconnecting: '',
+    soundWait: false,
     loading: true,
     seekGrace: false,
     seekTarget: -1,
@@ -341,8 +343,9 @@ export default function Player(props) {
   const loaders = createMemo(() => {
     if (s.loading && !s.error) return [{ key: 'loader', label: $L('Loading Stream...'), dimmed: true }]
     const behindPreview = !!s.osdTp && isTrickplayOn(settings.all() || {}) && (s.seeking || s.seekGrace)
-    if (s.reconnecting || (s.buffering && !behindPreview && !s.error)) {
-      return [{ key: 'loader', label: s.reconnecting || $L('Loading Stream...'), dimmed: false }]
+    const waiting = s.reconnecting || (s.soundWait && $L('Waiting for the sound device...'))
+    if (waiting || (s.buffering && !behindPreview && !s.error)) {
+      return [{ key: 'loader', label: waiting || $L('Loading Stream...'), dimmed: false, mustSay: s.soundWait }]
     }
     return []
   })
@@ -915,11 +918,16 @@ export default function Player(props) {
       audioStreams: (info.audioStreams || []).map(describeAudioStream),
       subtitleStreams: (info.subtitleStreams || []).map(describeSubtitleStream),
     })
+    s.soundWait = false
+    chooseHostPlayer(session)
     engine.setZoom(s.zoomMode, my.aspect)
     // A host that draws the tracks itself reads them where this stream has them.
     const hostTrack = (index) => playback.getHostSubtitle((info.subtitleStreams || []).find((x) => x.index === index))
     engine.showHostSubtitle(hostTrack(my.subIndex))
     engine.showSecondHostSubtitle(hostTrack(my.secIndex))
+    // A 4K film in Prismatic Engine takes half of the 1.4 GB an Xbox One S allows, and the console ends an app
+    // that goes over. So the pictures of the pages hidden under the player are freed first.
+    if (isXbox() && settings.get('xboxPrismaticEngine')) getRenderer().stage.txMemManager.cleanup(true)
     await engine.open({
       url: info.url,
       mimeType: info.mimeType,
@@ -1042,8 +1050,12 @@ export default function Player(props) {
     my.pos = sec
     await restart(info, sec, wasPaused ? { ...keptTracks(info), hold: true } : undefined)
   }
-  function canReconnect() {
-    return !s.isLive && engine.hasMoved() && ((my.item && my.item._serverType) || getServerType()) === 'silo'
+  const onSilo = () => ((my.item && my.item._serverType) || getServerType()) === 'silo'
+  // Other servers only reopen a stream that isn't a transcode, in the players that can tell a network error apart.
+  function canReconnect(code) {
+    if (s.isLive || !engine.hasMoved()) return false
+    return onSilo() ||
+      (code === 2 && (isXbox() || isVega()) && (my.info || {}).playMethod !== playback.PlayMethod.Transcode)
   }
   // Segments, chapters, trickplay and what plays next arrive while the item plays.
   function loadExtras(item, info) {
@@ -2552,7 +2564,7 @@ export default function Player(props) {
     const r = my.reloadTo
     return r && r.gen === my.startGen && Date.now() - r.since < 15000 && my.pos < r.at - 10 ? r.at : my.pos
   }
-  async function reloadWithAudio(index, notNative) {
+  async function reloadWithAudio(index, notNative, refusedCodec) {
     const mine = my.startGen
     const stale = () => gone || mine !== my.startGen || index !== my.audioIndex
     let at = reloadPos()
@@ -2562,7 +2574,7 @@ export default function Player(props) {
         if (stale()) return null
         at = reloadPos()
         s.buffering = true
-        return playback.changeAudioStream(index, Math.floor(at * TICKS), notNative)
+        return playback.changeAudioStream(index, Math.floor(at * TICKS), notNative, refusedCodec)
       })
       const settled = ask.catch(() => {}).then(() => {
         if (my.audioAsk === settled) my.audioAsk = null
@@ -2583,7 +2595,7 @@ export default function Player(props) {
     } catch (e) {
       // A refused ask leaves the old stream playing, so the loader it put up doesn't stay over it.
       if (!stale()) s.buffering = false
-      if (!playback.isEndedOnServer(e) && !stale()) toast(e.refused ? e.reason : $L('Could not switch audio track'))
+      if (!playback.isEndedOnServer(e) && !stale()) toast(e.refused ? e.reason : $L(refusedCodec ? 'Audio codec is not supported.' : 'Could not switch audio track'))
     }
   }
 
@@ -2983,7 +2995,7 @@ export default function Player(props) {
     await closeStream(false, true)
     router.back()
   }
-  // playbackFallback.js picks the step for a playback error: a Silo stream reconnects, a channel recovers, a
+  // playbackFallback.js picks the step for a playback error: a lost stream reconnects, a channel recovers, a
   // broken trailer is skipped, and anything else tries the server's transcode, then hls.js with H.264, before
   // it says so.
   async function onError(e) {
@@ -2996,6 +3008,9 @@ export default function Player(props) {
     }
   }
   async function handleError(err) {
+    // The engine ends a wait that lasts too long with a decode error, and any other error has a cause of its own.
+    const soundStopped = s.soundWait && err.code === 3
+    s.soundWait = false
     const tizen = engine.usesAvplay()
     const PM = playback.PlayMethod
     const info = my.info || {}
@@ -3010,7 +3025,8 @@ export default function Player(props) {
       startTimedOut: engine.startTimedOut(),
       isLive: s.isLive,
       liveEngaged: s.isLive && my.recovery.engaged(),
-      canReconnect: canReconnect(),
+      soundStopped,
+      canReconnect: canReconnect(err.code),
       reconnecting: my.reconnect.reconnecting,
       code: err.code,
       type: err.type,
@@ -3062,6 +3078,14 @@ export default function Player(props) {
       serverLogger.error(serverLogger.LOG_CATEGORIES.PLAYBACK, 'Playback: fallback failed', { step: step.step, error: String((fallbackErr && fallbackErr.message) || fallbackErr) })
       if (!gone) showError(step.message)
       return
+    }
+    if (soundStopped && s.isLive) {
+      const mine = my.startGen
+      my.recovery.abandon('the sound device stopped')
+      await stopSession()
+      if (gone || mine !== my.startGen) return
+      // The failed channel's card has no room for the reason.
+      toast($L(step.message))
     }
     if (!gone) showError(step.plain || step.message)
   }
@@ -3196,7 +3220,11 @@ export default function Player(props) {
     log: (message) => serverLogger.playback(message),
   })
   my.reconnect = createStreamReconnect({
-    reopen: () => reopenSiloAt(my.pos),
+    reopen: async () => {
+      if (onSilo()) return reopenSiloAt(my.pos)
+      // engine.isPaused() is also true after an attempt that failed while it opened, so it can't tell.
+      if ((await reloadHere(s.paused)) === false) throw new Error('the server gave no stream to reopen')
+    },
     onReconnecting: (onNow) => {
       s.reconnecting = onNow ? $L('Reconnecting...') : ''
     },
@@ -3296,11 +3324,28 @@ export default function Player(props) {
       serverLogger.playback("Audio: TV track list doesn't match, asking the server", { jellyfinIndex: index })
       reloadWithAudio(index, true)
     }),
+    // The player has no decoder for the track, so the server converts it. If that stream has none either, the video
+    // plays on without the track.
+    engine.on('audioUnsupported', () => {
+      if (my.audioAsk) return
+      const index = my.audioIndex
+      const refused = (playback.getCurrentSession() || {}).refusedAudio
+      const converted = !!refused && refused.index === index
+      const streams = (my.info && my.info.audioStreams) || []
+      const codec = (streams.find((x) => x.index === index) || streams[0] || {}).codec
+      serverLogger.playback("Audio: the player can't decode the track", { jellyfinIndex: index, codec, converted })
+      if (!codec || converted) toast($L('Audio codec is not supported.'))
+      else reloadWithAudio(index, true, codec)
+    }),
+    engine.on('soundWait', (waits) => (s.soundWait = waits)),
     // A stream opened held, for the group or after a paused Silo seek, is up and waiting on its first frame.
     engine.on('held', () => {
       s.loading = false
       s.buffering = false
       s.paused = true
+      // A stream that reopened in a pause is back too, so the reconnecting label goes.
+      my.reconnect.playing()
+      my.reconnect.interrupted()
     }),
     // An admin ended this item's Silo session: playback stops, the player closes, and the screen behind says why.
     playback.onEndedOnServer(async (endedId, reason) => {
@@ -3844,7 +3889,7 @@ export default function Player(props) {
         <For each={loaderList.keys()}>
           {(k) => {
             const ld = loaderList.item(k)
-            return <LoadingAnimation label={ld().label} dimmed={ld().dimmed} />
+            return <LoadingAnimation label={ld().label} dimmed={ld().dimmed} mustSay={ld().mustSay} />
           }}
         </For>
       </view>

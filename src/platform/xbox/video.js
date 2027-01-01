@@ -2,20 +2,23 @@
 //
 // The host has the console's own player behind the WebView, and that's what the
 // page's video element drives unless the viewer turns it off, see nativeVideo.js.
-// Otherwise the WebView plays through a plain HTML5 video element, and the element,
+// With the Prismatic Engine turned on, that plays instead, music and trailers too, except
+// for films in Dolby Vision, which only the console's player shows as such.
+// With neither of them, the WebView plays through a plain HTML5 video element, and the element,
 // its cleanup and the visibility handling are the webOS ones. Either way the screen,
 // the app's comings and goings and the media remote are the host's to report.
 import {isBurnInSubtitleCodec} from '@moonfin/app/src/utils/subtitleCodecs';
-import {videoRangeTypeOf} from '@moonfin/app/src/utils/videoRange';
+import {isHdrOutput, videoRangeTypeOf} from '@moonfin/app/src/utils/videoRange';
 import {
 	getSharedVideoElement as sharedVideoElement,
 	cleanupVideoElement as cleanupWebVideoElement,
 	waitForDecoderRelease as waitForWebDecoderRelease
 } from '@moonfin/platform-webos/video';
+import {ENGINE_AUDIO_CODECS, ENGINE_AUDIO_CONTAINERS, ENGINE_VIDEO_CONTAINERS, engineDrawsSubtitle} from '../engineFormats';
 import {onShellMessage, postToShell} from './bridge';
-import {noteHevcRefusal} from './deviceProfile';
+import {ENGINE_1080P_CODECS, noteHevcRefusal, showsDolbyVision} from './deviceProfile';
 import {pressOnFocused, raiseHostBack} from './keys';
-import {chooseNativeReader, closeNativeVideo, getNativeDisplay, getNativeState, getNativeVideoElement, isNativePlayerEnabled, isNativeVideoElement, isPassthroughEnabled, placeNativeVideo} from './nativeVideo';
+import {chooseNativeReader, closeNativeVideo, engine, forgetNativeDisplay, getNativeDisplay, getNativeState, getNativeVideoElement, isEngineEnabled, isNativePlayerEnabled, isNativeVideoElement, isPassthroughEnabled, placeNativeVideo} from './nativeVideo';
 
 export {giveControllerToGame} from './keys';
 
@@ -30,24 +33,62 @@ const HEVC_NAMES = ['hevc', 'h265', 'hev1', 'hvc1'];
 // What the console player decodes besides H.264 and HEVC, none of it past 1080p
 const NATIVE_ONLY_NAMES = ['mpeg2video', 'mpeg4', 'vc1'];
 
+// The profile the host opens each Dolby Vision range type with
+const DOLBY_VISION_PROFILES = {DOVI: 5, DOVIWITHEL: 7, DOVIWITHELHDR10PLUS: 7, DOVIWITHHDR10: 8, DOVIWITHHDR10PLUS: 8, DOVIWITHHLG: 8, DOVIWITHSDR: 8};
+
+const pictureOf = (mediaSource) => (mediaSource?.MediaStreams || []).find((stream) => stream.Type === 'Video');
+
+// The Dolby Vision profile a file played as it is shows in, or null
+const dolbyVisionOf = (mediaSource) => (showsDolbyVision() && DOLBY_VISION_PROFILES[videoRangeTypeOf(pictureOf(mediaSource)).toUpperCase()]) || null;
+
+let filmInDolbyVision = false;
+
+// Comes ahead of everything else the page asks of a film's player.
+export const chooseHostPlayer = ({mediaSource, playMethod}) => {
+	filmInDolbyVision = playMethod === 'DirectPlay' && !!dolbyVisionOf(mediaSource);
+	forgetNativeDisplay();
+};
+
+const enginePlays = () => isEngineEnabled() && !filmInDolbyVision;
+
+export const playsHlsInHost = enginePlays;
+export const drawsSubtitlesInHost = enginePlays;
+
 export const getSharedVideoElement = () => {
+	if (enginePlays()) return engine.getNativeVideoElement();
 	if (isNativePlayerEnabled()) return getNativeVideoElement();
 	const video = sharedVideoElement();
 	video.disableRemotePlayback = true;
 	return video;
 };
 
-// The console player's element is let go of through the host. Any other element,
-// like the one trailers play in, is the WebView's and is cleaned the webOS way.
-export const cleanupVideoElement = (video) => (isNativeVideoElement(video) ? closeNativeVideo(video) : cleanupWebVideoElement(video));
+// Music and theme songs, null to leave them to the WebView
+export const createSoundElement = () => (isEngineEnabled() ? engine.createNativeSoundElement() : null);
+
+// The elements of the host's players are let go of through the host. Any other element,
+// like the one trailers play in without the engine, is the WebView's and is cleaned the
+// webOS way.
+export const cleanupVideoElement = (video) => {
+	if (engine.isNativeVideoElement(video)) return engine.closeNativeVideo();
+	return isNativeVideoElement(video) ? closeNativeVideo(video) : cleanupWebVideoElement(video);
+};
 
 // DVD and DVB bitmap subtitles have no renderer in the page, and the console player draws
-// them itself out of a file it plays as it is.
-export const rendersSubtitleInHost = (codec, inFile) => inFile && isNativePlayerEnabled() && isBurnInSubtitleCodec(codec);
-export const showHostSubtitle = (video, stream) => isNativeVideoElement(video) && video.selectSubtitleNative(stream?.index);
+// them itself out of a file it plays as it is. film is that file.
+export const rendersSubtitleInHost = (codec, inFile, film) => {
+	if (isEngineEnabled() && !dolbyVisionOf(film)) return engineDrawsSubtitle(codec, inFile);
+	return inFile && isNativePlayerEnabled() && isBurnInSubtitleCodec(codec);
+};
+export const showHostSubtitle = (video, source) => {
+	if (!enginePlays()) return isNativeVideoElement(video) && video.selectSubtitleNative(source?.index);
+	engine.showNativeSubtitle(false, source);
+	return true;
+};
+export const showSecondHostSubtitle = (source) => enginePlays() && engine.showNativeSubtitle(true, source);
+export const layHostSubtitles = engine.layNativeSubtitles;
 
-// The WebView's decoder isn't in play with the console player, so there is nothing to wait for.
-export const waitForDecoderRelease = () => (isNativePlayerEnabled() ? Promise.resolve() : waitForWebDecoderRelease());
+// The WebView's decoder isn't in play with the host's players, so there is nothing to wait for.
+export const waitForDecoderRelease = () => (isEngineEnabled() || isNativePlayerEnabled() ? Promise.resolve() : waitForWebDecoderRelease());
 
 // A suspended app is frozen and may be ended at any moment, so the player lets
 // go of playback and the user comes back to the details page.
@@ -60,14 +101,14 @@ const hasHevcVideo = (mediaSource) => {
 
 // In the WebView a seek made before the first frame has shown never lands for HEVC,
 // though one made after it does. So such a file is opened at its start and the player
-// seeks to the resume point once that frame is in. The console player opens at the
-// resume point itself.
-export const resumesAfterFirstFrame = (mediaSource) => !isNativePlayerEnabled() && hasHevcVideo(mediaSource);
+// seeks to the resume point once that frame is in. The host's players open at the
+// resume point themselves.
+export const resumesAfterFirstFrame = (mediaSource) => !isEngineEnabled() && !isNativePlayerEnabled() && hasHevcVideo(mediaSource);
 
 // A console whose WebView decoder won't open an HEVC file says so in the error, and
 // the profile wants to know.
 export const notePlaybackError = (error, mediaSource, playMethod) => {
-	if (isNativePlayerEnabled() || playMethod === 'Transcode' || !hasHevcVideo(mediaSource)) return;
+	if (isEngineEnabled() || isNativePlayerEnabled() || playMethod === 'Transcode' || !hasHevcVideo(mediaSource)) return;
 	if (!/DECODER_ERROR_NOT_SUPPORTED/.test(error?.message || '')) return;
 	noteHevcRefusal(mediaSource.Id);
 };
@@ -125,6 +166,7 @@ export const setupXboxLifecycle = () => {
 // The console player decodes every common sound format itself. The WebView plays
 // the picture of a DTS or TrueHD file without a sound, so those aren't offered there.
 const getSupportedAudioCodecs = (capabilities) => {
+	if (capabilities.engine) return ENGINE_AUDIO_CODECS;
 	const codecs = ['aac', 'mp3', 'flac', 'pcm_s16le', 'pcm_s24le'];
 	if (capabilities.ac3) codecs.push('ac3');
 	if (capabilities.eac3) codecs.push('eac3', 'ec3');
@@ -151,6 +193,7 @@ const HDR10_BASED_DOVI = ['DOVIWITHHDR10', 'DOVIWITHHDR10PLUS', 'DOVIWITHEL', 'D
 const DOLBY_VISION_ONLY = ['DOVI', 'DOVIWITHHLG', 'DOVIWITHSDR'];
 
 const rangeOk = (videoStream, capabilities) => {
+	if (capabilities.engine) return true;
 	const rangeType = (videoRangeTypeOf(videoStream) || '').toUpperCase();
 	if (!rangeType || rangeType === 'SDR') return true;
 	if (HDR10_BASED_DOVI.includes(rangeType)) return !!capabilities.hdr10;
@@ -173,7 +216,8 @@ export const getPlayMethod = (mediaSource, capabilities, options = {}) => {
 	const audioOk = audioStreams.length === 0 || audioStreams.some((stream) => isAudioStreamPlayable(stream, capabilities));
 
 	if (!videoStream) {
-		const audioContainerOk = !container || containerParts.some((part) => AUDIO_CONTAINERS.includes(part));
+		const audioContainers = capabilities.engine ? ENGINE_AUDIO_CONTAINERS : AUDIO_CONTAINERS;
+		const audioContainerOk = !container || containerParts.some((part) => audioContainers.includes(part));
 		if (mediaSource.SupportsDirectPlay && audioOk && audioContainerOk) return 'DirectPlay';
 		if (mediaSource.SupportsDirectStream && audioOk) return 'DirectStream';
 		return 'Transcode';
@@ -181,9 +225,10 @@ export const getPlayMethod = (mediaSource, capabilities, options = {}) => {
 
 	const videoCodec = (videoStream.Codec || '').toLowerCase();
 	const isHevc = HEVC_NAMES.includes(videoCodec);
-	const containers = capabilities.nativePlayer ? NATIVE_VIDEO_CONTAINERS : VIDEO_CONTAINERS;
+	const containers = capabilities.engine ? ENGINE_VIDEO_CONTAINERS : capabilities.nativePlayer ? NATIVE_VIDEO_CONTAINERS : VIDEO_CONTAINERS;
 
-	const videoOk = !videoCodec || H264_NAMES.includes(videoCodec) || (isHevc && !!capabilities.hevc) || (!!capabilities.nativePlayer && NATIVE_ONLY_NAMES.includes(videoCodec));
+	const videoOk = !videoCodec || H264_NAMES.includes(videoCodec) || (isHevc && !!capabilities.hevc) || (!!capabilities.nativePlayer && NATIVE_ONLY_NAMES.includes(videoCodec)) ||
+		(!!capabilities.engine && ENGINE_1080P_CODECS.includes(videoCodec));
 	const containerOk = !container || containerParts.some((part) => containers.includes(part));
 	const hdrOk = rangeOk(videoStream, capabilities);
 	// Only HEVC has the console's own decoder behind it, so nothing else goes past 1080p
@@ -197,23 +242,26 @@ export const getPlayMethod = (mediaSource, capabilities, options = {}) => {
 };
 
 // The console player is put where the page laid its element out, so the subtitles
-// drawn over it line up. The WebView's element needs nothing.
-export const setDisplayWindow = async () => isNativePlayerEnabled() && placeNativeVideo();
+// drawn over it line up. The engine zooms by itself, and the WebView's element needs nothing.
+export const setDisplayWindow = async ({mode} = {}) => {
+	if (enginePlays()) return engine.zoomNativeVideo(mode);
+	return isNativePlayerEnabled() && placeNativeVideo();
+};
+
+// The WebView never starts a YouTube manifest and the host has let the page read one
+export const readTrailerManifest = (url) => window.fetch(url).then((answer) => (answer.ok ? answer.text() : null)).catch(() => null);
 
 // Only the host can keep the console from dimming the screen. The page says
 // whether something is playing and the host holds or lets go of its request.
 export const keepScreenOn = async (enable) => postToShell('KEEP_DISPLAY_ACTIVE', {active: !!enable});
 
-export const getHostDisplay = () => (isNativePlayerEnabled() ? getNativeDisplay() : null);
+export const getHostDisplay = getNativeDisplay;
 
 // The sound a receiver decodes itself. With passthrough on, the host hands it to the console
 // as it is in the file, which passes it on.
 const BITSTREAM_CODECS = ['truehd', 'dts', 'eac3', 'ac3'];
 // What the console shows as HDR10, Dolby Vision over an HDR10 base included
 const HDR10_RANGE = /^(HDR10|DOVIWith)/i;
-// The profile the host opens each Dolby Vision range type with
-const DOLBY_VISION_PROFILES = {DOVI: 5, DOVIWITHEL: 7, DOVIWITHELHDR10PLUS: 7, DOVIWITHHDR10: 8, DOVIWITHHDR10PLUS: 8, DOVIWITHHLG: 8, DOVIWITHSDR: 8};
-
 const playingAudio = (session) => {
 	const streams = (session?.mediaSource?.MediaStreams || []).filter((stream) => stream.Type === 'Audio');
 	return streams.find((stream) => stream.Index === session.audioStreamIndex) || streams.find((stream) => stream.IsDefault) || streams[0];
@@ -224,12 +272,17 @@ const playingAudio = (session) => {
 // A track switched to later stays with whichever opened the file. Only FFmpeg tags a
 // Dolby Vision stream for the console's processor, so a film played as it is in Dolby
 // Vision always opens with FFmpeg, which then passes the sound on itself.
-export const chooseHostReader = (video, session) => {
+export const chooseHostReader = (video, session, opening) => {
+	if (engine.isNativeVideoElement(video)) {
+		// The engine shows every kind of HDR in HDR10
+		engine.describeNextStream(opening, {hdr10: isHdrOutput(opening.mediaSource, opening.playMethod === 'Transcode'), passthrough: isPassthroughEnabled()});
+		return;
+	}
 	if (!isNativeVideoElement(video)) return;
-	const picture = (session?.mediaSource?.MediaStreams || []).find((stream) => stream.Type === 'Video');
+	const picture = pictureOf(session?.mediaSource);
 	const range = videoRangeTypeOf(picture);
 	const directPlay = session?.playMethod === 'DirectPlay' && !!picture;
-	const dolbyVision = directPlay && session.capabilities?.dolbyVision ? DOLBY_VISION_PROFILES[range.toUpperCase()] : null;
+	const dolbyVision = directPlay ? dolbyVisionOf(session.mediaSource) : null;
 	const passthrough = isPassthroughEnabled() && directPlay && BITSTREAM_CODECS.includes((playingAudio(session)?.Codec || '').toLowerCase());
 	const wanted = passthrough && !dolbyVision;
 	chooseNativeReader({system: wanted, hdr10: HDR10_RANGE.test(range), dolbyVision, passthrough});
@@ -247,7 +300,7 @@ const readableFormat = (format) => (format ? format.replace(/^\{[0-9A-F-]+\}/i, 
 // and the format it gives the console, such as "TrueHD 8 ch 48000 Hz" or "PCM 8 ch 48000 Hz".
 // Only a file FFmpeg opened names a decoder.
 export const getHostAudioOutput = async () => {
-	if (!isNativePlayerEnabled()) return null;
+	if (enginePlays() || !isNativePlayerEnabled()) return null;
 	try {
 		const state = await getNativeState();
 		if (!state?.audioDecoder && !state?.audioFormat) return null;

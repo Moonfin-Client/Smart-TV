@@ -133,7 +133,7 @@ const makeAvplay = ({ failPrepare = false, tracks, current } = {}) => {
 
 const engine = await import('./videoEngine.js')
 const events = []
-for (const name of ['playing', 'paused', 'time', 'error', 'cue', 'subFallback', 'audioMismatch', 'serverSeek', 'duration', 'held']) {
+for (const name of ['playing', 'paused', 'time', 'error', 'cue', 'subFallback', 'audioMismatch', 'serverSeek', 'duration', 'held', 'audioUnsupported', 'soundWait']) {
   engine.on(name, (d) => events.push([name, d]))
 }
 const named = (n) => events.filter((e) => e[0] === n)
@@ -583,6 +583,13 @@ const makeVideo = (audioTracks) => {
   v.error = { code: 3, message: 'DECODER_ERROR_NOT_SUPPORTED' }
   v.fire('error')
   assert.deepEqual(named('error').at(-1), ['error', { code: 3, message: 'DECODER_ERROR_NOT_SUPPORTED', kind: 'media' }])
+  // A play on a failed stream says it's playing and then sends the error again.
+  events.length = 0
+  v.fire('play')
+  assert.deepEqual(events.map(([name]) => name).filter((name) => name === 'playing' || name === 'error'), ['playing', 'error'])
+  v.error = null
+  v.fire('play')
+  assert.equal(named('error').length, 1)
   await engine.stop()
 }
 {
@@ -632,6 +639,16 @@ for (const [tracks, mustApply, afterReload, mismatch] of [
   v.fire('timeupdate')
   assert.deepEqual(named('audioMismatch'), [])
   assert.equal(v.audioTracks[1].enabled, true)
+  await engine.stop()
+}
+{
+  // What a host's player says of the sound.
+  const v = makeVideo()
+  globalThis.__video = v
+  await engine.open({ url: 'http://s/v.mkv', playMethod: 'DirectPlay' })
+  events.length = 0
+  for (const name of ['audiounsupported', 'audiowaiting', 'audioresumed']) v.fire(name)
+  assert.deepEqual(events, [['audioUnsupported', undefined], ['soundWait', true], ['soundWait', false]])
   await engine.stop()
 }
 {

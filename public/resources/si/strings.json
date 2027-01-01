@@ -3598,5 +3598,7 @@
     "The server is converting the audio to stay under the streaming limit.": "ප්රවාහ සීමාව තුළ තබා ගැනීමට සේවාදායකය ශ්රව්ය පථය පරිවර්තනය කරමින් පවතී.",
     "The server is converting this file to stay under the streaming limit.": "ප්රවාහ සීමාව තුළ තබා ගැනීමට සේවාදායකය මෙම ගොනුව පරිවර්තනය කරමින් පවතී.",
     "Still searching {sources}": "{sources} තවමත් සොයමින්",
-    "Go to Season": "වාරය වෙත යන්න"
+    "Go to Season": "වාරය වෙත යන්න",
+    "Hide settings": "සැකසුම් සඟවන්න",
+    "Show settings": "සැකසුම් පෙන්වන්න"
 }

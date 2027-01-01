@@ -43,7 +43,7 @@ const plan = (delivery, audio, n) => ({
 
 // Starts the title on a plan (direct play unless told), lets `before` act on the playing session, then sends each ask
 // in turn and returns the replans Silo was sent. A reanchor keeps the route, and anything else answers with a remux.
-const replansFor = async (bodies, { delivery = 'original_http', before, during } = {}) => {
+const replansFor = async (bodies, { delivery = 'original_http', before, during, start = {} } = {}) => {
   const replans = []
   let current = delivery
   const call = async (path, opts = {}) => {
@@ -61,7 +61,7 @@ const replansFor = async (bodies, { delivery = 'original_http', before, during }
     call, getBaseUrl: () => 'http://silo', getUserId: () => 'profile', getAccessToken: () => 'token',
     getDeviceInfo: () => ({ appVersion: '1.0.0' }), platform: 'webos', getItem: async () => item, onPlaying: () => {},
   })
-  const started = await silo.getPlaybackInfo(ITEM, { MediaSourceId: '235' }, item)
+  const started = await silo.getPlaybackInfo(ITEM, { MediaSourceId: '235', ...start }, item)
   assert.equal(started.MediaSources[0].DefaultAudioStreamIndex, english, 'starts on the default audio')
   if (before) before(silo, started.PlaySessionId)
   for (const body of bodies) await silo.getPlaybackInfo(ITEM, { MediaSourceId: '235', StartTimeTicks: 300000000, DirectPlayFailed: false, ...body }, item)
@@ -122,6 +122,42 @@ assert.equal(back.client_playback_context.deliveries.original_http.enabled, true
 const afterRefused = await replansFor([{ AudioStreamIndex: spanish, AudioNotNative: true }, { AudioStreamIndex: spanish, MaxStreamingBitrate: 1500000 }])
 assert.equal(afterRefused[1].operation, 'quality_change')
 assert.equal(afterRefused[1].client_playback_context.deliveries.original_http.enabled, false)
+
+// A track the player has no decoder for: its codec is gone from the profile the app asks with, and from all Silo is
+// told, or Silo copies the track into the next stream. That holds on the original file and on a stream that copied the
+// track, and for as long as the app asks for it. Another track brings the codec back.
+const playing = (codecs) => ({ DeviceProfile: {
+  DirectPlayProfiles: [{ Type: 'Video', Container: 'mkv', VideoCodec: 'h264', AudioCodec: codecs }],
+  TranscodingProfiles: [{ Type: 'Video', Protocol: 'hls', Container: 'mp4', VideoCodec: 'h264', AudioCodec: codecs }],
+} })
+const told = (body) => [
+  body.client_capabilities.codecs_audio,
+  ...['original_http', 'progressive', 'hls'].map((name) => body.client_playback_context.deliveries[name].audio_decode_codecs),
+]
+const every = (codecs) => [codecs, codecs, codecs, codecs]
+for (const delivery of ['original_http', 'server_remux_hls']) {
+  const [converted, lowered, other] = await replansFor([
+    { AudioStreamIndex: english, AudioNotNative: true, PlaybackFailed: true, ...playing('aac') },
+    { AudioStreamIndex: english, MaxStreamingBitrate: 1500000, ...playing('aac') },
+    { AudioStreamIndex: spanish, MaxStreamingBitrate: 1500000, ...playing('aac,ac3') },
+  ], { delivery, start: playing('aac,ac3') })
+  assert.equal(converted.operation, 'failure_recovery')
+  assert.deepEqual(converted.attempted_plan_keys, ['v3:1'])
+  assert.deepEqual(told(converted), every(['aac']))
+  assert.equal(lowered.operation, 'quality_change')
+  assert.deepEqual(told(lowered), every(['aac']))
+  assert.equal(other.operation, 'track_change')
+  assert.deepEqual(told(other), every(['aac', 'ac3']))
+  assert.equal(other.client_playback_context.deliveries.original_http.enabled, false)
+}
+
+// Tizen keeps saying a track isn't native after Silo moved off the file for it, which is no failure of that stream.
+const burned = await replanFor({ AudioStreamIndex: english, AudioNotNative: true, SubtitleStreamIndex: subtitle }, { delivery: 'server_remux_hls' })
+assert.equal(burned.operation, 'track_change')
+
+// Direct play off from the start stays off in every later replan.
+const neverDirect = await replanFor({ AudioStreamIndex: spanish }, { delivery: 'server_remux_hls', start: { DirectPlayFailed: true } })
+assert.equal(neverDirect.client_playback_context.deliveries.original_http.enabled, false)
 
 // A quality change after the switch carries the track the player plays.
 const quality = await replanFor({ AudioStreamIndex: spanish, MaxStreamingBitrate: 1500000 }, switchedToSpanish)

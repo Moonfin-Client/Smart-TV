@@ -13,6 +13,9 @@ target = "2.0"
 
 [needs]
 [[needs.module]]
+id = "/com.amazon.kepler.async_storage__async_storage_2@IAsyncStorage__AsyncStorage_1"
+
+[[needs.module]]
 id = "/com.amazon.kepler.kepler_graphics_2@IKeplerGraphics_1"
 
 [[needs.module]]

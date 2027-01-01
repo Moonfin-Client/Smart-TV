@@ -3598,5 +3598,7 @@
     "The server is converting the audio to stay under the streaming limit.": "Seva inageuza umbizo la sauti ili kubaki chini ya kikomo cha utiririshaji.",
     "The server is converting this file to stay under the streaming limit.": "Seva inageuza umbizo la faili hili ili kubaki chini ya kikomo cha utiririshaji.",
     "Still searching {sources}": "Bado inatafuta kwenye {sources}",
-    "Go to Season": "Nenda kwenye Msimu"
+    "Go to Season": "Nenda kwenye Msimu",
+    "Hide settings": "Ficha mipangilio",
+    "Show settings": "Onyesha mipangilio"
 }

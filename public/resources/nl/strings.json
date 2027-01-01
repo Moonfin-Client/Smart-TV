@@ -3560,5 +3560,7 @@
     "Again!": "Nog een keer!",
     "Ask whoever runs the server to install the Moonbase plugin. On Jellyfin, SyncPlay still works without it.": "Vraag de serverbeheerder om de Moonbase-plug-in te installeren. Op Jellyfin werkt SyncPlay ook zonder.",
     "90s Saturday Mornings": "Zaterdagochtenden uit de jaren 90",
-    "Animated Halloween": "Halloween-animatie"
+    "Animated Halloween": "Halloween-animatie",
+    "Hide settings": "Instellingen verbergen",
+    "Show settings": "Instellingen tonen"
 }

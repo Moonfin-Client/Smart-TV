@@ -17,7 +17,7 @@ const player = { onPlayerEvent: () => {}, ...Object.fromEntries(['openStream', '
 const native = createNativeVideo({ ...player, onPlayerEvent: (handler) => (tell = handler) })
 const video = native.getElement()
 const heard = []
-for (const name of ['loadedmetadata', 'loadeddata', 'canplay', 'play', 'playing', 'pause', 'waiting', 'timeupdate', 'seeked', 'ended', 'error', 'subtitleerror']) {
+for (const name of ['loadedmetadata', 'loadeddata', 'canplay', 'play', 'playing', 'pause', 'waiting', 'timeupdate', 'seeked', 'ended', 'error', 'subtitleerror', 'audiounsupported', 'audiowaiting', 'audioresumed']) {
   video.addEventListener(name, () => heard.push(name))
 }
 
@@ -39,13 +39,13 @@ tell({ session: first, event: 'playing', position: 90.5 })
 await started
 assert.deepEqual(heard.splice(0), ['loadedmetadata', 'loadeddata', 'canplay', 'playing'])
 
-// Its sound tracks and a subtitle that couldn't be read.
+// Its sound tracks, and news of a subtitle that couldn't be read and of the sound.
 video.audioTracks[1].enabled = true
 assert.deepEqual(asked.at(-1), ['selectAudio', first, 1])
 assert.deepEqual(video.audioTracks.map((track) => track.enabled), [false, true])
 heard.length = 0
-tell({ session: first, event: 'subtitleFailed' })
-assert.deepEqual(heard.splice(0), ['subtitleerror'])
+for (const event of ['subtitleFailed', 'audioUnsupported', 'audioWaiting', 'audioResumed']) tell({ session: first, event })
+assert.deepEqual(heard.splice(0), ['subtitleerror', 'audiounsupported', 'audiowaiting', 'audioresumed'])
 
 // The place holds at a seek's target until the seek settles.
 video.currentTime = 200
@@ -85,6 +85,15 @@ video.src = 'blob:null/1'
 video.load()
 await new Promise((done) => video.addEventListener('error', done, { once: true }))
 assert.equal(video.error.code, 4)
+
+// A jump is over when the stream fails, so a later play doesn't wait for it.
+video.src = 'http://s/gone.mkv'
+video.load()
+const gone = native.session()
+video.currentTime = 30
+assert.equal(video.seeking, true)
+tell({ session: gone, event: 'error', code: 2, message: 'engine failure 7' })
+assert.deepEqual([video.seeking, video.error.code], [false, 2])
 
 // A place asked for before the stream opens is where it starts, and a new address ends the stream before it.
 video.src = 'http://s/trailer.m3u8'

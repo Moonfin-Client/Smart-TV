@@ -15,10 +15,14 @@
 // With the console's own player the WebView's answers don't matter. HEVC goes by the host,
 // HDR10 by the display, Dolby Vision by the display and console together, the player
 // decodes every common sound format, and WebM and MPEG-TS files are read as they are.
+//
+// The Prismatic Engine plays every format in ../engineFormats.js, and turns HDR and Dolby
+// Vision into what the display is in.
 import {isBurnInSubtitleCodec} from '@moonfin/app/src/utils/subtitleCodecs';
-import {bootData} from './bridge';
+import {ENGINE_SUBTITLE_PROFILES, ENGINE_VIDEO_CODECS, engineDirectPlayProfiles} from '../engineFormats';
+import {bootData, engineAvailable} from './bridge';
 import {modelName} from './deviceInfo';
-import {isDolbyVisionEnabled, isNativePlayerEnabled} from './nativeVideo';
+import {isDolbyVisionEnabled, isEngineEnabled, isNativePlayerEnabled} from './nativeVideo';
 
 const HEVC_REFUSALS_KEY = 'moonfin:xboxHevcRefusals';
 const HEVC_REFUSAL_LIMIT = 2;
@@ -32,8 +36,11 @@ const HDR10_RANGE_TYPES = 'SDR|HDR10|HDR10Plus|DOVIWithHDR10|DOVIWithHDR10Plus|D
 // 8.2 aren't offered on their own, so these only play through the processor.
 const DOLBY_VISION_ONLY_RANGE_TYPES = 'DOVI|DOVIWithHLG|DOVIWithSDR';
 
+// The console's processor decodes these for the engine, and it's too slow for them in 4K.
+export const ENGINE_1080P_CODECS = ['vc1', 'vp8', 'vp9', 'av1', ...ENGINE_VIDEO_CODECS];
+
 let cachedCapabilities = null;
-let cachedForNativePlayer = null;
+let cachedFor = null;
 let probeElement = null;
 
 const canPlay = (type) => {
@@ -68,42 +75,56 @@ export const noteHevcRefusal = (sourceId) => {
 
 const detectXboxVersion = () => bootData()?.os?.version || '';
 
+const consoleHasDolbyVision = () => {
+	const {display, dolbyVision} = bootData() || {};
+	return !!display?.hdr?.includes?.('dolbyvision') && Array.isArray(dolbyVision?.effect) && dolbyVision.effect.length > 0;
+};
+
+export const showsDolbyVision = () => consoleHasDolbyVision() && isDolbyVisionEnabled();
+
+// A console set to 1080p on a 4K display answers no to 4K, but the engine fits the picture to
+// either size, and HDR switches the display to 4K anyway.
+const has4KMode = (display) => Array.isArray(display.modes) && display.modes.some((mode) => mode.width >= 3840);
+
 export const getDeviceCapabilities = async () => {
-	const nativePlayer = isNativePlayerEnabled();
-	if (cachedCapabilities && cachedForNativePlayer === nativePlayer) return cachedCapabilities;
+	const engine = isEngineEnabled();
+	const nativePlayer = engine || isNativePlayerEnabled();
+	const player = engine ? 'engine' : nativePlayer;
+	if (cachedCapabilities && cachedFor === player) return cachedCapabilities;
 
 	const protection = bootData()?.protection || {};
 	const display = bootData()?.display || {};
 	const hdr = Array.isArray(display.hdr) ? display.hdr : [];
-	const dolbyVisionEffect = bootData()?.dolbyVision?.effect;
-	const consoleDolbyVision = hdr.includes('dolbyvision') && Array.isArray(dolbyVisionEffect) && dolbyVisionEffect.length > 0;
 	const version = detectXboxVersion();
 	const hevc = nativePlayer
 		? protection.hevc === true
 		: protection.hevc === true && canPlay('video/mp4; codecs="hvc1.1.6.L120.90"') && hevcRefusals().length < HEVC_REFUSAL_LIMIT;
 
-	cachedForNativePlayer = nativePlayer;
+	cachedFor = player;
 	cachedCapabilities = {
 		modelName: modelName() || 'Xbox',
 		xboxVersionDisplay: version ? `Xbox OS ${version}` : 'Xbox OS',
 		nativePlayer,
-		// The console player lists the file's audio tracks and switches them. The WebView's own element has none.
+		engine,
+		// Whatever the setting says, so Settings knows to offer it
+		engineAvailable: engineAvailable(),
+		// The host's players list the file's audio tracks and switch them. The WebView's own element has none.
 		selectsAnyAudioTrack: nativePlayer,
 
 		// The page is laid out at 1080p whatever the display, so 4K is the host's to report
-		uhd: hevc && protection.uhd === true,
+		uhd: hevc && (protection.uhd === true || (engine && has4KMode(display))),
 		uhd8K: false,
 
 		hdr10: nativePlayer && hdr.includes('hdr10'),
 		hdr10Plus: false,
 		hlg: false,
 		// Whatever the setting says, so Settings knows to offer it
-		consoleDolbyVision,
-		dolbyVision: consoleDolbyVision && isDolbyVisionEnabled(),
+		consoleDolbyVision: consoleHasDolbyVision(),
+		dolbyVision: showsDolbyVision(),
 
 		hevc,
-		av1: false,
-		vp9: false,
+		av1: engine,
+		vp9: engine,
 
 		ac3: nativePlayer || canPlay('audio/mp4; codecs="ac-3"'),
 		eac3: nativePlayer || canPlay('audio/mp4; codecs="ec-3"'),
@@ -141,6 +162,8 @@ const buildAudioCodecs = (caps) => {
 };
 
 const buildDirectPlayProfiles = (caps) => {
+	if (caps.engine) return engineDirectPlayProfiles(['h264', ...(caps.hevc ? ['hevc'] : []), ...ENGINE_1080P_CODECS]);
+
 	const videoCodecs = buildVideoCodecs(caps).join(',');
 	const audioCodecs = buildAudioCodecs(caps).join(',');
 
@@ -183,7 +206,7 @@ const SUBTITLE_PROFILES = [
 
 // The console player draws the DVD and DVB bitmaps itself, so those stay in the file
 // instead of being burned in by the server
-const buildSubtitleProfiles = (caps) => SUBTITLE_PROFILES.map((profile) => (caps.nativePlayer && isBurnInSubtitleCodec(profile.Format) ? {...profile, Method: 'Embed'} : profile));
+const buildSubtitleProfiles = (caps) => caps.engine ? ENGINE_SUBTITLE_PROFILES : SUBTITLE_PROFILES.map((profile) => (caps.nativePlayer && isBurnInSubtitleCodec(profile.Format) ? {...profile, Method: 'Embed'} : profile));
 
 // Every transcode is AAC over HLS. The WebView gets H.264 and stereo in TS segments,
 // which hls.js plays wherever it has no HLS player of its own. The console player
@@ -199,7 +222,9 @@ const buildTranscodingProfiles = (caps) => [
 
 export const getJellyfinDeviceProfile = async () => {
 	const caps = await getDeviceCapabilities();
-	const hevcRanges = caps.hdr10 ? HDR10_RANGE_TYPES : 'SDR';
+	// The engine turns HDR into SDR itself where the display has none
+	const hevcRanges = caps.engine ? `${HDR10_RANGE_TYPES}|HLG` : caps.hdr10 ? HDR10_RANGE_TYPES : 'SDR';
+	const playsDolbyVision = caps.engine || caps.dolbyVision;
 
 	const codecProfiles = [
 		{
@@ -213,7 +238,7 @@ export const getJellyfinDeviceProfile = async () => {
 		},
 		// The server applies video codec profiles last to first, so this one decides a transcode,
 		// which may only copy Dolby Vision that has an HDR10 base
-		...(caps.dolbyVision ? [{
+		...(playsDolbyVision ? [{
 			Type: 'Video',
 			Container: 'hls',
 			Codec: 'hevc',
@@ -226,12 +251,19 @@ export const getJellyfinDeviceProfile = async () => {
 			Codec: 'hevc',
 			Conditions: [
 				{Condition: 'EqualsAny', Property: 'VideoProfile', Value: 'main|main 10', IsRequired: false},
-				{Condition: 'EqualsAny', Property: 'VideoRangeType', Value: caps.dolbyVision ? `${hevcRanges}|${DOLBY_VISION_ONLY_RANGE_TYPES}` : hevcRanges, IsRequired: false},
+				{Condition: 'EqualsAny', Property: 'VideoRangeType', Value: playsDolbyVision ? `${hevcRanges}|${DOLBY_VISION_ONLY_RANGE_TYPES}` : hevcRanges, IsRequired: false},
 				{Condition: 'LessThanEqual', Property: 'VideoLevel', Value: '153', IsRequired: false},
 				// A 1080p file is often marked with a 4K level, so the size is held by itself
 				...(caps.uhd ? [] : [{Condition: 'LessThanEqual', Property: 'Width', Value: '1920', IsRequired: false}])
 			]
 		},
+		...(caps.engine ? [{
+			Type: 'Video',
+			Codec: ENGINE_1080P_CODECS.join(','),
+			Conditions: [
+				{Condition: 'LessThanEqual', Property: 'Width', Value: '1920', IsRequired: false}
+			]
+		}] : []),
 		{
 			Type: 'VideoAudio',
 			Codec: 'flac',

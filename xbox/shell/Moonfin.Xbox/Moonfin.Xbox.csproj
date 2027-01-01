@@ -47,6 +47,12 @@
     <ErrorReport>prompt</ErrorReport>
     <UseDotNetNativeToolchain>true</UseDotNetNativeToolchain>
   </PropertyGroup>
+  <!-- The Prismatic Engine and what it needs, put here by build.mjs when it's given one. -->
+  <ItemGroup>
+    <Content Include="engine\**\*">
+      <Link>%(RecursiveDir)%(Filename)%(Extension)</Link>
+    </Content>
+  </ItemGroup>
   <PropertyGroup>
     <RestoreProjectStyle>PackageReference</RestoreProjectStyle>
   </PropertyGroup>
@@ -59,6 +65,9 @@
     <Compile Include="CorsRelay.cs" />
     <Compile Include="DisplayModes.cs" />
     <Compile Include="DolbyVisionEffect.cs" />
+    <Compile Include="Engine.cs" />
+    <Compile Include="EnginePlayer.cs" />
+    <Compile Include="EngineStream.cs" />
     <Compile Include="HostLog.cs" />
     <Compile Include="HttpRelay.cs" />
     <Compile Include="MainPage.xaml.cs">

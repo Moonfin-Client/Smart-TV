@@ -3596,5 +3596,7 @@
     "The server is converting this file to stay under the streaming limit.": "स्ट्रीमिंग सीमा के अंदर रहने के लिए सर्वर इस फ़ाइल को कन्वर्ट कर रहा है।",
     "Still searching {sources}": "{sources} में अभी भी खोज जारी है",
     "Go to Season": "सीज़न पर जाएँ",
-    "1 (Play only)": "1 (केवल चलाएँ)"
+    "1 (Play only)": "1 (केवल चलाएँ)",
+    "Hide settings": "सेटिंग्स छिपाएं",
+    "Show settings": "सेटिंग्स दिखाएं"
 }

@@ -2,9 +2,10 @@
 // reports the display, so nothing is read from OS version tables. The Prismatic Engine uses
 // the same decoders as the WebView for the newer video codecs, and decodes the rest and all
 // sound itself.
+import {ENGINE_SUBTITLE_PROFILES, ENGINE_VIDEO_CODECS, engineDirectPlayProfiles} from '../engineFormats';
 import {bootData} from './bridge';
 import {modelFromUserAgent} from './deviceInfo';
-import {isNativePlayerEnabled} from './nativeVideo';
+import {isNativePlayerEnabled, nativePlayerAvailable} from './nativeVideo';
 
 export const MAX_BITRATE = 120_000_000;
 
@@ -13,21 +14,6 @@ const UHD_MODELS = ['AFTCA002', 'AFTCR001'];
 
 // Amazon rates the Fire TV Stick HD's H.264 decoder up to Level 4.
 const H264_LEVEL_CAPS = {AFTCL001: '40'};
-
-// What the engine plays past the WebView's formats. VC-1 is left to the server, since nobody
-// has seen a stick keep up with it.
-export const ENGINE_VIDEO_CODECS = ['mpeg2video', 'mpeg4', 'mpeg1video', 'msmpeg4v2', 'msmpeg4v3', 'h263', 'flv1', 'theora', 'wmv1', 'wmv2'];
-// Emby names a live channel's container mpegts and matches names exactly
-export const ENGINE_VIDEO_CONTAINERS = ['mp4', 'm4v', 'mov', 'mkv', 'matroska', 'webm', 'ts', 'mpegts', 'm2ts', 'hls', '3gp', 'asf', 'avi', 'flv', 'mpeg', 'mpg', 'mxf', 'ogg', 'ogm', 'ogv', 'rm', 'vob', 'wmv', 'wtv', 'xvid'];
-export const ENGINE_AUDIO_CODECS = [
-	'aac', 'aac_latm', 'mp3', 'mp2', 'ac3', 'eac3', 'truehd', 'mlp', 'dts', 'dca', 'flac', 'alac', 'opus', 'vorbis',
-	'pcm_s16le', 'pcm_s24le', 'pcm_s32le', 'pcm_s16be', 'pcm_s24be', 'pcm_f32le', 'pcm_u8', 'pcm_bluray', 'pcm_dvd', 'pcm_alaw', 'pcm_mulaw',
-	'adpcm_ima_wav', 'adpcm_ms', 'amr_nb', 'amr_wb', 'ape', 'tta', 'wavpack', 'wmapro', 'wmav1', 'wmav2'
-];
-export const ENGINE_AUDIO_CONTAINERS = [
-	'mp3', 'aac', 'm4a', 'm4b', 'mp4', 'flac', 'alac', 'ogg', 'oga', 'opus', 'wav', 'webm', 'webma', 'mka', 'matroska',
-	'aiff', 'aif', 'ac3', 'eac3', 'dts', 'amr', 'ape', 'wv', 'tta', 'wma', 'asf'
-];
 
 let cachedCapabilities = null;
 let probeElement = null;
@@ -56,6 +42,7 @@ export const getDeviceCapabilities = async () => {
 		modelName: model || 'Fire TV',
 		vegaVersionDisplay: version ? `Vega OS ${version}` : 'Vega OS',
 		nativePlayer,
+		nativePlayerAvailable: nativePlayerAvailable(),
 		// The WebView always plays a file's first audio track, and the engine any of them
 		selectsAnyAudioTrack: nativePlayer,
 
@@ -123,13 +110,8 @@ const buildDirectPlayProfiles = (caps) => {
 	const tsAudioCodecs = ['aac', 'mp2', 'mp3'].concat(caps.ac3 ? ['ac3'] : [], caps.eac3 ? ['eac3'] : []).join(',');
 	const webmVideoCodecs = ['vp8'].concat(caps.vp9 ? ['vp9'] : [], caps.av1 ? ['av1'] : []).join(',');
 
-	if (caps.nativePlayer) {
-		const AudioCodec = ENGINE_AUDIO_CODECS.join(',');
-		return [
-			{Container: ENGINE_VIDEO_CONTAINERS.join(','), Type: 'Video', VideoCodec: [videoCodecs, webmVideoCodecs, ...ENGINE_VIDEO_CODECS].join(','), AudioCodec},
-			{Container: ENGINE_AUDIO_CONTAINERS.join(','), Type: 'Audio', AudioCodec}
-		];
-	}
+	// VC-1 is left to the server, since nobody has seen a stick keep up with it.
+	if (caps.nativePlayer) return engineDirectPlayProfiles([videoCodecs, webmVideoCodecs, ...ENGINE_VIDEO_CODECS]);
 
 	const profiles = [
 		{Container: 'webm', Type: 'Video', VideoCodec: webmVideoCodecs, AudioCodec: 'vorbis,opus'},
@@ -170,15 +152,6 @@ const SUBTITLE_PROFILES = [
 	{Format: 'pgssub', Method: 'External'},
 	{Format: 'dvdsub', Method: 'Encode'},
 	{Format: 'dvbsub', Method: 'Encode'}
-];
-
-// The engine reads every kind out of the file. In a stream the server makes, the bitmaps
-// other than PGS still have to be burned in. The first text format here is the one the
-// server converts to.
-const ENGINE_SUBTITLE_PROFILES = [
-	...['srt', 'subrip', 'vtt', 'webvtt', 'ass', 'ssa', 'mov_text', 'pgs', 'pgssub', 'dvdsub', 'dvbsub'].map((Format) => ({Format, Method: 'Embed'})),
-	...['srt', 'vtt', 'ass', 'ssa', 'pgs', 'pgssub'].map((Format) => ({Format, Method: 'External'})),
-	...['dvdsub', 'dvbsub'].map((Format) => ({Format, Method: 'Encode'}))
 ];
 
 export const getJellyfinDeviceProfile = async () => {

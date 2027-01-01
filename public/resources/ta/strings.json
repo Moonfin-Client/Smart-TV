@@ -3598,5 +3598,7 @@
     "The server is converting the audio to stay under the streaming limit.": "ஸ்ட்ரீமிங் வரம்பிற்குள் வைத்திருக்க, சேவையகம் ஒலியை மாற்றுகிறது.",
     "The server is converting this file to stay under the streaming limit.": "ஸ்ட்ரீமிங் வரம்பிற்குள் வைத்திருக்க, சேவையகம் இந்தக் கோப்பை மாற்றுகிறது.",
     "Still searching {sources}": "{sources} இன்னும் தேடப்படுகிறது",
-    "Go to Season": "பருவத்திற்குச் செல்லவும்"
+    "Go to Season": "பருவத்திற்குச் செல்லவும்",
+    "Hide settings": "அமைப்புகளை மறை",
+    "Show settings": "அமைப்புகளைக் காட்டு"
 }

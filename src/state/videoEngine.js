@@ -345,6 +345,12 @@ const videoEvents = {
     playedSinceSeek = true
     playing()
   },
+  // The player leaves an error during a pause until playback goes on, and a failed stream never says it's playing.
+  play: () => {
+    if (!video.error) return
+    playing()
+    videoEvents.error()
+  },
   pause: () => {
     stallSince = Date.now()
     paused()
@@ -371,6 +377,9 @@ const videoEvents = {
     emit('error', { ...lastError, kind: 'media' })
   },
   subtitleerror: () => emit('hostSubtitleFailed'),
+  audiounsupported: () => emit('audioUnsupported'),
+  audiowaiting: () => emit('soundWait', true),
+  audioresumed: () => emit('soundWait', false),
   loadedmetadata: () => {
     emit('duration', videoDuration())
     applyVideoGeometry()

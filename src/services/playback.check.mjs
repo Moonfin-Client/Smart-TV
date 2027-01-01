@@ -10,7 +10,7 @@ import { dirname, join } from 'node:path'
 const src = join(dirname(fileURLToPath(import.meta.url)), '..')
 const STUBS = {
   'services/jellyfinApi.js': `const log = (globalThis.__log = [])
-    const state = (globalThis.__state = { type: 'jellyfin', stream: 'a', plays: 0, failStop: false })
+    const state = (globalThis.__state = { type: 'jellyfin', stream: 'a', plays: 0, failStop: false, toShell: [] })
     const report = (kind) => async (data) => {
       log.push([kind, data.LiveStreamId ?? null])
       if (kind === 'stop' && state.failStop) throw new Error('offline')
@@ -19,6 +19,7 @@ const STUBS = {
       getPlaybackInfo: async (_id, body) => {
         state.profile = body.DeviceProfile
         state.direct = body.EnableDirectPlay
+        state.failed = body.PlaybackFailed === true
         return { PlaySessionId: 'p' + ++state.plays, MediaSources: [
           { Id: 'm', LiveStreamId: state.stream, SupportsDirectPlay: true, Container: 'ts', MediaStreams: state.streams || [] }] }
       },
@@ -36,7 +37,7 @@ const STUBS = {
     export const getTokenParam = () => 'ApiKey'
     export const getAuthHeader = () => ''
     export const getAuthHeaderFor = () => ''`,
-  'services/deviceProfile.js': `export const getDeviceProfile = async () => ({})
+  'services/deviceProfile.js': `export const getDeviceProfile = async () => globalThis.__state.tvProfile || {}
     export const getDeviceCapabilities = async () => ({})`,
   'services/video.js': `export const getPlayMethod = () => 'DirectPlay'
     export const getMimeType = () => 'video/mp2t'
@@ -48,12 +49,13 @@ const STUBS = {
   'services/serverLogger.js': `export const serverLogger = { playback() {} }`,
   'services/systemVolume.js': `export const getVolumeState = async () => null
     export const lastVolumeState = () => null`,
-  'services/shellBridge.js': `export const loadShellBridge = async () => null`,
+  'services/shellBridge.js': `export const loadShellBridge = async () => ({ postToShell: (type, payload) => globalThis.__state.toShell.push([type, payload]) })`,
   'services/linkBitrate.js': `export const linkBitrate = async () => null`,
   'services/secureFetch.js': `export const corsFreeFetch = async () => null`,
   'services/siloSession.js': `export const siloServerKey = (u) => u`,
   'services/siloPlayback.js': `export const siloEndedOnServer = () => new Error('ended')`,
-  'platform.js': `export const isTizen = () => globalThis.__state.tizen === true`,
+  'platform.js': `export const isTizen = () => globalThis.__state.tizen === true
+    export const isVega = () => globalThis.__state.vega === true`,
 }
 registerHooks({
   resolve(spec, ctx, next) {
@@ -119,6 +121,21 @@ await playback.reportStart(0)
 await playback.reportProgress(6)
 await playback.reportStop(7)
 assert.deepEqual(taken(), [['start', 'a'], ['start', null], ['progress', null], ['stop', null]])
+
+// Fire TV's shell sends that stop, and only once.
+await open()
+await playback.reportStart(0)
+state.vega = true
+state.toShell.length = 0
+playback.reportBackgroundStop(9)
+await playback.reportStop(10)
+state.vega = false
+const [[, handed], ...more] = state.toShell.filter(([type]) => type === 'PLAYBACK_STOP')
+assert.match(handed.stopUrl, /\/Sessions\/Playing\/Stopped\?/)
+assert.equal(JSON.parse(handed.body).PositionTicks, 9)
+assert.deepEqual(more, [])
+assert.equal(beacons.length, 1)
+assert.deepEqual(taken(), [['start', 'a']])
 
 // A stop that failed may still have reached the server, so there's no close after it.
 await open()
@@ -191,6 +208,30 @@ const dvdTrack = async (tv) => {
 assert.deepEqual(await dvdTrack({ drawsInHost: true }), [true, false])
 assert.deepEqual(await dvdTrack({ tizen: true }), [false, true])
 assert.deepEqual(await dvdTrack({}), [false, true])
+
+// A track the player couldn't decode is converted for as long as the item plays, and the other tracks are left as they are.
+state.tvProfile = { TranscodingProfiles: [{ Type: 'Video', Context: 'Streaming', AudioCodec: 'aac,wmapro' }] }
+for (const type of ['jellyfin', 'emby', 'plex', 'silo']) {
+  state.type = type
+  state.streams = [{ Type: 'Video', Codec: 'h264' }, { Type: 'Audio', Codec: 'wmapro', Index: 1 }, { Type: 'Audio', Codec: 'aac', Index: 2 }]
+  const asked = async (ask) => {
+    await ask
+    return [state.direct !== false, state.profile.TranscodingProfiles[0].AudioCodec]
+  }
+  const again = (audioStreamIndex) => asked(playback.getPlaybackInfo('film', { audioStreamIndex }))
+  // Silo hears about the original file another way.
+  const direct = type === 'silo'
+  assert.deepEqual(await again(1), [true, 'aac,wmapro'])
+  assert.deepEqual(await asked(playback.changeAudioStream(1, 0, true, 'wmapro')), [direct, 'aac'])
+  assert.equal(state.failed, direct)
+  assert.deepEqual(await again(1), [direct, 'aac'])
+  assert.equal(state.failed, false)
+  assert.deepEqual(await again(2), [true, 'aac,wmapro'])
+  assert.deepEqual(await again(1), [direct, 'aac'])
+  await playback.reportStop(0)
+  assert.deepEqual(await again(1), [true, 'aac,wmapro'])
+}
+state.tvProfile = null
 
 // Text subtitles come from the server's .js conversion. An Emby-compatible server that sends the file as
 // it is, or can't convert at all, still gets its cues read from the SRT.

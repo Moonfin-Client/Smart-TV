@@ -484,7 +484,7 @@ export function fetchVideoStream (videoId, preferHighQuality = false, captionLan
 // never starts one either, and its host fetches googlevideo for script. webOS holds script to
 // CORS, which googlevideo only answers for YouTube's own pages, so its native player takes it.
 export function needsHlsJs (url) {
-	return (isTizen() || isXbox()) && isManifestUrl(url);
+	return (isTizen() || (isXbox() && !playsHlsInHost())) && isManifestUrl(url);
 }
 
 const nativeManifestSkipKey = () => {

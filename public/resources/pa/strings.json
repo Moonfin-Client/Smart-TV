@@ -3598,5 +3598,7 @@
     "The server is converting the audio to stay under the streaming limit.": "ਸਟ੍ਰੀਮਿੰਗ ਸੀਮਾ ਦੇ ਅੰਦਰ ਰੱਖਣ ਲਈ ਸਰਵਰ ਆਡੀਓ ਨੂੰ ਬਦਲ ਰਿਹਾ ਹੈ।",
     "The server is converting this file to stay under the streaming limit.": "ਸਟ੍ਰੀਮਿੰਗ ਸੀਮਾ ਦੇ ਅੰਦਰ ਰੱਖਣ ਲਈ ਸਰਵਰ ਇਸ ਫਾਈਲ ਨੂੰ ਬਦਲ ਰਿਹਾ ਹੈ।",
     "Still searching {sources}": "{sources} ਵਿੱਚ ਅਜੇ ਵੀ ਖੋਜ ਜਾਰੀ ਹੈ",
-    "Go to Season": "ਸੀਜ਼ਨ 'ਤੇ ਜਾਓ"
+    "Go to Season": "ਸੀਜ਼ਨ 'ਤੇ ਜਾਓ",
+    "Hide settings": "ਸੈਟਿੰਗਾਂ ਲੁਕਾਓ",
+    "Show settings": "ਸੈਟਿੰਗਾਂ ਦਿਖਾਓ"
 }

@@ -3598,5 +3598,7 @@
     "The server is converting the audio to stay under the streaming limit.": "سرور برای رعایت محدودیت استریم در حال تبدیل صدا است.",
     "The server is converting this file to stay under the streaming limit.": "سرور برای رعایت محدودیت استریم در حال تبدیل این فایل است.",
     "Still searching {sources}": "همچنان در حال جستجو در {sources}",
-    "Go to Season": "رفتن به فصل"
+    "Go to Season": "رفتن به فصل",
+    "Hide settings": "پنهان کردن تنظیمات",
+    "Show settings": "نمایش تنظیمات"
 }

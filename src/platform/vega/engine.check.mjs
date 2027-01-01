@@ -1,5 +1,5 @@
-// Fire TV with the Prismatic Engine in the build and without it: what the server is told, what plays as
-// it is, and what the shell hears about a stream.
+// Fire TV with the Prismatic Engine on and off: what the server is told, what plays as it is,
+// and what the shell hears about a stream.
 //   node --conditions=browser src/platform/vega/engine.check.mjs
 import assert from 'node:assert/strict'
 import { registerHooks } from 'node:module'
@@ -47,7 +47,7 @@ Object.defineProperty(globalThis, 'navigator', { value: { userAgent: 'Mozilla/5.
 const { clearCapabilitiesCache, getDeviceCapabilities, getJellyfinDeviceProfile } = await import('./deviceProfile.js')
 const video = await import('./video.js')
 const build = async (nativePlayer) => {
-  window.__MOONFIN_VEGA__ = { v: 1, os: { version: '2.0' }, display: { width: 3840, height: 2160, hdr: ['hdr10'] }, nativePlayer }
+  window.__MOONFIN_VEGA__ = { v: 1, os: { version: '2.0' }, display: { width: 3840, height: 2160, hdr: ['hdr10'] }, nativePlayer, nativePlayerAvailable: true }
   clearCapabilitiesCache()
   const caps = await getDeviceCapabilities()
   return { caps, profile: await getJellyfinDeviceProfile() }
@@ -61,6 +61,7 @@ const methods = (profile, format) => profile.SubtitleProfiles.filter((entry) => 
 
 const without = await build(false)
 assert.equal(without.caps.nativePlayer, false)
+assert.equal(without.caps.nativePlayerAvailable, true, 'the setting shows while it is off')
 assert.ok(!videoProfiles(without.profile).some((entry) => /(^|,)ts(,|$)/.test(entry.Container)))
 assert.equal(video.getPlayMethod(file('ts', 'mpeg2video', 'ac3'), without.caps), 'Transcode')
 assert.equal(video.getPlayMethod(file('mkv', 'h264', 'aac', { IsInterlaced: true }), without.caps), 'DirectPlay')
@@ -90,7 +91,7 @@ assert.equal(video.rendersSubtitleInHost('dvdsub', false), false)
 assert.equal(video.rendersSubtitleInHost('vobsub', true), true)
 assert.equal(video.rendersSubtitleInHost('ass', false), true)
 
-// A track asked for ahead of the stream goes out right behind it, and the sound track counts within the file.
+// The tracks asked for ahead of the stream go out right behind it, and the sound track counts within the file.
 const film = video.getSharedVideoElement()
 const source = { MediaStreams: [{ Type: 'Video', Index: 0 }, { Type: 'Audio', Index: 1 }, { Type: 'Audio', Index: 4 }] }
 video.showHostSubtitle(null, { index: 3, ordinal: 2, url: null })
@@ -99,14 +100,14 @@ video.chooseHostReader(film, null, { mediaSource: source, playMethod: 'DirectPla
 Object.assign(film.style, { top: '138px', height: '804px' })
 film.src = 'http://s/film.mkv'
 film.load()
-assert.deepEqual(sent.map((message) => message.type), ['PLAYER_SET_RECT', 'PLAYER_OPEN', 'PLAYER_SELECT_SUBTITLE'])
+assert.deepEqual(sent.map((message) => message.type), ['PLAYER_SET_RECT', 'PLAYER_OPEN', 'PLAYER_SELECT_AUDIO', 'PLAYER_SELECT_SUBTITLE'])
 assert.deepEqual(sent.shift().payload, { session: 1, x: 0, y: 0, width: 100, height: 100 })
-const { session, audio, live, startSeconds, sound } = sent[0].payload
+const { session, live, startSeconds, sound } = sent[0].payload
 assert.equal(sound, false)
-assert.equal(audio, 1)
 assert.equal(live, false)
 assert.ok(startSeconds > 0, 'the engine joins a growing playlist at its end when told to start at 0')
-assert.deepEqual(sent[1].payload, { session, second: false, index: 2 })
+assert.deepEqual(sent[1].payload, { session, index: 1 })
+assert.deepEqual(sent[2].payload, { session, second: false, index: 2 })
 
 // The zoom goes out when it changes and again behind the next stream.
 sent.length = 0
@@ -141,7 +142,6 @@ film.src = 'http://s/trailer.mp4'
 film.currentTime = 4
 film.play().catch(() => {})
 assert.deepEqual(names(), ['PLAYER_OPEN', 'fit', 'PLAYER_PLAY'])
-assert.equal(sent[0].payload.audio, -1)
 assert.equal(sent[0].payload.startSeconds, 4)
 const trailer = sent[0].payload.session
 sent.length = 0

@@ -56,7 +56,8 @@ export const siloTraitsFor = (platform, capabilities) => ({
 	...PLATFORM_TRAITS[platform],
 	...(platform === 'tizen' && capabilities?.tizenVersion < 6 ? {playsHevcFmp4Hls: false} : null),
 	...(typeof capabilities?.selectsAnyAudioTrack === 'boolean' ? {selectsAnyAudioTrack: capabilities.selectsAnyAudioTrack} : null),
-	...(platform === 'vega' && capabilities?.nativePlayer ? {playsProgressive: false} : null)
+	...((platform === 'vega' && capabilities?.nativePlayer) || capabilities?.engine ? {playsProgressive: false} : null),
+	...(capabilities?.engine ? {playsDolbyVision8BaseLayer: true} : null)
 });
 
 // Only Tizen's, the Xbox's and Fire TV's traits depend on the TV, and all keep their capabilities after the first read.
@@ -740,6 +741,8 @@ export const createSiloPlayback = ({call, getBaseUrl, getUserId, getAccessToken,
 		return at < (await getStoredSubtitles(fileId)).length ? siloSubtitleOrder(source).length + at : null;
 	};
 
+	const contextOf = (capabilities) => siloPlaybackContext({platform, appVersion: getDeviceInfo().appVersion, capabilities});
+
 	const start = async (itemId, body, item, preview = false) => {
 		const profileId = getUserId();
 		if (!profileId) throw new Error('Silo playback needs the profile it plays as');
@@ -750,15 +753,16 @@ export const createSiloPlayback = ({call, getBaseUrl, getUserId, getAccessToken,
 			? siloTrackForStreamIndex(file.source, body.AudioStreamIndex) : null;
 		const subtitle = siloSubtitleCombinedIndex(file.source, body.SubtitleStreamIndex) ??
 			await storedCombinedIndex(file.source, file.fileId, body.SubtitleStreamIndex);
+		const capabilitiesOf = (deviceProfile, features) =>
+			siloCapabilitiesFromDeviceProfile(deviceProfile || {}, siloTraitsFor(platform, device), features, file.source?.Container);
 		const startBody = ({installationId, features}) => {
-			const caps = siloCapabilitiesFromDeviceProfile(body.DeviceProfile || {}, siloTraitsFor(platform, device), features, file.source?.Container);
+			const caps = capabilitiesOf(body.DeviceProfile, features);
 			// The player's fallback starts a new session with direct play off, after the original file failed to play
 			// here, and a setting can have it off for every title. The TV can also refuse the asked track from the
 			// file. Without this Silo plans the original file anyway.
 			if ((body.EnableDirectPlay === false || body.DirectPlayFailed === true || (body.AudioNotNative === true && body.AudioStreamIndex != null)) && caps.deliveries?.original_http) {
 				caps.deliveries.original_http = {...caps.deliveries.original_http, enabled: false};
 			}
-			const context = siloPlaybackContext({platform, appVersion: getDeviceInfo().appVersion, capabilities: caps});
 			return {
 				protocol_version: 3,
 				client_features: caps.clientFeatures,
@@ -771,7 +775,7 @@ export const createSiloPlayback = ({call, getBaseUrl, getUserId, getAccessToken,
 				subtitle_fidelity_preference: 'compatible',
 				metered: false,
 				client_capabilities: caps.clientCapabilities,
-				client_playback_context: context,
+				client_playback_context: contextOf(caps),
 				start_position: startSeconds(body.StartTimeTicks),
 				...(audioTrack && audioTrack.kind === 'audio' ? {audio_track_index: audioTrack.ordinal} : null),
 				...(subtitle != null ? {subtitle_track_index: subtitle} : null),
@@ -806,13 +810,14 @@ export const createSiloPlayback = ({call, getBaseUrl, getUserId, getAccessToken,
 			itemId,
 			plan,
 			startBody: sent,
+			capabilitiesOf: (deviceProfile) => capabilitiesOf(deviceProfile, server.features),
 			source: await sourceOfPlan(plan, itemId, file.fileId, file.source, file.sources),
 			sequence: 0,
 			stopId: siloNewUuid(),
 			ended: false,
 			planAttemptId: siloNewUuid(),
 			attemptedPlanKeys: [],
-			offOriginal: false,
+			offOriginal: sent.client_playback_context.deliveries.original_http.enabled === false,
 			recoveries: 0,
 			bandwidthCapKbps: sent.bandwidth_cap_kbps || null
 		};
@@ -899,17 +904,14 @@ export const createSiloPlayback = ({call, getBaseUrl, getUserId, getAccessToken,
 		// An original file that failed, or a track the TV refused from it, keeps Silo off the file for the rest of the
 		// session, as it does for a session started that way.
 		if ((failure && direct) || (body.AudioNotNative === true && body.AudioStreamIndex != null)) session.offOriginal = true;
-		const deliveries = first.client_playback_context?.deliveries;
-		const original = deliveries?.original_http;
+		// Each request has its own profile, which leaves out the codec of a track the player couldn't decode.
+		const caps = session.capabilitiesOf(body.DeviceProfile);
+		const original = caps.deliveries.original_http;
+		if (session.offOriginal) original.enabled = false;
 		// A failed original file can be a Dolby Vision base layer the TV did not show after all, so the claim goes.
-		const context = original && (session.offOriginal || session.recoveries > 0)
-			? {...first.client_playback_context, deliveries: {...deliveries, original_http: {
-				...original,
-				...(session.offOriginal ? {enabled: false} : null),
-				...(Array.isArray(original.validated_claims)
-					? {validated_claims: original.validated_claims.filter((c) => c !== SILO_CLAIM_DV8_BASE_LAYER)} : null)
-			}}}
-			: first.client_playback_context;
+		if (session.offOriginal || session.recoveries > 0) {
+			original.validated_claims = original.validated_claims.filter((c) => c !== SILO_CLAIM_DV8_BASE_LAYER);
+		}
 		const sent = {
 			protocol_version: 3,
 			client_features: first.client_features,
@@ -925,8 +927,8 @@ export const createSiloPlayback = ({call, getBaseUrl, getUserId, getAccessToken,
 			position_seconds: startSeconds(body.StartTimeTicks),
 			metered: first.metered || false,
 			selected_tracks: tracks,
-			client_capabilities: first.client_capabilities,
-			client_playback_context: context,
+			client_capabilities: caps.clientCapabilities,
+			client_playback_context: contextOf(caps),
 			installation_id: session.installationId,
 			...(failure ? {failure: {classification: 'playback_error'}} : null),
 			...(session.bandwidthCapKbps ? {bandwidth_cap_kbps: session.bandwidthCapKbps} : null)

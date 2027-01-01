@@ -3831,5 +3831,8 @@
     "Same episode (S{season}:E{episode})": "Mateix episodi (T{season}:E{episode})",
     "S{season}:E{episode}": "T{season}:E{episode}",
     "Hide settings": "Amaga la configuració",
-    "Show settings": "Mostra la configuració"
+    "Show settings": "Mostra la configuració",
+    "Play video and music with Moonfin's own player, which plays more formats without converting them. Takes effect after you exit Moonfin and open it again": "Reprodueix vídeo i música amb el reproductor propi de Moonfin, que reprodueix més formats sense convertir-los. Té efecte quan surts de Moonfin i el tornes a obrir",
+    "Prismatic Engine (Beta)": "Motor Prismatic (beta)",
+    "Play video and music with Moonfin's own player, which plays more formats without converting them. Takes effect on the next playback": "Reprodueix vídeo i música amb el reproductor propi de Moonfin, que reprodueix més formats sense convertir-los. Té efecte a la propera reproducció"
 }

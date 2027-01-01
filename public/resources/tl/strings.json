@@ -3598,5 +3598,7 @@
     "The server is converting the audio to stay under the streaming limit.": "Kino-convert ng server ang audio para manatili sa ilalim ng limitasyon sa pag-stream.",
     "The server is converting this file to stay under the streaming limit.": "Kino-convert ng server ang file na ito para manatili sa ilalim ng limitasyon sa pag-stream.",
     "Still searching {sources}": "Naghahanap pa sa {sources}",
-    "Go to Season": "Pumunta sa Season"
+    "Go to Season": "Pumunta sa Season",
+    "Hide settings": "Itago ang mga setting",
+    "Show settings": "Ipakita ang mga setting"
 }

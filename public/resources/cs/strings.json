@@ -3598,5 +3598,7 @@
     "The server is converting this file to stay under the streaming limit.": "Server převádí tento soubor, aby nepřekročil limit streamování.",
     "Still searching {sources}": "Stále se prohledává: {sources}",
     "Go to Season": "Přejít na řadu",
-    "No subtitles available": "Žádné titulky nejsou k dispozici"
+    "No subtitles available": "Žádné titulky nejsou k dispozici",
+    "Hide settings": "Skrýt nastavení",
+    "Show settings": "Zobrazit nastavení"
 }

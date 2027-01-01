@@ -3600,5 +3600,8 @@
     "Still searching {sources}": "仲搜尋緊 {sources}",
     "Go to Season": "前往該季",
     "Hide settings": "隱藏設定",
-    "Show settings": "顯示設定"
+    "Show settings": "顯示設定",
+    "Prismatic Engine (Beta)": "Prismatic Engine（Beta 版）",
+    "Play video and music with Moonfin's own player, which plays more formats without converting them. Takes effect after you exit Moonfin and open it again": "使用 Moonfin 內建播放器播放影片及音樂，可支援更多格式而無需轉碼。重新啟動 Moonfin 後生效",
+    "Play video and music with Moonfin's own player, which plays more formats without converting them. Takes effect on the next playback": "使用 Moonfin 內建播放器播放影片及音樂，可支援更多格式而無需轉碼。重新啟動 Moonfin 後生效"
 }

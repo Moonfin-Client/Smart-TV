@@ -284,7 +284,8 @@ export const buildPlaybackInfo = ({
 }) => {
 	const source = session?.mediaSource || {};
 	const capabilities = session?.capabilities || {};
-	const consolePlayer = capabilities.nativePlayer && !capabilities.vegaVersionDisplay;
+	// With the engine on, the Xbox's own player only gets the films in Dolby Vision
+	const consolePlayer = capabilities.nativePlayer && !capabilities.vegaVersionDisplay && (!capabilities.engine || hostDisplay?.hdr === 'dolbyvision');
 	const streams = source.MediaStreams || [];
 	const method = playMethod || session?.playMethod;
 	const transcoding = method === 'Transcode';

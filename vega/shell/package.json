@@ -12,6 +12,7 @@
 		"@amazon-devices/kepler-graphics": "^2.4.0",
 		"@amazon-devices/kepler-system-info": "^1.0.5",
 		"@amazon-devices/keplerscript-netmgr-lib": "^2.0.20",
+		"@amazon-devices/react-native-async-storage__async-storage": "^2.1.9000000002",
 		"@amazon-devices/react-native-kepler": "^4.0.0",
 		"@amazon-devices/webview": "^4.0.0",
 		"react": "19.2.0",

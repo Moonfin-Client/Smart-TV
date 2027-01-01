@@ -3598,5 +3598,7 @@
     "The server is converting the audio to stay under the streaming limit.": "స్ట్రీమింగ్ పరిమితిలోపు ఉండేందుకు సర్వర్ ఆడియోను మారుస్తోంది.",
     "The server is converting this file to stay under the streaming limit.": "స్ట్రీమింగ్ పరిమితిలోపు ఉండేందుకు సర్వర్ ఈ ఫైల్‌ను మారుస్తోంది.",
     "Still searching {sources}": "{sources}లో ఇంకా వెతుకుతోంది",
-    "Go to Season": "సీజన్‌కు వెళ్లండి"
+    "Go to Season": "సీజన్‌కు వెళ్లండి",
+    "Hide settings": "సెట్టింగ్‌లను దాచు",
+    "Show settings": "సెట్టింగ్‌లను చూపు"
 }

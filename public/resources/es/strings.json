@@ -3676,5 +3676,12 @@
     "The server is converting the audio to stay under the streaming limit.": "El servidor está convirtiendo el audio para mantenerse por debajo del límite de transmisión.",
     "The server is converting this file to stay under the streaming limit.": "El servidor está convirtiendo este archivo para mantenerse por debajo del límite de transmisión.",
     "Still searching {sources}": "Aún buscando en {sources}",
-    "Go to Season": "Ir a la Temporada"
+    "Go to Season": "Ir a la Temporada",
+    "Hide settings": "Ocultar ajustes",
+    "Show settings": "Mostrar ajustes",
+    "The sound device isn't responding. Check your speakers, headphones or TV.": "El dispositivo de sonido no responde. Compruebe los altavoces, los auriculares o el TV.",
+    "Waiting for the sound device...": "Esperando el dispositivo de sonido...",
+    "Play video and music with Moonfin's own player, which plays more formats without converting them. Takes effect after you exit Moonfin and open it again": "Reproduce vídeos y música con el reproductor propio de Moonfin, que reproduce más formatos sin convertirlos. Los cambios se aplican después de salir de Moonfin y volver a abrirlo",
+    "Play video and music with Moonfin's own player, which plays more formats without converting them. Takes effect on the next playback": "Reproduce vídeos y música con el reproductor propio de Moonfin, que reproduce más formatos sin convertirlos. Los cambios se aplicarán en la siguiente reproducción",
+    "Prismatic Engine (Beta)": "Motor Prismático (Beta)"
 }
