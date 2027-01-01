@@ -307,6 +307,8 @@ export default function Player(props) {
     // Details' advanced play: a bitrate, and transcoding whatever the file.
     quality: pick(props.forceBitrate),
     forceTranscode: props.forceTranscode === true,
+    // The item whose AV1 remux was refused; kept across a same-item stop (a quality change).
+    av1RefusedFor: null,
   }
   const refs = {}
   let root
@@ -521,6 +523,7 @@ export default function Player(props) {
       my.triedTranscode = false
       my.forceHlsJs = false
       my.hlsRetries = 0
+      my.av1RefusedFor = null
     }
     disposeTextSource()
     s.itemId = itemId
@@ -587,6 +590,7 @@ export default function Player(props) {
         mediaSourceId: picks.mediaSourceId,
         pinVersion: picks.pinVersion,
         stereoUpmixEnabled: st.stereoUpmixEnabled,
+        ...(my.av1RefusedFor === itemId ? { av1Refused: true } : null),
       }
       let info
       try {
@@ -910,6 +914,7 @@ export default function Player(props) {
   // Every stream opens here. The zoom goes on before it opens, since AVPlay takes its display then.
   async function openInfo(info, startSeconds, tracks) {
     const session = playback.getCurrentSession()
+    if (session?.av1Refused && session.itemId === s.itemId) my.av1RefusedFor = s.itemId
     serverLogger.playback('Playback: media opened', {
       itemId: s.itemId,
       playMethod: info.playMethod,
@@ -1027,6 +1032,7 @@ export default function Player(props) {
         subtitleStreamIndex: keptSubtitle(),
         item: my.item,
         stereoUpmixEnabled: settings.get('stereoUpmixEnabled'),
+        ...(my.av1RefusedFor === s.itemId ? { av1Refused: true } : null),
       })
       if (mine !== my.startGen || gone) return null
       if (!info || !info.url) return false
@@ -2846,6 +2852,7 @@ export default function Player(props) {
       item: my.item,
       isLiveTV: true,
       stereoUpmixEnabled: settings.get('stereoUpmixEnabled'),
+      ...(my.av1RefusedFor === s.itemId ? { av1Refused: true } : null),
     })
     // The server opened a stream for a viewer who has since left, so it goes straight back.
     if (left()) {
@@ -3089,6 +3096,7 @@ export default function Player(props) {
   // subtitle. Tizen refuses the direct routes for the rest of the item. h264 asks for H.264 and AAC, which
   // the next open plays through hls.js. Resolves true once it plays from there.
   async function fallbackStream(directRefused, h264) {
+    const mine = my.startGen
     if (!h264) my.triedTranscode = true
     const at = my.pos
     const st = settings.all()
@@ -3108,8 +3116,9 @@ export default function Player(props) {
       item: my.item,
       isLiveTV: s.isLive,
       stereoUpmixEnabled: st.stereoUpmixEnabled,
+      ...(my.av1RefusedFor === s.itemId ? { av1Refused: true } : null),
     })
-    if (gone || !info || !info.url) return false
+    if (gone || mine !== my.startGen || !info || !info.url) return false
     if (h264) my.forceHlsJs = true
     // A transcode carries no embedded tracks, so a native subtitle is drawn here from now on.
     if (my.nativeSub) {

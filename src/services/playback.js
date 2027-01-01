@@ -181,6 +181,10 @@ const endReplacedPlexSession = (previous, next) => {
 // shared stream with no viewers and makes it reconnect to its source.
 const replaceSession = (session) => {
 	const previous = currentSession;
+	// A concurrent request can carry a snapshot from before an AV1 refusal was recorded, so keep it on the item's session.
+	if (previous && previous !== session && previous.itemId === session.itemId && previous.av1Refused) {
+		session.av1Refused = true;
+	}
 	currentSession = session;
 	if (previous && previous !== session) {
 		// The server still has the stream down as reported, so the new session's stop has to name it even
@@ -643,10 +647,13 @@ export const getPlaybackInfo = async (itemId, options = {}) => {
 	const sentSubtitleStreamIndex = hasExplicitSubtitle ? subtitleStreamIndex : undefined;
 	// Burning a subtitle in means encoding the video, and a transcoding profile that only offers
 	// AV1 would ask for an AV1 encode most servers can't do, so it sits those requests out. It sits
-	// out a fallback from AV1 the TV refused too, since the server would only copy that AV1 into it,
-	// and stays out for the rest of the item so a track switch doesn't bring it back.
+	// out a fallback from AV1 the TV refused too, since the server would only copy that AV1 into it.
+	// A refusal is only recorded for the rest of the item when the failed stream was that AV1 copy
+	// remux, so an unrelated direct-route refusal doesn't disable a working AV1 transcode profile later.
 	const av1Source = hasAv1Video(playing?.mediaSource) || hasAv1Video(chosenSource) || hasAv1Video(options.mediaSource);
-	const av1Refused = options.av1Refused === true || (av1Source && (directRefused || playing?.av1Refused === true));
+	const refusedAv1Remux = directRefused && av1Source && !!playing?.mediaSource && isVideoCopiedTranscode(playing.mediaSource);
+	const av1Refused = options.av1Refused === true || playing?.av1Refused === true || refusedAv1Remux || (av1Source && directRefused);
+	const av1RefusedForItem = options.av1Refused === true || playing?.av1Refused === true || refusedAv1Remux;
 	const burnsSubtitle = requestedSubStream && subtitleStreamIndex >= 0 &&
 		(isBurnInSubtitleCodec(requestedSubStream.Codec) || isPgsSubtitleCodec(requestedSubStream.Codec));
 	if (av1Refused || burnsSubtitle) {
@@ -655,7 +662,7 @@ export const getPlaybackInfo = async (itemId, options = {}) => {
 	if (serverType === 'silo') {
 		// eslint-disable-next-line no-use-before-define
 		return siloPlaybackResult({
-			itemId, options, api, creds, deviceProfile, maxBitrate, capabilities, storedSettings, allowDirectPlay, allowDirectStream, refusedAudio, av1Refused,
+			itemId, options, api, creds, deviceProfile, maxBitrate, capabilities, storedSettings, allowDirectPlay, allowDirectStream, refusedAudio, av1Refused: av1RefusedForItem,
 			startPositionTicks: requestedStartTime,
 			subtitleStreamIndex: hasExplicitSubtitle ? requestedSubtitleStreamIndex : undefined,
 			requestedSubtitleStreamIndex
@@ -732,7 +739,7 @@ export const getPlaybackInfo = async (itemId, options = {}) => {
 			allowDirectPlay,
 			allowDirectStream,
 			refusedAudio,
-			av1Refused,
+			av1Refused: av1RefusedForItem,
 			serverCredentials: creds
 		});
 
@@ -957,7 +964,7 @@ export const getPlaybackInfo = async (itemId, options = {}) => {
 		allowDirectPlay,
 		allowDirectStream,
 		refusedAudio,
-		av1Refused,
+		av1Refused: av1RefusedForItem,
 		serverCredentials: creds
 	});
 
