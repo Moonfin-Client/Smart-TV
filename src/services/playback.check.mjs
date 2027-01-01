@@ -221,11 +221,15 @@ await movie()
 await movie({ directRefused: true })
 assert.deepEqual(offered(), ['hevc,h264', 'av1'])
 
-// A fallback after a video-copy failure turns stream copy off, and an ordinary request leaves it on.
+// A fallback after a video-copy failure turns stream copy off for the rest of the item,
+// and an ordinary request leaves it on.
 state.type = 'jellyfin'
 state.streams = [{ Type: 'Video', Codec: 'hevc' }]
 await playback.getPlaybackInfo('copy', { deviceProfile: profile, allowVideoStreamCopy: false })
 assert.equal(state.copyAllowed, false)
+await playback.getPlaybackInfo('copy', { deviceProfile: profile })
+assert.equal(state.copyAllowed, false, 'keeps video copy off for the item')
+await playback.reportStop(1)
 await playback.getPlaybackInfo('copy', { deviceProfile: profile })
 assert.equal(state.copyAllowed, undefined)
 
@@ -237,6 +241,11 @@ const staleInfo = await playback.getPlaybackInfo('stale-check', { deviceProfile:
 assert.equal(playback.getCurrentSession(), current)
 assert.ok(staleInfo && staleInfo.url)
 await playback.reportStop(1)
+// A stale live request gives back the stream the server opened for it.
+state.stream = 'stale-live'
+taken()
+await playback.getPlaybackInfo('channel', { isLiveTV: true, maxBitrate: 1000000, isCurrent: () => false })
+assert.ok(taken().some(([kind, id]) => kind === 'close' && id === 'stale-live'))
 
 // A PGS track with a file of its own. Emby's address for it answers with an empty file, so it's asked for as .sup.
 // Silo burns one in only when it isn't drawn here.

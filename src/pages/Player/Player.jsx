@@ -309,6 +309,10 @@ export default function Player(props) {
     forceTranscode: props.forceTranscode === true,
     // The item whose AV1 remux was refused; kept across a same-item stop (a quality change).
     av1RefusedFor: null,
+    // The item that must not have its video copied again, kept across same-item restarts.
+    videoCopyRefusedFor: null,
+    // Counts opened streams so an error queued for the old stream isn't handled against its replacement.
+    openGen: 0,
     // Errors the engine reports while a fallback is being opened, handled once that finishes.
     pendingErrors: [],
   }
@@ -526,6 +530,7 @@ export default function Player(props) {
       my.forceHlsJs = false
       my.hlsRetries = 0
       my.av1RefusedFor = null
+      my.videoCopyRefusedFor = null
     }
     disposeTextSource()
     s.itemId = itemId
@@ -593,6 +598,7 @@ export default function Player(props) {
         pinVersion: picks.pinVersion,
         stereoUpmixEnabled: st.stereoUpmixEnabled,
         ...(my.av1RefusedFor === itemId ? { av1Refused: true } : null),
+        ...(my.videoCopyRefusedFor === itemId ? { allowVideoStreamCopy: false } : null),
         isCurrent: () => !gone && mine === my.startGen,
       }
       let info
@@ -918,7 +924,9 @@ export default function Player(props) {
   // Every stream opens here. The zoom goes on before it opens, since AVPlay takes its display then.
   async function openInfo(info, startSeconds, tracks) {
     const session = playback.getCurrentSession()
+    my.openGen++
     if (session?.av1Refused && session.itemId === s.itemId) my.av1RefusedFor = s.itemId
+    if (session?.videoCopyRefused && session.itemId === s.itemId) my.videoCopyRefusedFor = s.itemId
     serverLogger.playback('Playback: media opened', {
       itemId: s.itemId,
       playMethod: info.playMethod,
@@ -1037,6 +1045,7 @@ export default function Player(props) {
         item: my.item,
         stereoUpmixEnabled: settings.get('stereoUpmixEnabled'),
         ...(my.av1RefusedFor === s.itemId ? { av1Refused: true } : null),
+        ...(my.videoCopyRefusedFor === s.itemId ? { allowVideoStreamCopy: false } : null),
         isCurrent: () => !gone && mine === my.startGen,
       })
       if (mine !== my.startGen || gone) return null
@@ -2858,6 +2867,7 @@ export default function Player(props) {
       isLiveTV: true,
       stereoUpmixEnabled: settings.get('stereoUpmixEnabled'),
       ...(my.av1RefusedFor === s.itemId ? { av1Refused: true } : null),
+      ...(my.videoCopyRefusedFor === s.itemId ? { allowVideoStreamCopy: false } : null),
       isCurrent: () => !left(),
     })
     // The server opened a stream for a viewer who has since left, so it goes straight back.
@@ -3009,15 +3019,15 @@ export default function Player(props) {
   async function onError(e) {
     if (gone || my.stopped) return
     if (my.handlingError) {
-      my.pendingErrors.push({ err: e || {}, gen: my.startGen })
+      my.pendingErrors.push({ err: e || {}, gen: my.startGen, streamGen: my.openGen })
       return
     }
     my.handlingError = true
-    my.pendingErrors.push({ err: e || {}, gen: my.startGen })
+    my.pendingErrors.push({ err: e || {}, gen: my.startGen, streamGen: my.openGen })
     try {
       while (my.pendingErrors.length) {
         const next = my.pendingErrors.shift()
-        if (next.gen !== my.startGen || gone || my.stopped) continue
+        if (next.gen !== my.startGen || next.streamGen !== my.openGen || gone || my.stopped) continue
         await handleError(next.err)
       }
     } finally {
@@ -3129,7 +3139,7 @@ export default function Player(props) {
       ...(directRefused ? { directRefused: true } : { enableDirectPlay: false, enableDirectStream: false, directPlayFailed: true }),
       enableTranscoding: true,
       ...(h264 ? { deviceProfile: await getH264FallbackProfile() } : null),
-      ...(failedVideoCopied ? { allowVideoStreamCopy: false } : null),
+      ...(failedVideoCopied || my.videoCopyRefusedFor === s.itemId ? { allowVideoStreamCopy: false } : null),
       mediaSourceId: my.info && my.info.mediaSourceId,
       pinVersion: my.pinVersion,
       audioStreamIndex: my.audioIndex != null ? my.audioIndex : undefined,

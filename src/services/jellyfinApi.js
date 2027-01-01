@@ -1335,8 +1335,24 @@ export const createApiForServer = (serverUrl, token, userId, serverTypeOverride 
 		getEpisodes: (seriesId, seasonId = null) =>
 			serverRequest(`/Shows/${seriesId}/Episodes?UserId=${userId}${seasonId ? `&SeasonId=${seasonId}` : ''}&Fields=Overview,PrimaryImageAspectRatio,MediaSources,MediaStreams,LocationType`),
 
-		getPlaybackInfo: (itemId) =>
-			serverRequest(`/Items/${itemId}/PlaybackInfo?UserId=${userId}`, {timeoutMs: PLAYBACK_TIMEOUT_MS}),
+		getPlaybackInfo: (itemId, body = {}) => {
+			let endpoint = `/Items/${itemId}/PlaybackInfo`;
+			if (serverTypeOverride === 'emby') {
+				const qp = [`UserId=${encodeURIComponent(userId)}`];
+				const map = {AudioStreamIndex: 'audioStreamIndex', SubtitleStreamIndex: 'subtitleStreamIndex', MediaSourceId: 'mediaSourceId', MaxStreamingBitrate: 'maxStreamingBitrate', StartTimeTicks: 'startTimeTicks'};
+				for (const [bodyKey, queryKey] of Object.entries(map)) {
+					if (body[bodyKey] !== undefined && body[bodyKey] !== null) {
+						qp.push(`${queryKey}=${encodeURIComponent(body[bodyKey])}`);
+					}
+				}
+				endpoint += `?${qp.join('&')}`;
+			}
+			return serverRequest(endpoint, {
+				method: 'POST',
+				body: {UserId: userId, ...body},
+				timeoutMs: PLAYBACK_TIMEOUT_MS
+			});
+		},
 
 		getLocalTrailers: (itemId) =>
 			serverRequest(`/Items/${itemId}/LocalTrailers?userId=${userId}`),

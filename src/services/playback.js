@@ -181,9 +181,10 @@ const endReplacedPlexSession = (previous, next) => {
 // shared stream with no viewers and makes it reconnect to its source.
 const replaceSession = (session) => {
 	const previous = currentSession;
-	// A concurrent request can carry a snapshot from before an AV1 refusal was recorded, so keep it on the item's session.
-	if (previous && previous !== session && previous.itemId === session.itemId && previous.av1Refused) {
-		session.av1Refused = true;
+	// A concurrent request can carry a snapshot from before a refusal was recorded, so keep it on the item's session.
+	if (previous && previous !== session && previous.itemId === session.itemId) {
+		if (previous.av1Refused) session.av1Refused = true;
+		if (previous.videoCopyRefused) session.videoCopyRefused = true;
 	}
 	currentSession = session;
 	if (previous && previous !== session) {
@@ -651,7 +652,9 @@ export const getPlaybackInfo = async (itemId, options = {}) => {
 	// A refusal is only recorded for the rest of the item when the failed stream was that AV1 copy
 	// remux, so an unrelated direct-route refusal doesn't disable a working AV1 transcode profile later.
 	const av1Source = hasAv1Video(playing?.mediaSource) || hasAv1Video(chosenSource) || hasAv1Video(options.mediaSource);
-	const refusedAv1Remux = directRefused && av1Source && !!playing?.mediaSource && isVideoCopiedTranscode(playing.mediaSource);
+	const refusedVideoCopy = directRefused && !!playing?.mediaSource && isVideoCopiedTranscode(playing.mediaSource);
+	const videoCopyRefused = options.allowVideoStreamCopy === false || refusedVideoCopy || playing?.videoCopyRefused === true;
+	const refusedAv1Remux = refusedVideoCopy && av1Source;
 	const av1Refused = options.av1Refused === true || playing?.av1Refused === true || refusedAv1Remux || (av1Source && directRefused);
 	const av1RefusedForItem = options.av1Refused === true || playing?.av1Refused === true || refusedAv1Remux;
 	const burnsSubtitle = requestedSubStream && subtitleStreamIndex >= 0 &&
@@ -662,14 +665,14 @@ export const getPlaybackInfo = async (itemId, options = {}) => {
 	if (serverType === 'silo') {
 		// eslint-disable-next-line no-use-before-define
 		return siloPlaybackResult({
-			itemId, options, api, creds, deviceProfile, maxBitrate, capabilities, storedSettings, allowDirectPlay, allowDirectStream, refusedAudio, av1Refused: av1RefusedForItem,
+			itemId, options, api, creds, deviceProfile, maxBitrate, capabilities, storedSettings, allowDirectPlay, allowDirectStream, refusedAudio, av1Refused: av1RefusedForItem, videoCopyRefused,
 			startPositionTicks: requestedStartTime,
 			subtitleStreamIndex: hasExplicitSubtitle ? requestedSubtitleStreamIndex : undefined,
 			requestedSubtitleStreamIndex
 		});
 	}
 
-	const copyOff = options.allowVideoStreamCopy === false ? { AllowVideoStreamCopy: false } : null;
+	const copyOff = videoCopyRefused ? { AllowVideoStreamCopy: false } : null;
 	const askPlaybackInfo = async (sourceId) => {
 		const info = await api.getPlaybackInfo(itemId, {
 			DeviceProfile: deviceProfile,
@@ -743,8 +746,10 @@ export const getPlaybackInfo = async (itemId, options = {}) => {
 			allowDirectStream,
 			refusedAudio,
 			av1Refused: av1RefusedForItem,
+			videoCopyRefused,
 			serverCredentials: creds
 		});
+		if (stale && mediaSource.LiveStreamId) api.closeLiveStream(mediaSource.LiveStreamId).catch(() => {});
 
 		let mimeType;
 		if (playMethod === PlayMethod.Transcode) {
@@ -973,6 +978,7 @@ export const getPlaybackInfo = async (itemId, options = {}) => {
 		allowDirectStream,
 		refusedAudio,
 		av1Refused: av1RefusedForItem,
+		videoCopyRefused,
 		serverCredentials: creds
 	});
 
@@ -1031,7 +1037,7 @@ export const getPlaybackInfo = async (itemId, options = {}) => {
 // delivery is the play method and its address is the stream. Asked again while the title plays (another track, a
 // quality, a seek a remux can't make), Silo replans the same session.
 const siloPlaybackResult = async ({
-	itemId, options, api, creds, deviceProfile, maxBitrate, capabilities, storedSettings, allowDirectPlay, allowDirectStream, refusedAudio, av1Refused,
+	itemId, options, api, creds, deviceProfile, maxBitrate, capabilities, storedSettings, allowDirectPlay, allowDirectStream, refusedAudio, av1Refused, videoCopyRefused,
 	startPositionTicks, subtitleStreamIndex, requestedSubtitleStreamIndex
 }) => {
 	const generation = endedHoldGeneration;
@@ -1120,9 +1126,11 @@ const siloPlaybackResult = async ({
 			allowDirectStream,
 			refusedAudio,
 			av1Refused,
+			videoCopyRefused,
 			serverCredentials: creds
 		});
 	}
+	if (stale && mediaSource.LiveStreamId) api.closeLiveStream(mediaSource.LiveStreamId).catch(() => {});
 	// Silo retired the playing session (it expired, or the server was reset) and this plan started a new one. A seek on
 	// webOS reports no start for it, so the new session's control lane opens here (a second start only refreshes it).
 	if (!stale && replaced?.itemId === itemId && replaced.playSessionId !== playbackInfo.PlaySessionId) {
