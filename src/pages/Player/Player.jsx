@@ -1033,6 +1033,7 @@ export default function Player(props) {
   // couldn't, and null when something else took over meanwhile.
   async function reloadHere(paused = false) {
     const mine = my.startGen
+    const openGen = my.openGen
     const at = my.pos
     try {
       const info = await playback.getPlaybackInfo(s.itemId, {
@@ -1048,7 +1049,7 @@ export default function Player(props) {
         ...(my.videoCopyRefusedFor === s.itemId ? { allowVideoStreamCopy: false } : null),
         isCurrent: () => !gone && mine === my.startGen,
       })
-      if (mine !== my.startGen || gone) return null
+      if (mine !== my.startGen || openGen !== my.openGen || gone) return null
       if (!info || !info.url) return false
       await restart(info, at, paused ? { ...keptTracks(info), hold: true } : undefined)
       return true
@@ -3037,6 +3038,8 @@ export default function Player(props) {
   }
   async function handleError(err) {
     const mine = my.startGen
+    const openGen = my.openGen
+    const audioIndex = my.audioIndex
     // The engine ends a wait that lasts too long with a decode error, and any other error has a cause of its own.
     const soundStopped = s.soundWait && err.code === 3
     s.soundWait = false
@@ -3046,7 +3049,7 @@ export default function Player(props) {
     const session = playback.getCurrentSession()
     const source = (session && session.mediaSource) || info.mediaSource
     const hlsSupported = !tizen && info.playMethod === PM.Transcode && (playsHlsInHost() || (await import('hls.js')).default.isSupported())
-    if (gone || mine !== my.startGen) return
+    if (gone || mine !== my.startGen || openGen !== my.openGen || audioIndex !== my.audioIndex) return
     const step = errorStep({
       tizen,
       paused: s.paused,
@@ -3104,14 +3107,14 @@ export default function Player(props) {
         if (await fallbackStream(false, true)) return
       }
     } catch (fallbackErr) {
-      if (gone || mine !== my.startGen) return
+      if (gone || mine !== my.startGen || audioIndex !== my.audioIndex) return
       if (playback.isEndedOnServer(fallbackErr)) return
       console.error('[player] fallback failed', fallbackErr)
       serverLogger.error(serverLogger.LOG_CATEGORIES.PLAYBACK, 'Playback: fallback failed', { step: step.step, error: String((fallbackErr && fallbackErr.message) || fallbackErr) })
       if (!gone) showError(step.message)
       return
     }
-    if (gone || mine !== my.startGen) return
+    if (gone || mine !== my.startGen || openGen !== my.openGen || audioIndex !== my.audioIndex) return
     if (soundStopped && s.isLive) {
       my.recovery.abandon('the sound device stopped')
       await stopSession()
@@ -3126,7 +3129,10 @@ export default function Player(props) {
   // the next open plays through hls.js. Resolves true once it plays from there.
   async function fallbackStream(directRefused, h264) {
     const mine = my.startGen
-    const failedVideoCopied = isVideoCopiedTranscode((playback.getCurrentSession() || {}).mediaSource || (my.info && my.info.mediaSource))
+    const openGen = my.openGen
+    const audioIndex = my.audioIndex
+    const current = playback.getCurrentSession()
+    const failedVideoCopied = current?.playMethod === playback.PlayMethod.Transcode && isVideoCopiedTranscode(current.mediaSource || (my.info && my.info.mediaSource))
     if (!h264) my.triedTranscode = true
     const at = my.pos
     const st = settings.all()
@@ -3150,7 +3156,7 @@ export default function Player(props) {
       ...(my.av1RefusedFor === s.itemId ? { av1Refused: true } : null),
       isCurrent: () => !gone && mine === my.startGen,
     })
-    if (gone || mine !== my.startGen || !info || !info.url) return false
+    if (gone || mine !== my.startGen || openGen !== my.openGen || audioIndex !== my.audioIndex || !info || !info.url) return false
     if (h264) my.forceHlsJs = true
     // A transcode carries no embedded tracks, so a native subtitle is drawn here from now on.
     if (my.nativeSub) {

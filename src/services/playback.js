@@ -652,7 +652,7 @@ export const getPlaybackInfo = async (itemId, options = {}) => {
 	// A refusal is only recorded for the rest of the item when the failed stream was that AV1 copy
 	// remux, so an unrelated direct-route refusal doesn't disable a working AV1 transcode profile later.
 	const av1Source = hasAv1Video(playing?.mediaSource) || hasAv1Video(chosenSource) || hasAv1Video(options.mediaSource);
-	const refusedVideoCopy = directRefused && !!playing?.mediaSource && isVideoCopiedTranscode(playing.mediaSource);
+	const refusedVideoCopy = directRefused && playing?.playMethod === PlayMethod.Transcode && !!playing?.mediaSource && isVideoCopiedTranscode(playing.mediaSource);
 	const videoCopyRefused = options.allowVideoStreamCopy === false || refusedVideoCopy || playing?.videoCopyRefused === true;
 	const refusedAv1Remux = refusedVideoCopy && av1Source;
 	const av1Refused = options.av1Refused === true || playing?.av1Refused === true || refusedAv1Remux || (av1Source && directRefused);

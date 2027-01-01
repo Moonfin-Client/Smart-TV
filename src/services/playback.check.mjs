@@ -29,6 +29,7 @@ const STUBS = {
         return { PlaySessionId: 'p' + ++state.plays, MediaSources: [
           { Id: 'm', LiveStreamId: state.stream, SupportsDirectPlay: true, Container: 'ts',
             ...(typeof state.videoDirect === 'boolean' ? { IsVideoDirect: state.videoDirect } : {}),
+            ...(state.transcodingUrl ? { TranscodingUrl: state.transcodingUrl } : {}),
             MediaStreams: state.streams || [] }] }
       },
       reportPlaybackStart: report('start'),
@@ -47,7 +48,7 @@ const STUBS = {
     export const getAuthHeaderFor = () => ''`,
   'services/deviceProfile.js': `export const getDeviceProfile = async () => globalThis.__state.tvProfile || {}
     export const getDeviceCapabilities = async () => ({})`,
-  'services/video.js': `export const getPlayMethod = () => 'DirectPlay'
+  'services/video.js': `export const getPlayMethod = () => globalThis.__state.playMethod || 'DirectPlay'
     export const getMimeType = () => 'video/mp2t'
     export const isAudioStreamPlayable = () => true
     export const isVideoAudioPlayable = () => true
@@ -179,7 +180,9 @@ state.type = 'jellyfin'
 const profile = { TranscodingProfiles: [{ Container: 'ts', VideoCodec: 'hevc,h264' }, { Container: 'mp4', VideoCodec: 'av1' }] }
 const movie = (o) => playback.getPlaybackInfo('movie', { deviceProfile: profile, ...o })
 const offered = () => state.profile.TranscodingProfiles.map((p) => p.VideoCodec)
+state.playMethod = 'Transcode'
 state.videoDirect = true
+state.transcodingUrl = 'http://server/Videos/m/master.m3u8?VideoCodec=av1'
 state.streams = [{ Type: 'Video', Codec: 'av1' }]
 await movie()
 assert.deepEqual(offered(), ['hevc,h264', 'av1'])
@@ -215,7 +218,9 @@ assert.deepEqual(offered(), ['hevc,h264'])
 await movie()
 assert.deepEqual(offered(), ['hevc,h264', 'av1'])
 await playback.reportStop(1)
+state.playMethod = null
 state.videoDirect = null
+state.transcodingUrl = null
 state.streams = [{ Type: 'Video', Codec: 'hevc' }]
 await movie()
 await movie({ directRefused: true })

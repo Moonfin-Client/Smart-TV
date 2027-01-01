@@ -1335,7 +1335,7 @@ export const createApiForServer = (serverUrl, token, userId, serverTypeOverride 
 		getEpisodes: (seriesId, seasonId = null) =>
 			serverRequest(`/Shows/${seriesId}/Episodes?UserId=${userId}${seasonId ? `&SeasonId=${seasonId}` : ''}&Fields=Overview,PrimaryImageAspectRatio,MediaSources,MediaStreams,LocationType`),
 
-		getPlaybackInfo: (itemId, body = {}) => {
+		getPlaybackInfo: async (itemId, body = {}) => {
 			let endpoint = `/Items/${itemId}/PlaybackInfo`;
 			if (serverTypeOverride === 'emby') {
 				const qp = [`UserId=${encodeURIComponent(userId)}`];
@@ -1347,11 +1347,21 @@ export const createApiForServer = (serverUrl, token, userId, serverTypeOverride 
 				}
 				endpoint += `?${qp.join('&')}`;
 			}
-			return serverRequest(endpoint, {
+			const send = (payload) => serverRequest(endpoint, {
 				method: 'POST',
-				body: {UserId: userId, ...body},
+				body: {UserId: userId, ...payload},
 				timeoutMs: PLAYBACK_TIMEOUT_MS
 			});
+			try {
+				return await send(body);
+			} catch (err) {
+				// Older Emby servers reject the device profile; retry without it but keep
+				// negotiated options such as AllowVideoStreamCopy: false.
+				if (!body.DeviceProfile || ![400, 422, 500].includes(err?.status)) throw err;
+				const withoutProfile = {...body};
+				delete withoutProfile.DeviceProfile;
+				return send(withoutProfile);
+			}
 		},
 
 		getLocalTrailers: (itemId) =>
