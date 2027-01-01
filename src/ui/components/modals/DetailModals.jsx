@@ -16,7 +16,7 @@ import { OverNav } from '../../layers.jsx'
 import { openNativeInput, usesNativeKeyboard } from '../account/nativeInput.js'
 import { pollForSubtitleAppearance, remoteSubtitleNotAppearedMessage, subtitleDownloadLanguages, toSubtitleLanguage } from './remoteSubtitleUtils.js'
 import { itemMenuActions, mayManageCollections, MEDIA_TYPES } from './itemMenuActions.js'
-import { api, getServerType, getServerUrl, getUserId } from '../../../services/jellyfinApi.js'
+import { api, createApiForServer, getServerType, getServerUrl, getUserId } from '../../../services/jellyfinApi.js'
 import * as seerrApi from '../../../services/seerrApi.js'
 import {
   canonicalServerKey,
@@ -204,10 +204,11 @@ export default function DetailModals(props) {
       if (i >= 0) list.setCur(i)
     }
     if (!isExternalItem(item) && MEDIA_TYPES.indexOf(item.Type) >= 0) {
-      getPlaylistsContaining(item, api, mctx)
+      const targetApi = clientFor(item)
+      getPlaylistsContaining(item, targetApi, mctx)
         .then((playlists) => refresh({ playlists }))
         .catch(() => {})
-      getCollectionsContaining(item, api, { ...mctx, canManageCollections })
+      getCollectionsContaining(item, targetApi, { ...mctx, canManageCollections })
         .then((collections) => refresh({ collections }))
         .catch(() => {})
     }
@@ -229,8 +230,15 @@ export default function DetailModals(props) {
     try {
       if (id === 'play' || id === 'restart') p.playCard(item, id === 'restart')
       else if (id === 'viewDetails') p.open(item)
-      else if (id === 'markWatched' || id === 'markUnwatched') await api.setWatched(item.Id, id === 'markWatched')
-      else if (id === 'favorite') await api.setFavorite(item.Id, !ud.IsFavorite)
+      else if (id === 'markWatched' || id === 'markUnwatched') {
+        const watched = id === 'markWatched'
+        await clientFor(item).setWatched(item.Id, watched)
+        item.UserData = { ...ud, Played: watched, PlayedPercentage: watched ? 100 : 0, PlaybackPositionTicks: 0 }
+      } else if (id === 'favorite') {
+        const nextFav = !ud.IsFavorite
+        await clientFor(item).setFavorite(item.Id, nextFav)
+        item.UserData = { ...ud, IsFavorite: nextFav }
+      }
       else if (id === 'hideContinueWatching') {
         const type = item._serverType || getServerType()
         if (!(await hiddenBySilo(type, () => api.hideFromResume(item.Id, item)))) {
@@ -271,7 +279,9 @@ export default function DetailModals(props) {
         // Identify matches a whole show, so an episode or a season hands over its series.
         const tvChild = (item.Type === 'Episode' || item.Type === 'Season') && item.SeriesId
         h.openIdentify(tvChild ? { Id: item.SeriesId, Type: 'Series', Name: item.SeriesName, ProductionYear: null } : item)
-      } else if (id === 'changeArtwork') h.openArtwork(item)
+      } else if (id === 'renamePlaylist') openRenamePlaylist(item, ctx)
+      else if (id === 'changeArtwork') h.openArtwork(item, item.Type === 'Playlist' ? ctx.onStructuralChange : null)
+      else if (id === 'deletePlaylist') confirmDeletePlaylist(item, ctx)
       else if (id === 'goToSeries') router.to(`/details/${item.SeriesId}`)
       else if (id === 'goToSeason') router.to(`/details/${item.SeasonId}`, detailsData(item))
     } catch (e) {
@@ -305,6 +315,7 @@ export default function DetailModals(props) {
     const playlist = kind === 'playlist'
     const title = playlist ? $L('Remove from Playlist') : $L('Remove from Collection')
     const mctx = { serverUrl: getServerUrl(), userId: getUserId() }
+    const targetApi = clientFor(item)
     const gen = ++removeGen
     const cancel = { id: 'cancel', label: $L('Cancel') }
     const pickList = (lists, loading) => {
@@ -347,11 +358,11 @@ export default function DetailModals(props) {
           try {
             const key = canonicalServerKey(item, mctx)
             if (playlist) {
-              await api.removeFromPlaylist(match.playlistId, [match.entryId])
+              await targetApi.removeFromPlaylist(match.playlistId, [match.entryId])
               notifyItemRemovedFromPlaylist(key, match.playlistId, item.Id)
               toast($L('Removed from {playlist}').replace('{playlist}', match.playlistName))
             } else {
-              await api.removeFromCollection(match.collectionId, [item.Id])
+              await targetApi.removeFromCollection(match.collectionId, [item.Id])
               notifyItemRemovedFromCollection(key, match.collectionId, item.Id)
               toast($L('Removed from {collection}').replace('{collection}', match.collectionName))
             }
@@ -368,7 +379,7 @@ export default function DetailModals(props) {
     pickList([], true)
     let fresh = known || []
     try {
-      fresh = await getPlaylistsContaining(item, api, mctx)
+      fresh = await getPlaylistsContaining(item, targetApi, mctx)
     } catch (e) {
       fresh = known || []
     }
@@ -680,7 +691,81 @@ export default function DetailModals(props) {
     })
   }
 
-  h.openArtwork = (item) => raise('artwork', { item })
+  const clientFor = (item) =>
+    item && item._serverUrl && item._serverAccessToken
+      ? createApiForServer(item._serverUrl, item._serverAccessToken, item._serverUserId, item._serverType)
+      : api
+
+  const openRenamePlaylist = (item, ctx) => {
+    const initialName = item.Name || ''
+    let value = initialName
+    const spec = () => ({
+      kind: 'list', form: 'create', initial: 'input', value,
+      title: $L('Rename Playlist'),
+      placeholder: $L('Playlist name'),
+      buttons: [
+        { id: 'save', label: $L('Save'), primary: true, disabled: !value.trim() || value.trim() === initialName },
+        { id: 'cancel', label: $L('Cancel') },
+      ],
+    })
+    const submit = async () => {
+      const trimmed = value.trim()
+      if (!trimmed || trimmed === initialName) return
+      close()
+      try {
+        await clientFor(item).renamePlaylist(item.Id, trimmed)
+        notifyItemAddedToPlaylist(canonicalServerKey(item, { serverUrl: getServerUrl(), userId: getUserId() }))
+        browseRefresh({ libraries: true })
+        if (ctx && ctx.onStructuralChange) ctx.onStructuralChange()
+      } catch (e) {
+        const status = e && (e.status || (e.response && e.response.status))
+        toast(status === 401 || status === 403 ? $L('You do not have permission to do that') : $L('Failed to rename playlist'))
+      }
+    }
+    show('dialog', {
+      dialog: spec(),
+      onBack: close,
+      onPick: (id) => {
+        if (id === 'cancel') return close()
+        if (id === 'save') return submit()
+        if (id !== 'input') return
+        typeName(
+          spec(),
+          (text) => {
+            value = String(text || '')
+            setDialog(spec())
+          },
+          (submitted) => submitted && submit(),
+        )
+      },
+    })
+  }
+
+  const confirmDeletePlaylist = (item, ctx) => {
+    show('dialog', {
+      dialog: {
+        kind: 'confirm', title: $L('Delete Playlist'), initial: 'cancel', toggle: true,
+        message: $L('Delete this playlist from the server?'),
+        buttons: [{ id: 'cancel', label: $L('Cancel') }, { id: 'delete', label: $L('Delete'), danger: true }],
+      },
+      onPick: async (id) => {
+        close()
+        if (id !== 'delete') return
+        try {
+          await clientFor(item).deletePlaylist(item.Id)
+          notifyItemAddedToPlaylist(canonicalServerKey(item, { serverUrl: getServerUrl(), userId: getUserId() }))
+          browseRefresh({ libraries: true })
+          if (ctx && ctx.onStructuralChange) ctx.onStructuralChange()
+          toast($L('Item deleted'))
+        } catch (e) {
+          const status = e && (e.status || (e.response && e.response.status))
+          toast(status === 401 || status === 403 ? $L('You do not have permission to do that') : $L('Failed to delete playlist'))
+        }
+      },
+    })
+  }
+
+  h.openArtwork = (item, onStructuralChange) => raise('artwork', { item, onStructuralChange })
   h.openIdentify = (item) => raise('identify', { item })
 
   // The buttons a capped row folds behind More Actions.
@@ -866,8 +951,16 @@ export default function DetailModals(props) {
           item={a().item}
           tokens={props.tokens}
           onArtworkClose={(changed) => {
+            const artItem = a().item
+            const onStructuralChange = a().onStructuralChange
             close()
-            if (changed && p.onItemRefreshed) p.onItemRefreshed()
+            if (changed) {
+              if (artItem && artItem.Type === 'Playlist') {
+                browseRefresh({ libraries: true })
+                if (onStructuralChange) onStructuralChange()
+              }
+              if (p.onItemRefreshed) p.onItemRefreshed()
+            }
           }}
         />
       </Match>

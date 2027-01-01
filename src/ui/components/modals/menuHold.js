@@ -15,7 +15,7 @@ const CONTINUE_ROWS = { resume: true, nextup: true, 'continue-nextup': true }
 export const menuOptions = (rowKey) =>
   CONTINUE_ROWS[rowKey] ? { isContinueWatchingOrNextUp: true, playImmediately: settings.get('continueWatchingDefaultAction') === 'play' } : {}
 
-export const menuHold = (itemAt, press, rowKey) => {
+export const menuHold = (itemAt, press, rowKey, extra) => {
   let timer = null
   let down = false
   let opened = false
@@ -24,12 +24,13 @@ export const menuHold = (itemAt, press, rowKey) => {
     timer = null
     down = false
   }
+  const opts = () => ({ ...menuOptions(rowKey ? rowKey() : ''), ...(typeof extra === 'function' ? extra() : extra) })
   onCleanup(end)
   return {
     // The menu key isn't OK, so the menu has no held OK to wait out.
     menu: () => {
       const it = itemAt()
-      return !!(it && openItemMenu(it, { ...menuOptions(rowKey ? rowKey() : ''), held: false }))
+      return !!(it && openItemMenu(it, { ...opts(), held: false }))
     },
     down: () => {
       if (down) return true
@@ -39,7 +40,7 @@ export const menuHold = (itemAt, press, rowKey) => {
       opened = false
       timer = setTimeout(() => {
         timer = null
-        opened = openItemMenu(it, menuOptions(rowKey ? rowKey() : ''))
+        opened = openItemMenu(it, opts())
         if (opened) end()
       }, LONG_PRESS_MS)
       return true

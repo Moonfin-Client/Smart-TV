@@ -60,4 +60,55 @@ assert.equal(mayManageCollections('jellyfin', true, { Policy: { IsAdministrator:
 assert.equal(mayManageCollections('jellyfin', false, { Policy: {} }), true)
 assert.equal(mayManageCollections('emby', true, { Policy: {} }), true)
 
+// Playlists get Play/Resume/Restart, Watched/Unwatched, Favorites, and Rename for all users;
+// Change Artwork for Jellyfin admins; Delete Playlist for admins or items with CanDelete.
+const playlist = { Id: 'pl1', Type: 'Playlist', Name: 'Road Trip', UserData: { Played: false, IsFavorite: false } }
+const plIds = (item, opts) => ids(item, opts)
+
+assert.deepEqual(plIds(playlist), ['play', 'markWatched', 'favorite', 'renamePlaylist'])
+assert.equal(itemMenuActions(playlist)[0].label, 'Play')
+
+// Partially watched playlist (PlayedPercentage > 0 without container ticks, as on Jellyfin)
+// gets both Resume and Restart.
+const inProgressPlaylist = { ...playlist, UserData: { Played: false, PlaybackPositionTicks: 0, PlayedPercentage: 40 } }
+const inProgressActions = itemMenuActions(inProgressPlaylist)
+assert.equal(inProgressActions[0].label, 'Resume')
+assert.equal(has(inProgressPlaylist, 'restart'), true)
+assert.equal(has(inProgressPlaylist, 'hideContinueWatching'), false)
+
+// Played & favorited playlist (including 100% PlayedPercentage) shows Play (not Resume/Restart),
+// Mark as Unwatched (not Mark as Watched), and Remove from Favorites.
+const playedPlaylist = { ...playlist, UserData: { Played: true, PlayedPercentage: 100, PlaybackPositionTicks: 0, IsFavorite: true } }
+assert.equal(itemMenuActions(playedPlaylist)[0].label, 'Play')
+assert.equal(has(playedPlaylist, 'restart'), false)
+assert.equal(has(playedPlaylist, 'markUnwatched'), true)
+assert.equal(has(playedPlaylist, 'markWatched'), false)
+assert.equal(itemMenuActions(playedPlaylist).find((a) => a.id === 'favorite').label, 'Remove from Favorites')
+
+// Non-admin with CanDelete: true gets Delete Playlist but not Change Artwork.
+assert.equal(has({ ...playlist, CanDelete: true }, 'deletePlaylist', { isAdmin: false }), true)
+assert.equal(has({ ...playlist, CanDelete: true }, 'changeArtwork', { isAdmin: false }), false)
+
+// Admin on Jellyfin gets Change Artwork and Delete Playlist, and still excludes collection,
+// playlist membership, Refresh Metadata, and Identify actions.
+const adminPlaylistIds = plIds(playlist, {
+  isAdmin: true,
+  isJellyfin: true,
+  canManageCollections: true,
+  hasPlaylists: true,
+  playlistMemberships: [{ playlistId: 'other', playlistName: 'Other', entryId: 'e1' }],
+  collectionMemberships: [{ collectionId: 'c1', collectionName: 'Box' }],
+})
+assert.deepEqual(adminPlaylistIds, ['play', 'markWatched', 'favorite', 'renamePlaylist', 'changeArtwork', 'deletePlaylist'])
+for (const forbidden of [
+  'addToCollection', 'removeFromCollection', 'addToPlaylist', 'removeFromPlaylist',
+  'removeFromPlaylistPicker', 'refreshMetadata', 'identify', 'hideContinueWatching', 'hideNextUp',
+]) {
+  assert.equal(adminPlaylistIds.indexOf(forbidden), -1, `unexpected playlist action: ${forbidden}`)
+}
+
+// Non-Jellyfin admin (e.g., Plex/Emby) still gets Delete Playlist without Change Artwork.
+assert.equal(has(playlist, 'deletePlaylist', { isAdmin: true, isJellyfin: false }), true)
+assert.equal(has(playlist, 'changeArtwork', { isAdmin: true, isJellyfin: false }), false)
+
 console.log('itemMenuActions ok')

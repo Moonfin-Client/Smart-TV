@@ -502,6 +502,17 @@ const createPlaylistVia = (send, type, userId) => (name, itemIds = []) => send('
 		: {Name: name, Ids: itemIds, UserId: userId(), IsPublic: false}
 });
 
+// Emby has no playlist update endpoint, so renaming sends the full item back to /Items/{id}.
+const renamePlaylistVia = (send, type, getItemFn) => async (playlistId, name) => {
+	if (type() === 'emby') {
+		const item = await getItemFn(playlistId);
+		return send(`/Items/${playlistId}`, {method: 'POST', body: {...item, Name: name}});
+	}
+	return send(`/Playlists/${playlistId}`, {method: 'POST', body: {Name: name}});
+};
+
+const deletePlaylistVia = (send) => (playlistId) => send(`/Items/${playlistId}`, {method: 'DELETE'});
+
 // The casing the remote search endpoint wants in its path.
 const REMOTE_SEARCH_TYPES = {
 	movie: 'Movie',
@@ -730,7 +741,7 @@ export const api = {
 		}),
 
 	search: (query, limit = 240, types = searchTypes(serverType)) =>
-		request(`${userRoutes.items()}searchTerm=${encodeURIComponent(query)}&Limit=${limit}&Recursive=true&IncludeItemTypes=${types}&Fields=PrimaryImageAspectRatio,ProductionYear,AlbumArtist,SeriesName,ParentIndexNumber,IndexNumber,ProviderIds,UserData,OfficialRating&EnableTotalRecordCount=false`),
+		request(`${userRoutes.items()}searchTerm=${encodeURIComponent(query)}&Limit=${limit}&Recursive=true&IncludeItemTypes=${types}&Fields=PrimaryImageAspectRatio,ProductionYear,AlbumArtist,SeriesName,ParentIndexNumber,IndexNumber,ProviderIds,UserData,OfficialRating,CanDelete&EnableTotalRecordCount=false`),
 
 	searchPeople: (query, limit = 24, fields = 'PrimaryImageAspectRatio') =>
 		request(`/Persons?searchTerm=${encodeURIComponent(query)}&Limit=${limit}&Fields=${fields}`, {timeoutMs: PEOPLE_SEARCH_TIMEOUT_MS}),
@@ -1034,9 +1045,13 @@ export const api = {
 		}),
 
 	getPlaylists: (sortBy = 'SortName', sortOrder = 'Ascending') =>
-		request(`${userRoutes.items()}IncludeItemTypes=Playlist&Recursive=true&SortBy=${sortBy}&SortOrder=${sortOrder}`),
+		request(`${userRoutes.items()}IncludeItemTypes=Playlist&Recursive=true&SortBy=${sortBy}&SortOrder=${sortOrder}&Fields=CanDelete`),
 
 	createPlaylist: createPlaylistVia(request, () => serverType, () => currentUser),
+
+	renamePlaylist: renamePlaylistVia(request, () => serverType, (id) => api.getItem(id)),
+
+	deletePlaylist: deletePlaylistVia(request),
 
 	addToPlaylist: (playlistId, itemIds) =>
 		request(`/Playlists/${playlistId}/Items?Ids=${itemIds.join(',')}`, {
@@ -1314,7 +1329,7 @@ export const createApiForServer = (serverUrl, token, userId, serverTypeOverride 
 			serverRequest(`${serverUserRoutes.items()}IncludeItemTypes=${includeTypes}&Recursive=true&SortBy=Random&Limit=1&Fields=PrimaryImageAspectRatio,Overview&ExcludeItemTypes=BoxSet`),
 
 		search: (query, limit = 240, types = searchTypes(serverTypeOverride)) =>
-			serverRequest(`${serverUserRoutes.items()}SearchTerm=${encodeURIComponent(query)}&IncludeItemTypes=${types}&Recursive=true&Limit=${limit}&Fields=PrimaryImageAspectRatio,Overview,AlbumArtist,SeriesName,ParentIndexNumber,IndexNumber,ProviderIds,UserData,OfficialRating&EnableTotalRecordCount=false`),
+			serverRequest(`${serverUserRoutes.items()}SearchTerm=${encodeURIComponent(query)}&IncludeItemTypes=${types}&Recursive=true&Limit=${limit}&Fields=PrimaryImageAspectRatio,Overview,AlbumArtist,SeriesName,ParentIndexNumber,IndexNumber,ProviderIds,UserData,OfficialRating,CanDelete&EnableTotalRecordCount=false`),
 
 		searchPeople: (query, limit = 24) =>
 			serverRequest(`/Persons?searchTerm=${encodeURIComponent(query)}&Limit=${limit}&Fields=PrimaryImageAspectRatio`, {timeoutMs: PEOPLE_SEARCH_TIMEOUT_MS}),
@@ -1449,9 +1464,17 @@ export const createApiForServer = (serverUrl, token, userId, serverTypeOverride 
 			}),
 
 		getPlaylists: (sortBy = 'SortName', sortOrder = 'Ascending') =>
-			serverRequest(`${serverUserRoutes.items()}IncludeItemTypes=Playlist&Recursive=true&SortBy=${sortBy}&SortOrder=${sortOrder}`),
+			serverRequest(`${serverUserRoutes.items()}IncludeItemTypes=Playlist&Recursive=true&SortBy=${sortBy}&SortOrder=${sortOrder}&Fields=CanDelete`),
 
 		createPlaylist: createPlaylistVia(serverRequest, () => serverTypeOverride, () => userId),
+
+		renamePlaylist: renamePlaylistVia(
+			serverRequest,
+			() => serverTypeOverride,
+			(id) => serverRequest(serverUserRoutes.item(id))
+		),
+
+		deletePlaylist: deletePlaylistVia(serverRequest),
 
 		addToPlaylist: (playlistId, itemIds) =>
 			serverRequest(`/Playlists/${playlistId}/Items?Ids=${itemIds.join(',')}`, {

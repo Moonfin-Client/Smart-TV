@@ -203,6 +203,7 @@ const stripItemForCache = (item) => ({
   AlbumPrimaryImageTag: item.AlbumPrimaryImageTag,
   AlbumArtist: item.AlbumArtist,
   CollectionType: item.CollectionType,
+  CanDelete: item.CanDelete,
   UserData: item.UserData
     ? {
         PlayedPercentage: item.UserData.PlayedPercentage,

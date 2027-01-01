@@ -555,6 +555,8 @@ export default function Favorites(props) {
       return c && c.raw && !c.raw._seerr ? c.raw : null
     },
     () => grid && grid.current() && onGridSelect(grid.current()),
+    null,
+    { onStructuralChange: () => reload() },
   )
   const openPanel = (which) => {
     if (which === 'sort') {

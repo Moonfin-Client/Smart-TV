@@ -42,9 +42,11 @@ const answers = {
   },
 }
 const asked = []
-globalThis.fetch = async (url) => {
+const requests = []
+globalThis.fetch = async (url, init = {}) => {
   const { pathname, searchParams } = new URL(url)
   asked.push(pathname)
+  requests.push({ method: (init.method || 'GET').toUpperCase(), pathname, title: searchParams.get('title') })
   const answer = answers[pathname]
   const body = { MediaContainer: (typeof answer === 'function' ? answer(searchParams) : answer) || {} }
   return new Response(JSON.stringify(body), { status: 200 })
@@ -145,4 +147,15 @@ await assert.rejects(plex.getItem('channel-2-99'), (e) => e.status === 404)
 refuseSaves = true
 await assert.rejects(plex.updateUserConfiguration({ MyMediaExcludes: [] }), 'a refused save is reported, not taken as kept')
 assert.deepEqual((await plex.getUserConfiguration()).Configuration, config)
+refuseSaves = false
+
+// Playlist rename and delete hit /playlists/{id} directly without a metadata round trip.
+asked.length = 0
+requests.length = 0
+await plex.renamePlaylist('pl-42', 'Weekend Mix')
+await plex.deletePlaylist('pl-42')
+assert.deepEqual(requests, [
+  { method: 'PUT', pathname: '/playlists/pl-42', title: 'Weekend Mix' },
+  { method: 'DELETE', pathname: '/playlists/pl-42', title: null },
+])
 console.log('plexApi ok')

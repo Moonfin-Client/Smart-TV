@@ -65,8 +65,8 @@ import {
 // route alone. A photo page that holds it passes onViewPhoto, viewing, onLibraryItems and
 // onLibraryPhotoCount, and gets { loadMore, focusItem } through ref.
 const PAGE = 150
-const FIELDS = 'SortName,OriginalTitle,ProductionYear,ImageTags,OfficialRating,CommunityRating,CriticRating,RunTimeTicks,ProviderIds,UserData,Genres,Studios'
-const FOLDER_FIELDS = 'PrimaryImageAspectRatio,SortName,OriginalTitle,Path,ChildCount,MediaSourceCount,ProductionYear,ImageTags,OfficialRating,CommunityRating,CriticRating,RunTimeTicks,UserData'
+const FIELDS = 'SortName,OriginalTitle,ProductionYear,ImageTags,OfficialRating,CommunityRating,CriticRating,RunTimeTicks,ProviderIds,UserData,Genres,Studios,CanDelete'
+const FOLDER_FIELDS = 'PrimaryImageAspectRatio,SortName,OriginalTitle,Path,ChildCount,MediaSourceCount,ProductionYear,ImageTags,OfficialRating,CommunityRating,CriticRating,RunTimeTicks,UserData,CanDelete'
 const FOCUS_SETTLE_MS = 150
 // A merged library orders the servers' pages by the dates the sort reads and searches the original titles.
 const MERGED_FIELDS = ',DateCreated,DateLastMediaAdded,PremiereDate'
@@ -282,10 +282,12 @@ export default function Library(props) {
     my.seen = {}
     my.items = []
     my.group = null
+    my.rowFocus = 0
     my.landing = landing !== false
     batch(() => {
       st.loading = true
       st.focusedItem = null
+      st.rowsY = 0
       layout()
       redraw()
     })
@@ -812,6 +814,7 @@ export default function Library(props) {
       }
     }
     const opts = f.imageType === 'banner' ? { maxWidth: my.metrics.bannerWidth, quality: 70 } : { maxHeight: 300, quality: 70 }
+    if (it.Type === 'Playlist' && id === it.Id && it.ImageTags && it.ImageTags[type]) opts.tag = it.ImageTags[type]
     const ud = it.UserData || {}
     const clip = showsVideoBadge(it) ? videoBadgeDuration(it) : null
     return {
@@ -1103,9 +1106,16 @@ export default function Library(props) {
   }
   // Holding OK on a card opens its long press menu, and a short press opens the card as it lets go.
   const gridCard = () => (grid && grid.current()) || null
+  const withLibServer = (raw) => {
+    if (!raw || raw._serverUrl) return raw
+    const srv = detailsData(my.lib).server
+    return srv ? { ...srv, ...raw } : raw
+  }
   const hold = menuHold(
-    () => (props.preview || !gridCard() ? null : gridCard().raw || null),
+    () => (props.preview || !gridCard() ? null : withLibServer(gridCard().raw) || null),
     () => gridCard() && openItem(gridCard().raw),
+    null,
+    { onStructuralChange: () => reload() },
   )
   const onChromeSelect = (id, c) => {
     if (id === 'home') return goHome()
@@ -1590,12 +1600,13 @@ export default function Library(props) {
                   ref={(n) => (rowRefs[k] = n)}
                   y={row().y}
                   title={row().title}
-                  items={row().items}
+                  items={row().items.map((c) => (c && c.raw ? { ...c, raw: withLibServer(c.raw) } : withLibServer(c)))}
                   type={row().type}
                   rowKey={k}
                   look="media"
                   onRowFocus={onRowFocus}
                   onRowSelect={(card) => card && openItem(card.raw)}
+                  onStructuralChange={() => reload()}
                 />
               )
             }}

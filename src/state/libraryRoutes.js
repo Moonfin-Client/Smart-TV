@@ -84,7 +84,7 @@ export const routeForItem = (item) => {
     case 'Book':
       return [`/read/${item.Id}`, {}]
     case 'Playlist':
-      return item.MediaType === 'Audio' ? [`/album/${item.Id}`, {}] : [`/details/${item.Id}`, detailsData(item)]
+      return item.MediaType === 'Audio' ? [`/album/${item.Id}`, detailsData(item)] : [`/details/${item.Id}`, detailsData(item)]
     // Details draws the card's backdrop while the full item loads.
     default:
       return [`/details/${item.Id}`, { ...detailsData(item), card: item }]

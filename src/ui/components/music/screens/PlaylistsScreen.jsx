@@ -12,6 +12,7 @@ import { api } from '../../../../services/jellyfinApi.js'
 import { formatDuration } from '../../../../utils/helpers.js'
 import { filterAudioPlaylists, PLAYLIST_FIELDS, countLabel, itemsOf, musicArtUrl, openMusicItem, playQueue, subtitleFor } from '../../../../pages/Music/music.js'
 import { shuffled } from '../../../../utils/shuffled.js'
+import { menuHold } from '../../modals/menuHold.js'
 
 const PAGE = 100
 const SHOW_DELAY = 250
@@ -75,7 +76,7 @@ export default function PlaylistsScreen(props) {
     detailY: 0,
     active: false,
   })
-  const my = { next: 0, busy: false, landed: false, songsFor: null, timer: null, alive: true }
+  const my = { next: 0, busy: false, reloadPending: false, landed: false, songsFor: null, timer: null, alive: true }
   onCleanup(() => {
     my.alive = false
     clearTimeout(my.timer)
@@ -175,11 +176,43 @@ export default function PlaylistsScreen(props) {
     }
     st.loaded = true
     my.busy = false
+    if (my.reloadPending) {
+      my.reloadPending = false
+      return reload()
+    }
     // A page that held no audio playlists says nothing yet, so the next one is asked for.
     if (!st.complete && !st.items.length) return loadPage(my.next)
     if (st.items.length && st.songs === null && !my.songsFor) loadSongs()
     if (st.active && !my.landed) land()
   }
+  const reload = () => {
+    if (!my.alive) return
+    if (my.busy) {
+      my.reloadPending = true
+      return
+    }
+    clearTimeout(my.timer)
+    st.items = []
+    st.total = 0
+    st.complete = false
+    st.shownIndex = 0
+    st.cur = 0
+    st.listY = 0
+    st.songs = null
+    my.next = 0
+    my.songsFor = null
+    my.landed = false
+    loadPage(0)
+  }
+  const hold = menuHold(
+    () => (st.zone === 'list' ? st.items[st.cur] || null : null),
+    () => {
+      const it = st.items[st.cur]
+      if (it) openMusicItem(it)
+    },
+    null,
+    { onStructuralChange: reload },
+  )
   const land = () => {
     if (!st.loaded || (!st.items.length && !st.complete)) return
     my.landed = true
@@ -282,9 +315,14 @@ export default function PlaylistsScreen(props) {
         } else if (st.zone === 'songs' && st.scur < songRows().length - 1) focusSong(st.scur + 1)
         return true
       }}
+      onCaptureEnter={hold.down}
+      onCaptureEnterRelease={hold.up}
+      onMenu={hold.menu}
       onEnter={() => {
-        if (st.zone === 'list') openMusicItem(st.items[st.cur])
-        else if (st.zone === 'buttons') {
+        if (st.zone === 'list') {
+          const it = st.items[st.cur]
+          if (it) openMusicItem(it)
+        } else if (st.zone === 'buttons') {
           const id = buttons[st.bcur].id
           if (id === 'play') playQueue(st.songs || [], 0)
           else if (id === 'shuffle') playQueue(shuffled(st.songs || []), 0)

@@ -245,6 +245,7 @@ export default function Details(props) {
     m.bookSeries = bookSeriesFor(props.bookSeries)
     m.anime = null
     m.lists = emptyLists()
+    m.shownTracks = null
     m.tracks = { version: 0, audio: 0, subtitle: -1 }
     m.chosen = { audio: false, subtitle: false }
     m.seerr = idleSeerr()
@@ -455,8 +456,8 @@ export default function Details(props) {
     if (!autoPlay || !it || isSeerrOnlyItem(it)) return
     autoPlay = false
     if (props.onAutoPlayed) props.onAutoPlayed()
-    if (props.resume !== false && it.UserData && it.UserData.PlaybackPositionTicks > 0) playOwn(true)
-    else play()
+    if (props.resume !== false && it.Type !== 'Playlist' && it.UserData && it.UserData.PlaybackPositionTicks > 0) playOwn(true)
+    else play(props.resume === false)
   }
   const maybeSettle = (ctx) => {
     if (m.lists.playListsLoaded && m.seerrDone && m.ratingsDone) settle(ctx)
@@ -1635,22 +1636,33 @@ export default function Details(props) {
       },
     }
   }
-  const play = async () => {
+  const play = async (fromStart = false) => {
     const it = m.item
     const L = m.lists
     const t = it.Type
     if (t === 'Series' || t === 'Season') {
       const target = await episodeTarget()
-      if (target) playItem(target, shouldResumeTarget(target))
+      if (target) playItem(target, !fromStart && shouldResumeTarget(target))
       else if (t === 'Series' && L.seasons.length) open(L.seasons[0])
     } else if (t === 'BoxSet') {
       const queue = orderItemsByIds(collectionQueue(L.collectionMembers), m.collection.index || [])
-      const target = collectionPlayTarget(queue)
-      if (target) playItem(target, shouldResumeTarget(target), { queue: queue.map((x) => x.Id) })
+      const target = fromStart ? queue[0] : collectionPlayTarget(queue)
+      if (target) playItem(target, !fromStart && shouldResumeTarget(target), { queue: queue.map((x) => x.Id) })
     } else if (t === 'Playlist') {
-      playFromList(m.shownTracks, m.shownTracks[0])
+      const tracks = sortAndFilterPlaylistTracks({
+        tracks: L.playlistItems,
+        sortBy: m.pl.sortBy,
+        sortDirection: m.pl.sortDirection,
+        playedFilter: m.pl.playedFilter,
+        favoriteOnly: m.pl.favoriteOnly,
+        mediaTypeFilter: m.pl.mediaTypeFilter,
+        randomSeed: m.pl.seed,
+      })
+      const isAudioPlaylist = it.MediaType === 'Audio' || (tracks.length > 0 && tracks.every((x) => x.MediaType === 'Audio'))
+      const target = fromStart || isAudioPlaylist ? tracks[0] : collectionPlayTarget(tracks)
+      playFromList(tracks, target, fromStart)
     } else if (t === 'MusicAlbum') {
-      playFromList(L.albumTracks, L.albumTracks[0])
+      playFromList(L.albumTracks, L.albumTracks[0], fromStart)
     } else if (t === 'Book' && bookReader(it)) {
       // shortcut: a newer format the TV can't open still goes to the reader, without the Books page's explanation dialog.
       router.to(`/read/${it.Id}`)
@@ -1660,11 +1672,11 @@ export default function Details(props) {
   }
   // A list plays on from the picked entry, with only what the same player can take. A playlist's entries go along,
   // so the player can list its queue. A started video picks up where it was left, a song starts at the top.
-  const playFromList = (list, entry) => {
+  const playFromList = (list, entry, fromStart = false) => {
     if (!entry) return
     const audio = entry.MediaType === 'Audio'
     const queue = list.filter((x) => (x.MediaType === 'Audio') === audio).map((x) => x.Id)
-    playItem(entry, !audio && shouldResumeTarget(entry), { queue: queue.slice(queue.indexOf(entry.Id)), ...(m.item.Type === 'Playlist' ? { queueItems: list } : null) })
+    playItem(entry, !fromStart && !audio && shouldResumeTarget(entry), { queue: queue.slice(queue.indexOf(entry.Id)), ...(m.item.Type === 'Playlist' ? { queueItems: list } : null) })
   }
   const shuffle = async (target) => {
     const it = target || m.item

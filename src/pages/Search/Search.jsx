@@ -791,6 +791,8 @@ export default function Search(props) {
   const hold = menuHold(
     () => (heldCard && heldCard.kind === 'jellyfin' ? heldCard.raw : null),
     () => heldCard && openCard(heldCard),
+    null,
+    { onStructuralChange: () => query().trim() && doSearch(query()) },
   )
   const navLeft = () => navOnLeft() && focusNav()
   const firstLine = () => recentChips().filter((c) => c.y === CHIPS_Y)
