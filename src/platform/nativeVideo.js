@@ -179,6 +179,11 @@ const createFacade = (hostPlayer, tag) => {
 			case 'subtitleFailed':
 				fire('subtitleerror');
 				break;
+			case 'audioUnsupported':
+			case 'audioWaiting':
+			case 'audioResumed':
+				fire(payload.event.toLowerCase());
+				break;
 			case 'audioTracks':
 				takeTracks(payload);
 				break;

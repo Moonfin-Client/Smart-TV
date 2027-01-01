@@ -98,7 +98,8 @@ const open = (mediaSource, playMethod = 'DirectPlay', url = 'http://s/film') => 
 const hdr = film('hevc', { VideoRangeType: 'HDR10' })
 const { shown, payload } = open(hdr)
 assert.notEqual(shown, consoles)
-assert.deepEqual([payload.engine, payload.hdr10, payload.passthrough, payload.audio, payload.sound], [true, true, false, 1, false])
+assert.deepEqual([payload.engine, payload.hdr10, payload.passthrough, payload.sound], [true, true, false, false])
+assert.equal(sent.find((message) => message.type === 'PLAYER_SELECT_AUDIO').payload.index, 1)
 settings.xboxPassthrough = true
 assert.deepEqual([open(film('h264')).payload.hdr10, open(film('h264')).payload.passthrough], [false, true])
 settings.xboxPassthrough = false

@@ -17,7 +17,7 @@ const player = { onPlayerEvent: () => {}, ...Object.fromEntries(['openStream', '
 const native = createNativeVideo({ ...player, onPlayerEvent: (handler) => (tell = handler) })
 const video = native.getElement()
 const heard = []
-for (const name of ['loadedmetadata', 'loadeddata', 'canplay', 'play', 'playing', 'pause', 'waiting', 'timeupdate', 'seeked', 'ended', 'error', 'subtitleerror']) {
+for (const name of ['loadedmetadata', 'loadeddata', 'canplay', 'play', 'playing', 'pause', 'waiting', 'timeupdate', 'seeked', 'ended', 'error', 'subtitleerror', 'audiounsupported', 'audiowaiting', 'audioresumed']) {
   video.addEventListener(name, () => heard.push(name))
 }
 
@@ -39,13 +39,13 @@ tell({ session: first, event: 'playing', position: 90.5 })
 await started
 assert.deepEqual(heard.splice(0), ['loadedmetadata', 'loadeddata', 'canplay', 'playing'])
 
-// Its sound tracks and a subtitle that couldn't be read.
+// Its sound tracks, and news of a subtitle that couldn't be read and of the sound.
 video.audioTracks[1].enabled = true
 assert.deepEqual(asked.at(-1), ['selectAudio', first, 1])
 assert.deepEqual(video.audioTracks.map((track) => track.enabled), [false, true])
 heard.length = 0
-tell({ session: first, event: 'subtitleFailed' })
-assert.deepEqual(heard.splice(0), ['subtitleerror'])
+for (const event of ['subtitleFailed', 'audioUnsupported', 'audioWaiting', 'audioResumed']) tell({ session: first, event })
+assert.deepEqual(heard.splice(0), ['subtitleerror', 'audiounsupported', 'audiowaiting', 'audioresumed'])
 
 // The place holds at a seek's target until the seek settles.
 video.currentTime = 200

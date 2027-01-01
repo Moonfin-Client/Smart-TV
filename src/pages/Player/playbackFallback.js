@@ -38,6 +38,8 @@ export const errorStep = (c) => {
   // opened holds nothing back.
   const paused = c.paused || (!c.isLive && c.elementPaused)
   if (paused && !startFailure && c.readyState) return { step: 'ignore' }
+  // Another stream, tuning again or the next item would wait on the same device.
+  if (c.soundStopped) return { step: 'fail', message: "The sound device isn't responding. Check your speakers, headphones or TV." }
   if (c.liveEngaged) return { step: 'recover' }
   if (c.skipTo) return { step: 'skip' }
   if (c.audioOnly) return { step: 'fail', message: 'Audio playback failed for this track on this device.' }

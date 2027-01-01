@@ -6,7 +6,7 @@ import {siloServerKey} from './siloSession';
 import {selectCompatibleAlternateAudio} from '../utils/alternateAudio';
 import {serverLogger} from './serverLogger';
 import {TEXT_SUBTITLE_CODECS, isAssSubtitleCodec, isPgsSubtitleCodec, isBurnInSubtitleCodec, isInBandSubtitleTrack, isEmbedDeliveredText, isMatroskaContainer} from '../utils/subtitleCodecs';
-import {applyProfileTuning, preferMpegTsHlsForLive, transcodesAudioCodec} from '../utils/deviceProfileTuning';
+import {applyProfileTuning, preferMpegTsHlsForLive, transcodableAudioCodecOf, transcodesAudioCodec} from '../utils/deviceProfileTuning';
 import {findNextInSeason, findNextSeason, firstPlayableEpisode} from '../utils/nextEpisode';
 import {isVideoCopiedTranscode, videoRangeTypeOf} from '../utils/videoRange';
 import {getVolumeState, lastVolumeState} from './systemVolume';
@@ -551,7 +551,16 @@ const autoMaxBitrate = async (capabilities, creds, canMeasure, api) => {
 
 export const getPlaybackInfo = async (itemId, options = {}) => {
 	const serverType = options.serverType || options.item?._serverType || jellyfinApi.getServerType();
-	const storedSettings = (await getFromStorage('settings')) || {};
+	let storedSettings = (await getFromStorage('settings')) || {};
+	// A track the player couldn't decode is converted for as long as the item plays.
+	const refusedAudio = options.refusedAudio || (currentSession?.itemId === itemId ? currentSession.refusedAudio : null);
+	const convertsAudio = !!refusedAudio && refusedAudio.index === options.audioStreamIndex;
+	if (convertsAudio) {
+		storedSettings = {
+			...storedSettings,
+			transcodeAudioCodecs: [...(storedSettings.transcodeAudioCodecs || []), transcodableAudioCodecOf(refusedAudio.codec)]
+		};
+	}
 	const passthroughSettings = await getPlaybackAudioSettings(options, storedSettings);
 	const embedTextSubtitles = storedSettings.webosEmbeddedTextSubtitles === true;
 	const profileOptions = {...options, passthroughSettings, embedTextSubtitles};
@@ -609,7 +618,7 @@ export const getPlaybackInfo = async (itemId, options = {}) => {
 	const knownSource = [options.mediaSource, chosenSource, itemSources?.[0], currentSession?.mediaSource].find((source) => source?.Container);
 	const plexBurnsSubtitle = serverType === 'plex' && !options.forceDirectPlay && !!requestedSubStream && requestedSubStream.Codec !== 'none' &&
 		!plexReadsFromFile(requestedSubStream, knownSource, storedSettings.enablePgsRendering === false);
-	const enableDirectPlay = allowDirectPlay && options.enableDirectPlay !== false && !plexBurnsSubtitle;
+	const enableDirectPlay = allowDirectPlay && options.enableDirectPlay !== false && !plexBurnsSubtitle && !convertsAudio;
 	// Auto starts on the link's last measurement, so direct play never waits on a test. Only a start that has to
 	// transcode, or a live one that can't be asked for again, measures first. The rest measure once the server
 	// answers with a transcode, further down.
@@ -631,7 +640,7 @@ export const getPlaybackInfo = async (itemId, options = {}) => {
 	if (serverType === 'silo') {
 		// eslint-disable-next-line no-use-before-define
 		return siloPlaybackResult({
-			itemId, options, api, creds, deviceProfile, maxBitrate, capabilities, storedSettings, allowDirectPlay, allowDirectStream,
+			itemId, options, api, creds, deviceProfile, maxBitrate, capabilities, storedSettings, allowDirectPlay, allowDirectStream, refusedAudio,
 			startPositionTicks: requestedStartTime,
 			subtitleStreamIndex: hasExplicitSubtitle ? requestedSubtitleStreamIndex : undefined,
 			requestedSubtitleStreamIndex
@@ -707,6 +716,7 @@ export const getPlaybackInfo = async (itemId, options = {}) => {
 			maxBitrate: options.maxBitrate,
 			allowDirectPlay,
 			allowDirectStream,
+			refusedAudio,
 			serverCredentials: creds
 		});
 
@@ -930,6 +940,7 @@ export const getPlaybackInfo = async (itemId, options = {}) => {
 		maxBitrate: options.maxBitrate,
 		allowDirectPlay,
 		allowDirectStream,
+		refusedAudio,
 		serverCredentials: creds
 	});
 
@@ -988,7 +999,7 @@ export const getPlaybackInfo = async (itemId, options = {}) => {
 // delivery is the play method and its address is the stream. Asked again while the title plays (another track, a
 // quality, a seek a remux can't make), Silo replans the same session.
 const siloPlaybackResult = async ({
-	itemId, options, api, creds, deviceProfile, maxBitrate, capabilities, storedSettings, allowDirectPlay, allowDirectStream,
+	itemId, options, api, creds, deviceProfile, maxBitrate, capabilities, storedSettings, allowDirectPlay, allowDirectStream, refusedAudio,
 	startPositionTicks, subtitleStreamIndex, requestedSubtitleStreamIndex
 }) => {
 	const generation = endedHoldGeneration;
@@ -1072,6 +1083,7 @@ const siloPlaybackResult = async ({
 		pinVersion: options.pinVersion === true,
 		allowDirectPlay,
 		allowDirectStream,
+		refusedAudio,
 		serverCredentials: creds
 	});
 	// Silo retired the playing session (it expired, or the server was reset) and this plan started a new one. A seek on
@@ -1367,8 +1379,8 @@ export const getNextEpisode = async (item, step = 1) => {
 	}
 };
 
-// notNative: the TV can't play the track from the original file itself.
-export const changeAudioStream = async (streamIndex, currentPositionTicks, notNative = false) => {
+// notNative: the TV can't play the track from the original file itself. refusedCodec: it can't decode the track at all.
+export const changeAudioStream = async (streamIndex, currentPositionTicks, notNative = false, refusedCodec = null) => {
 	if (!currentSession) return null;
 
 	// Direct play serves the file as it is, which always plays the default audio track whatever
@@ -1379,7 +1391,8 @@ export const changeAudioStream = async (streamIndex, currentPositionTicks, notNa
 		audioStreamIndex: streamIndex,
 		startPositionTicks: currentPositionTicks ?? currentSession.startPositionTicks,
 		enableDirectPlay: false,
-		audioNotNative: notNative === true
+		audioNotNative: notNative === true,
+		...(refusedCodec && {refusedAudio: {index: streamIndex, codec: refusedCodec}})
 	});
 
 	return newInfo;

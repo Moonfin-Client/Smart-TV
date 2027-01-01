@@ -153,7 +153,6 @@ struct Stream {
     double volume;
     bool muted;
     bool sound;
-    int32_t audio;
     bool live;
     bool untrusted;
 };
@@ -201,7 +200,7 @@ public:
         PrismaticHttpRequest request = requestFor(stream.url, stream.untrusted);
         if (stream.live) request.flags |= PRISMATIC_HTTP_ENDLESS;
         PrismaticOutputHandle video = 0, audio = 0;
-        bool const opened = !prismatic_engine_media_open_url_at_track(&request, micros(start_), stream.audio, &handle_) &&
+        bool const opened = !prismatic_engine_media_open_url_at_track(&request, micros(start_), -1, &handle_) &&
                             (stream.sound ||
                              (!prismatic_engine_create_vega_video_output(prismatic_vega_surface(surface), prismatic_vega_subtitles(subtitles), &video) &&
                               !prismatic_engine_attach_output(handle_, video))) &&
@@ -345,6 +344,10 @@ private:
                 // The first track's file reports 0 when it couldn't be read, and the second one's 2.
                 if (event.code == 0 || event.code == 2) report("subtitleFailed");
                 return;
+            case PRISMATIC_MEDIA_EVENT_AUDIO_UNSUPPORTED:
+                return report("audioUnsupported");
+            case PRISMATIC_MEDIA_EVENT_AUDIO_WAITING:
+                return report(event.code == 1 ? "audioWaiting" : "audioResumed");
             case PRISMATIC_MEDIA_EVENT_EXPIRED:
                 // Without an answer the engine would wait 30 seconds before it fails.
                 prismatic_engine_media_renew(handle_, nullptr);
@@ -490,7 +493,7 @@ void run(View<ui::IView> view, StringView command, View<rx::IJsArray> args) {
     auto const id = args->getInt(0);
     if (command == "open") {
         return open(view, {id, args->getString(1).c_str(), args->getDouble(2), args->getBool(3), args->getDouble(4), args->getBool(5),
-                           args->getBool(6), static_cast<int32_t>(args->getInt(7)), args->getBool(8), args->getBool(9)});
+                           args->getBool(6), args->getBool(7), args->getBool(8)});
     }
     if (command == "close") return close(id);
     auto* const session = find(id);

@@ -25,6 +25,7 @@ assert.equal(web({ elementPaused: true, readyState: 2, startTimedOut: true }), '
 // Live recovery, the trailer skip and audio-only.
 assert.equal(web({ liveEngaged: true }), 'recover')
 assert.equal(web({ skipTo: 'feature' }), 'skip')
+for (const more of [{}, { liveEngaged: true }, { skipTo: 'feature' }, { audioOnly: true }]) assert.equal(web({ soundStopped: true, code: 3, ...more }), 'fail', 'the sound device stopped, not the stream')
 assert.deepEqual(errorStep({ tizen: false, audioOnly: true, playMethod: 'DirectPlay' }), { step: 'fail', message: 'Audio playback failed for this track on this device.' })
 // Tiers: direct to transcode, then hls.js H.264 (tier 2), one retry (tier 3), then the code's message.
 assert.deepEqual(errorStep({ tizen: false, code: 3, playMethod: 'DirectStream' }), {

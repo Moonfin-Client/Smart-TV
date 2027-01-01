@@ -50,7 +50,6 @@ export interface PlayerStream {
 	muted: boolean;
 	// Plays without a picture, beside whatever else does. Only one stream at a time has a picture.
 	sound: boolean;
-	audio: number;
 	live: boolean;
 }
 
@@ -123,7 +122,7 @@ export type PlayerEvent =
 	// The video view can take a stream from here on.
 	| {event: 'surface'}
 	// Playback can go on up to buffered with what's already read. A stream that ended can't seek back, it has to be opened again.
-	| {event: 'opened' | 'loadeddata' | 'playing' | 'paused' | 'waiting' | 'timeupdate' | 'seeked' | 'ended' | 'subtitleFailed'; session: number; position: number; duration: number | null; buffered: number}
+	| {event: 'opened' | 'loadeddata' | 'playing' | 'paused' | 'waiting' | 'timeupdate' | 'seeked' | 'ended' | 'subtitleFailed' | 'audioUnsupported' | 'audioWaiting' | 'audioResumed'; session: number; position: number; duration: number | null; buffered: number}
 	// The code is one of MediaError's.
 	| {event: 'error'; session: number; code: number; message: string};
 

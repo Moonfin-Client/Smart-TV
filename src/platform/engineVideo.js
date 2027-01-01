@@ -48,7 +48,7 @@ export const createEngineVideo = (shell) => {
 	let open = PLAIN;
 
 	const host = createHostPlayer(shell);
-	const openStream = (session, {url, hls, startSeconds, autoplay, volume, muted}, {audioTracks, live, ...stream}, sound) => host.openStream(session, {
+	const openStream = (session, {url, hls, startSeconds, autoplay, volume, muted}, {audioTracks, audio, live, ...stream}, sound) => host.openStream(session, {
 		...stream,
 		url,
 		autoplay,
@@ -83,6 +83,7 @@ export const createEngineVideo = (shell) => {
 			if (!element.isConnected) document.body.insertBefore(native.getElement(), document.body.firstChild);
 			layPicture(session);
 			const opening = openStream(session, options, open, false);
+			if (open.audio >= 0) host.selectAudio(session, open.audio);
 			if (open === PLAIN) zoomPlain(session);
 			else kept.forEach(({type, payload}) => postToShell(type, {session, ...payload}));
 			return opening;

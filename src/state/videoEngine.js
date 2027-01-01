@@ -362,6 +362,9 @@ const videoEvents = {
     emit('error', { ...lastError, kind: 'media' })
   },
   subtitleerror: () => emit('hostSubtitleFailed'),
+  audiounsupported: () => emit('audioUnsupported'),
+  audiowaiting: () => emit('soundWait', true),
+  audioresumed: () => emit('soundWait', false),
   loadedmetadata: () => {
     emit('duration', videoDuration())
     applyVideoGeometry()

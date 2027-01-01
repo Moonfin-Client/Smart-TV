@@ -36,7 +36,7 @@ const STUBS = {
     export const getTokenParam = () => 'ApiKey'
     export const getAuthHeader = () => ''
     export const getAuthHeaderFor = () => ''`,
-  'services/deviceProfile.js': `export const getDeviceProfile = async () => ({})
+  'services/deviceProfile.js': `export const getDeviceProfile = async () => globalThis.__state.tvProfile || {}
     export const getDeviceCapabilities = async () => ({})`,
   'services/video.js': `export const getPlayMethod = () => 'DirectPlay'
     export const getMimeType = () => 'video/mp2t'
@@ -207,6 +207,28 @@ const dvdTrack = async (tv) => {
 assert.deepEqual(await dvdTrack({ drawsInHost: true }), [true, false])
 assert.deepEqual(await dvdTrack({ tizen: true }), [false, true])
 assert.deepEqual(await dvdTrack({}), [false, true])
+
+// A track the player couldn't decode is converted for as long as the item plays, and the other tracks are left as they are.
+state.tvProfile = { TranscodingProfiles: [{ Type: 'Video', Context: 'Streaming', AudioCodec: 'aac,wmapro' }] }
+for (const type of ['jellyfin', 'emby', 'plex', 'silo']) {
+  state.type = type
+  state.streams = [{ Type: 'Video', Codec: 'h264' }, { Type: 'Audio', Codec: 'wmapro', Index: 1 }, { Type: 'Audio', Codec: 'aac', Index: 2 }]
+  const asked = async (ask) => {
+    await ask
+    return [state.direct !== false, state.profile.TranscodingProfiles[0].AudioCodec]
+  }
+  const again = (audioStreamIndex) => asked(playback.getPlaybackInfo('film', { audioStreamIndex }))
+  // Silo hears about the original file another way.
+  const direct = type === 'silo'
+  assert.deepEqual(await again(1), [true, 'aac,wmapro'])
+  assert.deepEqual(await asked(playback.changeAudioStream(1, 0, true, 'wmapro')), [direct, 'aac'])
+  assert.deepEqual(await again(1), [direct, 'aac'])
+  assert.deepEqual(await again(2), [true, 'aac,wmapro'])
+  assert.deepEqual(await again(1), [direct, 'aac'])
+  await playback.reportStop(0)
+  assert.deepEqual(await again(1), [true, 'aac,wmapro'])
+}
+state.tvProfile = null
 
 // Text subtitles come from the server's .js conversion. An Emby-compatible server that sends the file as
 // it is, or can't convert at all, still gets its cues read from the SRT.
