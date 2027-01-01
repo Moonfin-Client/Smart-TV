@@ -178,14 +178,21 @@ const limits = (codecProfiles, type, property, codec = null) => {
 	return out;
 };
 
+// Silo applies max_resolution to every codec, so only a rule with no codec counts: the panel size or the user's Max
+// Resolution. One for a single codec (Samsung plays MPEG-4 ASP up to 1080p) would hold the rest down with it. The
+// panel and user caps come as a landscape and a portrait rule that apply by the source's width, and only the landscape
+// one limits Width.
 const maxResolution = (codecProfiles) => {
-	const widths = limits(codecProfiles, 'Video', 'Width');
+	const everyCodec = codecProfiles
+		.filter((p) => !csv(p.Codec).length)
+		.map((p) => ({...p, ApplyConditions: []}));
+	const widths = limits(everyCodec, 'Video', 'Width');
 	if (!widths.length) return null;
-	const widest = Math.max(...widths);
-	if (widest <= 854) return '480p';
-	if (widest <= 1280) return '720p';
-	if (widest <= 2560) return '1080p';
-	if (widest <= 4096) return '2160p';
+	const width = Math.min(...widths);
+	if (width <= 854) return '480p';
+	if (width <= 1280) return '720p';
+	if (width <= 2560) return '1080p';
+	if (width <= 4096) return '2160p';
 	return '4320p';
 };
 
