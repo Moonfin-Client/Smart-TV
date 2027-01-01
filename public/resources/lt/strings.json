@@ -3604,5 +3604,6 @@
     "Hide settings": "Slėpti nustatymus",
     "Show settings": "Rodyti nustatymus",
     "Play video and music with Moonfin's own player, which plays more formats without converting them. Takes effect after you exit Moonfin and open it again": "Atkurti vaizdo įrašus ir muziką naudojant paties Moonfin leistuvą, kuris atkuria daugiau formatų be perkodavimo. Įsigalioja išėjus iš Moonfin ir atidarius ją iš naujo",
-    "Prismatic Engine (Beta)": "Prismatic Engine (beta versija)"
+    "Prismatic Engine (Beta)": "Prismatic Engine (beta versija)",
+    "Play video and music with Moonfin's own player, which plays more formats without converting them. Takes effect on the next playback": "Atkurti vaizdo įrašus ir muziką naudojant paties Moonfin leistuvą, kuris atkuria daugiau formatų be perkodavimo. Pakeitimas įsigalios kitą kartą pradėjus atkūrimą"
 }
