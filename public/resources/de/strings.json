@@ -3700,5 +3700,8 @@
     "Same episode (S{season}:E{episode})": "Gleiche Episode (S{season}:E{episode})",
     "S{season}:E{episode}": "S{season}:E{episode}",
     "Hide settings": "Einstellungen ausblenden",
-    "Show settings": "Einstellungen anzeigen"
+    "Show settings": "Einstellungen anzeigen",
+    "Play video and music with Moonfin's own player, which plays more formats without converting them. Takes effect on the next playback": "Video und Musik mit Moonfins eigenem Player abspielen, der mehr Formate ohne Konvertierung wiedergibt. Wird bei der nächsten Wiedergabe wirksam",
+    "Play video and music with Moonfin's own player, which plays more formats without converting them. Takes effect after you exit Moonfin and open it again": "Video und Musik mit Moonfins eigenem Player abspielen, der mehr Formate ohne Konvertierung wiedergibt. Wird wirksam, nachdem du Moonfin beendet und wieder geöffnet hast",
+    "Prismatic Engine (Beta)": "Prismatic Engine (Beta)"
 }
