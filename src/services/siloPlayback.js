@@ -782,11 +782,12 @@ export const createSiloPlayback = ({call, getBaseUrl, getUserId, getAccessToken,
 			? siloTrackForStreamIndex(file.source, body.AudioStreamIndex) : null;
 		const subtitle = siloSubtitleCombinedIndex(file.source, body.SubtitleStreamIndex) ??
 			await storedCombinedIndex(file.source, file.fileId, body.SubtitleStreamIndex);
-		// Silo can play another version instead under the same limits, so only a title's single version is told apart as
-		// upright.
-		const onlyVideo = file.sources.length === 1 ? file.source?.MediaStreams?.find((stream) => stream.Type === 'Video') : null;
 		const startBody = ({installationId, features}) => {
-			const caps = siloCapabilitiesFromDeviceProfile(body.DeviceProfile || {}, siloTraitsFor(platform, device), features, file.source?.Container, onlyVideo);
+			// A version the viewer picked plays as that version.
+			const pinned = file.explicit && features.includes('fixed_media_file_v1');
+			// Otherwise Silo can play another version under the same limits, so the video's shape only counts when it can't.
+			const video = pinned || file.sources.length === 1 ? file.source?.MediaStreams?.find((stream) => stream.Type === 'Video') : null;
+			const caps = siloCapabilitiesFromDeviceProfile(body.DeviceProfile || {}, siloTraitsFor(platform, device), features, file.source?.Container, video);
 			// The player's fallback starts a new session with direct play off, after the original file failed to play
 			// here, and a setting can have it off for every title. The TV can also refuse the asked track from the
 			// file. Without this Silo plans the original file anyway.
@@ -811,8 +812,7 @@ export const createSiloPlayback = ({call, getBaseUrl, getUserId, getAccessToken,
 				...(audioTrack && audioTrack.kind === 'audio' ? {audio_track_index: audioTrack.ordinal} : null),
 				...(subtitle != null ? {subtitle_track_index: subtitle} : null),
 				...(kbps(body.MaxStreamingBitrate) ? {bandwidth_cap_kbps: kbps(body.MaxStreamingBitrate)} : null),
-				// A version the viewer picked plays as that version.
-				...(file.explicit && features.includes('fixed_media_file_v1') ? {allow_alternate_versions: false} : null)
+				...(pinned ? {allow_alternate_versions: false} : null)
 			};
 		};
 		const send = (startRequest) => sendWithRetries(

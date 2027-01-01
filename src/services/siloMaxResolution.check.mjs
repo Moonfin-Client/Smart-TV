@@ -61,8 +61,9 @@ assert.equal(forVideo(1080, 1920, UHD, { maxVideoResolution: 'res720p' }), '720p
 assert.equal(forVideo(3840, 2160, UHD), '2160p')
 assert.equal(forVideo(1080, 1080, FHD), '1080p')
 
-// Silo can play a title's other version under the same limits, so an upright one goes without only when it's alone.
-const startLimit = async (...sizes) => {
+// Silo can play a title's other version under the same limits, so an upright one goes without only when it's alone or
+// pinned, on a server that keeps to the pin.
+const startLimit = async (sizes, { PinVersion = false, features = [] } = {}) => {
   const versions = sizes.map(([w, h], i) => ({
     file_id: String(i + 1), container: 'mp4', codec_video: 'h264', codec_audio: 'aac', duration: 60,
     video_tracks: [{ codec: 'h264', width: w, height: h }],
@@ -72,7 +73,7 @@ const startLimit = async (...sizes) => {
   let body
   const silo = createSiloPlayback({
     call: async (path, opts = {}) => {
-      if (path.endsWith('/playback/capabilities')) return { state: 'available', allowed: true, protocol_versions: [3], installation_id: 'install', features: [] }
+      if (path.endsWith('/playback/capabilities')) return { state: 'available', allowed: true, protocol_versions: [3], installation_id: 'install', features }
       body = opts.body
       throw Object.assign(new Error('stop here'), { status: 400 })
     },
@@ -80,12 +81,16 @@ const startLimit = async (...sizes) => {
     getDeviceInfo: () => ({ appVersion: '1.0.0' }), platform: 'tizen', getItem: async () => item, onPlaying: () => {},
   })
   const DeviceProfile = applyProfileTuning(profile([mpeg4]), { maxVideoResolution: 'res720p' }, UHD)
-  await assert.rejects(silo.getPlaybackInfo('clip', { MediaSourceId: '1', DeviceProfile }, item), /stop here/)
+  await assert.rejects(silo.getPlaybackInfo('clip', { MediaSourceId: '1', DeviceProfile, PinVersion }, item), /stop here/)
   return body.client_capabilities.max_resolution
 }
-assert.equal(await startLimit([720, 1280]), undefined)
-assert.equal(await startLimit([720, 1280], [1920, 1080]), '720p')
-assert.equal(await startLimit([1920, 1080]), '720p')
+const both = [[720, 1280], [1920, 1080]]
+const fixed = ['fixed_media_file_v1']
+assert.equal(await startLimit([[720, 1280]]), undefined)
+assert.equal(await startLimit([[1920, 1080]]), '720p')
+assert.equal(await startLimit(both, { features: fixed }), '720p')
+assert.equal(await startLimit(both, { PinVersion: true }), '720p')
+assert.equal(await startLimit(both, { PinVersion: true, features: fixed }), undefined)
 
 // A codec's own limit goes on that codec only, and the lowest counts.
 const decode = (...rules) => caps(rules, UHD).video_decode
