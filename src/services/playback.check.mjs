@@ -19,6 +19,7 @@ const STUBS = {
       getPlaybackInfo: async (_id, body) => {
         state.profile = body.DeviceProfile
         state.direct = body.EnableDirectPlay
+        state.failed = body.PlaybackFailed === true
         return { PlaySessionId: 'p' + ++state.plays, MediaSources: [
           { Id: 'm', LiveStreamId: state.stream, SupportsDirectPlay: true, Container: 'ts', MediaStreams: state.streams || [] }] }
       },
@@ -222,7 +223,9 @@ for (const type of ['jellyfin', 'emby', 'plex', 'silo']) {
   const direct = type === 'silo'
   assert.deepEqual(await again(1), [true, 'aac,wmapro'])
   assert.deepEqual(await asked(playback.changeAudioStream(1, 0, true, 'wmapro')), [direct, 'aac'])
+  assert.equal(state.failed, direct)
   assert.deepEqual(await again(1), [direct, 'aac'])
+  assert.equal(state.failed, false)
   assert.deepEqual(await again(2), [true, 'aac,wmapro'])
   assert.deepEqual(await again(1), [direct, 'aac'])
   await playback.reportStop(0)

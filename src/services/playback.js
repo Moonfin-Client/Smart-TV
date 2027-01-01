@@ -1024,8 +1024,9 @@ const siloPlaybackResult = async ({
 			// these count: an audio change isn't a failure, and Silo moves off the file itself when the track
 			// asked for needs it.
 			DirectPlayFailed: !allowDirectPlay || options.directPlayFailed === true,
-			// The stream itself failed, whatever its delivery: a remux or transcode that errors is replaced too. A
-			// refusal of the direct routes (Tizen's fallback) follows a playback error as well.
+			// The stream itself failed, whatever its delivery: a remux or transcode that errors is replaced too, and so
+			// is one with a track the player can't decode. A refusal of the direct routes (Tizen's fallback) follows a
+			// playback error as well.
 			PlaybackFailed: options.directPlayFailed === true || options.directRefused === true,
 			AudioNotNative: options.audioNotNative === true
 		}, options.item);
@@ -1392,7 +1393,7 @@ export const changeAudioStream = async (streamIndex, currentPositionTicks, notNa
 		startPositionTicks: currentPositionTicks ?? currentSession.startPositionTicks,
 		enableDirectPlay: false,
 		audioNotNative: notNative === true,
-		...(refusedCodec && {refusedAudio: {index: streamIndex, codec: refusedCodec}})
+		...(refusedCodec && {refusedAudio: {index: streamIndex, codec: refusedCodec}, directPlayFailed: true})
 	});
 
 	return newInfo;
