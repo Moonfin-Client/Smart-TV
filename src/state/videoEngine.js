@@ -49,6 +49,7 @@ export const on = (name, fn) => {
 
 // A start that shows nothing for this long is an error, and the fallbacks take it from there.
 const START_TIMEOUT_MS = 120000
+const STALL_MS = 20000
 // AVPlay says PLAYING as soon as play is issued, so a position that moved is the proof, with this
 // as the backstop for a stream whose position sits still.
 const SETTLE_MS = 2000
@@ -326,6 +327,7 @@ const firstTimes = () => {
 }
 
 let startTimer = null
+let stallSince = 0
 const videoEvents = {
   timeupdate: () => {
     const holding = resumeAt > 0
@@ -339,6 +341,7 @@ const videoEvents = {
     emit('time', t + line.offset)
   },
   playing: () => {
+    stallSince = Date.now()
     playedSinceSeek = true
     playing()
   },
@@ -348,8 +351,14 @@ const videoEvents = {
     playing()
     videoEvents.error()
   },
-  pause: () => paused(),
-  seeking: () => (playedSinceSeek = false),
+  pause: () => {
+    stallSince = Date.now()
+    paused()
+  },
+  seeking: () => {
+    stallSince = Date.now()
+    playedSinceSeek = false
+  },
   waiting: () => {
     // The first load and a seek wait too, and a seek made while paused waits again as it plays, so a
     // stall only counts once it has played since the open or the last seek.
@@ -390,6 +399,30 @@ const destroyHls = () => {
     hls = null
   }
   loadingFrags = []
+}
+
+// Native HLS (webOS Starfish) can freeze mid-stream on malformed segments without firing error,
+// so time that sits still this long while playing goes to the player as a stall.
+const watchVideoStall = (mine) => {
+  let at = video.currentTime
+  let seenMove = false
+  stallSince = Date.now()
+  const id = setInterval(() => {
+    if (mine !== gen || !video) return clearInterval(id)
+    const t = video.currentTime
+    if (t !== at) {
+      at = t
+      if (moved && !video.seeking && resumeAt === 0) seenMove = true
+      stallSince = Date.now()
+    } else if (!seenMove || holding || ended || video.paused || video.seeking) {
+      stallSince = Date.now()
+    } else if (Date.now() - stallSince >= STALL_MS) {
+      stallSince = Date.now()
+      lastError = { code: null, message: 'stalled' }
+      emit('error', { ...lastError, kind: 'stall' })
+    }
+  }, 1000)
+  timers.push(id)
 }
 
 const openVideo = async (o) => {
@@ -488,6 +521,7 @@ const openVideo = async (o) => {
     lastError = { code: video.error ? video.error.code : null, message: 'timeout' }
     emit('error', { ...lastError, kind: 'timeout' })
   }, START_TIMEOUT_MS)
+  if (getPlatform() === 'webos' && !o.isLive && isHls && !hls) watchVideoStall(mine)
   if (o.hold) {
     // A set joining a paused group would sit on a black screen until play, and a seek to where it
     // already is makes it draw the frame. Not on a transcode, where a seek restarts the stream, or
@@ -634,7 +668,6 @@ const avError = (type) => {
 
 // AVPlay can freeze on a direct stream the set can't keep up with and never report it, so time that sits still this
 // long while playing goes to the player as a stall.
-const STALL_MS = 20000
 const watchStall = (mine) => {
   let at = avTime
   let since = Date.now()
@@ -972,7 +1005,10 @@ export const play = () => {
         }
       }, RESUME_CHECK_MS)
     }
-  } else if (video) playVideo()
+  } else if (video) {
+    stallSince = Date.now()
+    playVideo()
+  }
 }
 
 export const pause = () => {
