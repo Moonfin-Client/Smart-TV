@@ -98,10 +98,17 @@ const getSupportedAudioCodecs = (capabilities, container = '', passthroughOption
 	return codecs;
 };
 
+// From webOS 25 the TV bitstreams E-AC-3 5.1, and 7.1 up to 768 kbps. A 7.1 track above that comes
+// out as stereo PCM, and one with no bitrate is taken to be above it.
+const eac3FoldsToStereo = (stream, capabilities) =>
+	capabilities?.webosVersion >= 25 && ['eac3', 'ec3'].includes((stream.Codec || '').toLowerCase())
+	&& stream.Channels > 6 && !(stream.BitRate > 0 && stream.BitRate <= 768000);
+
 // An empty container accepts a codec any container plays. Jellyfin sends some containers as a list, like
 // mov,mp4,m4a, and any name in it counts.
 export const isAudioStreamPlayable = (stream, capabilities, passthroughOptions = {}, container = '') => {
 	if (!stream) return false;
+	if (eac3FoldsToStereo(stream, capabilities)) return false;
 	const codec = (stream.Codec || '').toLowerCase();
 	if (!codec) return true;
 	return container.toLowerCase().split(',').some((c) => getSupportedAudioCodecs(capabilities, c.trim(), passthroughOptions).includes(codec));
@@ -131,7 +138,7 @@ export const getPlayMethod = (mediaSource, capabilities, options = {}, passthrou
 	// Any playable track will do, so TrueHD with an AC3 second track still direct plays on the AC3.
 	const hasCompatibleAudio = audioStreams.length === 0 || audioStreams.some(s => {
 		const codec = (s.Codec || '').toLowerCase();
-		return !codec || supportedAudioCodecs.includes(codec);
+		return !eac3FoldsToStereo(s, capabilities) && (!codec || supportedAudioCodecs.includes(codec));
 	});
 
 	const containerParts = container.split(',').map(c => c.trim());

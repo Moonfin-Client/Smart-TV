@@ -5,6 +5,7 @@
 import {SILO_TRACKS_KEY, isSiloStoredStream, siloAddedSubtitleStream, siloNextStreamIndex, siloStreamIndexForTrack, siloTrackForStreamIndex} from './siloMediaSources';
 import {TICKS_PER_SECOND} from './siloMapper';
 import {resolveSiloUrl} from '../utils/siloUrls';
+import {isPgsSubtitleCodec} from '../utils/subtitleCodecs';
 import {isClientUpgradeRequired} from './siloSession';
 
 const START_RETRY_BUDGET_MS = 60000;
@@ -31,20 +32,22 @@ const TRAITS = {
 
 // webOS's player can't play Silo's progressive remux: a piped fragmented MP4 has no overall duration or index, so the
 // TV takes the first fragment for the whole stream and stalls. HLS carries the duration in its playlist, and the TV's
-// own player plays it, which is what lets Silo keep a copied Dolby Vision track marked as Dolby Vision.
+// own player plays it, which is what lets Silo keep a copied Dolby Vision track marked as Dolby Vision. The Prismatic
+// Engine on Fire TV doesn't stall, but takes the length from the first fragment too, so HLS is asked for there as well.
 // Tizen's AVPlay fails on HEVC copied into fMP4 HLS on several firmwares (2018 and 2019 sets above all), and its Jellyfin
 // profile sends H.264 and HEVC as TS for that reason, so Silo's HLS copies are asked for in MPEG-TS there too.
 // webOS (the element's audioTracks) and Tizen (AVPlay) put any audio track of the original file on themselves, so a
 // non-default track still direct plays. Without the claim Silo remuxes for it, and on webOS an AV1 file that can't go
-// in HLS is then transcoded. The Fire TV WebView has no audioTracks, and the Xbox has them only through the console
-// player, which its capabilities report.
-// Both TVs play a Dolby Vision profile 8 file without Dolby Vision as its HDR10 or HLG base layer, which their
-// profiles list as DOVIWithHDR10. Without the claim Silo removes the Dolby Vision in a remux, which also turns DTS-HD
-// audio into its DTS core. webOS before 25 plays no Dolby Vision file in MKV, base layer or not, and its profile lists
-// dvh1 for MKV only from 25 on, so there an MKV file keeps the remux.
+// in HLS is then transcoded. The Fire TV and Xbox WebViews have no audioTracks, only the players of their hosts, which
+// their capabilities report.
+// Both TVs and Fire TV play a Dolby Vision profile 8 file without Dolby Vision as its HDR10 or HLG base layer, which
+// their profiles list as DOVIWithHDR10. Without the claim Silo removes the Dolby Vision in a remux, which also turns
+// DTS-HD audio into its DTS core. webOS before 25 plays no Dolby Vision file in MKV, base layer or not, and its profile
+// lists dvh1 for MKV only from 25 on, so there an MKV file keeps the remux.
 const PLATFORM_TRAITS = {
 	webos: {playsProgressive: false, playsHlsNatively: true, selectsAnyAudioTrack: true, playsDolbyVision8BaseLayer: true, needsDvh1ForMkvDolbyVision: true},
-	tizen: {wantsMpegtsHlsCopies: true, selectsAnyAudioTrack: true, playsDolbyVision8BaseLayer: true}
+	tizen: {wantsMpegtsHlsCopies: true, selectsAnyAudioTrack: true, playsDolbyVision8BaseLayer: true},
+	vega: {playsDolbyVision8BaseLayer: true}
 };
 
 // Tizen before 6 can't play HEVC in fMP4 HLS, which is the only way Silo packages an HEVC encode.
@@ -52,11 +55,13 @@ export const siloTraitsFor = (platform, capabilities) => ({
 	...TRAITS,
 	...PLATFORM_TRAITS[platform],
 	...(platform === 'tizen' && capabilities?.tizenVersion < 6 ? {playsHevcFmp4Hls: false} : null),
-	...(typeof capabilities?.selectsAnyAudioTrack === 'boolean' ? {selectsAnyAudioTrack: capabilities.selectsAnyAudioTrack} : null)
+	...(typeof capabilities?.selectsAnyAudioTrack === 'boolean' ? {selectsAnyAudioTrack: capabilities.selectsAnyAudioTrack} : null),
+	...((platform === 'vega' && capabilities?.nativePlayer) || capabilities?.engine ? {playsProgressive: false} : null),
+	...(capabilities?.engine ? {playsDolbyVision8BaseLayer: true} : null)
 });
 
-// Only Tizen's and the Xbox's traits depend on the TV, and both keep their capabilities after the first read.
-const READS_CAPABILITIES = ['tizen', 'xbox'];
+// Only Tizen's, the Xbox's and Fire TV's traits depend on the TV, and all keep their capabilities after the first read.
+const READS_CAPABILITIES = ['tizen', 'xbox', 'vega'];
 
 export const siloNewUuid = () => {
 	const bytes = [];
@@ -296,14 +301,16 @@ export const siloCapabilitiesFromDeviceProfile = (deviceProfile = {}, traits = T
 			transformations: []
 		};
 	};
+	// Silo hands out a PGS track as a file only on this claim. Without it the track is burned in, which encodes the video.
+	const drawsPgs = profiles(deviceProfile.SubtitleProfiles).some((p) => p.Method === 'External' && isPgsSubtitleCodec(p.Format));
 	const sidecarSubtitles = {
-		embedded_text: false, sidecar_text: true, ass_styling: traits.drawsAssStyling, embedded_bitmap: false, sidecar_bitmap: false, font_attachments: false
+		embedded_text: false, sidecar_text: true, ass_styling: traits.drawsAssStyling, embedded_bitmap: drawsPgs, sidecar_bitmap: false, font_attachments: false
 	};
 	const originalSubtitles = {
 		embedded_text: traits.rendersEmbeddedSubtitles,
 		sidecar_text: true,
 		ass_styling: traits.drawsAssStyling,
-		embedded_bitmap: traits.rendersEmbeddedSubtitles,
+		embedded_bitmap: traits.rendersEmbeddedSubtitles || drawsPgs,
 		sidecar_bitmap: false,
 		font_attachments: traits.rendersEmbeddedSubtitles && traits.loadsFontAttachments
 	};
@@ -368,13 +375,13 @@ export const siloCapabilitiesFromDeviceProfile = (deviceProfile = {}, traits = T
 
 const NO_HDR = {hdr10: false, hdr10_plus: false, hlg: false, dolby_vision_profiles: []};
 
-// A TV app runs on the panel itself, so what the TV decodes is what it shows. A stick or a console drives a display it
-// can't see, so its HDR stays unknown and Silo maps HDR down for it.
-const SHOWS_ON_ITS_OWN_PANEL = ['webos', 'tizen'];
+// A TV app runs on the panel itself, so what the TV decodes is what it shows. The Fire TV shell reads what the TV it's
+// plugged into takes, and its profile lists only that. A console's HDR stays unknown here, and Silo maps HDR down for it.
+const KNOWS_ITS_DISPLAY = ['webos', 'tizen', 'vega'];
 
 const outputOf = (platform, capabilities) => {
 	const hdr = capabilities.clientCapabilities?.hdr_details;
-	if (!SHOWS_ON_ITS_OWN_PANEL.includes(platform) || !hdr) return {hdr_details: NO_HDR, display: {hdr_evidence: 'unknown'}};
+	if (!KNOWS_ITS_DISPLAY.includes(platform) || !hdr) return {hdr_details: NO_HDR, display: {hdr_evidence: 'unknown'}};
 	return {hdr_details: hdr, display: {hdr_evidence: 'exact', hdr_types: hdr}};
 };
 
@@ -447,7 +454,7 @@ const siloAuthorizeUrl = (url, baseUrl, accessToken, allMedia = true) => {
 	return `${head}${head.includes('?') ? '&' : '?'}token=${encodeURIComponent(accessToken)}${tail}`;
 };
 
-const SIDECAR_FORMATS = [['.vtt', 'vtt'], ['.ass', 'ass'], ['.ssa', 'ssa'], ['.srt', 'srt']];
+const SIDECAR_FORMATS = [['.vtt', 'vtt'], ['.ass', 'ass'], ['.ssa', 'ssa'], ['.srt', 'srt'], ['.sup', 'sup']];
 const sidecarFormat = (url) => {
 	const path = String(url).split(/[?#]/)[0].toLowerCase();
 	const found = SIDECAR_FORMATS.find(([ext]) => path.endsWith(ext));
@@ -493,8 +500,9 @@ const siloPlanStreams = ({plan, source, baseUrl, accessToken}) => {
 		const format = sidecarFormat(entry.url);
 		if (!format) return;
 		const stream = streams.find((s) => s.Type === 'Subtitle' && s.Index === index);
-		if (!stream) return;
-		stream.DeliveryMethod = 'External';
+		if (!stream || stream.DeliveryMethod === 'Encode') return;
+		// Tizen's player puts a PGS track of the original file on itself, and the address is only its fallback.
+		if (format !== 'sup' || plan.delivery !== 'original_http') stream.DeliveryMethod = 'External';
 		stream.DeliveryUrl = siloAuthorizeUrl(siloPlanUrl(baseUrl, entry.url), baseUrl, accessToken);
 		stream.IsExternalUrl = true;
 		// The sidecar's own format is what the app parses, whatever the file holds.
@@ -733,6 +741,8 @@ export const createSiloPlayback = ({call, getBaseUrl, getUserId, getAccessToken,
 		return at < (await getStoredSubtitles(fileId)).length ? siloSubtitleOrder(source).length + at : null;
 	};
 
+	const contextOf = (capabilities) => siloPlaybackContext({platform, appVersion: getDeviceInfo().appVersion, capabilities});
+
 	const start = async (itemId, body, item, preview = false) => {
 		const profileId = getUserId();
 		if (!profileId) throw new Error('Silo playback needs the profile it plays as');
@@ -743,15 +753,16 @@ export const createSiloPlayback = ({call, getBaseUrl, getUserId, getAccessToken,
 			? siloTrackForStreamIndex(file.source, body.AudioStreamIndex) : null;
 		const subtitle = siloSubtitleCombinedIndex(file.source, body.SubtitleStreamIndex) ??
 			await storedCombinedIndex(file.source, file.fileId, body.SubtitleStreamIndex);
+		const capabilitiesOf = (deviceProfile, features) =>
+			siloCapabilitiesFromDeviceProfile(deviceProfile || {}, siloTraitsFor(platform, device), features, file.source?.Container);
 		const startBody = ({installationId, features}) => {
-			const caps = siloCapabilitiesFromDeviceProfile(body.DeviceProfile || {}, siloTraitsFor(platform, device), features, file.source?.Container);
+			const caps = capabilitiesOf(body.DeviceProfile, features);
 			// The player's fallback starts a new session with direct play off, after the original file failed to play
 			// here, and a setting can have it off for every title. The TV can also refuse the asked track from the
 			// file. Without this Silo plans the original file anyway.
 			if ((body.EnableDirectPlay === false || body.DirectPlayFailed === true || (body.AudioNotNative === true && body.AudioStreamIndex != null)) && caps.deliveries?.original_http) {
 				caps.deliveries.original_http = {...caps.deliveries.original_http, enabled: false};
 			}
-			const context = siloPlaybackContext({platform, appVersion: getDeviceInfo().appVersion, capabilities: caps});
 			return {
 				protocol_version: 3,
 				client_features: caps.clientFeatures,
@@ -764,7 +775,7 @@ export const createSiloPlayback = ({call, getBaseUrl, getUserId, getAccessToken,
 				subtitle_fidelity_preference: 'compatible',
 				metered: false,
 				client_capabilities: caps.clientCapabilities,
-				client_playback_context: context,
+				client_playback_context: contextOf(caps),
 				start_position: startSeconds(body.StartTimeTicks),
 				...(audioTrack && audioTrack.kind === 'audio' ? {audio_track_index: audioTrack.ordinal} : null),
 				...(subtitle != null ? {subtitle_track_index: subtitle} : null),
@@ -799,13 +810,14 @@ export const createSiloPlayback = ({call, getBaseUrl, getUserId, getAccessToken,
 			itemId,
 			plan,
 			startBody: sent,
+			capabilitiesOf: (deviceProfile) => capabilitiesOf(deviceProfile, server.features),
 			source: await sourceOfPlan(plan, itemId, file.fileId, file.source, file.sources),
 			sequence: 0,
 			stopId: siloNewUuid(),
 			ended: false,
 			planAttemptId: siloNewUuid(),
 			attemptedPlanKeys: [],
-			offOriginal: false,
+			offOriginal: sent.client_playback_context.deliveries.original_http.enabled === false,
 			recoveries: 0,
 			bandwidthCapKbps: sent.bandwidth_cap_kbps || null
 		};
@@ -892,17 +904,14 @@ export const createSiloPlayback = ({call, getBaseUrl, getUserId, getAccessToken,
 		// An original file that failed, or a track the TV refused from it, keeps Silo off the file for the rest of the
 		// session, as it does for a session started that way.
 		if ((failure && direct) || (body.AudioNotNative === true && body.AudioStreamIndex != null)) session.offOriginal = true;
-		const deliveries = first.client_playback_context?.deliveries;
-		const original = deliveries?.original_http;
+		// Each request has its own profile, which leaves out the codec of a track the player couldn't decode.
+		const caps = session.capabilitiesOf(body.DeviceProfile);
+		const original = caps.deliveries.original_http;
+		if (session.offOriginal) original.enabled = false;
 		// A failed original file can be a Dolby Vision base layer the TV did not show after all, so the claim goes.
-		const context = original && (session.offOriginal || session.recoveries > 0)
-			? {...first.client_playback_context, deliveries: {...deliveries, original_http: {
-				...original,
-				...(session.offOriginal ? {enabled: false} : null),
-				...(Array.isArray(original.validated_claims)
-					? {validated_claims: original.validated_claims.filter((c) => c !== SILO_CLAIM_DV8_BASE_LAYER)} : null)
-			}}}
-			: first.client_playback_context;
+		if (session.offOriginal || session.recoveries > 0) {
+			original.validated_claims = original.validated_claims.filter((c) => c !== SILO_CLAIM_DV8_BASE_LAYER);
+		}
 		const sent = {
 			protocol_version: 3,
 			client_features: first.client_features,
@@ -918,8 +927,8 @@ export const createSiloPlayback = ({call, getBaseUrl, getUserId, getAccessToken,
 			position_seconds: startSeconds(body.StartTimeTicks),
 			metered: first.metered || false,
 			selected_tracks: tracks,
-			client_capabilities: first.client_capabilities,
-			client_playback_context: context,
+			client_capabilities: caps.clientCapabilities,
+			client_playback_context: contextOf(caps),
 			installation_id: session.installationId,
 			...(failure ? {failure: {classification: 'playback_error'}} : null),
 			...(session.bandwidthCapKbps ? {bandwidth_cap_kbps: session.bandwidthCapKbps} : null)
@@ -946,6 +955,11 @@ export const createSiloPlayback = ({call, getBaseUrl, getUserId, getAccessToken,
 		session.source = await sourceOfPlan(next, session.itemId, session.source?.Id, session.source);
 		session.plan = next;
 		session.planAttemptId = siloNewUuid();
+		// Silo keeps the same stream when only a subtitle drawn here changed, and one that can't be seeked freely may
+		// not hold the place asked for. With the tracks settled, asking again starts a stream there.
+		if (trackChange && next.timeline?.can_seek_anywhere === false && next.stream?.url === plan.stream?.url) {
+			return replan(session, {...body, AudioStreamIndex: null, SubtitleStreamIndex: null});
+		}
 		// A lane given up on gets another try.
 		if (onSessionPlaying) onSessionPlaying(laneOf(session));
 		await freshenStreamAuth();

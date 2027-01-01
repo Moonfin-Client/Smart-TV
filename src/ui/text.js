@@ -2,12 +2,12 @@
 // string falls back to canvas text when it holds anything else (CJK, Cyrillic, Arabic...).
 // The atlas charset is MSDF_CHARS, also written to public/fonts/*.config.json by scripts/fonts.mjs.
 import { currentLocale } from '../services/i18n.js'
-import { theme } from './theme.js'
-import { getStore } from '../state/store.js'
+import { noteThemesChanged, theme } from './theme.js'
 
 import { MSDF_CHARS } from './msdfChars.js'
 import { MSDF_GAPS } from './msdfGaps.js'
 import { assetUrl } from '../utils/assetUrl.js'
+import { spacedLength } from './letterSpacing.js'
 
 // A plain object: Chrome 38's native Set won't take a string to iterate.
 const covered = {}
@@ -170,8 +170,7 @@ const loadThemeFace = (family) => {
   loadFace(family, `fonts/${THEME_TTF[family]}.ttf`).then(() => {
     themeFaces[family] = measureFaces[family].state
     // What laid out with estimates measures again.
-    const st = getStore()
-    if (st && themeFaces[family] === 'ready') st.settingsVersion = st.settingsVersion + 1
+    if (themeFaces[family] === 'ready') noteThemesChanged()
   })
 }
 
@@ -247,7 +246,7 @@ export const textWidth = (text, size, weight = 'regular') => {
   let w = str.length * size * 0.55
   if (measureCtx) {
     measureCtx.font = `${size}px measure-${family || weight}, sans-serif`
-    w = measureCtx.measureText(str).width + (family && !named ? themeSpacing() * str.length : 0)
+    w = measureCtx.measureText(str).width + (family && !named ? themeSpacing() * spacedLength(str) : 0)
   }
   widthCache.set(key, w)
   if (widthCache.size > 4000) widthCache.delete(widthCache.keys().next().value)

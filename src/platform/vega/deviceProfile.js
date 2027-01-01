@@ -1,7 +1,11 @@
 // The WebView answers canPlayType honestly for the codecs that matter here and the shell
-// reports the display, so nothing is read from OS version tables.
+// reports the display, so nothing is read from OS version tables. The Prismatic Engine uses
+// the same decoders as the WebView for the newer video codecs, and decodes the rest and all
+// sound itself.
+import {ENGINE_SUBTITLE_PROFILES, ENGINE_VIDEO_CODECS, engineDirectPlayProfiles} from '../engineFormats';
 import {bootData} from './bridge';
 import {modelFromUserAgent} from './deviceInfo';
+import {isNativePlayerEnabled, nativePlayerAvailable} from './nativeVideo';
 
 export const MAX_BITRATE = 120_000_000;
 
@@ -32,10 +36,15 @@ export const getDeviceCapabilities = async () => {
 	const hdr = display?.hdr || [];
 	const version = detectVegaVersion();
 	const model = modelFromUserAgent(navigator.userAgent);
+	const nativePlayer = isNativePlayerEnabled();
 
 	cachedCapabilities = {
 		modelName: model || 'Fire TV',
 		vegaVersionDisplay: version ? `Vega OS ${version}` : 'Vega OS',
+		nativePlayer,
+		nativePlayerAvailable: nativePlayerAvailable(),
+		// The WebView always plays a file's first audio track, and the engine any of them
+		selectsAnyAudioTrack: nativePlayer,
 
 		uhd: (display?.width || window.screen.width) >= 3840 || UHD_MODELS.includes(model),
 		uhd8K: false,
@@ -46,22 +55,22 @@ export const getDeviceCapabilities = async () => {
 		dolbyVision: false,
 
 		hevc: canPlay('video/mp4; codecs="hvc1.2.4.L153.B0"'),
-		av1: canPlay('video/mp4; codecs="av01.0.08M.08"'),
+		av1: nativePlayer || canPlay('video/mp4; codecs="av01.0.08M.08"'),
 		vp9: canPlay('video/mp4; codecs="vp09.02.10.10"'),
 
-		ac3: canPlay('audio/mp4; codecs="ac-3"'),
-		eac3: canPlay('audio/mp4; codecs="ec-3"'),
-		dts: canPlay('audio/mp4; codecs="dtsc"'),
+		ac3: nativePlayer || canPlay('audio/mp4; codecs="ac-3"'),
+		eac3: nativePlayer || canPlay('audio/mp4; codecs="ec-3"'),
+		dts: nativePlayer || canPlay('audio/mp4; codecs="dtsc"'),
 		flac: true,
 		opus: true,
 
 		// Chromium plays Matroska through its WebM demuxer but never says so in canPlayType
 		mkv: true,
 		webm: true,
-		// A TS file or live channel fails to open, so the server remuxes it to HLS
-		ts: false,
+		// The WebView fails to open a TS file or live channel, so the server remuxes it to HLS
+		ts: nativePlayer,
 
-		nativeHls: canPlay('application/vnd.apple.mpegurl'),
+		nativeHls: nativePlayer || canPlay('application/vnd.apple.mpegurl'),
 
 		// Remuxes play far past the HEVC rate Amazon lists, so Auto asks for as much as the profile
 		// takes and the server copies them instead of re-encoding.
@@ -100,6 +109,9 @@ const buildDirectPlayProfiles = (caps) => {
 	const audioCodecs = buildAudioCodecs(caps).join(',');
 	const tsAudioCodecs = ['aac', 'mp2', 'mp3'].concat(caps.ac3 ? ['ac3'] : [], caps.eac3 ? ['eac3'] : []).join(',');
 	const webmVideoCodecs = ['vp8'].concat(caps.vp9 ? ['vp9'] : [], caps.av1 ? ['av1'] : []).join(',');
+
+	// VC-1 is left to the server, since nobody has seen a stick keep up with it.
+	if (caps.nativePlayer) return engineDirectPlayProfiles([videoCodecs, webmVideoCodecs, ...ENGINE_VIDEO_CODECS]);
 
 	const profiles = [
 		{Container: 'webm', Type: 'Video', VideoCodec: webmVideoCodecs, AudioCodec: 'vorbis,opus'},
@@ -169,7 +181,7 @@ export const getJellyfinDeviceProfile = async () => {
 			Type: 'Video',
 			Codec: 'h264',
 			Conditions: [
-				{Condition: 'EqualsAny', Property: 'VideoProfile', Value: 'high|main|baseline|constrained baseline', IsRequired: false},
+				{Condition: 'EqualsAny', Property: 'VideoProfile', Value: `high|main|baseline|constrained baseline${caps.nativePlayer ? '|high 10' : ''}`, IsRequired: false},
 				{Condition: 'EqualsAny', Property: 'VideoRangeType', Value: 'SDR', IsRequired: false},
 				{Condition: 'LessThanEqual', Property: 'VideoLevel', Value: H264_LEVEL_CAPS[caps.modelName] || (caps.uhd ? '51' : '42'), IsRequired: false}
 			]
@@ -193,7 +205,7 @@ export const getJellyfinDeviceProfile = async () => {
 		},
 		{
 			Type: 'Video',
-			Codec: 'vp9',
+			Codec: caps.nativePlayer ? 'vp9,av1' : 'vp9',
 			Conditions: [
 				{Condition: 'EqualsAny', Property: 'VideoRangeType', Value: videoRangeTypes, IsRequired: false}
 			]
@@ -205,9 +217,16 @@ export const getJellyfinDeviceProfile = async () => {
 				{Condition: 'LessThanEqual', Property: 'AudioChannels', Value: '8', IsRequired: false}
 			]
 		},
-		// The WebView always plays a file's first audio track, so picking any other one has the
-		// server remux the stream with it.
-		{
+		caps.nativePlayer ? {
+			// The stick's decoder hands over an interlaced picture with its lines woven, so the
+			// server takes them apart
+			Type: 'Video',
+			Conditions: [
+				{Condition: 'NotEquals', Property: 'IsInterlaced', Value: 'true', IsRequired: false}
+			]
+		} : {
+			// The WebView always plays a file's first audio track, so picking any other one has the
+			// server remux the stream with it.
 			Type: 'VideoAudio',
 			Conditions: [
 				{Condition: 'Equals', Property: 'IsSecondaryAudio', Value: 'false', IsRequired: false}
@@ -224,7 +243,7 @@ export const getJellyfinDeviceProfile = async () => {
 		DirectPlayProfiles: buildDirectPlayProfiles(caps),
 		TranscodingProfiles: transcodingProfiles,
 		CodecProfiles: codecProfiles,
-		SubtitleProfiles: SUBTITLE_PROFILES,
+		SubtitleProfiles: caps.nativePlayer ? ENGINE_SUBTITLE_PROFILES : SUBTITLE_PROFILES,
 		ResponseProfiles: [
 			{Type: 'Video', Container: 'm4v', MimeType: 'video/mp4'},
 			{Type: 'Video', Container: 'mkv', MimeType: 'video/x-matroska'}

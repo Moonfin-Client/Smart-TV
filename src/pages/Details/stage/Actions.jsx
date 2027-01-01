@@ -6,6 +6,7 @@ import { hex } from '../../../ui/color.js'
 import { holdPress } from '../../../utils/longPress.js'
 import { pointerFocus } from '../../../app/pointer.js'
 import { theme } from '../../../ui/theme.js'
+import { useLit } from '../../../ui/components/previews/bleed.js'
 
 // The `stacked` and `centered` action rows, driven by actionRow(). Stacked is Stage's column under
 // the poster: the first button runs the full 388px and the rest sit under it as 86px circles.
@@ -53,7 +54,7 @@ export const layoutActions = (buttons, variant, w, leadW) => {
 
 export default function StyledActions(props) {
   const [cur, setCur] = createSignal(0)
-  const [focused, setFocused] = createSignal(false)
+  const [focused, setFocused] = createSignal(useLit())
   const buttons = () => props.buttons || []
   const t = () => props.tokens || { buttonFocused: '#fffffff2', onButtonFocused: '#0a0a12ff', focus: '#00a4dcff' }
   const stacked = () => props.variant === 'stacked'

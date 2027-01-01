@@ -237,7 +237,7 @@ const personHead = (comp, d) => {
   }
   const fav = Boolean(it.UserData && it.UserData.IsFavorite)
   // A person only Seerr knows isn't in the library to favorite
-  if (offersFavorite(true, d.server) && !isSeerrOnlyItem(it)) actionPill('favorite', 'icons/d/favorite.webp', fav ? $L('Favorited') : $L('Favorite'))
+  if (offersFavorite('Person', d.server) && !isSeerrOnlyItem(it)) actionPill('favorite', 'icons/d/favorite.webp', fav ? $L('Favorited') : $L('Favorite'))
   actionPill('personDisplay', 'icons/d/tune.webp', $L('Display'))
   y += 55
   const headerBottom = Math.max(PAD_TOP + 232, y)

@@ -6,6 +6,7 @@ import { RECORD_CHOICE, descriptionsDiffer, laterShowingWhen, recordPromptChanne
 import { LH, addText, popupModel, wrapLines } from './guideModels.js'
 import { ownerLineText, sharedCancelText, sharedDeleteText } from '../../../services/recordingOwners.js'
 import { theme } from '../../theme.js'
+import { spacedLength } from '../../letterSpacing.js'
 
 // Models for the Live TV popups, laid out by guideModels.popupModel.
 
@@ -232,7 +233,7 @@ export const recordPromptPopup = ({ programName, airing, suggestion, searchForCo
     const inX = 21.5
     const innerW = ctx.w - 43
     let cy = 18.5
-    const lw = textWidth(label, 19, 'bold') + label.length * 0.9
+    const lw = textWidth(label, 19, 'bold') + spacedLength(label) * 0.9
     ctx.texts.push({ k: `${k}l`, text: label, font: uiFont('bold'), size: 19, x: ctx.x + inX, y: ctx.top + top + cy + cssShift(19), lh: LH, w: lw + 2, color: muted })
     if (status) {
       const sx = ctx.x + inX + lw + 20

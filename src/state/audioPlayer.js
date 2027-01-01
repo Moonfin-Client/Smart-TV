@@ -1,7 +1,8 @@
-// The music player. One HTML5 audio element (both webOS and Tizen play it) walks a queue and
-// sends start, progress and stop reports through services/playback.js. Screens read the reactive
-// `audio` object, which is also set on the store's audio key once something plays.
+// The music player. One audio element walks a queue and sends start, progress and stop reports
+// through services/playback.js. Screens read the reactive `audio` object, which is also set on the
+// store's audio key once something plays.
 import $L from '../services/i18n.js'
+import { createSoundElement } from '../services/video.js'
 import { appState } from './reactive.js'
 import { getStore, toast } from './store.js'
 import * as settings from './settings.js'
@@ -151,9 +152,7 @@ const onError = () => {
 
 const element = () => {
   if (el) return el
-  el = document.createElement('audio')
-  el.style.display = 'none'
-  document.body.appendChild(el)
+  el = createSoundElement()
   el.addEventListener('play', onPlay)
   el.addEventListener('playing', () => {
     audio.loading = false
@@ -168,7 +167,17 @@ const element = () => {
   return el
 }
 
-const load = async (i, directRefused = false) => {
+// A seek made before the source loads is lost, so a queue that starts part way into its first
+// track seeks once the track's length is known.
+const seekWhenLoaded = (my, seconds) => {
+  const seekOnce = () => {
+    el.removeEventListener('loadedmetadata', seekOnce)
+    if (my === token) el.currentTime = seconds
+  }
+  el.addEventListener('loadedmetadata', seekOnce)
+}
+
+const load = async (i, directRefused = false, startSeconds = 0) => {
   const my = ++token
   const track = queue[i]
   cur = i
@@ -197,6 +206,7 @@ const load = async (i, directRefused = false) => {
     })
     if (my !== token) return
     element().src = info.url
+    if (startSeconds > 0) seekWhenLoaded(my, startSeconds)
     startPlay()
   } catch (e) {
     console.warn('[audio] could not start', track.Id, e)
@@ -244,7 +254,7 @@ const release = () => {
   audio.orderVersion = audio.orderVersion + 1
 }
 
-export const play = (tracks, startIndex = 0) => {
+export const play = (tracks, startIndex = 0, startTicks = 0) => {
   if (!tracks || !tracks.length) return
   attach()
   if (ours()) pb.reportStop(ticks())
@@ -254,7 +264,7 @@ export const play = (tracks, startIndex = 0) => {
   audio.repeat = 'off'
   cur = Math.max(0, Math.min(startIndex || 0, queue.length - 1))
   buildOrder()
-  load(cur)
+  load(cur, false, startTicks / TICKS)
 }
 
 export const toggleShuffle = () => {
@@ -310,3 +320,18 @@ export const stop = () => {
 
 // The element's own position, finer than audio.position's whole seconds, for lyric timing.
 export const currentTime = () => (el ? el.currentTime || 0 : 0)
+
+// What the TV's media keys and another client's remote reach while music plays.
+export const transport = {
+  pause: () => audio.playing && toggle(),
+  resume: () => !audio.playing && toggle(),
+  playPause: toggle,
+  stop: () => audio.active && stop(),
+  seek: (ticks) => seek(ticks / TICKS),
+  next,
+  previous,
+  rewind: () => seek(currentTime() - 10),
+  fastForward: () => seek(currentTime() + 10),
+  setRepeatMode: (mode) => (audio.repeat = mode),
+  setShuffle: (on) => audio.shuffle !== on && toggleShuffle(),
+}

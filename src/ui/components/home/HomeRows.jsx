@@ -1,5 +1,5 @@
 import { For, createEffect, createMemo, createSignal, on, onCleanup, onMount, untrack } from 'solid-js'
-import { Dynamic } from '@solidtv/solid'
+import { Dynamic, getRenderer } from '@solidtv/solid'
 import MediaRow from './MediaRow.jsx'
 import LibraryButtonRow from './LibraryButtonRow.jsx'
 import WatchPartyRow from './WatchPartyRow.jsx'
@@ -8,18 +8,23 @@ import TileRow from './TileRow.jsx'
 import WatchingNowRow from './WatchingNowRow.jsx'
 import { bandWindow } from './rowLayout.js'
 import { onScreen } from './onScreen.js'
+import { createPool } from '../../pool.js'
+import { onlyChanges } from '../../onlyChanges.js'
+import { afterDraw } from '../../afterDraw.js'
+import { afterHomeReady } from '../../../utils/homeReady.js'
 
 // Home's rows: the rows stacked in a band that clips at its top edge, with the focused row pinned
 // to that edge and a glide between rows. Up and Down move between rows here. Up from the first row,
 // and Left out of a row, go on to the page. The rows build a few at a time so a slow TV draws the
 // first ones sooner, and only the rows near the band exist, each coming back on the card it was
-// left on.
+// left on. A row of cards scrolled away hands its nodes to the next one coming in (pool.js).
 //
-// Props: `rows` (shaped, each with its `box` and its own `look`), `look` for the page, `band` ({ y, h, padTop, pin }, pin being how
-// far below the band's top a focused row rests), `firstMargin`, `preview`, `alpha`, `ref`. It calls
-// onRowFocus(card, rowKey, index, rowIndex), onRowSelect(card, rowKey, index), onRowSeeAll(row),
-// onRowLoadMore(rowKey), onCardPreview(rowKey, card, rect) and onRowsNear(rowIndex). Its node has
-// focusRow(i) and cur().
+// Props: `rows` (shaped, each with its `box` and its own `look`), `look` for the page, `band`
+// ({ y, h, padTop, pin }, pin being how far below the band's top a focused row rests), `firstMargin`,
+// `preview`, `alpha`, `ref`, and for a settings preview `lit` (the first row drawn as focused) and
+// `still` (it never moves, so no row or card is built ahead). It calls onRowFocus(card, rowKey, index,
+// rowIndex), onRowSelect(card, rowKey, index), onRowSeeAll(row), onRowLoadMore(rowKey),
+// onCardPreview(rowKey, card, rect) and onRowsNear(rowIndex). Its node has focusRow(i) and cur().
 
 const FIRST_ROWS = 3
 const ROW_MOUNT_GAP_MS = 50
@@ -28,6 +33,13 @@ const TAIL = 648
 // The placeholders breathe between 45 and 100 percent every 1.3 seconds, and hold still on the
 // lowest tier.
 const BREATHE_MS = 1300
+
+// Rows whose nodes can be handed on: rows of cards, to another with the same cards. The rest keep state
+// of their own, so each builds its own nodes.
+const sortOf = (r, look) => {
+  if (kindOf(r) !== MediaRow) return r.key
+  return (r.look || look).style === 'classic' || r.forceClassic ? 'classic cards' : 'modern cards'
+}
 
 const kindOf = (r) => {
   if (r.isPlaceholder) return PlaceholderRow
@@ -40,10 +52,12 @@ const kindOf = (r) => {
 
 export default function HomeRows(props) {
   const [cur, setCur] = createSignal(0)
-  const [mounted, setMounted] = createSignal(FIRST_ROWS)
+  // Three rows at once hold a slow TV for most of a second, and Settings has to answer keys meanwhile.
+  const [mounted, setMounted] = createSignal(props.still && props.look.tier === 'low' ? 1 : FIRST_ROWS)
   const [grown, setGrown] = createSignal({ key: '', h: 0 })
   const [dim, setDim] = createSignal(false)
   const [focused, setFocused] = createSignal(false)
+  const [started, setStarted] = createSignal(false)
   let root
   const nodes = {}
   // The card each row was left on, so a row built again comes back to it.
@@ -64,37 +78,64 @@ export default function HomeRows(props) {
     const last = placed()[placed().length - 1]
     return last ? last.y + last.box.h : 0
   }
-  const scrollY = createMemo(() => {
-    const r = placed()[cur()]
+  const scrollTo = (i) => {
+    const r = placed()[i]
     if (!r) return 0
     const max = Math.max(0, trackH() + TAIL - props.band.h)
     return Math.max(0, Math.min(r.y - props.band.pin, max))
-  })
-  // The rows near the band, by key, and each one's place.
-  const byKey = createMemo(() => {
-    const list = placed()
-    const [from, to] = bandWindow(list, scrollY(), props.band.h, cur())
+  }
+  const scrollY = createMemo(() => scrollTo(cur()))
+  const placeOf = createMemo(() => {
     const out = {}
-    const keys = []
-    for (let i = from; i < Math.min(to, list.length); i++) {
-      if (i >= mounted() && !list[i].row.isPlaceholder) continue
-      out[list[i].key] = list[i]
-      keys.push(list[i].key)
-    }
-    return { keys, out }
+    placed().forEach((r) => (out[r.key] = r))
+    return out
   })
-  const keys = createMemo(() => byKey().keys, undefined, { equals: (a, b) => a.join('\n') === b.join('\n') })
+  // The rows near the band, and once Home has started also what the next Down shows, so no press has
+  // a row to build. From the bar that Down opens the band to the bottom of the screen.
+  const near = createMemo(
+    () => {
+      const list = placed()
+      let [from, to] = bandWindow(list, scrollY(), props.band.h, cur(), props.still ? 0 : 1)
+      if (started()) {
+        const bottom = focused() ? scrollTo(Math.min(cur() + 1, list.length - 1)) + props.band.h : scrollY() + 1080
+        while (to < list.length && list[to].y < bottom) to++
+      }
+      const out = []
+      for (let i = from; i < Math.min(to, list.length); i++) {
+        if (i >= mounted() && !list[i].row.isPlaceholder) continue
+        out.push({ key: list[i].key, sort: sortOf(list[i].row, props.look) })
+      }
+      return out
+    },
+    undefined,
+    { equals: (a, b) => a.length === b.length && a.every((w, i) => w.key === b[i].key && w.sort === b[i].sort) },
+  )
+  const pool = createPool(
+    near,
+    (w) => {
+      const r = placeOf()[w.key]
+      return !!r && r.y < scrollY() + props.band.h && r.y + r.box.h > scrollY()
+    },
+    { keep: 2, spare: 1, held: (key) => key === focusedKey, gone: (key) => !placeOf()[key] },
+  )
+  const nodeOf = (key) => nodes[pool.idOf(key)]
   const breathing = createMemo(() => rows().some((r) => r.isPlaceholder) && props.look.tier !== 'low')
 
-  // Builds one more row every 50ms until all of them are in, while Home shows.
-  let mountTimer = null
+  // Builds one more row every 50ms until all of them are in, while Home shows. A preview draws each
+  // one first, so a key press gets in between them.
+  let stopMount = null
   const mountMore = () => {
-    if (mountTimer || mounted() >= rows().length) return
-    mountTimer = setTimeout(() => {
-      mountTimer = null
+    if (stopMount || mounted() >= rows().length) return
+    const next = () => {
+      stopMount = null
       if (onScreen(root)) setMounted(Math.min(rows().length, mounted() + 1))
       mountMore()
-    }, ROW_MOUNT_GAP_MS)
+    }
+    if (props.still) stopMount = afterDraw(getRenderer(), next)
+    else {
+      const timer = setTimeout(next, ROW_MOUNT_GAP_MS)
+      stopMount = () => clearTimeout(timer)
+    }
   }
   // Starts dim and rises, and only while placeholders show, so nothing changes on screen once the
   // rows are in.
@@ -114,9 +155,12 @@ export default function HomeRows(props) {
     breathTimer = setTimeout(step, 0)
   }
   createEffect(on(breathing, (on) => on && breathe()))
-  onMount(mountMore)
+  onMount(() => {
+    mountMore()
+    if (!props.still) afterHomeReady().then(() => setStarted(true))
+  })
   onCleanup(() => {
-    clearTimeout(mountTimer)
+    if (stopMount) stopMount()
     clearTimeout(breathTimer)
   })
 
@@ -137,9 +181,10 @@ export default function HomeRows(props) {
     if (mounted() < at + 3) setMounted(Math.min(list.length, at + 3))
     setCur(at)
     focusedKey = list[at].key
-    const node = nodes[focusedKey]
+    const node = nodeOf(focusedKey)
     if (node && !node.destroyed) node.setFocus()
-    else setTimeout(() => focusRow(), 0)
+    // A jump, or a press before the rows caught up with the last one.
+    else pool.fillThen(() => (nodeOf(focusedKey) ? focusRow() : setTimeout(() => focusRow(), 0)))
   }
 
   // Loads ahead the art of the card focus would land on in the rows above and below, or in the row it
@@ -147,11 +192,11 @@ export default function HomeRows(props) {
   // has its node.
   const [landing, setLanding] = createSignal([])
   createEffect(() => {
-    keys()
+    pool.ids()
     const at = focused() ? [focusableFrom(cur() - 1, -1), focusableFrom(cur() + 1, 1)] : [focusableFrom(cur(), 1)]
     const urls = []
     for (const i of at) {
-      const node = i >= 0 ? nodes[rows()[i].key] : null
+      const node = i >= 0 ? nodeOf(rows()[i].key) : null
       if (!node || !node.landingArt) continue
       for (const url of node.landingArt()) if (urls.indexOf(url) < 0) urls.push(url)
     }
@@ -194,7 +239,7 @@ export default function HomeRows(props) {
         card &&
           (() => {
             const r = rect()
-            const row = byKey().out[key]
+            const row = placeOf()[key]
             return { x: r.x, y: props.band.y + (row ? row.y : 0) - scrollY() + r.y, w: r.w, h: r.h, r: r.r }
           }),
       )
@@ -246,30 +291,27 @@ export default function HomeRows(props) {
         height={trackH() + TAIL + 1080}
         transition={{ y: { duration: 220, easing: 'cubic-bezier(0.33, 1, 0.68, 1)' } }}
       >
-        <For each={keys()}>
-          {(k) => {
-            // A row on its way out keeps its last place. Memos, so a move doesn't update every card of
-            // every row on screen.
-            const at = createMemo((last) => byKey().out[k] || last)
-            const row = createMemo(() => at().row)
-            // A row windowed out lets go of its node, unless the row built again under its key has
-            // already set its own.
-            let mine = null
-            onCleanup(() => {
-              if (nodes[k] === mine) delete nodes[k]
-            })
+        <For each={pool.ids()}>
+          {(id) => {
+            // A row on its way out keeps its last place.
+            const at = createMemo((last) => placeOf()[(pool.slot(id) || {}).key] || last)
+            const row = onlyChanges(() => at().row)
+            onCleanup(() => delete nodes[id])
             return (
               <Dynamic
                 component={kindOf(row())}
-                ref={(n) => (nodes[k] = mine = n)}
+                ref={(n) => (nodes[id] = n)}
                 y={at().y}
+                zIndex={at().i}
                 row={row()}
                 box={row().box}
                 look={row().look || props.look}
                 leftNav={props.look.left}
                 preview={props.preview}
+                still={props.still}
                 dim={dim()}
-                startIndex={rowCur[k] || 0}
+                lit={!!props.lit && at().i === 0}
+                startIndex={rowCur[row().key] || 0}
                 onRowFocus={hand.onRowFocus}
                 onRowSelect={hand.onRowSelect}
                 onRowSeeAll={hand.onRowSeeAll}
@@ -277,7 +319,7 @@ export default function HomeRows(props) {
                 onRowCur={hand.onRowCur}
                 onRowGrow={hand.onRowGrow}
                 onCardPreview={hand.onCardPreview}
-                onPointerRow={() => focusRow(rows().findIndex((r) => r.key === k))}
+                onPointerRow={() => focusRow(rows().findIndex((r) => r.key === row().key))}
               />
             )
           }}

@@ -13,8 +13,8 @@ const PULSE = { duration: 2000, easing: 'ease-in-out' }
 // moon going through its phases) with its label under it in pulsing gradient capitals, placed where
 // the settings say or bouncing around the screen, over the whole screen dimmed to 45% black when
 // `dimmed`. The Player shows it dimmed while a stream loads, and not dimmed while one buffers or
-// reconnects. Mount it only while it shows. `prefs` stands in for the saved settings, for the
-// settings preview.
+// reconnects. Mount it only while it shows. `mustSay` shows the label even with labels turned off.
+// `prefs` stands in for the saved settings, for the settings preview.
 export default function LoadingAnimation(props) {
   const s = props.prefs || settings.all()
   const image = s.loadingAnimationImage || 'moonfinLogo'
@@ -40,7 +40,7 @@ export default function LoadingAnimation(props) {
   let wait = null
   const timers = []
 
-  const text = () => (showText && props.label ? String(props.label).trim().toUpperCase() : '')
+  const text = () => ((showText || props.mustSay) && props.label ? String(props.label).trim().toUpperCase() : '')
 
   // The overlay's column: the image on top, the label under it, both centered on the wider one.
   const box = createMemo(() => {

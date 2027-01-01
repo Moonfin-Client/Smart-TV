@@ -1,5 +1,6 @@
 // Kept apart from bookGrid.js so its checks run without the app's settings.
 import { textReady, textWidth as measured } from '../../text.js'
+import { spacedLength } from '../../letterSpacing.js'
 
 // Resolves once real widths are in. A theme's own face (Neon Pulse, 8-bit Hero) only starts loading
 // the first time it's measured and answers the 0.55em estimate until then, which for 'MW' at 100px
@@ -22,7 +23,7 @@ export const measureReady = () =>
 
 export const textWidth = (text, size, weight = 'regular', spacing = 0) => {
   const str = String(text == null ? '' : text)
-  return measured(str, size, weight) + spacing * str.length
+  return measured(str, size, weight) + spacing * spacedLength(str)
 }
 
 // A line cut short with an ellipsis, character by character.

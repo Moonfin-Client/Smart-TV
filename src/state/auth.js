@@ -141,7 +141,8 @@ export const hydrateStartupThemes = async (settings) => {
 }
 
 // Restores the saved session, the active account or a pinned one, unless auto login is off.
-export const restore = async () => {
+// `readSignInAhead` sends what signing in will read along with the user's own read.
+export const restore = async (readSignInAhead) => {
   await initStorage()
   await jellyfinApi.initDeviceId()
   const servers = await loadServers()
@@ -150,12 +151,21 @@ export const restore = async () => {
   if (!target) return false
   if (target !== servers.active) await multiServerManager.setActiveServer(target.serverId, target.userId)
   target = { ...target, url: await addressFor(target) }
-  target.serverType = await multiServerManager.checkServerType(target.serverId, target.url, target.serverType || 'jellyfin')
-  jellyfinApi.setServer(target.url)
-  jellyfinApi.setServerType(target.serverType || 'jellyfin')
-  jellyfinApi.setAuth(target.userId, target.accessToken)
+  const stored = target.serverType || 'jellyfin'
+  const signIn = (type) => {
+    jellyfinApi.setServer(target.url)
+    jellyfinApi.setServerType(type)
+    jellyfinApi.setAuth(target.userId, target.accessToken)
+    if (readSignInAhead) readSignInAhead()
+    return jellyfinApi.api.getUserConfiguration()
+  }
+  // The user is read while the server says what it is, which changes only when it was switched
+  // between Jellyfin and Emby. Then it's read again.
+  const first = signIn(stored)
+  first.catch(() => {})
+  target.serverType = await multiServerManager.checkServerType(target.serverId, target.url, stored)
   try {
-    const user = await jellyfinApi.api.getUserConfiguration()
+    const user = await (target.serverType === stored ? first : first.catch(() => null).then(() => signIn(target.serverType)))
     setSignedIn({ url: target.url, name: target.name, type: target.serverType, user })
     return true
   } catch (e) {
@@ -168,8 +178,8 @@ export const restore = async () => {
 // Boot starts the restore before it builds the app, so the server answers while the screen is being
 // made.
 let restoring = null
-export const startRestore = () => {
-  restoring = restore()
+export const startRestore = (readSignInAhead) => {
+  restoring = restore(readSignInAhead)
   // The startup page handles a failure, which can come before that page is listening.
   restoring.catch(() => {})
 }

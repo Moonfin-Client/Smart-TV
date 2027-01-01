@@ -2,6 +2,8 @@ import { For, createMemo } from 'solid-js'
 import { cssShift, fontFor, textWidth, uiFont } from '../../text.js'
 import { hex } from '../../color.js'
 import { COVER } from './kit.js'
+import { bled, useBleed } from './bleed.js'
+import { Ground } from './Scenery.jsx'
 
 // The Search scene: search with its keyboard open, drawn the way the chosen Keyboard Style sits on
 // screen, on the design screen.
@@ -19,6 +21,7 @@ const LOOKS = {
 }
 
 export default function KeyboardPreview(props) {
+  const bleed = useBleed()
   const regular = uiFont()
   const medium = uiFont('medium')
   const look = () => LOOKS[props.s.keyboardStyle] || LOOKS.docked
@@ -60,8 +63,15 @@ export default function KeyboardPreview(props) {
       typedX: pl + 4, typedY: pt + cssShift(24), caretX: pl + 4 + textWidth(TYPED, 24, 'medium'), typed: l.typed ? 1 : 0,
     }
   })
+  // The keyboard's own fill, from its box: one docked on the screen's edges runs on to the display's.
+  const panel = () => {
+    const { x, y, w, h } = board()
+    const out = bled(bleed(), { x, y, w, h })
+    return { x: out.x - x, w: out.w, h: out.h }
+  }
   return (
-    <view width={960} height={540} color={props.t.background}>
+    <view width={960} height={540}>
+      <Ground color={props.t.background} />
       <view alpha={field().on} x={field().x} y={28} width={field().w || 1} height={44} borderRadius={22} color={props.t.onSurfaceA(0.1)}>
         <view x={16} y={11} width={22} height={22} src="icons/preview/search.webp" color={props.t.onSurfaceA(0.7)} />
         <text fontFamily={regular} fontSize={17} lineHeight={33} x={48} y={7} color={props.t.onSurface}>
@@ -81,9 +91,10 @@ export default function KeyboardPreview(props) {
           )}
         </For>
       </view>
-      <view x={board().x} y={board().y} width={board().w} height={board().h} borderRadius={board().r} color={board().fill}>
+      <view x={board().x} y={board().y} width={board().w} height={board().h}>
+        <view x={panel().x} width={panel().w} height={panel().h} borderRadius={board().r} color={board().fill} />
         <view alpha={board().border ? 1 : 0} width={board().w} height={board().h} borderRadius={board().r} color="#00000000" border={{ width: 1, color: hex(board().border || '#00000000') }} />
-        <view alpha={board().top1 ? 1 : 0} width={board().w} height={1} color={board().top1 || '#00000000'} />
+        <view alpha={board().top1 ? 1 : 0} x={panel().x} width={panel().w} height={1} color={board().top1 || '#00000000'} />
         <view alpha={board().typed}>
           <text fontFamily={medium} fontSize={24} lineHeight={33} x={board().typedX} y={board().typedY} color="#ffffffff">
             {TYPED}

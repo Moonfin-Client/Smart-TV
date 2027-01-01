@@ -1,9 +1,10 @@
 // What the player does when playback fails. The answer is a step for the player to run and the
 // message to show if it comes to that. Messages are English keys for $L().
 //
-// Steps: 'reconnect' (a Silo stream that played reopens where it was), 'ignore', 'recover' (live
-// recovery), 'skip' (a broken pre-roll goes on to the next item), 'reopen' (Tizen: a stream that
-// ran opens again as it was), 'transcode' (tier 1), 'h264' (tiers 2 and 3, hls.js with H.264), 'fail'.
+// Steps: 'reconnect' (a stream that played reopens where it was), 'ignore', 'recover' (live
+// recovery, with what asked for it), 'skip' (a broken pre-roll goes on to the next item), 'reopen'
+// (Tizen: a stream that ran opens again as it was), 'transcode' (tier 1), 'h264' (tiers 2 and 3,
+// hls.js with H.264), 'fail'.
 
 const TIZEN_FAILED = 'Playback failed. The file format may not be supported.'
 
@@ -37,6 +38,8 @@ export const errorStep = (c) => {
   // opened holds nothing back.
   const paused = c.paused || (!c.isLive && c.elementPaused)
   if (paused && !startFailure && c.readyState) return { step: 'ignore' }
+  // Another stream, tuning again or the next item would wait on the same device.
+  if (c.soundStopped) return { step: 'fail', message: "The sound device isn't responding. Check your speakers, headphones or TV." }
   if (c.liveEngaged) return { step: 'recover' }
   if (c.skipTo) return { step: 'skip' }
   if (c.audioOnly) return { step: 'fail', message: 'Audio playback failed for this track on this device.' }
@@ -50,5 +53,7 @@ export const errorStep = (c) => {
       plain: message,
     }
   }
+  // A channel the server couldn't start often starts on the next try.
+  if (c.isLive) return { step: 'recover', trigger: 'start-error' }
   return { step: 'fail', message }
 }

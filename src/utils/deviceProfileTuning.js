@@ -38,7 +38,7 @@ const ASS_FORMATS = ['ass', 'ssa'];
 const PGS_FORMATS = ['pgs', 'pgssub'];
 
 // The name a picked codec is stored under, for every label a profile or a stream gives it.
-const transcodableAudioCodecOf = (codec) => {
+export const transcodableAudioCodecOf = (codec) => {
 	const name = String(codec || '').trim().toLowerCase();
 	if (name === 'aac_latm') return 'aac';
 	if (name === 'dca' || name === 'dtshd' || name === 'dts-hd') return 'dts';

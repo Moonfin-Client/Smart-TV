@@ -1,7 +1,7 @@
 // node src/ui/components/modals/itemMenuActions.check.mjs
 import assert from 'node:assert/strict'
 
-const { itemMenuActions } = await import('./itemMenuActions.js')
+const { itemMenuActions, mayManageCollections } = await import('./itemMenuActions.js')
 
 const hides = (item, opts) => itemMenuActions(item, opts).some((a) => a.id === 'hideContinueWatching')
 const rewatch = { Id: 'e1', Type: 'Episode', SeriesId: 's1', UserData: { Played: true, PlaybackPositionTicks: 5 } }
@@ -45,5 +45,19 @@ assert.deepEqual(goTo({ ...rewatch, SeriesId: null, SeasonId: 'n1' }), ['goToSea
 // The page on screen isn't offered again.
 assert.deepEqual(goTo({ ...rewatch, SeasonId: 'n1' }, { onScreen: '/details/n1' }), ['goToSeries'])
 assert.deepEqual(goTo({ ...rewatch, SeasonId: 'n1' }, { onScreen: '/details/s1' }), ['goToSeason'])
+
+// A server with no playlists, or no favorites for the item, drops the entry.
+assert.equal(has(rewatch, 'addToPlaylist'), true)
+assert.equal(has(rewatch, 'addToPlaylist', { hasPlaylists: false }), false)
+assert.equal(has(rewatch, 'favorite'), true)
+assert.equal(has(rewatch, 'favorite', { canFavorite: false }), false)
+
+// Jellyfin and Plex ask for the collection permission, and only on the signed-in server.
+assert.equal(mayManageCollections('jellyfin', true, { Policy: {} }), false)
+assert.equal(mayManageCollections('plex', true, null), false)
+assert.equal(mayManageCollections('jellyfin', true, { Policy: { EnableCollectionManagement: true } }), true)
+assert.equal(mayManageCollections('jellyfin', true, { Policy: { IsAdministrator: true } }), true)
+assert.equal(mayManageCollections('jellyfin', false, { Policy: {} }), true)
+assert.equal(mayManageCollections('emby', true, { Policy: {} }), true)
 
 console.log('itemMenuActions ok')

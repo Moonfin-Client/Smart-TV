@@ -1,5 +1,5 @@
 import $L from '../../../services/i18n.js'
-import { For, Show, batch, createEffect, createMemo, createSelector, createSignal, on, onCleanup, untrack } from 'solid-js'
+import { For, Show, batch, createComputed, createEffect, createMemo, createSelector, createSignal, on, onCleanup, untrack } from 'solid-js'
 import ModernCard from './ModernCard.jsx'
 import ClassicCard from './ClassicCard.jsx'
 import CarouselPanel, { panelBackdrop } from './CarouselPanel.jsx'
@@ -8,7 +8,7 @@ import { focusArt, preloadUrls } from './artPreload.js'
 import { laneWindow } from './rowLayout.js'
 import { isMdblistEnabled } from '../../../services/mdblistApi.js'
 import { nearRowEnd } from '../../../utils/rowPaging.js'
-import * as settings from '../../../state/settings.js'
+import { useTried } from '../previews/tried.js'
 import { cssShift, fontFor, uiFont } from '../../text.js'
 import { hex } from '../../color.js'
 import { glowShadow } from '../../theme.js'
@@ -19,20 +19,23 @@ import { afterDraw } from '../../afterDraw.js'
 import { getRenderer } from '@solidtv/solid'
 import { pointerFocus } from '../../../app/pointer.js'
 import { clampIndex } from '../../../utils/profileCarousel.js'
+import { createPool } from '../../pool.js'
+import { onlyChanges } from '../../onlyChanges.js'
 
 // One of Home's rows in the Classic, Modern or Carousel look. The row owns Left, Right and Enter.
 // Up and Down go to the page. The focused card parks at the row's leading edge, grows to its wide
 // art once that has loaded, and in a Carousel row its title fills the panel under the cards. A row
 // out of focus keeps its place and shows every card at rest. Only the cards near the screen exist,
-// so a row of forty keeps a dozen alive.
+// so a row of forty keeps a dozen alive, and a card scrolled away is refilled with the one coming in
+// (pool.js). Given another row, it starts over as that one and keeps its nodes.
 //
 // Props: `row` (a shaped row with `cards` and `seeAll`), `box` (rowLayout.rowBox), `look`, `leftNav`,
-// `preview` (the 'rowKey|cardKey' whose preview plays), `startIndex`, `x`, `y`, `ref`. It calls
-// onRowFocus(card, rowKey, index) once focus has rested on a card for 50ms, onRowSelect(card,
-// rowKey, index) on Enter, onRowSeeAll(row), onRowLoadMore(rowKey) near the end, onRowGrow(rowKey,
-// h) as a grown Modern card's text outgrows the row, onRowCur(rowKey, index) on every move, and
-// onCardPreview(rowKey, card, rect) as focus settles (card null when it leaves). Its node has
-// focusIndex(i), cur() and landingArt().
+// `preview` (the 'rowKey|cardKey' whose preview plays), `lit`, `still` (it never slides), `startIndex`,
+// `x`, `y`, `ref`. It calls onRowFocus(card, rowKey, index) once focus has rested on a card for 50ms,
+// onRowSelect(card, rowKey, index) on Enter, onRowSeeAll(row), onRowLoadMore(rowKey) near the end,
+// onRowGrow(rowKey, h) as a grown Modern card's text outgrows the row, onRowCur(rowKey, index) on
+// every move, and onCardPreview(rowKey, card, rect) as focus settles (card null when it leaves). Its
+// node has focusIndex(i), cur() and landingArt().
 
 // How long a card waits for its wide art before it opens anyway.
 const ART_WAIT_MS = 300
@@ -68,11 +71,13 @@ export default function MediaRow(props) {
   // Whether focus left with the whole page (another page opened over it), so it comes back by Back.
   let leftWithPage = false
   const page = usePage()
-  onCleanup(() => {
+  const stopTimers = () => {
     clearTimeout(waitTimer)
     clearTimeout(noteTimer)
     if (reopen) reopen()
-  })
+    reopen = null
+  }
+  onCleanup(stopTimers)
 
   const L = () => props.look
   const cards = () => props.row.cards || []
@@ -115,10 +120,37 @@ export default function MediaRow(props) {
     const max = Math.max(0, L().pad * 2 + laneW() - L().viewW)
     return Math.min(onSeeAll() ? props.row.seeAll.x : c.x, max)
   })
-  const shown = createMemo(() => {
-    const [from, to] = laneWindow(cards(), scroll() - L().pad, scroll() - L().pad + L().viewW + extra(), MARGIN)
-    return cards().slice(from, to)
+  const laneFrom = () => scroll() - L().pad
+  const laneTo = () => laneFrom() + L().viewW + extra()
+  const range = createMemo(() => laneWindow(cards(), laneFrom(), laneTo(), props.still ? 0 : MARGIN), undefined, { equals: (a, b) => a[0] === b[0] && a[1] === b[1] })
+  const slotKey = (i) => props.row.key + '|' + i
+  const near = createMemo(() => {
+    const row = props.row.key
+    const out = []
+    for (let i = range()[0]; i < range()[1]; i++) out.push({ key: slotKey(i), sort: '', row, i })
+    return out
   })
+  const pool = createPool(
+    near,
+    (w) => {
+      const c = cards()[w.i]
+      return !!c && c.x <= laneTo() && c.x + c.w >= laneFrom()
+    },
+    { keep: 14 },
+  )
+  // What a slot draws. One left over from a row before this waits out of sight with its last card.
+  const draws = (id) => {
+    const own = onlyChanges(() => {
+      const s = pool.slot(id)
+      return (s && s.row === props.row.key && cards()[s.i]) || null
+    })
+    const card = createMemo((last) => own() || last)
+    return {
+      card,
+      x: () => (own() ? card().x + (card().idx > cur() ? extra() : 0) : -9999),
+      on: () => !!own() && isCur(card().idx) && focused(),
+    }
+  }
   // A focused banner's zoom reaches past the lead, so the clip opens that far while the row has focus.
   const room = () => {
     const c = card()
@@ -155,7 +187,8 @@ export default function MediaRow(props) {
     const c = card()
     return c && c.focusLines ? c.h + 8 + L().modernCardTitle * 1.2 + c.focusLines.length * 26 : 0
   }
-  const mdb = createMemo(() => isMdblistEnabled(settings.all(), 'homeRows'))
+  const tried = useTried()
+  const mdb = createMemo(() => isMdblistEnabled(tried.all(), 'homeRows'))
   const titleFont = () => uiFont('bold')
   const subtitleFont = () => fontFor(props.row.subtitle || '', 'bold')
   const seeAllText = $L('See All').toUpperCase()
@@ -169,22 +202,26 @@ export default function MediaRow(props) {
   createEffect(on(grow, (h) => props.onRowGrow && props.onRowGrow(props.row.key, h), { defer: true }))
 
   // With the cards animating, the panel cross fades from the title it showed to the next on the same
-  // timing. Otherwise one panel takes each title in place. Each title gets a panel of its own, keyed
-  // by the item's id.
+  // timing. Otherwise one panel takes each title in place. Each title gets a panel of its own, unless
+  // the whole row changed.
   const panelItem = () => (card() ? card().raw : null)
   const [panelA, setPanelA] = createSignal(untrack(panelItem))
   const [panelB, setPanelB] = createSignal(null)
   const [front, setFront] = createSignal('a')
+  const turns = { a: 0, b: 0 }
+  let panelRow = untrack(() => props.row.key)
   createEffect(
     on(
       panelItem,
       (item) => {
+        const sameRow = panelRow === props.row.key
+        panelRow = props.row.key
         if (!L().openMs) return
         const shown = front() === 'a' ? panelA() : panelB()
-        if (shown && item && shown.Id === item.Id) (front() === 'a' ? setPanelA : setPanelB)(item)
+        if (!sameRow || (shown && item && shown.Id === item.Id)) (front() === 'a' ? setPanelA : setPanelB)(item)
         else if (!shown) setPanelA(item)
-        else if (front() === 'a') batch(() => (setPanelB(item), setFront('b')))
-        else batch(() => (setPanelA(item), setFront('a')))
+        else if (front() === 'a') turns.b++, batch(() => (setPanelB(item), setFront('b')))
+        else turns.a++, batch(() => (setPanelA(item), setFront('a')))
       },
       { defer: true },
     ),
@@ -192,10 +229,9 @@ export default function MediaRow(props) {
   const panels = createMemo(() => {
     if (!carousel()) return {}
     if (!L().openMs) return { a: { item: panelItem(), on: true } }
-    const keyOf = (it, slot) => slot + (it ? it.Id : '')
     return {
-      [keyOf(panelA(), 'a')]: { item: panelA(), on: front() === 'a' },
-      [keyOf(panelB(), 'b')]: { item: panelB(), on: front() === 'b' },
+      ['a' + turns.a]: { item: panelA(), on: front() === 'a' },
+      ['b' + turns.b]: { item: panelB(), on: front() === 'b' },
     }
   })
   const panelKeys = createMemo(() => Object.keys(panels()), undefined, { equals: (a, b) => a.join() === b.join() })
@@ -207,6 +243,22 @@ export default function MediaRow(props) {
       (list) => {
         if (cur() >= count()) setCur(Math.max(0, list.length - 1))
         if (landing() >= list.length) setLanding(Math.max(0, list.length - 1))
+      },
+      { defer: true },
+    ),
+  )
+
+  // Another row came in while this one was out of sight, so it starts over on that row's card.
+  createComputed(
+    on(
+      () => props.row.key,
+      () => {
+        stopTimers()
+        leftWithPage = false
+        dir = 1
+        const at = Math.max(0, props.startIndex || 0)
+        batch(() => (setCur(at), setLanding(at), setOpen(false)))
+        pool.fill()
       },
       { defer: true },
     ),
@@ -292,11 +344,14 @@ export default function MediaRow(props) {
     if (props.onCardPreview) props.onCardPreview(props.row.key, null)
   }
 
+  // A preview shows the row the way it looks with the remote on it, without holding the focus.
+  createEffect(on(() => (props.lit ? props.row.key : ''), (key, was) => (key || was) && onFocusChanged(!!key)))
+
   // The Magic Remote's cursor rings a card, and a click focuses it and presses it (app/pointer.js).
   // Focus doesn't follow the cursor, since the row slides to the focused card. onPointerRow lets the
   // rows around this one focus it in their own way.
   let self
-  const pick = (i) => () => {
+  const pick = (i) => {
     pointerFocus(self)
     if (props.onPointerRow) props.onPointerRow()
     move(i)
@@ -322,7 +377,7 @@ export default function MediaRow(props) {
       y={props.y || 0}
       width={1920}
       height={props.box.h}
-      focusTarget={() => (classic() ? cardNodes[cur()] : ring)}
+      focusTarget={() => (classic() ? cardNodes[pool.idOf(slotKey(cur()))] : ring)}
       onFocusChanged={onFocusChanged}
       onLeft={() => {
         if (cur() > 0) move(cur() - 1)
@@ -375,23 +430,23 @@ export default function MediaRow(props) {
           >
             <view width={spanW()} height={spanH()}>
               <Show when={!classic()}>
-                <For each={shown()}>
-                  {(c) => {
-                    const mine = () => isCur(c.idx) && focused()
+                <For each={pool.ids()}>
+                  {(id) => {
+                    const { card, x, on } = draws(id)
                     return (
                       <ModernCard
-                        card={c}
-                        x={c.x + (c.idx > cur() ? extra() : 0)}
-                        w={mine() && extra() > 0 ? c.ew : c.w}
-                        focused={mine()}
-                        open={mine() && open()}
+                        card={card()}
+                        x={x()}
+                        w={on() && extra() > 0 ? card().ew : card().w}
+                        focused={on()}
+                        open={on() && open()}
                         look={L()}
                         carousel={carousel()}
                         dw={detailsW()}
                         rh={ratingsH()}
-                        vid={c.key === playing()}
+                        vid={card().key === playing()}
                         onArtIn={onArtIn}
-                        onPointerClick={pick(c.idx)}
+                        onPointerClick={() => pick(card().idx)}
                       />
                     )
                   }}
@@ -400,18 +455,22 @@ export default function MediaRow(props) {
             </view>
             <view width={spanW()} height={spanH()}>
               <Show when={classic()}>
-                <For each={shown()}>
-                  {(c) => (
-                    <ClassicCard
-                      ref={(n) => (cardNodes[c.idx] = n)}
-                      card={c}
-                      x={c.x}
-                      focused={isCur(c.idx) && focused()}
-                      look={L()}
-                      vid={c.key === playing()}
-                      onPointerClick={pick(c.idx)}
-                    />
-                  )}
+                <For each={pool.ids()}>
+                  {(id) => {
+                    const { card, x, on } = draws(id)
+                    onCleanup(() => delete cardNodes[id])
+                    return (
+                      <ClassicCard
+                        ref={(n) => (cardNodes[id] = n)}
+                        card={card()}
+                        x={x()}
+                        focused={on()}
+                        look={L()}
+                        vid={card().key === playing()}
+                        onPointerClick={() => pick(card().idx)}
+                      />
+                    )
+                  }}
                 </For>
               </Show>
             </view>
@@ -425,7 +484,7 @@ export default function MediaRow(props) {
                   color={L().os08}
                   border={{ width: 3, color: saOn() ? hex(L().focus) : 0 }}
                   pointerRing
-                  onPointerClick={pick(cards().length)}
+                  onPointerClick={() => pick(cards().length)}
                 >
                   <view
                     x={(sa().w - 53.4) / 2}
@@ -498,7 +557,7 @@ export default function MediaRow(props) {
       <view>
         <For each={panelKeys()}>
           {(k) => {
-            const p = () => panels()[k] || { item: null, on: false }
+            const p = createMemo((last) => panels()[k] || last)
             return (
               <CarouselPanel
                 x={L().inset}

@@ -29,7 +29,7 @@ import {
   homeRowsToRowOrder,
   homeRowsToSections,
 } from '../utils/homeLayout.js'
-import { decodeRowTypes, encodeRowTypes, readRowTypes, withServerFields } from '../utils/homeRowTypes.js'
+import { decodeRowTypes, encodeRowTypes, readRowTypes, withRowTypesPatch, withServerFields } from '../utils/homeRowTypes.js'
 import * as settings from './settings.js'
 import { SETUP_QUESTION_KEYS, noteAnsweredSettings } from '../utils/setupWizardGate.js'
 import { POSITION_LAYOUT, SIZE_LAYOUT, SPEED_MULTIPLIER } from '../ui/components/shell/loading/layout.js'
@@ -663,7 +663,10 @@ const pullFromServer = async (serverUrl, token) => {
     const detailScreenStyle = normalizeDetailScreenStyle('detailScreenStyle' in patch ? patch.detailScreenStyle : prev.detailScreenStyle)
     if (detailScreenStyle !== prev.detailScreenStyle) patch.detailScreenStyle = detailScreenStyle
     else delete patch.detailScreenStyle
-    if (Object.keys(patch).length) settings.update(patch, { silent: true })
+    // An old row field can differ from the server's and still work out to the row types already here.
+    // Applying that would draw the whole app again at every launch for nothing.
+    const result = withRowTypesPatch(prev, patch)
+    if (Object.keys(result).some((key) => !sameSyncedValue(result[key], prev[key]))) settings.update(patch, { silent: true })
     findMissingTheme()
     return 'applied'
   } catch (e) {

@@ -25,6 +25,7 @@ assert.equal(web({ elementPaused: true, readyState: 2, startTimedOut: true }), '
 // Live recovery, the trailer skip and audio-only.
 assert.equal(web({ liveEngaged: true }), 'recover')
 assert.equal(web({ skipTo: 'feature' }), 'skip')
+for (const more of [{}, { liveEngaged: true }, { skipTo: 'feature' }, { audioOnly: true }]) assert.equal(web({ soundStopped: true, code: 3, ...more }), 'fail', 'the sound device stopped, not the stream')
 assert.deepEqual(errorStep({ tizen: false, audioOnly: true, playMethod: 'DirectPlay' }), { step: 'fail', message: 'Audio playback failed for this track on this device.' })
 // Tiers: direct to transcode, then hls.js H.264 (tier 2), one retry (tier 3), then the code's message.
 assert.deepEqual(errorStep({ tizen: false, code: 3, playMethod: 'DirectStream' }), {
@@ -43,6 +44,10 @@ assert.equal(t3.tier2, false)
 assert.equal(t3.message, 'Transcoding failed after retry. Try restarting the app.')
 assert.equal(web({ playMethod: 'Transcode', forceHlsJs: true, hlsRetries: 1 }), 'fail')
 assert.equal(web({ playMethod: 'Transcode', hlsSupported: false }), 'fail')
+// A channel whose converted stream never started goes to live recovery, once the tiers are used up.
+assert.deepEqual(errorStep({ isLive: true, playMethod: 'Transcode', triedTranscode: true, code: -1 }), { step: 'recover', trigger: 'start-error' })
+assert.equal(web({ isLive: true, playMethod: 'Transcode' }), 'h264')
+assert.equal(web({ isLive: true }), 'transcode')
 assert.equal(errorMessage(1), 'Playback was aborted.')
 assert.equal(errorMessage(2), 'A network error occurred. Check your connection.')
 assert.equal(errorMessage(9), 'An unknown playback error occurred.')

@@ -3,12 +3,14 @@ import { Dynamic } from '@solidtv/solid'
 import Card from './Card.jsx'
 import { CARD_SIZES } from '../models.js'
 import { moveIndex, scrollRowFor } from './library/tileGridMath.js'
-import { edgeOffset, windowOf } from './gridWindow.js'
+import { edgeOffset } from './gridWindow.js'
 import { tx } from '../fx.js'
+import { onlyChanges } from '../onlyChanges.js'
+import { createPool } from '../pool.js'
 import { pointerFocus } from '../../app/pointer.js'
 
-// A grid for long lists. Only the lines around the visible ones exist, and in tile mode their tiles
-// are keyed by slot, so scrolling a line re-fills the tiles that left rather than building new ones.
+// A grid for long lists. Only the lines around the visible ones exist, and scrolling a line refills the
+// tiles that left rather than building new ones (pool.js).
 // It calls onGridFocus(card, index), onGridSelect(card, index) and onGridEnd() on the holder, the
 // last when focus nears the end so it can load another page.
 // With `tile` (a component) the holder lays the grid out: `cols` columns (rows when `horizontal`)
@@ -49,32 +51,27 @@ export default function Grid(props) {
     return Math.floor(cur() / lanes()) * stepY()
   }
 
-  const win = createMemo(() => {
-    const n = lanes()
-    let from
-    let to
-    if (tile()) {
-      from = Math.max(0, first() - BEHIND) * n
-      to = (first() + seenLines() + 1) * n
-    } else {
-      const line = Math.floor(cur() / n)
-      from = Math.max(0, line - BEHIND) * n
-      to = Math.min(built(), (line + 3) * n)
-    }
-    const list = items()
-    const out = {}
-    const keys = []
-    windowOf({ count: list.length, lanes: n, from, to, pool: n * (seenLines() + 2), tile: tile() }).forEach((w) => {
-      const key = w.slot || list[w.i].key
-      keys.push(key)
-      out[key] = {
-        i: w.i,
-        x: props.horizontal ? w.line * stepX() : w.lane * stepX(),
-        y: props.horizontal ? w.lane * stepY() : w.line * stepY(),
-      }
-    })
-    return { keys, at: out }
+  const range = createMemo(
+    () => {
+      const n = lanes()
+      const line = tile() ? first() : Math.floor(cur() / n)
+      const to = tile() ? (line + seenLines() + 1) * n : Math.min(built(), (line + 3) * n)
+      return [Math.max(0, line - BEHIND) * n, Math.min(to, items().length)]
+    },
+    undefined,
+    { equals: (a, b) => a[0] === b[0] && a[1] === b[1] },
+  )
+  const near = createMemo(() => {
+    const out = []
+    for (let i = range()[0]; i < range()[1]; i++) out.push({ key: i, sort: '' })
+    return out
   })
+  const lineOf = (i) => Math.floor(i / lanes())
+  const pool = createPool(
+    near,
+    (w) => lineOf(w.key) * step() < offset() + room() && (lineOf(w.key) + 1) * step() > offset(),
+    { keep: lanes(), batch: lanes(), gone: (i) => i >= items().length },
+  )
 
   // Card mode builds its lines a few at a time between frames.
   let growTimer = null
@@ -201,23 +198,34 @@ export default function Grid(props) {
           y: { duration: tile() ? slide() : 260, easing: 'ease-out' },
         })}
       >
-        <For each={win().keys}>
-          {(key) => {
-            // Memos, so a scroll only updates the tiles it refills.
-            const at = createMemo((last) => win().at[key] || last, undefined, { equals: (a, b) => a.i === b.i && a.x === b.x && a.y === b.y })
-            const card = createMemo(() => items()[at().i])
+        <For each={pool.ids()}>
+          {(id) => {
+            const at = onlyChanges((last) => {
+              const s = pool.slot(id)
+              return s && s.key < items().length ? s.key : last
+            })
+            const card = onlyChanges((last) => (at() < items().length ? items()[at()] : last))
+            const line = () => lineOf(at())
+            const lane = () => at() % lanes()
             // A tile lays out its own art inside the cell, so it takes the pointer itself
             // (onPointerClick) and rings its art; the cell's box would ring the wrong size.
             return (
-              <view x={at().x} y={at().y} width={size().w} height={size().h} pointerRing={!tile()} onPointerClick={tile() ? undefined : () => pick(at().i)}>
+              <view
+                x={(props.horizontal ? line() : lane()) * stepX()}
+                y={(props.horizontal ? lane() : line()) * stepY()}
+                width={size().w}
+                height={size().h}
+                pointerRing={!tile()}
+                onPointerClick={tile() ? undefined : () => pick(at())}
+              >
                 <Dynamic
                   component={props.tile || Card}
                   card={card()}
                   w={size().w}
                   h={size().h}
                   opts={props.opts}
-                  onPointerClick={tile() ? () => pick(at().i) : undefined}
-                  focused={(focused() && isCur(at().i)) || (!!props.held && at().i === 0)}
+                  onPointerClick={tile() ? () => pick(at()) : undefined}
+                  focused={(focused() && isCur(at())) || (!!props.held && at() === 0)}
                 />
               </view>
             )

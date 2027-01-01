@@ -1,8 +1,9 @@
 import $L from '../../../services/i18n.js'
 import { For, Index, createMemo, createSignal, onMount } from 'solid-js'
 import CoreDialog from './CoreDialog.jsx'
+import CoreOption, { OPTION_H } from './CoreOption.jsx'
 import { coreFrame, dp } from './coreFrame.js'
-import { layoutBlocks, roboto } from './MessageMarkdown.js'
+import { layoutBlocks } from './MessageMarkdown.js'
 import { theme } from '../../theme.js'
 import { textReady } from '../../text.js'
 import { parseMarkdown } from '../../../utils/markdown.js'
@@ -16,7 +17,6 @@ import { shell } from '../../../state/shell/shellState.js'
 // Restart to Update. The notes open in a wide CoreDialog whose text pages with Up and Down. Closing
 // either counts the version as seen, except mid-download, and the holder's onUpdateClose() does the
 // dismissing. It opens on its first row, taking focus as it mounts, and keeps every key.
-const OPTION_H = 2 * dp(12) + Math.max(dp(22), dp(15) * 1.17)
 const KEYS = ['action', 'notes']
 
 export default function UpdateNotification(props) {
@@ -112,13 +112,14 @@ export default function UpdateNotification(props) {
         <view>
           <For each={keys()}>
             {(k, i) => (
-              <view y={i() * OPTION_H} width={L().bodyW} height={76.8} onPointerOver={() => cur() !== i() && setCur(i())}>
-                <view width={L().bodyW} height={76.8} color={i() === cur() ? theme().os(0.12) : '#00000000'} />
-                <view x={40.07} y={20.03} width={36.73} height={36.73} src={`icons/${options()[k].icon}.webp`} color={theme().os(0.7)} />
-                <text fontFamily={roboto()} fontSize={25.044} x={103.51} y={26.25} lineHeight={29.301} color={theme().onSurface}>
-                  {options()[k].label}
-                </text>
-              </view>
+              <CoreOption
+                y={i() * OPTION_H}
+                width={L().bodyW}
+                icon={options()[k].icon}
+                label={options()[k].label}
+                focused={i() === cur()}
+                onPointerOver={() => cur() !== i() && setCur(i())}
+              />
             )}
           </For>
         </view>

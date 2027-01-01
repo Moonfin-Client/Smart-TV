@@ -3,11 +3,11 @@ import { uiFont, fontFor, textWidth, faceDy, themeSpacing } from '../../text.js'
 import { theme, rgba } from '../../theme.js'
 import { focusActivePage } from '../../../state/pages.js'
 import { focusNav } from '../../../app/focus.js'
-import * as settings from '../../../state/settings.js'
 import { getStore } from '../../../state/store.js'
 import { router } from '../../../app/router.js'
 import { audio } from '../../../state/audioPlayer.js'
 import { previewPalette } from '../previews/palette.js'
+import { useRunOut } from '../previews/Scenery.jsx'
 import { navVisibility, navEntries, openEntry, badgeText } from './navEntries.js'
 import { navClock, friendsTicker, fontsReady, userOpacity } from './navKit.js'
 import { navBack } from './navBack.js'
@@ -52,14 +52,8 @@ export default function Atlas(props) {
   let mini
   const nodes = {}
 
-  const tried = () => (props.preview && typeof props.preview === 'object' ? props.preview : null)
   const t = createMemo(() => theme())
-  const vis = createMemo(() => {
-    const v = navVisibility(store, friendsTick(), tried())
-    // The preview shows Messages whenever its switch is on, even on a server without any.
-    if (props.preview) v.showMessages = (tried() || settings.all()).showServerMessagesButton === true
-    return v
-  })
+  const vis = createMemo(() => navVisibility(store, friendsTick(), props.preview))
   const entries = createMemo(() => navEntries(vis()).filter((e) => e.key !== 'settings'))
   // The focus order along the bar: avatar 0, tabs 1..n, Settings n+1.
   const tabs = createMemo(() => {
@@ -112,12 +106,14 @@ export default function Atlas(props) {
     if (!e) return { tiles: [], titles: [] }
     return atlasTiles(openKind(), e, panelData(), store.serverUrl, openKind() === 'libraries' ? linkCur() : 0)
   })
-  const clock = navClock(() => vis().showClock, tried)
+  const clock = navClock(() => vis().showClock, () => props.preview)
   const clockX = () => (clock() && measured() ? 1782 - Math.round(textWidth(clock(), 24, 'medium')) : 1806)
   const tabsW = () => (clock() ? clockX() - 30 : 1806 - 24) - 190
-  const barFill = () => (tried() ? previewPalette(tried()).navbarSurface : t().navFill)
+  const runOut = useRunOut()
+  const bar = createMemo(() => runOut({ w: 1920, h: 96 }))
+  const barFill = () => (props.preview ? previewPalette(props.preview).navbarSurface : t().navFill)
   const barLine = () => {
-    const border = tried() ? previewPalette(tried()).navBorder : t().navBorder
+    const border = props.preview ? previewPalette(props.preview).navBorder : t().navBorder
     return border ? border.color : rgba('#ffffff', 0.06)
   }
   const barFocus = () => open() && zone() === 'bar'
@@ -341,9 +337,9 @@ export default function Atlas(props) {
           />
         </Show>
       </view>
-      <view width={1920} height={96} color={barFill()} />
-      <view y={95} width={1920} height={1} color={barLine()} />
-      <NavAvatar ref={(n) => ((nodes.user = n), (n.onPointerOver = () => point(0)))} x={74} y={12} focused={barFocus() && cur() === 0} opacity={userOpacity(tried())} />
+      <view x={bar().x} y={bar().y} width={bar().w} height={bar().h} color={barFill()} />
+      <view x={bar().x} y={95} width={bar().w} height={1} color={barLine()} />
+      <NavAvatar ref={(n) => ((nodes.user = n), (n.onPointerOver = () => point(0)))} x={74} y={12} focused={barFocus() && cur() === 0} opacity={userOpacity(props.preview)} />
       <view x={190} width={tabsW()} height={96} clipping>
         <view x={-scroll()} width={tabsTotal()} height={96}>
           <For each={tabKeys()}>

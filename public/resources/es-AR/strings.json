@@ -57,7 +57,7 @@
     "Backdrop": "Fondo",
     "Background Backdrops": "Fondos de fondo",
     "Background Color": "Color de fondo",
-    "Banner": "Banner",
+    "Media bar style": "Banner",
     "Behavior": "Comportamiento",
     "Biography": "Biografía",
     "Bitrate": "Tasa de bits",
@@ -1541,7 +1541,7 @@
     "Press left or right to move the highlighted button.": "Presioná izquierda o derecha para mover el botón seleccionado.",
     "Press left or right to move the highlighted library.": "Presioná izquierda o derecha para mover la biblioteca seleccionada.",
     "Pride": "Orgullo",
-    "Prioritize external subtitle files over embedded tracks": "Prioriza archivos de subtítulos externos sobre pistas incrustadas",
+    "Prioritize external subtitle files over embedded tracks": "Prioriza los archivos de subtítulos externos sobre las pistas incrustadas.",
     "Prioritize text-based subtitles (SRT, VTT) over image-based formats (PGS, VobSub)": "Prioriza subtítulos basados en texto (SRT, VTT) sobre formatos de imagen (PGS, VobSub)",
     "Privacy": "Privacidad",
     "Publisher": "Editorial",
@@ -3601,5 +3601,7 @@
     "Go to Season": "Ir a la temporada",
     "Used for music, books and playlists while {name}'s layout is on": "Se usa para música, libros y listas de reproducción mientras el diseño de {name} está activado",
     "Same episode (S{season}:E{episode})": "Mismo episodio (T{season}:E{episode})",
-    "S{season}:E{episode}": "T{season}:E{episode}"
+    "S{season}:E{episode}": "T{season}:E{episode}",
+    "Hide settings": "Ocultar ajustes",
+    "Show settings": "Mostrar ajustes"
 }

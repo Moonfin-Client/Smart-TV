@@ -8,6 +8,7 @@ import {createApiForServer, getAuthHeaderFor} from './jellyfinApi';
 import {moonbaseEndpoint} from './moonbaseEndpoint';
 import {platformFetch} from './secureFetch';
 import {legacyAuthHeader} from '../utils/serverRoutes';
+import {readAhead, takeAhead} from '../utils/readAhead';
 
 export const PIN_VALID = 'valid';
 export const PIN_WRONG = 'wrong';
@@ -71,12 +72,16 @@ const siloFor = (account) => (account?.serverType === 'silo'
 	? createApiForServer(account.serverUrl, account.accessToken, account.userId, 'silo')
 	: null);
 
+const statusKey = (account) => `pin|${account.serverUrl}|${account.userId}|${account.accessToken}`;
+// Launch asks before the sign-in gate does (state/session.js).
+export const readPinStatusAhead = (account) => readAhead(statusKey(account), () => request(account, 'GET', 'Pin'));
+
 // Whether the server keeps a PIN for the account: true, false, or null when it couldn't say.
 export const getServerPinStatus = async (account) => {
 	const silo = siloFor(account);
 	if (silo) return silo.profileHasPin(account.userId).catch(() => null);
 	try {
-		const {status, data} = await request(account, 'GET', 'Pin');
+		const {status, data} = await takeAhead(statusKey(account), () => request(account, 'GET', 'Pin'));
 		return status === 200 && typeof data?.enabled === 'boolean' ? data.enabled : null;
 	} catch (e) {
 		return null;

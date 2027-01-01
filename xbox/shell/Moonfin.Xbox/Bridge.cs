@@ -42,6 +42,19 @@ namespace Moonfin.Xbox
     //   PLAYER_SELECT_SUBTITLE {session, index}
     //   PLAYER_SET_RECT      {session, x, y, width, height}
     //   PLAYER_GET_STATE     (answered with where the player is)
+    //
+    //   A stream opened with engine set plays in the Prismatic Engine (EnginePlayer), which takes the messages above except
+    //   PLAYER_GET_STATE, and the ones here. Its PLAYER_OPEN also has live, and sound for a stream without a picture.
+    //   It has no reader, fallback, dolbyVision, hls or subtitle. Its rect is in percent of the screen, and can come
+    //   before the stream it is for.
+    //   PLAYER_ZOOM          {session, zoom: "fit" | "fill" | "stretch"}
+    //   PLAYER_SELECT_SUBTITLE {session, second, index}, counted within the file's subtitles
+    //   PLAYER_SUBTITLE_FILE {session, second, url}
+    //   PLAYER_SUBTITLE_DELAY {session, second, seconds}
+    //   PLAYER_SUBTITLE_STYLE {session, second, font, bold, boxed, size, color, outlineColor, outline, backColor, shadow, blur, margin, scriptScale}
+    //   PLAYER_COVERED       {session, clearance}, the share of the picture the page's controls cover from its bottom
+    //   PLAYER_FONT          {name, data}, a subtitle face as base64
+    //
     //   SOCKET_OPEN          {id, url, protocols}, a WebSocket the host opens (SocketRelay)
     //   SOCKET_SEND          {id, data}
     //   SOCKET_CLOSE         {id, code, reason}
@@ -53,7 +66,11 @@ namespace Moonfin.Xbox
     //   NETWORK      {connected, ip}
     //   KEY          {key}
     //   PLAYER_EVENT {session, event, ...} for opened, playing, paused, waiting, timeupdate,
-    //                seeked, ended, audioTracks, natural, display, error and closed
+    //                seeked, ended, audioTracks, natural, display, error and closed, and from the engine
+    //                loadeddata, subtitleFailed, audioUnsupported, audioWaiting and audioResumed too.
+    //                audioUnsupported ahead of opened means the film plays without sound, and after that
+    //                it means a switch was turned down and the old track plays on. audioWaiting comes when
+    //                the sound device takes no sound, and audioResumed when it does again.
     //   SOCKET_OPENED  {id, protocol}
     //   SOCKET_MESSAGE {id, data}
     //   SOCKET_CLOSED  {id, code, reason}, also for a socket that failed to open (1006)
@@ -125,6 +142,30 @@ namespace Moonfin.Xbox
         {
             IJsonValue value = Named(source, name);
             return value != null && value.ValueType == JsonValueType.String ? value.GetString() : null;
+        }
+
+        public static JsonObject Ok()
+        {
+            var payload = new JsonObject();
+            payload.SetNamedValue("ok", JsonValue.CreateBooleanValue(true));
+            return payload;
+        }
+
+        // What a player's error event says. The code is one of the page's MediaError.
+        public static JsonObject PlayerError(int code, string message)
+        {
+            var payload = new JsonObject();
+            payload.SetNamedValue("code", JsonValue.CreateNumberValue(code));
+            payload.SetNamedValue("message", JsonValue.CreateStringValue(message ?? ""));
+            return payload;
+        }
+
+        // Makes payload that of a PLAYER_EVENT.
+        public static JsonObject PlayerEvent(double session, string kind, JsonObject payload)
+        {
+            payload.SetNamedValue("session", JsonValue.CreateNumberValue(session));
+            payload.SetNamedValue("event", JsonValue.CreateStringValue(kind));
+            return payload;
         }
 
         private static JsonObject Envelope(string type, IJsonValue payload)

@@ -22,6 +22,7 @@ import LoadingAnimation from '../shell/LoadingAnimation.jsx'
 import { cssShadow } from '../account/gradient.js'
 import { gradientUrl } from './mediaBarKit.js'
 import { CONTAIN, COVER } from './kit.js'
+import { bled, stopOver, useBleed, wholeScreen } from './bleed.js'
 import { SAMPLE_CHAPTERS, SAMPLE_DURATION, SAMPLE_SEGMENTS, sampleLines, playerMoment, pictureBox, controlsFloor } from './playerLayout.js'
 
 // The player mid-episode at [moment], the picture fitted by Zoom Mode, the subtitle line in its SDR
@@ -36,7 +37,8 @@ const SAMPLE_OSD = {
   hasCast: true, selectedQuality: null, sleepOn: false, canBrowseEpisodes: true, isFavorite: false, canFavorite: true, inParty: false,
 }
 const NO_GLOW = { x: 0, y: 0, w: 0, h: 0, r: 0, shadow: undefined }
-const DESC_SHADE = () => gradientUrl({ w: 960, h: 540, angle: 90, stops: [['#000000d9', 0], ['#0000004d', 1]] })
+const SCREEN = { x: 0, y: 0, w: 960, h: 540 }
+const descShade = (box) => gradientUrl({ w: box.w, h: box.h, angle: 90, stops: [['#000000d9', stopOver(0, 90, SCREEN, box)], ['#0000004d', stopOver(1, 90, SCREEN, box)]] })
 
 const pseudoRandom = (seed) => {
   let x = seed | 0
@@ -59,6 +61,9 @@ const fakeTile = (index, width, height, large) => {
 
 export default function PlayerPreview(props) {
   const bold = uiFont('bold')
+  const bleed = useBleed()
+  const whole = () => wholeScreen(bleed())
+  const screen = createMemo(() => bled(bleed(), SCREEN))
   const [subTick, setSubTick] = createSignal(0)
   const [sub, setSub] = createSignal(null)
   let osd
@@ -200,35 +205,39 @@ export default function PlayerPreview(props) {
     if (last) last.tex.destroy()
   })
   return (
-    <view width={960} height={540} color="#000000ff" clipping>
-      <view
-        alpha={loading() ? 0 : 1}
-        x={pic().x}
-        y={pic().y}
-        width={pic().w}
-        height={pic().h}
-        scaleX={1}
-        scaleY={pic().scaleY}
-        pivot={0}
-        src={picSrc()}
-        textureOptions={COVER}
-        color={picSrc() ? '#ffffffff' : props.t.onSurfaceA(0.1)}
-      />
-      <view>
-        <Show when={scrub().cover}>
-          {(cv) => (
-            <view x={cv().x} y={cv().y} width={cv().w} height={cv().h} color="#000000ff" clipping>
-              <view x={cv().logoX} y={cv().logoY} width={cv().logo} height={cv().logo} src="resources/banner-dark.webp" textureOptions={CONTAIN} />
-              <text fontFamily={bold} fontSize={20} lineHeight={23.4} x={cv().w - 3} mountX={1} y={cv().h - 2 - 23.4 + 2} color="#ffffffb3">
-                {cv().index}
-              </text>
-            </view>
-          )}
-        </Show>
+    <view width={960} height={540}>
+      {/* The picture fills the display, and the controls over it keep to the screen. */}
+      <view x={whole().x} y={whole().y} scale={whole().scale} pivot={0} width={960} height={540} color="#000000ff" clipping>
+        <view
+          alpha={loading() ? 0 : 1}
+          x={pic().x}
+          y={pic().y}
+          width={pic().w}
+          height={pic().h}
+          scaleX={1}
+          scaleY={pic().scaleY}
+          pivot={0}
+          src={picSrc()}
+          textureOptions={COVER}
+          color={picSrc() ? '#ffffffff' : props.t.onSurfaceA(0.1)}
+        />
+        <view>
+          <Show when={scrub().cover}>
+            {(cv) => (
+              <view x={cv().x} y={cv().y} width={cv().w} height={cv().h} color="#000000ff" clipping>
+                <view x={cv().logoX} y={cv().logoY} width={cv().logo} height={cv().logo} src="resources/banner-dark.webp" textureOptions={CONTAIN} />
+                <text fontFamily={bold} fontSize={20} lineHeight={23.4} x={cv().w - 3} mountX={1} y={cv().h - 2 - 23.4 + 2} color="#ffffffb3">
+                  {cv().index}
+                </text>
+              </view>
+            )}
+          </Show>
+        </view>
       </view>
       <view>
         <Show when={describe()}>
-          <view width={960} height={540} src={DESC_SHADE()} color="#ffffffff">
+          <view width={960} height={540}>
+            <view x={screen().x} y={screen().y} width={screen().w} height={screen().h} src={descShade(screen())} color="#ffffffff" />
             <text fontFamily={bold} fontSize={13} lineHeight={33} x={48} y={111} color="#ffffffff">
               {$L('Paused').toUpperCase()}
             </text>
@@ -292,7 +301,7 @@ export default function PlayerPreview(props) {
       </view>
       <view scale={0.5} pivot={0} width={1920} height={1080}>
         <Show when={loadingKey()} keyed>
-          {() => <LoadingAnimation label={$L('Loading Stream...')} dimmed prefs={props.s} />}
+          {(k) => k && <LoadingAnimation label={$L('Loading Stream...')} dimmed prefs={props.s} />}
         </Show>
       </view>
     </view>

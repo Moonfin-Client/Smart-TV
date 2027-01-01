@@ -13,6 +13,7 @@ import { reviewsRow } from '../classic/sections.js'
 import SeerrStatusDownloads, { downloadsLayout } from '../../../ui/components/seerr/SeerrStatusDownloads.jsx'
 import { themeSpacing } from '../../../ui/text.js'
 import { navOnLeft, sideNavRoom, theme } from '../../../ui/theme.js'
+import Scenery from '../../../ui/components/previews/Scenery.jsx'
 import { focusNav } from '../../../app/focus.js'
 import { focusScroll } from '../../../ui/components/nav/focusScroll.js'
 import { usePage } from '../../../app/PageStack.jsx'
@@ -411,9 +412,9 @@ export default function Stage(props) {
       }}
       onBack={onBack}
     >
-      <view width={1920} height={1080} color={theme().page} />
-      <view alpha={backdrop() ? 1 : 0} width={1920} height={1080} src={backdrop() || undefined} textureOptions={{ resizeMode: { type: 'cover' } }} />
-      <view width={1920} height={1080} color={scrim()} />
+      <Scenery color={theme().page} />
+      <Scenery alpha={backdrop() ? 1 : 0} src={backdrop()} textureOptions={{ resizeMode: { type: 'cover' } }} />
+      <Scenery color={scrim()} />
       <view transition={SCROLL} y={-scroll()} alpha={props.held ? 0 : 1} width={1920} height={PAGE_H}>
         <Draw list={art()} w={1920} h={PAGE_H} />
         <Draw list={hero()} w={1920} h={PAGE_H} />

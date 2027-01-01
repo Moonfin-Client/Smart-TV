@@ -1,5 +1,5 @@
-// A Dolby Vision profile 8 file on a TV without Dolby Vision: webOS and Tizen play its HDR10 base layer, so they claim
-// client_dv8_base_layer_fallback_v1 and Silo can send the original file instead of a remux without the Dolby Vision.
+// A Dolby Vision profile 8 file on a TV without Dolby Vision: webOS, Tizen and Fire TV play its HDR10 base layer, so
+// they claim client_dv8_base_layer_fallback_v1 and Silo can send the original file instead of a remux without the Dolby Vision.
 // A failed original file drops the claim for the rest of the session. A direct play without the Dolby Vision names the
 // lost range, and Details shows it under a direct play.
 //   node --conditions=browser src/services/siloDv8BaseLayer.check.mjs
@@ -27,7 +27,7 @@ const profile = (ranges, condition = 'EqualsAny') => ({
 })
 const claims = (p, platform) => siloCapabilitiesFromDeviceProfile(p, siloTraitsFor(platform), [], 'mp4').deliveries.original_http.validated_claims
 
-for (const platform of ['webos', 'tizen']) {
+for (const platform of ['webos', 'tizen', 'vega']) {
   assert.ok(claims(profile(HDR10_NO_DV), platform).includes(CLAIM), `${platform} without Dolby Vision claims the base layer`)
   // A profile without the HDR10 base (Tizen on an SDR panel; webOS 4+ lists HDR10 on every set).
   assert.ok(!claims(profile('SDR'), platform).includes(CLAIM), `${platform} SDR-only profile doesn't`)
@@ -47,8 +47,7 @@ assert.ok(mkvCaps(webos25, 'webos', 'mkv').includes(CLAIM), 'webOS 25 MKV')
 assert.ok(mkvCaps(webos24, 'tizen', 'mkv').includes(CLAIM), 'Tizen MKV')
 // A TV with Dolby Vision doesn't, so Silo never takes the base layer over a remux that keeps the Dolby Vision.
 for (const platform of ['webos', 'tizen']) assert.ok(!claims(profile(`${HDR10_NO_DV}|DOVI`), platform).includes(CLAIM), `${platform} with Dolby Vision`)
-// Only webOS and Tizen claim it.
-for (const platform of ['vega', 'xbox']) assert.ok(!claims(profile(HDR10_NO_DV), platform).includes(CLAIM), platform)
+assert.ok(!claims(profile(HDR10_NO_DV), 'xbox').includes(CLAIM), "Xbox doesn't claim it")
 // No HEVC, no claim.
 const noHevc = { ...profile(HDR10_NO_DV), DirectPlayProfiles: [{ Type: 'Video', Container: 'mp4', VideoCodec: 'h264', AudioCodec: 'aac' }] }
 assert.ok(!claims(noHevc, 'tizen').includes(CLAIM))
@@ -120,6 +119,23 @@ assert.equal(sent[3].operation, 'quality_change')
 assert.ok(!original(sent[3]).validated_claims.includes(CLAIM), 'and stays dropped')
 // The start's offer is untouched for later sessions.
 assert.ok(original(sent[0]).validated_claims.includes(CLAIM))
+
+// Fire TV says what the TV it's plugged into shows, or Silo maps HDR down for it. A console can't say. With the
+// Prismatic Engine a copy is asked for as HLS, since the engine takes a progressive one to be as long as its first piece.
+const startOn = async (platform, ranges, nativePlayer) => {
+  sent.length = 0
+  const player = createSiloPlayback({
+    call, getBaseUrl: () => 'http://silo', getUserId: () => 'profile', getAccessToken: () => 'token', getCapabilities: async () => ({ nativePlayer }),
+    getDeviceInfo: () => ({ appVersion: '1.0.0' }), platform, getItem: async () => item, onPlaying: () => {},
+  })
+  await player.getPlaybackInfo(ITEM, { MediaSourceId: '235', DeviceProfile: profile(ranges) }, item)
+  const { output, deliveries } = sent[0].client_playback_context
+  return [output.display.hdr_evidence, output.hdr_details.hdr10, deliveries.progressive.supported_on_device]
+}
+assert.deepEqual(await startOn('vega', HDR10_NO_DV, false), ['exact', true, true])
+assert.deepEqual(await startOn('vega', HDR10_NO_DV, true), ['exact', true, false])
+assert.deepEqual(await startOn('vega', 'SDR', true), ['exact', false, false])
+assert.deepEqual(await startOn('xbox', HDR10_NO_DV, true), ['unknown', false, true])
 
 // Details reads a direct play's reasons from the source, and only from a direct play's own list.
 const { fetchDetailPlaybackInfo } = await import('../pages/Details/detailPlaybackInfo.js')

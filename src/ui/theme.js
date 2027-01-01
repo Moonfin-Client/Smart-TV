@@ -1,5 +1,6 @@
 // The active theme as renderer colors ('#rrggbbaa'), resolved from visualTheme or customThemeId, the
 // OLED crush, the focus color setting and the navbar color and opacity.
+import { batch, createComputed, createRoot, createSignal, on, untrack } from 'solid-js'
 import { resolveThemeById, isBuiltInThemeId, getAvailableThemes, getPreviewTheme, registerStoreTheme, removeStoreTheme, setPreviewTheme } from '../theme/themeRegistry.js'
 import { isValidHexColor, relativeLuminance, contrastRatio, MIN_BUTTON_CONTRAST } from '../theme/themeSpec.js'
 import { parseExternalTheme } from '../theme/externalTheme.js'
@@ -84,7 +85,14 @@ let cacheKey = null
 let cached = null
 let catalog = 0
 
-const build = (s) => {
+// The settings build() reads. theme() only tells its readers when one of these changes, since nearly
+// everything on screen reads it. themeFocus.check.mjs fails when build() reads one that isn't here.
+export const THEME_KEYS = ['visualTheme', 'customThemeId', 'oledMode', 'navbarColor', 'navbarOpacity', 'focusBorderColor']
+const [look, setLook] = createSignal(0)
+const repaint = () => setLook((n) => n + 1)
+createRoot(() => createComputed(on(THEME_KEYS.map((key) => () => settings.get(key)), repaint, { defer: true })))
+
+export const build = (s) => {
   const theme = applyOledMode(resolveThemeById(activeThemeId(s)), s.oledMode)
   const c = theme.colors
   const b = theme.borders
@@ -253,29 +261,33 @@ export const glowShadow = (s, i = 0) => ({
   shadow: { color: shadowColor(s.color), x: s.x, y: s.y, blur: s.blur, spread: s.spread },
 })
 
-// The resolved tokens for the current settings, rebuilt only when the settings object changes.
+// The resolved tokens for the current settings, rebuilt only when a setting they're made from changes.
 export const theme = () => {
-  const s = settings.all()
-  if (s !== cacheKey || cached === null || cached._catalog !== catalog) {
-    cacheKey = s
+  look()
+  const s = untrack(settings.all)
+  if (cached === null || cached._catalog !== catalog || (s !== cacheKey && THEME_KEYS.some((key) => s[key] !== cacheKey[key]))) {
     cached = build(s)
     cached._catalog = catalog
   }
+  cacheKey = s
   return cached
 }
 
-// The theme's colors as one string. theme() is rebuilt on every settings write, so a page that redraws
-// on a theme change keys a memo on this.
+// The theme's colors as one string, for a page that redraws only when they change.
 export const themeColorKey = () => {
   const t = theme()
   return [t.id, t.oled, t.focus, t.accent, t.background, t.surface, t.onSurface].join('|')
 }
 
-// Repaints with the theme list as it is now, after a theme was added, removed or edited under its id.
+// Repaints with the theme list as it is now, after a theme was added, removed or edited under its id,
+// and lays text out again once a theme's face has loaded.
 export const noteThemesChanged = () => {
   catalog++
-  const st = getStore()
-  if (st) st.settingsVersion = st.settingsVersion + 1
+  batch(() => {
+    repaint()
+    const st = getStore()
+    if (st) st.settingsVersion = st.settingsVersion + 1
+  })
 }
 
 // Draws [spec]'s looks without saving anything, until it's called with null.
@@ -329,10 +341,12 @@ export const SIDEBAR_OPEN_W = 280
 // - sideNavRoom(): 'rail' for the classic sidebar (a 78px rail down the whole left edge),
 //   'control' for Reel and Mosaic (a small control at the top left until they open), null for a
 //   top bar. Each page picks its own padding for these.
-export const navOnLeft = (s = settings.all()) => s.navbarPosition === 'left'
-export const sideNavRoom = (s = settings.all()) => {
-  if (s.navbarPosition !== 'left') return null
-  return s.sidebarStyle === 'reel' || s.sidebarStyle === 'mosaic' ? 'control' : 'rail'
+const pick = (s, key) => (s ? s[key] : settings.get(key))
+export const navOnLeft = (s) => pick(s, 'navbarPosition') === 'left'
+export const sideNavRoom = (s) => {
+  if (!navOnLeft(s)) return null
+  const style = pick(s, 'sidebarStyle')
+  return style === 'reel' || style === 'mosaic' ? 'control' : 'rail'
 }
 
 // The default theme's fixed colors, for callers that don't follow the active theme.

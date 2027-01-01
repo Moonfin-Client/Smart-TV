@@ -57,5 +57,6 @@ const rows = Array.from({ length: 20 }, (_, i) => ({ y: i * 400, box: { h: 400 }
 assert.deepEqual(bandWindow(rows, 0, 1038, 0), [0, 4])
 assert.deepEqual(bandWindow(rows, 4000, 1038, 10), [9, 14])
 assert.deepEqual(bandWindow(rows, 0, 1038, 15), [0, 16])
+assert.deepEqual(bandWindow(rows, 0, 1038, 0, 0), [0, 3])
 assert.deepEqual(bandWindow([], 0, 1038, 0), [0, 0])
 console.log('windows ok')

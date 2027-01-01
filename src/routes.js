@@ -5,13 +5,13 @@ import { lazy } from 'solid-js'
 import { defineRoutes } from './app/router.js'
 import Startup from './pages/Startup.jsx'
 import Home from './pages/Home.jsx'
-import PinGate from './pages/Shell/PinGate.jsx'
 
 // Details and its styles were a fifth of the code webOS compiled before its first frame, and a
-// signed-in launch never shows sign-in or the setup wizard, so they load lazily too. App's Quick
-// Look draws this same Details, and App loads it in the background once Home has shown.
+// signed-in launch seldom shows sign-in, the PIN gate or the setup wizard, so they load lazily too.
+// App's Quick Look draws this same Details, and App loads it in the background once Home has shown.
 export const Details = lazy(() => import('./pages/Details/Details.jsx'))
 const Login = lazy(() => import('./pages/Login.jsx'))
+const PinGate = lazy(() => import('./pages/Shell/PinGate.jsx'))
 const SetupWizard = lazy(() => import('./pages/Shell/SetupWizard.jsx'))
 
 const Trailer = lazy(() => import('./pages/Details/Trailer.jsx'))

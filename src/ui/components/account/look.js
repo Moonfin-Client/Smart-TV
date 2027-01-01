@@ -2,6 +2,7 @@
 // 1920x1080, where one design point is 1.66957 px. Text in these screens sits 0.0918 x its size
 // lower than the renderer puts it: the renderer centers Roboto's 1 em typo box in the line height,
 // where CSS centers its 1.17 em hhea box.
+import { untrack } from 'solid-js'
 import { resolveThemeById } from '../../../theme/themeRegistry.js'
 import { contrastRatio, inkOn, MIN_BUTTON_CONTRAST } from '../../../theme/themeSpec.js'
 import { applyOledMode } from '../../../utils/oledMode.js'
@@ -11,6 +12,7 @@ import * as settings from '../../../state/settings.js'
 import { tier } from '../../tier.js'
 import { isVega } from '../../../platform.js'
 import { faceDy, textWidth as baseTextWidth } from '../../text.js'
+import { spacedLength } from '../../letterSpacing.js'
 
 export const DP = 1.66957
 
@@ -21,7 +23,9 @@ export const glows = !tier.legacy && !isVega()
 
 // The active theme's raw colors (#AARRGGBB), with OLED mode applied.
 export const rawTheme = () => {
-  const s = settings.all()
+  // theme() wakes readers for every setting this reads.
+  theme()
+  const s = untrack(settings.all)
   return applyOledMode(resolveThemeById(activeThemeId(s)), s.oledMode)
 }
 
@@ -55,7 +59,7 @@ export const loginColors = () => {
 
 // One line's width from ui/text.js, an estimate until textReady() resolves.
 export const textWidth = (str, size, weight = 'regular', spacing = 0) =>
-  baseTextWidth(str, size, weight) + spacing * String(str || '').length
+  baseTextWidth(str, size, weight) + spacing * spacedLength(str)
 
 // Where a paragraph breaks into lines at a width.
 export const wrapLines = (str, size, weight, maxW) => {

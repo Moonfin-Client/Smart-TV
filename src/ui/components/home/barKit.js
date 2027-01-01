@@ -82,9 +82,14 @@ const releaseCache = typeof WeakMap === 'function' ? new WeakMap() : null
 const NO_RELEASE = { kind: '', season: '', episode: '', first: '', count: '', unstarted: false, tagline: '' }
 
 // A bar keeps its release labels off its reactive state, and relVer says when they changed. With
-// `keep` the labels up now stay until the new ones land.
+// `keep` the labels up now stay until the new ones land. A preview brings its own samples.
 export const loadReleases = (bar, keep) => {
   const n = (bar._relLoad = (bar._relLoad || 0) + 1)
+  if (bar.sampleReleases) {
+    bar._releases = bar.sampleReleases()
+    bar.relVer++
+    return
+  }
   if (!keep) {
     bar._releases = {}
     bar.relVer++

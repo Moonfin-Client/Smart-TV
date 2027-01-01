@@ -6,7 +6,7 @@ import {siloServerKey} from './siloSession';
 import {selectCompatibleAlternateAudio} from '../utils/alternateAudio';
 import {serverLogger} from './serverLogger';
 import {TEXT_SUBTITLE_CODECS, isAssSubtitleCodec, isPgsSubtitleCodec, isBurnInSubtitleCodec, isInBandSubtitleTrack, isEmbedDeliveredText, isMatroskaContainer} from '../utils/subtitleCodecs';
-import {applyProfileTuning, preferMpegTsHlsForLive, transcodesAudioCodec} from '../utils/deviceProfileTuning';
+import {applyProfileTuning, preferMpegTsHlsForLive, transcodableAudioCodecOf, transcodesAudioCodec} from '../utils/deviceProfileTuning';
 import {findNextInSeason, findNextSeason, firstPlayableEpisode} from '../utils/nextEpisode';
 import {isVideoCopiedTranscode, videoRangeTypeOf} from '../utils/videoRange';
 import {getVolumeState, lastVolumeState} from './systemVolume';
@@ -16,7 +16,7 @@ import {canRetryWithoutMediaSourceId, isStreamlessStaticSource, isUnprobedPlaceh
 import {withPlexToken} from '../utils/plexUrls';
 import {parseSubtitleText} from '../utils/subtitleText';
 import {corsFreeFetch} from './secureFetch';
-import {isTizen} from '../platform';
+import {isTizen, isVega} from '../platform';
 import {siloEndedOnServer} from './siloPlayback';
 import {growingEmbyRecordingHls} from '../utils/growingRecording';
 
@@ -27,6 +27,7 @@ export const PlayMethod = {
 };
 
 const isPlexCreds = (creds) => (creds?.serverType || jellyfinApi.getServerType()) === 'plex';
+const isEmbyCreds = (creds) => (creds?.serverType || jellyfinApi.getServerType()) === 'emby';
 const isSiloCreds = (creds) => (creds?.serverType || jellyfinApi.getServerType()) === 'silo';
 const reportsLiveStream = (creds) => ['jellyfin', 'emby'].includes(creds?.serverType || jellyfinApi.getServerType());
 // Plex and Silo hand subtitles out as files at their own addresses, which are parsed here.
@@ -38,12 +39,12 @@ const isHlsTranscode = (url, mediaSource, serverType) => url.includes('/master.m
 // Plex can't take a track out of a file, so on Plex a track the TV can't read from the file it plays only shows burned
 // into a transcode. Tizen's player reads every embedded track itself except dvd and dvb bitmaps, and PGS with its
 // rendering turned off is burned in too.
-const plexReadsFromFile = (stream, container, pgsOff = false) => {
+const plexReadsFromFile = (stream, source, pgsOff = false) => {
 	const codec = stream.Codec?.toLowerCase();
 	if (stream.IsExternal) return true;
 	if (pgsOff && isPgsSubtitleCodec(codec)) return false;
-	return (isTizen() && !isBurnInSubtitleCodec(codec)) || rendersSubtitleInHost(codec) ||
-		isInBandSubtitleTrack(codec, {container, canStreamInBand: canRenderEmbeddedPgsInBand()});
+	return (isTizen() && !isBurnInSubtitleCodec(codec)) || rendersSubtitleInHost(codec, true, source) ||
+		isInBandSubtitleTrack(codec, {container: source?.Container, canStreamInBand: canRenderEmbeddedPgsInBand()});
 };
 
 const findSubtitleStreamByIndex = (index, ...streamSets) => {
@@ -459,6 +460,8 @@ const extractSubtitleStreams = (mediaSource, itemId = null, creds = null, assBur
 			let deliveryUrl = null;
 			if (s.DeliveryUrl) {
 				deliveryUrl = s.IsExternalUrl ? s.DeliveryUrl : `${serverUrl}${s.DeliveryUrl}`;
+				// Emby hands out a .pgssub address that answers with an empty file. As .sup the track is whole.
+				if (isImageBased && isEmbyCreds(creds)) deliveryUrl = deliveryUrl.replace('/Stream.pgssub', '/Stream.sup');
 			} else if (isImageBased && itemId && !s.IsExternal && !isPlex) {
 				deliveryUrl = `${serverUrl}/Videos/${itemId}/${mediaSource.Id}/Subtitles/${s.Index}/0/Stream.sup?${tokenParam}=${apiKey}`;
 			}
@@ -467,12 +470,15 @@ const extractSubtitleStreams = (mediaSource, itemId = null, creds = null, assBur
 			// A platform player that draws these bitmaps itself needs the file as it is,
 			// since a transcode carries no subtitle tracks.
 			const bitmapOnly = isBurnInSubtitleCodec(codec);
-			const hostRendered = bitmapOnly && !s.IsExternal && playMethod === PlayMethod.DirectPlay && rendersSubtitleInHost(codec);
+			const inFile = !s.IsExternal && directPlay;
+			const hostRendered = rendersSubtitleInHost(codec, inFile, directPlay ? mediaSource : null);
 			// Plex can't decode a track it lists as codec none, so it never burns one in.
 			const plexBurns = isPlex && !s.IsExternal && codec !== 'none' &&
-				(playMethod !== PlayMethod.DirectPlay || !plexReadsFromFile(s, mediaSource.Container, pgsOff));
+				(playMethod !== PlayMethod.DirectPlay || !plexReadsFromFile(s, mediaSource, pgsOff));
+			// Silo's plan only marks the track it burns in, so one picked with PGS rendering off has to ask for it.
+			const siloBurns = isSiloCreds(creds) && isImageBased && pgsOff;
 			const isBurnIn = (bitmapOnly && !hostRendered) || s.DeliveryMethod === 'Encode' ||
-				(assBurnsIn && isAssSubtitleCodec(codec)) || plexBurns;
+				(assBurnsIn && isAssSubtitleCodec(codec)) || plexBurns || siloBurns;
 			return {
 				index: s.Index,
 				codec: s.Codec,
@@ -489,6 +495,7 @@ const extractSubtitleStreams = (mediaSource, itemId = null, creds = null, assBur
 				isImageBased,
 				isBurnIn,
 				hostRendered,
+				hostOrdinal: inFile ? inBandOrdinal : -1,
 				// Bitmap tracks left in the container are AVPlay's to select. Text normally
 				// comes over the API because the profile asks the server to extract it, but a
 				// server that can't transcode can't extract either, and then the copy in the
@@ -544,7 +551,16 @@ const autoMaxBitrate = async (capabilities, creds, canMeasure, api) => {
 
 export const getPlaybackInfo = async (itemId, options = {}) => {
 	const serverType = options.serverType || options.item?._serverType || jellyfinApi.getServerType();
-	const storedSettings = (await getFromStorage('settings')) || {};
+	let storedSettings = (await getFromStorage('settings')) || {};
+	// A track the player couldn't decode is converted for as long as the item plays.
+	const refusedAudio = options.refusedAudio || (currentSession?.itemId === itemId ? currentSession.refusedAudio : null);
+	const convertsAudio = !!refusedAudio && refusedAudio.index === options.audioStreamIndex;
+	if (convertsAudio) {
+		storedSettings = {
+			...storedSettings,
+			transcodeAudioCodecs: [...(storedSettings.transcodeAudioCodecs || []), transcodableAudioCodecOf(refusedAudio.codec)]
+		};
+	}
 	const passthroughSettings = await getPlaybackAudioSettings(options, storedSettings);
 	const embedTextSubtitles = storedSettings.webosEmbeddedTextSubtitles === true;
 	const profileOptions = {...options, passthroughSettings, embedTextSubtitles};
@@ -599,11 +615,10 @@ export const getPlaybackInfo = async (itemId, options = {}) => {
 	const subtitleIsPgs = serverType !== 'plex' && storedSettings.enablePgsRendering !== false &&
 		!!requestedSubStream && isPgsSubtitleCodec(requestedSubStream.Codec);
 	const subtitleStreamIndex = subtitleIsPgs ? -1 : requestedSubtitleStreamIndex;
-	const sourceContainer = options.mediaSource?.Container || chosenSource?.Container || itemSources?.[0]?.Container ||
-		currentSession?.mediaSource?.Container;
+	const knownSource = [options.mediaSource, chosenSource, itemSources?.[0], currentSession?.mediaSource].find((source) => source?.Container);
 	const plexBurnsSubtitle = serverType === 'plex' && !options.forceDirectPlay && !!requestedSubStream && requestedSubStream.Codec !== 'none' &&
-		!plexReadsFromFile(requestedSubStream, sourceContainer, storedSettings.enablePgsRendering === false);
-	const enableDirectPlay = allowDirectPlay && options.enableDirectPlay !== false && !plexBurnsSubtitle;
+		!plexReadsFromFile(requestedSubStream, knownSource, storedSettings.enablePgsRendering === false);
+	const enableDirectPlay = allowDirectPlay && options.enableDirectPlay !== false && !plexBurnsSubtitle && !convertsAudio;
 	// Auto starts on the link's last measurement, so direct play never waits on a test. Only a start that has to
 	// transcode, or a live one that can't be asked for again, measures first. The rest measure once the server
 	// answers with a transcode, further down.
@@ -625,7 +640,7 @@ export const getPlaybackInfo = async (itemId, options = {}) => {
 	if (serverType === 'silo') {
 		// eslint-disable-next-line no-use-before-define
 		return siloPlaybackResult({
-			itemId, options, api, creds, deviceProfile, maxBitrate, capabilities, storedSettings, allowDirectPlay, allowDirectStream,
+			itemId, options, api, creds, deviceProfile, maxBitrate, capabilities, storedSettings, allowDirectPlay, allowDirectStream, refusedAudio,
 			startPositionTicks: requestedStartTime,
 			subtitleStreamIndex: hasExplicitSubtitle ? requestedSubtitleStreamIndex : undefined,
 			requestedSubtitleStreamIndex
@@ -701,6 +716,7 @@ export const getPlaybackInfo = async (itemId, options = {}) => {
 			maxBitrate: options.maxBitrate,
 			allowDirectPlay,
 			allowDirectStream,
+			refusedAudio,
 			serverCredentials: creds
 		});
 
@@ -924,6 +940,7 @@ export const getPlaybackInfo = async (itemId, options = {}) => {
 		maxBitrate: options.maxBitrate,
 		allowDirectPlay,
 		allowDirectStream,
+		refusedAudio,
 		serverCredentials: creds
 	});
 
@@ -982,7 +999,7 @@ export const getPlaybackInfo = async (itemId, options = {}) => {
 // delivery is the play method and its address is the stream. Asked again while the title plays (another track, a
 // quality, a seek a remux can't make), Silo replans the same session.
 const siloPlaybackResult = async ({
-	itemId, options, api, creds, deviceProfile, maxBitrate, capabilities, storedSettings, allowDirectPlay, allowDirectStream,
+	itemId, options, api, creds, deviceProfile, maxBitrate, capabilities, storedSettings, allowDirectPlay, allowDirectStream, refusedAudio,
 	startPositionTicks, subtitleStreamIndex, requestedSubtitleStreamIndex
 }) => {
 	const generation = endedHoldGeneration;
@@ -1007,8 +1024,9 @@ const siloPlaybackResult = async ({
 			// these count: an audio change isn't a failure, and Silo moves off the file itself when the track
 			// asked for needs it.
 			DirectPlayFailed: !allowDirectPlay || options.directPlayFailed === true,
-			// The stream itself failed, whatever its delivery: a remux or transcode that errors is replaced too. A
-			// refusal of the direct routes (Tizen's fallback) follows a playback error as well.
+			// The stream itself failed, whatever its delivery: a remux or transcode that errors is replaced too, and so
+			// is one with a track the player can't decode. A refusal of the direct routes (Tizen's fallback) follows a
+			// playback error as well.
 			PlaybackFailed: options.directPlayFailed === true || options.directRefused === true,
 			AudioNotNative: options.audioNotNative === true
 		}, options.item);
@@ -1066,6 +1084,7 @@ const siloPlaybackResult = async ({
 		pinVersion: options.pinVersion === true,
 		allowDirectPlay,
 		allowDirectStream,
+		refusedAudio,
 		serverCredentials: creds
 	});
 	// Silo retired the playing session (it expired, or the server was reset) and this plan started a new one. A seek on
@@ -1097,16 +1116,40 @@ const siloPlaybackResult = async ({
 	};
 };
 
-// The raw ASS or SSA file, which keeps its styling.
-export const getAssSubtitleUrl = (subtitleStream) => {
-	if (!subtitleStream?.isAss || !currentSession) return null;
-	if (servesSidecars(currentSession.serverCredentials)) return subtitleStream.deliveryUrl || null;
+const subtitleFileUrl = (subtitleStream, format) => {
+	if (!currentSession) return null;
+	if (subtitleStream.isImageBased || servesSidecars(currentSession.serverCredentials)) return subtitleStream.deliveryUrl || null;
 
 	const {itemId, mediaSourceId, serverCredentials} = currentSession;
 	const serverUrl = serverCredentials?.serverUrl || jellyfinApi.getServerUrl();
 	const apiKey = serverCredentials?.accessToken || jellyfinApi.getApiKey();
 
-	return `${serverUrl}/Videos/${itemId}/${mediaSourceId}/Subtitles/${subtitleStream.index}/Stream.ass?${jellyfinApi.getTokenParam(serverCredentials?.serverType)}=${apiKey}`;
+	return `${serverUrl}/Videos/${itemId}/${mediaSourceId}/Subtitles/${subtitleStream.index}/Stream.${format}?${jellyfinApi.getTokenParam(serverCredentials?.serverType)}=${apiKey}`;
+};
+
+// The raw ASS or SSA file, which keeps its styling.
+export const getAssSubtitleUrl = (subtitleStream) => (subtitleStream?.isAss ? subtitleFileUrl(subtitleStream, 'ass') : null);
+
+// Tracks listed again while the file plays, after a download, with what a platform's own player draws of them.
+export const withHostSubtitles = (subtitleStreams, playMethod) => {
+	let embeddedOrdinal = 0;
+	return subtitleStreams.map((stream) => {
+		const inBandOrdinal = stream.isExternal ? -1 : embeddedOrdinal++;
+		const directPlay = playMethod === PlayMethod.DirectPlay;
+		const inFile = !stream.isExternal && directPlay;
+		if (!rendersSubtitleInHost(stream.codec, inFile, directPlay ? currentSession?.mediaSource : null)) return stream;
+		return {...stream, hostRendered: true, hostOrdinal: inFile ? inBandOrdinal : -1, isBurnIn: stream.isBurnIn && !isBurnInSubtitleCodec(stream.codec)};
+	});
+};
+
+// Where a platform's own player reads a track it draws: its stream index, its place among the subtitles of the file
+// being played, and the address of its own file when it isn't in that one. Null for a track it doesn't draw.
+export const getHostSubtitle = (subtitleStream) => {
+	if (!subtitleStream?.hostRendered || subtitleStream.isBurnIn) return null;
+	const {index, hostOrdinal: ordinal} = subtitleStream;
+	if (ordinal >= 0) return {index, ordinal, url: null};
+	const url = subtitleFileUrl(subtitleStream, subtitleStream.isAss ? 'ass' : 'srt');
+	return url ? {index, ordinal, url} : null;
 };
 
 const supportedAssFontMimeTypes = [
@@ -1337,8 +1380,8 @@ export const getNextEpisode = async (item, step = 1) => {
 	}
 };
 
-// notNative: the TV can't play the track from the original file itself.
-export const changeAudioStream = async (streamIndex, currentPositionTicks, notNative = false) => {
+// notNative: the TV can't play the track from the original file itself. refusedCodec: it can't decode the track at all.
+export const changeAudioStream = async (streamIndex, currentPositionTicks, notNative = false, refusedCodec = null) => {
 	if (!currentSession) return null;
 
 	// Direct play serves the file as it is, which always plays the default audio track whatever
@@ -1349,7 +1392,8 @@ export const changeAudioStream = async (streamIndex, currentPositionTicks, notNa
 		audioStreamIndex: streamIndex,
 		startPositionTicks: currentPositionTicks ?? currentSession.startPositionTicks,
 		enableDirectPlay: false,
-		audioNotNative: notNative === true
+		audioNotNative: notNative === true,
+		...(refusedCodec && {refusedAudio: {index: streamIndex, codec: refusedCodec}, directPlayFailed: true})
 	});
 
 	return newInfo;
@@ -1457,20 +1501,23 @@ loadShellBridge().then((mod) => {
 	shellBridge = mod;
 });
 
+const forShell = ({endpoint, json}) => ({
+	stopUrl: endpoint,
+	headers: {'Content-Type': 'application/json'},
+	body: json
+});
+
 const shareStopWithShell = (positionTicks) => {
 	if (!shellBridge) return;
 	const request = stopRequest(positionTicks);
-	shellBridge.postToShell('PLAYBACK_SESSION', request && {
-		stopUrl: request.endpoint,
-		headers: {'Content-Type': 'application/json'},
-		body: request.json
-	});
+	shellBridge.postToShell('PLAYBACK_SESSION', request && forShell(request));
 };
 
 export const reportStart = async (positionTicks = 0) => {
 	if (!currentSession) return;
 	// Once playback starts again, a stop at the same position is a new one.
 	delete currentSession.lastStopBeaconKey;
+	delete currentSession.stoppedByShell;
 	if (currentSession.liveStreamId && reportsLiveStream(currentSession.serverCredentials)) currentSession.liveStreamReported = true;
 
 	try {
@@ -1550,6 +1597,13 @@ export const endSessionByServer = (playSessionId, reason = null, retire = null) 
 };
 
 const sendStopRequest = ({endpoint, json}) => {
+	// Fire TV's page is a file:// one, and servers don't take a beacon with JSON from those.
+	if (isVega() && shellBridge) {
+		shellBridge.postToShell('PLAYBACK_STOP', forShell({endpoint, json}));
+		currentSession.stoppedByShell = true;
+		return true;
+	}
+
 	if (typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {
 		try {
 			return navigator.sendBeacon(endpoint, new Blob([json], {type: 'application/json'}));
@@ -1642,8 +1696,9 @@ export const reportStop = async (positionTicks) => {
 	if (!session) return;
 	discardCurrentSession();
 
-	// A beacon already sent this exact stop.
-	if (stopKey(session, positionTicks) !== session.lastStopBeaconKey) {
+	// A beacon already sent this exact stop. The one Fire TV's shell sent counts at any position, since the
+	// player closes right behind it and its clock may have moved on a little.
+	if (!session.stoppedByShell && stopKey(session, positionTicks) !== session.lastStopBeaconKey) {
 		const generation = endedHoldGeneration;
 		const liveStream = reportedLiveStream(session);
 		if (liveStream) session.liveStreamClosed = true;
