@@ -3010,6 +3010,7 @@ export default function Player(props) {
     }
   }
   async function handleError(err) {
+    const mine = my.startGen
     // The engine ends a wait that lasts too long with a decode error, and any other error has a cause of its own.
     const soundStopped = s.soundWait && err.code === 3
     s.soundWait = false
@@ -3019,6 +3020,7 @@ export default function Player(props) {
     const session = playback.getCurrentSession()
     const source = (session && session.mediaSource) || info.mediaSource
     const hlsSupported = !tizen && info.playMethod === PM.Transcode && (playsHlsInHost() || (await import('hls.js')).default.isSupported())
+    if (gone || mine !== my.startGen) return
     const step = errorStep({
       tizen,
       paused: s.paused,
@@ -3076,14 +3078,15 @@ export default function Player(props) {
         if (await fallbackStream(false, true)) return
       }
     } catch (fallbackErr) {
+      if (gone || mine !== my.startGen) return
       if (playback.isEndedOnServer(fallbackErr)) return
       console.error('[player] fallback failed', fallbackErr)
       serverLogger.error(serverLogger.LOG_CATEGORIES.PLAYBACK, 'Playback: fallback failed', { step: step.step, error: String((fallbackErr && fallbackErr.message) || fallbackErr) })
       if (!gone) showError(step.message)
       return
     }
+    if (gone || mine !== my.startGen) return
     if (soundStopped && s.isLive) {
-      const mine = my.startGen
       my.recovery.abandon('the sound device stopped')
       await stopSession()
       if (gone || mine !== my.startGen) return
