@@ -67,7 +67,7 @@ namespace Moonfin.Xbox
             {
                 Engine.HttpRequest request = RequestFor(text, acceptsUntrusted(uri.Authority));
                 if (options.GetNamedBoolean("live", false)) request.Flags |= Engine.Endless;
-                if (Engine.prismatic_engine_media_open_url_at_track(ref request, Micros(startSeconds), (int)options.GetNamedNumber("audio", -1), out media) != 0) return false;
+                if (Engine.prismatic_engine_media_open_url_at_track(ref request, Micros(startSeconds), -1, out media) != 0) return false;
             }
             if (above != null && !AddPicture(above, at)) return false;
             if (options.GetNamedBoolean("passthrough", false)) Engine.prismatic_engine_media_set_passthrough(media, Engine.EveryPassthroughCodec);
@@ -294,6 +294,12 @@ namespace Moonfin.Xbox
                 case Engine.EventSubtitleLoaded:
                     // The first track's file reports 0 when it couldn't be read, and the second one's 2.
                     if (heard.Code == 0 || heard.Code == 2) Report("subtitleFailed");
+                    break;
+                case Engine.EventAudioUnsupported:
+                    Report("audioUnsupported");
+                    break;
+                case Engine.EventAudioWaiting:
+                    Report(heard.Code == 1 ? "audioWaiting" : "audioResumed");
                     break;
                 case Engine.EventExpired:
                     // Without an answer the engine would wait 30 seconds before it fails.

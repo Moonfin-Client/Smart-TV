@@ -342,6 +342,12 @@ const videoEvents = {
     playedSinceSeek = true
     playing()
   },
+  // The player leaves an error during a pause until playback goes on, and a failed stream never says it's playing.
+  play: () => {
+    if (!video.error) return
+    playing()
+    videoEvents.error()
+  },
   pause: () => paused(),
   seeking: () => (playedSinceSeek = false),
   waiting: () => {

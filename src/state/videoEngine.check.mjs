@@ -583,6 +583,13 @@ const makeVideo = (audioTracks) => {
   v.error = { code: 3, message: 'DECODER_ERROR_NOT_SUPPORTED' }
   v.fire('error')
   assert.deepEqual(named('error').at(-1), ['error', { code: 3, message: 'DECODER_ERROR_NOT_SUPPORTED', kind: 'media' }])
+  // A play on a failed stream says it's playing and then sends the error again.
+  events.length = 0
+  v.fire('play')
+  assert.deepEqual(events.map(([name]) => name).filter((name) => name === 'playing' || name === 'error'), ['playing', 'error'])
+  v.error = null
+  v.fire('play')
+  assert.equal(named('error').length, 1)
   await engine.stop()
 }
 {

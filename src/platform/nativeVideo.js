@@ -196,6 +196,7 @@ const createFacade = (hostPlayer, tag) => {
 				state.error = {code: Number(payload.code) || 4, message: payload.message || ''};
 				state.networkState = NETWORK_NO_SOURCE;
 				state.moving = false;
+				state.seeking = false;
 				settlePlays(false);
 				fire('error');
 				break;

@@ -20,6 +20,8 @@ namespace Moonfin.Xbox
         public const uint EventExpired = 9;
         public const uint EventBuffering = 10;
         public const uint EventSubtitleLoaded = 11;
+        public const uint EventAudioUnsupported = 14;
+        public const uint EventAudioWaiting = 16;
 
         public const uint ErrorOpen = 1;
         public const uint ErrorUnsupported = 2;

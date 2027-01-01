@@ -44,9 +44,9 @@ namespace Moonfin.Xbox
     //   PLAYER_GET_STATE     (answered with where the player is)
     //
     //   A stream opened with engine set plays in the Prismatic Engine (EnginePlayer), which takes the messages above except
-    //   PLAYER_GET_STATE, and the ones here. Its PLAYER_OPEN also has live, sound for a stream without a picture, and
-    //   audio, the place of the audio track to start on. It has no reader, fallback, dolbyVision, hls or subtitle. Its
-    //   rect is in percent of the screen, and can come before the stream it is for.
+    //   PLAYER_GET_STATE, and the ones here. Its PLAYER_OPEN also has live, and sound for a stream without a picture.
+    //   It has no reader, fallback, dolbyVision, hls or subtitle. Its rect is in percent of the screen, and can come
+    //   before the stream it is for.
     //   PLAYER_ZOOM          {session, zoom: "fit" | "fill" | "stretch"}
     //   PLAYER_SELECT_SUBTITLE {session, second, index}, counted within the file's subtitles
     //   PLAYER_SUBTITLE_FILE {session, second, url}
@@ -67,7 +67,10 @@ namespace Moonfin.Xbox
     //   KEY          {key}
     //   PLAYER_EVENT {session, event, ...} for opened, playing, paused, waiting, timeupdate,
     //                seeked, ended, audioTracks, natural, display, error and closed, and from the engine
-    //                loadeddata and subtitleFailed too
+    //                loadeddata, subtitleFailed, audioUnsupported, audioWaiting and audioResumed too.
+    //                audioUnsupported ahead of opened means the film plays without sound, and after that
+    //                it means a switch was turned down and the old track plays on. audioWaiting comes when
+    //                the sound device takes no sound, and audioResumed when it does again.
     //   SOCKET_OPENED  {id, protocol}
     //   SOCKET_MESSAGE {id, data}
     //   SOCKET_CLOSED  {id, code, reason}, also for a socket that failed to open (1006)

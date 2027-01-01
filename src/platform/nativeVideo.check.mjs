@@ -86,6 +86,15 @@ video.load()
 await new Promise((done) => video.addEventListener('error', done, { once: true }))
 assert.equal(video.error.code, 4)
 
+// A jump is over when the stream fails, so a later play doesn't wait for it.
+video.src = 'http://s/gone.mkv'
+video.load()
+const gone = native.session()
+video.currentTime = 30
+assert.equal(video.seeking, true)
+tell({ session: gone, event: 'error', code: 2, message: 'engine failure 7' })
+assert.deepEqual([video.seeking, video.error.code], [false, 2])
+
 // A place asked for before the stream opens is where it starts, and a new address ends the stream before it.
 video.src = 'http://s/trailer.m3u8'
 video.currentTime = 12

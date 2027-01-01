@@ -1,7 +1,7 @@
 // What the player does when playback fails. The answer is a step for the player to run and the
 // message to show if it comes to that. Messages are English keys for $L().
 //
-// Steps: 'reconnect' (a Silo stream that played reopens where it was), 'ignore', 'recover' (live
+// Steps: 'reconnect' (a stream that played reopens where it was), 'ignore', 'recover' (live
 // recovery, with what asked for it), 'skip' (a broken pre-roll goes on to the next item), 'reopen'
 // (Tizen: a stream that ran opens again as it was), 'transcode' (tier 1), 'h264' (tiers 2 and 3,
 // hls.js with H.264), 'fail'.

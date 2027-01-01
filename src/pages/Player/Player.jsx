@@ -64,7 +64,7 @@ import { browseRefresh } from '../../state/browseCache.js'
 import { closePlayback, playbackClosing, resumePatch, WATCHED } from '../../state/playbackClose.js'
 import * as userDataSync from '../../services/userDataSync.js'
 import { router } from '../../app/router.js'
-import { getPlatform, isRoku, isVega } from '../../platform.js'
+import { getPlatform, isRoku, isVega, isXbox } from '../../platform.js'
 import { applyResumeRewind, skipBackSeconds, skipForwardSeconds, zoomInternalFromSetting, zoomSettingFromInternal } from '../../utils/playbackTuning.js'
 import { chapterStep, chapterMarkerPositions } from '../../utils/chapterMarkers.js'
 import { formatPlaybackDuration, formatPlaybackTimeSlot } from '../../utils/playbackTimeLabels.js'
@@ -925,6 +925,9 @@ export default function Player(props) {
     const hostTrack = (index) => playback.getHostSubtitle((info.subtitleStreams || []).find((x) => x.index === index))
     engine.showHostSubtitle(hostTrack(my.subIndex))
     engine.showSecondHostSubtitle(hostTrack(my.secIndex))
+    // A 4K film in Prismatic Engine takes half of the 1.4 GB an Xbox One S allows, and the console ends an app
+    // that goes over. So the pictures of the pages hidden under the player are freed first.
+    if (isXbox() && settings.get('xboxPrismaticEngine')) getRenderer().stage.txMemManager.cleanup(true)
     await engine.open({
       url: info.url,
       mimeType: info.mimeType,
@@ -1047,8 +1050,12 @@ export default function Player(props) {
     my.pos = sec
     await restart(info, sec, wasPaused ? { ...keptTracks(info), hold: true } : undefined)
   }
-  function canReconnect() {
-    return !s.isLive && engine.hasMoved() && ((my.item && my.item._serverType) || getServerType()) === 'silo'
+  const onSilo = () => ((my.item && my.item._serverType) || getServerType()) === 'silo'
+  // Other servers only reopen a stream that isn't a transcode, in the players that can tell a network error apart.
+  function canReconnect(code) {
+    if (s.isLive || !engine.hasMoved()) return false
+    return onSilo() ||
+      (code === 2 && (isXbox() || isVega()) && (my.info || {}).playMethod !== playback.PlayMethod.Transcode)
   }
   // Segments, chapters, trickplay and what plays next arrive while the item plays.
   function loadExtras(item, info) {
@@ -2988,7 +2995,7 @@ export default function Player(props) {
     await closeStream(false, true)
     router.back()
   }
-  // playbackFallback.js picks the step for a playback error: a Silo stream reconnects, a channel recovers, a
+  // playbackFallback.js picks the step for a playback error: a lost stream reconnects, a channel recovers, a
   // broken trailer is skipped, and anything else tries the server's transcode, then hls.js with H.264, before
   // it says so.
   async function onError(e) {
@@ -3019,7 +3026,7 @@ export default function Player(props) {
       isLive: s.isLive,
       liveEngaged: s.isLive && my.recovery.engaged(),
       soundStopped,
-      canReconnect: canReconnect(),
+      canReconnect: canReconnect(err.code),
       reconnecting: my.reconnect.reconnecting,
       code: err.code,
       type: err.type,
@@ -3213,7 +3220,11 @@ export default function Player(props) {
     log: (message) => serverLogger.playback(message),
   })
   my.reconnect = createStreamReconnect({
-    reopen: () => reopenSiloAt(my.pos),
+    reopen: async () => {
+      if (onSilo()) return reopenSiloAt(my.pos)
+      // engine.isPaused() is also true after an attempt that failed while it opened, so it can't tell.
+      if ((await reloadHere(s.paused)) === false) throw new Error('the server gave no stream to reopen')
+    },
     onReconnecting: (onNow) => {
       s.reconnecting = onNow ? $L('Reconnecting...') : ''
     },
@@ -3332,6 +3343,9 @@ export default function Player(props) {
       s.loading = false
       s.buffering = false
       s.paused = true
+      // A stream that reopened in a pause is back too, so the reconnecting label goes.
+      my.reconnect.playing()
+      my.reconnect.interrupted()
     }),
     // An admin ended this item's Silo session: playback stops, the player closes, and the screen behind says why.
     playback.onEndedOnServer(async (endedId, reason) => {
