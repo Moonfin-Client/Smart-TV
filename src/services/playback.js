@@ -669,6 +669,7 @@ export const getPlaybackInfo = async (itemId, options = {}) => {
 		});
 	}
 
+	const copyOff = options.allowVideoStreamCopy === false ? { AllowVideoStreamCopy: false } : null;
 	const askPlaybackInfo = async (sourceId) => {
 		const info = await api.getPlaybackInfo(itemId, {
 			DeviceProfile: deviceProfile,
@@ -680,7 +681,8 @@ export const getPlaybackInfo = async (itemId, options = {}) => {
 			AudioStreamIndex: options.audioStreamIndex,
 			SubtitleStreamIndex: sentSubtitleStreamIndex,
 			MaxStreamingBitrate: maxBitrate,
-			MediaSourceId: sourceId
+			MediaSourceId: sourceId,
+			...copyOff
 		});
 		if (info?.ErrorCode) throw new Error(`Playback error: ${info.ErrorCode}`);
 		if (!info?.MediaSources?.length) throw new Error('No playable media source found');
@@ -724,7 +726,8 @@ export const getPlaybackInfo = async (itemId, options = {}) => {
 		const audioStreams = extractAudioStreams(mediaSource);
 		const subtitleStreams = extractSubtitleStreams(mediaSource, itemId, creds, storedSettings.assDirectPlay === false, null, playMethod, storedSettings.enablePgsRendering === false, embedTextSubtitles);
 
-		replaceSession({
+		const stale = typeof options.isCurrent === 'function' && !options.isCurrent();
+		if (!stale) replaceSession({
 			itemId,
 			playSessionId: playbackInfo.PlaySessionId,
 			mediaSourceId: mediaSource.Id,
@@ -821,7 +824,8 @@ export const getPlaybackInfo = async (itemId, options = {}) => {
 					AudioStreamIndex: altStream.Index,
 					SubtitleStreamIndex: sentSubtitleStreamIndex,
 					MaxStreamingBitrate: maxBitrate,
-					MediaSourceId: options.mediaSourceId || mediaSource.Id
+					MediaSourceId: options.mediaSourceId || mediaSource.Id,
+					...copyOff
 				});
 				if (altInfo.MediaSources?.length) {
 					mediaSource = altInfo.MediaSources[0];
@@ -856,7 +860,8 @@ export const getPlaybackInfo = async (itemId, options = {}) => {
 					AudioStreamIndex: mediaSource.DefaultAudioStreamIndex,
 					SubtitleStreamIndex: sentSubtitleStreamIndex,
 					MaxStreamingBitrate: maxBitrate,
-					MediaSourceId: options.mediaSourceId || mediaSource.Id
+					MediaSourceId: options.mediaSourceId || mediaSource.Id,
+					...copyOff
 				});
 				if (retryInfo.MediaSources?.length) {
 					mediaSource = retryInfo.MediaSources[0];
@@ -889,7 +894,8 @@ export const getPlaybackInfo = async (itemId, options = {}) => {
 				AudioStreamIndex: audioStreamIndex,
 				SubtitleStreamIndex: -1,
 				MaxStreamingBitrate: maxBitrate,
-				MediaSourceId: options.mediaSourceId || mediaSource.Id
+				MediaSourceId: options.mediaSourceId || mediaSource.Id,
+				...copyOff
 			});
 			if (noBurnInfo.MediaSources?.length) {
 				mediaSource = noBurnInfo.MediaSources[0];
@@ -916,7 +922,8 @@ export const getPlaybackInfo = async (itemId, options = {}) => {
 			AudioStreamIndex: audioStreamIndex,
 			SubtitleStreamIndex: sentSubtitleStreamIndex,
 			MaxStreamingBitrate: maxBitrate,
-			MediaSourceId: options.mediaSourceId
+			MediaSourceId: options.mediaSourceId,
+			...copyOff
 		});
 
 		if (!playbackInfo.MediaSources?.length) {
@@ -948,7 +955,8 @@ export const getPlaybackInfo = async (itemId, options = {}) => {
 	const audioOnlyRemux = playMethod === PlayMethod.Transcode && isVideoCopiedTranscode(mediaSource);
 	const reportedPlayMethod = audioOnlyRemux ? PlayMethod.DirectStream : playMethod;
 
-	replaceSession({
+	const stale = typeof options.isCurrent === 'function' && !options.isCurrent();
+	if (!stale) replaceSession({
 		itemId,
 		playSessionId: playbackInfo.PlaySessionId,
 		mediaSourceId: mediaSource.Id,
@@ -1091,30 +1099,33 @@ const siloPlaybackResult = async ({
 	const selectedAudio = movedFile ? mediaSource.DefaultAudioStreamIndex : askedAudio ?? mediaSource.DefaultAudioStreamIndex;
 
 	const replaced = currentSession;
-	replaceSession({
-		itemId,
-		playSessionId: playbackInfo.PlaySessionId,
-		mediaSourceId: mediaSource.Id,
-		liveStreamId: null,
-		mediaSource,
-		playMethod,
-		reportedPlayMethod: playMethod,
-		startPositionTicks: options.startPositionTicks || 0,
-		capabilities,
-		audioStreamIndex: selectedAudio,
-		subtitleStreamIndex: movedFile ? mediaSource.DefaultSubtitleStreamIndex ?? -1 : requestedSubtitleStreamIndex,
-		maxBitrate: options.maxBitrate,
-		// A seek Silo replans and an audio or subtitle switch ask again with the session, so they keep the version.
-		pinVersion: options.pinVersion === true,
-		allowDirectPlay,
-		allowDirectStream,
-		refusedAudio,
-		av1Refused,
-		serverCredentials: creds
-	});
+	const stale = typeof options.isCurrent === 'function' && !options.isCurrent();
+	if (!stale) {
+		replaceSession({
+			itemId,
+			playSessionId: playbackInfo.PlaySessionId,
+			mediaSourceId: mediaSource.Id,
+			liveStreamId: null,
+			mediaSource,
+			playMethod,
+			reportedPlayMethod: playMethod,
+			startPositionTicks: options.startPositionTicks || 0,
+			capabilities,
+			audioStreamIndex: selectedAudio,
+			subtitleStreamIndex: movedFile ? mediaSource.DefaultSubtitleStreamIndex ?? -1 : requestedSubtitleStreamIndex,
+			maxBitrate: options.maxBitrate,
+			// A seek Silo replans and an audio or subtitle switch ask again with the session, so they keep the version.
+			pinVersion: options.pinVersion === true,
+			allowDirectPlay,
+			allowDirectStream,
+			refusedAudio,
+			av1Refused,
+			serverCredentials: creds
+		});
+	}
 	// Silo retired the playing session (it expired, or the server was reset) and this plan started a new one. A seek on
 	// webOS reports no start for it, so the new session's control lane opens here (a second start only refreshes it).
-	if (replaced?.itemId === itemId && replaced.playSessionId !== playbackInfo.PlaySessionId) {
+	if (!stale && replaced?.itemId === itemId && replaced.playSessionId !== playbackInfo.PlaySessionId) {
 		api.reportPlaybackStart({ItemId: itemId, PlaySessionId: playbackInfo.PlaySessionId}).catch(() => {});
 	}
 

@@ -309,6 +309,8 @@ export default function Player(props) {
     forceTranscode: props.forceTranscode === true,
     // The item whose AV1 remux was refused; kept across a same-item stop (a quality change).
     av1RefusedFor: null,
+    // Errors the engine reports while a fallback is being opened, handled once that finishes.
+    pendingErrors: [],
   }
   const refs = {}
   let root
@@ -591,6 +593,7 @@ export default function Player(props) {
         pinVersion: picks.pinVersion,
         stereoUpmixEnabled: st.stereoUpmixEnabled,
         ...(my.av1RefusedFor === itemId ? { av1Refused: true } : null),
+        isCurrent: () => !gone && mine === my.startGen,
       }
       let info
       try {
@@ -817,6 +820,7 @@ export default function Player(props) {
           directRefused: true,
           enableTranscoding: true,
           forceDirectPlay: false,
+          ...(remuxing ? { allowVideoStreamCopy: false } : null),
         })
         if (gone || mine !== my.startGen) return
         if (!fallback || !fallback.url) throw e
@@ -1033,6 +1037,7 @@ export default function Player(props) {
         item: my.item,
         stereoUpmixEnabled: settings.get('stereoUpmixEnabled'),
         ...(my.av1RefusedFor === s.itemId ? { av1Refused: true } : null),
+        isCurrent: () => !gone && mine === my.startGen,
       })
       if (mine !== my.startGen || gone) return null
       if (!info || !info.url) return false
@@ -2853,6 +2858,7 @@ export default function Player(props) {
       isLiveTV: true,
       stereoUpmixEnabled: settings.get('stereoUpmixEnabled'),
       ...(my.av1RefusedFor === s.itemId ? { av1Refused: true } : null),
+      isCurrent: () => !left(),
     })
     // The server opened a stream for a viewer who has since left, so it goes straight back.
     if (left()) {
@@ -3001,12 +3007,22 @@ export default function Player(props) {
   // broken trailer is skipped, and anything else tries the server's transcode, then hls.js with H.264, before
   // it says so.
   async function onError(e) {
-    if (gone || my.stopped || my.handlingError) return
+    if (gone || my.stopped) return
+    if (my.handlingError) {
+      my.pendingErrors.push({ err: e || {}, gen: my.startGen })
+      return
+    }
     my.handlingError = true
+    my.pendingErrors.push({ err: e || {}, gen: my.startGen })
     try {
-      await handleError(e || {})
+      while (my.pendingErrors.length) {
+        const next = my.pendingErrors.shift()
+        if (next.gen !== my.startGen || gone || my.stopped) continue
+        await handleError(next.err)
+      }
     } finally {
       my.handlingError = false
+      my.pendingErrors.length = 0
     }
   }
   async function handleError(err) {
@@ -3100,6 +3116,7 @@ export default function Player(props) {
   // the next open plays through hls.js. Resolves true once it plays from there.
   async function fallbackStream(directRefused, h264) {
     const mine = my.startGen
+    const failedVideoCopied = isVideoCopiedTranscode((playback.getCurrentSession() || {}).mediaSource || (my.info && my.info.mediaSource))
     if (!h264) my.triedTranscode = true
     const at = my.pos
     const st = settings.all()
@@ -3112,6 +3129,7 @@ export default function Player(props) {
       ...(directRefused ? { directRefused: true } : { enableDirectPlay: false, enableDirectStream: false, directPlayFailed: true }),
       enableTranscoding: true,
       ...(h264 ? { deviceProfile: await getH264FallbackProfile() } : null),
+      ...(failedVideoCopied ? { allowVideoStreamCopy: false } : null),
       mediaSourceId: my.info && my.info.mediaSourceId,
       pinVersion: my.pinVersion,
       audioStreamIndex: my.audioIndex != null ? my.audioIndex : undefined,
@@ -3120,6 +3138,7 @@ export default function Player(props) {
       isLiveTV: s.isLive,
       stereoUpmixEnabled: st.stereoUpmixEnabled,
       ...(my.av1RefusedFor === s.itemId ? { av1Refused: true } : null),
+      isCurrent: () => !gone && mine === my.startGen,
     })
     if (gone || mine !== my.startGen || !info || !info.url) return false
     if (h264) my.forceHlsJs = true

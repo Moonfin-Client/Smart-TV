@@ -20,6 +20,7 @@ const STUBS = {
         state.profile = body.DeviceProfile
         state.direct = body.EnableDirectPlay
         state.failed = body.PlaybackFailed === true
+        state.copyAllowed = body.AllowVideoStreamCopy
         if (state.gate) {
           const gate = state.gate
           state.gate = null
@@ -219,6 +220,23 @@ state.streams = [{ Type: 'Video', Codec: 'hevc' }]
 await movie()
 await movie({ directRefused: true })
 assert.deepEqual(offered(), ['hevc,h264', 'av1'])
+
+// A fallback after a video-copy failure turns stream copy off, and an ordinary request leaves it on.
+state.type = 'jellyfin'
+state.streams = [{ Type: 'Video', Codec: 'hevc' }]
+await playback.getPlaybackInfo('copy', { deviceProfile: profile, allowVideoStreamCopy: false })
+assert.equal(state.copyAllowed, false)
+await playback.getPlaybackInfo('copy', { deviceProfile: profile })
+assert.equal(state.copyAllowed, undefined)
+
+// A request whose caller says it is no longer current doesn't replace the playing session.
+await playback.reportStop(1)
+await playback.getPlaybackInfo('stale-check', { deviceProfile: profile })
+const current = playback.getCurrentSession()
+const staleInfo = await playback.getPlaybackInfo('stale-check', { deviceProfile: profile, isCurrent: () => false })
+assert.equal(playback.getCurrentSession(), current)
+assert.ok(staleInfo && staleInfo.url)
+await playback.reportStop(1)
 
 // A PGS track with a file of its own. Emby's address for it answers with an empty file, so it's asked for as .sup.
 // Silo burns one in only when it isn't drawn here.
