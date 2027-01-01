@@ -85,7 +85,26 @@ const XBOX_KEYS = {
 	FAST_FORWARD: 228,
 };
 
-const PLATFORM_KEYS = {tizen: TIZEN_KEYS, webos: WEBOS_KEYS, vega: VEGA_KEYS, xbox: XBOX_KEYS};
+// The VIDAA browser's store key map (tvstore_keys.user.js): OIPF codes, with back as 461 and
+// also as Backspace, which isBackKey takes too.
+const VIDAA_KEYS = {
+	BACK: 461,
+	EXIT: 502,
+	PLAY: 415,
+	PAUSE: 19,
+	STOP: 413,
+	REWIND: 412,
+	FAST_FORWARD: 417,
+	PLAY_PAUSE: 463,
+	RED: 403,
+	GREEN: 404,
+	YELLOW: 405,
+	BLUE: 406,
+	CHANNEL_UP: 427,
+	CHANNEL_DOWN: 428,
+};
+
+const PLATFORM_KEYS = {tizen: TIZEN_KEYS, webos: WEBOS_KEYS, vega: VEGA_KEYS, xbox: XBOX_KEYS, vidaa: VIDAA_KEYS};
 
 export const KEYS = {
 	...STANDARD_KEYS,

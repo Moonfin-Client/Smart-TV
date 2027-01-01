@@ -4,7 +4,7 @@
 import $L, {stringFiles} from './i18n.js';
 
 import {getFromStorage, saveToStorage} from './storage';
-import {isTizen, isVega, isWebOS, isXbox} from '../platform';
+import {isTizen, isVega, isVidaa, isWebOS, isXbox} from '../platform';
 import packageJson from '../../package.json';
 const APP_VERSION = packageJson.version;
 
@@ -83,6 +83,8 @@ const getPlatformAssetExtension = () => {
 	if (isTizen()) return '.wgt';
 	if (isVega()) return '.vpkg';
 	if (isXbox()) return '.msix';
+	// Releases carry no VIDAA package, so no release is offered as an update.
+	if (isVidaa()) return '.vidaa.ipk';
 	return '';
 };
 
