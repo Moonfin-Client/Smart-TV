@@ -1,4 +1,6 @@
-import {getDeviceProfile} from '../../services/deviceProfile';
+import {getDeviceCapabilities, getDeviceProfile} from '../../services/deviceProfile';
+import {getFromStorage} from '../../services/storage';
+import {applyProfileTuning} from '../../utils/deviceProfileTuning';
 
 // Some servers list the reasons on the source. Jellyfin leaves them off and only writes them into
 // the url it would transcode from.
@@ -8,6 +10,16 @@ const transcodeReasonsOf = (source, result) => {
 	if (typeof listed === 'string' && listed) return listed.split(',');
 	const match = /[?&]TranscodeReasons=([^&]+)/.exec(source.TranscodingUrl || '');
 	return match ? decodeURIComponent(match[1]).split(',') : [];
+};
+
+// Silo gets the panel's size and the viewer's limits only from the tuned profile, so the preview asks with the one
+// playback sends.
+const tunedProfile = async (deviceProfile) => {
+	const [settings, capabilities] = await Promise.all([
+		getFromStorage('settings').catch(() => null),
+		getDeviceCapabilities().catch(() => null)
+	]);
+	return applyProfileTuning(deviceProfile, settings || {}, capabilities);
 };
 
 // How the server would play the item with the selected tracks, for the direct play line and its
@@ -35,7 +47,7 @@ export const fetchDetailPlaybackInfo = async (api, {
 		EnableDirectStream: true,
 		EnableTranscoding: true
 	};
-	if (deviceProfile) body.DeviceProfile = deviceProfile;
+	if (deviceProfile) body.DeviceProfile = serverType === 'silo' ? await tunedProfile(deviceProfile) : deviceProfile;
 	if (maxStreamingBitrate) body.MaxStreamingBitrate = maxStreamingBitrate;
 	if (mediaSourceId) body.MediaSourceId = mediaSourceId;
 	if (audioStreamIndex != null) body.AudioStreamIndex = audioStreamIndex;
