@@ -18,5 +18,7 @@ const media = { status: 3, status4k: 1, requests: [{ id: 1, status: 2 }], season
 assert.equal(statusKey(media), statusKey({ ...media, downloadStatus: [{ sizeLeft: 1 }] }), 'progress alone keeps the overlay')
 assert.notEqual(statusKey(media), statusKey({ ...media, status: 5 }), 'a status change works it out again')
 assert.notEqual(statusKey(media), statusKey({ ...media, requests: [{ id: 1, status: 3 }] }))
+assert.notEqual(statusKey(media), statusKey({ ...media, jellyfinMediaId: 'jf-1' }), 'a new library id triggers a reload')
+assert.notEqual(statusKey(media), statusKey({ ...media, jellyfinMediaId4k: 'jf-4k' }), 'a new 4K library id triggers a reload')
 
 console.log('seerrPoll ok')
