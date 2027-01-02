@@ -87,6 +87,7 @@ import { remoteShortcut } from '../../utils/keys.js'
 import { getVideoDisplayAspectRatio } from './aspectRatioUtils.js'
 import { resolveSubtitleStyleSettings, getSubtitleFontPx, getAssFontScale } from '../../utils/subtitleConstants.js'
 import { drawSubtitles, pictureData } from './subtitleCanvas.js'
+import { createSubtitleRaster, retainSubtitlePixels } from './subtitleRaster.js'
 import { languageMatches, languageTag } from '../../utils/audioLanguage.js'
 import { createPopups } from './popups.js'
 import { findNextAirDate } from './nextAirDate.js'
@@ -1686,17 +1687,24 @@ export default function Player(props) {
   function layOutHostSubtitles() {
     engine.setHostSubtitles({ settings: subStyle(), secondOn: s.secOn, delays: [my.subDelay, my.secDelay] })
   }
+  const subtitleRaster = getPlatform() === 'tizen' ? createSubtitleRaster() : null
+  let subtitlePixels = null
+  function clearSubtitlePixels() {
+    if (subtitlePixels) subtitlePixels.release()
+    subtitlePixels = null
+  }
   // Both tracks' lines are one picture, drawn again when a line or the look changes. They stay
   // put under the controls while those show.
   function drawSubs() {
-    if (gone) return
+    if (gone || (subtitleRaster && my.stopped)) return
     const streams = (my.info && my.info.subtitleStreams) || []
     const lang = (index) => {
       const stream = index != null && streams.find((x) => x.index === index)
       return stream ? languageTag(stream.language) : undefined
     }
     const langs = { primary: lang(my.subIndex), secondary: lang(my.secIndex) }
-    const pic = drawSubtitles(s.cue, s.secCue, subStyle(), s.secOn, () => drawSubs(), langs)
+    const pic = drawSubtitles(s.cue, s.secCue, subStyle(), s.secOn, () => drawSubs(), langs, subtitleRaster)
+    clearSubtitlePixels()
     if (!pic) {
       s.subTex = null
       return
@@ -1706,16 +1714,15 @@ export default function Player(props) {
     s.subW = pic.w
     s.subH = pic.h
     s.subAlpha = pic.alpha
-    // The texture holds the pixels only until they're on the GPU, so a long film's lines don't pile up in memory.
-    // shortcut: a picture the renderer evicts and reloads comes back blank until the next line, which only happens
-    // after the player was hidden. Keep the pixels if that ever shows.
-    let held = pictureData(pic)
-    if (!held) {
+    const pixels = pictureData(pic)
+    if (!pixels) {
       s.subTex = null
       return
     }
-    const tex = getRenderer().stage.txManager.createTexture('ImageTexture', { src: () => held })
-    tex.once('loaded', () => (held = null))
+    const source = retainSubtitlePixels(pixels, !!subtitleRaster)
+    if (subtitleRaster) subtitlePixels = source
+    const tex = getRenderer().stage.txManager.createTexture('ImageTexture', { src: source.read })
+    tex.once('loaded', source.loaded)
     s.subTex = tex
   }
 
@@ -2878,6 +2885,14 @@ export default function Player(props) {
   function closeStream(finished, ended) {
     if (my.stopped) return my.streamOff
     my.stopped = true
+    if (subtitleRaster) {
+      clearSubtitlePixels()
+      subtitleRaster.dispose()
+      // drawSubs will not run again for this stream (it refuses once stopped),
+      // so drop the texture here. Otherwise the last cue of the item just left
+      // stays on screen into the next one until its first cue replaces it.
+      s.subTex = null
+    }
     my.reconnect.end()
     playback.stopProgressReporting()
     // The last position heard, since the element reads 0 before a resume lands and after it's let go.
@@ -3527,12 +3542,18 @@ export default function Player(props) {
     my.sleep.clear()
     my.secGen++
     my.recovery.abandon('the viewer left the player')
+    // Destroy before stopSession: closeStream clears the s.subTex reference,
+    // and on an unmount the texture-change effect is already disposed, so this
+    // is the only destroy that would run. After stopSession the reference is
+    // null and the last cue's texture would linger until renderer eviction.
+    if (s.subTex) s.subTex.destroy()
     const stop = stopSession()
     if (my.leftAt) userDataSync.publish(my.leftAt.id, my.leftAt.patch)
     if (my.live) my.live.dispose()
     if (my.rec) my.rec.dispose()
     disposeTextSource()
-    if (s.subTex) s.subTex.destroy()
+    clearSubtitlePixels()
+    if (subtitleRaster) subtitleRaster.dispose()
     if (my.offMedia) my.offMedia()
     engine.setServerSeek(null)
     playback.releaseEndedOnServer()
