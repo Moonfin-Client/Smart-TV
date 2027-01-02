@@ -2,6 +2,7 @@
 // through the plugin (kidsModeShowIds and the others), and none means everything the account can see.
 import { api } from './jellyfinApi.js'
 import * as gamesApi from './gamesApi.js'
+import * as settings from '../state/settings.js'
 import { withoutBlockedItems } from './parentalControls.js'
 import { gameHeadline } from '../utils/gameArt.js'
 import { mostPlayedFirst, mostWatchedFirst } from '../utils/kidsMode.js'
@@ -49,7 +50,7 @@ export const loadNewKidsMovies = async (ids) => {
 // What Kids Home's big card plays: of everything part way through and each show's next episode, the
 // one played last. A next episode carries the date its show was last played.
 export const loadKeepWatching = async () => {
-  const [resume, next] = await Promise.all([api.getResumeItems(12).catch(() => null), api.getNextUp(12).catch(() => null)])
+  const [resume, next] = await Promise.all([api.getResumeItems(12).catch(() => null), api.getNextUp(12, null, 0, null, settings.get('enableRewatchingNextUp')).catch(() => null)])
   const seen = {}
   const all = withoutBlockedItems(
     [].concat((resume && resume.Items) || [], (next && next.Items) || []).filter((it) => !seen[it.Id] && (seen[it.Id] = true)),

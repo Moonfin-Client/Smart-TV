@@ -66,7 +66,7 @@ const ROW_OPTION_KEYS = [
 // The settings that change which of Home's rows show, what's in them or how their cards look. The
 // links stand in for the Rows, image type and Seasonal Row screens.
 const HOME_LOOK_KEYS = [
-	'homeRows', 'homeRowTypes', 'seasonalRow', 'mergeContinueWatchingNextUp', 'mergeRecentRowsByType', 'hideWatchedInRecentRows',
+	'homeRows', 'homeRowTypes', 'seasonalRow', 'mergeContinueWatchingNextUp', 'enableRewatchingNextUp', 'mergeRecentRowsByType', 'hideWatchedInRecentRows',
 	'displayRewatchRow', 'watchedIndicatorBehavior', 'useSeriesThumbnails', 'cardFocusZoom', 'classicHomeRowsPadding',
 	'modernHomeRowsPadding', 'fullScreenRows', 'showPosterLabels', 'mediaTypeBadgeBehavior',
 	'hideHomeWatchProgress', 'hideHomeUnwatchedCount', 'nextUpMaxDays', 'recentlyReleasedSeriesType',

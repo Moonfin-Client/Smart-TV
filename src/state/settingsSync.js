@@ -311,7 +311,7 @@ const KIDS_MODE_PICKS = ['kidsModeShowIds', 'kidsModeMovieIds', 'kidsModeGameIds
 export const SYNCABLE_KEYS = [
   'showShuffleButton', 'shuffleContentType', 'showGenresButton',
   'showFavoritesButton', 'showFriendsButton', 'showLiveTvButton', 'showLibrariesInToolbar', 'showLibrariesIndividually',
-  'mergeContinueWatchingNextUp',
+  'mergeContinueWatchingNextUp', 'enableRewatchingNextUp',
   'continueWatchingDefaultAction',
   'nextUpMaxDays',
   'hiddenContinueWatchingItems', 'hiddenNextUpSeries',

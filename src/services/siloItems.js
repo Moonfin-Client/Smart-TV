@@ -968,7 +968,7 @@ export const createSiloItems = ({call, images, getConfiguration, mediaSources, g
 	// Next Up is the episodes Silo's Continue Watching lists as next up, then its Next Up section, unwatched. Silo
 	// decides how old a show can be to stay in it, so the app's day limit isn't sent.
 	// eslint-disable-next-line no-unused-vars
-	const getNextUp = async (limit = 24, seriesId = null, maxDays = 0, parentId = null) => {
+	const getNextUp = async (limit = 24, seriesId = null, maxDays = 0, parentId = null, enableRewatchingNextUp = null) => {
 		const unwatched = (item) => item.UserData?.Played !== true;
 		if (seriesId) {
 			const episode = await seriesNextEpisode(seriesId);

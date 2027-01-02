@@ -68,7 +68,7 @@ const FAVORITES = {
 
 // The settings the rows are built from. Home reloads its rows when any of them changes.
 const ROW_SETTINGS = [
-  'homeRows', 'mergeContinueWatchingNextUp', 'kidsModeEnabled', 'useMoonfinPlugin', 'uiLanguage',
+  'homeRows', 'mergeContinueWatchingNextUp', 'enableRewatchingNextUp', 'kidsModeEnabled', 'useMoonfinPlugin', 'uiLanguage',
   'displayFavoritesRows', 'displayCollectionsRows', 'displayGenresRows', 'displayPlaylistsRows', 'displayAudioRows',
   'hideWatchedInRecentRows', 'mergeRecentRowsByType', 'recentlyReleasedSeriesType', 'nextUpMaxDays',
   'hiddenContinueWatchingItems', 'hiddenNextUpSeries',
@@ -306,7 +306,7 @@ const notHidden = (items, hidden, seriesOnly) => items.filter((it) => !isHidden(
 const readResume = (ctx) => (limit) =>
   api.getResumeItems(limit).then((res) => ({ Items: notHidden(itemsOf(res), ctx.hiddenCW, false), hasMore: moreAfter(res, limit) }))
 const readNextUp = (ctx) => (limit) =>
-  api.getNextUp(limit, null, ctx.s.nextUpMaxDays).then((res) => ({ Items: notHidden(itemsOf(res), ctx.hiddenNU, true), hasMore: moreAfter(res, limit) }))
+  api.getNextUp(limit, null, ctx.s.nextUpMaxDays, null, settings.get('enableRewatchingNextUp')).then((res) => ({ Items: notHidden(itemsOf(res), ctx.hiddenNU, true), hasMore: moreAfter(res, limit) }))
 const NONE = { Items: [], hasMore: false }
 // The played episodes the merged row borrows series dates from.
 const recentlyPlayed = () =>
