@@ -32,11 +32,13 @@ const trackKey = (key) => {
   signals[key][0]()
 }
 
-// The Tizen and webOS playback code reads the TrueHD opt-in from localStorage, since it can't reach this store.
-const mirrorTruehd = () => {
+// The Tizen and webOS playback code reads these opt-ins from localStorage, since it can't reach this store.
+const mirrorOptIns = () => {
   try {
-    if (settings.experimentalTruehd) window.localStorage.setItem('moonfin.experimentalTruehd', 'true')
-    else window.localStorage.removeItem('moonfin.experimentalTruehd')
+    for (const key of ['experimentalTruehd', 'experimentalDts']) {
+      if (settings[key]) window.localStorage.setItem(`moonfin.${key}`, 'true')
+      else window.localStorage.removeItem(`moonfin.${key}`)
+    }
   } catch (e) {}
 }
 
@@ -61,7 +63,7 @@ export const loadSettings = async () => {
   }
   // The media bar used to follow the screens switch, so settings saved before it had its own start from that.
   if (stored && stored.themeMediaBarLayout === undefined) settings.themeMediaBarLayout = stored.themeScreenLayouts === true
-  mirrorTruehd()
+  mirrorOptIns()
   // Anything computed from the defaults before this ran computes again.
   bump(Object.keys(signals))
   return settings
@@ -91,7 +93,7 @@ export const update = (patch, options) => {
   patch = withRowTypesPatch(settings, patch)
   const before = settings
   settings = { ...settings, ...patch }
-  mirrorTruehd()
+  mirrorOptIns()
   persist()
   bump(Object.keys(patch).filter((key) => settings[key] !== before[key]))
   tell(Object.keys(patch), options)

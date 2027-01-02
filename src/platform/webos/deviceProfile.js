@@ -30,16 +30,19 @@ const isLosslessPassthroughOutput = (audioStatus = {}) => {
 	return digital !== 'pcm';
 };
 
-// LG only sends TrueHD out over eARC from an HDMI input, never from an app, and its player skips the
-// track and plays another one from the file instead (#668). Sets changed to bitstream it, such as rooted
-// ones running dts_restore_plus, can opt in with Settings > Audio > Experimental TrueHD Attempt.
-const isExperimentalTruehdEnabled = () => {
+// The opt-ins in Settings > Audio, which state/settings.js copies to localStorage.
+const isOptedIn = (key) => {
 	try {
-		return window.localStorage.getItem('moonfin.experimentalTruehd') === 'true';
+		return window.localStorage.getItem(`moonfin.${key}`) === 'true';
 	} catch {
 		return false;
 	}
 };
+
+// LG only sends TrueHD out over eARC from an HDMI input, never from an app, and its player skips the
+// track and plays another one from the file instead (#668). Sets changed to bitstream it, such as rooted
+// ones running dts_restore_plus, can opt in with Settings > Audio > Experimental TrueHD Attempt.
+const isExperimentalTruehdEnabled = () => isOptedIn('experimentalTruehd');
 
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -204,14 +207,16 @@ const canPlayDts = () => {
 // LG documents DTS in AVI and MKV on webOS 4, in MKV only on 5 to 22, and in MKV, MP4 and TS
 // on some models from 23. There the undocumented tv.model.edidType config holds dts on sets
 // that have it, as in "TrueHD+dts". Without the key MKV is offered only when the set's engine
-// says it plays DTS, since LG's 2025 sets have none and refuse the key to apps. A non-DTS
-// soundbar makes the TV decode DTS to stereo PCM, and no Luna API reports that.
+// says it plays DTS, since LG's 2025 sets have none and refuse the key to apps. webOS 26 refuses
+// it on sets that do play DTS too, such as rooted ones running dts_restore_plus, and the engine
+// says no there (#860), so Settings > Audio > Experimental DTS Attempt stands in for the key. A
+// non-DTS soundbar makes the TV decode DTS to stereo PCM, and no Luna API reports that.
 export const getDtsContainerSupport = (webosVersion, rawEdidType = null) => {
 	if (webosVersion >= 23) {
-		if (rawEdidType == null) {
+		if (rawEdidType == null && !isOptedIn('experimentalDts')) {
 			return { mkv: canPlayDts(), mp4: false, ts: false, avi: false };
 		}
-		const edidHasDts = rawEdidType.toLowerCase().includes('dts');
+		const edidHasDts = rawEdidType == null || rawEdidType.toLowerCase().includes('dts');
 		return {
 			mkv: edidHasDts,
 			mp4: edidHasDts,
@@ -220,9 +225,10 @@ export const getDtsContainerSupport = (webosVersion, rawEdidType = null) => {
 		};
 	}
 	// LG's 2020 and 2021 sets (webOS 5 and 6) dropped DTS although the docs still list it in MKV, so
-	// there the engine's answer decides (an LG C1 plays the picture of a DTS MKV with no sound).
+	// there the engine's answer decides (an LG C1 plays the picture of a DTS MKV with no sound). The
+	// engine says no on a rooted set that got DTS back as well, so the opt-in counts there too.
 	if (webosVersion >= 5) {
-		return { mkv: webosVersion >= 22 || canPlayDts(), mp4: false, ts: false, avi: false };
+		return { mkv: webosVersion >= 22 || canPlayDts() || isOptedIn('experimentalDts'), mp4: false, ts: false, avi: false };
 	}
 	return { mkv: true, mp4: false, ts: false, avi: true };
 };

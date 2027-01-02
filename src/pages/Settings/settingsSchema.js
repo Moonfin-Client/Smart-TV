@@ -285,6 +285,8 @@ const whenSyncCorrection = (ctx) => whenDriftCorrection(ctx) && ctx.settings.syn
 const whenMoonbaseParties = (ctx) => whenWatchParties(ctx) && ctx.watchParties?.moonbase === true;
 // TrueHD only reaches a receiver while something may bitstream, in auto and manual mode alike
 const whenTruehdOptIn = (ctx) => ctx.settings.audioPassthroughMode !== 'disabled' && !ctx.settings.downmixToStereo;
+// webOS 4 and 22 get DTS from the version alone, so there it would do nothing
+const whenDtsOptIn = (ctx) => whenTruehdOptIn(ctx) && ctx.capabilities?.webosVersion >= 5 && ctx.capabilities.webosVersion !== 22;
 const whenSubtitlesOn = (ctx) => ctx.settings.subtitleMode !== 'none';
 
 const countLabel = (count) => $L('{count} selected').replace('{count}', String(count));
@@ -1117,6 +1119,7 @@ export const SETTINGS_SCHEMA = [
 					{kind: KIND.TOGGLE, key: 'dtshdPassthrough', label: () => $L('DTS-HD MA Passthrough'), desc: () => $L('Bitstream DTS-HD, including DTS:X.'), icon: 'high_quality', when: whenPassthrough},
 					{kind: KIND.TOGGLE, key: 'truehdPassthrough', label: () => $L('TrueHD Passthrough'), desc: () => $L('Bitstream TrueHD, including Dolby Atmos.'), icon: 'graphic_eq', when: (ctx) => whenPassthrough(ctx) && !ctx.isWebOS},
 					{kind: KIND.TOGGLE, key: 'experimentalTruehd', label: () => $L('Experimental TrueHD Attempt'), desc: (ctx) => (ctx.isWebOS ? $L('Only for LG TVs changed to bitstream TrueHD, such as rooted ones running dts_restore_plus. Requires eARC + receiver and Digital Sound Output set to Pass Through.') : $L('May fall back to PCM, DD+, or AC3. Requires eARC + receiver. Not for TV speakers.')), icon: 'speaker', when: (ctx) => whenTruehdOptIn(ctx) && (ctx.isTizen || ctx.isWebOS), onToggle: (ctx) => ctx.actions.toggleExperimentalTruehd()},
+					{kind: KIND.TOGGLE, key: 'experimentalDts', label: () => $L('Experimental DTS Attempt'), desc: () => $L('Only for LG TVs that play DTS but have it transcoded, such as rooted ones running dts_restore_plus. On other TVs, DTS would play without sound.'), icon: 'speaker', when: whenDtsOptIn, onToggle: (ctx) => ctx.actions.toggleExperimentalDts()},
 					{kind: KIND.SECTION, id: 'audioAdvanced', label: () => $L('Advanced')},
 					{kind: KIND.OPTION, key: 'maxAudioChannels', label: () => $L('Max Audio Channels'), desc: () => $L('Configure the maximum channels of your audio setup. Multichannel streams exceeding this limit will downmix or transcode.'), options: getMaxAudioChannelsOptions, fallback: () => $L('Auto Detect'), icon: 'speaker_group', padded: true},
 					{
