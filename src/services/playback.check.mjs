@@ -27,6 +27,11 @@ const STUBS = {
       reportPlaybackProgress: report('progress'),
       reportPlaybackStopped: report('stop'),
       closeLiveStream: async (id) => { log.push(['close', id]) },
+      getSeasons: async () => ({ Items: state.seasons }),
+      getEpisodes: async (_series, seasonId) => {
+        if (seasonId === state.failSeason) throw new Error('offline')
+        return { Items: state.episodes[seasonId] }
+      },
       stopActiveEncodings: async () => {},
     }
     export const createApiForServer = () => api
@@ -292,5 +297,29 @@ try {
   console.error = error
   globalThis.fetch = realFetch
 }
+
+// A server showing specials within seasons lists each in the season it aired in, so a special plays on
+// with that season instead of rolling into the next special.
+const sp1 = { Id: 'sp1', AirsBeforeSeasonNumber: 1 }
+const sp2 = { Id: 'sp2', AirsBeforeSeasonNumber: 1 }
+const sp3 = { Id: 'sp3', AirsAfterSeasonNumber: 1 }
+state.seasons = [{ Id: 's0', IndexNumber: 0 }, { Id: 's1', IndexNumber: 1 }, { Id: 's2', IndexNumber: 2 }]
+state.episodes = { s0: [sp1, sp2, sp3], s1: [{ Id: 'e1' }, sp1, { Id: 'e2' }, sp2, sp3], s2: [{ Id: 'e3' }] }
+const after = async (Id, step) => (await playback.getNextEpisode({ Id, Type: 'Episode', SeriesId: 'show', SeasonId: 's0', ParentIndexNumber: 0 }, step))?.Id
+assert.equal(await after('sp1'), 'e2')
+assert.equal(await after('sp2', -1), 'e2')
+assert.equal(await after('sp3'), 'e3')
+// A regular episode can carry the same field, and still plays on in its own season.
+const s2e1 = { Id: 's2e1', AirsAfterSeasonNumber: 1 }
+state.episodes.s1.push(s2e1)
+state.episodes.s2 = [s2e1, { Id: 's2e2' }]
+assert.equal((await playback.getNextEpisode({ Id: 's2e1', Type: 'Episode', SeriesId: 'show', SeasonId: 's2', ParentIndexNumber: 2 }))?.Id, 's2e2')
+// A failed read of the aired season still leaves the special's own season.
+state.failSeason = 's1'
+assert.equal(await after('sp1'), 'sp2')
+state.failSeason = null
+// Kept in their own season, the specials play in a row as before.
+state.episodes.s1 = [{ Id: 'e1' }, { Id: 'e2' }]
+assert.equal(await after('sp1'), 'sp2')
 
 console.log('playback.check: ok')
