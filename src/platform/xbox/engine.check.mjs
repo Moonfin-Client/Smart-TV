@@ -59,6 +59,7 @@ assert.equal(video.playsHlsInHost(), false)
 assert.equal(video.createSoundElement(), null)
 assert.equal(video.rendersSubtitleInHost('srt', true), false)
 assert.equal(video.rendersSubtitleInHost('dvdsub', true), true)
+assert.equal(video.rendersSubtitleInHost('xsub', true), false)
 const consoles = video.getSharedVideoElement()
 
 settings.xboxPrismaticEngine = true
@@ -71,6 +72,7 @@ assert.equal(video.getPlayMethod(film('hevc', { VideoRangeType: 'DOVI' }), caps)
 assert.match(ranges(await getJellyfinDeviceProfile()), /HLG\|DOVI\|/)
 assert.equal(video.rendersSubtitleInHost('srt', false), true)
 assert.equal(video.rendersSubtitleInHost('dvdsub', false), false)
+assert.equal(video.rendersSubtitleInHost('xsub', true), true)
 
 // A console set to 1080p on a 4K display plays 4K, and one on a 1080p display has it converted.
 const { clearCapabilitiesCache } = await import('./deviceProfile.js')

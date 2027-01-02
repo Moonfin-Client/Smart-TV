@@ -26,10 +26,13 @@ export const engineDirectPlayProfiles = (videoCodecs) => {
 // other than PGS still have to be burned in. The first text format here is the one the
 // server converts to.
 export const ENGINE_SUBTITLE_PROFILES = [
-	...['srt', 'subrip', 'vtt', 'webvtt', 'ass', 'ssa', 'mov_text', 'pgs', 'pgssub', 'dvdsub', 'dvbsub'].map((Format) => ({Format, Method: 'Embed'})),
+	...['srt', 'subrip', 'vtt', 'webvtt', 'ass', 'ssa', 'mov_text', 'pgs', 'pgssub', 'dvdsub', 'dvbsub', 'xsub'].map((Format) => ({Format, Method: 'Embed'})),
 	...['srt', 'vtt', 'ass', 'ssa', 'pgs', 'pgssub'].map((Format) => ({Format, Method: 'External'})),
 	...['dvdsub', 'dvbsub'].map((Format) => ({Format, Method: 'Encode'}))
 ];
 
-// Out of a file of its own the engine reads all but the DVD and DVB bitmaps.
-export const engineDrawsSubtitle = (codec, inFile) => isTextSubtitleCodec(codec) || isPgsSubtitleCodec(codec) || (!!inFile && isBurnInSubtitleCodec(codec));
+// No server is asked to burn in the DivX ones, since Jellyfin takes them for text.
+const isInFileBitmap = (codec) => isBurnInSubtitleCodec(codec) || codec?.toLowerCase() === 'xsub';
+
+// Out of a file of its own the engine reads all but the DVD, DVB and DivX bitmaps.
+export const engineDrawsSubtitle = (codec, inFile) => isTextSubtitleCodec(codec) || isPgsSubtitleCodec(codec) || (!!inFile && isInFileBitmap(codec));

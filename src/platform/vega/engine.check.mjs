@@ -89,6 +89,10 @@ assert.deepEqual(methods(profile, 'dvdsub'), ['Embed', 'Encode'])
 assert.equal(video.rendersSubtitleInHost('dvdsub', true), true)
 assert.equal(video.rendersSubtitleInHost('dvdsub', false), false)
 assert.equal(video.rendersSubtitleInHost('vobsub', true), true)
+// DivX bitmaps only come out of the file, and the server isn't asked to burn them in.
+assert.deepEqual(methods(profile, 'xsub'), ['Embed'])
+assert.equal(video.rendersSubtitleInHost('xsub', true), true)
+assert.equal(video.rendersSubtitleInHost('xsub', false), false)
 assert.equal(video.rendersSubtitleInHost('ass', false), true)
 
 // The tracks asked for ahead of the stream go out right behind it, and the sound track counts within the file.
