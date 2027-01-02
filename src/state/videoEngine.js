@@ -100,7 +100,10 @@ const SEEK_WATCH_MS = 15000
 let seekWatch = null
 const landedOnEnd = (t) => {
   const d = video.duration
-  return !!seekWatch && Date.now() < seekWatch.until && d > 0 && isFinite(d) && t >= d - 1 && seekWatch.to - line.offset < d - 10
+  if (!seekWatch || Date.now() >= seekWatch.until) return false
+  // A target shortly before the end can have played on to it by now.
+  const playedTo = seekWatch.to - line.offset + ((Date.now() - seekWatch.since) / 1000) * video.playbackRate
+  return d > 0 && isFinite(d) && t >= d - 1 && playedTo < d - 10
 }
 const reopenAtTarget = () => {
   const to = seekWatch.to
@@ -1086,7 +1089,7 @@ export const seek = async (seconds) => {
     const mine = gen
     if (!hls && !line.isLive) {
       if (!seekWatch) later(watchEnd, 500)
-      seekWatch = { to, until: Date.now() + SEEK_WATCH_MS }
+      seekWatch = { to, since: Date.now(), until: Date.now() + SEEK_WATCH_MS }
     }
     await new Promise((resolve) => {
       const done = () => {

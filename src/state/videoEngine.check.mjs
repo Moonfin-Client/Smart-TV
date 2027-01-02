@@ -790,6 +790,15 @@ for (const [tracks, mustApply, afterReload, mismatch] of [
   assert.equal(v.src, 'http://s/master.m3u8#t=4440', 'found on the timer')
   v.currentTime = 4440
   v.fire('timeupdate')
+  // Playing on from a target 12 s before the end gets there in time, and isn't a jump to it.
+  engine.seek(10697)
+  const now = Date.now
+  Date.now = () => now() + 11000
+  v.currentTime = 10708
+  v.fire('timeupdate')
+  Date.now = now
+  await wait(5)
+  assert.equal(v.src, 'http://s/master.m3u8#t=4440', 'played on to the end')
   engine.seek(10705)
   v.currentTime = 10709
   v.fire('ended')
