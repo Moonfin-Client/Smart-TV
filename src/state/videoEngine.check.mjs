@@ -133,7 +133,7 @@ const makeAvplay = ({ failPrepare = false, tracks, current } = {}) => {
 
 const engine = await import('./videoEngine.js')
 const events = []
-for (const name of ['playing', 'paused', 'time', 'error', 'cue', 'subFallback', 'audioMismatch', 'serverSeek', 'duration', 'held', 'audioUnsupported', 'soundWait']) {
+for (const name of ['playing', 'paused', 'time', 'error', 'cue', 'subFallback', 'audioMismatch', 'serverSeek', 'duration', 'held', 'audioUnsupported', 'soundWait', 'pausedByItself']) {
   engine.on(name, (d) => events.push([name, d]))
 }
 const named = (n) => events.filter((e) => e[0] === n)
@@ -647,8 +647,8 @@ for (const [tracks, mustApply, afterReload, mismatch] of [
   globalThis.__video = v
   await engine.open({ url: 'http://s/v.mkv', playMethod: 'DirectPlay' })
   events.length = 0
-  for (const name of ['audiounsupported', 'audiowaiting', 'audioresumed']) v.fire(name)
-  assert.deepEqual(events, [['audioUnsupported', undefined], ['soundWait', true], ['soundWait', false]])
+  for (const name of ['audiounsupported', 'audiowaiting', 'audioresumed', 'pausedbyitself']) v.fire(name)
+  assert.deepEqual(events, [['audioUnsupported', undefined], ['soundWait', true], ['soundWait', false], ['pausedByItself', undefined]])
   await engine.stop()
 }
 {

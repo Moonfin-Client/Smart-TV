@@ -94,13 +94,16 @@ export const createEngineVideo = (shell) => {
 			return host.closeStream(session);
 		},
 		onPlayerEvent: (handler) => host.onPlayerEvent((payload) => {
+			const unasked = payload.event === 'paused' && !native.getElement().paused;
 			handler({
 				...buffered(payload),
 				...(payload.event === 'opened' ? {audioTracks: open.audioTracks, selectedAudio: open.audio} : null)
 			});
-			// The page may have laid it out anew on hearing that.
 			const session = native.session();
-			if (session && payload.session === session && layPicture(session) && open === PLAIN) zoomPlain(session);
+			if (!session || payload.session !== session) return;
+			if (unasked) element.dispatchEvent(new Event('pausedbyitself'));
+			// The page may have laid it out anew on hearing that.
+			if (layPicture(session) && open === PLAIN) zoomPlain(session);
 		})
 	});
 

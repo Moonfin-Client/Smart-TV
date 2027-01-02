@@ -1611,7 +1611,8 @@ export default function Player(props) {
   // Playing again goes back the Unpause Rewind seconds first.
   function unpause() {
     const rewind = Number(settings.get('unpauseRewind')) || 0
-    if (rewind > 0) seekNow(Math.max(0, engine.currentTime() - rewind))
+    // Going back from a pause the player took by itself would only lead to the same pause again.
+    if (rewind > 0 && !my.pausedByItself) seekNow(Math.max(0, engine.currentTime() - rewind))
     engine.play()
   }
   // Left and Right that reach the page: with the controls away they come up on the seek bar and take a step,
@@ -3269,6 +3270,7 @@ export default function Player(props) {
       // A start nobody pressed a key for, like a watch party's, takes the screensaver down.
       wake()
       const wasPaused = s.paused
+      my.pausedByItself = false
       s.loading = false
       s.paused = false
       s.buffering = false
@@ -3308,6 +3310,11 @@ export default function Player(props) {
       bitmapSubs.setPaused(true, my.pos - my.subDelay)
       engine.setMediaPlaybackState(true)
       if (my.startReported && !my.stopped) playback.reportProgress(posTicks(), { isPaused: true, eventName: 'pause' })
+    }),
+    // Nobody pressed pause, so the controls come up to say that it's paused. The paused description says so too.
+    engine.on('pausedByItself', () => {
+      my.pausedByItself = true
+      if (!s.pauseInfo && !nextUpShown()) showOsd()
     }),
     engine.on('cue', (text) => {
       if (my.nativeSub && text !== s.cue) s.cue = text

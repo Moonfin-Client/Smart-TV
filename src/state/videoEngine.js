@@ -369,6 +369,7 @@ const videoEvents = {
   },
   subtitleerror: () => emit('hostSubtitleFailed'),
   audiounsupported: () => emit('audioUnsupported'),
+  pausedbyitself: () => emit('pausedByItself'),
   audiowaiting: () => emit('soundWait', true),
   audioresumed: () => emit('soundWait', false),
   loadedmetadata: () => {

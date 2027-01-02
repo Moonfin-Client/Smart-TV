@@ -149,6 +149,23 @@ tell({ event: 'opened', session: trailer, duration: 90, position: 4, buffered: 6
 assert.deepEqual(names(), ['PLAYER_SET_RECT', 'fill'])
 assert.deepEqual(sent[0].payload, { session: trailer, x: 0, y: 5, width: 50, height: 55 })
 
+// Only a pause that nobody asked for counts as the engine's own.
+let unasked = 0
+film.addEventListener('pausedbyitself', () => unasked++)
+tell({ event: 'playing', session: trailer, position: 4 })
+film.pause()
+tell({ event: 'paused', session: trailer, position: 4 })
+assert.equal(unasked, 0)
+film.play().catch(() => {})
+tell({ event: 'playing', session: trailer, position: 4 })
+tell({ event: 'paused', session: trailer - 1, position: 4 })
+assert.equal(unasked, 0)
+tell({ event: 'paused', session: trailer, position: 90 })
+assert.equal(unasked, 1)
+assert.equal(film.paused, true)
+film.play().catch(() => {})
+tell({ event: 'playing', session: trailer, position: 90 })
+
 // Music plays beside it, and both are let go of when the app leaves the screen.
 const music = video.createSoundElement()
 music.src = 'http://s/song.flac'
