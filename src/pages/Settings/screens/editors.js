@@ -1376,6 +1376,7 @@ SCREENS.libraries = {
     const unified = !!view.unified
     const configs = unified ? view.configs || [] : [{ serverType: getServerType() }]
     const plex = configs.length > 0 && configs.every((cfg) => cfg.serverType === 'plex')
+    const silo = configs.length > 0 && configs.every((cfg) => cfg.serverType === 'silo')
     const somePlex = configs.some((cfg) => cfg.serverType === 'plex')
     const desc = plex
       ? $L("Hidden libraries stay hidden on this device only, since Plex doesn't keep this setting.")
@@ -1400,17 +1401,19 @@ SCREENS.libraries = {
           },
         })
       )
-      const isHiddenFromLatest = view.hiddenFromLatest.indexOf(key) >= 0
-      out.push(
-        centerCard('lib-hiddenFromLatest-' + key, libraryName(lib, unified), isHiddenFromLatest ? $L('Hidden from recently added/released') : $L('Visible in recently added/released'), {
-          trail: 'toggle',
-          on: !isHiddenFromLatest,
-          press: (pg) => {
-            view.hiddenFromLatest = view.hiddenFromLatest.indexOf(key) >= 0 ? view.hiddenFromLatest.filter((id) => id !== key) : [...view.hiddenFromLatest, key]
-            pg.refresh()
-          },
-        })
-      )
+      if (!silo && !plex) {
+        const isHiddenFromLatest = view.hiddenFromLatest.indexOf(key) >= 0
+        out.push(
+          centerCard('lib-hiddenFromLatest-' + key, libraryName(lib, unified), isHiddenFromLatest ? $L('Hidden from recently added/released') : $L('Visible in recently added/released'), {
+            trail: 'toggle',
+            on: !isHiddenFromLatest,
+            press: (pg) => {
+              view.hiddenFromLatest = view.hiddenFromLatest.indexOf(key) >= 0 ? view.hiddenFromLatest.filter((id) => id !== key) : [...view.hiddenFromLatest, key]
+              pg.refresh()
+            },
+          })
+        )
+      }
     })
     out.push(
       cancelSave('lib-btns', {
