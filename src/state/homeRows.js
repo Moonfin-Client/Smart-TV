@@ -413,7 +413,7 @@ const LOADERS = {
     )
   },
   'recently-released': async (ctx) => {
-    const types = { season: 'Movie,Season', episode: 'Movie,Episode' }[ctx.s.recentlyReleasedSeriesType] || 'Movie,Series'
+    const types = { season: 'Movie,Season', episode: 'Movie,Episode' }[ctx.s.recentlyReleasedSeriesType] || 'Movie,Series,Books,Music'
     return recentRows(ctx, true, (lib) => headOf((limit) => api.getRecentlyReleased(lib.Id, limit, types, ctx.s.hideWatchedInRecentRows), LATEST_LIMIT))
   },
   collections: async (ctx) => {
