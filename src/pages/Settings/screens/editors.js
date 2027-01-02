@@ -1402,7 +1402,7 @@ SCREENS.libraries = {
         })
       )
       const libType = lib.CollectionType.toLowerCase()
-      const unsupportedTypes = libType === 'playlists' || libType === 'boxsets'
+      const unsupportedTypes = libType === 'playlists' || libType === 'boxsets' || libType === 'photos'
       if (!silo && !unsupportedTypes) {
         const isHiddenFromLatest = view.hiddenFromLatest.indexOf(key) >= 0
         out.push(
