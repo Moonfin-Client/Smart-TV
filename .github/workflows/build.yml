@@ -135,7 +135,7 @@ jobs:
     # Deadsnakes doesn't build Python 3.8 for the amd64v3 packages the 26.04 runners install from.
     runs-on: ubuntu-24.04
     env:
-      PRISMATIC_COMMIT: 006dc0544ea7c26a47414d5379563741965061ad
+      PRISMATIC_COMMIT: 328740af614f9940bf83ff838a6271521c465713
     steps:
       - uses: actions/checkout@v5
 
