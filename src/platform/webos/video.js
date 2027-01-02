@@ -106,18 +106,28 @@ const eac3FoldsToStereo = (stream, capabilities) =>
 
 // An empty container accepts a codec any container plays. Jellyfin sends some containers as a list, like
 // mov,mp4,m4a, and any name in it counts.
+// A .strm file is a pointer to a stream, not a container format of its own. Treat it as an
+// empty (unknown) container: the served stream's headers identify demuxing and audio checks
+// fall back to the codecs any supported container on the set can play.
+const normalizeContainer = (container) => {
+	const value = (container || '').toLowerCase();
+	return value === 'strm' ? '' : value;
+};
+
 export const isAudioStreamPlayable = (stream, capabilities, passthroughOptions = {}, container = '') => {
 	if (!stream) return false;
 	if (eac3FoldsToStereo(stream, capabilities)) return false;
 	const codec = (stream.Codec || '').toLowerCase();
 	if (!codec) return true;
-	return container.toLowerCase().split(',').some((c) => getSupportedAudioCodecs(capabilities, c.trim(), passthroughOptions).includes(codec));
+	return normalizeContainer(container).split(',').some((c) => getSupportedAudioCodecs(capabilities, c.trim(), passthroughOptions).includes(codec));
 };
 
 export const getPlayMethod = (mediaSource, capabilities, options = {}, passthroughOptions = {}) => {
 	if (!mediaSource) return 'Transcode';
 
-	const container = (mediaSource.Container || '').toLowerCase();
+	const rawContainer = (mediaSource.Container || '').toLowerCase();
+	const isStrm = rawContainer === 'strm';
+	const container = normalizeContainer(rawContainer);
 	const videoStream = mediaSource.MediaStreams?.find(s => s.Type === 'Video');
 
 	const audioStreams = mediaSource.MediaStreams?.filter(s => s.Type === 'Audio') || [];
@@ -209,7 +219,7 @@ export const getPlayMethod = (mediaSource, capabilities, options = {}, passthrou
 	}
 
 	if(hdrOk && isDolbyVision){
-		if(container.includes("mkv") || container.includes("matroska")){
+		if(isStrm || rawContainer.includes("mkv") || rawContainer.includes("matroska")){
 			// Before webOS 25 Dolby Vision doesn't play from MKV
 			if(capabilities.webosVersion<25){
 				containerOk = false;
@@ -245,7 +255,9 @@ export const getPlayMethod = (mediaSource, capabilities, options = {}, passthrou
 
 	// DirectStream only remuxes, so audio the set can't play has to go to Transcode, where the
 	// server copies the video and converts only the audio, keeping HDR and Dolby Vision.
-	if (mediaSource.SupportsDirectStream && videoOk && audioOk && containerOk && hdrOk && bitrateOk) {
+	// STRM streams that cannot direct play should still go through Transcode unless the server gave a
+	// DirectStreamUrl: playback.js only retries Transcode for missing URLs, not bare DirectStream.
+	if (mediaSource.SupportsDirectStream && (!isStrm || !!mediaSource.DirectStreamUrl) && videoOk && audioOk && containerOk && hdrOk && bitrateOk) {
 		return 'DirectStream';
 	}
 
