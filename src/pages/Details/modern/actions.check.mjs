@@ -109,6 +109,10 @@ assert.ok(ids(classicActions({ ...base, hasTrailer: false, item: sourced, settin
 // Silo has no playlists and keeps no favorites for people, so neither is offered there.
 const { registerSiloServer } = await import('../../../utils/siloUrls.js')
 registerSiloServer('http://silo')
+const deletable = { ...base, item: { ...movie, CanDelete: true }, canDelete: true, settings: {} }
+assert.ok(!ids(actionRow({ ...deletable, canDelete: false })).includes('deleteFiles'))
+assert.ok(ids(actionRow(deletable)).includes('deleteFiles'))
+assert.ok(!ids(actionRow({ ...deletable, serverUrl: 'http://silo' })).includes('deleteFiles'))
 row = actionRow({ ...base, serverUrl: 'http://silo', settings: {} })
 assert.ok(ids(row).indexOf('playlist') < 0)
 assert.ok(ids(actionRow({ ...base, item: { ...movie, Type: 'Person' }, settings: {} })).indexOf('favorite') >= 0)

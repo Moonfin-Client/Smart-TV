@@ -3,7 +3,7 @@ import {buildQueryString} from '../utils/urlCompat';
 import {normalizeServerUrl} from '../utils/serverUrl';
 import {classifyError} from '../utils/connectionErrors';
 import {mediaServerQueue} from '../utils/requestQueue';
-import {platformFetch} from './secureFetch';
+import {canRejectRedirects, platformFetch} from './secureFetch';
 import {getPlatform} from '../platform';
 import {makeUserRoutes, trimQuerySeparator, legacyAuthHeader, buildUserImageUrl} from '../utils/serverRoutes';
 import * as userDataSync from './userDataSync';
@@ -261,6 +261,7 @@ const request = async (endpoint, options = {}) => {
 		const authHeader = getAuthHeader();
 		response = await fetchWithTimeout(url, {
 			method: options.method || 'GET',
+			redirect: options.redirect,
 			headers: {
 				'Authorization': authHeader,
 				...legacyAuthHeader(serverType, authHeader),
@@ -535,6 +536,18 @@ const applyRemoteSearchResultVia = (send) => async (itemId, result, replaceAllIm
 	} catch {
 		return send(`/Items/${itemId}/RemoteSearch/Apply${query}`, {method: 'POST', body: result});
 	}
+};
+
+export {canRejectRedirects};
+
+// Keep a confirmation on the account that loaded the page, including while
+// Recordings waits for its shared-owner check.
+export const sessionGuard = () => {
+	const url = currentServer;
+	const user = currentUser;
+	const token = accessToken;
+	const type = serverType;
+	return () => url === currentServer && user === currentUser && token === accessToken && type === serverType;
 };
 
 const refreshItemVia = (send) => (itemId, {recursive, replaceAllMetadata, replaceAllImages} = {}) => {
@@ -975,10 +988,10 @@ export const api = {
 
 	refreshItem: refreshItemVia(request),
 
-	deleteItem: (itemId) =>
-		request(`/Items/${itemId}`, {
-			method: 'DELETE'
-		}),
+	deleteItem: async (itemId) => {
+		if (!canRejectRedirects()) throw new Error('Cannot prevent item deletion redirects');
+		return request(`/Items/${itemId}`, {method: 'DELETE', redirect: 'error'});
+	},
 
 	getMediaStreams: (itemId) =>
 		request(`/Items/${itemId}?Fields=MediaStreams`),
@@ -1164,7 +1177,10 @@ export const createApiForServer = (serverUrl, token, userId, serverTypeOverride 
 
 	if (serverTypeOverride === 'plex' || isPlexServer(url)) {
 		registerPlexServer(url, token);
-		return plexApiFor(() => url, () => token, () => userId);
+		const client = plexApiFor(() => url, () => token, () => userId);
+		// As on Jellyfin, only the signed-in client can delete an entire item.
+		delete client.deleteItem;
+		return client;
 	}
 
 	// The token may have rotated since it was saved, and the session it belonged to still knows it. One api per server,

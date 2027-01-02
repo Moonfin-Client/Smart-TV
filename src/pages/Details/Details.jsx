@@ -73,6 +73,7 @@ import { seerrPersonCards } from './seerrPersonCredits.js'
 import { copyKey } from '../../utils/mergedCopies.js'
 import { mayManageCollections } from '../../ui/components/modals/itemMenuActions.js'
 import { pickCopy } from '../../ui/components/modals/MergedCopyPicker.jsx'
+import { canDeleteItem, deleteAction } from './itemDeletion.js'
 import { loadServerCopies } from './serverCopies.js'
 import { bookSeriesFor, openBookSeries } from './bookSeries.js'
 import { detailsData, playRoute, withServer } from '../../state/libraryRoutes.js'
@@ -741,6 +742,7 @@ export default function Details(props) {
       seerr: m.seerr,
       seerrOnly: isSeerrOnlyItem(it),
       serverUrl: server,
+      canDelete: canDeleteItem(m, it),
       playlistTracks: t === 'Playlist' ? playlistTracks : undefined,
       hasMultipleVersions: supportsSelection && (it.MediaSources || []).length > 1,
       hasMultipleAudio: supportsSelection && audioStreams.length > 1,
@@ -1199,7 +1201,7 @@ export default function Details(props) {
     else if (id === 'personalRating') modal('openRating', it, normalizeRatingStyle(settings().personalRatingStyle), ratingIntervalsOn(getServerType(), settings().personalRatingIntervals))
     else if (id === 'playlist') modal('openAddTo', 'playlist', it)
     else if (id === 'collection') modal('openAddTo', 'collection', it)
-    else if (id === 'deleteFiles') modal('openDelete', it)
+    else if (id === 'deleteFiles') modal('openDelete', it, deleteAction(m, it, onDeleted, (account, itemId) => shellApp().onAccountMenu('switch', account, itemId)))
     else if (id === 'artwork') modal('openArtwork', it)
     else if (id === 'admin') modal('openIdentify', it)
     else if (id === 'more') modal('openMore', m.behind)
@@ -1258,14 +1260,14 @@ export default function Details(props) {
   // Identify, artwork and Seerr's sheets change what this page shows, so it loads that again.
   // Identify can move the item to a new id, which opens as its own page.
   const onItemRefreshed = (newId) => {
-    if (m.actTarget) return dropPick()
+    if (m.actTarget) return dropPick(m.actTarget.Id)
     if (newId && newId !== props.id) return router.to(`/details/${newId}`, detailsData(props.server))
     start()
   }
   // A pick that was changed or deleted is read again, along with the show's seasons and episodes.
-  const dropPick = () => {
-    delete m.picks[m.actTarget.Id]
-    m.actTarget = null
+  const dropPick = (id) => {
+    delete m.picks[id]
+    if (m.actTarget?.Id === id) m.actTarget = null
     reloadEpisodes(m.item)
     paint()
   }
@@ -1416,8 +1418,9 @@ export default function Details(props) {
     if (choice.local) playItem(choice.local, false)
     else router.to(`/trailer/${choice.videoId}`, { videoId: choice.videoId, title: m.item.Name || '' })
   }
-  const onDeleted = () => {
-    if (m.actTarget) return dropPick()
+  const onDeleted = (pickId) => {
+    if (pickId) return dropPick(pickId)
+    if (!isActive()) return
     if (props.quickLook) return props.onQuickLookClose && props.onQuickLookClose()
     router.back()
   }
@@ -1614,6 +1617,7 @@ export default function Details(props) {
       actionInput: {
         ...input,
         item: { ...it, SeriesId: null },
+        canDelete: canDeleteItem(m, it),
         seerr: idleSeerr(),
         seerrOnly: false,
         playlistTracks: undefined,
@@ -1748,7 +1752,6 @@ export default function Details(props) {
       h.item = { ...h.item, UserData: { ...h.item.UserData, ...patch } }
       paint()
     },
-    onDeleted,
     openFullPage,
     onPill,
     // A style's own More menu, with the buttons its toolbar left out, and the stage it's centered in

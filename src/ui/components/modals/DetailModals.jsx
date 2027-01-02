@@ -54,7 +54,7 @@ import { formatFileSize } from '../../../utils/formatFileSize.js'
 
 // Every dialog the details screen opens. Only the open one is mounted. The page calls open*() on
 // the handle this gives `ref` and hears back through `page` (onTracksPicked, onSubtitleAdded,
-// onRated, onDeleted, onMoreAction, onItemRefreshed, onSeerrRefresh, onModalClosed and others).
+// onRated, onMoreAction, onItemRefreshed, onSeerrRefresh, onModalClosed and others).
 const describeError = (err) => {
   const status = err && err.status
   if (status === 401) return 'Unauthorized'
@@ -654,7 +654,27 @@ export default function DetailModals(props) {
   }
 
   // A Live TV recording other users also own asks with the shared warning in place of the usual question.
-  h.openDelete = async (item) => {
+  h.openDelete = async (item, action) => {
+    if (!action) return toast($L('Failed to delete item'))
+    if (action.switchUser) {
+      show('dialog', {
+        dialog: {
+          kind: 'confirm', title: $L('Switch User'), initial: 'cancel', toggle: true,
+          message: $L('Switch to {user} on {server} to review this item before deleting it?').replace('{user}', action.username).replace('{server}', action.serverName),
+          buttons: [{ id: 'cancel', label: $L('Cancel') }, { id: 'switch', label: $L('Switch User') }],
+        },
+        onPick: async (id) => {
+          close()
+          if (id !== 'switch') return
+          try {
+            await action.switchUser()
+          } catch (e) {
+            toast($L('That account needs to sign in again.'))
+          }
+        },
+      })
+      return
+    }
     const n = item.Name || ''
     const others = !item.IsFolder && ownersCoverServer(item._serverUrl) ? await freshOtherOwners('item', item.Id) : []
     if (!alive) return
@@ -671,8 +691,7 @@ export default function DetailModals(props) {
         close()
         if (id !== 'delete') return
         try {
-          await api.deleteItem(item.Id)
-          p.onDeleted()
+          await action.remove()
         } catch (e) {
           toast($L('Failed to delete item'))
         }

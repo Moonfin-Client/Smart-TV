@@ -28,6 +28,13 @@ export const isXbox = () => {
 	return typeof window.__MOONFIN_XBOX__ !== 'undefined';
 };
 
+// An updated page can run inside an older host. Vega's XHR-based relay
+// cannot stop a redirect, and older Xbox hosts ignore the redirect option.
+export const shellRejectsRedirects = () => {
+	const host = typeof window !== 'undefined' && window.__MOONFIN_XBOX__;
+	return !isVega() && host?.v === 1 && host.rejectRedirects === true;
+};
+
 export const isRoku = () => process.env.REACT_APP_PLATFORM === 'roku';
 
 export const getPlatform = () => {

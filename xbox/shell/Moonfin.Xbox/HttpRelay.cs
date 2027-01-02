@@ -61,6 +61,7 @@ namespace Moonfin.Xbox
             bool quiet = quietValue != null && quietValue.ValueType == JsonValueType.Boolean && quietValue.GetBoolean();
 
             string method = (Bridge.NamedString(payload, "method") ?? "GET").ToUpperInvariant();
+            bool rejectRedirects = Bridge.NamedString(payload, "redirect") == "error";
             string body = Bridge.NamedString(payload, "body");
             string contentType = null;
             var requestHeaders = new List<KeyValuePair<string, string>>();
@@ -100,7 +101,7 @@ namespace Moonfin.Xbox
                         using (HttpResponseMessage answer = await chosen.SendRequestAsync(request, HttpCompletionOption.ResponseHeadersRead).AsTask(cancel.Token))
                         {
                             answered = true;
-                            Uri next = RedirectOf(answer, uri);
+                            Uri next = rejectRedirects ? null : RedirectOf(answer, uri);
                             if (next != null)
                             {
                                 if (redirects >= MaxRedirects)

@@ -12,7 +12,7 @@ import { getStore, toast } from '../../state/store.js'
 import { router } from '../../app/router.js'
 import { configureIncomplete } from '../../ui/components/livetv/incompleteSetup.js'
 import * as settings from '../../state/settings.js'
-import { api, getServerUrl } from '../../services/jellyfinApi.js'
+import { api, canRejectRedirects, getServerType, getServerUrl, sessionGuard } from '../../services/jellyfinApi.js'
 import {
   canKeepAsComplete, incompleteRecordingFor, keepAsComplete, onIncompleteRecordings, refreshIncompleteRecordings,
 } from '../../services/incompleteRecordings.js'
@@ -95,6 +95,7 @@ const dayKey = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2,
 
 export default function Recordings(props) {
   const store = getStore()
+  const sameSession = sessionGuard()
   const font = uiFont()
   const st = reactive({
     loading: true,
@@ -422,7 +423,9 @@ export default function Recordings(props) {
       const incomplete = incompleteText(incompleteRecordingFor(item.Id), settings.get('clockDisplay'))
       if (my.mine && canManageLiveTv() && isMine('item', item.Id) === false) buttons.push({ id: 'claim', label: $L('Add to My Recordings'), ...BTN() })
       if (incomplete && canKeepAsComplete()) buttons.push({ id: 'keep', label: $L('Keep as Complete'), ...BTN() })
-      buttons.push({ id: 'delete', label: $L('Delete'), ...REC_DANGER() }, { id: 'close', label: $L('Close'), ...BTN() })
+      const canDelete = canRejectRedirects(getServerType())
+      if (canDelete) buttons.push({ id: 'delete', label: $L('Delete'), ...REC_DANGER() })
+      buttons.push({ id: 'close', label: $L('Close'), ...BTN() })
       m = popupModel({
         width: 840, title: item.Name || '', titleStyle: themedTitle(), titleGap: 18, buttons,
         body: (ctx) => {
@@ -431,6 +434,7 @@ export default function Recordings(props) {
           if (item.Overview) y = addText(ctx, 'ov', y + 12, item.Overview, { size: 20, lh: 30, color: theme().os(0.6) })
           const meta = joinParts(item.ChannelName, item.RunTimeTicks ? formatDuration(item.RunTimeTicks) : '')
           y = addText(ctx, 'meta', y + 12, meta || ' ', { size: 18, color: theme().os(0.5) })
+          if (!canDelete) y = addText(ctx, 'unsupported', y + 12, $L('This TV cannot safely delete recordings. Use another device.'), { size: 20, color: theme().os(0.8) })
           return incomplete ? addText(ctx, 'inc', y + 12, incomplete, { size: 18, weight: 'bold', color: '#e0a33c' }) : y
         },
       })
@@ -470,15 +474,19 @@ export default function Recordings(props) {
       if (st.zone === 'rails') st.zone = 'lost'
     })
     my.sel = null
-    if (root) root.setFocus()
+    if (root && active()) root.setFocus()
   }
   const deleteRecording = async (item) => {
+    if (!sameSession() || !active()) throw new Error('Cannot confirm the original recording account')
+    const popup = my.sel
     await api.deleteItem(item.Id)
+    // Play can cover this page while the delete is pending. Back reuses its rows.
+    if (!sameSession()) return
     Object.keys(my.rows).forEach((k) => {
       my.rows[k] = my.rows[k].filter((r) => r.Id !== item.Id)
     })
     my.myItems = my.myItems.filter((r) => r.Id !== item.Id)
-    closePopup()
+    if (my.sel === popup) closePopup()
     build()
   }
   const cancelTimer = async (item) => {
@@ -544,6 +552,7 @@ export default function Recordings(props) {
         build()
       }
     } catch (err) {
+      if (id === 'delete' || sel.kind === 'sharedDelete') toast($L('Failed to delete item'))
       console.error('[recordings] action failed', err)
     }
   }
