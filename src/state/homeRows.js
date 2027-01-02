@@ -53,7 +53,7 @@ const RESUME_LIMIT = 12
 const NEXT_UP_LIMIT = 24
 const LATEST_LIMIT = 16
 const PICKED_ROW_LIMIT = 40
-const EXCLUDED_COLLECTION_TYPES = ['boxsets', 'books', 'musicvideos', 'homevideos', 'photos']
+const EXCLUDED_COLLECTION_TYPES = ['boxsets', 'playlists']
 
 const FAVORITES = {
   favoriteMovies: { title: () => $L('Favorite Movies'), types: 'Movie', type: 'poster' },
