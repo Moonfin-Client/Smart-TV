@@ -1403,7 +1403,7 @@ SCREENS.libraries = {
       )
       const libType = lib.CollectionType.toLowerCase()
       const unsupportedTypes = libType === 'playlists' || libType === 'boxsets'
-      if (!silo && !plex && !unsupportedTypes) {
+      if (!silo && !unsupportedTypes) {
         const isHiddenFromLatest = view.hiddenFromLatest.indexOf(key) >= 0
         out.push(
           centerCard('lib-hiddenFromLatest-' + key, libraryName(lib, unified), isHiddenFromLatest ? $L('Hidden from recently added/released') : $L('Visible in recently added/released'), {
