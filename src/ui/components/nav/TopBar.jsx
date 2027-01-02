@@ -364,7 +364,7 @@ export default function TopBar(props) {
       </text>
       <view>
         <Show when={!props.preview}>
-          <MiniPlayer ref={(m) => (mini = m)} barBottom={92} />
+          <MiniPlayer ref={(m) => (mini = m)} barBottom={92} hidden={props.hidden} />
         </Show>
       </view>
     </view>
