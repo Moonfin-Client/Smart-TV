@@ -80,6 +80,11 @@ assert.equal(video.getPlayMethod(file('ts', 'mpeg2video', 'ac3'), caps), 'Direct
 assert.equal(video.getPlayMethod(file('ts', 'mpeg2video', 'ac3', { IsInterlaced: true }), caps), 'Transcode')
 assert.equal(video.getPlayMethod(file('mkv', 'hevc', 'truehd', { VideoRangeType: 'HDR10' }), caps), 'DirectPlay')
 assert.equal(video.getPlayMethod(file('mkv', 'vc1', 'dts'), caps), 'Transcode')
+// The stick's decoder takes 4096 by 1716 but not 4096 by 2160, and the server is told the same.
+const size = (Width, Height) => video.getPlayMethod(file('mkv', 'hevc', 'aac', { Width, Height }), caps)
+assert.deepEqual([size(3840, 2160), size(4096, 1716), size(4096, 2160), size(3996, 2160)], ['DirectPlay', 'DirectPlay', 'Transcode', 'Transcode'])
+const wide = profile.CodecProfiles.find((entry) => entry.ApplyConditions)
+assert.deepEqual([wide.ApplyConditions[0].Value, wide.Conditions[0].Value], ['3841', '2025'])
 assert.equal(video.getPlayMethod(file('mkv', 'av1', 'opus'), caps), 'DirectPlay')
 assert.match(videoProfiles(profile)[0].VideoCodec, /(^|,)av1(,|$)/)
 assert.equal(video.getPlayMethod(file('m4a', null, 'alac'), caps), 'DirectPlay')

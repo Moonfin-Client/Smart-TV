@@ -185,8 +185,9 @@ export const getPlayMethod = (mediaSource, capabilities, options = {}) => {
 	const bitrateOk = !videoStream.BitRate || videoStream.BitRate <= maxBitrate;
 
 	const interlaceOk = !capabilities.nativePlayer || !videoStream.IsInterlaced;
+	const sizeOk = !capabilities.nativePlayer || !(videoStream.Width > 3840 && videoStream.Height > 2025);
 
-	const playable = videoOk && audioOk && containerOk && hdrOk && bitrateOk && interlaceOk;
+	const playable = videoOk && audioOk && containerOk && hdrOk && bitrateOk && interlaceOk && sizeOk;
 	if (mediaSource.SupportsDirectPlay && playable) return 'DirectPlay';
 	if (mediaSource.SupportsDirectStream && playable) return 'DirectStream';
 	return 'Transcode';

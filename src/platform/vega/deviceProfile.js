@@ -217,6 +217,12 @@ export const getJellyfinDeviceProfile = async () => {
 				{Condition: 'LessThanEqual', Property: 'AudioChannels', Value: '8', IsRequired: false}
 			]
 		},
+		...(caps.nativePlayer ? [{
+			// The stick's decoder takes as many pixels as 4K has, so a wider picture has to be lower
+			Type: 'Video',
+			ApplyConditions: [{Condition: 'GreaterThanEqual', Property: 'Width', Value: '3841', IsRequired: false}],
+			Conditions: [{Condition: 'LessThanEqual', Property: 'Height', Value: '2025', IsRequired: false}]
+		}] : []),
 		caps.nativePlayer ? {
 			// The stick's decoder hands over an interlaced picture with its lines woven, so the
 			// server takes them apart
