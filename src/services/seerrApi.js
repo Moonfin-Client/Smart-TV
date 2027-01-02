@@ -1,5 +1,6 @@
 import {isLegacyWebOS, isLegacyTizen} from '../platform';
-import {fetchWithTimeout} from '../utils/fetchTimeout';
+import {abortError, fetchWithTimeout} from '../utils/fetchTimeout';
+import {withTimeout} from '../utils/withTimeout';
 import {mediaServerQueue} from '../utils/requestQueue';
 import {normalizeWatchlistBody} from './seerrApi.watchlistShape';
 import {sharePending} from '../utils/sharePending';
@@ -56,25 +57,50 @@ const siloSeerrReady = async () => {
 	return siloSeerrNow();
 };
 
-const sendRequest = async ({url, method = 'GET', headers = {}, body, timeout = 15000, fetch: send}) => {
-	try {
-		const response = await mediaServerQueue.run(() => (send || fetchWithTimeout)(url, {
-			method,
-			headers,
-			body: body || undefined
-		}, timeout));
+const responseHeaders = (response) => {
+	const h = {};
+	// Older browsers have no Headers.entries(), so they're copied by hand.
+	response.headers.forEach(function (value, key) { h[key] = value; });
+	return h;
+};
 
-		const responseBody = await response.text();
+export const sendRequest = async ({url, method = 'GET', headers = {}, body, timeout = 15000, fetch: send}) => {
+	let response = null;
+	try {
+		let startedAt = 0;
+		response = await mediaServerQueue.run(() => {
+			startedAt = Date.now();
+			return (send || fetchWithTimeout)(url, {
+				method,
+				headers,
+				body: body || undefined
+			}, timeout);
+		});
+
+		// fetchWithTimeout stops waiting once the headers arrive. Keep a single deadline from when
+		// this request left the queue through reading the body, so a stalled body can't hang it.
+		const left = Math.max(0, timeout - (Date.now() - startedAt));
+		let responseBody;
+		try {
+			responseBody = await withTimeout(response.text(), left, abortError);
+		} catch (error) {
+			// A 2xx write already happened even if its response body never arrives; don't report it
+			// as failed and make the caller retry or leave its keys unsynced.
+			if (String(method).toUpperCase() !== 'GET' && response.status >= 200 && response.status < 300) {
+				return {
+					success: true,
+					status: response.status,
+					headers: responseHeaders(response),
+					body: ''
+				};
+			}
+			throw error;
+		}
 
 		return {
 			success: true,
 			status: response.status,
-			headers: (function () {
-				// Older browsers have no Headers.entries(), so they're copied by hand.
-				const h = {};
-				response.headers.forEach(function (value, key) { h[key] = value; });
-				return h;
-			})(),
+			headers: responseHeaders(response),
 			body: responseBody
 		};
 	} catch (error) {
@@ -605,7 +631,7 @@ export const saveMoonfinNotificationPrefs = async (prefs, serverUrl, token) => {
 };
 
 // The notification history, read state and test send, on a plugin with the notification center.
-const notificationCall = async (serverUrl, token, method, path, body) => {
+const notificationCall = async (serverUrl, token, method, path, body, requireBody = false) => {
 	const result = await moonbaseFetch(serverUrl, token, `/Moonfin/Notifications${path}`, {
 		method,
 		headers: body ? {'Content-Type': 'application/json', 'Accept': 'application/json'} : {'Accept': 'application/json'},
@@ -616,6 +642,11 @@ const notificationCall = async (serverUrl, token, method, path, body) => {
 	if (result.status >= 400) {
 		const error = new Error(`Moonfin notifications ${method} ${path} failed: ${result.status}`);
 		error.status = result.status;
+		throw error;
+	}
+	if (requireBody && !result.body) {
+		const error = new Error('Moonfin notifications response timed out');
+		error.name = 'AbortError';
 		throw error;
 	}
 	return result.body ? JSON.parse(result.body) : null;
@@ -631,7 +662,8 @@ export const sendMoonfinTestNotification = (serverUrl, token) => notificationCal
 // A Kids Mode ask to this account's grown-ups: { id, kidName, status, answeredBy }, with status pending, approved or
 // denied. A 404 means no grown-ups are set or the ask ended, and comes back as status ended.
 const kidsAsk = (serverUrl, token, method, path, body) =>
-	notificationCall(serverUrl, token, method, `/KidsAsk${path}`, body).then(
+	// An ask without its body has no ID to poll (or an ended state to trust), so keep it a failure.
+	notificationCall(serverUrl, token, method, `/KidsAsk${path}`, body, true).then(
 		(state) => state || {status: 'ended'},
 		(err) => {
 			if (err.status === 404) return {status: 'ended'};

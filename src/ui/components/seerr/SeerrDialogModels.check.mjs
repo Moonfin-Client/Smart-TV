@@ -9,7 +9,7 @@ registerHooks({
     return next(spec, ctx)
   },
 })
-const { matchState, needsSeriesMatch, resolveAdvanced, requestSheet, requestedByLabel } = await import('./SeerrDialogModels.js')
+const { matchState, needsSeriesMatch, resolveAdvanced, requestSheet, requestedByLabel, restoredSheetFocus, settleRequestFocus, unavailableSubmitFocus } = await import('./SeerrDialogModels.js')
 const { moveFocus, wrapText } = await import('./SeerrDialogLayout.js')
 const { textWidth } = await import('../../text.js')
 const { seasonRequestTracks } = await import('../../../utils/seerrRequestRules.js')
@@ -77,6 +77,52 @@ assert.deepEqual([s.canSubmit, s.chips.map((c) => c.disabled)], [false, [true, f
 s = requestSheet({ ...base, g: g({ tracks: { hd: false, fourK: false }, allSeasons: true }) })
 assert.deepEqual([s.canSubmit, s.chips.map((c) => c.disabled)], [false, [true, true, true]], 'no right to request leaves nothing to pick')
 assert.equal(requestSheet({ ...base, g: g({ pendingViewer: true }) }).canSubmit, false)
+assert.equal(requestSheet({ ...base, g: g({ advanced: { loading: true, servers: null } }) }).canSubmit, false, 'advanced server details still loading')
+const timedOut = requestSheet({ ...base, resolved: resolveAdvanced(null, none, { is4k: false }), g: g({ advanced: { loading: false, servers: null } }) })
+assert.equal(timedOut.canSubmit, true, 'a timed-out advanced load falls back to Seerr defaults')
+assert.deepEqual(timedOut.resolved, { server: null, serverId: null, profileId: null, rootFolder: null, folder: null })
+assert.equal(unavailableSubmitFocus({ tracks, toggle: true, is4k: false }), 'quality', 'a 4K-only season falls to the 4K switch')
+assert.equal(unavailableSubmitFocus({ tracks: { hd: true, fourK: true }, toggle: true, is4k: false }), 'cancel', 'a quota-blocked request falls to Cancel')
+assert.equal(unavailableSubmitFocus({ tracks: null, toggle: false, is4k: false }), 'cancel')
+let fg = { focus: 'cancel', focusTouched: false, matching: false }
+settleRequestFocus(fg, 'submit')
+assert.equal(fg.focus, 'submit', 'Submit gets focus once loading finishes')
+fg = { focus: 'cancel', focusTouched: true, matching: false }
+settleRequestFocus(fg, 'submit')
+assert.equal(fg.focus, 'cancel', 'a Cancel the viewer touched stays focused')
+assert.equal(fg.sheetFocus, 'submit', 'but the settled return target is Submit')
+fg = { focus: 'submit', focusTouched: true, matching: false }
+settleRequestFocus(fg, 'cancel')
+assert.equal(fg.focus, 'cancel', 'a disabled Submit moves to the fallback')
+assert.equal(fg.sheetFocus, 'cancel')
+fg = { focus: 'quality', focusTouched: true, matching: false }
+settleRequestFocus(fg, 'cancel')
+assert.equal(fg.focus, 'quality', 'another touched control stays focused')
+assert.equal(fg.sheetFocus, 'cancel', 'the return target still settles')
+fg = { focus: 'next', focusTouched: false, matching: true }
+settleRequestFocus(fg, 'submit')
+assert.equal(fg.focus, 'next', 'matching keeps visible focus')
+assert.equal(fg.sheetFocus, 'submit', 'and hands Submit to leaveMatches')
+fg = { focus: 'cancel', focusTouched: false, matching: false, sheetFocus: 'cancel' }
+settleRequestFocus(fg, 'submit')
+assert.equal(fg.focus, 'submit', 'match-first completion focuses Submit')
+assert.equal(fg.sheetFocus, 'submit', 'and restores Submit when matching is revisited')
+let saved = { sheetFocus: 'submit', is4k: false, toggle: false, tracks: null }
+assert.equal(restoredSheetFocus(saved, true), 'submit', 'a saved Submit returns while the request can submit')
+assert.equal(restoredSheetFocus(saved, false), 'cancel', 'a saved Submit that became invalid falls to Cancel')
+saved = { sheetFocus: 'submit', is4k: false, toggle: true, tracks: { hd: false, fourK: true } }
+assert.equal(restoredSheetFocus(saved, false), 'quality', 'a blocked 4K-only request falls to the switch')
+assert.equal(restoredSheetFocus(saved, true), 'submit')
+assert.equal(restoredSheetFocus({ sheetFocus: 'cancel' }, true), 'cancel', 'another saved target stays put')
+assert.equal(restoredSheetFocus({ sheetFocus: 'quality' }, false), 'quality')
+assert.equal(saved.sheetFocus, 'submit', 'restoring keeps the saved target for a later retry')
+assert.equal(restoredSheetFocus({ sheetFocus: 'submit', focus: 'cancel', focusTouched: true, is4k: false, toggle: false }, true), 'cancel', 'a Cancel selected while matching stays focused for the queued press')
+assert.equal(restoredSheetFocus({ sheetFocus: 'submit', focus: 'cancel', focusTouched: false, is4k: false, toggle: false }, true), 'submit', 'an untouched sheet still moves to Submit')
+assert.equal(restoredSheetFocus({ sheetFocus: 'submit', focus: 'next', focusTouched: true, is4k: false, toggle: false }, true), 'submit', 'a match-step-only control still returns to the sheet target')
+fg = { focus: 'cancel', focusTouched: true, matching: false, sheetFocus: 'submit' }
+settleRequestFocus(fg, 'submit')
+assert.equal(fg.focus, 'cancel', 'a protected Cancel survives a later loading completion')
+assert.equal(fg.sheetFocus, 'submit')
 assert.equal(hiddenSeerrItem({ mediaInfo: { status: 1, status4k: 6 } }), true)
 
 assert.equal(needsSeriesMatch({ externalIds: {}, mediaInfo: null }), true, 'no TVDB id anywhere')

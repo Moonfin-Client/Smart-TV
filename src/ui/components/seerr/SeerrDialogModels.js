@@ -71,6 +71,7 @@ export const requestSheet = ({ g, isTv, numbers, taken, available, resolved, quo
   const valid = !isTv || (g.allSeasons
     ? continuing || !numbers.length || numbers.some((n) => !taken.has(n))
     : g.seasons.length > 0 && g.seasons.every((n) => numbers.includes(n) && !taken.has(n)))
+  const loading = g.pendingViewer || Boolean(g.advanced && g.advanced.loading)
   // TV quota counts seasons and movie quota counts one per request.
   let needed = g.seasons.length
   if (g.allSeasons) needed = Math.min(Math.max(numbers.length - taken.size, 1), numbers.length)
@@ -102,9 +103,41 @@ export const requestSheet = ({ g, isTv, numbers, taken, available, resolved, quo
     })),
     advanced: g.advanced ? { expanded: g.expanded, loading: g.advanced.loading, rows } : null,
     quota: quotaLabel ? { label: quotaLabel, blocked } : null,
-    canSubmit: allowed && valid && !blocked && !g.pendingViewer,
+    canSubmit: allowed && valid && !blocked && !loading,
     resolved,
     pickers,
+  }
+}
+
+// Where focus goes when Submit is unavailable: the 4K switch when the selected track needs
+// opting in to, otherwise Cancel.
+export const unavailableSubmitFocus = (g) => {
+  const allowed = !g.tracks || (g.is4k ? g.tracks.fourK : g.tracks.hd)
+  return g.toggle && !allowed ? 'quality' : 'cancel'
+}
+
+// What leaveMatches() restores. A Cancel the viewer selected while matching stays focused: a
+// pointer click queues its Enter for the next tick, and moving to Submit first would submit
+// instead of cancelling. Otherwise a saved Submit is only handed back when the request can still
+// be submitted; if not, the sheet falls back for now, keeping sheetFocus so Submit comes back once
+// the viewer fixes what blocked it.
+export const restoredSheetFocus = (g, canSubmit) => {
+  if (g.focusTouched && g.focus === 'cancel') return 'cancel'
+  if (g.sheetFocus !== 'submit' || canSubmit) return g.sheetFocus
+  return unavailableSubmitFocus(g)
+}
+
+// Picks the request sheet's focus after its viewer and advanced options finish loading. The Sonarr
+// match step owns focus until leaveMatches() revalidates and hands over sheetFocus, so only
+// sheetFocus changes then. A focus the viewer already touched stays put, except a disabled Submit,
+// which moves to the fallback control.
+export const settleRequestFocus = (g, target) => {
+  g.sheetFocus = target
+  if (g.matching) return
+  if (g.focusTouched) {
+    if (g.focus === 'submit' && target !== 'submit') g.focus = target
+  } else {
+    g.focus = target
   }
 }
 

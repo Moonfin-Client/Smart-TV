@@ -27,6 +27,7 @@ import { activeElement, rootNode } from '@solidtv/solid'
 import { wake } from '../state/shell/idle.js'
 import { frame, targetAt as hitAt } from './pointerHit.js'
 import { KEYS } from '../utils/keys.js'
+import { enterKey } from './enterKey.js'
 
 const STAGE_W = 1920
 // webOS can send OK as an Enter key as well as the click. The key acts, and a click this soon after
@@ -189,8 +190,15 @@ const swallow = (e) => {
 // Ahead of the focus manager. OK with the cursor on a control is that control's press. Any other key
 // is the d-pad taking over, so the hover goes.
 const onKey = (e) => {
-  if (synthetic.has(e)) return
   const enter = e.keyCode === 13
+  if (synthetic.has(e)) {
+    if (enter) enterKey.synthetic()
+    return
+  }
+  if (enter) {
+    if (e.type === 'keyup') enterKey.up()
+    else enterKey.down(e)
+  }
   if (e.type === 'keyup') {
     if (!enter) return
     // The click that follows this press is the same press.
@@ -208,9 +216,10 @@ const onKey = (e) => {
     if (hovered) clear()
     return
   }
-  // A held OK repeats, and the repeats go where the first one went.
+  // A held OK repeats, and the repeats go where the first one went. Older engines only flag the
+  // repeat in enterKey, which mustn't reach the hover/press below and turn into a synthetic Enter.
   if (enterTaken) return swallow(e)
-  if (e.repeat) return
+  if (e.repeat || enterKey.isRepeat()) return
   // What's under the cursor now: a dialog may have opened or the screen changed since it last moved,
   // and a press clears the hover until it moves again.
   const was = hovered
@@ -287,6 +296,7 @@ export const startPointer = () => {
     moveFrame = 0
     forgetCursor()
     enterTaken = false
+    enterKey.reset()
     clear()
   }
 }
