@@ -1,7 +1,8 @@
 // Draws the router's stack (app/router.js): the page on top, and under it, hidden, the pages kept
 // alive. A page keeps the element that last had focus inside it, and gets it back when it's on top
 // again. A new page gets focus on its root, so a page root picks its first focus with forwardFocus
-// (an index, or a function that focuses a ref). Pages get their route params and navigation data as
+// (an index, or a function that focuses a ref). Until a page's code has loaded the root itself holds
+// focus, so no key reaches the page it covers. Pages get their route params and navigation data as
 // props, plus `page` ({ active, entry, focus, whenDrawn }), and can read it anywhere below with
 // usePage().
 import { For, createContext, createEffect, createMemo, createSignal, on, onMount, untrack, useContext } from 'solid-js'
@@ -46,6 +47,14 @@ const shown = (node, root) => {
   return true
 }
 
+// The page itself. onArrive runs when its code came in after its view did.
+const PageBody = (props) => {
+  const { entry, page } = props
+  const body = createComponent(entry.route.component, { ...entry.params, ...entry.data, params: entry.params, page })
+  if (typeof body === 'function') createEffect(on(body, (el) => el && props.onArrive()))
+  return body
+}
+
 const PageView = (props) => {
   const entry = props.entry
   let root
@@ -86,10 +95,14 @@ const PageView = (props) => {
       width={1920}
       height={1080}
       alpha={drawn() ? 1 : 0}
-      forwardFocus={0}
+      forwardFocus={() => {
+        const body = root.children[0]
+        if (!body || !body.setFocus) return false
+        body.setFocus()
+      }}
     >
       <PageContext.Provider value={page}>
-        {createComponent(entry.route.component, { ...entry.params, ...entry.data, params: entry.params, page })}
+        <PageBody entry={entry} page={page} onArrive={() => active() && activeElement() === root && root.setFocus()} />
       </PageContext.Provider>
     </view>
   )
