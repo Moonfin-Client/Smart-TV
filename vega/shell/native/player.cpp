@@ -6,6 +6,8 @@ extern "C" {
 #include <prismatic_engine.h>
 }
 
+#include "own_pause.h"
+
 #include <apmf/apmf_base.h>
 #include <apmf/component.h>
 #include <apmf/iface/com/amazon/apmf/ISubscription.h>
@@ -365,6 +367,9 @@ private:
         char const* told = nullptr;
         for (int tick = 0; running_; ++tick) {
             std::this_thread::sleep_for(TICK);
+            // Before the events, since a film that fails reads as paused once it has said so.
+            int32_t paused = 0;
+            prismatic_engine_media_is_paused(handle_, &paused);
             PrismaticEngineEvent events[8];
             uint32_t count = 0;
             prismatic_engine_media_pump(handle_, events, 8, &count);
@@ -374,9 +379,12 @@ private:
             // Sound without a picture has no first picture to go by.
             if (!started_) started_ = position() > start_;
             if (started_ && !std::exchange(shown_, true)) report("loadeddata");
-            char const* const state = paused_ ? "paused" : started_ && !waiting_ ? "playing" : "waiting";
-            if (answerPlay_.exchange(false) || state != told) report(state);
-            else if (!paused_ && tick % TICKS_PER_TIMEUPDATE == 0) report("timeupdate");
+            bool const page = paused_;
+            bool const play = answerPlay_.exchange(false);
+            bool const still = ownPause_.step(paused == 1, page, play) || page;
+            char const* const state = still ? "paused" : started_ && !waiting_ ? "playing" : "waiting";
+            if (play || state != told) report(state);
+            else if (!still && tick % TICKS_PER_TIMEUPDATE == 0) report("timeupdate");
             told = state;
         }
     }
@@ -396,6 +404,7 @@ private:
     bool shown_ = false;
     bool waiting_ = false;
     bool over_ = false;
+    OwnPause ownPause_;
     std::thread watcher_;
 };
 

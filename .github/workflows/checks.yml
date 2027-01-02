@@ -100,6 +100,8 @@ jobs:
       - name: Check the Vega and Xbox build helpers
         run: |
           node vega/package-files.check.mjs
+          c++ -std=c++17 vega/shell/native/own_pause.check.cpp -o "$RUNNER_TEMP/own-pause"
+          "$RUNNER_TEMP/own-pause"
           node xbox/probe.check.mjs
 
       # The counts and failing check names, for the PR comment. Each check file
