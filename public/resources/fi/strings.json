@@ -3835,5 +3835,7 @@
     "Show settings": "Näytä asetukset",
     "Play video and music with Moonfin's own player, which plays more formats without converting them. Takes effect after you exit Moonfin and open it again": "Toista videoita ja musiikkia Moonfinin omalla soittimella, joka toistaa enemmän tiedostomuotoja ilman niiden muuntamista. Tulee voimaan, kun poistut Moonfinista ja avaat sen uudelleen",
     "Prismatic Engine (Beta)": "PrismaticEngine(Beta)",
-    "Play video and music with Moonfin's own player, which plays more formats without converting them. Takes effect on the next playback": "Toista video ja musiikki Moonfinin omalla soittimella, joka toistaa useampia formaatteja ilman niiden muuntamista. Tulee voimaan seuraavalla toistolla"
+    "Play video and music with Moonfin's own player, which plays more formats without converting them. Takes effect on the next playback": "Toista video ja musiikki Moonfinin omalla soittimella, joka toistaa useampia formaatteja ilman niiden muuntamista. Tulee voimaan seuraavalla toistolla",
+    "The sound device isn't responding. Check your speakers, headphones or TV.": "Äänilaite ei vastaa. Tarkista kaiuttimet, kuulokkeet tai TV.",
+    "Waiting for the sound device...": "Äänilaitetta odotetaan..."
 }
