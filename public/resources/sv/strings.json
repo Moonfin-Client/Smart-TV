@@ -3620,5 +3620,7 @@
     "Show settings": "Visa inställningar",
     "Play video and music with Moonfin's own player, which plays more formats without converting them. Takes effect after you exit Moonfin and open it again": "Spela upp video och musik med Moonfins egna spelare, som stöder fler format utan konvertering. Träder i kraft när du har stängt Moonfin och öppnat det igen",
     "Prismatic Engine (Beta)": "Prismatic Engine (Beta)",
-    "Play video and music with Moonfin's own player, which plays more formats without converting them. Takes effect on the next playback": "Spela upp video och musik med Moonfins egna spelare som stöder fler format utan konvertering. Börjar gälla vid nästa uppspelning"
+    "Play video and music with Moonfin's own player, which plays more formats without converting them. Takes effect on the next playback": "Spela upp video och musik med Moonfins egna spelare som stöder fler format utan konvertering. Börjar gälla vid nästa uppspelning",
+    "The sound device isn't responding. Check your speakers, headphones or TV.": "Ljudenheten svarar inte. Kontrollera dina högtalare, hörlurar eller din TV.",
+    "Waiting for the sound device...": "Väntar på ljudenheten..."
 }
