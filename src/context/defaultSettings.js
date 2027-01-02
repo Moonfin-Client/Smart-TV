@@ -321,7 +321,6 @@ export const defaultSettings = {
 	playlistPosterSize: null,
 	// Follows the library size until one is picked on the Seerr browse screen, and doesn't sync.
 	seerrPosterSize: null,
-	// Not synced, so each device keeps its own.
 	showAlphabeticalFilters: false,
 	libraryStyle: 'classic',
 	bookLibraryStyle: 'bookstore',
