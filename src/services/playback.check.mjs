@@ -180,6 +180,44 @@ await movie()
 await movie({ directRefused: true })
 assert.deepEqual(offered(), ['hevc,h264', 'av1'])
 
+// With ASS direct play off the server burns an ASS track in, which encodes the video, so the AV1 only
+// profile sits out as it does for a bitmap track. With it on, the TV draws the track and the profile stays.
+state.streams = [{ Type: 'Video', Codec: 'av1' }, { Type: 'Subtitle', Codec: 'ass', Index: 2 }]
+const withAss = { mediaSource: { MediaStreams: state.streams }, subtitleStreamIndex: 2 }
+await movie(withAss)
+assert.deepEqual(offered(), ['hevc,h264', 'av1'])
+state.settings = { assDirectPlay: false }
+await movie(withAss)
+assert.deepEqual(offered(), ['hevc,h264'])
+// Silo hands an ASS track out as a file of its own whatever the setting, so it burns nothing in and the profile stays.
+state.type = 'silo'
+await movie(withAss)
+assert.deepEqual(offered(), ['hevc,h264', 'av1'])
+// Plex decides for itself whether it burns a track in, so the profile stays there too.
+state.type = 'plex'
+await movie(withAss)
+assert.deepEqual(offered(), ['hevc,h264', 'av1'])
+state.type = 'jellyfin'
+// Another title's session says nothing about this one's tracks.
+await movie()
+await playback.getPlaybackInfo('other', { deviceProfile: profile, subtitleStreamIndex: 2 })
+assert.deepEqual(offered(), ['hevc,h264', 'av1'])
+// A burn-in retry names only the track. The version the server answered with holds it, while the item's own
+// streams are its first version's and can have another track at that index.
+const versions = { Id: 'movie', MediaStreams: [{ Type: 'Video', Codec: 'h264' }, { Type: 'Subtitle', Codec: 'srt', Index: 2 }] }
+await movie({ item: versions })
+await movie({ item: versions, subtitleStreamIndex: 2 })
+assert.deepEqual(offered(), ['hevc,h264'])
+// The same holds when the server answered with another version than the one asked for: the retry asks the same again.
+// A different version asked for is another file, whose tracks the playing one says nothing about.
+const placeholder = { Id: 'movie', MediaSources: [{ Id: 'listed' }] }
+await movie({ item: placeholder, mediaSourceId: 'listed' })
+await movie({ item: placeholder, mediaSourceId: 'listed', subtitleStreamIndex: 2 })
+assert.deepEqual(offered(), ['hevc,h264'])
+await movie({ item: placeholder, mediaSourceId: 'other', subtitleStreamIndex: 2 })
+assert.deepEqual(offered(), ['hevc,h264', 'av1'])
+state.settings = null
+
 // A PGS track with a file of its own. Emby's address for it answers with an empty file, so it's asked for as .sup.
 // Silo burns one in only when it isn't drawn here.
 const pgsTrack = async (type) => {
