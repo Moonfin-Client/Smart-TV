@@ -455,11 +455,13 @@ export const getJellyfinDeviceProfile = async (options = {}) => {
 		}
 	);
 
-	// The server walks these in order and takes the first workable profile, and
-	// this one only offers AV1, which many servers have no encoder for. It has
-	// to sit after the TS profile or every transcode on an AV1 capable set
-	// demands an AV1 encode and dies on servers that can't provide one.
-	if (caps.av1) {
+	// Jellyfin ranks the profiles, and a profile that can copy the video beats one that encodes it, so
+	// for an AV1 source this profile copies the AV1 into fMP4 HLS instead of encoding. Tizen versions
+	// before 6.5 (M7 smart monitors among them) refuse AV1 in fMP4 HLS, so those sets leave this
+	// profile out and the TS profile above has the server encode the video instead. The AV1 profile
+	// also has to sit after the TS profile for servers that can't encode AV1: it offers only AV1, so
+	// a server would fail on it.
+	if (caps.av1 && caps.tizenVersion >= 6.5) {
 		transcodingProfiles.push({
 			Container: 'mp4',
 			Type: 'Video',

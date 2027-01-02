@@ -20,8 +20,17 @@ const STUBS = {
         state.profile = body.DeviceProfile
         state.direct = body.EnableDirectPlay
         state.failed = body.PlaybackFailed === true
+        state.copyAllowed = body.AllowVideoStreamCopy
+        if (state.gate) {
+          const gate = state.gate
+          state.gate = null
+          await gate
+        }
         return { PlaySessionId: 'p' + ++state.plays, MediaSources: [
-          { Id: 'm', LiveStreamId: state.stream, SupportsDirectPlay: true, Container: 'ts', MediaStreams: state.streams || [] }] }
+          { Id: 'm', LiveStreamId: state.stream, SupportsDirectPlay: true, Container: 'ts',
+            ...(typeof state.videoDirect === 'boolean' ? { IsVideoDirect: state.videoDirect } : {}),
+            ...(state.transcodingUrl ? { TranscodingUrl: state.transcodingUrl } : {}),
+            MediaStreams: state.streams || [] }] }
       },
       reportPlaybackStart: report('start'),
       reportPlaybackProgress: report('progress'),
@@ -39,7 +48,7 @@ const STUBS = {
     export const getAuthHeaderFor = () => ''`,
   'services/deviceProfile.js': `export const getDeviceProfile = async () => globalThis.__state.tvProfile || {}
     export const getDeviceCapabilities = async () => ({})`,
-  'services/video.js': `export const getPlayMethod = () => 'DirectPlay'
+  'services/video.js': `export const getPlayMethod = () => globalThis.__state.playMethod || 'DirectPlay'
     export const getMimeType = () => 'video/mp2t'
     export const isAudioStreamPlayable = () => true
     export const isVideoAudioPlayable = () => true
@@ -165,20 +174,83 @@ await playback.reportStop(1)
 assert.deepEqual(taken(), [['start', 'a'], ['stop', 'a']])
 
 // A fallback from AV1 the TV refused leaves out the AV1 only profile, so the server encodes the video
-// instead of copying the AV1 into it again. Any other codec keeps it.
+// instead of copying the AV1 into it again, and keeps it out for the rest of the item when the
+// failed stream was that copied AV1 remux. Any other codec keeps it.
 state.type = 'jellyfin'
 const profile = { TranscodingProfiles: [{ Container: 'ts', VideoCodec: 'hevc,h264' }, { Container: 'mp4', VideoCodec: 'av1' }] }
 const movie = (o) => playback.getPlaybackInfo('movie', { deviceProfile: profile, ...o })
 const offered = () => state.profile.TranscodingProfiles.map((p) => p.VideoCodec)
+state.playMethod = 'Transcode'
+state.videoDirect = true
+state.transcodingUrl = 'http://server/Videos/m/master.m3u8?VideoCodec=av1'
 state.streams = [{ Type: 'Video', Codec: 'av1' }]
 await movie()
 assert.deepEqual(offered(), ['hevc,h264', 'av1'])
 await movie({ directRefused: true })
 assert.deepEqual(offered(), ['hevc,h264'])
+await movie()
+assert.deepEqual(offered(), ['hevc,h264'], 'stays out while the refused AV1 remux plays')
+// The refusal stays on the item when Silo moves it to an H.264 source.
+state.videoDirect = false
+state.streams = [{ Type: 'Video', Codec: 'h264' }]
+await movie()
+await movie()
+assert.deepEqual(offered(), ['hevc,h264'], 'stays out after the source switches to H.264')
+await playback.reportStop(1)
+// A concurrent request that read the session before the refusal was recorded doesn't clear it.
+state.videoDirect = true
+state.streams = [{ Type: 'Video', Codec: 'av1' }]
+await movie()
+let release
+state.gate = new Promise((resolve) => (release = resolve))
+const pending = movie()
+await movie({ directRefused: true })
+release()
+await pending
+await movie()
+assert.deepEqual(offered(), ['hevc,h264'], 'a stale concurrent reply keeps the refusal')
+// A direct route refused for another reason only sits the AV1 profile out of that fallback request.
+await playback.reportStop(1)
+state.videoDirect = false
+await movie()
+await movie({ directRefused: true })
+assert.deepEqual(offered(), ['hevc,h264'])
+await movie()
+assert.deepEqual(offered(), ['hevc,h264', 'av1'])
+await playback.reportStop(1)
+state.playMethod = null
+state.videoDirect = null
+state.transcodingUrl = null
 state.streams = [{ Type: 'Video', Codec: 'hevc' }]
 await movie()
 await movie({ directRefused: true })
 assert.deepEqual(offered(), ['hevc,h264', 'av1'])
+
+// A fallback after a video-copy failure turns stream copy off for the rest of the item,
+// and an ordinary request leaves it on.
+state.type = 'jellyfin'
+state.streams = [{ Type: 'Video', Codec: 'hevc' }]
+await playback.getPlaybackInfo('copy', { deviceProfile: profile, allowVideoStreamCopy: false })
+assert.equal(state.copyAllowed, false)
+await playback.getPlaybackInfo('copy', { deviceProfile: profile })
+assert.equal(state.copyAllowed, false, 'keeps video copy off for the item')
+await playback.reportStop(1)
+await playback.getPlaybackInfo('copy', { deviceProfile: profile })
+assert.equal(state.copyAllowed, undefined)
+
+// A request whose caller says it is no longer current doesn't replace the playing session.
+await playback.reportStop(1)
+await playback.getPlaybackInfo('stale-check', { deviceProfile: profile })
+const current = playback.getCurrentSession()
+const staleInfo = await playback.getPlaybackInfo('stale-check', { deviceProfile: profile, isCurrent: () => false })
+assert.equal(playback.getCurrentSession(), current)
+assert.ok(staleInfo && staleInfo.url)
+await playback.reportStop(1)
+// A stale live request gives back the stream the server opened for it.
+state.stream = 'stale-live'
+taken()
+await playback.getPlaybackInfo('channel', { isLiveTV: true, maxBitrate: 1000000, isCurrent: () => false })
+assert.ok(taken().some(([kind, id]) => kind === 'close' && id === 'stale-live'))
 
 // A PGS track with a file of its own. Emby's address for it answers with an empty file, so it's asked for as .sup.
 // Silo burns one in only when it isn't drawn here.

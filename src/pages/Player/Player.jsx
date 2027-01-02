@@ -75,7 +75,7 @@ import { isKidsMode } from '../../utils/kidsMode.js'
 import { languageOwnName } from '../Settings/settingsOptions.js'
 import { shouldAskStillWatching } from '../../utils/stillWatching.js'
 import { buildPlaybackInfo } from '../../utils/playbackInfo.js'
-import { isHdrOutput } from '../../utils/videoRange.js'
+import { isHdrOutput, isVideoCopiedTranscode } from '../../utils/videoRange.js'
 import { canBrowseEpisodes } from '../../utils/episodeBrowser.js'
 import { audioTrackDetail, numberedTrackName, sortSubtitleStreams, subtitleTrackDetail } from '../../utils/trackLabels.js'
 import { getItemSecondarySubtitlePref, saveSecondarySubtitlePref, saveSubtitlePref, saveAudioPref } from '../../services/subtitlePrefs.js'
@@ -307,6 +307,14 @@ export default function Player(props) {
     // Details' advanced play: a bitrate, and transcoding whatever the file.
     quality: pick(props.forceBitrate),
     forceTranscode: props.forceTranscode === true,
+    // The item whose AV1 remux was refused; kept across a same-item stop (a quality change).
+    av1RefusedFor: null,
+    // The item that must not have its video copied again, kept across same-item restarts.
+    videoCopyRefusedFor: null,
+    // Counts opened streams so an error queued for the old stream isn't handled against its replacement.
+    openGen: 0,
+    // Errors the engine reports while a fallback is being opened, handled once that finishes.
+    pendingErrors: [],
   }
   const refs = {}
   let root
@@ -521,6 +529,8 @@ export default function Player(props) {
       my.triedTranscode = false
       my.forceHlsJs = false
       my.hlsRetries = 0
+      my.av1RefusedFor = null
+      my.videoCopyRefusedFor = null
     }
     disposeTextSource()
     s.itemId = itemId
@@ -587,6 +597,9 @@ export default function Player(props) {
         mediaSourceId: picks.mediaSourceId,
         pinVersion: picks.pinVersion,
         stereoUpmixEnabled: st.stereoUpmixEnabled,
+        ...(my.av1RefusedFor === itemId ? { av1Refused: true } : null),
+        ...(my.videoCopyRefusedFor === itemId ? { allowVideoStreamCopy: false } : null),
+        isCurrent: () => !gone && mine === my.startGen,
       }
       let info
       try {
@@ -797,9 +810,11 @@ export default function Player(props) {
         await openInfo(info, startTicks / TICKS, startTracks(info, choice))
       } catch (e) {
         // AVPlay refusing a stream at prepare rejects here and never reaches onerror, so the transcode
-        // fallback runs from here.
-        if (gone || mine !== my.startGen || s.isLive || s.preroll || info.playMethod === PM.Transcode) throw e
-        serverLogger.playback('Playback: direct stream rejected at prepare, falling back to transcode', { playMethod: info.playMethod, error: String((e && e.message) || e) })
+        // fallback runs from here. A remux that only copied the video hasn't tried an encode yet, so it
+        // gets the fallback too.
+        const remuxing = info.playMethod === PM.Transcode && isVideoCopiedTranscode(info.mediaSource)
+        if (gone || mine !== my.startGen || s.isLive || s.preroll || (info.playMethod === PM.Transcode && !remuxing)) throw e
+        serverLogger.playback('Playback: stream rejected at prepare, falling back to transcode', { playMethod: info.playMethod, videoCopied: remuxing, error: String((e && e.message) || e) })
         my.triedTranscode = true
         engine.release()
         const chosenAudio = my.startAudio != null ? my.startAudio : info.selectedAudioStreamIndex
@@ -811,6 +826,7 @@ export default function Player(props) {
           directRefused: true,
           enableTranscoding: true,
           forceDirectPlay: false,
+          ...(remuxing ? { allowVideoStreamCopy: false } : null),
         })
         if (gone || mine !== my.startGen) return
         if (!fallback || !fallback.url) throw e
@@ -908,6 +924,9 @@ export default function Player(props) {
   // Every stream opens here. The zoom goes on before it opens, since AVPlay takes its display then.
   async function openInfo(info, startSeconds, tracks) {
     const session = playback.getCurrentSession()
+    my.openGen++
+    if (session?.av1Refused && session.itemId === s.itemId) my.av1RefusedFor = s.itemId
+    if (session?.videoCopyRefused && session.itemId === s.itemId) my.videoCopyRefusedFor = s.itemId
     serverLogger.playback('Playback: media opened', {
       itemId: s.itemId,
       playMethod: info.playMethod,
@@ -1017,6 +1036,7 @@ export default function Player(props) {
   // couldn't, and null when something else took over meanwhile.
   async function reloadHere(paused = false) {
     const mine = my.startGen
+    const openGen = my.openGen
     const at = my.pos
     try {
       const info = await playback.getPlaybackInfo(s.itemId, {
@@ -1028,8 +1048,11 @@ export default function Player(props) {
         subtitleStreamIndex: keptSubtitle(),
         item: my.item,
         stereoUpmixEnabled: settings.get('stereoUpmixEnabled'),
+        ...(my.av1RefusedFor === s.itemId ? { av1Refused: true } : null),
+        ...(my.videoCopyRefusedFor === s.itemId ? { allowVideoStreamCopy: false } : null),
+        isCurrent: () => !gone && mine === my.startGen,
       })
-      if (mine !== my.startGen || gone) return null
+      if (mine !== my.startGen || openGen !== my.openGen || gone) return null
       if (!info || !info.url) return false
       await restart(info, at, paused ? { ...keptTracks(info), hold: true } : undefined)
       return true
@@ -2851,6 +2874,9 @@ export default function Player(props) {
       item: my.item,
       isLiveTV: true,
       stereoUpmixEnabled: settings.get('stereoUpmixEnabled'),
+      ...(my.av1RefusedFor === s.itemId ? { av1Refused: true } : null),
+      ...(my.videoCopyRefusedFor === s.itemId ? { allowVideoStreamCopy: false } : null),
+      isCurrent: () => !left(),
     })
     // The server opened a stream for a viewer who has since left, so it goes straight back.
     if (left()) {
@@ -2999,15 +3025,28 @@ export default function Player(props) {
   // broken trailer is skipped, and anything else tries the server's transcode, then hls.js with H.264, before
   // it says so.
   async function onError(e) {
-    if (gone || my.stopped || my.handlingError) return
+    if (gone || my.stopped) return
+    if (my.handlingError) {
+      my.pendingErrors.push({ err: e || {}, gen: my.startGen, streamGen: my.openGen })
+      return
+    }
     my.handlingError = true
+    my.pendingErrors.push({ err: e || {}, gen: my.startGen, streamGen: my.openGen })
     try {
-      await handleError(e || {})
+      while (my.pendingErrors.length) {
+        const next = my.pendingErrors.shift()
+        if (next.gen !== my.startGen || next.streamGen !== my.openGen || gone || my.stopped) continue
+        await handleError(next.err)
+      }
     } finally {
       my.handlingError = false
+      my.pendingErrors.length = 0
     }
   }
   async function handleError(err) {
+    const mine = my.startGen
+    const openGen = my.openGen
+    const audioIndex = my.audioIndex
     // The engine ends a wait that lasts too long with a decode error, and any other error has a cause of its own.
     const soundStopped = s.soundWait && err.code === 3
     s.soundWait = false
@@ -3017,6 +3056,7 @@ export default function Player(props) {
     const session = playback.getCurrentSession()
     const source = (session && session.mediaSource) || info.mediaSource
     const hlsSupported = !tizen && info.playMethod === PM.Transcode && (playsHlsInHost() || (await import('hls.js')).default.isSupported())
+    if (gone || mine !== my.startGen || openGen !== my.openGen || audioIndex !== my.audioIndex) return
     const step = errorStep({
       tizen,
       paused: s.paused,
@@ -3035,6 +3075,7 @@ export default function Player(props) {
       skipTo: s.preroll ? my.list[my.listPos + 1] : null,
       audioOnly: !!source && !(source.MediaStreams || []).some((x) => x.Type === 'Video'),
       playMethod: info.playMethod,
+      videoCopied: isVideoCopiedTranscode(source),
       triedTranscode: my.triedTranscode,
       forceHlsJs: my.forceHlsJs,
       hlsRetries: my.hlsRetries,
@@ -3073,14 +3114,15 @@ export default function Player(props) {
         if (await fallbackStream(false, true)) return
       }
     } catch (fallbackErr) {
+      if (gone || mine !== my.startGen || audioIndex !== my.audioIndex) return
       if (playback.isEndedOnServer(fallbackErr)) return
       console.error('[player] fallback failed', fallbackErr)
       serverLogger.error(serverLogger.LOG_CATEGORIES.PLAYBACK, 'Playback: fallback failed', { step: step.step, error: String((fallbackErr && fallbackErr.message) || fallbackErr) })
       if (!gone) showError(step.message)
       return
     }
+    if (gone || mine !== my.startGen || openGen !== my.openGen || audioIndex !== my.audioIndex) return
     if (soundStopped && s.isLive) {
-      const mine = my.startGen
       my.recovery.abandon('the sound device stopped')
       await stopSession()
       if (gone || mine !== my.startGen) return
@@ -3093,6 +3135,11 @@ export default function Player(props) {
   // subtitle. Tizen refuses the direct routes for the rest of the item. h264 asks for H.264 and AAC, which
   // the next open plays through hls.js. Resolves true once it plays from there.
   async function fallbackStream(directRefused, h264) {
+    const mine = my.startGen
+    const openGen = my.openGen
+    const audioIndex = my.audioIndex
+    const current = playback.getCurrentSession()
+    const failedVideoCopied = current?.playMethod === playback.PlayMethod.Transcode && isVideoCopiedTranscode(current.mediaSource || (my.info && my.info.mediaSource))
     if (!h264) my.triedTranscode = true
     const at = my.pos
     const st = settings.all()
@@ -3105,6 +3152,7 @@ export default function Player(props) {
       ...(directRefused ? { directRefused: true } : { enableDirectPlay: false, enableDirectStream: false, directPlayFailed: true }),
       enableTranscoding: true,
       ...(h264 ? { deviceProfile: await getH264FallbackProfile() } : null),
+      ...(failedVideoCopied || my.videoCopyRefusedFor === s.itemId ? { allowVideoStreamCopy: false } : null),
       mediaSourceId: my.info && my.info.mediaSourceId,
       pinVersion: my.pinVersion,
       audioStreamIndex: my.audioIndex != null ? my.audioIndex : undefined,
@@ -3112,8 +3160,10 @@ export default function Player(props) {
       item: my.item,
       isLiveTV: s.isLive,
       stereoUpmixEnabled: st.stereoUpmixEnabled,
+      ...(my.av1RefusedFor === s.itemId ? { av1Refused: true } : null),
+      isCurrent: () => !gone && mine === my.startGen,
     })
-    if (gone || !info || !info.url) return false
+    if (gone || mine !== my.startGen || openGen !== my.openGen || audioIndex !== my.audioIndex || !info || !info.url) return false
     if (h264) my.forceHlsJs = true
     // A transcode carries no embedded tracks, so a native subtitle is drawn here from now on.
     if (my.nativeSub) {

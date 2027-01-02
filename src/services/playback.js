@@ -36,6 +36,19 @@ const servesSidecars = (creds) => isPlexCreds(creds) || isSiloCreds(creds);
 const isHlsTranscode = (url, mediaSource, serverType) => url.includes('/master.m3u8') || url.includes('TranscodingProtocol=hls') ||
 	(serverType === 'plex' && mediaSource.TranscodingSubProtocol === 'hls');
 
+// An AV1 source the set refused must not be copied into a transcode profile again: the server would
+// copy the same AV1 into fMP4 HLS instead of encoding the video, which is what failed.
+const hasAv1Video = (mediaSource) =>
+	(mediaSource?.MediaStreams || []).some((s) => s?.Type === 'Video' && ['av1', 'av01'].includes(String(s?.Codec || '').toLowerCase()));
+
+const withoutAv1Transcode = (profiles) => profiles?.map((profile) => {
+	if (typeof profile?.VideoCodec !== 'string') return profile;
+	const codecs = profile.VideoCodec.split(',').map((codec) => codec.trim()).filter(Boolean);
+	const kept = codecs.filter((codec) => !['av1', 'av01'].includes(codec.toLowerCase()));
+	if (kept.length === codecs.length) return profile;
+	return kept.length ? {...profile, VideoCodec: kept.join(',')} : null;
+}).filter(Boolean);
+
 // Plex can't take a track out of a file, so on Plex a track the TV can't read from the file it plays only shows burned
 // into a transcode. Tizen's player reads every embedded track itself except dvd and dvb bitmaps, and PGS with its
 // rendering turned off is burned in too.
@@ -168,6 +181,11 @@ const endReplacedPlexSession = (previous, next) => {
 // shared stream with no viewers and makes it reconnect to its source.
 const replaceSession = (session) => {
 	const previous = currentSession;
+	// A concurrent request can carry a snapshot from before a refusal was recorded, so keep it on the item's session.
+	if (previous && previous !== session && previous.itemId === session.itemId) {
+		if (previous.av1Refused) session.av1Refused = true;
+		if (previous.videoCopyRefused) session.videoCopyRefused = true;
+	}
 	currentSession = session;
 	if (previous && previous !== session) {
 		// The server still has the stream down as reported, so the new session's stop has to name it even
@@ -631,22 +649,30 @@ export const getPlaybackInfo = async (itemId, options = {}) => {
 	// Burning a subtitle in means encoding the video, and a transcoding profile that only offers
 	// AV1 would ask for an AV1 encode most servers can't do, so it sits those requests out. It sits
 	// out a fallback from AV1 the TV refused too, since the server would only copy that AV1 into it.
-	const refusedAv1 = directRefused &&
-		(playing?.mediaSource || chosenSource)?.MediaStreams?.some((s) => s.Type === 'Video' && s.Codec === 'av1');
-	if (refusedAv1 || (requestedSubStream && subtitleStreamIndex >= 0 &&
-			(isBurnInSubtitleCodec(requestedSubStream.Codec) || isPgsSubtitleCodec(requestedSubStream.Codec)))) {
-		deviceProfile = {...deviceProfile, TranscodingProfiles: deviceProfile.TranscodingProfiles?.filter((p) => p.VideoCodec !== 'av1')};
+	// A refusal is only recorded for the rest of the item when the failed stream was that AV1 copy
+	// remux, so an unrelated direct-route refusal doesn't disable a working AV1 transcode profile later.
+	const av1Source = hasAv1Video(playing?.mediaSource) || hasAv1Video(chosenSource) || hasAv1Video(options.mediaSource);
+	const refusedVideoCopy = directRefused && playing?.playMethod === PlayMethod.Transcode && !!playing?.mediaSource && isVideoCopiedTranscode(playing.mediaSource);
+	const videoCopyRefused = options.allowVideoStreamCopy === false || refusedVideoCopy || playing?.videoCopyRefused === true;
+	const refusedAv1Remux = refusedVideoCopy && av1Source;
+	const av1Refused = options.av1Refused === true || playing?.av1Refused === true || refusedAv1Remux || (av1Source && directRefused);
+	const av1RefusedForItem = options.av1Refused === true || playing?.av1Refused === true || refusedAv1Remux;
+	const burnsSubtitle = requestedSubStream && subtitleStreamIndex >= 0 &&
+		(isBurnInSubtitleCodec(requestedSubStream.Codec) || isPgsSubtitleCodec(requestedSubStream.Codec));
+	if (av1Refused || burnsSubtitle) {
+		deviceProfile = {...deviceProfile, TranscodingProfiles: withoutAv1Transcode(deviceProfile.TranscodingProfiles)};
 	}
 	if (serverType === 'silo') {
 		// eslint-disable-next-line no-use-before-define
 		return siloPlaybackResult({
-			itemId, options, api, creds, deviceProfile, maxBitrate, capabilities, storedSettings, allowDirectPlay, allowDirectStream, refusedAudio,
+			itemId, options, api, creds, deviceProfile, maxBitrate, capabilities, storedSettings, allowDirectPlay, allowDirectStream, refusedAudio, av1Refused: av1RefusedForItem, videoCopyRefused,
 			startPositionTicks: requestedStartTime,
 			subtitleStreamIndex: hasExplicitSubtitle ? requestedSubtitleStreamIndex : undefined,
 			requestedSubtitleStreamIndex
 		});
 	}
 
+	const copyOff = videoCopyRefused ? { AllowVideoStreamCopy: false } : null;
 	const askPlaybackInfo = async (sourceId) => {
 		const info = await api.getPlaybackInfo(itemId, {
 			DeviceProfile: deviceProfile,
@@ -658,7 +684,8 @@ export const getPlaybackInfo = async (itemId, options = {}) => {
 			AudioStreamIndex: options.audioStreamIndex,
 			SubtitleStreamIndex: sentSubtitleStreamIndex,
 			MaxStreamingBitrate: maxBitrate,
-			MediaSourceId: sourceId
+			MediaSourceId: sourceId,
+			...copyOff
 		});
 		if (info?.ErrorCode) throw new Error(`Playback error: ${info.ErrorCode}`);
 		if (!info?.MediaSources?.length) throw new Error('No playable media source found');
@@ -702,7 +729,8 @@ export const getPlaybackInfo = async (itemId, options = {}) => {
 		const audioStreams = extractAudioStreams(mediaSource);
 		const subtitleStreams = extractSubtitleStreams(mediaSource, itemId, creds, storedSettings.assDirectPlay === false, null, playMethod, storedSettings.enablePgsRendering === false, embedTextSubtitles);
 
-		replaceSession({
+		const stale = typeof options.isCurrent === 'function' && !options.isCurrent();
+		if (!stale) replaceSession({
 			itemId,
 			playSessionId: playbackInfo.PlaySessionId,
 			mediaSourceId: mediaSource.Id,
@@ -717,8 +745,11 @@ export const getPlaybackInfo = async (itemId, options = {}) => {
 			allowDirectPlay,
 			allowDirectStream,
 			refusedAudio,
+			av1Refused: av1RefusedForItem,
+			videoCopyRefused,
 			serverCredentials: creds
 		});
+		if (stale && mediaSource.LiveStreamId) api.closeLiveStream(mediaSource.LiveStreamId).catch(() => {});
 
 		let mimeType;
 		if (playMethod === PlayMethod.Transcode) {
@@ -798,7 +829,8 @@ export const getPlaybackInfo = async (itemId, options = {}) => {
 					AudioStreamIndex: altStream.Index,
 					SubtitleStreamIndex: sentSubtitleStreamIndex,
 					MaxStreamingBitrate: maxBitrate,
-					MediaSourceId: options.mediaSourceId || mediaSource.Id
+					MediaSourceId: options.mediaSourceId || mediaSource.Id,
+					...copyOff
 				});
 				if (altInfo.MediaSources?.length) {
 					mediaSource = altInfo.MediaSources[0];
@@ -833,7 +865,8 @@ export const getPlaybackInfo = async (itemId, options = {}) => {
 					AudioStreamIndex: mediaSource.DefaultAudioStreamIndex,
 					SubtitleStreamIndex: sentSubtitleStreamIndex,
 					MaxStreamingBitrate: maxBitrate,
-					MediaSourceId: options.mediaSourceId || mediaSource.Id
+					MediaSourceId: options.mediaSourceId || mediaSource.Id,
+					...copyOff
 				});
 				if (retryInfo.MediaSources?.length) {
 					mediaSource = retryInfo.MediaSources[0];
@@ -866,7 +899,8 @@ export const getPlaybackInfo = async (itemId, options = {}) => {
 				AudioStreamIndex: audioStreamIndex,
 				SubtitleStreamIndex: -1,
 				MaxStreamingBitrate: maxBitrate,
-				MediaSourceId: options.mediaSourceId || mediaSource.Id
+				MediaSourceId: options.mediaSourceId || mediaSource.Id,
+				...copyOff
 			});
 			if (noBurnInfo.MediaSources?.length) {
 				mediaSource = noBurnInfo.MediaSources[0];
@@ -893,7 +927,8 @@ export const getPlaybackInfo = async (itemId, options = {}) => {
 			AudioStreamIndex: audioStreamIndex,
 			SubtitleStreamIndex: sentSubtitleStreamIndex,
 			MaxStreamingBitrate: maxBitrate,
-			MediaSourceId: options.mediaSourceId
+			MediaSourceId: options.mediaSourceId,
+			...copyOff
 		});
 
 		if (!playbackInfo.MediaSources?.length) {
@@ -925,7 +960,8 @@ export const getPlaybackInfo = async (itemId, options = {}) => {
 	const audioOnlyRemux = playMethod === PlayMethod.Transcode && isVideoCopiedTranscode(mediaSource);
 	const reportedPlayMethod = audioOnlyRemux ? PlayMethod.DirectStream : playMethod;
 
-	replaceSession({
+	const stale = typeof options.isCurrent === 'function' && !options.isCurrent();
+	if (!stale) replaceSession({
 		itemId,
 		playSessionId: playbackInfo.PlaySessionId,
 		mediaSourceId: mediaSource.Id,
@@ -941,6 +977,8 @@ export const getPlaybackInfo = async (itemId, options = {}) => {
 		allowDirectPlay,
 		allowDirectStream,
 		refusedAudio,
+		av1Refused: av1RefusedForItem,
+		videoCopyRefused,
 		serverCredentials: creds
 	});
 
@@ -999,7 +1037,7 @@ export const getPlaybackInfo = async (itemId, options = {}) => {
 // delivery is the play method and its address is the stream. Asked again while the title plays (another track, a
 // quality, a seek a remux can't make), Silo replans the same session.
 const siloPlaybackResult = async ({
-	itemId, options, api, creds, deviceProfile, maxBitrate, capabilities, storedSettings, allowDirectPlay, allowDirectStream, refusedAudio,
+	itemId, options, api, creds, deviceProfile, maxBitrate, capabilities, storedSettings, allowDirectPlay, allowDirectStream, refusedAudio, av1Refused, videoCopyRefused,
 	startPositionTicks, subtitleStreamIndex, requestedSubtitleStreamIndex
 }) => {
 	const generation = endedHoldGeneration;
@@ -1067,29 +1105,35 @@ const siloPlaybackResult = async ({
 	const selectedAudio = movedFile ? mediaSource.DefaultAudioStreamIndex : askedAudio ?? mediaSource.DefaultAudioStreamIndex;
 
 	const replaced = currentSession;
-	replaceSession({
-		itemId,
-		playSessionId: playbackInfo.PlaySessionId,
-		mediaSourceId: mediaSource.Id,
-		liveStreamId: null,
-		mediaSource,
-		playMethod,
-		reportedPlayMethod: playMethod,
-		startPositionTicks: options.startPositionTicks || 0,
-		capabilities,
-		audioStreamIndex: selectedAudio,
-		subtitleStreamIndex: movedFile ? mediaSource.DefaultSubtitleStreamIndex ?? -1 : requestedSubtitleStreamIndex,
-		maxBitrate: options.maxBitrate,
-		// A seek Silo replans and an audio or subtitle switch ask again with the session, so they keep the version.
-		pinVersion: options.pinVersion === true,
-		allowDirectPlay,
-		allowDirectStream,
-		refusedAudio,
-		serverCredentials: creds
-	});
+	const stale = typeof options.isCurrent === 'function' && !options.isCurrent();
+	if (!stale) {
+		replaceSession({
+			itemId,
+			playSessionId: playbackInfo.PlaySessionId,
+			mediaSourceId: mediaSource.Id,
+			liveStreamId: null,
+			mediaSource,
+			playMethod,
+			reportedPlayMethod: playMethod,
+			startPositionTicks: options.startPositionTicks || 0,
+			capabilities,
+			audioStreamIndex: selectedAudio,
+			subtitleStreamIndex: movedFile ? mediaSource.DefaultSubtitleStreamIndex ?? -1 : requestedSubtitleStreamIndex,
+			maxBitrate: options.maxBitrate,
+			// A seek Silo replans and an audio or subtitle switch ask again with the session, so they keep the version.
+			pinVersion: options.pinVersion === true,
+			allowDirectPlay,
+			allowDirectStream,
+			refusedAudio,
+			av1Refused,
+			videoCopyRefused,
+			serverCredentials: creds
+		});
+	}
+	if (stale && mediaSource.LiveStreamId) api.closeLiveStream(mediaSource.LiveStreamId).catch(() => {});
 	// Silo retired the playing session (it expired, or the server was reset) and this plan started a new one. A seek on
 	// webOS reports no start for it, so the new session's control lane opens here (a second start only refreshes it).
-	if (replaced?.itemId === itemId && replaced.playSessionId !== playbackInfo.PlaySessionId) {
+	if (!stale && replaced?.itemId === itemId && replaced.playSessionId !== playbackInfo.PlaySessionId) {
 		api.reportPlaybackStart({ItemId: itemId, PlaySessionId: playbackInfo.PlaySessionId}).catch(() => {});
 	}
 
