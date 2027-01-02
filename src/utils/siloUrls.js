@@ -47,6 +47,10 @@ export const siloAvatarUrl = (profile) => (profile.avatar_source === 'upload' &&
 	? `${profile.avatar_url}#v=${encodeURIComponent(profile.updated_at)}`
 	: profile.avatar_url);
 
+// Two servers can use the same relative address, so a tag names its own server's picture first. Some screens ask
+// the signed-in server for another server's picture, which the tag alone still finds.
+const tagKey = (serverUrl, tag) => `${trimSlash(serverUrl)}|${tag}`;
+
 const keyOf = (serverUrl, itemId, type, index = 0) => `${trimSlash(serverUrl)}|${itemId}|${type}|${index}`;
 
 // Records a picture of `itemId` and answers its tag, or null when there's no picture.
@@ -57,7 +61,7 @@ export const registerSiloImage = (serverUrl, itemId, type, url, index = 0) => {
 	const key = keyOf(serverUrl, itemId, type, index);
 	if (!images[key]) count++;
 	images[key] = {url: resolved, tag};
-	byTag[tag] = resolved;
+	byTag[tag] = byTag[tagKey(serverUrl, tag)] = resolved;
 	// A very long session forgets everything rather than grow without end, and pictures come back with their items.
 	if (count > MAX_IMAGES) clearSiloImages();
 	return tag;
@@ -76,7 +80,8 @@ function clearSiloImages () {
 // Silo sizes a picture when the item is read (`image_size`), and a signed address can't be resized, so the size
 // options are ignored. A tag the caller holds wins over the item and type: it names the exact picture.
 export const siloImageUrl = (serverUrl, itemId, imageType = 'Primary', options = {}) => {
-	if (options.tag && byTag[options.tag]) return byTag[options.tag];
+	const tagged = options.tag && (byTag[tagKey(serverUrl, options.tag)] || byTag[options.tag]);
+	if (tagged) return tagged;
 	if (!itemId) return null;
 	return siloImageFor(serverUrl, itemId, imageType, options.index || 0)?.url || null;
 };

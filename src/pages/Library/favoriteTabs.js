@@ -2,7 +2,7 @@
 // it, so each tab asks for its own types rather than one query being split up
 // afterwards.
 
-import {getPrimaryImageId} from '../../utils/helpers';
+import {getPrimaryImageId, getPrimaryImageTag} from '../../utils/helpers';
 
 export const FAVORITE_TABS = [
 	{key: 'movie', label: 'Movies', types: 'Movie', cardType: 'portrait'},
@@ -150,14 +150,14 @@ export const favoriteCardImage = (item, cardType) => {
 	if (item._externalPosterUrl) return {imageId: null, imageType: 'Primary', url: item._externalPosterUrl};
 
 	if (cardType === 'landscape' && item.ImageTags?.Thumb) {
-		return {imageId: item.Id, imageType: 'Thumb'};
+		return {imageId: item.Id, imageType: 'Thumb', tag: item.ImageTags.Thumb};
 	}
 
 	const primaryId = getPrimaryImageId(item);
-	if (primaryId) return {imageId: primaryId, imageType: 'Primary'};
+	if (primaryId) return {imageId: primaryId, imageType: 'Primary', tag: getPrimaryImageTag(item)};
 
 	if (item.Type === 'Audio' && item.AlbumId && item.AlbumPrimaryImageTag) {
-		return {imageId: item.AlbumId, imageType: 'Primary'};
+		return {imageId: item.AlbumId, imageType: 'Primary', tag: item.AlbumPrimaryImageTag};
 	}
 
 	return {imageId: null, imageType: 'Primary'};

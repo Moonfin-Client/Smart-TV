@@ -33,7 +33,7 @@ import { normalizeMediaItem } from '../../utils/seerrHomeRows.js'
 import { hydrateWatchlistItems } from '../../utils/seerrHydration.js'
 import { getFromStorage, saveToStorage } from '../../services/storage.js'
 import * as userDataSync from '../../services/userDataSync.js'
-import { getBackdropId, getImageUrl } from '../../utils/helpers.js'
+import { getBackdropId, getBackdropTag, getImageUrl } from '../../utils/helpers.js'
 import { showsWatchedCheck } from '../../utils/playedState.js'
 import { GRID_DIRECTIONS, IMAGE_SIZES, IMAGE_TYPES, LETTERS, capitalize, cycleValue, filterByStartLetter } from '../../utils/gridChrome.js'
 import {
@@ -396,7 +396,7 @@ export default function Favorites(props) {
         const was = built.get(it)
         if (was && was.i === i && was.type === type && was.server === server && was.unified === my.unified && was.v === v) return was.card
         const img = favoriteCardImage(it, type)
-        const url = img.url || (img.imageId ? getImageUrl(it._serverUrl || server, img.imageId, img.imageType, { maxHeight: 400, quality: 80 }) : '')
+        const url = img.url || (img.imageId ? getImageUrl(it._serverUrl || server, img.imageId, img.imageType, { maxHeight: 400, quality: 80, tag: img.tag }) : '')
         const person = it.Type === 'Person'
         const serverName = my.unified && it._serverName ? it._serverName : ''
         const card = {
@@ -534,7 +534,7 @@ export default function Favorites(props) {
       return
     }
     const id = it && getBackdropId(it)
-    st.backdrop = it && it._externalBackdropUrl ? it._externalBackdropUrl : id ? getImageUrl(it._serverUrl || getServerUrl(), id, 'Backdrop', { maxWidth: 1280, quality: 80 }) : ''
+    st.backdrop = it && it._externalBackdropUrl ? it._externalBackdropUrl : id ? getImageUrl(it._serverUrl || getServerUrl(), id, 'Backdrop', { maxWidth: 1280, quality: 80, tag: getBackdropTag(it) }) : ''
   }
   const onGridSelect = (card) => {
     const it = card.raw

@@ -21,7 +21,7 @@ import { router } from '../../app/router.js'
 import { api, getServerUrl } from '../../services/jellyfinApi.js'
 import * as connectionPool from '../../services/connectionPool.js'
 import { getFromStorage, saveToStorage } from '../../services/storage.js'
-import { getBackdropId, getImageUrl } from '../../utils/helpers.js'
+import { getBackdropId, getBackdropTag, getImageUrl } from '../../utils/helpers.js'
 import { capitalize, cycleValue } from '../../utils/gridChrome.js'
 import * as settings from '../../state/settings.js'
 import { menuHold } from '../../ui/components/modals/menuHold.js'
@@ -123,7 +123,7 @@ export default function Genres(props) {
           const random = await connectionPool.getRandomItemsFromAllServers('both', 30)
           pool = random
             .filter((it) => getBackdropId(it) !== null)
-            .map((it) => getImageUrl(it._serverUrl || getServerUrl(), getBackdropId(it), 'Backdrop', { maxWidth: 780, quality: 80 }))
+            .map((it) => getImageUrl(it._serverUrl || getServerUrl(), getBackdropId(it), 'Backdrop', { maxWidth: 780, quality: 80, tag: getBackdropTag(it) }))
         } catch (e) {
           console.warn('[Genres] Failed to fetch backdrop pool:', e)
         }
@@ -168,7 +168,7 @@ export default function Genres(props) {
           if (chosen) used[chosen.id] = true
           return {
             id: genre.Id, name: genre.Name, itemCount: count,
-            backdropUrl: chosen ? getImageUrl(server, chosen.id, 'Backdrop', { maxWidth: 780, quality: 80 }) : '',
+            backdropUrl: chosen ? getImageUrl(server, chosen.id, 'Backdrop', { maxWidth: 780, quality: 80, tag: getBackdropTag(chosen.it) }) : '',
             ...serverOf(genre),
           }
         } catch (e) {

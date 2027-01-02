@@ -95,6 +95,12 @@ export const getPrimaryImageId = (item) => {
 	return null;
 };
 
+// The tag of the picture getPrimaryImageId picks, for the same reason as getBackdropTag.
+export const getPrimaryImageTag = (item) => {
+	if (!getPrimaryImageId(item)) return undefined;
+	return item.ImageTags?.Primary || item.SeriesPrimaryImageTag;
+};
+
 export const getLogoUrl = (serverUrl, item, options = {}) => {
 	if (!serverUrl || !item) return null;
 
