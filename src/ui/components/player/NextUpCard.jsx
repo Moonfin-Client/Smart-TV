@@ -17,7 +17,7 @@ const EMPTY_MARK = { a: 0, x: 0, y: 0, w: 1, label: ' ', text: '#ffffff', fill: 
 // under the title, as the Media Segment Countdown setting picks. With airs (the air date card) it
 // says when the next episode airs and has only its close button. It sits right 35, bottom 174,
 // holds the remote while it's up and calls onNextUp('play' | 'hide') on its holder. Back hides it,
-// and every other key but Stop stops here. `show` draws it.
+// and every other key but Play, Pause and Stop stops here. `show` draws it.
 export default function NextUpCard(props) {
   const [cur, setCur] = createSignal(0)
   const [active, setActive] = createSignal(false)
@@ -153,7 +153,8 @@ export default function NextUpCard(props) {
       onBack={() => say('hide')}
       // The air date card keeps Stop too, and closing it leaves the player either way.
       onStop={() => (airs() ? say('hide') : false)}
-      onKeyPress={(e, mapped) => mapped !== 'Stop'}
+      // Play and Pause go on to the player, but not from the air date card, whose episode is over.
+      onKeyPress={(e, mapped) => airs() || !['Play', 'Pause', 'PlayPause', 'Stop'].includes(mapped)}
     >
       <view width={look().w} height={look().h} borderRadius={corner} color="#00000000" shadow={shadow} />
       <view width={look().w} height={look().h} borderRadius={corner} color={fill} border={t.cardBorder.w ? { width: t.cardBorder.w, color: hex(t.cardBorder.color) } : undefined} />
