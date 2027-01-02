@@ -1413,8 +1413,8 @@ export default function Details(props) {
   }
   const playTrailerChoice = (choice) => {
     if (!choice) return
-    if (choice.local) playItem(choice.local, false)
-    else router.to(`/trailer/${choice.videoId}`, { videoId: choice.videoId, title: m.item.Name || '' })
+    if (choice.local) return playItem(choice.local, false)
+    return router.to(`/trailer/${choice.videoId}`, { videoId: choice.videoId, title: m.item.Name || '' })
   }
   const onDeleted = () => {
     if (m.actTarget) return dropPick()
@@ -1503,7 +1503,7 @@ export default function Details(props) {
   }
   const playItem = (target, resume, extra) => {
     const ticks = resume ? (target.UserData && target.UserData.PlaybackPositionTicks) || 0 : 0
-    router.to(`/player/${target.Id}`, { startPositionTicks: ticks, resume: !!resume, ...(extra || {}), ...detailsData(props.server) })
+    return router.to(`/player/${target.Id}`, { startPositionTicks: ticks, resume: !!resume, ...(extra || {}), ...detailsData(props.server) })
   }
   // The version and the tracks picked here, in the player's shape. A track only goes along once
   // it was picked here, so the player's language settings decide until then. Silo only keeps to the
@@ -1696,6 +1696,7 @@ export default function Details(props) {
 
   // The page's handle, which the other styles and DetailModals call.
   const dt = {
+    isActive,
     ctx: () => m.ctx,
     collection: () => m.collection,
     // A style that lays out its own action row says what More Actions holds.

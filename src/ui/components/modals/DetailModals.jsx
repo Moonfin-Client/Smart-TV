@@ -1,5 +1,5 @@
 import $L from '../../../services/i18n.js'
-import { Match, Show, Switch, batch, createSignal, onCleanup, untrack } from 'solid-js'
+import { Match, Show, Switch, batch, createEffect, createSignal, on, onCleanup, untrack } from 'solid-js'
 import OptionSheet from './OptionSheet.jsx'
 import PanelDialog, { layoutPanelDialog } from './PanelDialog.jsx'
 import ItemMenu from './ItemMenu.jsx'
@@ -124,6 +124,7 @@ export default function DetailModals(props) {
   let naming = null
   let subCtx = null
   let alive = true
+  let trailerAsk = null
   onCleanup(() => (alive = false))
 
   const focusActive = () => {
@@ -493,16 +494,24 @@ export default function DetailModals(props) {
   }
 
   // The server's trailers first, then YouTube's. One plays straight away, more open TrailerPicker.
+  // Until it opens, more presses for the same item do nothing, one for another item takes over, and a page or drawer
+  // that opens or closes over this one calls it off.
   h.openTrailer = async (item) => {
-    const choices = await loadTrailerChoices(item).catch(() => [])
-    if (!alive) return
-    if (!choices.length) {
-      toast($L('This item could not be played.'))
-      return
+    // The page keeps focus while the trailer's own code loads.
+    if (p.isActive && !p.isActive()) return
+    if (trailerAsk && trailerAsk.id === item.Id) return
+    const ask = (trailerAsk = { id: item.Id })
+    try {
+      const choices = await loadTrailerChoices(item).catch(() => [])
+      if (!alive || trailerAsk !== ask) return
+      if (!choices.length) toast($L('This item could not be played.'))
+      else if (choices.length === 1) await p.playTrailerChoice(choices[0])
+      else raise('trailers', { choices, item })
+    } finally {
+      if (trailerAsk === ask) trailerAsk = null
     }
-    if (choices.length === 1) return p.playTrailerChoice(choices[0])
-    raise('trailers', { choices, item })
   }
+  if (p.isActive) createEffect(on(p.isActive, () => (trailerAsk = null), { defer: true }))
 
   // Rate: thumbs, stars or a score out of ten at the configured interval, all saved to the same score.
   h.openRating = (item, style, intervals) => {
