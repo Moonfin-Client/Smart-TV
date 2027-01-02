@@ -1306,10 +1306,15 @@ const loadLibraryVisibility = async (page, view) => {
         (acc, cfg) => acc.concat(((cfg.configuration && cfg.configuration.MyMediaExcludes) || []).map((id) => libraryKey(cfg.serverUrl, id))),
         [],
       )
+      view.hiddenFromLatest = configs.reduce(
+        (acc, cfg) => acc.concat(((cfg.configuration && cfg.configuration.LatestItemsExcludes) || []).map((id) => libraryKey(cfg.serverUrl, id))),
+        [],
+      )
     } else {
       const [views, user] = await Promise.all([api.getAllLibraries(), api.getUserConfiguration()])
       view.libraries = ((views && views.Items) || []).filter((lib) => lib.CollectionType)
       view.hidden = [...((user && user.Configuration && user.Configuration.MyMediaExcludes) || [])]
+      view.hiddenFromLatest = [...((user && user.Configuration && user.Configuration.LatestItemsExcludes) || [])]
     }
   } catch (err) {
     console.error('Failed to load libraries:', err)
@@ -1325,21 +1330,26 @@ const saveLibraryVisibility = async (page, view) => {
   try {
     if (view.unified) {
       const excludes = {}
+      const excludesFromLatest = {}
       view.libraries.forEach((lib) => {
         const key = lib._serverUrl
         if (!excludes[key]) excludes[key] = []
         if (view.hidden.indexOf(libraryKey(key, lib.Id)) >= 0) excludes[key].push(lib.Id)
+        if (!excludesFromLatest[key]) excludesFromLatest[key] = []
+        if (view.hiddenFromLatest.indexOf(libraryKey(key, lib.Id)) >= 0) excludesFromLatest[key].push(lib.Id)
       })
       await Promise.all(
         (view.configs || []).map((cfg) => {
           const updated = { ...cfg.configuration, MyMediaExcludes: excludes[cfg.serverUrl] || [] }
-          return saveLogged(connectionPool.updateUserConfigOnServer(cfg.serverUrl, cfg.accessToken, cfg.userId, updated, cfg.serverType), updated)
+          const updatedFull = { ...updated, LatestItemsExcludes: excludesFromLatest[cfg.serverUrl] || [] }
+          return saveLogged(connectionPool.updateUserConfigOnServer(cfg.serverUrl, cfg.accessToken, cfg.userId, updatedFull, cfg.serverType), updatedFull)
         })
       )
     } else {
       const user = await api.getUserConfiguration()
       const updated = { ...user.Configuration, MyMediaExcludes: view.hidden }
-      await saveLogged(api.updateUserConfiguration(updated), updated)
+      const updatedFull = { ...updated, LatestItemsExcludes: view.hiddenFromLatest }
+      await saveLogged(api.updateUserConfiguration(updatedFull), updatedFull)
     }
     view.saving = false
     page.pop()
@@ -1355,16 +1365,18 @@ const saveLibraryVisibility = async (page, view) => {
 
 SCREENS.libraries = {
   clean: true,
-  title: () => $L('Hide Libraries'),
+  title: () => $L('Library Visibility'),
   entries: (page, view) => {
     if (!view.libraries) {
       view.libraries = []
       view.hidden = []
+      view.hiddenFromLatest = []
       loadLibraryVisibility(page, view)
     }
     const unified = !!view.unified
     const configs = unified ? view.configs || [] : [{ serverType: getServerType() }]
     const plex = configs.length > 0 && configs.every((cfg) => cfg.serverType === 'plex')
+    const silo = configs.length > 0 && configs.every((cfg) => cfg.serverType === 'silo')
     const somePlex = configs.some((cfg) => cfg.serverType === 'plex')
     const desc = plex
       ? $L("Hidden libraries stay hidden on this device only, since Plex doesn't keep this setting.")
@@ -1380,7 +1392,7 @@ SCREENS.libraries = {
       const key = unified ? libraryKey(lib._serverUrl, lib.Id) : lib.Id
       const isHidden = view.hidden.indexOf(key) >= 0
       out.push(
-        centerCard('lib-' + key, libraryName(lib, unified), isHidden ? $L('Hidden') : $L('Visible'), {
+        centerCard('lib-hidden-' + key, libraryName(lib, unified), isHidden ? $L('Hidden from navigation') : $L('Visible in navigation'), {
           trail: 'toggle',
           on: !isHidden,
           press: (pg) => {
@@ -1389,6 +1401,21 @@ SCREENS.libraries = {
           },
         })
       )
+      const libType = lib.CollectionType.toLowerCase()
+      const unsupportedTypes = libType === 'playlists' || libType === 'boxsets' || libType === 'photos'
+      if (!silo && !unsupportedTypes) {
+        const isHiddenFromLatest = view.hiddenFromLatest.indexOf(key) >= 0
+        out.push(
+          centerCard('lib-hiddenFromLatest-' + key, libraryName(lib, unified), isHiddenFromLatest ? $L('Hidden from recently added/released') : $L('Visible in recently added/released'), {
+            trail: 'toggle',
+            on: !isHiddenFromLatest,
+            press: (pg) => {
+              view.hiddenFromLatest = view.hiddenFromLatest.indexOf(key) >= 0 ? view.hiddenFromLatest.filter((id) => id !== key) : [...view.hiddenFromLatest, key]
+              pg.refresh()
+            },
+          })
+        )
+      }
     })
     out.push(
       cancelSave('lib-btns', {

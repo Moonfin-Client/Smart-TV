@@ -53,7 +53,7 @@ const RESUME_LIMIT = 12
 const NEXT_UP_LIMIT = 24
 const LATEST_LIMIT = 16
 const PICKED_ROW_LIMIT = 40
-const EXCLUDED_COLLECTION_TYPES = ['boxsets', 'books', 'musicvideos', 'homevideos', 'photos']
+const EXCLUDED_COLLECTION_TYPES = ['boxsets', 'playlists', 'photos']
 
 const FAVORITES = {
   favoriteMovies: { title: () => $L('Favorite Movies'), types: 'Movie', type: 'poster' },
@@ -413,7 +413,7 @@ const LOADERS = {
     )
   },
   'recently-released': async (ctx) => {
-    const types = { season: 'Movie,Season', episode: 'Movie,Episode' }[ctx.s.recentlyReleasedSeriesType] || 'Movie,Series'
+    const types = { season: 'Movie,Season', episode: 'Movie,Episode' }[ctx.s.recentlyReleasedSeriesType] || 'Movie,Series,Books,Music'
     return recentRows(ctx, true, (lib) => headOf((limit) => api.getRecentlyReleased(lib.Id, limit, types, ctx.s.hideWatchedInRecentRows), LATEST_LIMIT))
   },
   collections: async (ctx) => {
