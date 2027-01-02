@@ -34,13 +34,13 @@ const open = async (screen) => {
 
 const view = await open('libraries')
 const cards = () => SCREENS.libraries.entries(page, view).filter((e) => e.type === 'card')
-assert.deepEqual(cards().map((c) => c.sub), ['Hidden from navigation', 'Visible in navigation', 'Visible in navigation', 'Visible in navigation'])
-assert.equal(new Set(cards().map((c) => c.sid)).size, 4)
+assert.deepEqual(cards().map((c) => c.sub), ['Hidden from navigation', 'Visible in recently added/released', 'Visible in navigation', 'Visible in recently added/released', 'Visible in navigation', 'Visible in recently added/released', 'Visible in navigation', 'Visible in recently added/released'])
+assert.equal(new Set(cards().map((c) => c.sid)).size, 8)
 
 // Showing A's Movies and hiding B's Shows saves each server's own list.
 cards()[0].press(page)
-cards()[3].press(page)
-assert.deepEqual(cards().map((c) => c.sub), ['Visible in navigation', 'Visible in navigation', 'Visible in navigation', 'Hidden from navigation'])
+cards()[6].press(page)
+assert.deepEqual(cards().map((c) => c.sub), ['Visible in navigation', 'Visible in recently added/released', 'Visible in navigation', 'Visible in recently added/released', 'Visible in navigation', 'Visible in recently added/released', 'Hidden from navigation', 'Visible in recently added/released'])
 const save = SCREENS.libraries.entries(page, view).find((e) => e.k === 'lib-btns')
 await save.buttons.find((b) => b.sid === 'lib-save').press(page)
 assert.deepEqual(stored, { [A]: [], [B]: ['section-2'] })
