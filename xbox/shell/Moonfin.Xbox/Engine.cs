@@ -139,6 +139,9 @@ namespace Moonfin.Xbox
         public static extern int prismatic_engine_media_pause(ulong media);
 
         [DllImport(Library, ExactSpelling = true)]
+        public static extern int prismatic_engine_media_is_paused(ulong media, out int paused);
+
+        [DllImport(Library, ExactSpelling = true)]
         public static extern int prismatic_engine_media_seek_tracked(ulong media, long target, out uint seek);
 
         [DllImport(Library, ExactSpelling = true)]

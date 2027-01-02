@@ -34,6 +34,7 @@ namespace Moonfin.Xbox
         private int scale;
 
         private bool paused;
+        private int held;
         private bool answersPlay;
         private uint seek;
         private double seekTarget;
@@ -252,9 +253,15 @@ namespace Moonfin.Xbox
         private void Watch()
         {
             TakeLog();
+            int before = held;
+            Engine.prismatic_engine_media_is_paused(media, out held);
             Engine.prismatic_engine_media_pump(media, events, (uint)events.Length, out uint count);
             for (int i = 0; i < count; i++) Hear(events[i]);
             if (!opened || over) return;
+
+            // The engine can pause by itself. Only a change counts, because it takes a play or a pause from the page a
+            // moment later.
+            if (held != before && !answersPlay) paused = held == 1;
 
             // Sound without a picture has no first picture to go by.
             if (!started) started = Position() > startSeconds;
