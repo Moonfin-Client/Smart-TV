@@ -426,7 +426,7 @@ export const createPlexApi = ({getBaseUrl, getToken, getUserId, getDeviceInfo, g
 			});
 			const matches = [];
 			list(hubs.Hub).forEach((hub) => list(hub?.Metadata).forEach((m) => {
-				if (m && m.reason == null) matches.push(m);
+				if (m && (m.reason == null || m.reason === 'section')) matches.push(m);
 			}));
 			return done(ofTypes(plexItems(matches), includeItemTypes));
 		}
